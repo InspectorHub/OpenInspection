@@ -131,7 +131,7 @@ export class MigrationApplyService {
                     priorState: outcome.priorState,
                     outcome: null,
                     appliedAt: now,
-                }).where(eq(migrationRows.id, row.id));
+                }).where(and(eq(migrationRows.id, row.id), eq(migrationRows.tenantId, params.tenantId)));
             } else if (outcome.kind === 'skipped') {
                 skipped++;
                 await db.update(migrationRows).set({
@@ -139,7 +139,7 @@ export class MigrationApplyService {
                     resolution,
                     outcome: outcome.reason,
                     appliedAt: now,
-                }).where(eq(migrationRows.id, row.id));
+                }).where(and(eq(migrationRows.id, row.id), eq(migrationRows.tenantId, params.tenantId)));
             } else {
                 failed++;
                 await db.update(migrationRows).set({
@@ -147,7 +147,7 @@ export class MigrationApplyService {
                     resolution,
                     outcome: outcome.reason,
                     appliedAt: now,
-                }).where(eq(migrationRows.id, row.id));
+                }).where(and(eq(migrationRows.id, row.id), eq(migrationRows.tenantId, params.tenantId)));
             }
         }
 

@@ -38,7 +38,7 @@ const exempt = (reason: string): Disposition => ({ kind: 'exempt', reason });
 
 export const MONEY_SURFACE: Record<string, Disposition> = {
     // Inspection hub and cancellation
-    'GET /api/inspections/{id}/hub': redact(['inspectionFees', 'companyFinance'], 'inspections/report-delivery.ts'),
+    'GET /api/inspections/{id}/hub': redact(['inspectionFees', 'companyFinance'], 'inspections/report-delivery-hub.ts'),
     'GET /api/inspections/{id}/cancellation-quote': redact('inspectionFees', 'inspections/cancellation.ts'),
     'POST /api/inspections/{id}/cancel': redact('inspectionFees', 'inspections/cancellation.ts'),
 
@@ -93,9 +93,9 @@ export const MONEY_SURFACE: Record<string, Disposition> = {
     'GET /api/inspections/{inspectionId}/events': redact('inspectionFees', 'events.ts'),
     'POST /api/event-types': redact('inspectionFees', 'events.ts'),
     'POST /api/inspections/{inspectionId}/events': redact('inspectionFees', 'events.ts'),
-    'GET /api/admin/event-types': redact('inspectionFees', 'admin/admin-settings.ts'),
-    'POST /api/admin/event-types': redact('inspectionFees', 'admin/admin-settings.ts'),
-    'PATCH /api/admin/event-types/{id}': redact('inspectionFees', 'admin/admin-settings.ts'),
+    'GET /api/admin/event-types': redact('inspectionFees', 'admin/admin-settings-event-types.ts'),
+    'POST /api/admin/event-types': redact('inspectionFees', 'admin/admin-settings-event-types.ts'),
+    'PATCH /api/admin/event-types/{id}': redact('inspectionFees', 'admin/admin-settings-event-types.ts'),
     'GET /api/admin/branding': redact('companyFinance', 'admin/branding.ts'),
     'POST /api/admin/branding': redact('companyFinance', 'admin/branding.ts'),
 

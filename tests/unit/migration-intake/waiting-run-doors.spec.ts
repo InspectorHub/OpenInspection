@@ -48,7 +48,7 @@ import { join, resolve } from 'node:path';
 const SERVER_DIR = resolve(__dirname, '../../../server');
 
 /** Where the one guarded door lives, as a repo-relative path. */
-const THE_DOOR = 'server/api/migration-intake.ts';
+const THE_DOOR = 'server/api/migration-intake/create-batch.ts';
 /** The only place a row is allowed to be parked in the waiting status. */
 const THE_WRITER = 'server/services/migration-intake/stage.service.ts';
 

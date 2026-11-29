@@ -154,9 +154,9 @@ export function statFocusIds<T extends StatItem>(
 /* ------------------------------------------------------------------ */
 
 export function reportStateLabel(reportStatus: string): string {
-  if (reportStatus === "in_progress") return "In Progress";
-  if (reportStatus === "submitted") return "Submitted";
-  if (reportStatus === "published") return "Published";
+  if (reportStatus === REPORT_STATUS.IN_PROGRESS) return "In Progress";
+  if (reportStatus === REPORT_STATUS.SUBMITTED) return "Submitted";
+  if (reportStatus === REPORT_STATUS.PUBLISHED) return "Published";
   return reportStatus;
 }
 

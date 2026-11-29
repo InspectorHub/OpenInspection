@@ -20,9 +20,7 @@
  *   - browser cookie (or the freshly-issued one) → forwarded INTO the overview
  *     call, since the typed client does not auto-forward the browser cookie.
  */
-import { redirect, useLoaderData, useRevalidator, useSearchParams } from "react-router";
-import { useRef, useState } from "react";
-import { useActionLatch } from "@core/shared-ui";
+import { data, redirect, useLoaderData, useRevalidator, useSearchParams } from "react-router";
 import type { Route } from "./+types/portal-inspection";
 import { createApi } from "~/lib/api-client.server";
 import { resolveTenantBrand } from "~/lib/tenant-brand.server";
@@ -34,29 +32,20 @@ import ClientPortalHub, {
 } from "~/components/portal/ClientPortalHub";
 import { signOut } from "~/components/portal/sign-out";
 import type { StatusOverview } from "~/components/portal/InspectionStatusCards";
-import type {
-  DocumentItem,
-  DocumentCategory,
-  DocumentVisibility,
-} from "~/components/DocumentsSection";
+import type { DocumentItem } from "~/components/DocumentsSection";
 import type { ReportLoaderResult } from "~/components/portal/sections/ReportView";
 import type { LoaderResult as RepairLoaderResult } from "~/components/portal/sections/RepairBuilderSection";
 import {
   parseSection,
   isJumpSection,
-  loadReportSection,
-  loadProgressSection,
-  loadRepairSection,
-  loadInvoiceSection,
-  loadAgreementSection,
   type ProgressLoaderResult,
   type InvoiceLoaderResult,
   type AgreementLoaderResult,
 } from "~/lib/section-loaders";
+import { loadHubSectionData } from "~/lib/portal-hub-sections";
 import {
   bulkPortalNotificationChoice,
   grantPortalSmsConsent,
-  loadNotificationsSection,
   savePortalNotificationChoice,
   type NotificationsLoaderResult,
 } from "~/lib/portal-notification-preferences";
@@ -74,9 +63,9 @@ import {
   type AgentMagicLoginActionResult,
 } from "~/lib/agent-magic-login-action";
 import { HubSectionSlot } from "~/components/portal/hub/HubSectionSlot";
+import { usePortalDocuments } from "~/components/portal/hub/usePortalDocuments";
 import type { TenantBrand } from "~/lib/brand";
 import { m } from "~/paraglide/messages";
-import { getCloudflareEnv } from "~/lib/load-context";
 
 export function meta() {
   return [{ title: m.portal_inspection_meta_title() }];
@@ -134,52 +123,14 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
   }
 
   // Step 4 — lazily fetch ONLY the active section's data (decision C).
-  let documents: DocumentItem[] | null = null;
-  let report: ReportLoaderResult | null = null;
-  let progress: ProgressLoaderResult | null = null;
-  let repair: RepairLoaderResult | null = null;
-  let invoice: InvoiceLoaderResult | null = null;
-  let agreement: AgreementLoaderResult | null = null;
-  let notifications: NotificationsLoaderResult | null = null;
+  // Lives in ~/lib/portal-hub-sections — extracted to keep this route file
+  // under the file-size ratchet.
+  const sections = await loadHubSectionData(context, request, {
+    tenant, inspectionId, section, token: ctxToken, signerToken, cookieForApi,
+  });
+  const { documents, report, repair, invoice, agreement, notifications } = sections;
+  let progress = sections.progress;
 
-  if (section === "notifications") {
-    // Not about the inspection at all — the reader arrived from the bell, and
-    // the setting covers everything this company sends them.
-    notifications = await loadNotificationsSection(context, tenant, cookieForApi);
-  } else if (section === "documents") {
-    // Client documents (unified portal section ⑦) — fetch using the SAME cookie
-    // value used for the overview call. Best-effort: a non-OK response → empty.
-    documents = [];
-    try {
-      const apiWorker = getCloudflareEnv(context).API_WORKER;
-      const docsRes = await (apiWorker?.fetch ?? fetch)(
-        new Request(`https://internal/api/public/inspections/${inspectionId}/documents`, {
-          headers: { cookie: cookieForApi },
-        }),
-      );
-      if (docsRes.ok) {
-        documents = (((await docsRes.json()) as { data?: DocumentItem[] }).data ?? []) as DocumentItem[];
-      }
-    } catch {
-      // Best-effort: fail open to empty list
-    }
-  } else if (section === "report") {
-    report = await loadReportSection(context, request, tenant, inspectionId, ctxToken);
-  } else if (section === "progress") {
-    // Portal-session-authed (membership-checked) — forward the same cookie the
-    // overview call uses.
-    progress = await loadProgressSection(context, tenant, inspectionId, cookieForApi);
-  } else if (section === "repair") {
-    repair = await loadRepairSection(context, tenant, inspectionId, ctxToken);
-  } else if (section === "payment") {
-    // IA-34 — the invoice + pay-intent endpoints now require a live
-    // client/co_client grant, so the pay flow travels with the same
-    // per-inspection token every other Hub section uses.
-    invoice = await loadInvoiceSection(context, inspectionId, ctxToken, cookieForApi);
-  } else if (section === "agreement") {
-    // Uses the recipient's OWN email-matched signer token (from the overview).
-    agreement = await loadAgreementSection(context, signerToken);
-  }
 
   // Backfill the minimal agent overview stand-in's .address/.date (the only
   // fields ClientPortalHub reads off `overview` on a non-overview section) from
@@ -224,12 +175,12 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
   // branches on this. See loadAgentReportContext for the best-effort fetch.
   const agentReport = await loadAgentReportContext(context, tenant, inspectionId, ctx.token);
 
-  // Step 5 — render the hub.
-  return new Response(
-    JSON.stringify({ overview, ctx, section, brand, documents, report, progress, repair, invoice, agreement, agentReport, notices: noticesPayload, notifications }),
+  // Step 5 — render the hub. data() serializes the payload as JSON and
+  // carries the forwarded Set-Cookie header; no hand-built Response needed.
+  return data(
+    { overview, ctx, section, brand, documents, report, progress, repair, invoice, agreement, agentReport, notices: noticesPayload, notifications },
     {
       headers: {
-        "Content-Type": "application/json",
         ...(cookieToForward ? { "Set-Cookie": cookieToForward } : {}),
       },
     },
@@ -321,74 +272,12 @@ export default function PortalInspection() {
   // picks up the settled invoice on a later visit — mirrors invoice.tsx.
   const justPaid = searchParams.get("redirect_status") === "succeeded";
 
-  // Client-side upload/delete against the public document routes. The client is
-  // authenticated by the __Host-portal_session cookie (auto-sent same-origin);
-  // the token query is a harmless fallback included only when non-empty.
-  const [docUploading, setDocUploading] = useState(false);
-  const [docError, setDocError] = useState<string | null>(null);
-  const tokenSuffix = token ? `?token=${encodeURIComponent(token)}` : "";
-  // Same-frame guards: `docUploading` only lands after a render, so two drops in one frame would store the file
-  // twice; and a second delete of the same document answers 404, which would show a false "delete failed".
-  const uploadLatch = useActionLatch(docUploading);
-  const deleteInFlight = useRef(new Set<string>());
+  const { docUploading, docError, tokenSuffix, onUpload, onDelete } = usePortalDocuments({
+    inspectionId,
+    token,
+    onRevalidated: () => revalidator.revalidate(),
+  });
 
-  const onUpload = async (
-    file: File,
-    opts: { category: DocumentCategory; visibility: DocumentVisibility; label?: string },
-  ) => {
-    setDocError(null);
-    setDocUploading(true);
-    try {
-      // Client uploads are always client_visible server-side — no visibility param.
-      const qs = new URLSearchParams({
-        filename: file.name,
-        category: opts.category,
-        ...(opts.label ? { label: opts.label } : {}),
-        ...(token ? { token } : {}),
-      });
-      const res = await fetch(
-        `/api/public/inspections/${inspectionId}/documents?${qs}`,
-        {
-          method: "PUT",
-          headers: {
-            "content-type": file.type || "application/octet-stream",
-            "content-length": String(file.size),
-          },
-          body: file,
-        },
-      );
-      if (!res.ok) {
-        setDocError(m.portal_inspection_doc_upload_error());
-        return;
-      }
-      revalidator.revalidate();
-    } catch {
-      setDocError(m.portal_inspection_doc_upload_error());
-    } finally {
-      setDocUploading(false);
-    }
-  };
-
-  const onDelete = async (docId: string) => {
-    if (deleteInFlight.current.has(docId)) return;
-    deleteInFlight.current.add(docId);
-    setDocError(null);
-    try {
-      const res = await fetch(
-        `/api/public/inspections/${inspectionId}/documents/${docId}${tokenSuffix}`,
-        { method: "DELETE" },
-      );
-      if (!res.ok) {
-        setDocError(m.portal_inspection_doc_delete_error());
-        return;
-      }
-      revalidator.revalidate();
-    } catch {
-      setDocError(m.portal_inspection_doc_delete_error());
-    } finally {
-      deleteInFlight.current.delete(docId);
-    }
-  };
 
   const sectionSlot = (
     <HubSectionSlot
@@ -408,7 +297,7 @@ export default function PortalInspection() {
       agentReport={agentReport}
       docUploading={docUploading}
       docError={docError}
-      onUpload={(file, opts) => uploadLatch(() => { void onUpload(file, opts); })}
+      onUpload={onUpload}
       onDelete={onDelete}
       notifications={notifications}
     />

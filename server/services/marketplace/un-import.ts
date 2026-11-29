@@ -87,12 +87,13 @@ export async function deleteLibraryComments(
 /** Mark the import row uninstalled. The row itself is never deleted. */
 export async function markImportUninstalled(
     db: MarketplaceDb,
+    tenantId: string,
     importId: string,
     at: Date,
 ): Promise<void> {
     await db.update(tenantLibraryImports)
         .set({ uninstalledAt: at })
-        .where(eq(tenantLibraryImports.id, importId));
+        .where(and(eq(tenantLibraryImports.id, importId), eq(tenantLibraryImports.tenantId, tenantId)));
 }
 
 /**
@@ -114,6 +115,7 @@ export async function markImportUninstalled(
  */
 export async function clearImportUninstalled(
     db: MarketplaceDb,
+    tenantId: string,
     importId: string,
     at: Date,
     marker: { importedSemver: string; rowCount: number; localEntityId: string | null },
@@ -126,5 +128,5 @@ export async function clearImportUninstalled(
             rowCount:       marker.rowCount,
             localEntityId:  marker.localEntityId,
         })
-        .where(eq(tenantLibraryImports.id, importId));
+        .where(and(eq(tenantLibraryImports.id, importId), eq(tenantLibraryImports.tenantId, tenantId)));
 }

@@ -124,7 +124,7 @@ agreementSignRoutes.openapi(signInspectionRoute, async (c) => {
         // this exact case ("pk from prior scoped fetch") and the baseline entry
         // moved with the file rather than being granted afresh.
         const envelope = await db.select().from(agreementRequests)
-            .where(eq(agreementRequests.id, env.requestId)).get();
+            .where(and(eq(agreementRequests.id, env.requestId), eq(agreementRequests.tenantId, tenantId))).get();
         if (!envelope) throw Errors.NotFound('Agreement request not found');
 
         const signers = await db.select().from(agreementSigners)

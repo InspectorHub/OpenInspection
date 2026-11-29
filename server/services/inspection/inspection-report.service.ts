@@ -1,22 +1,10 @@
-import { eq, and, desc, asc, lte } from 'drizzle-orm';
-import { inspections, templates, users, tenantConfigs, reportVersions, inspectionUnits } from '../../lib/db/schema';
-import { CredentialService, type RenderableCredential } from '../credential.service';
-import { primaryLicenseOf } from '../../lib/credentials/primary';
-import { pinnedLead } from '../../lib/version-diff';
-import { loadPinnedSnapshot, reportVersionScope } from '../../lib/report-snapshot';
+import { eq, and } from 'drizzle-orm';
+import { inspections, templates } from '../../lib/db/schema';
+import { loadPinnedSnapshot } from '../../lib/report-snapshot';
 import { logger } from '../../lib/logger';
-import { freezeInspection, freezeResultsRow, freezeUnitRows, frozenCompliance, frozenCostItems, frozenCostYear, frozenPresentation } from '../../lib/report-freeze';
-import { buildUnitConditionMatrix, defectCountsByUnit } from '../../lib/unit-scope';
+import { freezeInspection, freezeResultsRow, frozenPresentation } from '../../lib/report-freeze';
 import { Errors } from '../../lib/errors';
-import { resolveTenantTimeZone } from '../../lib/tz';
-import { parseReinspectionStatuses } from '@core/field-ui/shared/reinspection-status';
-import { computeReportStats, getRatingColor, getRatingBucket, getNaKind, toReportItemValue, mapCustomDefectsForReport, type RatingLevel } from '../../lib/report-utils';
-import { mapRatingSystemLevels } from '../../lib/map-rating-levels';
-import { renderTemplate } from '../../lib/mustache';
-import { mapRepairItems } from '../../lib/report-repair-items';
-import { selectReportMedia, type ReportMediaContext } from '../../lib/report-video';
-import { readItemEntry } from '../../lib/read-item-defects';
-import { isReportPublished } from '../../lib/status/report-status';
+import { computeReportStats } from '../../lib/report-utils';
 import { resolveBuildingProfile } from '../../lib/building-profile';
 import type { buildSystemsSummary } from '../../lib/pca-systems-summary';
 import { buildPcaReportBlock } from '../../lib/pca-report-block';
@@ -24,50 +12,32 @@ import { gatedSectionRegistry } from '../../lib/pca-section-registry';
 import { buildReportOutline } from '../../lib/report-outline';
 import { resolveProfile } from '../../lib/report-style/resolve';
 import type { Deviation } from '../../lib/pca-deviations';
-import type { DefectCommentState } from '@core/field-ui/shared/inspection-item-state';
-import { resolveCoverUrl, resolveDefectMustacheVars, requireTemplateSnapshot } from './shared';
-import { RECOMMENDATION_CATEGORY_LABELS } from '../../lib/recommendation-categories';
+import { resolveCoverUrl, requireTemplateSnapshot } from './shared';
 import { reportContentHash, resolveRenderedReportId, resolveResultsRow, type TranslationIdentity } from './report-grain';
 import { resolveReportPdfFooterContext, type ReportPdfFooterContext } from './report-pdf-footer';
 import { InspectionSubService } from './base';
-import { DefectCategoryService } from './defect-category.service';
-import { buildCostTables } from '../../lib/pca-costs';
-import { CostItemService } from '../cost-item.service';
 import { resolveReportTier } from '../../lib/report-tier';
-import { assignPhotoNumbers, derivePhotoMode, buildPhotoRefIndex, resolvePhotoRef, type AppendixPhoto, type PhotoMode } from '../../lib/report-photos';
-import { computeConformance, deriveConformanceInput, type AstmConformance } from '../../lib/pca-conformance';
-import { RELIANCE_TEMPLATES } from '@core/field-ui/shared/pca-reliance-text';
-import { ComplianceService } from '../compliance/pca-compliance.service';
 import type { ScopedDB } from '../../lib/db/scoped';
 import type { ImagesBinding } from '../../lib/media/strip-exif';
-import type {
-    PhotoEntry,
-    CannedState,
-    DefectState,
-    ResultsProjection,
-} from '@core/field-ui/shared/results-doc.types';
+import type { ResultsProjection } from '@core/field-ui/shared/results-doc.types';
+import type { SchemaData } from './report-schema-types';
+import type { ReportMediaContext } from '../../lib/report-video';
+import { buildReportSections, numberReportPhotos, resolveReportLevels } from './inspection-report-sections';
+import { resolveDefectCategories } from './inspection-report-categories';
+import {
+    resolveReportAmendmentTrail,
+    resolveReportInspector,
+    resolveReportReinspection,
+    resolveReportSignature,
+    resolveReportTenantFlags,
+} from './inspection-report-meta';
+import {
+    resolveReportCompliance,
+    resolveReportCostTables,
+    resolveReportUnits,
+} from './inspection-report-commercial';
 
-import type {
-    CannedDefect, CannedInfoComment, SchemaData, SchemaItem, SchemaSection,
-} from './report-schema-types';
-
-/**
- * Authoring unification Plan-4 module K — pure decision of whether a defect's
- * category counts toward the report Summary rollup. Resolves `category`
- * (a `defect_categories.id` OR a legacy seed name, e.g. seed template JSON
- * still stores `"safety"`) against the tenant's rows by id-or-name, matching
- * how `categoryColor` is resolved in `getReportData`. An unresolved/absent
- * category defaults to `true` — a defect must never be silently dropped from
- * the Summary just because its category can't be matched.
- */
-export function defectDrivesSummary(
-    category: string | null | undefined,
-    cats: Array<{ id: string; name: string; drivesSummary: boolean }>,
-): boolean {
-    if (!category) return true;
-    const row = cats.find((c) => c.id === category || c.name === category);
-    return row ? row.drivesSummary : true;
-}
+export { defectDrivesSummary } from './inspection-report-categories';
 
 /**
  * Report data aggregation: getReportData (the resolved, render-ready report
@@ -207,83 +177,12 @@ export class InspectionReportService extends InspectionSubService {
         //   2. inspection.templateSnapshot.ratingSystem  ← phase 2 swap target
         //   3. template.rating_system_id → live rating_systems row
         //   4. legacy template.schema.ratingSystem.levels
-        let levels: RatingLevel[] = [];
-        const snapshotRaw = (resultsRow as unknown as { ratingSystemSnapshot?: unknown })?.ratingSystemSnapshot;
-        if (snapshotRaw) {
-            const snap = typeof snapshotRaw === 'string' ? JSON.parse(snapshotRaw) : snapshotRaw;
-            if (snap && Array.isArray((snap as { levels?: unknown }).levels)) {
-                levels = mapRatingSystemLevels((snap as { levels: Array<Record<string, unknown>> }).levels);
-            }
-        }
-        if (levels.length === 0) {
-            // Precedence step 2. The snapshot is now guaranteed to exist, so
-            // the old `hasInspectionSnapshot` guard would always be true.
-            const snapLevels = (inspectionSnapshot as unknown as { ratingSystem?: { levels?: unknown[] } }).ratingSystem?.levels;
-            if (Array.isArray(snapLevels)) {
-                levels = mapRatingSystemLevels(snapLevels as Array<Record<string, unknown>>);
-            }
-        }
-        if (levels.length === 0 && template && (template as unknown as { ratingSystemId?: string | null }).ratingSystemId) {
-            const ratingSystemId = (template as unknown as { ratingSystemId: string | null }).ratingSystemId as string | null;
-            if (ratingSystemId) {
-                const { ratingSystems } = await import('../../lib/db/schema');
-                const sysRow = await db.select().from(ratingSystems)
-                    .where(and(eq(ratingSystems.id, ratingSystemId), eq(ratingSystems.tenantId, tenantId)))
-                    .get();
-                if (sysRow) {
-                    const rawLevels = sysRow.levels as unknown;
-                    const lvlArr = typeof rawLevels === 'string' ? JSON.parse(rawLevels) : rawLevels;
-                    if (Array.isArray(lvlArr)) levels = mapRatingSystemLevels(lvlArr);
-                }
-            }
-        }
-        if (levels.length === 0) {
-            levels = schemaData.ratingSystem?.levels ?? [];
-        }
+        const levels = await resolveReportLevels({ db, tenantId, template, resultsRow, inspectionSnapshot, schemaData });
         const resultData: ResultsProjection = resultsRow?.data
             ? (typeof resultsRow.data === 'string' ? JSON.parse(resultsRow.data) : resultsRow.data) as ResultsProjection
             : {};
 
         const stats = computeReportStats(schemaData.sections, resultData, levels);
-
-        // Plan 7 — map a stored media entry → its report photo object. Photos keep
-        // the existing { key: displayKey, originalKey, url } shape; videos additionally
-        // carry the resolved media kind (player vs poster) when `videoCtx` is present.
-        // Without `videoCtx` (legacy callers) it degrades to the photo-only shape.
-        const mapReportPhoto = (p: PhotoEntry) => {
-            const isVideo = p.mediaType === 'video';
-            const displayKey = p.annotatedKey || p.croppedKey || p.key;
-            const url = isVideo ? '' : makePhotoUrl(displayKey);
-            const base = { key: displayKey, originalKey: p.key, url };
-            if (!videoCtx) return base;
-            const media = selectReportMedia(
-                { key: displayKey, url, mediaType: p.mediaType, provider: p.provider, streamUid: p.streamUid, mediaId: p.mediaId, posterKey: p.posterKey, posterPct: p.posterPct, durationSec: p.durationSec },
-                videoCtx,
-            );
-            return { ...base, media };
-        };
-
-        // Spec 5B helper — for a given item, resolve the effective set of
-        // included comments per tab. Honors per-inspection toggles + text
-        // overrides, falling back to the template's `default: true` flag.
-        function resolveTab<T extends CannedInfoComment | CannedDefect>(
-            templateEntries: T[] | undefined,
-            states: CannedState[] | DefectState[] | undefined,
-        ): Array<T & { included: boolean; effectiveComment: string }> {
-            if (!templateEntries) return [];
-            const stateMap = new Map<string, CannedState | DefectState>();
-            for (const s of states ?? []) stateMap.set(s.cannedId, s);
-            return templateEntries.map(e => {
-                const st = stateMap.get(e.id);
-                const included = st ? !!st.included : !!e.default;
-                const override = st && typeof st.comment === 'string' && st.comment.length > 0 ? st.comment : null;
-                return {
-                    ...e,
-                    included,
-                    effectiveComment: override ?? e.comment,
-                };
-            });
-        }
 
         // Authoring unification Plan-4 module K — resolve the tenant's defect
         // categories ONCE (seeding the 3 canonical rows on first use), so the
@@ -292,231 +191,13 @@ export class InspectionReportService extends InspectionSubService {
         // and id: seed template JSON stores category NAMES ("safety"), while
         // a template authored after Plan-4 may store a defect_categories.id.
         const frozenLook = frozenPresentation(pinned); // categories and zone as published (version 4+); older versions read them live
-        const defectCategories = frozenLook?.defectCategories ?? await new DefectCategoryService(this.db).listOrDefaults(tenantId);
-        const categoryColorByKey = new Map<string, string>();
-        for (const cat of defectCategories) {
-            categoryColorByKey.set(cat.name, cat.color);
-            categoryColorByKey.set(cat.id, cat.color);
-        }
+        const defectCategories = await resolveDefectCategories(this.db, tenantId, frozenLook);
 
-        const sections = schemaData.sections.map((sec: SchemaSection) => ({
-            id: sec.id,
-            title: sec.title || (sec as unknown as Record<string, string>).name || 'Untitled',
-            icon: sec.icon ?? null,
-            defectCount: stats.sectionDefects[sec.id] ?? 0,
-            // Track E2 — surface per-section flags so the report viewer can
-            // render the disclaimer + apply the page-break attribute. Null
-            // when unset so the renderer can short-circuit cleanly.
-            disclaimerText:  (typeof sec.disclaimerText === 'string' && sec.disclaimerText.trim().length > 0)
-                ? sec.disclaimerText.trim()
-                : null,
-            alwaysPageBreak: sec.alwaysPageBreak === true,
-            items: sec.items.map((item: SchemaItem) => {
-                const res = readItemEntry(resultData, sec.id, item.id);
-                const ratingId = res.rating ?? null;
-                const bucket = getRatingBucket(ratingId, levels);
-                const level = levels.find((l: RatingLevel) => l.id === ratingId);
+        const sections = buildReportSections({ schemaData, resultData, levels, stats, makePhotoUrl, videoCtx, defectCategories });
 
-                // Phase T (T16): prefer annotated composite when present; expose original via originalKey.
-                // Plan 7: mapReportPhoto enriches video entries with their media kind.
-                // #181 PR-G: skip pending uploads — they have no R2 object yet (would 404 a render).
-                const photos = (res.photos || []).filter(p => !p.pendingUpload).map(mapReportPhoto);
+        const { photoMode, numberedSections, photoAppendix } = numberReportPhotos(sections, inspection);
 
-                // Spec 5B — resolve the three canned-comment tabs.
-                const information = resolveTab(item.tabs?.information, res.tabs?.information);
-                const limitations = resolveTab(item.tabs?.limitations, res.tabs?.limitations);
-                // For defects, also let inspector override category, location, and attach photos.
-                const defectStates = res.tabs?.defects ?? [];
-                const defectStateMap = new Map<string, DefectState>();
-                for (const s of defectStates) defectStateMap.set(s.cannedId, s);
-                const defects = (item.tabs?.defects ?? []).map(d => {
-                    const st = defectStateMap.get(d.id);
-                    const included = st ? !!st.included : !!d.default;
-                    const override = st && typeof st.comment === 'string' && st.comment.length > 0 ? st.comment : null;
-                    const effectiveCategory = st?.category ?? d.category;
-                    // IA-57 — resolve the Mustache vars once and reuse them: the
-                    // comment interpolation and the independent trade/timeframe
-                    // render points must share the same label resolution.
-                    const mustacheVars = resolveDefectMustacheVars(st as DefectCommentState | undefined, d as CannedDefect, res.attributes);
-                    return {
-                        ...d,
-                        included,
-                        effectiveComment: renderTemplate(override ?? d.comment, mustacheVars),
-                        effectiveCategory,
-                        // Authoring unification Plan-4 module K — the tenant's
-                        // configured category color; undefined (no color) falls
-                        // back to DefectCategoryChip's own tokened/muted styling.
-                        categoryColor: categoryColorByKey.get(effectiveCategory),
-                        // Category-axis Summary-inclusion signal
-                        // (defect_categories.drivesSummary), resolved data-driven
-                        // rather than by a hard-coded category name. Exposed on the
-                        // report data model as the foundation for a category-based
-                        // "Summary" view; orthogonal to ReportView's severity-based
-                        // Summary filter (spec §9), which no consumer conflates.
-                        drivesSummary: defectDrivesSummary(effectiveCategory, defectCategories),
-                        effectiveLocation: (typeof st?.location === 'string' && st.location.length > 0) ? st.location : d.location,
-                        // IA-57 — surface trade/timeframe as their own resolved
-                        // labels so they render independently of the comment
-                        // (they were invisible whenever the canned prose lacked
-                        // the {{trade}}/{{timeframe}} placeholder).
-                        effectiveTrade:     mustacheVars.trade,
-                        effectiveTimeframe: mustacheVars.timeframe,
-                        // #181 PR-G: pending uploads have no R2 object yet — skip them.
-                        defectPhotos: (st?.photos ?? []).filter(p => !p.pendingUpload).map(mapReportPhoto),
-                        // Sprint 2 S2-3 — per-defect contractor recommendation.
-                        // Null when the inspector left it blank. There is no
-                        // estimateLow / estimateHigh beside it: a stored finding
-                        // may still hold the pair, and this is one of the reads
-                        // that used to publish it.
-                        recommendationId: st?.recommendationId ?? null,
-                    };
-                });
-
-                // FE-3/B-20 — field-authored custom defects join the resolved
-                // list (they previously reached only the repair list + stats;
-                // the published report silently dropped them).
-                const customDefects = mapCustomDefectsForReport(
-                    (res as { customComments?: { defects?: Array<{ id: string }> } }).customComments,
-                    makePhotoUrl,
-                ).map(cd => ({
-                    ...cd,
-                    categoryColor: categoryColorByKey.get(cd.effectiveCategory),
-                    drivesSummary: defectDrivesSummary(cd.effectiveCategory, defectCategories),
-                }));
-
-                // Sprint 2 S2-3 — when the inspector left the legacy top-level
-                // recommendation empty but tagged the included canned defects,
-                // surface the label at the item level so the report card stack
-                // can render the badge without extending its data contract.
-                //   - recommendation = the most-recent included defect's
-                //     human-readable label (joined with " · " when several)
-                //
-                // The estimateMin / estimateMax pair that used to be computed
-                // here — min(defects[].estimateLow) / max(defects[].estimateHigh),
-                // rendered as an "Estimated cost" badge — is gone. It was the
-                // only reader that turned per-defect cents into a figure printed
-                // under the inspection company's letterhead, and the company
-                // never chose it.
-                let itemRecommendation: string | null = res.recommendation ?? null;
-                const includedDefects = defects.filter(d => d.included);
-                if (itemRecommendation == null) {
-                    const slugs = Array.from(new Set(
-                        includedDefects
-                            .map(d => d.recommendationId)
-                            .filter((s): s is string => typeof s === 'string' && s.length > 0)
-                    ));
-                    if (slugs.length > 0) {
-                        // Resolve labels from the catalog, joined with bullet.
-                        itemRecommendation = slugs
-                            .map(s => RECOMMENDATION_CATEGORY_LABELS.get(s) ?? s)
-                            .join(' · ');
-                    }
-                }
-
-                return {
-                    id: item.id,
-                    label: item.label || (item as unknown as Record<string, string>).name || 'Untitled',
-                    // Carried through untouched. The renderer decides what a
-                    // parent pointer looks like; the projection only refuses to
-                    // be the place it gets lost.
-                    parentId: item.parentId ?? null,
-                    type:  item.type ?? 'rich',
-                    ratingOptions: item.ratingOptions ?? null,
-                    // Spec 5B — pass the raw template canned tabs through so
-                    // the editor can render checkbox toggles. Per-state
-                    // resolution happens client-side; the resolved view is
-                    // also exposed under `resolvedTabs` for report renderers.
-                    tabs: item.tabs ?? null,
-                    rating: ratingId,
-                    ratingColor: getRatingColor(ratingId, levels),
-                    ratingLabel: level?.label ?? ratingId,
-                    severityBucket: bucket,
-                    naKind: getNaKind(ratingId, levels),
-                    notInspectedReason: (res as { notInspectedReason?: string | null }).notInspectedReason ?? null,
-                    notes: res.notes ?? null,
-                    photos,
-                    recommendation: itemRecommendation,
-                    repairItems: mapRepairItems(res),
-                    // Non-rich item types persist the captured value on
-                    // res.value; surface it to the report viewer plus the
-                    // unit from item.options so the customer sees "Year
-                    // built · 1995 · yr" instead of an empty rating chip.
-                    value: toReportItemValue((res as { value?: unknown }).value),
-                    unit:  (item as unknown as { options?: { unit?: string } }).options?.unit ?? null,
-                    // Spec 5B v2 resolved tab payload — report PDFs render
-                    // only entries where `included === true`.
-                    resolvedTabs: {
-                        information,
-                        limitations,
-                        // Canned first, then custom — single list for renderers
-                        // (custom rows carry isCustom: true).
-                        defects: [...defects, ...customDefects],
-                    },
-                    // #119 — re-inspection passthrough. Null on normal reports;
-                    // the report page only consults these when data.reinspection
-                    // is set. `original.photos` are resolved to display URLs so
-                    // the left column can render the baseline finding grayscale.
-                    original: res.original
-                        ? {
-                            rating: res.original.rating ?? null,
-                            notes:  res.original.notes ?? null,
-                            // #181 PR-G: pending uploads have no R2 object yet — skip them.
-                            photos: (res.original.photos || []).filter(p => !p.pendingUpload).map(mapReportPhoto),
-                        }
-                        : null,
-                    followupStatus: res.followupStatus ?? null,
-                    followupNotes:  res.followupNotes ?? null,
-                };
-            }),
-        }));
-
-        // Commercial PCA Phase P — assign continuous, stable photo numbers in
-        // render order and collect the centralized photo appendix (Appendix B).
-        // photoMode derives from the tier (Phase T) with an optional per-
-        // inspection override; computed unconditionally (cheap + deterministic)
-        // so the renderer can branch. See server/lib/report-photos.ts.
-        const photoMode: PhotoMode = derivePhotoMode({
-            reportTier: (inspection as { reportTier?: string | null }).reportTier ?? null,
-            override:   (inspection as { reportPhotoMode?: string | null }).reportPhotoMode ?? null,
-        });
-        const photoNumbering = assignPhotoNumbers(sections as Parameters<typeof assignPhotoNumbers>[0]);
-        // assignPhotoNumbers's declared return type is the generic SectionLike[]
-        // shape it walks; at runtime each section/item is a shallow copy that
-        // keeps every original field (defectCount, rating, ratingColor, ...)
-        // plus `photoNo` stamped onto photo/defectPhoto entries. Cast back to
-        // the specific literal type of `sections` so downstream consumers of
-        // getReportData's inferred return type (report-delivery route,
-        // inspection-analytics.service) keep their existing field access.
-        const numberedSections = photoNumbering.sections as typeof sections;
-        const photoAppendix: AppendixPhoto[] = photoNumbering.appendix;
-
-        // THE INSPECTOR, RESOLVED ONCE. Name, licence and badges are three facts
-        // about one person on one document, so they come from one source or the
-        // report contradicts itself: pinning the badges alone gave a renewed
-        // inspector the old number in the cover strip and the new one on the
-        // signature block.
-        //
-        // The licence is a credential row, seeded ahead of the voluntary badges
-        // by the backfill; `users` carries no licence column.
-        const lead = pinnedLead(pinned);
-        let inspectorName: string | null = null;
-        let inspectorLicense: string | null = null;
-        let credentialSnapshot: RenderableCredential[] = [];
-        if (lead) {
-            inspectorName = lead.name;
-            inspectorLicense = primaryLicenseOf(lead.credentials);
-            credentialSnapshot = lead.credentials;
-        } else if (inspection.inspectorId) {
-            const inspector = await db.select({ name: users.name, email: users.email })
-                .from(users).where(eq(users.id, inspection.inspectorId)).get();
-            // Only the recorded name — never derived from the address, which
-            // once printed a mailbox prefix as the inspector on a published
-            // report. Absent renders as absent (`lint:fabricated-names`).
-            inspectorName = inspector?.name ?? null;
-            credentialSnapshot = await new CredentialService(this.db)
-                .listRenderable(tenantId, inspection.inspectorId);
-            inspectorLicense = primaryLicenseOf(credentialSnapshot);
-        }
+        const { inspectorName, inspectorLicense, credentialSnapshot } = await resolveReportInspector({ db, rawDb: this.db, tenantId, inspection, pinned });
 
         // By report TIER, never by tenant: off for residential (a price is the
         // contractor's to give), on for a full PCA (ASTM E2018 makes the cost
@@ -524,53 +205,7 @@ export class InspectionReportService extends InspectionSubService {
         // TIER, not `propertyType`; this is NOT the per-finding price badge.
         // Why, plus both controls: tests/unit/reports/pca-cost-visibility.spec.ts.
         const showEstimates = inspection.reportTier === 'full_pca';
-        // Report Style Presets — tenant's default appearance profile id (resolved below).
-        let tenantDefaultProfileId: string | null = null;
-        // The per-tenant report-feature flag surfaced to the published report so
-        // the client report can render the "Build repair request" entry. Read
-        // live here (not part of the cached report content).
-        //
-        // `enableRepairList` rode along here until it was removed: it gated a
-        // "View Repair List" button pointing at a page route that never existed,
-        // so the payload fed a renderer which never read the flag.
-        let enableCustomerRepairExport = false;
-        // Commercial PCA Phase C — tenant-level Reserve Schedule (TABLE 2) opt-in
-        // + its assumptions. Read alongside the other tenant report flags.
-        let reserveScheduleEnabled = false;
-        let reserveTermYears = 12;
-        let inflationRateBps: number | null = null;
-        // The tenant timezone anchors ALL report times (a report is a shared
-        // artifact — never the viewer's browser tz). 'UTC' until resolved.
-        let reportTimeZone = 'UTC';
-        try {
-            const cfg = await db.select({
-                defaultProfileId: tenantConfigs.defaultProfileId,
-                enableCustomerRepairExport: tenantConfigs.enableCustomerRepairExport,
-                reserveScheduleEnabled: tenantConfigs.reserveScheduleEnabled,
-                reserveTermYears: tenantConfigs.reserveTermYears,
-                inflationRateBps: tenantConfigs.inflationRateBps,
-                defaultTimezone: tenantConfigs.defaultTimezone,
-            })
-                .from(tenantConfigs)
-                .where(eq(tenantConfigs.tenantId, tenantId))
-                .get();
-            if (cfg) {
-                enableCustomerRepairExport = Boolean(cfg.enableCustomerRepairExport);
-                reserveScheduleEnabled = Boolean(cfg.reserveScheduleEnabled);
-                reserveTermYears = cfg.reserveTermYears ?? 12;
-                inflationRateBps = cfg.inflationRateBps ?? null;
-                reportTimeZone = resolveTenantTimeZone(cfg.defaultTimezone);
-                tenantDefaultProfileId = cfg.defaultProfileId ?? null;
-            }
-        } catch {
-            // tenant_configs row missing — defaults apply.
-        }
-        // The reserve schedule's assumptions are part of the cost opinion a version published, so they are read from
-        // the version, and so is the time zone. The repair-export switch stays live on purpose: it is an access switch.
-        if (pinned?.reserve) {
-            ({ reserveScheduleEnabled, reserveTermYears, inflationRateBps } = pinned.reserve);
-        }
-        if (frozenLook) reportTimeZone = frozenLook.timeZone;
+        const { enableCustomerRepairExport, reserveScheduleEnabled, reserveTermYears, inflationRateBps, reportTimeZone, tenantDefaultProfileId } = await resolveReportTenantFlags({ db, tenantId, pinned, frozenLook });
         // Report Style Presets (Plan 1a) — three-tier resolution + field-level tweaks.
         const insp = inspection as { profileOverride?: string | null; badgeLayoutOverride?: string | null; reportPhotoColumns?: number | null };
         // Same rule as the badges: a pinned version keeps the appearance it was
@@ -603,42 +238,7 @@ export class InspectionReportService extends InspectionSubService {
             storedTier: (inspection as { reportTier?: 'light_commercial' | 'full_pca' | null }).reportTier ?? null,
         });
 
-        // Commercial PCA Phase C/T — manual cost line items -> two render tables
-        // (Opinion of Cost + opt-in Reserve Schedule) + the Phase S ES roll-up.
-        // Cost tables are a commercial-PCA construct, gated on report tier: a
-        // residential inspection (reportTier null) must NOT surface them — else,
-        // e.g., a tenant with reserveScheduleEnabled on would render an empty
-        // Reserve Schedule on every residential report. See #234 follow-up.
-        const costItemRows = reportTier
-            ? frozenCostItems<Awaited<ReturnType<CostItemService['listByInspection']>>[number]>(pinned)
-                ?? await new CostItemService(this.db).listByInspection(inspectionId, tenantId)
-            : [];
-        const costTables = reportTier
-            ? buildCostTables(
-                costItemRows,
-                { reserveScheduleEnabled, reserveTermYears, inflationRateBps },
-                frozenCostYear(pinned, new Date().getFullYear()),
-                (inspection as { sqft?: number | null }).sqft ?? null,
-            )
-            : null;
-
-        // Commercial PCA Phase P/C seam — resolve each reserve row's photo_ref to
-        // its assigned appendix photo number for the PHOTO NO. column. Built once
-        // here (not threaded into pca-costs.ts, which stays IO/photo-free) now
-        // that both the reserve schedule and photoAppendix are available.
-        const photoRefIndex = buildPhotoRefIndex(photoAppendix);
-        const resolvedCostTables = costTables?.reserveSchedule
-            ? {
-                ...costTables,
-                reserveSchedule: {
-                    ...costTables.reserveSchedule,
-                    rows: costTables.reserveSchedule.rows.map((row) => ({
-                        ...row,
-                        photoNo: resolvePhotoRef(photoRefIndex, row.item.photoRef),
-                    })),
-                },
-            }
-            : costTables;
+        const resolvedCostTables = await resolveReportCostTables({ rawDb: this.db, tenantId, inspectionId, pinned, reportTier, reserveScheduleEnabled, reserveTermYears, inflationRateBps, sqft: (inspection as { sqft?: number | null }).sqft ?? null, photoAppendix });
 
         // Commercial PCA Phase F — server-resolved Building Profile rows (presets
         // stay server-only). Renders only when propertyType is set + a field is
@@ -670,182 +270,15 @@ export class InspectionReportService extends InspectionSubService {
             ? buildReportOutline(gatedSectionRegistry(reportTier === 'full_pca' ? 'full' : 'light'))
             : [];
 
-        // #120 — amendment trail. Surfaced to the client report page so a
-        // re-published report shows "Amended on …" + per-version reasons.
-        // Only meaningful when there is more than one published version; live
-        // edits do not create versions, so the banner stays hidden until an
-        // actual re-publish. Reason reuses report_versions.summary.
-        const versionRows = await db.select({
-            versionNumber: reportVersions.versionNumber,
-            publishedAt:   reportVersions.publishedAt,
-            summary:       reportVersions.summary,
-            isAmendment:   reportVersions.isAmendment,
-        })
-            .from(reportVersions)
-            .where(and(
-                reportVersionScope(tenantId, inspectionId, renderedReportId, legacyIsMine),
-                // A version of the report cannot list the amendments that came after it.
-                ...(pinned && typeof versionNumber === 'number' ? [lte(reportVersions.versionNumber, versionNumber)] : []),
-            ))
-            .orderBy(desc(reportVersions.versionNumber))
-            .all();
-        const amendmentTrail = {
-            amended: versionRows.length > 1,
-            latestVersion: versionRows[0]?.versionNumber ?? 0,
-            versions: versionRows.map(v => ({
-                versionNumber: v.versionNumber,
-                publishedAt:   v.publishedAt,
-                reason:        v.summary ?? null,
-                isAmendment:   v.isAmendment,
-            })),
-        };
+        const amendmentTrail = await resolveReportAmendmentTrail({ db, tenantId, inspectionId, renderedReportId, legacyIsMine, pinned, versionNumber });
 
-        // #119 — re-inspection context for the report page. When this
-        // inspection is a re-inspection, the page renders only the carried
-        // items with a left(original)/right(follow-up) layout. The status
-        // catalog is the tenant's (falls back to defaults) so the follow-up
-        // badge can resolve a human label from item.followupStatus.
-        const reinspection = inspection.sourceInspectionId
-            ? {
-                round: inspection.reinspectionRound ?? 1,
-                rootInspectionId: inspection.rootInspectionId,
-                statuses: parseReinspectionStatuses(
-                    (await db.select({ s: tenantConfigs.reinspectionStatuses })
-                        .from(tenantConfigs)
-                        .where(eq(tenantConfigs.tenantId, tenantId))
-                        .get())?.s ?? null,
-                ),
-            }
-            : null;
+        const reinspection = await resolveReportReinspection({ db, tenantId, inspection });
 
-        // Layer-2 report signature + cryptographic verification metadata.
-        // Both fields are null for draft/submitted reports; once published the
-        // report page renders the inspector signature block and a verifiable QR.
-        // A pinned version IS a published document, whatever the order's status says now: the inspector may be
-        // editing the next version while the client still reads this one.
-        const isPublished = pinned !== null || isReportPublished(inspection.reportStatus);
+        const { isPublished, signature, verification } = await resolveReportSignature({ db, tenantId, inspectionId, renderedReportId, legacyIsMine, pinned, versionNumber, reportStatus: inspection.reportStatus, resultsRow, inspectorName, inspectorLicense });
 
-        // Extract _inspector_signature from the already-loaded results row.
-        type InspectorSig = { signatureBase64?: string | null; signedAt?: number | null; userId?: string | null; auto?: boolean };
-        const resultsData = resultsRow?.data as Record<string, unknown> | null | undefined;
-        const rawSig = resultsData?._inspector_signature as InspectorSig | undefined;
+        const { astmConformance, reportSignoffs, psq, documentReview, relianceText } = await resolveReportCompliance({ rawDb: this.db, tenantId, inspectionId, reportTier, inspection, pinned, signing: this.signing });
 
-        // `method` is a DOMAIN state, decided
-        // here where the record is, and not inferrable downstream. It used to be
-        // an object built with `?? null` on every field, so "nobody signed this"
-        // and "signed, image missing" reached the renderer as the same value —
-        // and the renderer resolved that ambiguity by drawing the inspector's
-        // NAME as their signature. A published report therefore claimed a signing
-        // event that had not happened. Production: 7 of 7 published reports.
-        //
-        // 'none' is a state, not a missing value. The renderer must attribute
-        // authorship without any signing verb; a name is never a signature.
-        const signatureMethod: 'none' | 'manual' | 'authorized_auto' =
-            !rawSig?.signatureBase64 ? 'none' : (rawSig.auto === true ? 'authorized_auto' : 'manual');
-        const signature = isPublished
-            ? {
-                method:          signatureMethod,
-                signatureBase64: signatureMethod === 'none' ? null : rawSig!.signatureBase64!,
-                signedAt:        signatureMethod === 'none' ? null : (rawSig?.signedAt ?? null),
-                inspectorName,
-                inspectorLicense,
-            }
-            : null;
-
-        let verification: { versionNumber: number; contentHash: string | null; verifyToken: string; publishedAt: number | null } | null = null;
-        if (isPublished) {
-            const vrow = await db.select({
-                versionNumber:     reportVersions.versionNumber,
-                contentHash:       reportVersions.contentHash,
-                verificationToken: reportVersions.verificationToken,
-                publishedAt:       reportVersions.publishedAt,
-            }).from(reportVersions)
-                .where(and(
-                    reportVersionScope(tenantId, inspectionId, renderedReportId, legacyIsMine),
-                    // The version the reader holds, not the newest: a render of version 1 carries version 1's token.
-                    ...(pinned && typeof versionNumber === 'number' ? [eq(reportVersions.versionNumber, versionNumber)] : []),
-                ))
-                .orderBy(desc(reportVersions.versionNumber))
-                .limit(1)
-                .get();
-            if (vrow?.verificationToken) {
-                verification = {
-                    versionNumber: vrow.versionNumber,
-                    contentHash:   vrow.contentHash ?? null,
-                    verifyToken:   vrow.verificationToken,
-                    publishedAt:   vrow.publishedAt ? Math.floor(vrow.publishedAt.getTime() / 1000) : null,
-                };
-            }
-        }
-
-        // Commercial PCA Phase M — ASTM E2018 compliance artifacts (sign-off,
-        // PSQ, document review, computed conformance, and reliance text), gated
-        // to full_pca so light/residential reports keep the fields
-        // null/empty/seeded and pay no extra reads. Deviations reuse the same
-        // `inspection.deviations` array `pcaReport` reads above (Phase S) — no
-        // separate `.list()` call.
-        const isFullPca = reportTier === 'full_pca';
-        let astmConformance: AstmConformance | null = null;
-        type RawReportSignoff = Awaited<ReturnType<ComplianceService['getCompliance']>>['reportSignoffs'][number];
-        let reportSignoffs: Array<Omit<RawReportSignoff, 'signedAt'> & { signedAt: number }> = [];
-        let psq: { status: string; responses: Record<string, unknown> | null } | null = null;
-        let documentReview: Awaited<ReturnType<ComplianceService['getCompliance']>>['documentReview'] = [];
-        let relianceText: typeof RELIANCE_TEMPLATES = { ...RELIANCE_TEMPLATES };
-        if (isFullPca) {
-            const compliance = new ComplianceService(this.db, this.signing?.current ?? '', this.signing?.previous ?? []);
-            const c = frozenCompliance<Awaited<ReturnType<ComplianceService['getCompliance']>>>(pinned)
-                ?? await compliance.getCompliance(tenantId, inspectionId);
-            const deviations = (inspection as { deviations?: Deviation[] | null }).deviations ?? [];
-            // `signedAt` is a drizzle `timestamp_ms` column — reads yield Date
-            // instances at runtime. The wire contract (ReportSignoffView.signedAt
-            // in app/components/portal/sections/report/types.ts) is epoch-ms
-            // number; normalize here the same way the admin compliance route
-            // does (server/api/inspections/compliance.ts's toMs/serializeSignoff)
-            // so both paths agree on the wire shape.
-            reportSignoffs = c.reportSignoffs.map((row) => ({
-                ...row,
-                signedAt: row.signedAt instanceof Date ? row.signedAt.getTime() : Number(row.signedAt),
-            }));
-            psq = c.psq ? { status: c.psq.status, responses: (c.psq.responses as Record<string, unknown> | null) ?? null } : null;
-            documentReview = c.documentReview;
-            astmConformance = computeConformance(deriveConformanceInput({
-                reportSignoffs: c.reportSignoffs,
-                deviations,
-                psqStatus: c.psq?.status ?? null,
-                psqDisclosedInDeviations: deviations.some((d) => d.area === 'PSQ'),
-            }));
-            // Phase S pca_narrative may carry inspector-edited reliance text;
-            // fall back to the seeded ASTM boilerplate per-field.
-            const narr = (inspection as { pcaNarrative?: { userReliance?: string; pointInTime?: string; siteSpecific?: string } }).pcaNarrative;
-            relianceText = {
-                userReliance: narr?.userReliance || RELIANCE_TEMPLATES.userReliance,
-                pointInTime:  narr?.pointInTime  || RELIANCE_TEMPLATES.pointInTime,
-                siteSpecific: narr?.siteSpecific || RELIANCE_TEMPLATES.siteSpecific,
-            };
-        }
-
-        // Commercial PCA Phase U — per-unit payload. `unit_inspection_mode` is
-        // Phase F's column (default 'tagged'); read defensively so this stays a
-        // no-op until Phase F lands and for every non-per_unit inspection.
-        const unitInspectionMode =
-            (inspection as { unitInspectionMode?: 'tagged' | 'per_unit' | null }).unitInspectionMode ?? 'tagged';
-        const unitRows = freezeUnitRows(await db.select().from(inspectionUnits)
-            .where(and(eq(inspectionUnits.tenantId, tenantId), eq(inspectionUnits.inspectionId, inspectionId)))
-            .orderBy(asc(inspectionUnits.sortOrder)).all(), pinned);
-        // Only kind='unit' rows form matrix rows; buildings/floors are grouping.
-        const matrixUnits = unitRows
-            .filter((u) => u.kind === 'unit')
-            .map((u) => ({ id: u.id, label: u.name }));
-        const perUnit = unitInspectionMode === 'per_unit';
-        // Pass the COMPLETE section id list so a per-unit finding in a section
-        // that is not otherwise expanded still lands in the matrix.
-        const sectionIds = sections.map((s) => s.id);
-        const unitConditionMatrix = perUnit
-            ? buildUnitConditionMatrix(matrixUnits, resultData as Record<string, unknown>, levels, sectionIds)
-            : [];
-        const unitDefectCounts = perUnit
-            ? defectCountsByUnit(matrixUnits, resultData as Record<string, unknown>, levels)
-            : {};
+        const { unitInspectionMode, units, unitConditionMatrix, defectCountsByUnit } = await resolveReportUnits({ db, tenantId, inspectionId, pinned, inspection, sectionIds: sections.map((s) => s.id), resultData, levels });
 
         // The staff editor, the PDF and the Word export use the whole row. Two columns the account track withholds from agents
         // (agent.schema.ts), the private `internalNotes` and the commercial `price`, are removed here as well; the response for a
@@ -894,12 +327,9 @@ export class InspectionReportService extends InspectionSubService {
             // unchanged (additive fields only). Mode is also surfaced for the
             // Phase S walk-through narrative.
             unitInspectionMode,
-            units: unitRows.map((u) => ({
-                id: u.id, label: u.name, kind: u.kind, type: u.type,
-                parentUnitId: u.parentUnitId, sortOrder: u.sortOrder, attrs: u.attrs ?? null,
-            })),
+            units,
             unitConditionMatrix,
-            defectCountsByUnit: unitDefectCounts,
+            defectCountsByUnit,
             samplingDeclaration: (inspection as { samplingDeclaration?: unknown }).samplingDeclaration ?? null,
             // Layer-2 report signature + verification.
             isPublished,

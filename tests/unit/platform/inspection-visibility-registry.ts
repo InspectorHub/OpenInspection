@@ -154,7 +154,9 @@ export const API_FILE_CLASSIFICATION: Record<string, Entry> = {
     'server/api/invoices.ts': E('scoped-service', 'the list is cut to visible inspections; mutations are owner/manager'),
     'server/api/metrics.ts': E('scoped-service', 'a restricted caller gets the own-row view'),
     'server/api/ics.ts': E('self-only', 'a token resolves to one user and that user own roster'),
-    'server/api/sms.ts': E('handler-assert', 'public opt-in and webhooks are token-driven; GET /sms/consent asserts visibility; the rest is owner/manager'),
+    // (server/api/sms.ts was classified here on main; the split moved its only
+    // inspection-table import into ./sms/admin-routes.ts, classified above.)
+    'server/api/sms/admin-routes.ts': E('handler-assert', 'GET /sms/consent asserts the inspection is visible via requireVisibleInspection; attest, test-send and config are owner/manager'),
     'server/api/agent/photo.ts': E('self-only', 'agent report photos: published and released reports only, and only the repair items the agent is entitled to see'),
     'server/api/agent.ts': E('self-only', 'the agent portal is keyed to the signed-in agent account; the leaderboard is owner/manager'),
     'server/api/inspections/statutory-details.ts': E('guarded-by-path', '/{id}/statutory-details routes'),
@@ -165,8 +167,11 @@ export const API_FILE_CLASSIFICATION: Record<string, Entry> = {
     // Admin-only.
     'server/api/admin/admin-esign.ts': E('admin-only', 'every route is requireRole(owner, manager)'),
     // Reached by a token the recipient holds.
-    'server/api/bookings/agreement.ts': E('public-token', 'signing and checkout tokens'),
+    // (server/api/bookings/agreement.ts was classified here on main; the split
+    // moved its only inspection-table imports into ./agreement-read.ts, classified above.)
+    'server/api/bookings/agreement-read.ts': E('public-token', 'signer token resolves the envelope; checkout reads only that envelope inspection and invoice'),
     'server/api/public-report.ts': E('public-token', 'published report links'),
+    'server/api/public/report-handlers.ts': E('public-token', 'published report link token, render token or owner preview; publish-gated and tenant-scoped'),
     'server/api/public-share.ts': E('public-token', 'share tokens'),
     'server/api/public/deposit-intent.ts': E('public-token', 'checkout token'),
     'server/api/public/uploads.ts': E('public-token', 'upload token'),

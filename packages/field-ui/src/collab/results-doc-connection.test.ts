@@ -327,7 +327,7 @@ describe('a discarded local copy (#478)', () => {
         expect(handle.discarded).toEqual(notices[0]);
         // The backup slot holds the discarded copy: it round-trips with both findings.
         expect(saved).toHaveLength(1);
-        expect(saved[0]?.info).toEqual({ storedGen: 'gen-old-0001', serverGen: 'gen-new-0002' });
+        expect(saved[0]?.info).toEqual({ storedGen: 'gen-old-0001' });
         const copy = new Y.Doc();
         Y.applyUpdate(copy, saved[0]?.update ?? new Uint8Array());
         expect(copy.getMap('results').size).toBe(2);

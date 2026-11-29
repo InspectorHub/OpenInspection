@@ -99,6 +99,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const { forbidden, token } = await requireAdminLoader(context, request);
   if (forbidden) return { forbidden: true as const };
   const api = createApi(context, { token });
+  // loader-budget-allow: seven independent reads, all consumed by the first paint (rules, services, logs, config, both template channels, role profiles)
   const [rulesRes, svcRes, logsRes, cfgRes, emailTplRes, smsTplRes, roleProfilesRes] = await Promise.all([
     api.automations.index.$get().catch(() => null),
     api.services.index.$get({}).catch(() => null),

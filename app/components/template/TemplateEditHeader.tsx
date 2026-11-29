@@ -1,0 +1,129 @@
+// Template editor header: statutory-form banner, toolbar (name, preview, rating
+// system, save) and the property-type / appearance bar. Split out of
+// ./template-edit.tsx (app/routes) at the 400-line ceiling.
+// Behavior-preserving move: no logic changed, only the module boundary.
+import type { ComponentProps } from "react";
+import { Link } from "react-router";
+import { CLIENT_PROFILE_LIST } from "~/lib/report-style/profiles-client";
+import { Icon, Button, Banner } from "@core/shared-ui";
+import { ThemeSegmentControl } from "~/components/sidebar/ThemeSegmentControl";
+import { textInputSize } from "~/lib/text-input-width";
+import { TemplatePropertyTypePanel } from "~/components/template/TemplatePropertyTypePanel";
+import { m } from "~/paraglide/messages";
+import type { PropertyType } from "~/components/template/types";
+
+export interface TemplateEditHeaderProps {
+  statutoryFormId: string | null;
+  templateName: string;
+  onTemplateNameChange: (name: string) => void;
+  initialVersion: number;
+  previewMode: boolean;
+  onTogglePreview: () => void;
+  onOpenRatingSystem: () => void;
+  onSave: () => void;
+  saving: boolean;
+  saveSuccess: boolean;
+  propertyType: PropertyType | undefined;
+  commercialSubtype: string | undefined;
+  onPropertyTypeChange: ComponentProps<typeof TemplatePropertyTypePanel>["onChange"];
+  defaultProfileId: string;
+  onDefaultProfileIdChange: (id: string) => void;
+  /** The save error from the guarded submit, if any. */
+  saveError?: string;
+}
+
+export function TemplateEditHeader(props: TemplateEditHeaderProps) {
+  const {
+    statutoryFormId, templateName, onTemplateNameChange, initialVersion,
+    previewMode, onTogglePreview, onOpenRatingSystem, onSave, saving, saveSuccess,
+    propertyType, commercialSubtype, onPropertyTypeChange,
+    defaultProfileId, onDefaultProfileIdChange, saveError,
+  } = props;
+  return (
+    <>
+      {/* A platform-supplied statutory template. Said once, at the top, rather
+          than disabling forty controls individually: the server refuses every
+          structural write on this template, so the honest thing is to tell the
+          reader why before they try, not after. `info` because nothing is
+          wrong — this is whose template it is. */}
+      {statutoryFormId ? (
+        <Banner tone="info">
+          This template produces the official form{" "}
+          <span className="font-mono">{statutoryFormId}</span> and is supplied with the
+          software. Its structure is read-only. Duplicate it to build your own version.
+        </Banner>
+      ) : null}
+      {/* Toolbar */}
+      <header className="flex items-center justify-between h-12 px-4 border-b border-ih-border bg-ih-bg-card shrink-0">
+        <div className="flex items-center gap-3 min-w-0 flex-1">
+          <Link to="/library/templates" className="inline-flex items-center gap-1 shrink-0 text-ih-fg-3 hover:text-ih-fg-2 text-[13px]"><Icon name="chevL" size={14} /> {m.templates_breadcrumb_current()}</Link>
+          {/* F38 — this was `w-48`: a 192px box for a name that is routinely
+              longer. "Standard Residential Inspection" rendered as "Standard
+              Residential Inspec", clipped by 31px with `text-overflow: clip`,
+              so there was not even an ellipsis to say something was missing —
+              while ~600px of toolbar sat empty to the right of it.
+
+              `size` asks the input to be as wide as its CONTENT, which is the
+              actual requirement ("I can read the name I am editing"), floored
+              so an empty name is still a visible target and capped so a very
+              long one cannot push the toolbar's buttons around. `min-w-0`
+              lets it give that width back when the toolbar is genuinely
+              short of room. */}
+          <input
+            value={templateName}
+            onChange={(e) => onTemplateNameChange(e.target.value)}
+            size={textInputSize(templateName)}
+            aria-label={m.templates_name_label()}
+            className="text-[14px] font-bold bg-transparent border-b border-transparent focus:border-ih-primary outline-none text-ih-fg-1 min-w-0 max-w-full"
+          />
+          <span className="text-[10px] font-mono text-ih-fg-3">v{initialVersion}</span>
+        </div>
+        <div className="flex items-center gap-2">
+          {/* Shared theme control (xl+; this bare route has no mobile drawer). */}
+          <ThemeSegmentControl className="hidden xl:flex" />
+          {/* Bespoke: active "watch" tone would fight Button's ghost hover/selected treatment. */}
+          <button
+            onClick={() => onTogglePreview()}
+            className={`min-h-7 py-1 px-3 rounded-md text-[12px] font-bold text-center transition-colors ${previewMode ? "bg-ih-watch-bg text-ih-watch-fg" : "bg-ih-bg-muted text-ih-fg-2"}`}
+          >
+            {previewMode ? m.templates_edit_exit_preview() : m.templates_edit_preview()}
+          </button>
+          <Button variant="secondary" size="sm" onClick={() => onOpenRatingSystem()}>
+            {m.templates_edit_rating_system()}
+          </Button>
+          <Button variant="primary" size="sm" onClick={onSave} pending={saving} aria-busy={saving || undefined}>
+            {saving ? m.templates_edit_saving() : saveSuccess ? m.templates_edit_saved() : m.common_save()}
+          </Button>
+        </div>
+      </header>
+
+      <div className="flex items-center h-10 px-4 border-b border-ih-border bg-ih-bg-card shrink-0 gap-4">
+        <TemplatePropertyTypePanel
+          propertyType={propertyType}
+          commercialSubtype={commercialSubtype}
+          onChange={onPropertyTypeChange}
+        />
+        <label className="flex items-center gap-2 text-[12px] text-ih-fg-3 whitespace-nowrap" title={m.templates_edit_appearance_help()}>
+          {m.templates_edit_appearance_label()}
+          <select
+            value={defaultProfileId}
+            onChange={(e) => onDefaultProfileIdChange(e.target.value)}
+            className="h-7 px-2 rounded-md border border-ih-border bg-ih-bg-card text-ih-fg-1 text-[12px] focus:border-ih-primary focus:shadow-ih-focus outline-none"
+            data-testid="template-default-profile"
+          >
+            <option value="">{m.templates_edit_appearance_inherit()}</option>
+            {CLIENT_PROFILE_LIST.map((p) => (
+              <option key={p.id} value={p.id}>{p.name}</option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      {saveError && (
+        <div className="px-4 py-2 bg-ih-bad-bg text-ih-bad-fg text-[12px] font-medium">
+          {saveError}
+        </div>
+      )}
+    </>
+  );
+}

@@ -25,7 +25,7 @@ import { latestVersionSql } from './published-state';
  * question the UI should answer differently on two page loads.
  */
 export async function listReports(
-    db: DrizzleD1Database,
+    db: DrizzleD1Database<Record<string, unknown>>,
     tenantId: string,
     inspectionId: string,
 ): Promise<Array<typeof reports.$inferSelect>> {
@@ -265,7 +265,7 @@ export interface ReportListItem {
  * bullet is a page that gets slower with every report sold.
  */
 export async function listReportsForHub(
-    db: DrizzleD1Database,
+    db: DrizzleD1Database<Record<string, unknown>>,
     tenantId: string,
     inspectionId: string,
 ): Promise<ReportListItem[]> {

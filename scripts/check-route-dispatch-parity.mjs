@@ -46,7 +46,7 @@
  *
  * Usage: node scripts/check-route-dispatch-parity.mjs
  */
-import { collectMounts, readSource, repoRoot, stripComments } from "./lib/route-source.mjs";
+import { collectMounts, readSource, repoRoot, resolveMountFiles, stripComments } from "./lib/route-source.mjs";
 import { join } from "node:path";
 
 const ROOT = repoRoot(import.meta.url, "..");
@@ -55,6 +55,17 @@ const HONO_SOURCES = [
   { path: join(ROOT, "server", "index.ts"), label: "server/index.ts" },
   { path: join(ROOT, "server", "portal", "integration.module.ts"), label: "server/portal/integration.module.ts" },
 ];
+/**
+ * The files whose text the root-mount scan reads: the entry plus the
+ * `server/routes-*.ts` mount groups it composes. `collectMounts` above
+ * already follows those groups for the mounted set; this scan must read
+ * the same files, or a `.route('/', X)` written in a mount group would
+ * never be resolved to the addresses X serves.
+ */
+const indexText = readSource(HONO_SOURCES[0].path);
+const ROOT_SCAN_FILES = indexText === null
+  ? HONO_SOURCES
+  : [...HONO_SOURCES, ...resolveMountFiles(HONO_SOURCES[0].path, indexText)];
 
 /**
  * Sub-routers mounted at `'/'`, with the top-level addresses they serve and the
@@ -64,7 +75,7 @@ const HONO_SOURCES = [
  */
 const ROOT_MOUNTS = new Map([
   ["ssoRootRoutes", {
-    module: join(ROOT, "server", "api", "auth.ts"),
+    module: join(ROOT, "server", "api", "auth", "sso.ts"),
     paths: ["/sso"],
     verify: "path: '/sso'",
     why: "portal mints an ABSOLUTE /sso URL and the browser follows it, so this one auth route answers at the root as well as under /api/auth",
@@ -150,7 +161,7 @@ for (const src of HONO_SOURCES) {
  * check each declaration against the sub-router's own module.
  */
 const rootMountUses = [];
-for (const src of HONO_SOURCES) {
+for (const src of ROOT_SCAN_FILES) {
   const text = readSource(src.path);
   if (text === null) continue;
   for (const m of stripComments(text).matchAll(/\.route\(\s*['"]\/['"]\s*,\s*([A-Za-z_$][\w$]*)/g)) {

@@ -79,6 +79,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const year = Number(start.slice(0, 4));
   const weekStart = startOfCivilWeek(start);
 
+  // loader-budget-allow: nine independent reads, all consumed by the first paint (availability, overrides, members, calendar status, ICS links, blocks, config, holiday preview, week summary)
   const [availRes, overridesRes, membersRes, calendarStatusRes, icsLinksRes, blocksRes, configRes, previewRes, weekSummaryRes] =
     await Promise.all([
       api.availability.index.$get({ query: inspectorId ? { inspectorId } : {} }).catch(() => null),

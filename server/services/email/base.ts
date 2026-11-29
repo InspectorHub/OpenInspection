@@ -12,7 +12,8 @@ import type { EmailProvider } from '../../lib/email/provider';
 import type { EmailDedupePort } from '../../lib/email/dedupe';
 import { isAccountEmailClass, type OutboundCoolingPort } from '../../lib/email/outbound-cooling-window';
 import { deliverWithUnsubscribe, type UnsubscribeLinkPort } from '../../lib/notifications/unsubscribe-footer';
-import { escapeHtml, appendSignature, arrayBufferToBase64 } from './html-helpers';
+import { escapeHtml, appendSignature } from './html-helpers';
+import { buildProviderAttachments, filterMutedRecipients, filterSuppressedRecipients } from './send-helpers';
 
 // Re-exported: these moved to ./html-helpers when this file crossed the
 // 400-line ceiling, and callers importing them from here still work.
@@ -266,68 +267,20 @@ export class EmailBaseService {
             return { delivered: false };
         }
 
-        // WH-3 — suppression gate: drop recipients that hard-bounced or complained
-        // for this tenant BEFORE the provider call (mirrors the SMS opt-out gate).
-        // Normalize each recipient EXACTLY as the webhook receiver stores them
-        // (`.trim().toLowerCase()`) or the lookup silently never matches. FAIL-OPEN:
-        // this is a best-effort deliverability guard, NOT a security control — a
-        // lookup error must never block a legitimate send (the recipient stays).
         if (this.suppression) {
-            const checked = await Promise.all(
-                to.map(async (addr) => {
-                    const normalized = addr.trim().toLowerCase();
-                    try {
-                        return { addr, suppressed: await this.suppression!.isSuppressed(normalized) };
-                    } catch {
-                        return { addr, suppressed: false }; // fail-open on lookup error
-                    }
-                }),
-            );
-            const allowed = checked.filter((r) => !r.suppressed).map((r) => r.addr);
-            const suppressedCount = to.length - allowed.length;
-            if (suppressedCount > 0) {
-                // NO email/PII in the log — count only.
-                logger.warn('[email] recipient(s) suppressed — skipping', { suppressedCount });
-            }
-            if (allowed.length === 0) {
-                // All recipients suppressed: skip the provider entirely and return
-                // the benign skip shape (identical to the missing-API-key skip — a
-                // non-error value existing callers already treat as "not sent").
-                return { delivered: false };
-            }
+            // All recipients suppressed: skip the provider entirely and return
+            // the benign skip shape (identical to the missing-API-key skip — a
+            // non-error value existing callers already treat as "not sent").
             // Some allowed: send to the remaining recipients only.
-            to = allowed;
+            to = await filterSuppressedRecipients(to, this.suppression);
+            if (to.length === 0) return { delivered: false };
         }
 
-        // The recipient's preference. Only reachable when the send NAMED what
-        // it is — an unclassified send cannot be matched against "Jane muted
-        // review requests", and applying a preference by guesswork would be
-        // worse than applying none. FAIL-OPEN per recipient, exactly like the
-        // suppression gate above: a failed query must never be the reason
-        // someone did not hear from us, because nobody reports mail that never
-        // arrived.
         if (this.preferences && opts?.classId) {
-            const classId = opts.classId;
-            const checked = await Promise.all(
-                to.map(async (addr) => {
-                    try {
-                        return { addr, muted: await this.preferences!.isMuted(classId, addr) };
-                    } catch {
-                        return { addr, muted: false };
-                    }
-                }),
-            );
-            const wanted = checked.filter((r) => !r.muted).map((r) => r.addr);
-            if (wanted.length !== to.length) {
-                // NO email/PII in the log — count and class only.
-                logger.info('[email] recipient(s) muted this class — skipping', {
-                    classId, mutedCount: to.length - wanted.length,
-                });
-            }
             // Same benign skip shape as the missing-key / all-suppressed paths:
             // a value existing callers already treat as "not sent", never a throw.
-            if (wanted.length === 0) return { delivered: false };
-            to = wanted;
+            to = await filterMutedRecipients(to, this.preferences, opts.classId);
+            if (to.length === 0) return { delivered: false };
         }
 
         const resolved = this.identity
@@ -343,20 +296,7 @@ export class EmailBaseService {
             ? `${resolved.fromName} <${this.senderEmail}>`
             : this.senderEmail;
 
-        // Build the Resend-shaped attachments (base64 encode) before passing to provider.
-        const providerAttachments = attachments && attachments.length > 0
-            ? attachments.map(a => {
-                const base64 = typeof a.content === 'string'
-                    ? btoa(unescape(encodeURIComponent(a.content)))
-                    : arrayBufferToBase64(a.content);
-                const out: { filename: string; content: string; content_type?: string } = {
-                    filename: a.filename,
-                    content: base64,
-                };
-                if (a.contentType) out.content_type = a.contentType;
-                return out;
-            })
-            : undefined;
+        const providerAttachments = buildProviderAttachments(attachments);
 
         // Each recipient gets their OWN unsubscribe link, so a suppressible
         // class fans out to one provider call per address (see

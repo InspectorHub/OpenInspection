@@ -20,11 +20,10 @@ describe("webLineageStore", () => {
         one.getMap("results").set("a", 1);
         const two = new Y.Doc();
         two.getMap("results").set("b", 2);
-        await store.saveDiscarded(Y.encodeStateAsUpdate(one), { storedGen: "gen-old-0001", serverGen: "gen-new-0002" });
-        await store.saveDiscarded(Y.encodeStateAsUpdate(two), { storedGen: "gen-new-0002", serverGen: "gen-new-0003" });
+        await store.saveDiscarded(Y.encodeStateAsUpdate(one), { storedGen: "gen-old-0001" });
+        await store.saveDiscarded(Y.encodeStateAsUpdate(two), { storedGen: "gen-new-0002" });
         const slot = await readDiscardedStore("insp-slot");
         expect(slot?.storedGen).toBe("gen-new-0002");
-        expect(slot?.serverGen).toBe("gen-new-0003");
         const copy = new Y.Doc();
         Y.applyUpdate(copy, slot?.update ?? new Uint8Array());
         expect(copy.getMap("results").get("b")).toBe(2);
@@ -34,7 +33,7 @@ describe("webLineageStore", () => {
     it("is erased with the rest of the inspection's offline data", async () => {
         const store = webLineageStore("insp-gone");
         await store.write("gen-aaaaaaaa");
-        await store.saveDiscarded(new Uint8Array([0, 0]), { storedGen: "gen-aaaaaaaa", serverGen: "gen-bbbbbbbb" });
+        await store.saveDiscarded(new Uint8Array([0, 0]), { storedGen: "gen-aaaaaaaa" });
         await webClearResultsData("insp-gone");
         expect(await store.read()).toBeNull();
         expect(await readDiscardedStore("insp-gone")).toBeNull();
@@ -43,7 +42,7 @@ describe("webLineageStore", () => {
     it("clearDiscardedBackup deletes only the backup slot, not the generation record (#478)", async () => {
         const store = webLineageStore("insp-cleared");
         await store.write("gen-aaaaaaaa");
-        await store.saveDiscarded(new Uint8Array([0, 0]), { storedGen: "gen-aaaaaaaa", serverGen: "gen-bbbbbbbb" });
+        await store.saveDiscarded(new Uint8Array([0, 0]), { storedGen: "gen-aaaaaaaa" });
         expect(await readDiscardedStore("insp-cleared")).not.toBeNull();
         await webCollabConnector.clearDiscardedBackup!("insp-cleared");
         expect(await readDiscardedStore("insp-cleared")).toBeNull();

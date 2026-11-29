@@ -70,7 +70,9 @@ describe('native non-OpenAPI contract', () => {
     );
 
     it('keeps the collab frame constants the app decodes', () => {
-        const doc = source('server/durable-objects/inspection-doc.ts');
+        // The constants live in inspection-doc-core.ts since the inspection-doc
+        // split; the values are the wire contract either way.
+        const doc = source('server/durable-objects/inspection-doc-core.ts');
         expect(doc).toMatch(/\bconst MSG_SYNC = 0;/);
         expect(doc).toMatch(/\bconst MSG_RESTORE = 2;/);
         expect(doc).toMatch(/\bconst MSG_ACK = 3;/);

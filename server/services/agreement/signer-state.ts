@@ -1,24 +1,15 @@
-import { eq, and, inArray, isNull, sql, asc } from 'drizzle-orm';
+import { eq, and, inArray, isNull, sql } from 'drizzle-orm';
 import { agreementRequests, agreementSigners } from '../../lib/db/schema';
 import { Errors } from '../../lib/errors';
 import { hashToken } from '../../lib/token-hash';
 import { isTokenRevokedOrExpired } from '../../lib/token-ttl';
 import { computeEnvelopeStatus, isLiveSigning, STALE_SIGNING_MS, type Constructor, type ResolvedSigner, type SignedOpts } from './base';
 import type { AgreementServiceBase } from './base';
-import { defaultSignerView, insertDefaultSigner } from './default-signer';
+import { defaultSignerView } from './default-signer';
+import { isEnvelopeExpired, loadSignerRows, MAX_CLAIM_ATTEMPTS, NOT_SIGNABLE, rowsChanged, SIGNING_IN_FLIGHT, synthesizeDefaultSignerRow } from './signer-state-helpers';
 
 export type { SignedOpts } from './base';
 export { STALE_SIGNING_MS };
-const MAX_CLAIM_ATTEMPTS = 3;
-const NOT_SIGNABLE = 'Agreement is no longer signable';
-const SIGNING_IN_FLIGHT = 'This signature is still being recorded. Please try again in a moment.';
-
-/** Rows a statement changed, from either driver's result shape (D1: `meta.changes`; the test driver: `changes`). */
-function rowsChanged(result: unknown): number {
-    const r = result as { changes?: number; meta?: { changes?: number } } | undefined;
-    return r?.meta?.changes ?? r?.changes ?? 0;
-}
-
 /**
  * Track I-a — signer-level state machine (envelope v2).
  *
@@ -38,10 +29,7 @@ export function SignerStateMixin<TBase extends Constructor<AgreementServiceBase>
 
         /** Reload all signers of an envelope ordered by creation. */
         public async loadSigners(requestId: string) {
-            return this.getDrizzle().select().from(agreementSigners)
-                .where(eq(agreementSigners.requestId, requestId))
-                .orderBy(asc(agreementSigners.createdAt))
-                .all();
+            return loadSignerRows(this.getDrizzle(), requestId);
         }
 
         /**
@@ -101,7 +89,7 @@ export function SignerStateMixin<TBase extends Constructor<AgreementServiceBase>
          * resolution) and `findOrCreate` (in-app reuse) so the two stay identical.
          */
         async synthesizeDefaultSigner(envelope: typeof agreementRequests.$inferSelect): Promise<typeof agreementSigners.$inferSelect> {
-            return insertDefaultSigner(this.getDrizzle(), envelope);
+            return synthesizeDefaultSignerRow(this.getDrizzle(), envelope);
         }
 
         /**
@@ -213,7 +201,7 @@ export function SignerStateMixin<TBase extends Constructor<AgreementServiceBase>
                         const flipped: unknown = await db.update(agreementSigners).set({ status: 'signed' }).where(and(sameClaim, envelopeNotExpired));
                         if (rowsChanged(flipped) > 0) return;
                         // Not flipped: the envelope expired since the claim (put the signer back and say so), or the claim is no longer ours.
-                        if (await this.envelopeIsExpired(envelope)) { await release(); throw Errors.Conflict(NOT_SIGNABLE); }
+                        if (await isEnvelopeExpired(this.getDrizzle(), envelope)) { await release(); throw Errors.Conflict(NOT_SIGNABLE); }
                         throw Errors.Conflict(SIGNING_IN_FLIGHT);
                     };
                     const release = async (): Promise<void> => {
@@ -242,17 +230,12 @@ export function SignerStateMixin<TBase extends Constructor<AgreementServiceBase>
                     return { kind: 'claimed', signer: claimedFrom, envelope, release, confirm };
                 }
                 // Someone moved the signer first, or the envelope expired. Decide from the rows as they are now.
-                if (await this.envelopeIsExpired(envelope)) throw Errors.Conflict(NOT_SIGNABLE);
+                if (await isEnvelopeExpired(this.getDrizzle(), envelope)) throw Errors.Conflict(NOT_SIGNABLE);
                 const now = (await db.select().from(agreementSigners).where(and(eq(agreementSigners.id, claimedFrom.id), eq(agreementSigners.tenantId, claimedFrom.tenantId))).limit(1))[0];
                 if (!now) throw Errors.NotFound('Agreement request not found');
                 signer = now;
             }
             throw Errors.Conflict(SIGNING_IN_FLIGHT);
-        }
-
-        async envelopeIsExpired(envelope: typeof agreementRequests.$inferSelect): Promise<boolean> {
-            const row = (await this.getDrizzle().select({ status: agreementRequests.status }).from(agreementRequests).where(and(eq(agreementRequests.id, envelope.id), eq(agreementRequests.tenantId, envelope.tenantId), eq(agreementRequests.tenantId, envelope.tenantId))).limit(1))[0];
-            return row?.status === 'expired';
         }
 
         /**

@@ -119,7 +119,7 @@ export function withCustomerSync<TBase extends Constructor<QBOServiceBase>>(Base
                     await db.update(qboEntityMap).set({
                         qboSyncToken: updated.Customer.SyncToken,
                         syncedAt:     new Date(),
-                    }).where(eq(qboEntityMap.id, existing.id));
+                    }).where(and(eq(qboEntityMap.id, existing.id), eq(qboEntityMap.tenantId, tenantId)));
                     return;
                 }
 

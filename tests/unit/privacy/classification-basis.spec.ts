@@ -284,7 +284,7 @@ describe('inspection_media_pool.exif_data — the counter-case', () => {
         // comment is a classification resting on nothing. So this reads the one
         // writer of the column.
         const src = fs.readFileSync(
-            path.resolve(__dirname, '../../../server/services/inspection/inspection-photo.service.ts'),
+            path.resolve(__dirname, '../../../server/services/inspection/inspection-photo-pool.service.ts'),
             'utf8',
         );
         const writes = [...src.matchAll(/const exifData\s*=\s*([^;]+);/g)].map((m) => m[1]);

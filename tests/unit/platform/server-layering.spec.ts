@@ -1,11 +1,17 @@
 /**
- * Layering: nothing under `server/` except the api layer itself may import
- * `server/api/**` or `server/index.ts`, statically or dynamically.
+ * Layering: nothing under `server/` except the api layer and the entry layer
+ * itself may import `server/api/**` or `server/index.ts`, statically or dynamically.
  *
  * Why it is pinned: tsc follows every import, including `import('...')`, so one stray
  * edge pulls the whole route tree (about 180 files and most of the type-checker's memory)
  * back into any program that only meant to include lib and services. The server
  * program can only be split into two projects while this holds.
+ *
+ * The entry layer is `server/index.ts` plus the five `server/routes-*.ts` mount
+ * files split out of it: they only mount api routers, and only `index.ts` (and
+ * tests, which read them as text or import a mount function) imports them, so
+ * no lib/services program reaches the route tree through them. A new mount file
+ * must be added to ENTRY_ROUTE_MOUNTS here, by name, to be treated as entry.
  *
  * `ts.preProcessFile` is used instead of a regex so imports inside comments and strings
  * are not read, and `import type`, `export ... from` and dynamic imports are all seen.
@@ -29,10 +35,19 @@ function listSources(dir: string, out: string[] = []): string[] {
 
 const posix = (p: string): string => p.split(path.sep).join('/');
 
+/** Route-mount files split out of the entry module (`server/index.ts`). */
+const ENTRY_ROUTE_MOUNTS = new Set([
+    'routes-admin-agent.ts',
+    'routes-auth.ts',
+    'routes-inspections.ts',
+    'routes-public.ts',
+    'routes-webhooks.ts',
+]);
+
 /** Files whose imports are checked: everything under server/ that is not the api layer or its entry. */
 function isLowerLayer(file: string): boolean {
     const rel = posix(path.relative(SERVER, file));
-    return !(rel.startsWith('api/') || rel === 'index.ts');
+    return !(rel.startsWith('api/') || rel === 'index.ts' || ENTRY_ROUTE_MOUNTS.has(rel));
 }
 
 function reachesUp(fromFile: string, specifier: string): boolean {

@@ -1,0 +1,183 @@
+/*
+ * The item editor pane: the read-only item view or the editable item
+ * editor for the active item, or the empty state when nothing is selected.
+ */
+import { makeCustomDefect } from "../shared/custom-defects";
+import { type AttachedRepairItem } from "../hooks/useFindings";
+import { ItemEditor } from "../components/editor/ItemEditor";
+import { ItemPaneEmptyState } from "../components/editor/ItemPaneEmptyState";
+import { m } from "../i18n";
+import { ReadOnlyItemView } from "../components/editor/ReadOnlyItemView";
+import { notesCommitTarget } from "../hooks/notes-commit-target";
+import type { EditorPage } from "./FieldEditor.page";
+
+export function EditorItemPane({ page }: { page: EditorPage }) {
+  const {
+    state, readOnly, findings, coverKey, onOpenPhoto, videoPosterUrl, pendingPhotoUrl, itemUi,
+    notesFlushRef, data, handleRating, pendingPhotoTargetRef, setAddMediaChooser, libraryInputRef,
+    isMobile, photoUpload, defectStates, locationSuggestions, missingFields, requiredDefectFields,
+    catColor, handleItemAttribute, handleCloneLast, inspectionPrefs, tagChipRow, caps, comments,
+    notify, onReorderPhotos, onBulkDetachPhotos, moveTargets, onBulkMovePhotos, setMobileDrawer,
+    openSnippets,
+  } = page;
+  return state.activeItemId ? (
+  readOnly ? <ReadOnlyItemView item={state.activeItem} sectionTitle={state.currentSection?.title} result={findings.getResult(state.activeItemId, state.currentSection?.id)} ratingLevels={state.ratingLevels} inspectionId={String(state.inspection.id)} coverKey={coverKey} onOpenPhoto={onOpenPhoto} videoPosterUrl={videoPosterUrl} pendingPhotoUrl={pendingPhotoUrl} /> :
+  <ItemEditor
+  uiControl={itemUi(state.activeItemId)}
+  notesFlushRef={notesFlushRef}
+  item={state.activeItem || undefined}
+  sectionTitle={state.currentSection?.title}
+  /* #61 — the artifact an AI content-review row cites. */
+  resultId={data.resultId}
+  result={
+  state.activeItemId
+  ? findings.getResult(
+  state.activeItemId,
+  state.currentSection?.id,
+  )
+  : {}
+  }
+  ratingLevels={state.ratingLevels}
+  onRating={handleRating}
+  onAddPhoto={() => {
+   pendingPhotoTargetRef.current = null;
+   return state.activeItemId
+    ? setAddMediaChooser({ itemId: state.activeItemId })
+    : libraryInputRef.current?.click();
+  }}
+  onAddDefectPhoto={(target) => {
+  // Not gated on an upload in flight: the batch queue is serial and takes further batches. The target is read
+  // (and cleared) synchronously by handlePhotoUpload, so a batch already out cannot take this one.
+  pendingPhotoTargetRef.current = target;
+  // Task 16 — same camera/library split as onPhoto above, scoped to a
+  // specific defect row instead of the item.
+  if (isMobile) {
+  setAddMediaChooser({ itemId: state.activeItemId ?? "" });
+  } else {
+  libraryInputRef.current?.click();
+  }
+  }}
+  photoUploading={photoUpload.busy}
+  onAddCustomDefect={(input) => {
+  if (state.activeItemId && state.currentSection) {
+  // Forwarded and spread WHOLE — never destructured. A field named in
+  // one place and not the other is how `trade` came to be missing here.
+  const d = makeCustomDefect(input);
+  if (d) {
+  findings.addCustomDefect(state.currentSection.id, state.activeItemId, {
+  ...d,
+  comment: d.comment ?? "",
+  });
+  }
+  }
+  }}
+  onToggleCustomDefect={(customId, included) => {
+  if (state.activeItemId && state.currentSection) {
+  findings.toggleCustomDefect(
+  state.currentSection.id,
+  state.activeItemId,
+  customId,
+  included,
+  );
+  }
+  }}
+  onNotes={(notes) => {
+  if (state.activeItemId && state.currentSection) {
+  findings.setNotes(
+  state.currentSection.id,
+  state.activeItemId,
+  notes,
+  );
+  }
+  }}
+  onNotesBlur={(notes, itemId) => {
+  const target = notesCommitTarget({ itemId, activeItemId: state.activeItemId, currentSectionId: state.currentSection?.id, sectionIdForItem: state.sectionIdForItem });
+  if (target) findings.commitNotes(target.sectionId, target.itemId, notes);
+  }}
+  onValue={(value) => {
+  if (state.activeItemId && state.currentSection) {
+  findings.setItemValue(
+  state.currentSection.id,
+  state.activeItemId,
+  value,
+  );
+  }
+  }}
+  onToggleCanned={(tabName, cannedId, included) => {
+  if (state.activeItemId && state.currentSection) {
+  findings.toggleCannedComment(
+  state.currentSection.id,
+  state.activeItemId,
+  tabName,
+  cannedId,
+  included,
+  );
+  }
+  }}
+  defectStates={defectStates}
+  locationSuggestions={locationSuggestions}
+  missingFields={missingFields}
+  requiredDefectFields={requiredDefectFields}
+  categoryColor={catColor}
+  defectCategories={data.defectCategories}
+  onDefectFields={(cannedId, patch) => {
+  if (state.activeItemId && state.currentSection) {
+  findings.setDefectFields(
+  state.currentSection.id,
+  state.activeItemId,
+  cannedId,
+  patch,
+  );
+  }
+  }}
+  onItemAttribute={handleItemAttribute}
+  onCloneLast={handleCloneLast}
+  cloneDefaultScope={inspectionPrefs.cloneDefault}
+  tagChipRow={tagChipRow}
+  onOpenSnippets={caps.commentsLibrary ? openSnippets : undefined}
+  // The phone has no `/` key: the library gets a button in the notes toolbar instead.
+  onOpenLibrary={isMobile && caps.commentsLibrary ? () => { state.setCommentLibrarySearch(""); state.setCommentLibrarySelectedIdx(0); state.setShowCommentLibrary(true); } : undefined}
+  onSearchLibrary={caps.commentsLibrary ? comments.searchLibrary : undefined}
+  onSaveDefectToLibrary={!caps.commentsLibrary ? undefined : (input) => {
+  // Track H (B-20 follow-up): best-effort — the defect itself already landed in
+  // result.customComments; a failed library save only costs reuse next time.
+  const text = input.comment ? `${input.title} — ${input.comment}` : input.title;
+  comments.saveSnippet(
+  text,
+  "significant",
+  state.currentSection?.title || "",
+  undefined,
+  (state.activeItem?.label || state.activeItem?.name || undefined) as string | undefined,
+  ).then((ok) => {
+  if (!ok) notify(m.editor_route_defect_library_copy_failed(), "warning", { durationMs: 6000 });
+  });
+  }}
+  queuedPreviews={[]}
+  attachedRepairItems={
+  (state.activeItemId
+  ? (findings.getResult(state.activeItemId, state.currentSection?.id)
+  .recommendations as AttachedRepairItem[] | undefined)
+  : undefined) ?? []
+  }
+  onAttachRepairItem={caps.repairItems ? findings.attachRepairItem : undefined}
+  onDetachRepairItem={caps.repairItems ? findings.detachRepairItem : undefined}
+  inspectionId={String(state.inspection.id)}
+  coverKey={coverKey}
+  onOpenPhoto={onOpenPhoto}
+  onReorderPhotos={onReorderPhotos}
+  onBulkDetachPhotos={onBulkDetachPhotos}
+  moveTargets={moveTargets}
+  onBulkMovePhotos={onBulkMovePhotos}
+  videoPosterUrl={videoPosterUrl}
+  pendingPhotoUrl={pendingPhotoUrl}
+  />
+  ) : (
+  /* F12 — the pane offers the next item instead of naming two keys. Items come from the
+   * SECTION, not `visibleItems`: a filter emptying the list is not an empty section. */
+  <ItemPaneEmptyState
+  items={state.currentSectionItems.map((it) => ({ id: it.id, label: it.label || it.name || "" }))}
+  isRated={(itemId) => state.getResult(itemId, state.currentSection?.id).rating != null}
+  onOpenItem={(itemId) => { state.setActiveItemId(itemId); if (isMobile) setMobileDrawer(null); }}
+  />
+  );
+}

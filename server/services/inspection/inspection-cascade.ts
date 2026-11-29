@@ -107,7 +107,8 @@ export async function deleteInspectionCascade(
     }
 
     // 3. Finally the inspection row itself (keyed by `id`, not `inspection_id`).
-    await db.delete(inspections).where(eq(inspections.id, inspectionId));
+    // Tenant-scoped so a cross-tenant id can never delete another tenant's row.
+    await db.delete(inspections).where(and(eq(inspections.id, inspectionId), eq(inspections.tenantId, tenantId)));
 
     // 4. Collab Durable Objects, last: the ids above were read before their rows went.
     return purgeCollabDocs(collab, tenantId, inspectionId, reportIds);

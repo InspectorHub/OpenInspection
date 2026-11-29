@@ -336,7 +336,7 @@
       "decision_type": "technical",
       "basis": "Hours before an item enters the INTERNAL 'Needs Attention' bucket on the tenant's own dashboard. Nothing is sent to anybody on this timer, which is what keeps it out of the automated-client-messaging category.",
       "controller_override": "available",
-      "override_surface": "server/api/admin/admin-settings.ts",
+      "override_surface": "server/api/admin/admin-settings-thresholds.ts",
       "note": "The 72-hour value is ALSO written as a module constant in the admin settings validations, so this default already exists twice in the codebase. That second copy is exactly the class of default this register cannot enumerate — a constant, not a schema declaration — and it is named here as the worked example of the limit in the header."
     },
     {

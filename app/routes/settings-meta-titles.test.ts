@@ -27,7 +27,11 @@ const SETTINGS_ROUTES = readdirSync(ROUTES_DIR)
   .filter((f) => !f.includes(".test."))
   // The layout renders the chrome around these pages and owns no title of its
   // own; a title on it would win over none of them and lose to all of them.
-  .filter((f) => f !== "settings-layout.tsx");
+  .filter((f) => f !== "settings-layout.tsx")
+  // Section modules split out of a settings route (not pages themselves) own
+  // no title either: settings-communication-templates-sections.tsx holds the
+  // list sections of the communication-templates page.
+  .filter((f) => f !== "settings-communication-templates-sections.tsx");
 
 const en = JSON.parse(readFileSync(join(CATALOG, "en", "settings.json"), "utf8")) as Record<string, string>;
 

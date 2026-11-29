@@ -76,8 +76,21 @@
 import { readdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join, relative, sep, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { enclosingSymbol, normalizeSignature, makeKey, diffBaseline } from './lib/symbol-baseline.mjs';
-import { executeCallSites } from './lib/execute-call-sites.mjs';
+import { enclosingSymbol, makeKey } from './lib/symbol-baseline.mjs';
+import { findSubmitCallSites, callSignature } from './lib/submit-guard-scan.mjs';
+import { isBusyRuleConsumer, findBusyViolations } from './lib/submit-guard-busy.mjs';
+import {
+    SCAN_ROOTS,
+    awaitingByFile,
+    evaluateAwaitingRatchet,
+    evaluate,
+} from './lib/submit-guard-verdict.mjs';
+
+// Re-exported so existing importers (tests/unit/platform/check-submit-guard.spec.ts)
+// keep importing the pure functions from this module.
+export { findSubmitCallSites } from './lib/submit-guard-scan.mjs';
+export { isBusyRuleConsumer, findBusyViolations } from './lib/submit-guard-busy.mjs';
+export { awaitingByFile, evaluateAwaitingRatchet, evaluate } from './lib/submit-guard-verdict.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, '..');
@@ -110,35 +123,9 @@ const AWAITING_CEILING_PATH = join(__dirname, 'submit-guard-awaiting-ceiling.jso
  * file again — a diff that says "I am adding debt" out loud.
  */
 
-/** Client surfaces only. The posture is about what the BROWSER does. */
-const SCAN_ROOTS = ['app', 'packages/field-ui/src'];
 const EXT = /\.(ts|tsx)$/;
 const SKIP_DIR = new Set(['node_modules', 'build', 'dist', '.types', '.types-tsgo', 'paraglide', '__tests__']);
 const SKIP_FILE = /\.(test|spec)\.(ts|tsx)$/;
-
-/**
- * The floor. `app/` holds ~680 non-test sources; a scan that sees fewer than
- * this is looking at the wrong tree (a bad cwd, a renamed directory, a broken
- * walk) and must not be allowed to report success.
- */
-const MIN_FILES = 300;
-
-/**
- * The baseline holds two populations and they must not be confused:
- *
- *   EXEMPT   — this call is not a user-initiated mutation (a read, an effect, a
- *              poll, a queue drain), or the hook's `Record<string,string>`
- *              signature cannot carry its payload (FormData / JSON bodies).
- *              These stay forever, and the reason says which.
- *   AWAITING — a genuine user mutation that has not been converted to
- *              useGuardedSubmit yet. Frozen so the ratchet still catches NEW raw
- *              submits while the conversion lands directory by directory.
- *
- * They are told apart by this marker in the reason text, and BOTH counts are
- * printed on every run. A single undifferentiated number would let the debt sit
- * here indefinitely reading as "audited".
- */
-const CONVERSION_DEBT = /AWAITING #106 CONVERSION/;
 
 /**
  * Files excluded by path. Each needs a SENTENCE, not a name — a bare entry is
@@ -151,264 +138,6 @@ const ALLOW = new Map([
         'at line 71, and it is the call every other site is being routed through.',
     ],
 ]);
-
-/**
- * Blanks comments rather than deleting them, so BOTH line numbers and character
- * offsets survive. (The idempotency gate deletes line comments, which is fine
- * there because it only keys by line; here `index` feeds `enclosingSymbol`, so a
- * shifted offset would name the wrong symbol.) `useGuardedSubmit.ts`'s own
- * docblock writes `fetcher.submit()` twice and must not count.
- */
-function stripComments(src) {
-    return src
-        .replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '))
-        .replace(/\/\/[^\n]*/g, (m) => ' '.repeat(m.length));
-}
-
-function countNewlines(s) {
-    return (s.match(/\n/g) ?? []).length;
-}
-
-/**
- * Source split into lines with no carriage return left on the end.
- *
- * ⚠️ NOT tidiness. `ALLOW_NO_BUSY` ends in `$`, and in JavaScript `.` does not
- * match `\r` — so on a worktree checked out with CRLF (`core.autocrlf=true`,
- * the default on Windows) the escape hatch never matched and the gate reported
- * a violation against a file that carries one. Same bytes in git, opposite
- * answers on two machines: a gate whose verdict depends on how the file was
- * checked out is not reporting on the file.
- *
- * Line NUMBERS are still counted against the unsplit source, so they stay
- * valid for both line endings.
- */
-function splitLines(source) {
-    return source.split(/\r?\n/);
-}
-
-/** The banned call shape. See the docblock: shape, not name. */
-const CALL_SHAPE = /\w*[Ff]etcher\.submit\s*\(/g;
-
-/**
- * `const write = useFetcher<T>()` — a fetcher whose NAME does not say fetcher.
- *
- * ⚠️ THE SHAPE RULE ABOVE IS STILL A NAME RULE, and this closes it. The docblock
- * at the top of this file argues the regex is name-independent because it covers
- * 53 distinct identifiers — but every one of those 53 ENDS IN "fetcher", so the
- * rule is `*fetcher.submit(` and nothing else. A fetcher called `write`, `send`,
- * `resend` or `payload` was invisible to it: not reported, not baselined, not
- * counted in the awaiting ceiling. Measured the day this was added: FIVE such
- * call sites across three files (`StaffNoticeBell`'s `write`,
- * `CommunicationSection`'s `send` and `resend`, `messages.tsx`'s `send`), none
- * of which the gate had ever seen.
- *
- * The fix is NOT a wider member expression. `\w+\.submit\s*\(` would match
- * `form.submit()`, `element.submit()` and every unrelated `.submit` in the tree,
- * which trades one blind spot for a flood of false hits. It is to read the
- * file's own `useFetcher` DECLARATIONS and treat those names as fetchers —
- * which is what the source itself says they are.
- */
-const FETCHER_DECL = /(?:const|let|var)\s+(\w+)\s*=\s*useFetcher\b/g;
-
-/**
- * Every raw fetcher-submit call site in one source file.
- *
- * @param {string} source
- * @returns {{ line: number, index: number, ident: string, context: string }[]}
- *   `index` is a character offset into `source` (comments are blanked, not
- *   removed, so the offset is valid against the original text) and `context` is
- *   the trimmed source line.
- */
-export function findSubmitCallSites(source) {
-    const stripped = stripComments(source);
-    const lines = splitLines(source);
-    /** char offset -> hit, so the two passes can never report one call twice. */
-    const byIndex = new Map();
-    const record = (index) => {
-        if (byIndex.has(index)) return;
-        const line = countNewlines(stripped.slice(0, index)) + 1;
-        const head = stripped.slice(index, stripped.indexOf('(', index) + 1);
-        byIndex.set(index, {
-            line,
-            index,
-            ident: head.slice(0, head.indexOf('.')),
-            context: (lines[line - 1] ?? '').trim(),
-        });
-    };
-
-    for (const at of [...[...stripped.matchAll(CALL_SHAPE)].map((m) => m.index), ...executeCallSites(stripped, lines)]) record(at);
-    // Second pass: the names this file DECLARES as fetchers. Only names the
-    // first pass cannot already see, so nothing is counted twice and the total
-    // does not move when a fetcher is renamed into or out of the `*Fetcher`
-    // convention.
-    const declared = new Set();
-    for (const m of stripped.matchAll(FETCHER_DECL)) {
-        if (!/[Ff]etcher/.test(m[1])) declared.add(m[1]);
-    }
-    for (const name of declared) {
-        for (const m of stripped.matchAll(new RegExp(`\\b${name}\\.submit\\s*\\(`, 'g'))) {
-            record(m.index);
-        }
-    }
-
-    return [...byIndex.values()].sort((a, b) => a.index - b.index);
-}
-
-// ---------------------------------------------------------------------------
-// RULE B — a `useGuardedSubmit` consumer that drops `busy`.
-// ---------------------------------------------------------------------------
-
-/**
- * A file is in scope iff it imports the IDENTIFIER `useGuardedSubmit`, not
- * merely the module path. `app/routes/inspections.tsx` imports
- * `IDEMPOTENCY_FIELD` from the same module and is an action-side consumer, not
- * a hook consumer.
- */
-const IMPORTS_HOOK = /import\s*(?:type\s*)?\{[^}]*\buseGuardedSubmit\b[^}]*\}\s*from/;
-
-/** `const { a, b: c } = useGuardedSubmit<T>(` — the destructuring to the call's left. */
-const DESTRUCTURE = /(?:const|let|var)\s*\{([^}]*)\}\s*=\s*useGuardedSubmit\s*(?:<[^>]*>)?\s*\(/g;
-
-/**
- * `const install = useGuardedSubmit<T>(` — the WHOLE-OBJECT form.
- *
- * ⚠️ NOT a completeness nicety. `app/routes/settings-data.tsx` is written this
- * way today, so a rule that only reads destructuring patterns passes it
- * vacuously — the exact blindness this gate exists to stop. Here the pair to
- * check is `X.submit` against `X.busy`.
- */
-const NAMESPACE = /(?:const|let|var)\s+(\w+)\s*=\s*useGuardedSubmit\s*(?:<[^>]*>)?\s*\(/g;
-
-/** The escape hatch. The reason text after the colon must be non-empty. */
-const ALLOW_NO_BUSY = /\/\/\s*submit-guard-allow-no-busy:\s*(\S.*)?$/;
-
-export function isBusyRuleConsumer(source) {
-    return IMPORTS_HOOK.test(stripComments(source));
-}
-
-/**
- * Consumers of `useGuardedSubmit` that bind `submit` without a usable `busy`.
- *
- * Two shapes, both invisible to `tsc` because the destructurings type-check
- * identically:
- *   1. `busy` is never bound at all;
- *   2. `busy` IS bound and its bound name appears exactly once in the file —
- *      the binding itself. `no-unused-vars` is only a `warn` here, so nothing
- *      else catches the half-converted state.
- *
- * @param {string} source
- * @returns {{ line: number, index: number, binding: string, reason: string }[]}
- */
-export function findBusyViolations(source) {
-    if (!isBusyRuleConsumer(source)) return [];
-    const stripped = stripComments(source);
-    const lines = splitLines(source);
-    const out = [];
-    for (const m of stripped.matchAll(DESTRUCTURE)) {
-        const line = countNewlines(stripped.slice(0, m.index)) + 1;
-        // The hatch may sit on the destructuring's own line or the one above it.
-        const hatch = [lines[line - 2], lines[line - 1]]
-            .map((l) => (l ?? '').match(ALLOW_NO_BUSY))
-            .find(Boolean);
-        if (hatch) {
-            if (hatch[1] && hatch[1].trim()) continue;
-            out.push({
-                line,
-                index: m.index,
-                binding: m[1].trim(),
-                reason:
-                    'submit-guard-allow-no-busy carries no reason. A bare escape hatch is ' +
-                    'indistinguishable from a forgotten one — say why this control needs no ' +
-                    'pending affordance.',
-            });
-            continue;
-        }
-
-        /** bound name of each destructured property, honouring renames. */
-        const bound = new Map();
-        for (const part of m[1].split(',')) {
-            const t = part.trim();
-            if (!t) continue;
-            const renamed = t.match(/^(\w+)\s*:\s*(\w+)$/);
-            if (renamed) bound.set(renamed[1], renamed[2]);
-            else if (/^\w+$/.test(t)) bound.set(t, t);
-        }
-        if (!bound.has('submit')) continue;
-
-        const busyName = bound.get('busy');
-        if (!busyName) {
-            out.push({
-                line,
-                index: m.index,
-                binding: bound.get('submit'),
-                reason:
-                    'submit is bound without busy. The guard contains the double click, but a ' +
-                    'button with no pending affordance still looks live — thread busy into ' +
-                    'disabled / aria-busy on the control this fires.',
-            });
-            continue;
-        }
-        const uses = (stripped.match(new RegExp(`\\b${busyName}\\b`, 'g')) ?? []).length;
-        if (uses <= 1) {
-            out.push({
-                line,
-                index: m.index,
-                binding: busyName,
-                reason:
-                    `busy is bound as \`${busyName}\` and never referenced again — the same ` +
-                    'half-converted state, and no-unused-vars is only a warn here.',
-            });
-        }
-    }
-
-    for (const m of stripped.matchAll(NAMESPACE)) {
-        const name = m[1];
-        if (!new RegExp(`\\b${name}\\.submit\\b`).test(stripped)) continue;
-        if (new RegExp(`\\b${name}\\.busy\\b`).test(stripped)) continue;
-        const line = countNewlines(stripped.slice(0, m.index)) + 1;
-        const hatch = [lines[line - 2], lines[line - 1]]
-            .map((l) => (l ?? '').match(ALLOW_NO_BUSY))
-            .find(Boolean);
-        if (hatch && hatch[1] && hatch[1].trim()) continue;
-        out.push({
-            line,
-            index: m.index,
-            binding: name,
-            reason: hatch
-                ? 'submit-guard-allow-no-busy carries no reason. A bare escape hatch is ' +
-                  'indistinguishable from a forgotten one.'
-                : `\`${name}.submit\` is called but \`${name}.busy\` is never read. The guard ` +
-                  'contains the double click; the control still needs a pending affordance.',
-        });
-    }
-    return out;
-}
-
-/**
- * The call text, from the identifier through its balanced closing paren, as one
- * whitespace-collapsed line.
- *
- * ⚠️ NOT the source line. Most sites in this tree wrap their arguments, so the
- * matched LINE is bare `fetcher.submit(` — identical for every wrapped call
- * inside the same function. Keying on that collapsed 156 real call sites into
- * 149 baseline keys, and a collapsed key is exactly the failure symbol-baseline
- * warns about: a NEW call added beside an already-frozen one inherits its key
- * and is never reported. Balancing forward to the closing paren gives each site
- * its own arguments, and therefore its own key.
- *
- * Bounded at 4000 characters — beyond that the expression is not a submit call
- * and the walk should stop rather than run to the end of the file.
- */
-function callSignature(source, index) {
-    const open = source.indexOf('(', index);
-    if (open === -1) return normalizeSignature(source.slice(index, index + 120));
-    let depth = 0;
-    for (let i = open, end = Math.min(source.length, open + 4000); i < end; i++) {
-        if (source[i] === '(') depth++;
-        else if (source[i] === ')' && --depth === 0) return normalizeSignature(source.slice(index, i + 1));
-    }
-    return normalizeSignature(source.slice(index, index + 120));
-}
 
 /** Every `.ts`/`.tsx` under `dir`, recursively, skipping tests and generated trees. */
 function walk(dir, acc) {
@@ -425,112 +154,6 @@ function walk(dir, acc) {
         else if (EXT.test(entry.name) && !SKIP_FILE.test(entry.name)) acc.push(p);
     }
     return acc;
-}
-
-// ---------------------------------------------------------------------------
-// RULE C — the AWAITING ratchet.
-// ---------------------------------------------------------------------------
-
-/**
- * The declared conversion debt, counted per source file.
- *
- * Read from the BASELINE, not from the hits: converting a call site leaves its
- * baseline entry behind as a stale key until someone runs `--update`, and the
- * debt is what the file DECLARES. Counting hits instead would make every
- * conversion red until the flag was run, which is the friction that teaches
- * people to run `--update` without reading it.
- *
- * @param {Record<string,string>} baseline
- * @returns {Map<string, number>} relpath -> awaiting entries in that file
- */
-export function awaitingByFile(baseline) {
-    const out = new Map();
-    for (const [key, reason] of Object.entries(baseline)) {
-        if (!CONVERSION_DEBT.test(String(reason ?? ''))) continue;
-        const file = key.split('::')[0];
-        out.set(file, (out.get(file) ?? 0) + 1);
-    }
-    return out;
-}
-
-function sum(values) {
-    let t = 0;
-    for (const v of values) t += v;
-    return t;
-}
-
-/**
- * The ratchet's verdict, as a pure function.
- *
- * @param {{ awaiting: Map<string,number>, ceiling: Record<string,number> | null }} input
- *   `ceiling` is null when the file is missing or unparseable — which is a
- *   FAILURE, never "nothing to check". A gate that cannot read its own frozen
- *   copy knows nothing, and knowing nothing must not read as green.
- * @returns {{ ok: boolean, awaitingTotal: number, ceilingTotal: number,
- *             over: string[], under: string[], failures: string[] }}
- */
-export function evaluateAwaitingRatchet({ awaiting, ceiling }) {
-    const failures = [];
-    const awaitingTotal = sum(awaiting.values());
-    if (ceiling === null || typeof ceiling !== 'object' || Array.isArray(ceiling)) {
-        return {
-            ok: false,
-            awaitingTotal,
-            ceilingTotal: 0,
-            over: [],
-            under: [],
-            failures: [
-                `the awaiting ceiling at ${AWAITING_CEILING_PATH} is missing or is not a JSON object. ` +
-                'It is committed and seeded by hand; restore it from git rather than regenerating it, ' +
-                'because a regenerated ceiling freezes whatever debt happens to be there today. ' +
-                'Refusing to report success on a ratchet whose frozen copy could not be read.',
-            ],
-        };
-    }
-
-    const bad = Object.entries(ceiling).filter(
-        ([, n]) => !Number.isInteger(n) || n < 0,
-    );
-    if (bad.length > 0) {
-        failures.push(
-            'the awaiting ceiling holds values that are not non-negative integers: ' +
-            bad.map(([f, n]) => `${f} = ${JSON.stringify(n)}`).join(', ') +
-            '. An unreadable entry is a failure, not a zero.',
-        );
-    }
-
-    const ceilingTotal = sum(Object.values(ceiling).filter((n) => Number.isInteger(n) && n >= 0));
-    const files = [...new Set([...awaiting.keys(), ...Object.keys(ceiling)])].sort();
-    const over = files.filter((f) => (awaiting.get(f) ?? 0) > (ceiling[f] ?? 0));
-    const under = files.filter((f) => (awaiting.get(f) ?? 0) < (ceiling[f] ?? 0));
-
-    // The detector-broke check, and the reason it is not folded into the
-    // `under` branch: a marker that stops matching reads as a completed
-    // burn-down, and "the debt is gone" is the single most attractive wrong
-    // answer this gate can give.
-    if (awaitingTotal === 0 && ceilingTotal > 0) {
-        failures.push(
-            `the AWAITING marker matched ZERO baseline entries while the ceiling still holds ${ceilingTotal}. ` +
-            'Either every site was converted — in which case delete this ratchet by hand, deliberately — ' +
-            `or the marker text (${CONVERSION_DEBT.source}) no longer matches what the baseline says. ` +
-            'Refusing to read an empty result as a finished burn-down.',
-        );
-    } else if (awaitingTotal > ceilingTotal) {
-        failures.push(
-            `the conversion backlog GREW: ${awaitingTotal} awaiting against a ceiling of ${ceilingTotal}. ` +
-            'A new baseline entry may be exempt with a stated reason; it may not be AWAITING. ' +
-            `Over their frozen count: ${over.map((f) => `${f} (${awaiting.get(f) ?? 0} > ${ceiling[f] ?? 0})`).join(', ')}.`,
-        );
-    } else if (awaitingTotal < ceilingTotal) {
-        failures.push(
-            `the awaiting ceiling has gone slack: ${awaitingTotal} awaiting against a ceiling of ${ceilingTotal}, ` +
-            `so ${ceilingTotal - awaitingTotal} free slot(s) are being held open for new debt. ` +
-            'Run `npm run lint:submit-guard -- --update` to tighten it. Below their frozen count: ' +
-            `${under.map((f) => `${f} (${awaiting.get(f) ?? 0} < ${ceiling[f] ?? 0})`).join(', ')}.`,
-        );
-    }
-
-    return { ok: failures.length === 0, awaitingTotal, ceilingTotal, over, under, failures };
 }
 
 /** The frozen ceiling, or null when it cannot be read or parsed. */
@@ -667,6 +290,7 @@ function main() {
  * `--update` again, and the debt is frozen at its new, larger size with nothing
  * in the diff that reads as a decision. It refuses instead, and names the files.
  */
+
 function runUpdate(hits, baseline, ceiling) {
     const next = {};
     const fresh = [];
@@ -705,6 +329,7 @@ function runUpdate(hits, baseline, ceiling) {
  * @param {Record<string,string>} nextBaseline the baseline just written
  * @param {Record<string,number> | null} ceiling the frozen copy as read
  */
+
 function updateCeiling(nextBaseline, ceiling) {
     const awaiting = awaitingByFile(nextBaseline);
     const verdict = evaluateAwaitingRatchet({ awaiting, ceiling });
@@ -739,72 +364,6 @@ function updateCeiling(nextBaseline, ceiling) {
         `across ${Object.keys(nextCeiling).length} file(s) in ${AWAITING_CEILING_PATH}`
     );
     return true;
-}
-
-/**
- * The verdict, as a pure function so it can be tested without a file tree.
- *
- * @param {{ hits: Map<string,string>, baseline: Record<string,string>, scannedCount: number, minFiles?: number }} input
- * @returns {{ ok: boolean, violations: string[], stale: string[], reasonless: string[], failures: string[] }}
- */
-export function evaluate({
-    hits,
-    baseline,
-    scannedCount,
-    minFiles = MIN_FILES,
-    busyConsumers = 0,
-    busyViolations = [],
-    rawSites = null,
-}) {
-    const failures = [];
-    // A key that two different call sites share is a hole, not a tidy number:
-    // the second site inherits the first's baseline entry and is never reported.
-    if (rawSites !== null && rawSites !== hits.size) {
-        failures.push(
-            `${rawSites} call sites collapsed into ${hits.size} baseline keys. Two sites sharing ` +
-            'one key means the second inherits the first\'s exemption and is never reported. ' +
-            'Widen callSignature() until every site is distinct.'
-        );
-    }
-    if (scannedCount < minFiles) {
-        failures.push(
-            `scanned only ${scannedCount} files under ${SCAN_ROOTS.join(', ')}; that is too few to be ` +
-            'this application, so the gate is looking at the wrong tree. ' +
-            'Refusing to report success on a scan that examined nothing.'
-        );
-    }
-    if (hits.size === 0) {
-        failures.push(
-            'found ZERO fetcher.submit call sites. The baseline is non-empty by construction, so ' +
-            'either the detector broke or the walk saw nothing. ' +
-            'Refusing to report success on a scan that examined nothing.'
-        );
-    }
-    // Rule B's own fail-closed floor. Zero consumers means the hook was renamed
-    // or moved and the rule is scanning nothing — which reads exactly like a
-    // clean tree.
-    if (busyConsumers === 0) {
-        failures.push(
-            'the busy rule checked ZERO useGuardedSubmit consumer files. The hook was renamed, ' +
-            'moved, or is imported under another name, so rule B is scanning nothing. ' +
-            'Refusing to report success on a scan that examined nothing.'
-        );
-    }
-    const { violations, stale } = diffBaseline(hits, new Set(Object.keys(baseline)));
-    const reasonless = Object.keys(baseline)
-        .filter((k) => !String(baseline[k] ?? '').trim())
-        .sort();
-    return {
-        ok:
-            failures.length === 0 &&
-            violations.length === 0 &&
-            reasonless.length === 0 &&
-            busyViolations.length === 0,
-        violations,
-        stale,
-        reasonless,
-        failures,
-    };
 }
 
 // Run only when invoked directly (the gate is also imported by run-gates.mjs and

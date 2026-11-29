@@ -4,324 +4,32 @@
 // machine + publish + PDF render pipeline live in ./publish.ts; the agreement
 // signing envelope lives in ./agreements.ts.
 // Extracted from inspections.ts, then fixed in place: not a copy of anything,
-// the only definition of these routes.
-import { guardSendReport, noteReportDelivered } from './report-send-guards';
+// the only definition of these routes. Route definitions live in
+// ./report-delivery-defs.ts, the send-pdf recipient loop in ./report-delivery-send.ts
+// and the hub payload builder in ./report-delivery-hub.ts (400-line ceiling splits).
 import { agentTokenRoute, shareAgentRoute } from './report-delivery-routes';
-import { createRoute, z } from '@hono/zod-openapi';
+import {
+    sendReportPdfRoute, getReportDataRoute, getRepairListRoute, recipientsRoute, hubRoute,
+    refreshPdfRoute, downloadPdfRoute, enqueueWordExportRoute, getExportStatusRoute, downloadExportRoute,
+} from './report-delivery-defs';
+import { deliverReportPdf } from './report-delivery-send';
+import { getHubPayload } from './report-delivery-hub';
 import { createApiRouter } from '../../lib/openapi-router';
-import { requireRole } from '../../lib/middleware/rbac';
-import { capabilitiesFor } from '../../lib/middleware/require-capability';
-import { redactMoney } from '../../lib/auth/money-redaction';
-import { hubLifecycleFor } from '../../lib/inspection/hub-lifecycle';
 import { auditFromContext } from '../../lib/audit';
-import { getBookingHost, getBaseUrl, resolveTenantSlug } from '../../lib/url';
+import { getBookingHost, resolveTenantSlug } from '../../lib/url';
 import { reportUrl as buildReportUrl, buildRenderReportUrl } from '../../lib/public-urls';
 import { resolveClientPdfTarget } from '../../lib/client-pdf-target';
-import { buildPortalUrl } from '../../lib/portal-urls';
-import { Errors, AppError } from '../../lib/errors';
+import { Errors } from '../../lib/errors';
 import { logger } from '../../lib/logger';
-import { createApiResponseSchema } from '../../lib/validations/shared.schema';
-import {
-    InspectionRecipientsResponseSchema,
-    InspectionHubResponseSchema,
-    ReportDataFullSchema,
-} from '../../lib/validations/inspection.schema';
-import { SendReportSchema, SendReportResponseDataSchema } from '../../lib/validations/send-report.schema';
-import { inspections as inspectionTable, contacts, tenants } from '../../lib/db/schema';
-import { makeManualSendLogger } from '../../services/automation/manual-log';
+import { inspections as inspectionTable, contacts } from '../../lib/db/schema';
 import { resolveAutomationCompanyName } from '../../services/automation/company-name';
-import { formatScheduledDate, readTenantDisplay } from '../../lib/inspection/scheduled-date-display';
+import { readTenantDisplay } from '../../lib/inspection/scheduled-date-display';
 import { eq, and } from 'drizzle-orm';
 import { resolveSignatureInspector } from '../../lib/signature-helpers';
 import { getTenantId, getDrizzle } from '../../lib/route-helpers';
-import { withMcpMetadata } from '../../lib/route-metadata-standards';
-import { resolveRoleEmailTemplate } from '../../lib/people/role-template';
-import { interpolate, interpolateHtml } from '../../services/automation/shared';
 import { resolveReportTier } from '../../lib/report-tier';
-import { hubPayLink } from '../../lib/inspection/hub-pay-url';
 import { moneyView } from '../../lib/auth/money-access';
-import { getHeldDepositSummary, getNetReceivedCents } from '../../services/payment-ledger.service';
 import { toInspectionRecord } from '../../lib/response-projection';
-
-const sendReportPdfRoute = createRoute(withMcpMetadata({
-    method: 'post',
-    path: '/{id}/send-report-pdf',
-    tags: ["inspections"],
-    summary: 'Send the inspection report to one or more role-keyed recipients',
-    middleware: [requireRole('owner', 'manager', 'inspector'), guardSendReport],
-    request: {
-        params: z.object({ id: z.string().trim().min(1).describe('Inspection whose report is sent.') }),
-        body: {
-            content: {
-                'application/json': { schema: SendReportSchema },
-            },
-        },
-    },
-    responses: {
-        200: {
-            content: { 'application/json': { schema: createApiResponseSchema(SendReportResponseDataSchema) } },
-            description: 'Report email(s) sent (see data.sentTo / data.skipped for per-recipient outcome)',
-        },
-        400: { description: 'Malformed request body (no recipients, or a recipient with neither contactId nor email)' },
-        404: { description: 'Inspection not found' },
-    },
-    security: [{ bearerAuth: [] }],
-    operationId: "createInspectionSendReportPdf",
-    description: "Renders the report PDF once and sends it (or a text-only fallback if rendering fails) to every recipient in the request body, each with their own role-keyed portal link. Per-recipient failures (no resolvable email, unknown roleKey, send failure) are collected in the response and do not fail the whole request. Available to owner and manager roles, and to inspectors assigned to the inspection or granted the scheduleOthers capability. The report must be published (409 NOT_PUBLISHED otherwise). At most 10 recipients per request, each a person already on the inspection (matched by contact id, or by that person's email); anything else is refused with 400. The same recipient is sent the same inspection at most 3 times per hour (429 after that); only reports that were actually delivered count, so a request refused or failed for that recipient does not use up the allowance."
-}, { scopes: ['write'], tier: 'extended' }));
-
-/**
- * GET /api/inspections/:id/report-data
- */
-const getReportDataRoute = createRoute(withMcpMetadata({
-    method: 'get',
-    path: '/{id}/report-data',
-    tags: ["inspections"],
-    summary: 'Get structured report data',
-    request: {
-        params: z.object({ id: z.string().describe('Inspection id.') }),
-    },
-    responses: {
-        200: {
-            content: {
-                'application/json': {
-                    schema: createApiResponseSchema(ReportDataFullSchema),
-                },
-            },
-            description: 'Report data',
-        },
-    },
-    operationId: "listInspectionReportData",
-    description: "Return the structured report payload of an inspection: header facts, rating levels, rating counts and sections with their items."
-}, { scopes: ['read'], tier: 'extended' }));
-
-/**
- * GET /api/inspections/:id/repair-list
- *
- * Track E1 — flat punch-list of every defect-rated
- * item across the inspection, suitable for handing to a contractor or
- * realtor. Authenticated route; the public viewer page hits the same
- * service via a server-side render at /inspections/:id/repair-list.
- */
-const RepairListEntrySchema = z.object({
-    sectionId:           z.string(),
-    sectionTitle:        z.string(),
-    itemId:              z.string(),
-    itemLabel:           z.string(),
-    comment:             z.string(),
-    location:            z.string().nullable(),
-    category:            z.enum(['safety', 'recommendation', 'maintenance']),
-    recommendationId:    z.string().nullable(),
-    recommendationLabel: z.string().nullable(),
-    // No estimateLow / estimateHigh: the platform publishes no repair price,
-    // and this response is on the MCP `extended` tier (see
-    // scripts/check-price-capability.mjs).
-    photos:              z.array(z.object({ key: z.string(), url: z.string() })),
-    source:              z.enum(['canned', 'custom']),
-});
-const RepairListResponseSchema = z.object({
-    inspection: z.object({
-        id:              z.string(),
-        propertyAddress: z.string(),
-        date:            z.string().nullable(),
-        inspectorName:   z.string().nullable(),
-    }),
-    defects: z.array(RepairListEntrySchema),
-    totals: z.object({
-        count:           z.number(),
-        safety:          z.number(),
-        recommendation:  z.number(),
-        maintenance:     z.number(),
-        // Counts, not money — `estimateLowSum` / `estimateHighSum` are gone.
-    }),
-    showEstimates: z.boolean(),
-});
-
-const getRepairListRoute = createRoute(withMcpMetadata({
-    method: 'get',
-    path: '/{id}/repair-list',
-    tags: ["inspections"],
-    summary: 'Get aggregated repair list (defects-only punch list)',
-    middleware: [requireRole('owner', 'manager', 'inspector')] as const,
-    request: { params: z.object({ id: z.string().describe('Id of the inspection whose repair list to return.') }) },
-    responses: {
-        200: {
-            content: { 'application/json': { schema: createApiResponseSchema(RepairListResponseSchema) } },
-            description: 'Repair list',
-        },
-    },
-    operationId: "listInspectionRepairList",
-    description: "Returns the inspection's repair list: a flat list of every defect marked as included in the report, both defects picked from the template's canned comments and custom ones the inspector added, each with section and item, comment, location, category (safety, recommendation or maintenance), recommendation, photos and a source flag (canned or custom). Defects marked as not included are omitted. totals gives the overall count and a count per category; no repair costs are published. Custom defects carry no photos in this list. Returns 404 when the inspection is not in this company. Read-only. Available to owner, manager and inspector roles."
-}, { scopes: ['read'], tier: 'extended' }));
-
-/**
- * Round-2 F1 — GET /api/inspections/:id/recipients
- * Returns the multi-party list (client + buyer agent + listing agent) that
- * the Publish modal renders per-recipient Email/Text checkboxes against.
- */
-const recipientsRoute = createRoute(withMcpMetadata({
-    method:  'get',
-    path:    '/{id}/recipients',
-    tags: ["inspections"],
-    summary: 'List the recipients eligible for the Publish modal',
-    middleware: [requireRole('owner', 'manager', 'inspector')] as const,
-    request: { params: z.object({ id: z.string().describe('Id of the inspection whose eligible recipients to list.') }) },
-    responses: {
-        200: {
-            content: { 'application/json': { schema: InspectionRecipientsResponseSchema } },
-            description: 'Recipient list',
-        },
-    },
-    operationId: "listInspectionRecipients",
-    description: "Lists the people the Publish dialog can send the report to for one inspection: the client, the buyer's agent and the listing agent, as {contactId, name, role (client, agent_buyer or agent_listing), email, phone}. People in other roles (such as co-clients or attorneys) and people with neither an email nor a phone are left out. Returns 404 when the inspection is not in this company. Read-only; sends nothing. Available to owner, manager and inspector roles."
-}, { scopes: ['read'], tier: 'extended' }));
-
-/**
- * GET /api/inspections/:id/hub
- *
- * Issue #111 — single aggregate payload powering the `/inspections/:id` hub
- * page. One round trip drives all six blocks (People / Schedule / Services /
- * Agreement / Invoice / Report status). 404 when the inspection does not exist
- * or belongs to another tenant.
- */
-const hubRoute = createRoute(withMcpMetadata({
-    method:  'get',
-    path:    '/{id}/hub',
-    tags: ['inspections'],
-    summary: 'Aggregate hub payload (people, schedule, services, agreement, invoice, report status)',
-    middleware: [requireRole('owner', 'manager', 'inspector')] as const,
-    request: { params: z.object({ id: z.string().min(1).describe('Inspection identifier') }) },
-    responses: {
-        200: {
-            content: { 'application/json': { schema: InspectionHubResponseSchema } },
-            description: 'Inspection hub payload',
-        },
-        404: { description: 'Inspection not found in this tenant' },
-    },
-    operationId: 'getInspectionHub',
-    description: 'Returns one aggregate payload for the inspector portal page so the loader makes a single round trip: core inspection fields, the people card, booked service lines, the tenant agreement templates, this inspection\'s agreement requests, the most recent invoice, and the publish-readiness summary.',
-}, { scopes: ['read'], tier: 'extended' }));
-
-// ── Spec 5A — report PDF render pipeline (download side) ───────────────────
-// POST /{id}/pdf/refresh re-enqueues Summary + Full renders; GET /{id}/pdf
-// streams (on-demand renders if needed) the requested PDF. These sit on the
-// delivery side of the report lifecycle; the publish/state-machine routes live
-// in ./publish.ts.
-const refreshPdfRoute = createRoute(withMcpMetadata({
-    method: 'post', path: '/{id}/pdf/refresh',
-    tags: ["inspections"],
-    summary: 'Refresh PDF renders (Summary + Full)',
-    middleware: [requireRole('owner', 'manager', 'inspector')] as const,
-    request: { params: z.object({ id: z.string().describe('Inspection whose report PDFs are re-rendered.') }) },
-    responses: {
-        202: {
-            content: { 'application/json': { schema: createApiResponseSchema(z.object({
-                status: z.string(),
-                summary: z.string(),
-                full: z.string(),
-            })) } },
-            description: 'PDF renders enqueued',
-        },
-    },
-    operationId: "refreshInspection",
-    description: "Force a fresh render of both report PDFs (Summary and Full) for an inspection. Marks both as queued, answers 202 immediately and renders in the background, replacing the stored PDF for the current version rather than an archived one; poll the PDF download route for the result. Returns 403 when the PDF pipeline is switched off for the company (Settings, Reports). The inspection id is not checked for existence. Safe to repeat, each call just queues another render. Restricted to owners, managers and inspectors."
-}, { scopes: ['write'], tier: 'extended' }));
-
-// ── Commercial PCA Phase W Task 4 — .docx export status + download ─────────
-// POST /{id}/export/word (Task 5) enqueues the build job; these two GETs are
-// the polling status endpoint and the streaming R2 download the UI's
-// "Export to Word" button (Task 6) uses once status flips to 'ready'.
-const getExportStatusRoute = createRoute(withMcpMetadata({
-    method: 'get', path: '/{id}/export/{exportId}',
-    tags: ["inspections"],
-    summary: 'Get Word export status',
-    middleware: [requireRole('owner', 'manager', 'inspector')] as const,
-    request: {
-        params: z.object({
-            id: z.string().min(1).describe('Inspection identifier'),
-            exportId: z.string().min(1).describe('report_exports row id'),
-        }),
-    },
-    responses: {
-        200: {
-            content: { 'application/json': { schema: createApiResponseSchema(z.object({
-                status: z.enum(['queued', 'building', 'ready', 'failed']),
-                r2Key: z.string().nullable().optional(),
-                error: z.string().nullable().optional(),
-            })) } },
-            description: 'Export status',
-        },
-        404: { description: 'Export not found' },
-    },
-    operationId: "getInspectionExportStatus",
-    description: "Poll the status of a queued/building .docx export (Commercial PCA Phase W).",
-}, { scopes: ['read'], tier: 'extended' }));
-
-// Commercial PCA Phase W Task 5 — enqueue the async .docx build. Async-only
-// (no synchronous fast path — see the plan's Global Constraints): this route
-// only writes a `queued` status row and sends the job envelope; the queue
-// consumer (server/services/report-export-consumer.ts) does all the work.
-const enqueueWordExportRoute = createRoute(withMcpMetadata({
-    method: 'post', path: '/{id}/export/word',
-    tags: ["inspections"],
-    summary: 'Enqueue a .docx export of the commercial PCA report',
-    middleware: [requireRole('owner', 'manager', 'inspector')] as const,
-    request: {
-        params: z.object({ id: z.string().min(1).describe('Inspection identifier') }),
-    },
-    responses: {
-        202: {
-            content: { 'application/json': { schema: createApiResponseSchema(z.object({ exportId: z.string() })) } },
-            description: 'Export enqueued',
-        },
-        400: { description: 'Word export is only available for commercial PCA reports' },
-        503: { description: 'Word export queue not configured on this deployment' },
-    },
-    operationId: "createInspectionExportWord",
-    description: "Enqueue an async .docx export build (Commercial PCA Phase W). Async-only — every export goes through the queue regardless of size.",
-}, { scopes: ['write'], tier: 'extended' }));
-
-const downloadExportRoute = createRoute(withMcpMetadata({
-    method: 'get', path: '/{id}/export/{exportId}/download',
-    tags: ["inspections"],
-    summary: 'Download the built .docx export',
-    middleware: [requireRole('owner', 'manager', 'inspector')] as const,
-    request: {
-        params: z.object({
-            id: z.string().min(1).describe('Inspection identifier'),
-            exportId: z.string().min(1).describe('report_exports row id'),
-        }),
-    },
-    responses: {
-        200: {
-            content: { 'application/vnd.openxmlformats-officedocument.wordprocessingml.document': { schema: z.any() } },
-            description: '.docx bytes',
-        },
-        404: { description: 'Export not found or not ready' },
-    },
-    operationId: "downloadInspectionExport",
-    description: "Stream the .docx bytes for a ready export from R2 (Commercial PCA Phase W).",
-}, { scopes: ['read'], tier: 'extended' }));
-
-const downloadPdfRoute = createRoute(withMcpMetadata({
-    method: 'get', path: '/{id}/pdf',
-    tags: ["inspections"],
-    summary: 'Download report PDF (Summary or Full)',
-    middleware: [requireRole('owner', 'manager', 'inspector')] as const,
-    request: {
-        params: z.object({ id: z.string().describe('Id of the inspection whose report PDF to download.') }),
-        query: z.object({ type: z.enum(['summary', 'full']).default('full').describe('Which PDF to download: summary or the full report.') }),
-    },
-    responses: {
-        200: {
-            content: { 'application/pdf': { schema: z.any() } },
-            description: 'PDF bytes',
-        },
-    },
-    operationId: "listInspectionPdf",
-    description: "Downloads the inspection's report PDF as an attachment, either the full report (default) or the summary. Always renders the current content: a stored render is reused when the report content is unchanged, otherwise it is rendered on demand, so a first call can be slow; frozen per-version PDFs are not served here. Returns 503 when the deployment has no PDF rendering or storage configured, 404 when the inspection is not in this company or the stored file is missing. Responses are marked private with a 5 minute cache lifetime. Available to owner, manager and inspector roles."
-}, { scopes: ['read'], tier: 'extended' }));
-
 
 const reportDeliveryRoutes = createApiRouter();
 reportDeliveryRoutes.openapi(sendReportPdfRoute, async (c) => {
@@ -382,105 +90,12 @@ reportDeliveryRoutes.openapi(sendReportPdfRoute, async (c) => {
         logger.error('[send-report-pdf] PDF render failed, recipients get text-only', { inspectionId: id }, err instanceof Error ? err : undefined);
     }
 
-    const sentTo: string[] = [];
-    const skipped: Array<{ recipient: string; reason: string; outcome: 'skipped' | 'failed' }> = [];
-
-    // A2.2 — manual sends land in the SAME ledger the automations write,
-    // with `automation_id IS NULL` as the manual marker; one factory call =
-    // one shared sendAt = one Outbox notice for the whole batch.
-    const logManualSend = makeManualSendLogger(db, tenantId, id);
-
-    for (const recipient of recipients) {
-        const recipientLabel = recipient.contactId ?? recipient.email ?? 'unknown';
-        try {
-            // Resolve the recipient's email: an explicit one-off email wins;
-            // otherwise look up the contact (tenant-scoped).
-            let recipientEmail = recipient.email ?? null;
-            if (!recipientEmail && recipient.contactId) {
-                const contactRow = await db.select({ email: contacts.email }).from(contacts)
-                    .where(and(eq(contacts.id, recipient.contactId), eq(contacts.tenantId, tenantId)))
-                    .get();
-                recipientEmail = contactRow?.email ?? null;
-            }
-            if (!recipientEmail) {
-                const reason = 'No email on file for this recipient';
-                skipped.push({ recipient: recipientLabel, reason, outcome: 'skipped' });
-                await logManualSend({ recipient: recipientLabel, contactId: recipient.contactId ?? null, roleKey: recipient.roleKey, status: 'skipped', error: reason });
-                continue;
-            }
-
-            // linkUrl: per-recipient TOKENIZED report link, keyed by their
-            // role profile. The report viewer is gated (token / session /
-            // owner-preview); a plain URL 404s "Report not found" for a
-            // no-login recipient. issueToken is idempotent per (inspection,
-            // recipient), so re-sends reuse the same stable link.
-            // issueToken validates roleKey against the tenant's active
-            // contact_role_profiles and throws BadRequest for an unknown
-            // key — caught below so one bad role doesn't sink the batch.
-            const reportToken = await c.var.services.portalAccess.issueToken({
-                tenantId, inspectionId: id, recipientEmail, role: recipient.roleKey,
-            });
-            // linkUrl now lands the no-login recipient on the unified
-            // portal hub (overview) carrying the persistent portalAccess token.
-            const linkUrl = buildPortalUrl(getBaseUrl(c), tenantSlug, id, reportToken);
-
-            // The role's own email template, when it names one. Every
-            // recipient of a manual send used to get identical copy — see
-            // resolveRoleEmailTemplate for why this is scoped to the manual
-            // path and not offered as a general mechanism.
-            const roleTemplate = await resolveRoleEmailTemplate(db, c.env.DB, tenantId, recipient.roleKey);
-            if (roleTemplate) {
-                const vars: Record<string, string> = {
-                    client_name:      (inspection.clientName as string | null) ?? '',
-                    property_address: address,
-                    scheduled_date:   formatScheduledDate(inspection.date as string | null, display),
-                    report_url:       linkUrl,
-                    company_name:     companyName,
-                    role_label:       roleTemplate.roleLabel,
-                };
-                // The PDF rides along, exactly as it does on the default
-                // path. The first version of this branch omitted it, so a
-                // recipient whose role named a template got a link-only
-                // email while everyone else got the attachment — after the
-                // render cost had already been paid once for the batch.
-                // Choosing different WORDING must not change what is
-                // ENCLOSED.
-                await c.var.services.email.sendEmail(
-                    [recipientEmail],
-                    interpolate(roleTemplate.subject, vars),
-                    interpolateHtml(roleTemplate.body, vars),
-                    pdf ? [{ filename: `${address.replace(/[^a-z0-9]+/gi, '-')}-report.pdf`, content: pdf }] : undefined,
-                    // Same class as the two branches below: only the WORDING
-                    // differs, chosen by role. A different template is not a
-                    // different thing to have a preference about.
-                    { inspector: sigInspector, classId: pdf ? 'report-ready-pdf' : 'report-ready' },
-                );
-            } else if (pdf) {
-                await c.var.services.email.sendInspectionReportPdf(recipientEmail, address, linkUrl, pdf, sigInspector, sigHost);
-            } else {
-                await c.var.services.email.sendReportReady(recipientEmail, address, linkUrl, sigInspector, sigHost);
-            }
-            noteReportDelivered(c, recipientEmail);
-            auditFromContext(c, 'inspection.send_pdf', 'inspection', {
-                entityId: id,
-                metadata: { recipient: recipientEmail, roleKey: recipient.roleKey },
-            });
-            sentTo.push(recipientEmail);
-            await logManualSend({ recipient: recipientEmail, contactId: recipient.contactId ?? null, roleKey: recipient.roleKey, status: 'sent' });
-        } catch (err) {
-            // Platform-level refusals (cooling window, quota exhausted, domain
-            // unverified, address suppressed) apply to ALL recipients — abort
-            // the batch and let the route return a 4xx so the caller knows why
-            // nothing was sent, rather than silently counting every recipient
-            // as a per-recipient skip.
-            if (err instanceof AppError) throw err;
-            logger.error('[send-report-pdf] recipient send failed', { inspectionId: id, recipient: recipientLabel }, err instanceof Error ? err : undefined);
-            const reason = err instanceof Error ? err.message : 'Send failed';
-            skipped.push({ recipient: recipientLabel, reason, outcome: 'failed' });
-            await logManualSend({ recipient: recipientLabel, contactId: recipient.contactId ?? null, roleKey: recipient.roleKey, status: 'failed', error: reason });
-        }
-    }
-
+    const { sentTo, skipped } = await deliverReportPdf(c, {
+        db, tenantId, inspectionId: id, recipients, address, tenantSlug, companyName, display,
+        clientName: inspection.clientName as string | null,
+        inspectionDate: inspection.date as string | null,
+        sigInspector, sigHost, pdf,
+    });
     return c.json({ success: true as const, data: { sentTo, ...(skipped.length ? { skipped } : {}) } }, 200);
 });
 reportDeliveryRoutes.openapi(getReportDataRoute, async (c) => {
@@ -505,39 +120,10 @@ reportDeliveryRoutes.openapi(recipientsRoute, async (c) => {
 });
 reportDeliveryRoutes.openapi(hubRoute, async (c) => {
     const tenantId = c.get('tenantId') as string;
-    const { id }   = c.req.valid('param');
-
-    // Tenant slug for building /report/:tenantSlug/:id links. Public/standalone
-    // paths set requestedTenantSlug via tenant routing; saas AUTHENTICATED
-    // requests resolve the tenant from the JWT and never set it — fall back
-    // to a tenants.slug lookup by the verified tenantId.
-    let tenantSlug = c.get('requestedTenantSlug') ?? '';
-    if (!tenantSlug) {
-        const row = await getDrizzle(c).select({ slug: tenants.slug })
-            .from(tenants)
-            .where(eq(tenants.id, tenantId))
-            .get();
-        tenantSlug = row?.slug ?? '';
-    }
-
-    const data = await c.var.services.inspection.getInspectionHub(id, tenantId, tenantSlug);
+    const { id } = c.req.valid('param');
+    const data = await getHubPayload(c, id, tenantId);
     if (!data) return c.json({ success: false, error: 'Inspection not found' }, 404);
-
-    // IA-95 — two kinds of money, projected field by field: price lines (`inspectionFees`), invoice block (`companyFinance`).
-    const caps = await capabilitiesFor(c);
-    // The pay link is a live credential: a caller without `companyFinance` is not shown the invoice, so none is minted.
-    const payLink = caps.companyFinance ? await hubPayLink(c, tenantId, id, data.invoice) : { url: null, unavailable: null };
-    const hub = { ...data, invoice: data.invoice ? { ...data.invoice, payUrl: payLink.url, payUrlUnavailable: payLink.unavailable } : null };
-    const { invoice, ...rest } = hub;
-    const lifecycle = await hubLifecycleFor(c, tenantId, data.inspection, caps); // yes/no and a status, never an amount
-    // A paid booking deposit has no invoice to live on yet; show it so the owner can see it landed. Finance-gated like the invoice block.
-    const held = caps.companyFinance ? await getHeldDepositSummary(getDrizzle(c), tenantId, id) : null;
-    const heldDeposit = held ? { amountCents: held.cents, paidAt: held.paidAt.toISOString() } : null;
-    // What the request-payment dialog and button need: the billed total minus this is what is still owed (same ledger the endpoint uses).
-    const receivedCents = caps.companyFinance
-        ? (data.invoice ? await getNetReceivedCents(getDrizzle(c), tenantId, data.invoice.id) : (held?.cents ?? 0))
-        : undefined;
-    return c.json({ success: true, data: { ...redactMoney(rest, caps, 'inspectionFees'), invoice: redactMoney(invoice, caps, 'companyFinance'), ...(caps.companyFinance ? { heldDeposit, receivedCents } : {}), lifecycle } }, 200);
+    return c.json({ success: true, data }, 200);
 });
 reportDeliveryRoutes.openapi(agentTokenRoute, async (c) => {
     const tenantId = c.get('tenantId') as string;

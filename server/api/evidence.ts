@@ -2,7 +2,7 @@ import { createRoute, z } from '@hono/zod-openapi';
 import { createApiRouter } from '../lib/openapi-router';
 import type { ApiOf } from '../lib/api-schema';
 import { drizzle } from 'drizzle-orm/d1';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import * as schema from '../lib/db/schema';
 import { requireRole } from '../lib/middleware/rbac';
 import { withMcpMetadata } from '../lib/route-metadata-standards';
@@ -34,8 +34,8 @@ export async function downloadAgreementPdf(
     if (!r2) return new Response('Storage bucket not configured', { status: 500 });
     const db = drizzle(d1, { schema });
     const row = await db.select().from(schema.agreementRequests)
-        .where(eq(schema.agreementRequests.id, envelopeId)).get();
-    if (!row || row.tenantId !== tenantId || row.status !== 'signed') {
+        .where(and(eq(schema.agreementRequests.id, envelopeId), eq(schema.agreementRequests.tenantId, tenantId))).get();
+    if (!row || row.status !== 'signed') {
         return new Response('Not Found', { status: 404 });
     }
     const key = r2Keys.agreementFile(tenantId, row.inspectionId, envelopeId, 'signed.pdf');
@@ -60,8 +60,8 @@ export async function downloadCertPdf(
     if (!r2) return new Response('Storage bucket not configured', { status: 500 });
     const db = drizzle(d1, { schema });
     const row = await db.select().from(schema.agreementRequests)
-        .where(eq(schema.agreementRequests.id, envelopeId)).get();
-    if (!row || row.tenantId !== tenantId) {
+        .where(and(eq(schema.agreementRequests.id, envelopeId), eq(schema.agreementRequests.tenantId, tenantId))).get();
+    if (!row) {
         return new Response('Not Found', { status: 404 });
     }
     const key = r2Keys.agreementFile(tenantId, row.inspectionId, envelopeId, 'certificate.pdf');
@@ -86,8 +86,8 @@ export async function downloadEvidenceZip(
     if (!r2) return new Response('Storage bucket not configured', { status: 500 });
     const db = drizzle(d1, { schema });
     const row = await db.select().from(schema.agreementRequests)
-        .where(eq(schema.agreementRequests.id, envelopeId)).get();
-    if (!row || row.tenantId !== tenantId) {
+        .where(and(eq(schema.agreementRequests.id, envelopeId), eq(schema.agreementRequests.tenantId, tenantId))).get();
+    if (!row) {
         return new Response('Not Found', { status: 404 });
     }
     const key = r2Keys.agreementFile(tenantId, row.inspectionId, envelopeId, 'evidence.zip');

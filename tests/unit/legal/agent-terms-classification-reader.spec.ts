@@ -99,6 +99,27 @@ const EXPECTED = [
     '/api/identities/account/export',
 ];
 
+/** The file-size split: the entry composes a mount group that holds the `.route(...)` calls. */
+const SPLIT: Files = {
+    'server/index.ts': `
+import { mountAdminAgentRoutes } from './routes-admin-agent';
+const app = new OpenAPIHono();
+const routes = mountAdminAgentRoutes(app);
+`,
+    'server/routes-admin-agent.ts': `
+import agentRoutes from './api/agent';
+import identityRoutes from './api/identity';
+import agentsRoutes from './api/agents';
+export function mountAdminAgentRoutes(app) {
+  return app.route('/api/agent', agentRoutes).route('/api/identities', identityRoutes).route('/api/agents', agentsRoutes);
+}
+`,
+    'server/api/agent.ts': CHAIN['server/api/agent.ts'],
+    'server/api/agent/prefs.ts': CHAIN['server/api/agent/prefs.ts'],
+    'server/api/identity.ts': CHAIN['server/api/identity.ts'],
+    'server/api/agents.ts': CHAIN['server/api/agents.ts'],
+};
+
 const TABLE_SOURCE = (paths: string[]) =>
     `export const AGENT_ROUTE_BINDING = [${paths.map((path) => `{ path: '${path}', requiresBinding: true, why: '${REASON}' }`).join(', ')}];`;
 
@@ -130,8 +151,16 @@ export default agentRoutes;
         expect(result.paths).toEqual(EXPECTED);
     });
 
-    it('reads a child mounted at a prefix, in both forms', () => {
-        const chain: Files = {
+    it('follows a mount group split out of the entry', () => {
+        const result = collectAgentRoutes({ readFile: reader(SPLIT) });
+        expect(result.problems).toEqual([]);
+        expect(result.paths).toEqual(EXPECTED);
+        expect(result.mountsExamined).toBe(2);
+        expect(result.mountsSeen).toBe(3);
+        expect(result.skipped).toEqual(['/api/agents → agentsRoutes']);
+    });
+
+    it('reads a child mounted at a prefix, in both forms', () => {        const chain: Files = {
             ...CHAIN,
             'server/api/agent.ts': CHAIN['server/api/agent.ts']!.replace("'/', prefRoutes", "'/preferences', prefRoutes"),
         };

@@ -17,6 +17,7 @@ import { browseCatalogue, type CatalogueBrowseOptions } from './marketplace/cata
 import { writeImportHistory } from './marketplace/import-history';
 import { insertLocalTemplate, retireLocalTemplate } from './marketplace/local-template';
 import { reinstallCatalogEntry } from './marketplace/reinstall';
+import { updateTemplateImport } from './marketplace/template-update';
 import { assertStatutoryInstallable } from './marketplace/statutory-import';
 import {
     deleteLibraryComments,
@@ -201,131 +202,24 @@ export class MarketplaceService {
     return { kind: entry.kind, localEntityId, rowCount };
   }
 
-  /**
-   * Round 37 — "Update available" flow. Scheme 2: keep the old local
-   * template untouched (preserves any inspector edits / live inspections
-   * that reference it) and create a NEW local copy at the new semver,
-   * then re-point the import marker. The inspector can then compare
-   * side-by-side, migrate inspections manually, or delete the stale copy
-   * when satisfied.
-   *
-   * Throws Errors.BadRequest if no import row exists or the marketplace
-   * version has not advanced past the imported semver.
-   */
-  async updateTemplateImport(marketplaceId: string, userId: string = 'system'): Promise<{
-    newLocalId: string;
-    newName: string;
-    fromSemver: string;
-    toSemver: string;
-    oldLocalId: string | null;
-  }> {
-    const [mkt] = await this.db
-      .select()
-      .from(marketplaceLibraries)
-      .where(eq(marketplaceLibraries.id, marketplaceId))
-      .limit(1);
-
-    if (!mkt) throw Errors.NotFound('Marketplace template not found');
-
-    // A 1:N kind has no single local row to re-point, so this path would
-    // silently create a template out of a comment pack's schema. Both 1:1 kinds
-    // are welcome; they differ in the validator below and in what happens to the
-    // row they supersede.
-    if (mkt.kind !== 'templates' && mkt.kind !== 'statutory') {
-      throw Errors.BadRequest(`Catalogue entry '${mkt.name}' is not a template — use the library update path`);
+    /**
+     * Round 37 — "Update available" flow. Mechanics in `./marketplace/template-update`.
+     */
+    async updateTemplateImport(marketplaceId: string, userId: string = 'system'): Promise<{
+        newLocalId: string;
+        newName: string;
+        fromSemver: string;
+        toSemver: string;
+        oldLocalId: string | null;
+    }> {
+        return updateTemplateImport({
+            db: this.db,
+            rawDb: this.rawDb,
+            tenantId: this.tenantId,
+            bucket: this.bucket,
+            assertV2Schema: (schema) => this.assertV2Schema(schema),
+        }, marketplaceId, userId);
     }
-
-    const [existing] = await this.db
-      .select()
-      .from(tenantLibraryImports)
-      .where(and(
-        eq(tenantLibraryImports.tenantId, this.tenantId),
-        eq(tenantLibraryImports.libraryId, marketplaceId),
-      ))
-      .limit(1);
-
-    if (!existing) {
-      throw Errors.BadRequest('Template has not been imported yet — use Import instead of Update');
-    }
-
-    // Same reason as the library path: an uninstalled marker records an install
-    // that ended. Updating it would mint a live local template while the marker
-    // still read "uninstalled" — installing again is the way back, and it lands
-    // on the current version anyway.
-    if (existing.uninstalledAt !== null) {
-      throw Errors.BadRequest('This template is uninstalled — install it again rather than updating it');
-    }
-
-    if (existing.importedSemver === mkt.semver) {
-      throw Errors.BadRequest('No update available — already on the latest version');
-    }
-
-    // Re-validate the new revision with the SAME gate its install used. A v1
-    // template should never have made it into the marketplace, but if it did we
-    // refuse it here too; and a statutory revision has to go through the
-    // extended validator, or a package could be installed and then never
-    // updated because the tenant-facing schema refuses its declaration.
-    if (mkt.kind === 'statutory') {
-      await assertStatutoryInstallable(this.bucket, mkt.schema, PUBLISHED_FORM_VERSIONS,
-        { db: this.db, tenantId: this.tenantId });
-    } else {
-      this.assertV2Schema(mkt.schema);
-    }
-
-    const now = new Date();
-    const newName = `${mkt.name} (v${mkt.semver})`;
-    const newTemplateId = await insertLocalTemplate(this.db, this.tenantId, newName, mkt.schema, now);
-
-    const oldLocalId = existing.localEntityId;
-    const fromSemver = existing.importedSemver;
-
-    await this.db
-      .update(tenantLibraryImports)
-      .set({
-        localEntityId:  newTemplateId,
-        importedSemver: mkt.semver,
-        importedAt:     now,
-      })
-      .where(eq(tenantLibraryImports.id, existing.id));
-
-    if (mkt.kind === 'statutory') {
-      // Leaving both versions on offer is a convenience for an ordinary
-      // template and a trap for a statutory one: the superseded revision is no
-      // longer the one to file, and a picker that still lists it invites
-      // exactly that. Retired, never deleted -- see retireLocalTemplate.
-      await retireLocalTemplate(this.db, this.tenantId, oldLocalId, now);
-    }
-
-    await this.db
-      .update(marketplaceLibraries)
-      .set({ downloadCount: sql`${marketplaceLibraries.downloadCount} + 1`, updatedAt: now })
-      .where(eq(marketplaceLibraries.id, marketplaceId));
-
-    // Sprint 2 S2-8 — record the template update event.
-    await writeImportHistory(this.db, this.tenantId, {
-      templateId:    newTemplateId,
-      action:        'update',
-      sourceVersion: fromSemver,
-      targetVersion: mkt.semver,
-      rowsAffected:  1,
-      libraryId:     marketplaceId,
-      metadata: {
-        catalogEntryId: marketplaceId,
-        oldLocalId,
-        newLocalId: newTemplateId,
-        newName,
-      },
-      userId,
-    });
-
-    return {
-      newLocalId: newTemplateId,
-      newName,
-      fromSemver,
-      toSemver: mkt.semver,
-      oldLocalId,
-    };
-  }
 
   /**
    * The one un-import path, for every kind.
@@ -368,7 +262,7 @@ export class MarketplaceService {
       throw new Error(`Catalogue kind '${String(lib.kind)}' has no un-import path`);
     }
 
-    await markImportUninstalled(this.db, existing.id, now);
+    await markImportUninstalled(this.db, this.tenantId, existing.id, now);
     await writeImportHistory(this.db, this.tenantId, {
       libraryId,
       templateId:    lib.kind === 'comments' ? null : existing.localEntityId,

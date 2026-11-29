@@ -104,7 +104,7 @@ export async function reinstallCatalogEntry(input: ReinstallInput): Promise<{
         throw new Error(`Catalogue kind '${String(entry.kind)}' has no reinstall path`);
     }
 
-    await clearImportUninstalled(db, existing.id, now, {
+    await clearImportUninstalled(db, tenantId, existing.id, now, {
         importedSemver: entry.semver,
         rowCount,
         localEntityId,

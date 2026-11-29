@@ -231,7 +231,7 @@ inspectorMessageRoutes.openapi(sendRoute, async (c) => {
             }
         } catch { /* fall back to the Hub overview inside the email service */ }
         await c.var.services.email.sendMessageNotification('client', inspectionId, row, {
-            db: c.env.DB, kv: c.env.TENANT_CACHE, baseUrl: c.env.APP_BASE_URL || `https://${c.req.header('host') ?? ''}`,
+            db: c.env.DB, tenantId, kv: c.env.TENANT_CACHE, baseUrl: c.env.APP_BASE_URL || `https://${c.req.header('host') ?? ''}`,
             clientViewUrl,
             contactEmail: thread.email ?? undefined,
         });
@@ -328,7 +328,7 @@ clientMessageRoutes.openapi(clientMessageSendRoute, async (c) => {
     // T22: notify inspector
     try {
         await c.var.services.email.sendMessageNotification('inspector', inspectionId, row, {
-            db: c.env.DB, kv: c.env.TENANT_CACHE, baseUrl: c.env.APP_BASE_URL || `https://${c.req.header('host') ?? ''}`,
+            db: c.env.DB, tenantId: actor.tenantId, kv: c.env.TENANT_CACHE, baseUrl: c.env.APP_BASE_URL || `https://${c.req.header('host') ?? ''}`,
         });
     } catch { /* silent */ }
     return c.json({ success: true as const, data: projectClientMessage(row) }, 201);

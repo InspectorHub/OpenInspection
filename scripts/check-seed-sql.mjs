@@ -54,9 +54,74 @@ const SCAN_DIRS = ['tests', 'scripts', 'server'];
 /* ── Schema: physical table -> Set(physical columns), plus the ms-mode ones ── */
 
 /**
+ * The tail of a table, split out of its file for the file-size cap into a
+ * plain columns object spread back into the table literal. Same entry as the
+ * ANCHORS list in scripts/lib/platform-defaults-core.mjs, which carries it
+ * for the same reason: a gate that reads only `sqliteTable(...)` literals
+ * forgets every column the split moved, and then reports a real column as
+ * missing. The gate follows the spread rather than forgetting the columns.
+ */
+const SPREAD_TABLES = [
+    { file: join(SCHEMA_DIR, 'tenant', 'tenant-config-extra.ts'), table: 'tenant_configs', object: 'tenantConfigExtraColumns' },
+];
+
+/** Add every `text('col')` / `integer('col')` / … declaration in `body` to `cols` (and to `ms` when it is `timestamp_ms`). */
+function addColumns(body, cols, ms) {
+    // `text('slug')`, `integer('created_at', { mode: 'timestamp_ms' })`.
+    // Index/constraint helpers use different function names and carry no
+    // column-name literal here, so they cannot leak in.
+    for (const m of body.matchAll(/\b(?:text|integer|real|blob|numeric)\(\s*'([a-z0-9_]+)'([^\n]*)/g)) {
+        cols.add(m[1]);
+        if (/mode:\s*'timestamp_ms'/.test(m[2])) ms.add(m[1]);
+    }
+}
+
+/**
+ * Body of `export const <objectName> = { ... }` in `source`, or null when
+ * there is no such object. Brace-counted, skipping comments and string
+ * literals so a brace in prose cannot end the body early — the same shape
+ * `tableBody` in scripts/lib/platform-defaults-core.mjs reads for this
+ * object, kept local so this gate does not depend on another gate's
+ * internals. Template literals count as strings here, as there.
+ */
+function objectBody(source, objectName) {
+    const at = source.search(new RegExp(`export const ${objectName}\\s*=\\s*\\{`));
+    if (at < 0) return null;
+    const open = source.indexOf('{', at);
+    let depth = 0;
+    for (let i = open; i < source.length; i++) {
+        const c = source[i];
+        if (c === '/' && source[i + 1] === '/') { while (i < source.length && source[i] !== '\n') i++; continue; }
+        if (c === '/' && source[i + 1] === '*') {
+            i += 2;
+            while (i < source.length && !(source[i] === '*' && source[i + 1] === '/')) i++;
+            i++;
+            continue;
+        }
+        if (c === "'" || c === '"' || c === '`') {
+            const q = c;
+            i++;
+            while (i < source.length && source[i] !== q) { if (source[i] === '\\') i++; i++; }
+            continue;
+        }
+        if (c === '{') depth++;
+        else if (c === '}') {
+            depth--;
+            if (depth === 0) return source.slice(open + 1, i);
+        }
+    }
+    return null;
+}
+
+/**
  * Parse `sqliteTable('name', { ... })` blocks textually. Importing the schema
  * would need a TS loader; every other gate in this repo reads source the same
  * way, and the shape being read here is stable and mechanical.
+ *
+ * Throws on a spread-table anchor it cannot resolve (missing file, missing
+ * object, or a table the schema no longer declares): a gate that silently
+ * skipped those columns would pass a seeder writing a column it cannot see,
+ * which is the failure this gate exists to catch.
  */
 function readSchema() {
     const tables = new Map();      // table -> Set(column)
@@ -72,16 +137,30 @@ function readSchema() {
             const body = parts[i + 1] ?? '';
             const cols = tables.get(table) ?? new Set();
             const ms = msColumns.get(table) ?? new Set();
-            // `text('slug')`, `integer('created_at', { mode: 'timestamp_ms' })`.
-            // Index/constraint helpers use different function names and carry no
-            // column-name literal here, so they cannot leak in.
-            for (const m of body.matchAll(/\b(?:text|integer|real|blob|numeric)\(\s*'([a-z0-9_]+)'([^\n]*)/g)) {
-                cols.add(m[1]);
-                if (/mode:\s*'timestamp_ms'/.test(m[2])) ms.add(m[1]);
-            }
+            addColumns(body, cols, ms);
             tables.set(table, cols);
             msColumns.set(table, ms);
         }
+    }
+
+    for (const a of SPREAD_TABLES) {
+        let src;
+        try {
+            src = readFileSync(a.file, 'utf8');
+        } catch {
+            throw new Error(`spread anchor ${a.file} is not there — the schema moved and this gate did not notice.`);
+        }
+        const body = objectBody(src, a.object);
+        if (body === null) {
+            throw new Error(`spread object '${a.object}' not found in ${a.file} — that is a parse failure, not a table with no columns.`);
+        }
+        const cols = tables.get(a.table);
+        if (!cols) {
+            throw new Error(`spread anchor names table '${a.table}', which no sqliteTable declares — the table moved and this gate did not notice.`);
+        }
+        const ms = msColumns.get(a.table) ?? new Set();
+        addColumns(body, cols, ms);
+        msColumns.set(a.table, ms);
     }
     return { tables, msColumns };
 }
@@ -98,9 +177,89 @@ function walk(dir, re, out = []) {
     return out;
 }
 
+/* ── Self-test ──
+ *
+ * Runs on every invocation, as lint:platform-defaults does: a gate whose own
+ * parser is broken must say so rather than pass everything it cannot see.
+ * The spread cases pin both directions — the object is found by name, and a
+ * missing one returns null instead of an empty body the gate would trust.
+ */
+const SPREAD_COLUMNS = [
+    'is_archive_revoking_access', 'legal_mode', 'custom_privacy_url', 'custom_terms_url',
+    'privacy_body', 'terms_body', 'date_format', 'time_format', 'booking_conflict_policy',
+    'cancellation_policy', 'cancellation_clause_agreement_id', 'cancellation_clause_version',
+    'cancellation_clause_attested_at', 'deposit_policy', 'booking_routing_strategy',
+    'booking_min_lead_hours', 'booking_same_day_cutoff_time', 'company_lat', 'company_lng',
+    'company_geocoded_at', 'repair_quick_phrases', 'legal_name', 'invoice_seq',
+    'report_pdf_retention_years', 'is_report_view_counting_enabled', 'offline_max_days',
+    'is_new_inspectors_view_all',
+];
+
+function selfTest() {
+    const checks = [];
+    const t = (name, ok) => checks.push([name, ok]);
+
+    const spreadSrc = [
+        'export const tenantConfigExtraColumns = {',
+        "    legalName: text('legal_name'),",
+        "    invoiceSeq: integer('invoice_seq').notNull().default(1000),",
+        '};',
+    ].join('\n');
+    const found = objectBody(spreadSrc, 'tenantConfigExtraColumns');
+    t('a table tail split into a spread object is found by name',
+        found !== null && found.includes("text('legal_name')"));
+    t('a spread object that is not there returns null, not an empty body',
+        objectBody('export const x = 1;', 'tenantConfigExtraColumns') === null);
+    // A brace inside a comment must not end the body early.
+    const braced = objectBody([
+        'export const tenantConfigExtraColumns = {',
+        '    // a { brace in prose',
+        "    legalName: text('legal_name'),",
+        '};',
+    ].join('\n'), 'tenantConfigExtraColumns');
+    t('a brace in a comment does not end the spread body early',
+        braced !== null && braced.includes("text('legal_name')"));
+
+    let schema = null;
+    try {
+        schema = readSchema();
+    } catch {
+        schema = null;
+    }
+    t('readSchema parses the real schema without throwing', schema !== null);
+    const tenant = schema?.tables.get('tenant_configs');
+    t('the spread tail resolves: legal_name is a tenant_configs column',
+        tenant?.has('legal_name') === true);
+    t('all 27 spread columns resolve as tenant_configs columns',
+        SPREAD_COLUMNS.every((c) => tenant?.has(c)));
+    const ms = schema?.msColumns.get('tenant_configs');
+    t('spread timestamp_ms columns resolve as millisecond columns',
+        ms?.has('cancellation_clause_attested_at') === true && ms?.has('company_geocoded_at') === true);
+    t('a column that is not there is still absent',
+        tenant?.has('definitely_not_a_column') === false);
+
+    const failed = checks.filter(([, ok]) => !ok);
+    for (const [name] of failed) console.error(`  WRONG: ${name}`);
+    console.log(`  self-test: ${checks.length} checks, ${failed.length} wrong`);
+    return failed.length === 0;
+}
+
 /* ── Runner ── */
 
-const schema = readSchema();
+const args = process.argv.slice(2);
+if (args.includes('--self-test')) process.exit(selfTest() ? 0 : 1);
+if (!selfTest()) {
+    console.error('\n✘ Seed-SQL gate: its own self-test failed. Fix the gate before trusting it.');
+    process.exit(1);
+}
+
+let schema;
+try {
+    schema = readSchema();
+} catch (err) {
+    console.error(`✘ Seed-SQL gate — ${err.message}`);
+    process.exit(1);
+}
 // A gate that parsed nothing passes everything. Zero tables is a failure, not a
 // skip — otherwise the day the schema directory moves is the day this stops
 // checking anything and says so in green.

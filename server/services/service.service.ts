@@ -95,7 +95,7 @@ export class ServiceService {
             // an omitted key must not read as "opted out".
             depositPolicy:   data.depositPolicy ?? null,
         });
-        const rows = await db.select().from(services).where(eq(services.id, id));
+        const rows = await db.select().from(services).where(and(eq(services.id, id), eq(services.tenantId, tenantId)));
         return rows[0];
     }
 
@@ -111,7 +111,7 @@ export class ServiceService {
         );
 
         await db.update(services).set(update).where(and(eq(services.id, id), eq(services.tenantId, tenantId)));
-        const rows = await db.select().from(services).where(eq(services.id, id));
+        const rows = await db.select().from(services).where(and(eq(services.id, id), eq(services.tenantId, tenantId)));
         return rows[0];
     }
 

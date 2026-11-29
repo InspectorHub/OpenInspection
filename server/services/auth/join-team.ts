@@ -172,7 +172,7 @@ export async function joinTeam(
     // this design closes.
     await db.batch([memberStatement, ...acceptanceStatements] as [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]]);
 
-    await db.update(tenantInvites).set({ status: 'accepted' }).where(eq(tenantInvites.id, token));
+    await db.update(tenantInvites).set({ status: 'accepted' }).where(and(eq(tenantInvites.id, token), eq(tenantInvites.tenantId, invite.tenantId)));
 
     // Reactivation keeps the user id, so an OAuth grant (a native app, MCP) the
     // member held before removal would come back to life with the row if its

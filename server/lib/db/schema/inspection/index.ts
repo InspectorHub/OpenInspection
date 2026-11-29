@@ -1,4 +1,5 @@
 export * from './core';
+export * from './requests-results';
 export * from './template-rating';
 export * from './agreements';
 export * from './media';

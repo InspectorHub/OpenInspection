@@ -257,7 +257,7 @@ export class InspectionReinspectionService extends InspectionSubService {
             logger.error('inspection-people copy from reinspection create failed', { inspectionId: id }, err instanceof Error ? err : undefined);
         }
 
-        const created = await db.select().from(inspections).where(eq(inspections.id, id)).get();
+        const created = await db.select().from(inspections).where(and(eq(inspections.id, id), eq(inspections.tenantId, tenantId))).get();
         if (!created) throw new Error('Re-inspection row disappeared immediately after insert');
         // `round` — not the re-read column — is the authority on the way out. It is
         // the value this method just wrote, so the caller can never see NULL and

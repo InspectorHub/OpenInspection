@@ -77,7 +77,7 @@ export class RecommendationService {
             createdAt: new Date(),
         };
         await db.insert(comments).values(row);
-        const c = await db.select().from(comments).where(eq(comments.id, row.id)).get();
+        const c = await db.select().from(comments).where(and(eq(comments.id, row.id), eq(comments.tenantId, tenantId))).get();
         return toRec(c!);
     }
 

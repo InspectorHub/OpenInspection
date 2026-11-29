@@ -11,14 +11,13 @@
 // The sub-routers are mounted at `/` so the external path surface is IDENTICAL
 // to the original chain (every route path is absolute, e.g. `/book`,
 // `/agreements/:token`). `BookingsApi` is derived from `bookingsRouteParts`
-// (see lib/api-schema.ts) for the `hono/client` consumers; a sub-router still
-// written as a chain is listed with `legacyMounted`, which reads its schema
-// from its own type. `server/index.ts` mounts the default export at
-// `/api/public` unchanged.
+// (see lib/api-schema.ts) for the `hono/client` consumers; each sub-router
+// lists its route configs with `mounted()`. `server/index.ts` mounts the
+// default export at `/api/public` unchanged.
 import { createRoute, z } from '@hono/zod-openapi';
 import { bookingWindowMin, widestBookingWindowMin, slotSatisfiesWindow } from '../lib/booking/booking-window';
 import { createApiRouter } from '../lib/openapi-router';
-import { legacyMounted, mounted, type ApiOf } from '../lib/api-schema';
+import { mounted, type ApiOf } from '../lib/api-schema';
 import { eq } from 'drizzle-orm';
 import { services as servicesTable, tenants } from '../lib/db/schema';
 import { Errors } from '../lib/errors';
@@ -34,7 +33,7 @@ import bookingProfileRoutes, { bookingProfileRouteConfigs } from './bookings/pro
 // public booking surface, and `/api/public` is where this aggregator already
 // lands, so the external path is identical either way.
 import depositIntentRoutes, { depositIntentRouteConfigs } from './public/deposit-intent';
-import agreementRoutes from './bookings/agreement';
+import agreementRoutes, { agreementRouteConfigs } from './bookings/agreement';
 import publicGeocodeRoutes, { publicGeocodeRouteConfigs } from './bookings/geocode';
 import { getDrizzle } from '../lib/route-helpers';
 
@@ -289,7 +288,7 @@ export const bookingsRouteParts = [
     listPublicServicesRoute,
     getAvailabilityRoute,
     mounted('/', createBookingRoutes, createBookingRouteConfigs),
-    legacyMounted('/', agreementRoutes),
+    mounted('/', agreementRoutes, agreementRouteConfigs),
     mounted('/', publicGeocodeRoutes, publicGeocodeRouteConfigs),
     getTenantSlotsRoute,
 ] as const;

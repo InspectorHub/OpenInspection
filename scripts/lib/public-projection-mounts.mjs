@@ -36,6 +36,42 @@ export function parseMounts(src, file = 'server/index.ts') {
 }
 
 /**
+ * The mount-group files an entry composes through `mount*Routes(app)` calls.
+ *
+ * The file-size split moved the mount chain out of `server/index.ts` into
+ * `server/routes-*.ts`: each exports a `mountXRoutes(app)` that returns
+ * `app.route(...).route(...)`, and the entry only composes them. A reader
+ * that stops at the entry sees the handful of mounts still written there
+ * and goes blind to the ~93 the mount files register.
+ *
+ * Found by VALUE import only, never `import type`: the mount files import
+ * each other only as types (for the `ReturnType<typeof mountXRoutes>`
+ * parameter), and following a type import would name a file that is already
+ * followed for real. The identifier must match `mount*Routes`. Returns the
+ * repo-relative paths (`server/routes-auth.ts`), resolved server-relatively
+ * from the entry file; the caller reads them and must fail closed when one
+ * does not exist, because a mount file that cannot be read is a mount check
+ * that went blind, not an empty mount list.
+ */
+export function entryMountFiles(src, file = 'server/index.ts') {
+    const text = stripLineComments(src);
+    const out = [];
+    for (const m of text.matchAll(/import\s+(?!type\b)(?:(\w+)(?:\s*,\s*)?)?(?:\{([^}]*)\})?\s*from\s*['"](\.[^'"]*)['"]/g)) {
+        const idents = [];
+        if (m[1]) idents.push(m[1]);
+        for (const part of (m[2] ?? '').split(',')) {
+            const name = part.trim().split(/\s+as\s+/).pop();
+            if (name) idents.push(name);
+        }
+        if (!idents.some((ident) => /^mount\w+Routes$/.test(ident))) continue;
+        const target = posix.normalize(posix.join(posix.dirname(file), m[3]));
+        const rel = target.endsWith('.ts') || target.endsWith('.tsx') ? target : `${target}.ts`;
+        if (!out.includes(rel)) out.push(rel);
+    }
+    return out;
+}
+
+/**
  * The modules that server/index.ts mounts under `/api/public`. Throws when a mount cannot be read: a `.route(` call that
  * does not parse, an identifier that is not a relative import, or one that is not under ./api/. A mount skipped in
  * silence is a module that is never scanned.

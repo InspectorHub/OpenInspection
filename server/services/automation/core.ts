@@ -238,7 +238,7 @@ export function AutomationCore<TBase extends Constructor<AutomationBase>>(Base: 
                 active: true, isDefault: false, createdAt: new Date(),
             });
             // Track L (A) — parse channels on output to match the typed API shape.
-            return this.serializeRow((await db.select().from(automations).where(eq(automations.id, id)))[0]);
+            return this.serializeRow((await db.select().from(automations).where(and(eq(automations.id, id), eq(automations.tenantId, tenantId))))[0]);
         }
 
         async update(tenantId: string, id: string, data: Partial<{
@@ -266,7 +266,7 @@ export function AutomationCore<TBase extends Constructor<AutomationBase>>(Base: 
             await db.update(automations).set(patch as any)
                 .where(and(eq(automations.id, id), eq(automations.tenantId, tenantId)));
             // Track L (A) — parse channels on output to match the typed API shape.
-            return this.serializeRow((await db.select().from(automations).where(eq(automations.id, id)))[0]);
+            return this.serializeRow((await db.select().from(automations).where(and(eq(automations.id, id), eq(automations.tenantId, tenantId))))[0]);
         }
 
         async delete(tenantId: string, id: string): Promise<void> {

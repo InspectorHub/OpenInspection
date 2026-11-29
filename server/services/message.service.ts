@@ -50,7 +50,7 @@ export class MessageService {
             readAt: null,
             createdAt: now,
         });
-        const [row] = await this.db().select().from(inspectionMessages).where(eq(inspectionMessages.id, id)).limit(1);
+        const [row] = await this.db().select().from(inspectionMessages).where(and(eq(inspectionMessages.id, id), eq(inspectionMessages.tenantId, input.tenantId))).limit(1);
         if (!row) throw Errors.Internal('Failed to create message');
 
         // B3: in-app notification — when a counterparty posts, alert the

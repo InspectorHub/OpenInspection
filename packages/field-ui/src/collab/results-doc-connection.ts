@@ -21,47 +21,13 @@ import * as Y from 'yjs';
 import * as syncProtocol from 'y-protocols/sync';
 import * as encoding from 'lib0/encoding';
 import * as decoding from 'lib0/decoding';
-import { reconnectDelayMs } from './results-doc-backoff';
 import { MSG_GENERATION, backUpStale, countFindings, judgeLineage, judgementBasis, readFrameGeneration, topUpBackup, type DiscardedStoreInfo } from './results-doc-lineage';
 
-// ─── Constants ────────────────────────────────────────────────────────────────
-
-/** Framing prefix byte for y-protocols/sync messages (mirrors the DO constant). */
-const MSG_SYNC = 0;
-
-/**
- * Framing byte for the restore control frame (a bare signal, no body). The DO
- * sends this after a version restore; on receipt the client drops its local
- * state (Y.Doc + IndexedDB) and resyncs from scratch. The literal `2` is
- * duplicated DO-side in `server/durable-objects/inspection-doc.ts` (MSG_RESTORE)
- * — there is no shared package; keep the two in sync (mirrors the duplicated
- * MSG_SYNC = 0 pattern).
- */
-const MSG_RESTORE = 2;
-
-// ─── Persistence naming ──────────────────────────────────────────────────────────
-
-/**
- * The persistence name for an inspection's results doc. The host's persistence
- * factory decides what to do with it; the web host uses it verbatim as the
- * IndexedDB database name, so existing offline data keeps loading.
- */
-export function resultsDocName(inspectionId: string): string {
-    return 'results-' + inspectionId;
-}
-
+import { MSG_SYNC, MSG_RESTORE, REPORT_PUBLISHED_CLOSE_CODE, resultsDocName, warnLineage } from './results-doc-connection-framing';
+import { createReconnector } from './results-doc-reconnect';
+export { reconnectDelayMs, resultsDocName } from './results-doc-connection-framing';
 export type { ResultsDocHandle, ResultsDocPersistence, ConnectOptions, DiscardedCopyNotice } from './results-doc-connection-types';
 import type { ResultsDocHandle, ConnectOptions } from './results-doc-connection-types';
-
-/** WebSocket close code the results document uses for "this report is published" (the socket twin of HTTP 409 REPORT_PUBLISHED). */
-const REPORT_PUBLISHED_CLOSE_CODE = 4409;
-
-export { reconnectDelayMs };
-
-/** A lineage-store failure never blocks the connection; the guard just loses that one write. */
-function warnLineage(): void {
-    console.warn('Results document: the lineage record could not be written on this device.');
-}
 
 // ─── Connection factory ────────────────────────────────────────────────────────
 
@@ -107,54 +73,16 @@ export function connectResultsDoc(
     let lineageChecked = !lineage;
     let generationSeen = false; // the socket's first frame was a generation frame (so the server has the guard)
 
-    // ── Reconnect state ─────────────────────────────────────────────────────────
-    // On an unexpected socket close (not destroyed, not mid-restore) we reopen
-    // with exponential backoff; a `window 'online'` event reopens immediately and
-    // resets the backoff. `reconnectAttempts` resets to 0 once a fresh step2
-    // (synced) arrives, so a flapping connection that briefly syncs starts its
-    // backoff over rather than compounding from a stale count.
-    let reconnectAttempts = 0;
-    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
-
-    /** Clear any pending reconnect timer (idempotent). */
-    function clearReconnectTimer(): void {
-        if (reconnectTimer !== null) {
-            clearTimeout(reconnectTimer);
-            reconnectTimer = null;
-        }
-    }
-
-    /**
-     * Schedule a reconnect after the current backoff delay, unless one is already
-     * scheduled, the connection is destroyed, or a restore is in flight (the
-     * restore path resyncs on the still-open socket and must not race a reopen).
-     */
-    function scheduleReconnect(): void {
-        if (destroyed || restoring || handle.locked) return;
-        if (reconnectTimer !== null) return; // a reopen is already pending
-        const delay = reconnectDelayMs(reconnectAttempts);
-        reconnectAttempts += 1;
-        reconnectTimer = setTimeout(() => {
-            reconnectTimer = null;
-            if (destroyed || restoring) return;
-            // Only reopen if there is no live/connecting socket.
-            if (ws && (ws.readyState === ws.OPEN || ws.readyState === ws.CONNECTING)) return;
-            openSocket();
-        }, delay);
-    }
-
-    /**
-     * `window 'online'` handler: the network just came back. Reset the backoff and
-     * reopen now (cancelling any pending delayed reopen) so field merges + the
-     * media-queue drain happen with no wait.
-     */
-    function handleOnline(): void {
-        if (destroyed || handle.locked) return;
-        reconnectAttempts = 0;
-        clearReconnectTimer();
-        if (ws && (ws.readyState === ws.OPEN || ws.readyState === ws.CONNECTING)) return;
-        openSocket();
-    }
+    // Reconnect timing lives in `./results-doc-reconnect.ts` (backoff, timer,
+    // `window 'online'` reopen) behind a host object that reads this
+    // connection's live state. `openSocket` is hoisted, so `reopen` may name it.
+    const { clearReconnectTimer, scheduleReconnect, handleOnline, noteSynced } = createReconnector({
+        isDestroyed: () => destroyed,
+        isRestoring: () => restoring,
+        isLocked: () => handle.locked ?? false,
+        hasLiveSocket: () => !!ws && (ws.readyState === ws.OPEN || ws.readyState === ws.CONNECTING),
+        reopen: () => openSocket(),
+    });
 
     const unsubscribeOnline = opts.subscribeOnline?.(handleOnline);
 
@@ -213,7 +141,7 @@ export function connectResultsDoc(
             // best-effort and the resync goes ahead; the notice then says no backup was kept.
             doc.off('update', docUpdateHandler);
             if (lineage && discardedItemCount > 0) {
-                backupInfo = discard ?? { storedGen: storedGen ?? '', serverGen: newGen ?? '' };
+                backupInfo = discard ?? { storedGen: storedGen ?? '' };
                 try { saved = await backUpStale(lineage, oldDoc, backupInfo); } catch {
                     if (discard) {
                         console.error('Results document: the stale offline copy could not be backed up, so it was kept and not synced; will retry.', { inspectionId });
@@ -286,7 +214,7 @@ export function connectResultsDoc(
         if (gen === null || !lineage) { markChecked(); return; }
         if (judgeLineage(storedGen, gen) === 'discard') {
             console.warn('Results document: the server holds a different history than this device; the offline copy was discarded (one backup slot kept).', { inspectionId });
-            void handleRestore(gen, { storedGen: storedGen ?? '', serverGen: gen });
+            void handleRestore(gen, { storedGen: storedGen ?? '' });
             return;
         }
         markChecked(); docGen = gen;
@@ -375,7 +303,7 @@ export function connectResultsDoc(
                 // EACH time (initial connect + every reconnect) so the editor can
                 // re-drain the offline media queue. The handle flag flips on the
                 // first step2 only; the onSynced trigger fires on every one.
-                reconnectAttempts = 0;
+                noteSynced();
                 if (!handle.synced) {
                     handle.synced = true;
                     opts.onChange?.(handle);

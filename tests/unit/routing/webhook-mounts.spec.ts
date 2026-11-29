@@ -3,7 +3,17 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const ROOT = join(__dirname, '..', '..', '..');
-const index = readFileSync(join(ROOT, 'server', 'index.ts'), 'utf8');
+// The 93-mount chain moved out of server/index.ts into five mount groups
+// (server/routes-{auth,inspections,public,admin-agent,webhooks}.ts). The mount
+// count below is taken across all five, so it still guards the whole chain.
+const ROUTE_FILES = [
+  'routes-auth.ts',
+  'routes-inspections.ts',
+  'routes-public.ts',
+  'routes-admin-agent.ts',
+  'routes-webhooks.ts',
+];
+const index = ROUTE_FILES.map((f) => readFileSync(join(ROOT, 'server', f), 'utf8')).join('\n');
 const entry = readFileSync(join(ROOT, 'workers', 'app.ts'), 'utf8');
 const jwtAuth = readFileSync(join(ROOT, 'server', 'lib', 'auth', 'public-paths.ts'), 'utf8');
 const resolver = readFileSync(

@@ -1,5 +1,5 @@
 import type { RoutePart } from '../../../server/lib/api-schema';
-import type { createApiRouter } from '../../../server/lib/openapi-router';
+import { createApiRouter } from '../../../server/lib/openapi-router';
 
 type Router = ReturnType<typeof createApiRouter>;
 
@@ -164,6 +164,46 @@ export const CONVERTED_API_MODULES: readonly ConvertedApiModule[] = [
         load: async () => {
             const m = await import('../../../server/api/admin/admin-service-areas');
             return { app: m.default, configs: m.adminServiceAreasRouteConfigs };
+        },
+    },
+    {
+        file: 'server/api/admin/admin-settings-communication.ts',
+        tuple: 'adminSettingsCommunicationRouteConfigs',
+        load: async () => {
+            const m = await import('../../../server/api/admin/admin-settings-communication');
+            const app = createApiRouter();
+            m.registerAdminSettingsCommunicationRoutes(app);
+            return { app, configs: m.adminSettingsCommunicationRouteConfigs };
+        },
+    },
+    {
+        file: 'server/api/admin/admin-settings-event-types.ts',
+        tuple: 'adminSettingsEventTypesRouteConfigs',
+        load: async () => {
+            const m = await import('../../../server/api/admin/admin-settings-event-types');
+            const app = createApiRouter();
+            m.registerAdminSettingsEventTypesRoutes(app);
+            return { app, configs: m.adminSettingsEventTypesRouteConfigs };
+        },
+    },
+    {
+        file: 'server/api/admin/admin-settings-tenant-config.ts',
+        tuple: 'adminSettingsTenantConfigRouteConfigs',
+        load: async () => {
+            const m = await import('../../../server/api/admin/admin-settings-tenant-config');
+            const app = createApiRouter();
+            m.registerAdminSettingsTenantConfigRoutes(app);
+            return { app, configs: m.adminSettingsTenantConfigRouteConfigs };
+        },
+    },
+    {
+        file: 'server/api/admin/admin-settings-thresholds.ts',
+        tuple: 'adminSettingsThresholdsRouteConfigs',
+        load: async () => {
+            const m = await import('../../../server/api/admin/admin-settings-thresholds');
+            const app = createApiRouter();
+            m.registerAdminSettingsThresholdsRoutes(app);
+            return { app, configs: m.adminSettingsThresholdsRouteConfigs };
         },
     },
     {
@@ -372,6 +412,14 @@ export const CONVERTED_API_MODULES: readonly ConvertedApiModule[] = [
         load: async () => {
             const m = await import('../../../server/api/bookings');
             return { app: m.bookingsRoutes, configs: m.bookingsRouteParts };
+        },
+    },
+    {
+        file: 'server/api/bookings/agreement.ts',
+        tuple: 'agreementRouteConfigs',
+        load: async () => {
+            const m = await import('../../../server/api/bookings/agreement');
+            return { app: m.default, configs: m.agreementRouteConfigs };
         },
     },
     {
@@ -1142,6 +1190,26 @@ export const CONVERTED_API_MODULES: readonly ConvertedApiModule[] = [
         load: async () => {
             const m = await import('../../../server/api/sms');
             return { app: m.smsPublicRoutes, configs: m.smsPublicRouteConfigs };
+        },
+    },
+    {
+        file: 'server/api/sms/admin-compliance-routes.ts',
+        tuple: 'smsAdminComplianceRouteConfigs',
+        load: async () => {
+            const m = await import('../../../server/api/sms/admin-compliance-routes');
+            const app = createApiRouter();
+            m.registerSmsAdminComplianceRoutes(app);
+            return { app, configs: m.smsAdminComplianceRouteConfigs };
+        },
+    },
+    {
+        file: 'server/api/sms/admin-routes.ts',
+        tuple: 'smsAdminCoreRouteConfigs',
+        load: async () => {
+            const m = await import('../../../server/api/sms/admin-routes');
+            const app = createApiRouter();
+            m.registerSmsAdminCoreRoutes(app);
+            return { app, configs: m.smsAdminCoreRouteConfigs };
         },
     },
     {

@@ -1,0 +1,166 @@
+// Template structure state for the template editor route: sections, the active
+// section / editing item, and every structural edit (section, item and canned-
+// comment CRUD, all delegated to the shared tree ops). Split out of
+// ./template-edit.tsx (app/routes) at the 400-line ceiling.
+// Behavior-preserving move: no logic changed, only the module boundary.
+import { useState } from "react";
+import * as ops from "@core/field-ui/shared/structure-ops";
+import { m } from "~/paraglide/messages";
+import { NEW_RICH_ITEM } from "~/lib/editor/template-edit-payload";
+import type { CannedComment, TemplateItem, TemplateSection } from "~/components/template/types";
+
+export function useTemplateEditStructure(initialSections: TemplateSection[]) {
+  const [sections, setSections] = useState<TemplateSection[]>(initialSections);
+  const [activeSection, setActiveSection] = useState(0);
+  const [editingItem, setEditingItem] = useState<string | null>(null);
+  const [rightRail, setRightRail] = useState<"properties" | "comments" | "preview">("properties");
+
+  const section = sections[activeSection] || null;
+  const activeSectionId = sections[activeSection]?.id ?? "";
+  const findSectionIdx = (id: string) => sections.findIndex((s) => s.id === id);
+  const selectSectionById = (id: string) => {
+    const idx = findSectionIdx(id);
+    if (idx >= 0) { setActiveSection(idx); setEditingItem(null); }
+  };
+
+  /* ---- Section CRUD ---- */
+  function updateSections(fn: (s: TemplateSection[]) => TemplateSection[]) {
+    setSections((prev) => fn(structuredClone(prev)));
+  }
+
+  function addSection() {
+    const newId = `sec_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    updateSections((s) => [...s, { id: newId, title: m.templates_edit_new_section(), items: [] }]);
+    setActiveSection(sections.length);
+  }
+
+  function renameSection(idx: number, title: string) {
+    updateSections((s) => { s[idx].title = title; return s; });
+  }
+
+  function removeSection(idx: number) {
+    updateSections((s) => { s.splice(idx, 1); return s; });
+    if (activeSection >= sections.length - 1) setActiveSection(Math.max(0, sections.length - 2));
+  }
+
+  function moveSection(idx: number, dir: -1 | 1) {
+    updateSections((s) => {
+      const target = idx + dir;
+      if (target < 0 || target >= s.length) return s;
+      [s[idx], s[target]] = [s[target], s[idx]];
+      return s;
+    });
+    setActiveSection(Math.max(0, Math.min(sections.length - 1, activeSection + dir)));
+  }
+
+  function reorderSection(fromId: string, toId: string) {
+    const activeId = sections[activeSection]?.id;
+    let nextIdx = activeSection;
+    updateSections((s) => {
+      const from = s.findIndex((sec) => sec.id === fromId);
+      const to = s.findIndex((sec) => sec.id === toId);
+      if (from < 0 || to < 0 || from === to) return s;
+      const [moved] = s.splice(from, 1);
+      s.splice(to, 0, moved);
+      nextIdx = s.findIndex((sec) => sec.id === activeId);
+      return s;
+    });
+    if (nextIdx >= 0) setActiveSection(nextIdx);
+  }
+
+  /* ---- Item CRUD ---- */
+  // Every structural edit below delegates to the shared tree ops. They each
+  // used to hold their own loop, which is how the inspection editor and the
+  // template editor came to disagree about what "move down" meant -- and how
+  // "delete" came to mean two different things once items could nest.
+  function applyOps(op: (snap: ops.Snapshot) => ops.Snapshot): TemplateSection[] {
+    const snap = { schemaVersion: 2, sections: structuredClone(sections) } as unknown as ops.Snapshot;
+    const next = op(snap).sections as unknown as TemplateSection[];
+    setSections(next);
+    return next;
+  }
+
+  /** Runs a structural op, then selects whatever new item it produced. */
+  function addAndSelect(op: (snap: ops.Snapshot) => ops.Snapshot) {
+    if (!section) return;
+    const before = new Set(section.items.map((i) => i.id));
+    const fresh = applyOps(op)[activeSection]?.items.find((i) => !before.has(i.id));
+    if (fresh) { setEditingItem(fresh.id); setRightRail("properties"); }
+  }
+
+  const addItem = () => addAndSelect((snap) =>
+    ops.addItem(snap, activeSectionId, m.templates_edit_new_item(), "rich", NEW_RICH_ITEM));
+
+  const addSubItem = (parentItemId: string) => addAndSelect((snap) =>
+    ops.addSubItem(snap, activeSectionId, parentItemId, m.templates_edit_new_item(), "rich", NEW_RICH_ITEM));
+
+  function removeItem(itemId: string) {
+    applyOps((snap) => ops.deleteItem(snap, activeSectionId, itemId));
+    if (editingItem === itemId) setEditingItem(null);
+  }
+
+  const moveItem = (itemId: string, dir: -1 | 1) =>
+    applyOps((snap) => ops.moveItem(snap, activeSectionId, itemId, dir));
+
+  const reorderItem = (fromId: string, toId: string) =>
+    applyOps((snap) => ops.reorderItem(snap, activeSectionId, fromId, toId));
+
+  function updateItem(itemId: string, patch: Partial<TemplateItem>) {
+    updateSections((s) => {
+      const item = s[activeSection].items.find((i) => i.id === itemId);
+      if (item) Object.assign(item, patch);
+      return s;
+    });
+  }
+
+  function duplicateItem(itemId: string) {
+    const before = new Set(section?.items.map((i) => i.id) ?? []);
+    addAndSelect((snap) => {
+      const dup = ops.duplicateItem(snap, activeSectionId, itemId);
+      // Only the ROOT of the copied subtree is renamed. Suffixing every
+      // descendant would rename rows the author never pointed at.
+      const root = dup.sections.find((s) => s.id === activeSectionId)?.items
+        .find((i) => !before.has(i.id));
+      if (root) root.label = m.templates_edit_item_copy_suffix({ label: root.label as string });
+      return dup;
+    });
+  }
+
+  /* ---- Canned comment CRUD ---- */
+  function addCannedToItem(tab: "information" | "limitations" | "defects") {
+    if (!editingItem || !section) return;
+    updateSections((s) => {
+      const item = s[activeSection].items.find((i) => i.id === editingItem);
+      if (!item || item.type !== "rich") return s;
+      if (!item.tabs) item.tabs = { information: [], limitations: [], defects: [] };
+      const prefix = tab === "defects" ? "rd_" : tab === "limitations" ? "rl_" : "ri_";
+      const newId = `${prefix}${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+      const entry: CannedComment = { id: newId, title: m.templates_edit_new_entry(), comment: "", default: false };
+      if (tab === "defects") {
+        entry.category = "recommendation";
+        entry.location = "";
+        entry.photos = [];
+      }
+      item.tabs[tab].push(entry);
+      return s;
+    });
+  }
+
+  function removeCannedFromItem(tab: "information" | "limitations" | "defects", idx: number) {
+    if (!editingItem || !section) return;
+    updateSections((s) => {
+      const item = s[activeSection].items.find((i) => i.id === editingItem);
+      if (!item?.tabs?.[tab]) return s;
+      item.tabs[tab].splice(idx, 1);
+      return s;
+    });
+  }
+
+  return {
+    sections, activeSection, editingItem, setEditingItem, rightRail, setRightRail,
+    section, activeSectionId, findSectionIdx, selectSectionById, updateSections,
+    addSection, renameSection, removeSection, moveSection, reorderSection,
+    addItem, addSubItem, removeItem, moveItem, reorderItem, updateItem, duplicateItem,
+    addCannedToItem, removeCannedFromItem,
+  };
+}

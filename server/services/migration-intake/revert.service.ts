@@ -108,7 +108,7 @@ export class MigrationRevertService {
                 // is no longer in.
                 await db.update(migrationRows)
                     .set({ status: MIGRATION_ROW_STATUS.REVERTED, outcome: null })
-                    .where(eq(migrationRows.id, row.id));
+                    .where(and(eq(migrationRows.id, row.id), eq(migrationRows.tenantId, params.tenantId)));
             } else {
                 refused.push({
                     rowId: row.id,
@@ -122,7 +122,7 @@ export class MigrationRevertService {
                 // return value.
                 await db.update(migrationRows)
                     .set({ outcome: outcome.reason })
-                    .where(eq(migrationRows.id, row.id));
+                    .where(and(eq(migrationRows.id, row.id), eq(migrationRows.tenantId, params.tenantId)));
             }
         }
 

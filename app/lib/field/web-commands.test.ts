@@ -7,7 +7,17 @@ import { encodeCommand } from "./web-commands";
 import { SAMPLES } from "./web-commands.fixtures";
 
 const ACTION_DIR = resolve(__dirname, "../../routes/inspection-edit");
-const ACTION_FILES = ["action.server.ts", "action-statutory.server.ts", "action-followup.server.ts"];
+const ACTION_FILES = [
+  "action.server.ts",
+  "action-statutory.server.ts",
+  "action-followup.server.ts",
+  // The unit and compliance handlers live in their own modules (file-size
+  // split) but dispatch from the same action; the scan must cover them too.
+  // action-edit-again.server.ts and action-idempotency.server.ts are NOT
+  // listed: their `intent !== ...` lines are guards, not dispatched intents.
+  "action-units.server.ts",
+  "action-compliance.server.ts",
+];
 
 /** Every `intent === "x"` / `intent !== "x"` literal the three action modules dispatch on. */
 function scanIntents(): Set<string> {

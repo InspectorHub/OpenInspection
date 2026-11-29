@@ -1,6 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import { useFetcher } from "react-router";
-import { useContactSearch } from "~/hooks/useContactSearch";
 import { useGuardedSubmit } from "~/hooks/useGuardedSubmit";
 import { buildWizardSteps, stepBlockedReason, type WizardStepId } from "~/lib/wizard-steps";
 import { summariseNewInspection } from "~/lib/wizard-review";
@@ -13,61 +11,22 @@ import { ConfirmStep } from "./new-inspection/ConfirmStep";
 import { ReviewPanel } from "./new-inspection/ReviewPanel";
 import { WizardLayout } from "./new-inspection/WizardLayout";
 import { Breadcrumb } from "./Breadcrumb";
+import { stepLabel, type WizardTemplate, type WizardService, type WizardTeamMember } from "./new-inspection/wizard-types";
+import { useWizardPeople } from "./new-inspection/useWizardPeople";
+import { useWizardSchedule } from "./new-inspection/useWizardSchedule";
+import { useWizardServices } from "./new-inspection/useWizardServices";
+
 import { PageHeader } from "@core/shared-ui";
-import { civilToInstantISO, todayInZone } from "~/lib/civil-time";
+import { civilToInstantISO } from "~/lib/civil-time";
 import { useSchedulingTimeZone, useSessionContext, useViewerCanInspect } from "~/hooks/useSessionContext";
 import { QuotaExceededPanel } from "./new-inspection/QuotaExceededPanel";
 import type { AddressSelection } from "~/routes/resources/places";
 import { m } from "~/paraglide/messages";
+// Re-exported so existing import sites keep working: the wizard’s shared types
+// live in ./new-inspection/wizard-types.ts with the step label.
+export type { WizardTemplate, WizardService, WizardTeamMember, AgentResult, ClientResult } from "./new-inspection/wizard-types";
 
-function stepLabel(id: WizardStepId): string {
-  switch (id) {
-    case "property": return m.new_inspection_step_property();
-    case "people": return m.new_inspection_step_people();
-    case "services": return m.new_inspection_step_services();
-    case "confirm": return m.new_inspection_step_confirm();
-  }
-}
 
-export interface WizardTemplate {
-  id: string;
-  name: string;
-  itemCount?: number;
-  // A retired template stays in the picker, disabled, with the reason it left:
-  // one that simply vanished would read as a lost permission or a broken
-  // product. `TemplateCombobox` holds both halves of that.
-  retiredAt?: number | null;
-  retiredReason?: "superseded" | "uninstalled" | null;
-  /** State or country this template is written to, null for none. Decides which
-   *  is offered FIRST, never which are available — `app/lib/template-order.ts`. */
-  jurisdiction?: string | null;
-}
-
-export interface WizardService {
-  id: string;
-  name: string;
-  price?: number | null;
-}
-
-export interface WizardTeamMember {
-  id: string;
-  name: string;
-}
-
-/** Agent row returned by the search-agents action intent. */
-export interface AgentResult {
-  id: string;
-  name: string;
-  email: string | null;
-}
-
-/** Client row returned by the search-clients action intent. Carries a phone the agent search has no use for. */
-export interface ClientResult {
-  id: string;
-  name: string;
-  email: string | null;
-  phone: string | null;
-}
 
 /* ------------------------------------------------------------------ */
 /*  Component                                                          */
@@ -109,36 +68,20 @@ export function NewInspectionWizard({
   // this step scheduling 9:00 AM UTC while the home checklist still asked for one.
   const schedulingTz = useSchedulingTimeZone();
   const sessionCtx = useSessionContext(), viewerCanInspect = useViewerCanInspect();
-  // IA-1 agent typeahead, and (Batch D) the same search for the client — one
-  // hook, two instances, each with its own fetcher.
-  const [agentSearch, setAgentSearch] = useState("");
-  const agentSearchCtl = useContactSearch<{ intent: "search-agents"; agents: AgentResult[] }>(
-    "search-agents",
-    setAgentSearch,
-  );
-  const [clientName, setClientName] = useState("");
-  /** Set when the client fields were filled from a Contacts hit; cleared on any
-   *  hand edit, since the values are then no longer that contact's. */
-  const [pickedClientId, setPickedClientId] = useState<string | null>(null);
-  // The client's search box IS the name field — there is no separate query to
-  // keep, and typing a name nobody has on file is still a valid answer.
-  const clientSearchCtl = useContactSearch<{ intent: "search-clients"; clients: ClientResult[] }>(
-    "search-clients",
-    (value) => {
-      setClientName(value);
-      setPickedClientId(null);
-    },
-  );
-  // IA-6 — advisory schedule conflict detection (separate fetcher to avoid
-  // cancelling the submit fetcher; B-17 convention).
-  const conflictFetcher = useFetcher<{
-    conflicts: Array<{ inspectionId: string; propertyAddress: string; date: string }>;
-  }>();
-  const holidayFetcher = useFetcher<{
-    effect: "none" | "block" | "advisory";
-    name: string | null;
-  }>();
-
+  const {
+    agentSearch, agentSearchCtl, clientName, pickedClientId, setPickedClientId,
+    clientSearchCtl, clientEmail, setClientEmail, clientPhone, setClientPhone,
+    selectedAgent, newAgentMode, setNewAgentMode, newAgentName, setNewAgentName,
+    newAgentEmail, setNewAgentEmail, selectClient, selectAgent, clearAgent,
+    enableNewAgentMode, clientNameMissing, resetPeople,
+  } = useWizardPeople();
+  const {
+    date, setDate, time, setTime, soloMode, setSoloMode, inspectorId,
+    setInspectorId, conflictFetcher, holidayFetcher, resetSchedule,
+  } = useWizardSchedule(schedulingTz);
+  const {
+    services, priceOverrides, toggleService, handlePriceOverrideChange, resetServices,
+  } = useWizardServices();
   const [stepIdx, setStepIdx] = useState(0);
   const [propertyType, setPropertyType] = useState<string>(INSPECTION_PROPERTY_TYPES[0]);
   const [address, setAddress] = useState("");
@@ -147,26 +90,6 @@ export function NewInspectionWizard({
   // never persist stale coordinates against a hand-typed address.
   const [addressSel, setAddressSel] = useState<AddressSelection | null>(null);
   const [templateId, setTemplateId] = useState("");
-  // Stores selected service IDs (matched against the tenant's services table).
-  const [services, setServices] = useState<Set<string>>(new Set());
-  // P-4: per-service price overrides (serviceId → cents). Only populated when
-  // the inspector edits the price input for a selected service.
-  const [priceOverrides, setPriceOverrides] = useState<Map<string, number>>(new Map());
-  // B-21: on-site creation is overwhelmingly same-day — default to today.
-  const [date, setDate] = useState(() => todayInZone(schedulingTz));
-  const [time, setTime] = useState("09:00");
-  const [soloMode, setSoloMode] = useState(true);
-  const [inspectorId, setInspectorId] = useState("");
-
-  // IA-1 People step state (clientName lives with its search hook above)
-  const [clientEmail, setClientEmail] = useState("");
-  const [clientPhone, setClientPhone] = useState("");
-  // Agent: either a selected existing contact or inline-new mode.
-  const [selectedAgent, setSelectedAgent] = useState<AgentResult | null>(null);
-  const [newAgentMode, setNewAgentMode] = useState(false);
-  const [newAgentName, setNewAgentName] = useState("");
-  const [newAgentEmail, setNewAgentEmail] = useState("");
-
   // Free-tier usage quotas — when the create POST comes back 402
   // QUOTA_EXHAUSTED, the wizard stays open and shows an upgrade panel instead
   // of silently closing. `undefined` = not exceeded; `null` = exceeded with no
@@ -177,15 +100,6 @@ export function NewInspectionWizard({
   // and shows the server's message on the Confirm step instead of closing
   // and discarding the filled form. `null` = no failure recorded.
   const [createError, setCreateError] = useState<string | null>(null);
-
-  // Drop a service's price override (used when unselecting, clearing the input,
-  // or when the entered price matches the catalog price = "no override").
-  const removePriceOverride = (serviceId: string) =>
-    setPriceOverrides((prev) => {
-      const m = new Map(prev);
-      m.delete(serviceId);
-      return m;
-    });
 
   const hasServiceCatalog = serviceCatalog.length > 0;
 
@@ -236,23 +150,9 @@ export function NewInspectionWizard({
       setAddress("");
       setAddressSel(null);
       setTemplateId("");
-      setServices(new Set());
-      setPriceOverrides(new Map());
-      setDate(todayInZone(schedulingTz));
-      setTime("09:00");
-      setSoloMode(true);
-      setInspectorId("");
-      // IA-1 People step reset
-      setClientName("");
-      setClientEmail("");
-      setClientPhone("");
-      clientSearchCtl.setDropdownOpen(false);
-      setAgentSearch("");
-      agentSearchCtl.setDropdownOpen(false);
-      setSelectedAgent(null);
-      setNewAgentMode(false);
-      setNewAgentName("");
-      setNewAgentEmail("");
+      resetServices();
+      resetSchedule();
+      resetPeople();
       setQuotaExceeded(undefined);
       setCreateError(null);
       return;
@@ -300,69 +200,6 @@ export function NewInspectionWizard({
   // conflictFetcher effect above.
   }, [fetcher.state, fetcher.data]);
 
-  // IA-6 — debounced schedule conflict check: fires 400 ms after either
-  // inspectorId or date/time changes. With no explicit inspector chosen
-  // (solo flow) the server checks the CALLER — that is who the inspection
-  // will be assigned to. Advisory only — never blocks.
-  useEffect(() => {
-    if (!date) return;
-    const combinedDate = civilToInstantISO(date, time, schedulingTz);
-    const params = new URLSearchParams({ date: combinedDate });
-    if (inspectorId) params.set("inspectorId", inspectorId);
-    const t = setTimeout(() => {
-      conflictFetcher.load(`/resources/schedule-conflicts?${params.toString()}`);
-    }, 400);
-    return () => clearTimeout(t);
-  // conflictFetcher is stable across renders — intentionally omitted per RR convention.
-  }, [inspectorId, date, time]);
-
-  // Company holiday advisory / block for the selected civil date.
-  useEffect(() => {
-    if (!date) return;
-    const t = setTimeout(() => {
-      holidayFetcher.load(`/resources/holiday-check?date=${encodeURIComponent(date)}`);
-    }, 300);
-    return () => clearTimeout(t);
-  }, [date]);
-
-  function selectClient(client: ClientResult) {
-    // Fill all three fields: the create endpoint deduplicates the contact by
-    // email, so carrying it over is what links this inspection to the existing
-    // client instead of making a second row with the same name.
-    setClientName(client.name);
-    setClientEmail(client.email ?? "");
-    setClientPhone(client.phone ?? "");
-    // Remember that these three values came from a contact. Picking an existing
-    // client and typing a new one left the fields looking identical, and they
-    // mean different things — one joins a history, the other starts one.
-    setPickedClientId(client.id);
-    clientSearchCtl.setDropdownOpen(false);
-  }
-
-  function selectAgent(agent: AgentResult) {
-    setSelectedAgent(agent);
-    setAgentSearch("");
-    agentSearchCtl.setDropdownOpen(false);
-    setNewAgentMode(false);
-    setNewAgentName("");
-    setNewAgentEmail("");
-  }
-
-  function clearAgent() {
-    setSelectedAgent(null);
-    setAgentSearch("");
-    agentSearchCtl.setDropdownOpen(false);
-  }
-
-  function enableNewAgentMode() {
-    setNewAgentMode(true);
-    setSelectedAgent(null);
-    setAgentSearch("");
-    agentSearchCtl.setDropdownOpen(false);
-  }
-
-  // #198 — editing the address text by hand invalidates any previously picked
-  // Places suggestion (its coordinates no longer describe what's typed).
   function handleAddressChange(v: string) {
     setAddress(v);
     if (addressSel) setAddressSel(null);
@@ -373,43 +210,6 @@ export function NewInspectionWizard({
   }
 
   if (!open) return null;
-
-  const toggleService = (id: string) => {
-    setServices((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) {
-        next.delete(id);
-        // Clear any price override when unselecting a service.
-        removePriceOverride(id);
-      } else {
-        next.add(id);
-      }
-      return next;
-    });
-  };
-
-  /** P-4: Update the price override for a selected service.
-   *  `cents` is the parsed integer-cents value from the MoneyInput (or null when
-   *  the field is cleared). Clearing the input or matching the catalog price
-   *  removes the override.
-   */
-  function handlePriceOverrideChange(serviceId: string, cents: number | null, catalogCents: number | null | undefined) {
-    if (cents == null) {
-      removePriceOverride(serviceId);
-      return;
-    }
-    if (cents < 0) return;
-    // If the value equals the catalog price, treat it as "no override".
-    if (catalogCents != null && cents === catalogCents) {
-      removePriceOverride(serviceId);
-    } else {
-      setPriceOverrides((prev) => new Map(prev).set(serviceId, cents));
-    }
-  }
-
-  // IA-1 — People step: block Next when email or phone is filled without a name.
-  const clientHasContact = clientEmail.trim().length > 0 || clientPhone.trim().length > 0;
-  const clientNameMissing = clientHasContact && clientName.trim().length === 0;
 
   // A single source for both "may we advance" and "why not" — the button was
   // disabled with no explanation, twice in one wizard.

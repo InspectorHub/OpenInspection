@@ -1,161 +1,29 @@
 import { useState, useMemo, useEffect, useRef } from "react";
 import { Button } from "@core/shared-ui";
-import { CommentTypeahead } from "./CommentTypeahead";
 import { useCommentTypeahead } from "../../hooks/useCommentTypeahead";
-import { flattenItemTabs, fragmentBeforeCaret, replaceFragmentBeforeCaret } from "../../shared/comment-typeahead";
-import { AiAssistPanel } from "./AiAssistPanel";
-import { NotesFieldHeader } from "./NotesFieldHeader";
+import { flattenItemTabs, replaceFragmentBeforeCaret } from "../../shared/comment-typeahead";
 import { CloneLastButton } from "./CloneLastButton";
-import type { DefectFieldsValue } from "./DefectFieldsRow";
 import { ItemAttributesPanel, type ItemAttributeValue } from "./ItemAttributesPanel";
 import { RatingButtonRow } from "./RatingButtonRow";
-import {
- CannedCommentTabs,
- type CannedInfoComment,
- type CannedDefect,
- type CannedTabId,
- type LibraryMatch,
-} from "./CannedCommentTabs";
-import { ItemPhotoStrip, type StripPhoto, type StripVideoRef } from "../media-studio/ItemPhotoStrip";
-import { itemMediaCaption } from "./item-media-caption";
-import type { AttachedRepairItem } from "../../hooks/useFindings";
-import type { ItemAttribute } from "../../shared/types";
-import { shouldTriggerSlash } from "../../shared/slash-trigger";
-import { findRatingLevel, type EditorRatingLevel } from "../../shared/rating-levels";
+import type { CannedTabId, LibraryMatch } from "./CannedCommentTabs";
+import type { StripPhoto } from "../media-studio/ItemPhotoStrip";
+import { findRatingLevel } from "../../shared/rating-levels";
 import { findRatingContradictions } from "../../shared/contradiction-lint";
-import { filterCannedEntries, deriveDefectTitle, type CustomDefect, type CustomDefectCategory } from "../../shared/custom-defects";
-import type { DefectTrade } from "../../shared/defect-fields";
+import type { CustomDefect } from "../../shared/custom-defects";
 import { ItemHeading } from "./ItemHeading";
 import { FollowupPanel, hasCarriedBaseline } from "./FollowupPanel";
 import { useFieldDataSource } from "../../context";
-import { FormField, type ItemOptions, type TemplateItem } from "../form/FormField";
+import { FormField, type TemplateItem } from "../form/FormField";
 import { m } from "../../i18n";
-import { useItemEditorUi, type ItemEditorUiControl } from "./item-editor-ui";
+import { useItemEditorUi } from "./item-editor-ui";
 import { useNotesCommitOnLeave } from "../../hooks/useNotesCommitOnLeave";
 
-export type { LibraryMatch };
+import type { ItemEditorProps, ItemTabs } from "./item-editor-props";
+import { FALLBACK_LEVELS } from "./item-editor-props";
+import { ItemEditorNotes } from "./ItemEditorNotes";
+import { ItemEditorPhotos } from "./ItemEditorPhotos";
+import { ItemEditorCannedTabs } from "./ItemEditorCannedTabs";
 
-/* C-14a — rating buttons render from the inspection's rating-system levels
- * (full words + always-on semantic colour). The hardcoded SAT/MON/DEF row
- * wrote ids the rest of the editor (severityForRatingId, getRatingColor,
- * pausesAdvance lookup) could never match. This fallback only covers the
- * no-levels edge and mirrors the server's fallback ids. */
-const FALLBACK_LEVELS: EditorRatingLevel[] = [
- { id: "Satisfactory", label: "Satisfactory", abbreviation: "Sat", severity: "good" },
- { id: "Monitor", label: "Monitor", abbreviation: "Mon", severity: "marginal", pausesAdvance: true },
- { id: "Defect", label: "Defect", abbreviation: "Def", severity: "significant", isDefect: true, pausesAdvance: true },
- { id: "Not Inspected", label: "Not Inspected", abbreviation: "N/I", severity: "minor" },
- { id: "Not Present", label: "Not Present", abbreviation: "N/P", severity: "minor" },
-];
-
-/* ------------------------------------------------------------------ */
-/* Canned comment types */
-/* ------------------------------------------------------------------ */
-
-interface ItemTabs {
- information?: CannedInfoComment[];
- limitations?: CannedInfoComment[];
- defects?: CannedDefect[];
-}
-
-const CANNED_TAB_IDS: CannedTabId[] = ["information", "limitations", "defects"];
-
-function cannedTabLabel(id: CannedTabId): string {
- return id === "information"
-  ? m.editor_item_tab_information()
-  : id === "limitations"
-  ? m.editor_item_tab_limitations()
-  : m.editor_item_tab_defects();
-}
-
-/* ------------------------------------------------------------------ */
-/* Props */
-/* ------------------------------------------------------------------ */
-
-interface ItemEditorProps {
- item: { id: string; label: string; type: string; description?: string; options?: ItemOptions; tabs?: unknown; attributes?: ItemAttribute[] } | undefined;
- sectionTitle: string | undefined;
- result: Record<string, unknown>;
- /** Rating-system levels for this inspection; falls back to the standard five. */
- ratingLevels?: EditorRatingLevel[];
- onRating: (rating: string) => void;
- onNotes: (notes: string) => void;
- onNotesBlur: (notes: string, itemId?: string) => void;
- /** Module B — capture a non-rich typed value onto result.value (collab doc). */
- onValue?: (value: string | boolean | number) => void;
- onToggleCanned?: (tabName: string, cannedId: string, included: boolean) => void;
- /** FE-2 — opens the photo picker (the button was previously unwired). */
- onAddPhoto?: () => void;
- photoUploading?: boolean;
- /** B-20 — add a field-authored defect into result.customComments.defects. */
- onAddCustomDefect?: (input: { title: string; comment: string; category: CustomDefectCategory; trade?: DefectTrade | null }) => void;
- /** Track H (B-20 back-flow) — save the custom defect into the tenant library
-  *  (best-effort; failure must not block the defect itself). */
- onSaveDefectToLibrary?: (input: { title: string; comment: string; category: CustomDefectCategory }) => void;
- onToggleCustomDefect?: (customId: string, included: boolean) => void;
- /** FE-3 — open the photo picker targeting a specific defect row. */
- onAddDefectPhoto?: (target: { kind: "canned" | "custom"; id: string }) => void;
- defectStates?: Map<string, DefectFieldsValue>;
- locationSuggestions?: string[];
- onDefectFields?: (cannedId: string, patch: Partial<DefectFieldsValue>) => void;
- missingFields?: Map<string, { location: boolean; trade: boolean }>;
- /** Track H (IA-7) — the EFFECTIVE tenant/inspection policy: which defect
-  *  fields are required at publish. Drives the proactive red asterisk on
-  *  every defect row (missingFields still unions in post-gate flags). */
- requiredDefectFields?: { location: boolean; trade: boolean };
- /** Authoring unification Plan-4 module K — tenant defect_categories color
-  *  lookup (keyed by name AND id), forwarded to CannedCommentTabs so every
-  *  canned/custom defect chip renders the tenant's configured color. */
- categoryColor?: Map<string, string>;
- /** IA-59 — tenant defect categories offered in the custom-defect dropdown. */
- defectCategories?: Array<{ id: string; name: string }>;
- onItemAttribute?: (itemId: string, attributeId: string, value: ItemAttributeValue) => void;
- onCloneLast?: (scope: 'rating' | 'rating_notes' | 'all') => void;
- cloneDefaultScope?: 'rating' | 'rating_notes' | 'all';
- tagChipRow?: React.ReactNode;
- /** B-19b — called when "/" is typed at a line/word start in the notes field. */
- onOpenSnippets?: () => void;
- onOpenLibrary?: () => void; // phone: a button in the notes toolbar opens the library sheet
- /** Track H (IA-5 / migration step 3) — searches the whole tenant comment library
-  *  (incl. imported libraries); powers the "From your library" group under
-  *  the Defects-tab search. */
- onSearchLibrary?: (query: string) => Promise<LibraryMatch[]>;
- /**
-  * Task 4 — local blob previews for photos queued while offline.
-  * Rendered in the photo strip after confirmed server photos.
-  */
- queuedPreviews?: Array<{ name: string; objectUrl: string }>;
- /** Task 6 — repair items already snapshotted onto this finding. */
- attachedRepairItems?: AttachedRepairItem[];
- /** Task 6 — attach a repair item to this item (snapshots estimate + contractor). */
- onAttachRepairItem?: (itemId: string, snap: AttachedRepairItem) => void;
- /** Task 6 — detach a repair item from this item by recommendationId. */
- onDetachRepairItem?: (itemId: string, recommendationId: string) => void;
- /** Task 8 — the inspection id; used to build per-photo thumbnail URLs. */
- inspectionId?: string;
- /** Task 8 — the inspection's report-cover key, so the strip rings the cover thumb. */
- coverKey?: string | null;
- /** Task 8 — open the unified MediaViewer for this item at photo index `i`. */
- onOpenPhoto?: (itemId: string, index: number) => void;
- /** Task 8 — persist a new photo order. CONTRACT: `order` is the ORIGINAL key order. */
- onReorderPhotos?: (itemId: string, order: string[]) => void;
- /** Task 9 — bulk-detach the given photoIndex set (strip emits indices high→low). */
- onBulkDetachPhotos?: (itemId: string, indices: number[]) => void;
- /** Task 9b — the OTHER items this item's photos can be moved to. */
- moveTargets?: Array<{ itemId: string; label: string; sectionId?: string }>;
- /** Task 9b — bulk-move the given photoIndex set (high→low) to a target item. */
- onBulkMovePhotos?: (itemId: string, indices: number[], to: { itemId: string; sectionId?: string }) => void;
- /** Plan 7 — resolve a Stream poster URL for a video strip thumbnail (fail-closed → null). */
- videoPosterUrl?: (video: StripVideoRef) => string | null;
- /** #181 PR-G — resolve the local blob URL for a pending (offline) photo entry. */
- pendingPhotoUrl?: (pendingId: string) => string | undefined;
- /** #61 — `inspection_results.id`, the artifact an AI content-review row cites.
-  *  Absent/null ⇒ the AI writing-assistance affordance is not offered at all,
-  *  because a review recorded against no artifact is not evidence of anything. */
- resultId?: string | null;
- /** The owner's store for the interface state (so it outlives a layout swap; absent: kept here), and a ref this fills with a function that commits uncommitted note text. */
- uiControl?: ItemEditorUiControl; notesFlushRef?: { current: (() => void) | null };
-}
 
 /* ------------------------------------------------------------------ */
 /* Component */
@@ -281,14 +149,6 @@ export function ItemEditor({
  return included;
  };
 
- const rawTabEntries = (tabs[activeTab] || []) as Array<CannedInfoComment | CannedDefect>;
- // B-20: the Defects tab is searchable — canned libraries grow long and the
- // inspector is hunting for "water stain" with one thumb on a roof.
- const currentTabEntries =
- activeTab === "defects" && defectQuery.trim()
- ? filterCannedEntries(rawTabEntries, defectQuery)
- : rawTabEntries;
- const includedSet = getIncludedSet(activeTab);
 
  const levels = ratingLevels && ratingLevels.length > 0 ? ratingLevels : FALLBACK_LEVELS;
  // Normalised lookup: legacy stored values ('DEF') resolve onto the system's
@@ -357,24 +217,7 @@ export function ItemEditor({
  // Visible canned tabs (only tabs with entries). A plain derivation, NOT a
  // hook: it sits after the `if (!item) return null` early return, so a useMemo
  // here would be a conditional hook (rules-of-hooks). The 3-id map is cheap.
- const visibleTabs = CANNED_TAB_IDS
-  .filter((id) => ((tabs[id] || []) as unknown[]).length > 0)
-  .map((id) => ({ id, label: cannedTabLabel(id), count: getIncludedSet(id).size || undefined }));
 
- // Photo count is read in several places (badge, caption, empty-state copy).
- const photoCount = ((result.photos as unknown[]) || []).length;
- const queuedCount = queuedPreviews?.length ?? 0;
-
- // Photo-strip status line (uploading / empty / counts).
- let photoStatus: string;
- if (photoUploading) {
- photoStatus = m.editor_uploading();
- } else if (photoCount === 0 && queuedCount === 0) {
- photoStatus = m.editor_item_photos_none();
- } else {
- const queuedSuffix = queuedCount > 0 ? m.editor_item_photo_queued_suffix({ count: queuedCount }) : "";
- photoStatus = `${itemMediaCaption((result.photos as Array<{ mediaType?: string }>) || []) ?? ""}${queuedSuffix}`;
- }
 
  return (
  <div className="max-w-2xl space-y-6">
@@ -452,198 +295,90 @@ export function ItemEditor({
  </div>
  )}
 
- {/* Notes field. The "Recommended comments" trigger lives in the header
-     ABOVE the textarea, never floated inside it — see NotesFieldHeader. */}
- <div>
- <NotesFieldHeader
-  fieldId="notes-textarea" charCount={((result.notes as string) || "").length}
-  canInsertCanned={taEntries.length > 0}
-  suggestionsOpen={taOpen} onOpenLibrary={onOpenLibrary}
-  onOpenSuggestions={() => { setTaQuery(""); setTaOpen(true); notesRef.current?.focus(); }}
+ <ItemEditorNotes
+  notes={(result.notes as string) || ""}
+  itemId={item.id}
+  itemLabel={item.label}
+  sectionTitle={sectionTitle}
+  notesRef={notesRef}
+  notesCommit={notesCommit}
+  taEntries={taEntries}
+  ta={ta}
+  taQuery={taQuery}
+  taOpen={taOpen}
+  setTaQuery={setTaQuery}
+  setTaOpen={setTaOpen}
+  insertPick={insertPick}
+  onNotes={onNotes}
+  onNotesBlur={onNotesBlur}
+  onOpenSnippets={onOpenSnippets}
+  onOpenLibrary={onOpenLibrary}
+  resultId={resultId}
+  tagChipRow={tagChipRow}
  />
- <div className="relative">
- <textarea
-  id="notes-textarea" {...notesCommit.composition}
-  ref={notesRef}
-  value={(result.notes as string) || ""}
-  onChange={(e) => {
-   notesCommit.track(e.target.value);
-   onNotes(e.target.value);
-   const frag = fragmentBeforeCaret(e.target.value, e.target.selectionStart ?? 0);
-   setTaQuery(frag);
-   setTaOpen(frag.trim().length >= 2);
-  }}
-  onBlur={(e) => { notesCommit.settle(); onNotesBlur(e.target.value, item.id); setTaOpen(false); }}
-  onKeyDown={(e) => {
-   if (taOpen && ta.matches.length > 0) {
-    if (e.key === "ArrowDown") { e.preventDefault(); ta.move(1); return; }
-    if (e.key === "ArrowUp") { e.preventDefault(); ta.move(-1); return; }
-    if (e.key === "Enter" || e.key === "Tab") {
-     const pick = ta.current(); if (pick) { e.preventDefault(); insertPick(pick.comment); return; }
-    }
-    if (e.key === "Escape") { e.preventDefault(); setTaOpen(false); return; }
-   }
-   if (
-    onOpenSnippets && e.key === '/' &&
-    !e.nativeEvent.isComposing &&
-    shouldTriggerSlash(e.currentTarget.value, e.currentTarget.selectionStart ?? 0)
-   ) {
-    e.preventDefault();
-    onOpenSnippets();
-   }
-  }}
-  placeholder={onOpenSnippets ? m.editor_item_notes_placeholder() : m.editor_item_notes_placeholder_no_library()}
-  className="w-full h-28 px-3 py-2 rounded-lg border border-ih-border bg-ih-bg-card text-[13px] resize-none focus:shadow-ih-focus focus:border-ih-primary outline-none"
- />
- <CommentTypeahead
-  entries={taEntries}
-  matches={ta.matches}
-  query={taQuery}
-  open={taOpen}
-  selectedIndex={ta.selectedIndex}
-  onHoverIndex={ta.setSelectedIndex}
-  onPick={insertPick}
-  onClose={() => setTaOpen(false)}
- />
- </div>
- {/* #61 — sits BELOW the textarea on purpose: the model's draft and the
-     inspector's own words stay visible at the same time, and the draft only
-     becomes the note once the review is on file.
 
-     Mounted only when there IS an artifact. The panel refuses on a null
-     `resultId` too (that is its own invariant, and where the spec pins it);
-     this outer check is about not mounting a provider-subscribed component
-     with nothing to offer — `AiAssistPanel` reads the data source, which throws
-     outside a provider, and several ItemEditor specs render this tree
-     bare on purpose. */}
- {resultId && (
-  <AiAssistPanel
-   notes={(result.notes as string) || ""}
-   context={`${sectionTitle} — ${item.label}`}
-   resultId={resultId}
-   onAccept={(text) => { onNotes(text); notesCommit.settle(); onNotesBlur(text, item.id); }}
-  />
- )}
- {tagChipRow}
- </div>
 
- {/* Canned comments tabs */}
- {hasTabs && (
- <CannedCommentTabs
- visibleTabs={visibleTabs}
- activeTab={activeTab}
- onChangeTab={setActiveTab}
- rawTabEntries={rawTabEntries}
- currentTabEntries={currentTabEntries}
- includedSet={includedSet}
- defectQuery={defectQuery}
- onDefectQueryChange={setDefectQuery}
- resultAttributes={result.attributes as Record<string, unknown> | undefined}
- onToggleCanned={onToggleCanned}
- defectStates={defectStates}
- locationSuggestions={locationSuggestions}
- onDefectFields={onDefectFields}
- missingFields={missingFields}
- requiredDefectFields={requiredDefectFields}
- defectPhotoChip={defectPhotoChip}
- cannedDefectPhotoCount={cannedDefectPhotoCount}
- categoryColor={categoryColor}
- libraryMatches={libraryMatches}
- onSeedFromLibrary={(match) => {
-  setCustomTitle(deriveDefectTitle(match.text));
-  setCustomComment(match.text);
-  setCustomCategory("recommendation");
-  setCustomTrade("");
-  setCustomFormOpen(true);
- }}
- customDefects={customDefects}
- onToggleCustomDefect={onToggleCustomDefect}
- onAddCustomDefect={onAddCustomDefect}
- customFormOpen={customFormOpen}
- onOpenCustomForm={() => {
-  if (defectQuery.trim() && currentTabEntries.length === 0) {
-   setCustomTitle(defectQuery.trim());
-  }
-  setCustomFormOpen(true);
- }}
- customTitle={customTitle}
- customComment={customComment}
- customCategory={customCategory}
- customTrade={customTrade}
- customCategories={defectCategories}
- saveToLibrary={saveToLibrary}
- showSaveToLibrary={!!onSaveDefectToLibrary}
- onCustomTitleChange={setCustomTitle}
- onCustomCommentChange={setCustomComment}
- onCustomCategoryChange={setCustomCategory}
- onCustomTradeChange={setCustomTrade}
- onSaveToLibraryChange={setSaveToLibrary}
- onCancelCustomForm={() => setCustomFormOpen(false)}
- onSubmitCustomDefect={submitCustomDefect}
- attachedRepairItems={attachedRepairItems}
- onAttachRepairItem={onAttachRepairItem ? (snap) => onAttachRepairItem(item.id, snap) : undefined}
- onDetachRepairItem={onDetachRepairItem ? (rid) => onDetachRepairItem(item.id, rid) : undefined}
+ <ItemEditorCannedTabs
+  hasTabs={hasTabs ?? false}
+  tabs={tabs}
+  getIncludedSet={getIncludedSet}
+  activeTab={activeTab}
+  onChangeTab={setActiveTab}
+  defectQuery={defectQuery}
+  onDefectQueryChange={setDefectQuery}
+  resultAttributes={result.attributes as Record<string, unknown> | undefined}
+  onToggleCanned={onToggleCanned}
+  defectStates={defectStates}
+  locationSuggestions={locationSuggestions}
+  onDefectFields={onDefectFields}
+  missingFields={missingFields}
+  requiredDefectFields={requiredDefectFields}
+  defectPhotoChip={defectPhotoChip}
+  cannedDefectPhotoCount={cannedDefectPhotoCount}
+  categoryColor={categoryColor}
+  libraryMatches={libraryMatches}
+  customDefects={customDefects}
+  onToggleCustomDefect={onToggleCustomDefect}
+  onAddCustomDefect={onAddCustomDefect}
+  customFormOpen={customFormOpen}
+  customTitle={customTitle}
+  customComment={customComment}
+  customCategory={customCategory}
+  customTrade={customTrade}
+  customCategories={defectCategories}
+  saveToLibrary={saveToLibrary}
+  showSaveToLibrary={!!onSaveDefectToLibrary}
+  onCustomTitleChange={setCustomTitle}
+  onCustomCommentChange={setCustomComment}
+  onCustomCategoryChange={setCustomCategory}
+  onCustomTradeChange={setCustomTrade}
+  onSaveToLibraryChange={setSaveToLibrary}
+  setCustomFormOpen={setCustomFormOpen}
+  onSubmitCustomDefect={submitCustomDefect}
+  attachedRepairItems={attachedRepairItems}
+  onAttachRepairItem={onAttachRepairItem}
+  onDetachRepairItem={onDetachRepairItem}
+  itemId={item.id}
  />
- )}
 
- {/* Photo strip with count badge */}
- <div>
- <div className="flex items-center justify-between mb-1">
- <label className="text-[11px] font-bold uppercase tracking-wide text-ih-fg-3">
- {m.editor_item_photos_label()}
- </label>
- {photoCount > 0 && (
- <span className="inline-flex items-center gap-1 text-[10px] font-bold text-ih-primary-text bg-ih-primary-tint px-1.5 py-0.5 rounded">
- <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
- <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
- </svg>
- {photoCount}
- </span>
- )}
- </div>
- {/* Task 8 — visible thumbnail strip (edited derivative as the face) +
- cover ring + add tile + tap-to-viewer + long-press reorder; Task 9 adds
- Drive-style multi-select bulk detach. Replaces the old bare Add button. */}
- <ItemPhotoStrip
- inspectionId={inspectionId ?? ""}
- itemId={item.id}
- photos={((result.photos as StripPhoto[]) ?? [])}
- coverKey={coverKey ?? null}
- photoUrl={(k) => urls.photo(inspectionId ?? "", k, "thumb")}
- onAddPhoto={() => onAddPhoto?.()}
- onOpen={(i) => onOpenPhoto?.(item.id, i)}
- onReorder={onReorderPhotos ? (order) => onReorderPhotos(item.id, order) : undefined}
- selectable={!!onBulkDetachPhotos || !!onBulkMovePhotos}
- onBulkDetach={onBulkDetachPhotos ? (indices) => onBulkDetachPhotos(item.id, indices) : undefined}
- moveTargets={moveTargets ? moveTargets.filter((mt) => mt.itemId !== item.id) : undefined}
- onBulkMove={onBulkMovePhotos ? (indices, to) => onBulkMovePhotos(item.id, indices, to) : undefined}
- photoUploading={photoUploading}
- videoPosterUrl={videoPosterUrl}
- pendingPhotoUrl={pendingPhotoUrl}
+
+ <ItemEditorPhotos
+  itemId={item.id}
+  inspectionId={inspectionId}
+  coverKey={coverKey}
+  photos={(result.photos as StripPhoto[]) ?? []}
+  queuedPreviews={queuedPreviews}
+  photoUploading={photoUploading}
+  onAddPhoto={onAddPhoto}
+  onOpenPhoto={onOpenPhoto}
+  onReorderPhotos={onReorderPhotos}
+  onBulkDetachPhotos={onBulkDetachPhotos}
+  moveTargets={moveTargets}
+  onBulkMovePhotos={onBulkMovePhotos}
+  videoPosterUrl={videoPosterUrl}
+  pendingPhotoUrl={pendingPhotoUrl}
+  photoUrl={(k) => urls.photo(inspectionId ?? "", k, "thumb")}
  />
- {/* Task 4 — queued offline photo previews rendered below the strip */}
- {queuedCount > 0 && (
- <div className="flex flex-wrap items-center gap-2 mt-2">
- {(queuedPreviews ?? []).map((preview) => (
- <div key={preview.objectUrl} className="relative w-16 h-16 rounded-lg overflow-hidden border border-ih-border flex-shrink-0">
-  <img
-  src={preview.objectUrl}
-  alt={preview.name}
-  className="w-full h-full object-cover opacity-70"
-  />
-  <span className="absolute bottom-0 left-0 right-0 flex justify-center pb-0.5">
-  <span className="text-[9px] font-bold uppercase bg-ih-watch-bg text-ih-watch-fg rounded px-1">
-   {m.editor_item_photo_queued_badge()}
-  </span>
-  </span>
- </div>
- ))}
- </div>
- )}
- <span className="block mt-1 text-[12px] text-ih-fg-3">
- {photoStatus}
- </span>
- </div>
  </div>
  );
 }

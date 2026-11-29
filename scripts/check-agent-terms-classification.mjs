@@ -65,295 +65,27 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { resolve, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import ts from 'typescript';
-import { recordLink, readStatementRegistrations } from './lib/router-registrations.mjs';
+import {
+    AGENT_MOUNTS,
+    TABLE,
+    collectAgentRoutes,
+    collectBindingTable,
+} from './check-agent-terms-classification-parse.mjs';
+
+// Re-exported so existing import sites keep working: the reader lives in
+// ./check-agent-terms-classification-parse.mjs, this file is the CLI + judgement.
+export { AGENT_MOUNTS } from './check-agent-terms-classification-parse.mjs';
+export {
+    collectAgentRoutes,
+    collectBindingTable,
+    literalString,
+    normalizeRoutePath,
+    joinPath,
+    parseModule,
+    parseMounts,
+} from './check-agent-terms-classification-parse.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-
-/** The mounts an authenticated agent session reaches. Matched exactly. */
-export const AGENT_MOUNTS = ['/api/agent', '/api/agent-signup', '/api/identities'];
-
-const ENTRY = 'server/index.ts';
-const TABLE = 'server/lib/middleware/agent-terms-routes.ts';
-
-/* ────────────────────────────── source reading ────────────────────────────── */
-
-function parse(source, fileName) {
-    return ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
-}
-
-/** Walk every node, depth first. */
-function walk(node, visit) {
-    visit(node);
-    ts.forEachChild(node, (child) => walk(child, visit));
-}
-
-/**
- * The string a node denotes, or null.
- *
- * Handles `'a' + 'b'` because the table's prose is written that way to stay
- * inside the line length, and a `why` that read as null would look like a
- * missing reason rather than a parser that stopped at the first plus.
- */
-export function literalString(node) {
-    if (!node) return null;
-    if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return node.text;
-    if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) {
-        const left = literalString(node.left);
-        const right = literalString(node.right);
-        return left === null || right === null ? null : left + right;
-    }
-    return null;
-}
-
-/** The object literal a `createRoute(...)` call ultimately describes. */
-function routeObjectLiteral(call) {
-    for (const arg of call.arguments) {
-        if (ts.isObjectLiteralExpression(arg)) return arg;
-        // `createRoute(withMcpMetadata({ … }, { … }))` — the shape every route
-        // in this tree uses. The route is the wrapper's FIRST argument.
-        if (ts.isCallExpression(arg) && arg.arguments.length && ts.isObjectLiteralExpression(arg.arguments[0])) {
-            return arg.arguments[0];
-        }
-    }
-    return null;
-}
-
-function propertyValue(objectLiteral, name) {
-    for (const prop of objectLiteral.properties) {
-        if (!ts.isPropertyAssignment(prop)) continue;
-        const key = ts.isIdentifier(prop.name) || ts.isStringLiteral(prop.name) ? prop.name.text : null;
-        if (key === name) return prop.initializer;
-    }
-    return null;
-}
-
-/**
- * OpenAPI writes parameters as `{id}`; the router serves them as `:id`. Both
- * spellings name one path and only one of them is what a request presents.
- */
-export function normalizeRoutePath(path) {
-    return path.replace(/\{([^}]+)\}/g, ':$1');
-}
-
-/** Join a mount prefix with a declared route path. */
-export function joinPath(mount, routePath) {
-    const base = mount === '/' ? '' : mount.replace(/\/$/, '');
-    const tail = routePath === '/' ? '' : `/${routePath.replace(/^\//, '').replace(/\/$/, '')}`;
-    return `${base}${tail}` || '/';
-}
-
-/**
- * Everything this gate needs from one module: which named route definitions
- * exist, which router carries which of them, what each router re-mounts, and
- * where its imported identifiers come from.
- */
-export function parseModule(source, fileName) {
-    const sf = parse(source, fileName);
-
-    /** routeConstName -> declared path */
-    const routeDefs = new Map();
-    /** routerName -> { openapi: string[], mounts: {prefix, ident}[] } */
-    const routers = new Map();
-    /** localName -> { specifier, exported } */
-    const imports = new Map();
-    /** localName re-exported as the module default */
-    let defaultExport = null;
-
-    walk(sf, (node) => {
-        if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
-            const specifier = node.moduleSpecifier.text;
-            const clause = node.importClause;
-            if (!clause) return;
-            if (clause.name) imports.set(clause.name.text, { specifier, exported: 'default' });
-            if (clause.namedBindings && ts.isNamedImports(clause.namedBindings)) {
-                for (const el of clause.namedBindings.elements) {
-                    imports.set(el.name.text, { specifier, exported: (el.propertyName ?? el.name).text });
-                }
-            }
-            return;
-        }
-
-        if (ts.isExportAssignment(node) && !node.isExportEquals && ts.isIdentifier(node.expression)) {
-            defaultExport = node.expression.text;
-            return;
-        }
-
-        if (!ts.isVariableDeclaration(node) || !ts.isIdentifier(node.name) || !node.initializer) return;
-        const name = node.name.text;
-
-        // `const someRoute = createRoute(...)`
-        if (ts.isCallExpression(node.initializer)
-            && ts.isIdentifier(node.initializer.expression)
-            && node.initializer.expression.text === 'createRoute') {
-            const obj = routeObjectLiteral(node.initializer);
-            const declared = obj ? literalString(propertyValue(obj, 'path')) : null;
-            if (declared !== null) routeDefs.set(name, normalizeRoutePath(declared));
-            return;
-        }
-
-        // `const someRouter = createApiRouter().openapi(x, …).route('/', y)`
-        const chain = { openapi: [], mounts: [], inline: [], nested: [] };
-        let cursor = node.initializer;
-        let rooted = false;
-        while (ts.isCallExpression(cursor)) {
-            const callee = cursor.expression;
-            if (ts.isIdentifier(callee)) {
-                rooted = callee.text === 'createApiRouter' || callee.text === 'OpenAPIHono';
-                break;
-            }
-            if (!ts.isPropertyAccessExpression(callee)) break;
-            recordLink(ts, chain, callee.name.text, cursor, literalString);
-            cursor = callee.expression;
-            if (ts.isNewExpression(cursor)) { rooted = true; break; }
-        }
-        if (rooted) routers.set(name, chain);
-    });
-    readStatementRegistrations(ts, sf, routers, walk, literalString);
-
-    return { routeDefs, routers, imports, defaultExport };
-}
-
-/** Every `.route('<prefix>', <ident>)` in a file, regardless of what it hangs off. */
-export function parseMounts(source, fileName) {
-    const sf = parse(source, fileName);
-    const mounts = [];
-    walk(sf, (node) => {
-        if (!ts.isCallExpression(node)) return;
-        if (!ts.isPropertyAccessExpression(node.expression)) return;
-        if (node.expression.name.text !== 'route') return;
-        if (node.arguments.length < 2) return;
-        const prefix = literalString(node.arguments[0]);
-        const ident = ts.isIdentifier(node.arguments[1]) ? node.arguments[1].text : null;
-        if (prefix !== null && ident) mounts.push({ prefix, ident });
-    });
-    return { mounts, imports: parseModule(source, fileName).imports };
-}
-
-/* ─────────────────────────── the universe of routes ────────────────────────── */
-
-/**
- * Resolve every agent-reachable path from source.
- *
- * `readFile(path)` takes a repo-relative path and returns its text or null;
- * injected so the self-test can drive this over literal fixtures rather than
- * over the tree it is meant to be checking.
- */
-export function collectAgentRoutes({ readFile, entry = ENTRY, mounts = AGENT_MOUNTS }) {
-    const paths = new Set();
-    const skipped = [];
-    const problems = [];
-
-    const entrySource = readFile(entry);
-    if (entrySource === null) {
-        problems.push(`could not read ${entry}`);
-        return { paths: [], skipped, problems, mountsExamined: 0, mountsSeen: 0 };
-    }
-
-    const { mounts: declared, imports } = parseMounts(entrySource, entry);
-    let mountsExamined = 0;
-
-    const resolveModule = (fromFile, specifier) => {
-        if (!specifier.startsWith('.')) return null;
-        const base = join(dirname(fromFile), specifier).replace(/\\/g, '/');
-        for (const candidate of [`${base}.ts`, `${base}/index.ts`]) {
-            if (readFile(candidate) !== null) return candidate;
-        }
-        return null;
-    };
-
-    const descend = (file, exportName, prefix, seen) => {
-        const key = `${file}#${exportName}@${prefix}`;
-        if (seen.has(key)) return;
-        seen.add(key);
-
-        const source = readFile(file);
-        if (source === null) { problems.push(`could not read ${file}`); return; }
-        const mod = parseModule(source, file);
-
-        const routerName = exportName === 'default' ? mod.defaultExport : exportName;
-        const chain = routerName ? mod.routers.get(routerName) : null;
-        if (!chain) {
-            problems.push(`no router named ${exportName} found in ${file}`);
-            return;
-        }
-
-        for (const shown of chain.inline) problems.push(`${file}: ${routerName} registers a route that is not a named constant (${shown})`);
-        for (const shown of chain.nested) problems.push(`${file}: ${routerName} registers through ${shown}…) outside a top-level statement`);
-
-        for (const routeConst of chain.openapi) {
-            const declaredPath = mod.routeDefs.get(routeConst);
-            if (declaredPath === undefined) {
-                problems.push(`${file}: route constant ${routeConst} has no readable path`);
-                continue;
-            }
-            paths.add(joinPath(prefix, declaredPath));
-        }
-
-        for (const sub of chain.mounts) {
-            const nested = joinPath(prefix, sub.prefix);
-            const localChain = mod.routers.get(sub.ident);
-            if (localChain) { descend(file, sub.ident, nested, seen); continue; }
-            const imported = mod.imports.get(sub.ident);
-            if (!imported) { problems.push(`${file}: cannot resolve ${sub.ident}`); continue; }
-            const target = resolveModule(file, imported.specifier);
-            if (!target) { problems.push(`${file}: cannot resolve module ${imported.specifier}`); continue; }
-            descend(target, imported.exported, nested, seen);
-        }
-    };
-
-    for (const mount of declared) {
-        if (!mounts.includes(mount.prefix)) {
-            skipped.push(`${mount.prefix} → ${mount.ident}`);
-            continue;
-        }
-        const imported = imports.get(mount.ident);
-        if (!imported) { problems.push(`${entry}: cannot resolve ${mount.ident}`); continue; }
-        const target = resolveModule(entry, imported.specifier);
-        if (!target) { problems.push(`${entry}: cannot resolve module ${imported.specifier}`); continue; }
-        mountsExamined += 1;
-        descend(target, imported.exported, mount.prefix, new Set());
-    }
-
-    return {
-        paths: [...paths].sort(),
-        skipped,
-        problems,
-        mountsExamined,
-        mountsSeen: declared.length,
-    };
-}
-
-/* ──────────────────────────── the classification table ─────────────────────── */
-
-/** Read `AGENT_ROUTE_BINDING` out of its module without executing it. */
-export function collectBindingTable(source, fileName = TABLE) {
-    const sf = parse(source, fileName);
-    const rows = [];
-    let found = false;
-
-    walk(sf, (node) => {
-        if (!ts.isVariableDeclaration(node)) return;
-        if (!ts.isIdentifier(node.name) || node.name.text !== 'AGENT_ROUTE_BINDING') return;
-        let init = node.initializer;
-        while (init && (ts.isAsExpression(init) || ts.isSatisfiesExpression?.(init))) init = init.expression;
-        if (!init || !ts.isArrayLiteralExpression(init)) return;
-        found = true;
-        for (const element of init.elements) {
-            if (!ts.isObjectLiteralExpression(element)) continue;
-            const path = literalString(propertyValue(element, 'path'));
-            const why = literalString(propertyValue(element, 'why'));
-            const requires = propertyValue(element, 'requiresBinding');
-            rows.push({
-                path,
-                why: why ?? '',
-                requiresBinding: requires ? requires.kind === ts.SyntaxKind.TrueKeyword : null,
-            });
-        }
-    });
-
-    return { rows, found };
-}
 
 /* ──────────────────────────────── the judgement ────────────────────────────── */
 
@@ -502,6 +234,22 @@ const FIXTURE_UNIVERSE = [
     '/api/identities/account/export',
 ];
 
+// The file-size split: the entry composes a `mountXRoutes` group that holds
+// the `.route(...)` calls, instead of mounting the routers itself.
+const FIXTURE_SPLIT_ENTRY = `
+import { mountAdminAgentRoutes } from './routes-admin-agent';
+const app = new OpenAPIHono();
+const routes = mountAdminAgentRoutes(app);
+`;
+
+const FIXTURE_SPLIT_MOUNT = `
+import agentRoutes from './api/agent';
+import identityRoutes from './api/identity';
+export function mountAdminAgentRoutes(app) {
+  return app.route('/api/agent', agentRoutes).route('/api/identities', identityRoutes);
+}
+`;
+
 function selfTest() {
     const failures = [];
     const check = (label, actual, expected) => {
@@ -521,6 +269,21 @@ function selfTest() {
     check('reads the fixture universe', universe.paths, FIXTURE_UNIVERSE);
     check('reports no reader problems on the fixture', universe.problems, []);
     check('skips the mount that is not an agent mount', universe.skipped, ['/api/agents → agentsRoutes']);
+
+    // The split form: the entry composes a mount group, and the agent mounts
+    // live in that group file rather than in the entry itself.
+    const splitFiles = {
+        'server/index.ts': FIXTURE_SPLIT_ENTRY,
+        'server/routes-admin-agent.ts': FIXTURE_SPLIT_MOUNT,
+        'server/api/agent.ts': FIXTURE_AGENT,
+        'server/api/agent/prefs.ts': FIXTURE_PREFS,
+        'server/api/identity.ts': FIXTURE_IDENTITY,
+        'server/api/agents.ts': FIXTURE_AGENTS,
+    };
+    const split = collectAgentRoutes({ readFile: (path) => splitFiles[path] ?? null });
+    check('follows a mount group split out of the entry', split.paths, FIXTURE_UNIVERSE);
+    check('reports no reader problems on the split fixture', split.problems, []);
+    check('counts the mounts descended from the group', [split.mountsExamined, split.mountsSeen], [2, 2]);
 
     const complete = FIXTURE_UNIVERSE.map((path) => ({
         path, requiresBinding: true, why: 'a reason long enough to be a reason',

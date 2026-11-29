@@ -1,0 +1,182 @@
+/**
+ * The hub page's modals (agreement, pre-sign, payment, publish, gate,
+ * send-report, send-sms, create-reinspection), extracted from
+ * app/routes/inspector-portal.tsx. Takes the page state as a single prop.
+ * Behavior unchanged.
+ */
+import { PublishGateModal } from "@core/field-ui/components/editor/PublishGateModal";
+import { formatCents } from "~/lib/hub-blocks";
+import { INSPECTION_STATUS } from "~/lib/status";
+import { Modal } from "@core/shared-ui";
+import { SendAgreementModal } from "~/components/agreements/SendAgreementModal";
+import { SignaturePad } from "@core/field-ui/components/SignaturePad";
+import { RequestPaymentModal } from "~/components/inspector-portal/RequestPaymentModal";
+import { PublishReportModal } from "~/components/inspector-portal/PublishReportModal";
+import { CreateReinspectionModal } from "~/components/inspector-portal/CreateReinspectionModal";
+import { SendReportModal } from "~/components/inspection/SendReportModal";
+import { SendSmsModal } from "~/components/inspection/SendSmsModal";
+import { COURTESY_TRANSLATION_LOCALE } from "~/lib/courtesy-locale";
+import { m } from "~/paraglide/messages";
+import type { HubPageState } from "~/hooks/useInspectionHubPage";
+
+export function HubModals({ page }: { page: HubPageState }) {
+  const {
+    hub,
+    reinspectCandidates,
+    people,
+    inspection,
+    peopleCard,
+    navigate,
+    agreementModal,
+    paymentModal,
+    publishModal,
+    gateReadiness,
+    gateOpen,
+    setGateOpen,
+    submitSendAgreement,
+    preSigningId,
+    setPreSigningId,
+    preSignModal,
+    submitPreSignature,
+    sendReportOpen,
+    setSendReportOpen,
+    setAddPersonSignal,
+    sendReportFetcher,
+    sendSmsOpen,
+    setSendSmsOpen,
+    sendSmsFetcher,
+    reinspectModal,
+    primaryEditingAgain,
+    setLastPublishNotice,
+    nextPublishIsAmendment,
+    invoiceAmountCents,
+    requestableCents,
+    invoiceSent,
+  } = page;
+
+  return (
+    <>
+      {/* Send-agreement modal — the shared multi-signer modal (IA-65). Seeded
+          with the inspection's primary client so the single-signer case stays
+          one click, but a co-client or agent can be added without leaving. */}
+      <SendAgreementModal
+        open={agreementModal.open}
+        templates={hub.agreements}
+        initialSigners={
+          peopleCard.client?.email
+            ? [{ name: peopleCard.client.name || peopleCard.client.email, email: peopleCard.client.email, role: "client" }]
+            : undefined
+        }
+        busy={agreementModal.busy}
+        onSend={submitSendAgreement}
+        onClose={() => agreementModal.setOpen(false)}
+      />
+      {agreementModal.error && (
+        <p className="text-[12px] font-medium text-ih-bad-fg">{agreementModal.error}</p>
+      )}
+
+      {/* Inspector pre-sign — the envelope-level signature an inspector applies
+          before the client sees it. Moved off the Library page with the rest of
+          signer management (IA-65). */}
+      <Modal
+        open={!!preSigningId}
+        onClose={() => setPreSigningId(null)}
+        title={m.library_agreements_sign_title()}
+      >
+        <p className="text-sm text-ih-fg-3 mb-4">{m.library_agreements_sign_desc()}</p>
+        <SignaturePad
+          onSubmit={submitPreSignature}
+          onCancel={() => setPreSigningId(null)}
+          label={m.library_agreements_save_signature()}
+        />
+        {preSignModal.error && <p className="text-sm text-ih-bad-fg mt-3">{preSignModal.error}</p>}
+      </Modal>
+
+      {/* Request-payment modal — shared Modal primitive (no window.confirm) */}
+      <RequestPaymentModal
+        open={paymentModal.open}
+        recipientEmail={peopleCard.client?.email ?? ""}
+        amountLabel={formatCents(requestableCents ?? invoiceAmountCents, { currency: hub.invoice?.currency })}
+        resend={invoiceSent}
+        fetcher={paymentModal.fetcher}
+        submitting={paymentModal.busy}
+        error={paymentModal.error}
+        onClose={() => paymentModal.setOpen(false)}
+      />
+
+      {/* Publish modal — shared Modal primitive (no window.confirm) */}
+      <PublishReportModal
+        open={publishModal.open}
+        isAmendment={nextPublishIsAmendment}
+        noticeChoice={primaryEditingAgain}
+        courtesyTranslationEnabled={inspection.courtesyTranslationEnabled ?? false}
+        courtesyTranslationLocale={COURTESY_TRANSLATION_LOCALE}
+        clientPrefersTranslation={inspection.clientLocale === COURTESY_TRANSLATION_LOCALE}
+        autoSign={inspection.autoSignOnPublish ?? false}
+        orderCompleted={inspection.status === INSPECTION_STATUS.COMPLETED}
+        blockingCount={hub.publishReadiness.blockingCount}
+        paymentRequired={inspection.paymentRequired}
+        agreementRequired={inspection.agreementRequired}
+        fetcher={publishModal.fetcher}
+        submitting={publishModal.busy}
+        error={publishModal.error}
+        onClose={() => publishModal.setOpen(false)}
+        onPublishSubmit={setLastPublishNotice}
+      />
+
+      {/* Publish pre-flight gate — the defect list the hub used to show only
+          as a count, in the editor's own PublishGateModal. onJump navigates
+          into the editor, where defects get fixed: the editor has no
+          per-defect deep link yet, so this lands on the editor for the
+          inspection and the list names section › item › defect. onProceed is
+          the IA-7 warning path ("Publish anyway") — it opens the publish
+          dialog with the soft gaps acknowledged. */}
+      <PublishGateModal
+        open={gateOpen}
+        readiness={gateReadiness}
+        onClose={() => setGateOpen(false)}
+        onProceed={() => {
+          setGateOpen(false);
+          publishModal.setOpen(true);
+        }}
+        onJump={() => {
+          setGateOpen(false);
+          navigate(`/inspections/${inspection.id}/edit`);
+        }}
+      />
+
+      {/* Send-report modal — shared Modal primitive (no window.confirm). Only
+          mounted while open (SendReportModal always renders its Modal as
+          open — see its own doc comment). */}
+      {sendReportOpen && (
+        <SendReportModal
+          people={people}
+          fetcher={sendReportFetcher}
+          onClose={() => setSendReportOpen(false)}
+          onAddPerson={() => {
+            setSendReportOpen(false);
+            setAddPersonSignal((n) => n + 1);
+          }}
+        />
+      )}
+
+      {sendSmsOpen && (
+        <SendSmsModal
+          people={people}
+          fetcher={sendSmsFetcher}
+          onClose={() => setSendSmsOpen(false)}
+        />
+      )}
+
+      {/* Create-re-inspection modal — shared Modal primitive (no window.confirm) */}
+      <CreateReinspectionModal
+        open={reinspectModal.open}
+        candidates={reinspectCandidates}
+        fetcher={reinspectModal.fetcher}
+        submitting={reinspectModal.busy}
+        error={reinspectModal.error}
+        onClose={() => reinspectModal.setOpen(false)}
+      />
+    </>
+  );
+}

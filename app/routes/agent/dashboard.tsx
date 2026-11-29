@@ -8,6 +8,7 @@ import { formatInspectionDateTime } from "@core/field-ui/shared/format-date";
 import { useInspectionDateTimeFormat, useUiLocale } from "~/hooks/useSessionContext";
 import { propertyGroupKey, inspectionDateValue } from "~/lib/property-groups";
 import { agentMayReadRepairList, type AgentRepairAccess } from "~/lib/agent-repair-access";
+import { REPORT_STATUS } from "~/lib/status";
 import { useAgentTimeZoneOverride } from "~/routes/agent-layout";
 import { m } from "~/paraglide/messages";
 import { LoadFailedNotice } from "~/components/LoadFailedNotice";
@@ -233,7 +234,7 @@ export default function AgentDashboardPage() {
  <div className="flex items-center gap-2 shrink-0">
  {/* Offer the builder only when this company lets agents in: the
  same policy the API enforces, so the link cannot lead to a 403. */}
- {r.reportStatus === "published" && r.tenantSlug && agentMayReadRepairList(r.repairAccess) && (
+ {r.reportStatus === REPORT_STATUS.PUBLISHED && r.tenantSlug && agentMayReadRepairList(r.repairAccess) && (
  <Link
  to={`/repair-builder/${r.tenantSlug}/${r.id}`}
  className="inline-flex items-center h-6 px-2 rounded border border-ih-border text-[11px] font-semibold text-ih-fg-3 hover:bg-ih-bg-muted transition-colors"

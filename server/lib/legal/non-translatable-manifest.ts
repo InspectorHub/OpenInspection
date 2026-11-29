@@ -261,9 +261,9 @@ export const NON_TRANSLATABLE_MANIFEST: NonTranslatableEntry[] = [
     {
         id: 'report-inspector-signature-block',
         category: 'signature',
-        source: 'server/services/inspection/inspection-report.service.ts',
+        source: 'server/services/inspection/inspection-report-meta.ts',
         locator: '_inspector_signature',
-        reason: 'The inspector signature block assembled into the published report payload, alongside its verification metadata. Named by path because this file is at its file-size cap with zero headroom and must not grow an import.',
+        reason: 'The inspector signature block assembled into the published report payload, alongside its verification metadata. Moved here from inspection-report.service.ts in the file-size split (resolveReportSignature); the locator is unchanged.',
     },
     {
         id: 'pca-signoff-attestation-signature',

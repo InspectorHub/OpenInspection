@@ -1,4 +1,5 @@
 import { useCallback, useMemo } from "react";
+import { rangeIds } from "../../shared/batch-range";
 import type { InspectionContext } from "./helpers";
 
 /**
@@ -84,9 +85,17 @@ export function useInspectionBatch(
     [selectSection, closeSectionPicker],
   );
 
+  /** Merge every item in the inclusive range [fromId, toId] into batchSelected. */
+  const batchSelectRange = useCallback((fromId: string, toId: string) => {
+    const ids = rangeIds(currentSectionItems.map(it => it.id), fromId, toId);
+    if (ids.length === 0) return;
+    setBatchSelected(prev => { const next = { ...prev }; for (const id of ids) next[id] = true; return next; });
+  }, [currentSectionItems]);
+
   return {
     toggleBatchSelect,
     batchSelectAll,
+    batchSelectRange,
     selectedBatchCount,
     filteredSectionsForPicker,
     openSectionPicker,

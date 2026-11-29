@@ -345,14 +345,14 @@ export function EnvelopeLegacyMixin<TBase extends Constructor<AgreementServiceBa
                 return { content: request.contentSnapshot, hash: request.contentHash };
             }
             const db = this.getDrizzle();
-            const agr = await db.select().from(agreements).where(eq(agreements.id, request.agreementId)).limit(1);
+            const agr = await db.select().from(agreements).where(and(eq(agreements.id, request.agreementId), eq(agreements.tenantId, request.tenantId))).limit(1);
             if (agr.length === 0) throw Errors.NotFound('Agreement not found');
             const content = agr[0].content;
             const hash = await sha256Hex(content);
             if (['pending', 'sent', 'viewed'].includes(request.status)) {
                 await db.update(agreementRequests)
                     .set({ contentSnapshot: content, contentHash: hash })
-                    .where(eq(agreementRequests.id, request.id));
+                    .where(and(eq(agreementRequests.id, request.id), eq(agreementRequests.tenantId, request.tenantId)));
             }
             return { content, hash };
         }

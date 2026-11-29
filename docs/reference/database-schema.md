@@ -1210,7 +1210,7 @@ neither is left blank. `[more]` marks a column whose source comment runs past
 
 ## `inspection_requests`
 
-<sub>server/lib/db/schema/inspection/core.ts · 14 columns · primary key `id`</sub>
+<sub>server/lib/db/schema/inspection/requests-results.ts · 14 columns · primary key `id`</sub>
 
 > Sprint 2 S2-2 — A single customer booking can spawn multiple inspections (e.g. Residential + Radon + Termite at the same address).
 
@@ -1241,7 +1241,7 @@ neither is left blank. `[more]` marks a column whose source comment runs past
 
 ## `inspection_results`
 
-<sub>server/lib/db/schema/inspection/core.ts · 9 columns · primary key `id`</sub>
+<sub>server/lib/db/schema/inspection/requests-results.ts · 9 columns · primary key `id`</sub>
 
 | Column | Type | Flags | Default | Values | Description |
 |---|---|---|---|---|---|

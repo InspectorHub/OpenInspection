@@ -41,7 +41,7 @@ export function latestVersionSql() {
     return sql<number | null>`(select max(v.version_number) from report_versions v where v.tenant_id = ${inspections.tenantId} and (v.report_id = ${reports.id} or (v.report_id is null and v.inspection_id = ${inspections.id})))`;
 }
 
-async function readStates(db: DrizzleD1Database, tenantId: string, inspectionIds: readonly string[]): Promise<Map<string, PublishedStateWithLock>> {
+async function readStates(db: DrizzleD1Database<Record<string, unknown>>, tenantId: string, inspectionIds: readonly string[]): Promise<Map<string, PublishedStateWithLock>> {
     const out = new Map<string, PublishedStateWithLock>();
     for (const ids of chunkIds(inspectionIds)) {
         // Left join: an order with no primary report row yet is still an order whose own status says published.
@@ -69,7 +69,7 @@ async function readStates(db: DrizzleD1Database, tenantId: string, inspectionIds
 
 /** One bounded read for the ids a page shows. Ids that are not this tenant's inspections are absent from the map. */
 export async function loadPublishedStates(
-    db: DrizzleD1Database,
+    db: DrizzleD1Database<Record<string, unknown>>,
     tenantId: string,
     inspectionIds: readonly string[],
 ): Promise<Map<string, PublishedState>> {

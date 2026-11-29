@@ -72,6 +72,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 
   const api = createApi(context, { token });
 
+  // loader-budget-allow: nine independent reads, all consumed by the first paint (config, members, holidays, branding, routing, areas, agreements, booking state, stripe)
   const [configRes, membersRes, holidaysRes, brandingRes, routingRes, areasRes, agreementsRes, bookingOpenState, stripe] = await Promise.all([
     api.admin["tenant-config"].$get().catch(() => null),
     api.admin.members.$get().catch(() => null),

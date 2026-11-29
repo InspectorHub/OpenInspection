@@ -2,7 +2,7 @@ import { eq, and } from 'drizzle-orm';
 import { normalizeStoredObject } from '../../lib/stored-json';
 import { inspections, inspectionResults, templates } from '../../lib/db/schema';
 import { Errors } from '../../lib/errors';
-import { sanitizeDefectStates, type PropertyFacts, type PropertyFactFoundation } from './shared';
+import { sanitizeDefectStates, type PropertyFacts, type PropertyFactFoundation, type UpdatePropertyFactsInput } from './shared';
 import { InspectionSubService } from './base';
 import { appendDeviation as appendDeviationPure, type DeviationInput } from '../../lib/pca-deviations';
 
@@ -56,33 +56,7 @@ export class InspectionResultsService extends InspectionSubService {
      * a time without clobbering the others). Null values clear the field.
      * Returns the resulting facts row so the UI doesn't need a re-fetch.
      */
-    async updatePropertyFacts(id: string, tenantId: string, facts: {
-        yearBuilt?:      number | null | undefined;
-        sqft?:           number | null | undefined;
-        foundationType?: PropertyFactFoundation | null | undefined;
-        lotSize?:        string | null | undefined;
-        bedrooms?:       number | null | undefined;
-        bathrooms?:      number | null | undefined;
-        // Real text columns on `inspections`, autofilled at intake and editable
-        // in the Property Facts strip. `unit` is the suite/unit designation;
-        // `county` the property's county. Mirror lotSize's write path.
-        unit?:           string | null | undefined;
-        county?:         string | null | undefined;
-        // Commercial PCA Phase T — tier elevation from the editor.
-        reportTier?:     'light_commercial' | 'full_pca' | null | undefined;
-        // Commercial PCA Phase T — commercial subtype capture from the editor.
-        // Plain text column (org-custom subtypes exist alongside the 6 locked
-        // platform ids) — mirrors reportTier's write path exactly.
-        commercialSubtype?: string | null | undefined;
-        // Non-dedicated commercial subtype-preset fields (nra, floorCount,
-        // occupancyClass, sprinklered, gla, dockCount, ...). Open-ended id set
-        // (org-custom subtypes), so they persist into the property_facts JSON
-        // envelope rather than dedicated columns. Read-modify-write, mirroring
-        // updatePcaNarrative; null clears a key. building-profile.ts reads the
-        // envelope back (facts[f.id] ?? dedicated[f.id]). See design doc
-        // 2026-07-13-oi-property-facts-commercial-persist.
-        metadata?: Record<string, string | number | boolean | null> | undefined;
-    }): Promise<PropertyFacts> {
+    async updatePropertyFacts(id: string, tenantId: string, facts: UpdatePropertyFactsInput): Promise<PropertyFacts> {
         const db = this.getDrizzle();
         const existing = await db.select({ id: inspections.id }).from(inspections)
             .where(and(eq(inspections.id, id), eq(inspections.tenantId, tenantId)))
@@ -187,7 +161,7 @@ export class InspectionResultsService extends InspectionSubService {
 
         if (existing) {
             const mergedData = { ...(existing.data as Record<string, unknown>), ...data };
-            await db.update(inspectionResults).set({ data: mergedData, lastSyncedAt: new Date() }).where(eq(inspectionResults.id, existing.id));
+            await db.update(inspectionResults).set({ data: mergedData, lastSyncedAt: new Date() }).where(and(eq(inspectionResults.id, existing.id), eq(inspectionResults.tenantId, tenantId)));
         } else {
             // Sprint 2 S2-1 — when seeding an inspection_results row for the
             // first time, also freeze the active rating system onto the row
@@ -354,7 +328,7 @@ export class InspectionResultsService extends InspectionSubService {
                 ratingSystemId: null as never,
                 ratingSystemSnapshot: null as never,
                 lastSyncedAt: new Date(),
-            }).where(eq(inspectionResults.id, existing.id));
+            }).where(and(eq(inspectionResults.id, existing.id), eq(inspectionResults.tenantId, tenantId)));
         }
 
         return { remapped, cleared, total };

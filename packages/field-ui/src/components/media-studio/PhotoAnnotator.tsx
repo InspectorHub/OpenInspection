@@ -1,24 +1,15 @@
-import { useState, useEffect, useCallback, useRef, Fragment } from "react";
-import { Icon, useLayer } from "@core/shared-ui";
+import { useState, useEffect, Fragment } from "react";
+import { Icon } from "@core/shared-ui";
 import { Stage, Layer, Image as KonvaImage, Circle, Arrow, Line, Label, Tag, Text } from "react-konva";
-import type Konva from "konva";
-import {
-  ANNOTATION_COLOR,
-  deserializeMeasureDoc,
-  serializeMeasureDoc,
-  type Annotation,
-  type Point,
-} from "./annotations";
-import { AnnotationToolbar, type ToolId } from "./AnnotationToolbar";
+import { AnnotationToolbar } from "./AnnotationToolbar";
 import { AnnotatorPlaceholder } from "./AnnotatorPlaceholder";
-import { exportFittingAnnotation } from "./annotation-fit";
-import { MAX_PHOTO_BYTES } from "../../shared/photo-limits";
 import { MeasureCalibration } from "./MeasureCalibration";
 import { usePhotoSource } from "./usePhotoSource";
+import { ANNOTATION_COLOR } from "./annotations";
+import { usePhotoAnnotator } from "./usePhotoAnnotator";
+import { PhotoAnnotatorTopBar } from "./PhotoAnnotatorTopBar";
 import { m } from "../../i18n";
 
-const STROKE = 4; // logical px (natural-resolution); divided by scale when rendered
-const CIRCLE_R = 40; // default circle radius in natural px
 
 interface PhotoAnnotatorProps {
   open: boolean;
@@ -55,11 +46,6 @@ export function PhotoAnnotator({
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
 
-  const [tool, setTool] = useState<ToolId>("circle");
-  const [zoom, setZoom] = useState(1);
-  const [annotations, setAnnotations] = useState<Annotation[]>([]);
-  const [caption, setCaption] = useState(sectionName || "");
-
   // The source photo at natural resolution + the fit scale (natural -> display),
   // and — N6 — whether the request for it came back a failure.
   const { image, natural, fitScale, failed: loadFailed, retry: retryLoad } = usePhotoSource(
@@ -67,328 +53,77 @@ export function PhotoAnnotator({
     open && mounted,
   );
 
-  // Two-click arrow / measure state (in natural px).
-  const [arrowStart, setArrowStart] = useState<Point | null>(null);
-  const [measureStart, setMeasureStart] = useState<Point | null>(null);
-
-  // Freehand drawing (natural px).
-  const [freehandPoints, setFreehandPoints] = useState<Point[]>([]);
-  const [isDrawingFreehand, setIsDrawingFreehand] = useState(false);
-
-  // Inline HTML label input — positioned in display px over the stage.
-  const [labelInput, setLabelInput] = useState<Point | null>(null);
-  const [labelText, setLabelText] = useState("");
-  const labelInputRef = useRef<HTMLInputElement>(null);
-
-  // Measure calibration. `pxPerUnit` null => uncalibrated (show raw px distance).
-  const [showCalibration, setShowCalibration] = useState(false);
-  const [pxPerUnit, setPxPerUnit] = useState<number | null>(null);
-  const [calibLine, setCalibLine] = useState<{ a: Point; b: Point } | null>(null);
-  const [calibKnown, setCalibKnown] = useState("");
-  const [calibUnit, setCalibUnit] = useState("in");
-  // Committed measurements (kept in component state, not serialized — not part of Annotation).
-  const [measures, setMeasures] = useState<Array<{ a: Point; b: Point }>>([]);
-
-  const stageRef = useRef<Konva.Stage>(null);
-
-  /* The display scale combines fit-to-viewport and the zoom multiplier. */
-  const scale = fitScale * zoom;
-
-  /* -------------------------------------------------------------- */
-  /* Reset on open + seed annotations                                */
-  /* -------------------------------------------------------------- */
-  useEffect(() => {
-    if (!open) return;
-    // P6 — seed annotations AND restore measure shapes + calibration so a
-    // measurement survives reopen. `measure` annotations rebuild the visual
-    // measure lines; the calibration restores px-per-unit.
-    const doc = deserializeMeasureDoc(initialAnnotationsJson);
-    setAnnotations(doc.annotations.filter((a) => a.kind !== "measure"));
-    setMeasures(
-      doc.annotations
-        .filter((a): a is Extract<Annotation, { kind: "measure" }> => a.kind === "measure")
-        .map((seg) => ({ a: { x: seg.x, y: seg.y }, b: { x: seg.x2, y: seg.y2 } })),
-    );
-    setCaption(sectionName || "");
-    setZoom(1);
-    setTool("circle");
-    setArrowStart(null);
-    setMeasureStart(null);
-    setFreehandPoints([]);
-    setIsDrawingFreehand(false);
-    setLabelInput(null);
-    setLabelText("");
-    setShowCalibration(false);
-    setPxPerUnit(doc.calibration?.pxPerUnit ?? null);
-    setCalibLine(null);
-    setCalibKnown("");
-    setCalibUnit(doc.calibration?.calibUnit ?? "in");
-  }, [open, sectionName, initialAnnotationsJson]);
-
-  /* -------------------------------------------------------------- */
-  /* Focus label input when it appears                               */
-  /* -------------------------------------------------------------- */
-  useEffect(() => {
-    if (labelInput) {
-      const t = setTimeout(() => labelInputRef.current?.focus(), 50);
-      return () => clearTimeout(t);
-    }
-  }, [labelInput]);
-
-  /* -------------------------------------------------------------- */
-  /* Escape to close (the label input cancels its own Escape first)                 */
-  /* -------------------------------------------------------------- */
-  useLayer(open && mounted, {
-    // The label input cancels itself on Escape (and calls preventDefault), so by the time the
-    // stack hears one the label box is already gone: this is always "close the annotator".
-    onEscape: onClose,
+  const {
+    tool,
+    selectTool,
+    zoom,
+    annotations,
+    caption,
+    setCaption,
+    arrowStart,
+    measureStart,
+    freehandPoints,
+    isDrawingFreehand,
+    labelInput,
+    labelText,
+    setLabelText,
+    labelInputRef,
+    commitLabel,
+    cancelLabel,
+    showCalibration,
+    calibKnown,
+    calibUnit,
+    setCalibKnown,
+    setCalibUnit,
+    commitCalibration,
+    cancelCalibration,
+    measures,
+    stageRef,
+    scale,
+    stageW,
+    stageH,
+    sw,
+    fmtDistance,
+    undoLast,
+    zoomIn,
+    zoomOut,
+    zoomReset,
+    handleSave,
+    handleStageClick,
+    handleMouseDown,
+    handleMouseMove,
+    handleMouseUp,
+  } = usePhotoAnnotator({
+    open,
+    mounted,
+    sectionName,
+    initialAnnotationsJson,
+    onSave,
+    onClose,
+    natural,
+    fitScale,
   });
 
-  /* -------------------------------------------------------------- */
-  /* Pointer -> natural px                                           */
-  /* -------------------------------------------------------------- */
-  const naturalPointer = useCallback((): Point | null => {
-    const stage = stageRef.current;
-    if (!stage) return null;
-    const p = stage.getPointerPosition();
-    if (!p) return null;
-    return { x: p.x / scale, y: p.y / scale };
-  }, [scale]);
-
-  /* -------------------------------------------------------------- */
-  /* Stage click (circle / arrow / label / measure)                 */
-  /* -------------------------------------------------------------- */
-  const handleStageClick = useCallback(() => {
-    if (labelInput) return;
-    const pos = naturalPointer();
-    if (!pos) return;
-
-    if (tool === "circle") {
-      setAnnotations((prev) => [...prev, { kind: "circle", x: pos.x, y: pos.y, r: CIRCLE_R }]);
-    } else if (tool === "text") {
-      setLabelInput(pos);
-      setLabelText("");
-    } else if (tool === "arrow") {
-      if (!arrowStart) {
-        setArrowStart(pos);
-      } else {
-        setAnnotations((prev) => [
-          ...prev,
-          { kind: "arrow", x: arrowStart.x, y: arrowStart.y, x2: pos.x, y2: pos.y },
-        ]);
-        setArrowStart(null);
-      }
-    } else if (tool === "measure") {
-      if (!measureStart) {
-        setMeasureStart(pos);
-      } else {
-        const line = { a: measureStart, b: pos };
-        setMeasureStart(null);
-        if (pxPerUnit == null) {
-          // First measurement defines the calibration reference.
-          setCalibLine(line);
-          setShowCalibration(true);
-        } else {
-          setMeasures((prev) => [...prev, line]);
-        }
-      }
-    }
-  }, [tool, arrowStart, measureStart, pxPerUnit, naturalPointer, labelInput]);
-
-  /* -------------------------------------------------------------- */
-  /* Freehand: mousedown / move / up                                */
-  /* -------------------------------------------------------------- */
-  const handleMouseDown = useCallback(() => {
-    if (tool !== "free" || labelInput) return;
-    const pos = naturalPointer();
-    if (!pos) return;
-    setFreehandPoints([pos]);
-    setIsDrawingFreehand(true);
-  }, [tool, labelInput, naturalPointer]);
-
-  const handleMouseMove = useCallback(() => {
-    if (!isDrawingFreehand || tool !== "free") return;
-    const pos = naturalPointer();
-    if (!pos) return;
-    setFreehandPoints((prev) => [...prev, pos]);
-  }, [isDrawingFreehand, tool, naturalPointer]);
-
-  const handleMouseUp = useCallback(() => {
-    if (!isDrawingFreehand || tool !== "free") return;
-    if (freehandPoints.length > 1) {
-      setAnnotations((prev) => [
-        ...prev,
-        { kind: "freehand", x: freehandPoints[0].x, y: freehandPoints[0].y, points: freehandPoints },
-      ]);
-    }
-    setFreehandPoints([]);
-    setIsDrawingFreehand(false);
-  }, [isDrawingFreehand, tool, freehandPoints]);
-
-  /* -------------------------------------------------------------- */
-  /* Label commit                                                    */
-  /* -------------------------------------------------------------- */
-  const cancelLabel = useCallback(() => {
-    setLabelInput(null);
-    setLabelText("");
-  }, []);
-
-  const commitLabel = useCallback(() => {
-    if (labelInput && labelText.trim()) {
-      setAnnotations((prev) => [
-        ...prev,
-        { kind: "label", x: labelInput.x, y: labelInput.y, text: labelText.trim() },
-      ]);
-    }
-    cancelLabel();
-  }, [labelInput, labelText, cancelLabel]);
-
-  /* -------------------------------------------------------------- */
-  /* Calibration commit                                              */
-  /* -------------------------------------------------------------- */
-  const commitCalibration = useCallback(() => {
-    const known = parseFloat(calibKnown);
-    if (calibLine && known > 0) {
-      const dx = calibLine.b.x - calibLine.a.x;
-      const dy = calibLine.b.y - calibLine.a.y;
-      const px = Math.sqrt(dx * dx + dy * dy);
-      if (px > 0) {
-        setPxPerUnit(px / known);
-        setMeasures((prev) => [...prev, calibLine]);
-      }
-    }
-    setShowCalibration(false);
-    setCalibLine(null);
-    setCalibKnown("");
-  }, [calibLine, calibKnown]);
-
-  /* -------------------------------------------------------------- */
-  /* Undo / zoom                                                     */
-  /* -------------------------------------------------------------- */
-  const undoLast = useCallback(() => setAnnotations((prev) => prev.slice(0, -1)), []);
-  const zoomIn = useCallback(() => setZoom((z) => Math.min(z + 0.25, 4)), []);
-  const zoomOut = useCallback(() => setZoom((z) => Math.max(z - 0.25, 0.5)), []);
-  const zoomReset = useCallback(() => setZoom(1), []);
-
-  /* -------------------------------------------------------------- */
-  /* Save — export stage to PNG at NATURAL resolution                */
-  /* -------------------------------------------------------------- */
-  const exportAndSave = useCallback(async () => {
-    const stage = stageRef.current;
-    if (!stage) return;
-    // pixelRatio ratio/scale maps the display stage to natural px (ratio < 1: smaller when over the photo ceiling); konva@10 toBlob returns a Promise.
-    const render = async (ratio: number): Promise<Blob | null> => {
-      try {
-        return (await stage.toBlob({ pixelRatio: ratio / scale, mimeType: "image/png" })) as Blob | null;
-      } catch {
-        return new Promise<Blob | null>((resolve) => stage.toCanvas({ pixelRatio: ratio / scale }).toBlob((b) => resolve(b), "image/png"));
-      }
-    };
-    const blob = await exportFittingAnnotation(render, { width: natural.w, height: natural.h, limit: MAX_PHOTO_BYTES });
-    if (!blob) return;
-    // P6 — derive `measure` annotations from the committed lines and serialize them with the calibration.
-    const measureAnns: Annotation[] = measures.map((seg) => ({
-      kind: "measure", x: seg.a.x, y: seg.a.y, x2: seg.b.x, y2: seg.b.y, unit: calibUnit,
-    }));
-    const calibration = pxPerUnit != null ? { pxPerUnit, calibUnit } : null;
-    onSave({ blob, nodesJson: serializeMeasureDoc([...annotations, ...measureAnns], calibration), caption });
-  }, [annotations, measures, calibUnit, pxPerUnit, caption, scale, natural.w, natural.h, onSave]);
-  const exporting = useRef(false); // one export at a time: a second press would bake the same strokes twice
-  const handleSave = useCallback(() => { if (!exporting.current) { exporting.current = true; void exportAndSave().finally(() => { exporting.current = false; }); } }, [exportAndSave]);
-
-  /* -------------------------------------------------------------- */
-  /* Render                                                          */
-  /* -------------------------------------------------------------- */
   if (!open || !mounted) return null;
-
-  const stageW = natural.w * scale;
-  const stageH = natural.h * scale;
-  const sw = STROKE / scale; // stroke width in natural px so it looks constant on screen
-
-  const fmtDistance = (a: Point, b: Point) => {
-    const px = Math.sqrt((b.x - a.x) ** 2 + (b.y - a.y) ** 2);
-    if (pxPerUnit && pxPerUnit > 0) {
-      return `${(px / pxPerUnit).toFixed(1)} ${calibUnit}`;
-    }
-    return `${Math.round(px)} px`;
-  };
 
   return (
     /* ds-allow: fixed-dark photo-studio chrome (white/* neutrals + amber-400 hints stay dark in both themes) */
     <div className="fixed inset-x-0 top-0 bottom-[var(--keyboard-height,0px)] z-[100] flex flex-col" style={{ background: "rgba(0,0,0,0.92)" }}>
-      {/* -------------------------------------------------------- */}
-      {/* Top bar                                                   */}
-      {/* -------------------------------------------------------- */}
-      <div
-        className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 pb-1 min-h-14 pt-[env(safe-area-inset-top,0px)] flex-shrink-0"
-        style={{ background: "rgba(15,23,42,0.8)", borderBottom: "1px solid rgba(255,255,255,0.08)" }}
-      >
-        <button
-          onClick={onClose}
-          className="w-11 h-11 rounded-md flex items-center justify-center text-white/70 hover:bg-white/10 transition-colors"
-          aria-label={m.media_annotate_close_aria()}
-        >
-          <Icon name="x" className="w-5 h-5" />
-        </button>
-
-        <div className="flex-1 min-w-[7rem] text-center">
-          <span className="text-[14px] font-bold text-white/90 whitespace-nowrap">
-            {photoIndex != null && totalPhotos != null && totalPhotos > 0
-              ? m.media_annotate_photo_of({ index: photoIndex, total: totalPhotos })
-              : m.media_annotate_title()}
-          </span>
-          {arrowStart && (
-            <span className="block text-[11px] text-amber-400 font-medium">{m.media_annotate_arrow_hint()}</span>
-          )}
-          {measureStart && (
-            <span className="block text-[11px] text-amber-400 font-medium">{m.media_annotate_measure_hint()}</span>
-          )}
-          {tool === "free" && !isDrawingFreehand && (
-            <span className="block text-[11px] text-white/50">{m.media_annotate_draw_hint()}</span>
-          )}
-        </div>
-
-        {/* set the open photo as the report cover */}
-        {onSetCover && photoUrl && (
-          <button
-            type="button"
-            onClick={onSetCover}
-            className={`h-8 px-3 rounded-md text-[12px] font-bold border transition-colors flex items-center gap-1.5 whitespace-nowrap ${
-              isCover
-                ? "text-amber-300 bg-amber-400/15 border-amber-400/40"
-                : "text-white/60 bg-white/5 border-white/10 hover:bg-white/10"
-            }`}
-            title={isCover ? m.media_annotate_cover_current() : m.media_annotate_cover_set_title()}
-          >
-            <svg className="w-3.5 h-3.5" fill={isCover ? "currentColor" : "none"} stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11.48 3.5a.562.562 0 011.04 0l2.125 5.111a.563.563 0 00.475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 00-.182.557l1.285 5.385a.562.562 0 01-.84.61l-4.725-2.885a.563.563 0 00-.586 0L6.982 20.54a.562.562 0 01-.84-.61l1.285-5.386a.562.562 0 00-.182-.557l-4.204-3.602a.563.563 0 01.321-.988l5.518-.442a.563.563 0 00.475-.345L11.48 3.5z" />
-            </svg>
-            {isCover ? m.media_annotate_cover_badge() : m.media_annotate_cover_set()}
-          </button>
-        )}
-
-        <button
-          onClick={undoLast}
-          disabled={annotations.length === 0}
-          className="h-8 px-3 rounded-md text-[12px] font-bold text-white/60 bg-white/5 border border-white/10 hover:bg-white/10 transition-colors disabled:opacity-30 disabled:cursor-not-allowed flex items-center gap-1.5"
-          title={m.media_annotate_undo_title()}
-        >
-          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 15L3 9m0 0l6-6M3 9h12a6 6 0 010 12h-3" />
-          </svg>
-          {m.common_undo()}
-        </button>
-
-        <button
-          onClick={handleSave}
-          className="h-8 px-4 rounded-md bg-ih-primary text-ih-fg-inverse text-[12px] font-bold hover:bg-ih-primary-600 transition-colors flex items-center gap-1.5"
-        >
-          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-          </svg>
-          {m.common_save()}
-        </button>
-      </div>
+      <PhotoAnnotatorTopBar
+        photoIndex={photoIndex}
+        totalPhotos={totalPhotos}
+        arrowStart={arrowStart}
+        measureStart={measureStart}
+        tool={tool}
+        isDrawingFreehand={isDrawingFreehand}
+        onSetCover={onSetCover}
+        photoUrl={photoUrl}
+        isCover={isCover}
+        annotations={annotations}
+        undoLast={undoLast}
+        handleSave={handleSave}
+        onClose={onClose}
+      />
 
       {/* -------------------------------------------------------- */}
       {/* Canvas area                                                */}
@@ -614,11 +349,7 @@ export function PhotoAnnotator({
             onCalibKnownChange={setCalibKnown}
             onCalibUnitChange={setCalibUnit}
             onCommit={commitCalibration}
-            onCancel={() => {
-              setShowCalibration(false);
-              setCalibLine(null);
-              setCalibKnown("");
-            }}
+            onCancel={cancelCalibration}
           />
         )}
       </div>
@@ -629,17 +360,11 @@ export function PhotoAnnotator({
       <AnnotationToolbar
         tool={tool}
         caption={caption}
-        onSelectTool={(id) => {
-          setTool(id);
-          setArrowStart(null);
-          setMeasureStart(null);
-          if (id !== "measure") {
-            setShowCalibration(false);
-            setCalibLine(null);
-          }
-        }}
+        onSelectTool={selectTool}
         onCaptionChange={setCaption}
       />
     </div>
   );
 }
+
+

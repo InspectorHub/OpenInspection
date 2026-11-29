@@ -73,6 +73,15 @@
   --color-ih-info-bg: var(--ih-status-info-bg);
   --color-ih-info-fg: var(--ih-status-info-fg);
 
+  /* ── Fixed-dark studio chrome ── */
+  /* Amber accents on the photo annotator's fixed-dark toolbar
+     (PhotoAnnotatorTopBar). The chrome stays dark in every theme, so these
+     are intentionally the SAME value in :root, dark and field below — a
+     theme-flipping token (e.g. --ih-status-watch-fg) would paint unreadable
+     amber on the dark bar in light mode. */
+  --color-ih-studio-amber: var(--ih-studio-amber);
+  --color-ih-studio-amber-light: var(--ih-studio-amber-light);
+
   /* ── Borders / shadows ── */
   --color-ih-border: var(--ih-border-color, #e2e8f0);
   --color-ih-border-strong: var(--ih-border-strong-color, #cbd5e1);
@@ -169,6 +178,10 @@
   --ih-status-info-bg: #f0f9ff;
   --ih-status-info-fg: #0369a1;
 
+  /* Fixed-dark studio chrome amber (see @theme): same value in all three themes. */
+  --ih-studio-amber: #fbbf24;
+  --ih-studio-amber-light: #fcd34d;
+
   --ih-border-color: #e2e8f0;
   --ih-border-strong-color: #cbd5e1;
 
@@ -234,6 +247,10 @@ html[data-color-scheme="dark"], html[data-color-scheme="field"], .dark {
   --ih-status-info-bg: rgba(14, 165, 233, 0.10);
   --ih-status-info-fg: #38bdf8;
 
+  /* Fixed-dark studio chrome amber (see @theme): same value in all three themes. */
+  --ih-studio-amber: #fbbf24;
+  --ih-studio-amber-light: #fcd34d;
+
   --ih-border-color: #334155;
   --ih-border-strong-color: #475569;
 
@@ -271,6 +288,10 @@ html[data-color-scheme="field"] {
   --ih-status-watch-fg: #fcd34d;
   --ih-status-bad-fg: #fca5a5;
   --ih-status-info-fg: #7dd3fc;
+
+  /* Fixed-dark studio chrome amber (see @theme): same value in all three themes. */
+  --ih-studio-amber: #fbbf24;
+  --ih-studio-amber-light: #fcd34d;
 
   --ih-border-color: #475569;
   --ih-border-strong-color: #64748b;
