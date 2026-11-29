@@ -1,30 +1,49 @@
 name: Deploy
 
 # Manual deploys only. There is deliberately no push or pull_request trigger:
-# the production SaaS deployment is deployed when a maintainer runs this
-# workflow by hand, never as a side effect of merging to main.
+# a deployment is made when a maintainer runs this workflow by hand, never
+# as a side effect of merging to main.
 on:
   workflow_dispatch:
+    inputs:
+      target:
+        description: 'Deployment target'
+        type: choice
+        options:
+          - saas
+          - standalone
+        default: saas
 
 permissions:
   contents: read
   checks: read
 
-# Deploys touch the live database and the live Worker, so never run two at
-# once; queueing is safer than cancelling a deploy halfway through.
+# Deploys touch the live database and the live Worker, so never run two
+# deploys to the same target at once; queueing is safer than cancelling a
+# deploy halfway through.
 concurrency:
-  group: deploy-saas
+  group: deploy-${{ inputs.target }}
   cancel-in-progress: false
 
 jobs:
   deploy:
-    name: Deploy SaaS to Cloudflare
+    name: Deploy ${{ inputs.target }} to Cloudflare
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
+      - name: Refuse non-main deploys
+        run: |
+          # workflow_dispatch lets the dispatcher pick any branch. Deploying
+          # an arbitrary branch to production is a footgun, so this workflow
+          # only ever deploys main.
+          if [ "${{ github.ref }}" != "refs/heads/main" ]; then
+            echo "::error::Refusing to deploy from ${{ github.ref }}; this workflow only deploys main."
+            exit 1
+          fi
+
       - name: Check out
         uses: actions/checkout@v5
 
@@ -56,18 +75,34 @@ jobs:
           fi
           echo "verify is green on ${SHA}; proceeding with the deploy."
 
-      - name: Write wrangler.saas.jsonc from secrets
+      - name: Write Wrangler config from secrets
         run: |
-          # The real D1/KV resource ids live in the gitignored
+          # saas: the real D1/KV resource ids live in the gitignored
           # wrangler.saas.jsonc; the committed wrangler.jsonc only carries
-          # placeholders. The file's contents are stored as a repo/org secret
-          # and written back here. R2, queues, Browser, Stream and Images are
+          # placeholders. The file's contents are stored as a repo/org
+          # secret and written back here.
+          # standalone: a local config is optional. When
+          # WRANGLER_LOCAL_JSONC is set it is written to
+          # wrangler.local.jsonc; otherwise the committed wrangler.jsonc
+          # placeholders stand and Cloudflare provisions the resources at
+          # deploy time. R2, queues, Browser, Stream and Images are
           # name-only bindings and need nothing from secrets.
-          if [ -z "${{ secrets.WRANGLER_SAAS_JSONC }}" ]; then
-            echo "::error::WRANGLER_SAAS_JSONC secret is not set. Add it in repo/org Settings first (entire contents of the local gitignored wrangler.saas.jsonc)."
-            exit 1
+          if [ "${{ inputs.target }}" = "saas" ]; then
+            if [ -z "${{ secrets.WRANGLER_SAAS_JSONC }}" ]; then
+              echo "::error::WRANGLER_SAAS_JSONC secret is not set. Add it in repo/org Settings first (entire contents of the local gitignored wrangler.saas.jsonc)."
+              exit 1
+            fi
+            printf '%s' '${{ secrets.WRANGLER_SAAS_JSONC }}' > wrangler.saas.jsonc
+          elif [ -n "${{ secrets.WRANGLER_LOCAL_JSONC }}" ]; then
+            printf '%s' '${{ secrets.WRANGLER_LOCAL_JSONC }}' > wrangler.local.jsonc
+          else
+            echo "No WRANGLER_LOCAL_JSONC secret set; deploying with the committed wrangler.jsonc (Cloudflare provisions the resources)."
           fi
-          printf '%s' '${{ secrets.WRANGLER_SAAS_JSONC }}' > wrangler.saas.jsonc
 
-      - name: Deploy SaaS
-        run: npm run deploy:saas
+      - name: Deploy
+        run: |
+          if [ "${{ inputs.target }}" = "saas" ]; then
+            npm run deploy:saas
+          else
+            npm run deploy
+          fi
