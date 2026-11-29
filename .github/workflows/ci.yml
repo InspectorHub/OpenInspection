@@ -32,8 +32,10 @@ name: CI
 # This workflow runs on pull_request, and on demand. Re-running the full suite
 # on every merge commit is redundant: branch protection requires "branches up
 # to date before merging" (strict), so a PR's tested tree equals the resulting
-# main tree. Default-branch security scanning still runs via codeql.yml
-# (push + PR + schedule); release automation runs via release-please.yml (push).
+# main tree. Deploys gate on the merged pull request's check runs for the same
+# reason, so no push trigger is needed for them either. Default-branch security
+# scanning still runs via codeql.yml (push + PR + schedule); release automation
+# runs via release-please.yml (push).
 #
 # `workflow_dispatch` exists because that equality has one hole, and it is not
 # hypothetical: a FORCE-PUSH to main never passes through a pull request, so
