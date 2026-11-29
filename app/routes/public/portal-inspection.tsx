@@ -20,7 +20,7 @@
  *   - browser cookie (or the freshly-issued one) → forwarded INTO the overview
  *     call, since the typed client does not auto-forward the browser cookie.
  */
-import { redirect, useLoaderData, useRevalidator, useSearchParams } from "react-router";
+import { data, redirect, useLoaderData, useRevalidator, useSearchParams } from "react-router";
 import { useRef, useState } from "react";
 import { useActionLatch } from "@core/shared-ui";
 import type { Route } from "./+types/portal-inspection";
@@ -224,12 +224,12 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
   // branches on this. See loadAgentReportContext for the best-effort fetch.
   const agentReport = await loadAgentReportContext(context, tenant, inspectionId, ctx.token);
 
-  // Step 5 — render the hub.
-  return new Response(
-    JSON.stringify({ overview, ctx, section, brand, documents, report, progress, repair, invoice, agreement, agentReport, notices: noticesPayload, notifications }),
+  // Step 5 — render the hub. data() serializes the payload as JSON and
+  // carries the forwarded Set-Cookie header; no hand-built Response needed.
+  return data(
+    { overview, ctx, section, brand, documents, report, progress, repair, invoice, agreement, agentReport, notices: noticesPayload, notifications },
     {
       headers: {
-        "Content-Type": "application/json",
         ...(cookieToForward ? { "Set-Cookie": cookieToForward } : {}),
       },
     },

@@ -115,13 +115,19 @@ describe("portal-inspection loader — agent token routing (Task 6, Part B)", ()
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } as any);
 
-    expect(res).toBeInstanceOf(Response);
-    const body = JSON.parse(await (res as Response).text()) as {
-      section: string;
-      overview: { address: string; date: string };
-      report: { address: string } | null;
-      agentReport: { kind: string; recipientEmail: string } | null;
+    // The loader returns React Router `data(...)`, not a Response: the
+    // framework serializes it at the HTTP boundary. The payload is already
+    // an object on `.data`; the forwarded headers ride on `.init.headers`.
+    const payload = res as unknown as {
+      data: {
+        section: string;
+        overview: { address: string; date: string };
+        report: { address: string } | null;
+        agentReport: { kind: string; recipientEmail: string } | null;
+      };
+      init: ResponseInit | null;
     };
+    const body = payload.data;
 
     expect(body.section).toBe("report");
     expect(body.report).not.toBeNull();
@@ -139,7 +145,7 @@ describe("portal-inspection loader — agent token routing (Task 6, Part B)", ()
     expect(calledUrls.some((u) => u.includes("/overview"))).toBe(false);
 
     // SECURITY: no client session cookie should ever be forwarded for an agent.
-    expect((res as Response).headers.get("set-cookie")).toBeNull();
+    expect((payload.init?.headers as Record<string, string> | undefined)?.["Set-Cookie"]).toBeUndefined();
   });
 
   it("defense-in-depth: exchange fails to surface agent:true, but a report-context probe resolving agent-kind still avoids the login redirect", async () => {
@@ -170,11 +176,11 @@ describe("portal-inspection loader — agent token routing (Task 6, Part B)", ()
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } as any);
 
-    expect(res).toBeInstanceOf(Response);
-    const body = JSON.parse(await (res as Response).text()) as {
-      section: string;
-      report: { address: string } | null;
-    };
+    const body = (
+      res as unknown as {
+        data: { section: string; report: { address: string } | null };
+      }
+    ).data;
     expect(body.section).toBe("report");
     expect(body.report).not.toBeNull();
   });
@@ -182,16 +188,13 @@ describe("portal-inspection loader — agent token routing (Task 6, Part B)", ()
 
 describe("portal-inspection loader — client/existing-session paths are unchanged (regression)", () => {
   it("a client token still calls /overview (never short-circuited) and forwards the exchange Set-Cookie", async () => {
-    // NOTE: happy-dom's `Response` constructor unconditionally strips
-    // Set-Cookie/Set-Cookie2 (simulating the browser restriction — see
-    // happy-dom/lib/fetch/Response.js), and the loader's OWN final payload is
-    // built via a real `new Response(...)`, so this test-harness environment
-    // cannot observe that header on the outer response the way a real
-    // Cloudflare Worker (or exchange-agent-route.spec.ts, which runs in the
-    // Node/vitest.api.config.ts environment) can. What we CAN and DO assert
-    // here is the regression that actually matters for this loader: a
-    // client/co_client token still reaches (and is not short-circuited away
-    // from) the session-gated /overview call — the exact opposite of the
+    // NOTE: the loader returns React Router `data(...)`, so the forwarded
+    // exchange Set-Cookie rides on `.init.headers` as a plain object — it is
+    // observable here, unlike on a real `Response`, whose constructor strips
+    // it in this harness (happy-dom/lib/fetch/Response.js). The regression
+    // that actually matters for this loader is still asserted too: a
+    // client/co_client token reaches (and is not short-circuited away from)
+    // the session-gated /overview call — the exact opposite of the
     // agent-token behavior asserted above.
     const cookieToForward =
       "__Host-portal_session=abc123; Path=/; HttpOnly; Secure; SameSite=Lax";
@@ -222,13 +225,15 @@ describe("portal-inspection loader — client/existing-session paths are unchang
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } as any);
 
-    expect(res).toBeInstanceOf(Response);
-    const body = JSON.parse(await (res as Response).text()) as {
-      section: string;
-      overview: { address: string };
+    const payload = res as unknown as {
+      data: { section: string; overview: { address: string } };
+      init: ResponseInit | null;
     };
+    const body = payload.data;
     expect(body.section).toBe("overview");
     expect(body.overview.address).toBe("1 Client St");
+    // The exchange Set-Cookie is forwarded through to the client session.
+    expect((payload.init?.headers as Record<string, string>)["Set-Cookie"]).toBe(cookieToForward);
 
     const calledUrls = fetchMock.mock.calls.map((c) => {
       const [input] = c;

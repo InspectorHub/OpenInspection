@@ -43,6 +43,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const api = createApi(context, { token });
 
   // One wave: every read starts together and is parsed where it lands.
+  // loader-budget-allow: seven independent reads, all consumed by the first paint (sources, communication, secrets, SMS config, tenant config, compliance, test results)
   const [sources, comm, stored, smsCfg, tenantCfg, cb, testResults] = await Promise.all([
     fetchData<SwitchableSourceRow[]>(api.admin["integration-sources"].$get()),
     fetchData<{ legalName?: string }>(api.admin.communication.$get()),

@@ -349,6 +349,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   const body = await res.json();
   const hub = ((body as Record<string, unknown>).data ?? {}) as unknown as HubData;
 
+  // loader-budget-allow: eight independent reads, all consumed by the first paint (consent, identity, people, documents, catalogue, versions, statutory form, settings); splitting them would add a sequential round trip
   const [
     smsConsent, me, people, documents, catalogRows, versions, statutoryForm, settings,
   ] = await Promise.all([
