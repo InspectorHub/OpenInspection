@@ -81,6 +81,26 @@ export function DiscardedCopyNotice({ notice, inspectionId, doc, currentResults,
     const reader = dataSource.collab.readDiscardedBackup;
     const canReview = notice !== null && notice.backedUp && typeof reader === "function" && currentResults !== null;
 
+    // The host clears the one backup slot; without it the notice only
+    // dismisses itself. Best-effort: a host that cannot clear (or a host
+    // without the hook) must never fail the restore or the dismiss — its own
+    // notice for the same loss then stays until it is dealt with there.
+    const clearBackup = useCallback(async () => {
+        try {
+            await dataSource.collab.clearDiscardedBackup?.(inspectionId);
+        } catch (e) {
+            console.error("Discarded-copy clear failed:", e);
+        }
+    }, [dataSource, inspectionId]);
+
+    // Keeping the current version is a decision too: the copy is no longer
+    // wanted, so the slot goes with the notice instead of lingering for a
+    // second surface to ask about again.
+    const handleKeepCurrent = useCallback(async () => {
+        await clearBackup();
+        onDismiss();
+    }, [clearBackup, onDismiss]);
+
     const handleReview = useCallback(async () => {
         if (!canReview || !reader || !currentResults) return;
         setCompareBusy(true);
@@ -134,6 +154,10 @@ export function DiscardedCopyNotice({ notice, inspectionId, doc, currentResults,
             }
             setConfirmRestore(false);
             setCompareOpen(false);
+            // The copy is back in the live doc: the slot has done its job.
+            // Clear it before dismissing, so a host notice for the same loss
+            // goes with this one instead of asking about it again.
+            await clearBackup();
             onDismiss();
         } catch (e) {
             console.error("Discarded-copy restore failed:", e);
@@ -141,7 +165,7 @@ export function DiscardedCopyNotice({ notice, inspectionId, doc, currentResults,
         } finally {
             setRestoring(false);
         }
-    }, [doc, backupUpdate, restoring, compareDiffs, recoverField, onDismiss]);
+    }, [doc, backupUpdate, restoring, compareDiffs, recoverField, clearBackup, onDismiss]);
 
     if (notice === null) return null;
 
@@ -173,7 +197,7 @@ export function DiscardedCopyNotice({ notice, inspectionId, doc, currentResults,
                     <div className="border-t border-ih-border px-6 py-4 flex items-center justify-end gap-3 flex-wrap">
                         <button
                             type="button"
-                            onClick={onDismiss}
+                            onClick={() => void handleKeepCurrent()}
                             className="h-10 px-4 rounded-md text-[12px] font-bold border border-ih-border text-ih-fg-2 hover:bg-ih-bg-muted transition-colors"
                         >
                             {m.editor_collab_discarded_keep_current()}

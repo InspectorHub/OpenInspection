@@ -150,4 +150,11 @@ export const webCollabConnector: CollabConnector = {
         const slot = await readDiscardedStore(inspectionId);
         return slot === null ? null : { update: slot.update, atMs: slot.atMs };
     },
+    // #478 — delete that slot once the notice is resolved (restored, or kept
+    // current), so a later open of the same inspection does not meet a stale
+    // copy. Best-effort like the other deletes here: a missing database, a
+    // blocked delete or an error all resolve, never reject.
+    async clearDiscardedBackup(inspectionId) {
+        await deleteDatabase(discardedDbName(inspectionId));
+    },
 };

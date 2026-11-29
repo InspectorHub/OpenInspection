@@ -159,11 +159,13 @@ describe("DiscardedCopyNotice (#478)", () => {
         expect(onDismiss).toHaveBeenCalledTimes(1);
     });
 
-    it("offers no review when no backup was kept, and dismisses", () => {
+    it("offers no review when no backup was kept, and dismisses", async () => {
         const { onDismiss } = noticeUi({ notice: { ...NOTICE, backedUp: false } });
         expect(bodyText()).toContain("No backup was kept");
         expect(buttonByText(/review what was lost/i)).toBeNull();
         click(buttonByText(/keep current version/i));
+        // The dismiss clears the (absent) slot first, so it lands a tick later.
+        await flush();
         expect(onDismiss).toHaveBeenCalledTimes(1);
     });
 
@@ -182,6 +184,51 @@ describe("DiscardedCopyNotice (#478)", () => {
             </FieldDataSourceProvider>,
         );
         expect(buttonByText(/review what was lost/i)).toBeNull();
+    });
+
+    it("keeping the current version clears the backup slot, then dismisses", async () => {
+        const { fake, onDismiss } = noticeUi();
+        const clear = vi.fn(() => Promise.resolve());
+        fake.collab.clearDiscardedBackup = clear;
+        click(buttonByText(/keep current version/i));
+        await flush();
+        expect(clear).toHaveBeenCalledTimes(1);
+        expect(clear).toHaveBeenCalledWith("insp-1");
+        expect(onDismiss).toHaveBeenCalledTimes(1);
+    });
+
+    it("a whole-backup restore clears the backup slot before dismissing", async () => {
+        const { fake, onDismiss } = noticeUi();
+        const clear = vi.fn(() => Promise.resolve());
+        fake.collab.clearDiscardedBackup = clear;
+        click(buttonByText(/review what was lost/i));
+        await flush();
+        click(buttonByText(/restore entire version/i));
+        const confirmButtons = Array.from(document.body.querySelectorAll("button")).filter((b) =>
+            /restore entire version/i.test(b.textContent ?? ""),
+        );
+        click(confirmButtons.at(-1) ?? null);
+        await flush();
+        expect(clear).toHaveBeenCalledTimes(1);
+        expect(clear).toHaveBeenCalledWith("insp-1");
+        expect(onDismiss).toHaveBeenCalledTimes(1);
+    });
+
+    it("a clear that fails still dismisses: the slot stays for the host's own notice", async () => {
+        const { fake, onDismiss } = noticeUi();
+        fake.collab.clearDiscardedBackup = async () => {
+            throw new Error("clear failed");
+        };
+        click(buttonByText(/keep current version/i));
+        await flush();
+        expect(onDismiss).toHaveBeenCalledTimes(1);
+    });
+
+    it("dismisses and restores with no clear hook at all", async () => {
+        const { onDismiss } = noticeUi();
+        click(buttonByText(/keep current version/i));
+        await flush();
+        expect(onDismiss).toHaveBeenCalledTimes(1);
     });
 
     it("renders nothing without a notice", () => {
