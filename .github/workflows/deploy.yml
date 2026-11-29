@@ -87,6 +87,9 @@ jobs:
           echo "All CI check runs are green on PR head ${PR_HEAD} (deployed commit ${SHA}); proceeding with the deploy."
 
       - name: Write Wrangler config from secrets
+        env:
+          WRANGLER_SAAS_JSONC: ${{ secrets.WRANGLER_SAAS_JSONC }}
+          WRANGLER_LOCAL_JSONC: ${{ secrets.WRANGLER_LOCAL_JSONC }}
         run: |
           # saas: the real D1/KV resource ids live in the gitignored
           # wrangler.saas.jsonc; the committed wrangler.jsonc only carries
@@ -98,14 +101,22 @@ jobs:
           # placeholders stand and Cloudflare provisions the resources at
           # deploy time. R2, queues, Browser, Stream and Images are
           # name-only bindings and need nothing from secrets.
+          #
+          # The secrets must arrive through env:, not through ${{ }} in
+          # the script: GitHub substitutes expressions into the script
+          # text before bash runs it, and a multi-line JSONC file full of
+          # double quotes breaks the shell quoting (the first dispatch
+          # died with a syntax error near ')' before any deploy step ran).
+          # Values passed through env: are never interpolated into the
+          # script, so multi-line JSON with quotes is safe there.
           if [ "${{ inputs.target }}" = "saas" ]; then
-            if [ -z "${{ secrets.WRANGLER_SAAS_JSONC }}" ]; then
+            if [ -z "$WRANGLER_SAAS_JSONC" ]; then
               echo "::error::WRANGLER_SAAS_JSONC secret is not set. Add it in repo/org Settings first (entire contents of the local gitignored wrangler.saas.jsonc)."
               exit 1
             fi
-            printf '%s' '${{ secrets.WRANGLER_SAAS_JSONC }}' > wrangler.saas.jsonc
-          elif [ -n "${{ secrets.WRANGLER_LOCAL_JSONC }}" ]; then
-            printf '%s' '${{ secrets.WRANGLER_LOCAL_JSONC }}' > wrangler.local.jsonc
+            printf '%s' "$WRANGLER_SAAS_JSONC" > wrangler.saas.jsonc
+          elif [ -n "$WRANGLER_LOCAL_JSONC" ]; then
+            printf '%s' "$WRANGLER_LOCAL_JSONC" > wrangler.local.jsonc
           else
             echo "No WRANGLER_LOCAL_JSONC secret set; deploying with the committed wrangler.jsonc (Cloudflare provisions the resources)."
           fi
