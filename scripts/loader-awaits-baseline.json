@@ -4,7 +4,7 @@
     "Counts sequential top-level awaits per route module. A PROXY for round-trip depth, not a measurement of it.",
     "Growth means someone added an await that waits on the one before it. If it does not depend on it, batch it."
   ],
-  "total": 225,
+  "total": 226,
   "files": {
     "app/routes/agent-layout.tsx": 1,
     "app/routes/agent/accept-terms.tsx": 4,
