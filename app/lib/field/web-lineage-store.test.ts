@@ -3,7 +3,7 @@ import "fake-indexeddb/auto";
 import { describe, it, expect } from "vitest";
 import * as Y from "yjs";
 import { readDiscardedStore, webLineageStore } from "./web-lineage-store";
-import { webClearResultsData } from "./web-collab";
+import { webClearResultsData, webCollabConnector } from "./web-collab";
 
 describe("webLineageStore", () => {
     it("reads null before anything is written, then the written generation", async () => {
@@ -38,5 +38,18 @@ describe("webLineageStore", () => {
         await webClearResultsData("insp-gone");
         expect(await store.read()).toBeNull();
         expect(await readDiscardedStore("insp-gone")).toBeNull();
+    });
+
+    it("clearDiscardedBackup deletes only the backup slot, not the generation record (#478)", async () => {
+        const store = webLineageStore("insp-cleared");
+        await store.write("gen-aaaaaaaa");
+        await store.saveDiscarded(new Uint8Array([0, 0]), { storedGen: "gen-aaaaaaaa", serverGen: "gen-bbbbbbbb" });
+        expect(await readDiscardedStore("insp-cleared")).not.toBeNull();
+        await webCollabConnector.clearDiscardedBackup!("insp-cleared");
+        expect(await readDiscardedStore("insp-cleared")).toBeNull();
+        expect(await store.read()).toBe("gen-aaaaaaaa");
+        // Clearing an empty slot resolves instead of rejecting.
+        await webCollabConnector.clearDiscardedBackup!("insp-cleared");
+        await webCollabConnector.clearDiscardedBackup!("insp-never-had-one");
     });
 });

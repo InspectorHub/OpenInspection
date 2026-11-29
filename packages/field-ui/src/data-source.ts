@@ -216,6 +216,16 @@ export interface CollabConnector {
    * no readable slot: the editor then offers no review/restore path.
    */
   readDiscardedBackup?: (inspectionId: string) => Promise<{ update: Uint8Array; atMs: number } | null>;
+  /**
+   * #478 — delete the one backup slot for the last discarded copy (see
+   * `readDiscardedBackup`). The editor's discarded-copy notice calls it once
+   * the person has decided — after a whole-backup restore, or after keeping
+   * the current version — so a host that shows its own notice for the same
+   * loss can clear it too, and one resolution clears both notices. Absent on
+   * a host with no clearable slot: the notice then only dismisses itself.
+   * Best-effort: a rejection never fails the restore or the dismiss.
+   */
+  clearDiscardedBackup?: (inspectionId: string) => Promise<void> | void;
 }
 
 export type { FieldUrls, PhotoSize } from './field-urls';
