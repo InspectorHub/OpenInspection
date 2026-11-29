@@ -102,8 +102,8 @@ jobs:
           # deploy time. R2, queues, Browser, Stream and Images are
           # name-only bindings and need nothing from secrets.
           #
-          # The secrets must arrive through env:, not through ${{ }} in
-          # the script: GitHub substitutes expressions into the script
+          # The secrets must arrive through env:, not through expressions
+          # in the script: GitHub substitutes expressions into the script
           # text before bash runs it, and a multi-line JSONC file full of
           # double quotes breaks the shell quoting (the first dispatch
           # died with a syntax error near ')' before any deploy step ran).
