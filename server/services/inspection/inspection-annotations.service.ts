@@ -146,7 +146,7 @@ export class InspectionAnnotationsService extends InspectionSubService {
         if (row) {
             await db.update(inspectionResults)
                 .set({ data, lastSyncedAt: new Date() })
-                .where(eq(inspectionResults.id, row.id));
+                .where(and(eq(inspectionResults.id, row.id), eq(inspectionResults.tenantId, tenantId)));
         } else {
             await db.insert(inspectionResults).values({
                 id: crypto.randomUUID(),
@@ -283,7 +283,7 @@ export class InspectionAnnotationsService extends InspectionSubService {
         if (key !== itemId) delete data[itemId];
 
         if (row) {
-            await db.update(inspectionResults).set({ data, lastSyncedAt: new Date() }).where(eq(inspectionResults.id, row.id));
+            await db.update(inspectionResults).set({ data, lastSyncedAt: new Date() }).where(and(eq(inspectionResults.id, row.id), eq(inspectionResults.tenantId, tenantId)));
         } else {
             await db.insert(inspectionResults).values({ id: crypto.randomUUID(), tenantId, inspectionId, data, lastSyncedAt: new Date() });
         }

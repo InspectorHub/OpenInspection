@@ -288,9 +288,10 @@ export class AIService {
     ): Promise<{ summary: string; aiCallId: string | null }> {
         const db = this.getDrizzle();
 
-        // 1. Verify ownership and existence
-        const inspection = await db.select().from(inspections).where(eq(inspections.id, inspectionId)).get();
-        if (!inspection || inspection.tenantId !== tenantId) {
+        // 1. Verify ownership and existence — scoped in the WHERE so a
+        // cross-tenant id never returns a row to check.
+        const inspection = await db.select().from(inspections).where(and(eq(inspections.id, inspectionId), eq(inspections.tenantId, tenantId))).get();
+        if (!inspection) {
             throw new Error('Inspection not found or access denied');
         }
 

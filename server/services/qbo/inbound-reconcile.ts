@@ -48,7 +48,7 @@ export async function applyInvoiceStatusFromQBO(
             await db.update(qboEntityMap).set({
                 qboSyncToken: inv.SyncToken,
                 syncedAt:     new Date(),
-            }).where(eq(qboEntityMap.id, mapped.id));
+            }).where(and(eq(qboEntityMap.id, mapped.id), eq(qboEntityMap.tenantId, tenantId)));
 
             // A VOID first, because after one the numbers below stop meaning
             // what they say. QuickBooks zeroes a voided invoice: `TotalAmt` 0

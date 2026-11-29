@@ -216,7 +216,7 @@ export async function agreementRenderHandler(
   // (the public sign route has no :tenant segment, so the slug arrived '').
   void tenantSlug;
   const agreement = await db.select().from(schema.agreements)
-    .where(eq(schema.agreements.id, reqRow.agreementId)).get();
+    .where(and(eq(schema.agreements.id, reqRow.agreementId), eq(schema.agreements.tenantId, reqRow.tenantId))).get();
   if (!agreement) return notFound();
 
   // Track I-a — "what was signed" comes from the pinned content snapshot, never

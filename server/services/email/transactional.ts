@@ -295,7 +295,7 @@ export function TransactionalEmailMixin<TBase extends Constructor>(Base: TBase) 
             // undefined one take the same fallback. Widening here is the honest
             // description; forcing the callers to strip the keys would only hide
             // that they never knew the value.
-            deps: { db: D1Database; kv?: KVNamespace; baseUrl: string; clientViewUrl?: string | undefined; contactEmail?: string | undefined },
+            deps: { db: D1Database; tenantId: string; kv?: KVNamespace; baseUrl: string; clientViewUrl?: string | undefined; contactEmail?: string | undefined },
         ): Promise<void> {
             if (!this.apiKey) return;
             const throttleKey = `msg_notify:${inspectionId}:${recipient}`;
@@ -310,7 +310,7 @@ export function TransactionalEmailMixin<TBase extends Constructor>(Base: TBase) 
             const { PeopleService } = await import('../people.service');
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             const db = drizzle(deps.db as any);
-            const [insp] = await db.select().from(inspections).where(eq(inspections.id, inspectionId)).limit(1);
+            const [insp] = await db.select().from(inspections).where(and(eq(inspections.id, inspectionId), eq(inspections.tenantId, deps.tenantId))).limit(1);
             if (!insp) return;
 
             // Task 9c — the primary client is resolved via inspection_people

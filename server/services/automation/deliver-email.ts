@@ -89,7 +89,7 @@ export async function deliverTemplatedEmail(
         : null;
     if (!tpl || tpl.channel !== 'email') {
         await db.update(automationLogs).set({ status: 'skipped', error: 'no email template' })
-            .where(eq(automationLogs.id, log.id));
+            .where(and(eq(automationLogs.id, log.id), eq(automationLogs.tenantId, log.tenantId)));
         return;
     }
     const subjectSource = tpl.subject ?? '';
@@ -133,7 +133,7 @@ export async function deliverTemplatedEmail(
             const ev = await db.select().from(inspectionEvents)
                 .where(and(eq(inspectionEvents.id, log.eventId), eq(inspectionEvents.tenantId, inspection.tenantId))).get();
             if (ev) {
-                const et = await db.select().from(eventTypes).where(eq(eventTypes.id, ev.eventTypeId as string)).get();
+                const et = await db.select().from(eventTypes).where(and(eq(eventTypes.id, ev.eventTypeId as string), eq(eventTypes.tenantId, ev.tenantId))).get();
                 vars.event_type_name    = (et?.name as string) ?? '';
                 // Format the client-facing scheduled time in the RECIPIENT
                 // tenant's locale + timezone (external client -> tenant defaults),
@@ -157,7 +157,7 @@ export async function deliverTemplatedEmail(
     if (needsAgreementUrl) {
         if (!deps.agreementService) {
             await db.update(automationLogs).set({ status: 'failed', error: 'AgreementService not configured' })
-                .where(eq(automationLogs.id, log.id));
+                .where(and(eq(automationLogs.id, log.id), eq(automationLogs.tenantId, log.tenantId)));
             return;
         }
         try {
@@ -166,7 +166,7 @@ export async function deliverTemplatedEmail(
         } catch (e) {
             const errMsg = e instanceof Error ? e.message : 'Failed to create agreement_request';
             await db.update(automationLogs).set({ status: 'failed', error: errMsg.slice(0, 500) })
-                .where(eq(automationLogs.id, log.id));
+                .where(and(eq(automationLogs.id, log.id), eq(automationLogs.tenantId, log.tenantId)));
             return;
         }
     }
@@ -178,7 +178,7 @@ export async function deliverTemplatedEmail(
             .where(eq(tenantConfigs.tenantId, inspection.tenantId)).get();
         if (!cfg?.reviewUrl) {
             await db.update(automationLogs).set({ status: 'skipped', error: 'review_url not configured' })
-                .where(eq(automationLogs.id, log.id));
+                .where(and(eq(automationLogs.id, log.id), eq(automationLogs.tenantId, log.tenantId)));
             return;
         }
         vars.review_url = cfg.reviewUrl;
@@ -253,7 +253,7 @@ export async function deliverTemplatedEmail(
             // historical "skipped / email not configured" outcome.
             if (row.status === 'failed' && row.error === '__email_not_configured__') {
                 await db.update(automationLogs).set({ status: 'skipped', error: 'email not configured' })
-                    .where(eq(automationLogs.id, log.id));
+                    .where(and(eq(automationLogs.id, log.id), eq(automationLogs.tenantId, log.tenantId)));
                 return;
             }
             // Portal #98 — NOT a translation to another terminal status. A
@@ -267,27 +267,27 @@ export async function deliverTemplatedEmail(
             // hiding it.
             if (row.status === 'failed' && row.error === COOLING_WINDOW_SENTINEL) {
                 if (coolingUnlockAtMs !== null) {
-                    await deferUntilCoolingWindowOpens(db, log.id, coolingUnlockAtMs);
+                    await deferUntilCoolingWindowOpens(db, log.tenantId, log.id, coolingUnlockAtMs);
                 } else {
                     await db.update(automationLogs)
                         .set({ status: 'skipped', error: COOLING_WINDOW_DEFER_REASON })
-                        .where(eq(automationLogs.id, log.id));
+                        .where(and(eq(automationLogs.id, log.id), eq(automationLogs.tenantId, log.tenantId)));
                 }
                 return;
             }
             if (row.status === 'failed' && row.error === PROVIDER_DEFERRAL_SENTINEL && providerOutcome) {
-                await applyProviderOutcome(db, log.id, providerOutcome);
+                await applyProviderOutcome(db, log.tenantId, log.id, providerOutcome);
                 return;
             }
             if (row.status === 'sent') {
                 await db.update(automationLogs).set({
                     status: 'sent',
                     deliveredAt: new Date(row.deliveredAtMs ?? Date.now()),
-                }).where(eq(automationLogs.id, log.id));
+                }).where(and(eq(automationLogs.id, log.id), eq(automationLogs.tenantId, log.tenantId)));
                 return;
             }
             await db.update(automationLogs).set({ status: row.status, ...(row.error !== undefined ? { error: row.error } : {}) })
-                .where(eq(automationLogs.id, log.id));
+                .where(and(eq(automationLogs.id, log.id), eq(automationLogs.tenantId, log.tenantId)));
         },
     };
 

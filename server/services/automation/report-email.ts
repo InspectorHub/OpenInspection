@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, and } from 'drizzle-orm';
 import type { DrizzleD1Database } from 'drizzle-orm/d1';
 import { automationLogs, type automations, type tenants } from '../../lib/db/schema';
 import { buildPortalUrl } from '../../lib/portal-urls';
@@ -245,11 +245,11 @@ export async function deliverReportEmail(
         if (delivered) {
             await db.update(automationLogs)
                 .set({ status: 'sent', deliveredAt: new Date() })
-                .where(eq(automationLogs.id, log.id));
+                .where(and(eq(automationLogs.id, log.id), eq(automationLogs.tenantId, log.tenantId)));
         } else {
             await db.update(automationLogs)
                 .set({ status: 'skipped', error: 'report email not sent (template disabled or email not configured)' })
-                .where(eq(automationLogs.id, log.id));
+                .where(and(eq(automationLogs.id, log.id), eq(automationLogs.tenantId, log.tenantId)));
         }
     } catch (err) {
         // The cooling window DECLINED; it did not break, and it says when it
@@ -260,19 +260,19 @@ export async function deliverReportEmail(
         // status on a clock. See ./cooling-window.
         const unlockAtMs = coolingWindowUnlockAtMs(err);
         if (unlockAtMs !== null) {
-            await deferUntilCoolingWindowOpens(db, log.id, unlockAtMs);
+            await deferUntilCoolingWindowOpens(db, log.tenantId, log.id, unlockAtMs);
             return;
         }
         // A provider rate limit / daily quota keeps the row pending (a monthly
         // quota fails it with a readable reason) — see ./provider-deferral.
         const providerOutcome = providerOutcomeFor(err, Date.now());
         if (providerOutcome) {
-            await applyProviderOutcome(db, log.id, providerOutcome);
+            await applyProviderOutcome(db, log.tenantId, log.id, providerOutcome);
             return;
         }
         await db.update(automationLogs)
             .set({ status: 'failed', error: err instanceof Error ? err.message.slice(0, 500) : 'Unknown error' })
-            .where(eq(automationLogs.id, log.id));
+            .where(and(eq(automationLogs.id, log.id), eq(automationLogs.tenantId, log.tenantId)));
         logger.error('AutomationService.flush: report email delivery failed', { logId: log.id },
             err instanceof Error ? err : undefined);
     }

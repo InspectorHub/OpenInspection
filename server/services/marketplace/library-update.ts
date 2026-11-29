@@ -19,7 +19,7 @@
  */
 import type { DrizzleD1Database } from 'drizzle-orm/d1';
 
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { PackEntry } from '../../lib/library-edit-marker';
 import { marketplaceLibraries, tenantLibraryImports } from '../../lib/db/schema/marketplace';
 import { insertLibraryComments } from './library-insert';
@@ -116,7 +116,7 @@ export async function updateLibraryImport(
             importedAt:     now,
             rowCount:       newRowCount,
         })
-        .where(eq(tenantLibraryImports.id, existing.id));
+        .where(and(eq(tenantLibraryImports.id, existing.id), eq(tenantLibraryImports.tenantId, tenantId)));
 
     await db
         .update(marketplaceLibraries)

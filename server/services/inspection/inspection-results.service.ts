@@ -161,7 +161,7 @@ export class InspectionResultsService extends InspectionSubService {
 
         if (existing) {
             const mergedData = { ...(existing.data as Record<string, unknown>), ...data };
-            await db.update(inspectionResults).set({ data: mergedData, lastSyncedAt: new Date() }).where(eq(inspectionResults.id, existing.id));
+            await db.update(inspectionResults).set({ data: mergedData, lastSyncedAt: new Date() }).where(and(eq(inspectionResults.id, existing.id), eq(inspectionResults.tenantId, tenantId)));
         } else {
             // Sprint 2 S2-1 — when seeding an inspection_results row for the
             // first time, also freeze the active rating system onto the row
@@ -328,7 +328,7 @@ export class InspectionResultsService extends InspectionSubService {
                 ratingSystemId: null as never,
                 ratingSystemSnapshot: null as never,
                 lastSyncedAt: new Date(),
-            }).where(eq(inspectionResults.id, existing.id));
+            }).where(and(eq(inspectionResults.id, existing.id), eq(inspectionResults.tenantId, tenantId)));
         }
 
         return { remapped, cleared, total };

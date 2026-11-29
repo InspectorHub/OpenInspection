@@ -54,5 +54,5 @@ export async function applyInspectorPreSign(
             inspectorSignedAt: new Date(),
             inspectorUserId,
         })
-        .where(eq(schema.agreementRequests.id, envelopeId));
+        .where(and(eq(schema.agreementRequests.id, envelopeId), eq(schema.agreementRequests.tenantId, tenantId)));
 }

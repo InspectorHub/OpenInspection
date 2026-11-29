@@ -311,7 +311,7 @@ export class ReportPdfService {
         if (existing) {
             await db.update(reportPdfs)
                 .set({ status: 'queued', error: null })
-                .where(eq(reportPdfs.id, existing.id));
+                .where(and(eq(reportPdfs.id, existing.id), eq(reportPdfs.tenantId, tenantId)));
             return;
         }
         // First-time queue — create a placeholder row so the UI can poll status.

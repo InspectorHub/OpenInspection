@@ -214,7 +214,7 @@ export function withInvoiceSync<
                     await db.update(qboEntityMap).set({
                         qboSyncToken: updated.Invoice.SyncToken,
                         syncedAt:     new Date(),
-                    }).where(eq(qboEntityMap.id, existing.id));
+                    }).where(and(eq(qboEntityMap.id, existing.id), eq(qboEntityMap.tenantId, tenantId)));
                     // No `return` here: the success path continues to the shared
                     // status write below. Returning from inside the branch is
                     // what left a once-failed invoice reading 'failed' forever.
@@ -258,7 +258,7 @@ export function withInvoiceSync<
                 await db.update(qboEntityMap).set({
                     qboSyncToken: voided.Invoice.SyncToken,
                     syncedAt:     new Date(),
-                }).where(eq(qboEntityMap.id, mapped.id));
+                }).where(and(eq(qboEntityMap.id, mapped.id), eq(qboEntityMap.tenantId, tenantId)));
             } catch (e) {
                 logger.error('QBO voidInvoice failed', { tenantId, invoiceId, qbo: describeQboError(e) }, e instanceof Error ? e : undefined);
                 await this.logSyncError(tenantId, 'invoice', invoiceId, e);

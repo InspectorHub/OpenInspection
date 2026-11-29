@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { automationLogs } from '../../lib/db/schema';
 import { AppError, ErrorCode } from '../../lib/errors';
 import { COOLING_WINDOW_MS } from '../../lib/email/outbound-cooling-window';
@@ -84,6 +84,7 @@ export function coolingWindowUnlockAtMs(err: unknown): number | null {
 export async function deferUntilCoolingWindowOpens(
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     db: any,
+    tenantId: string,
     logId: string,
     unlockAtMs: number,
     now: number = Date.now(),
@@ -91,7 +92,7 @@ export async function deferUntilCoolingWindowOpens(
     const sendAtMs = Math.min(Math.max(unlockAtMs, now + 60_000), now + COOLING_WINDOW_MS);
     await db.update(automationLogs)
         .set({ status: 'pending', error: COOLING_WINDOW_DEFER_REASON, sendAt: new Date(sendAtMs) })
-        .where(eq(automationLogs.id, logId));
+        .where(and(eq(automationLogs.id, logId), eq(automationLogs.tenantId, tenantId)));
     // NO recipient/PII — the fact and the instant only.
     logger.info('[automation] send deferred to the end of the outbound cooling window', {
         logId, sendAtMs,

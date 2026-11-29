@@ -187,12 +187,12 @@ const agreementsRoutes = createApiRouter()
         }
 
         const envelope = await db.select().from(agreementRequests)
-            .where(eq(agreementRequests.id, env.requestId)).get();
+            .where(and(eq(agreementRequests.id, env.requestId), eq(agreementRequests.tenantId, tenantId))).get();
         if (!envelope) throw Errors.NotFound('Agreement request not found');
 
         const snapshot = await svc.getSnapshotForRequest(envelope);
         const agreementRow = await db.select({ name: agreements.name }).from(agreements)
-            .where(eq(agreements.id, envelope.agreementId)).get();
+            .where(and(eq(agreements.id, envelope.agreementId), eq(agreements.tenantId, envelope.tenantId))).get();
         const signerRows = await svc.listSigners(tenantId, env.requestId);
 
         return c.json({

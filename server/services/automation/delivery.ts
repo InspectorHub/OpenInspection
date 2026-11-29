@@ -311,7 +311,7 @@ export function AutomationDelivery<TBase extends Constructor<AutomationBase & Ha
                         : { ok: true as const };
                     if (!verdict.ok) {
                         await db.update(automationLogs).set({ status: 'skipped', error: verdict.reason })
-                            .where(eq(automationLogs.id, log.id));
+                            .where(and(eq(automationLogs.id, log.id), eq(automationLogs.tenantId, log.tenantId)));
                         continue;
                     }
 
@@ -331,7 +331,7 @@ export function AutomationDelivery<TBase extends Constructor<AutomationBase & Ha
                     if (log.channel === 'in_app') {
                         await db.update(automationLogs)
                             .set({ status: 'sent', deliveredAt: new Date() })
-                            .where(eq(automationLogs.id, log.id));
+                            .where(and(eq(automationLogs.id, log.id), eq(automationLogs.tenantId, log.tenantId)));
                         continue;
                     }
 
@@ -347,7 +347,7 @@ export function AutomationDelivery<TBase extends Constructor<AutomationBase & Ha
                         if (!automation) {
                             await db.update(automationLogs)
                                 .set({ status: 'failed', error: 'sms log has no automation' })
-                                .where(eq(automationLogs.id, log.id));
+                                .where(and(eq(automationLogs.id, log.id), eq(automationLogs.tenantId, log.tenantId)));
                             continue;
                         }
                         await this.deliverSms(db, { log, automation, inspection, tenant }, sms, appHost, env, quotaGuard);
@@ -388,7 +388,7 @@ export function AutomationDelivery<TBase extends Constructor<AutomationBase & Ha
                     await db.update(automationLogs).set({
                         status: 'failed',
                         error:  err instanceof Error ? err.message.slice(0, 500) : 'Unknown error',
-                    }).where(eq(automationLogs.id, log.id));
+                    }).where(and(eq(automationLogs.id, log.id), eq(automationLogs.tenantId, log.tenantId)));
                     logger.error('AutomationService.flush: exception', {}, err instanceof Error ? err : undefined);
                 }
             }

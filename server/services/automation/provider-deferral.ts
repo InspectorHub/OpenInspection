@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { automationLogs } from '../../lib/db/schema';
 import { AppError, ErrorCode } from '../../lib/errors';
 import { logger } from '../../lib/logger';
@@ -94,19 +94,20 @@ export function providerOutcomeFor(err: unknown, nowMs: number): ProviderOutcome
 export async function applyProviderOutcome(
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     db: any,
+    tenantId: string,
     logId: string,
     outcome: ProviderOutcome,
 ): Promise<void> {
     if (outcome.action === 'defer') {
         await db.update(automationLogs)
             .set({ status: 'pending', error: outcome.reason, sendAt: new Date(outcome.sendAtMs) })
-            .where(eq(automationLogs.id, logId));
+            .where(and(eq(automationLogs.id, logId), eq(automationLogs.tenantId, tenantId)));
         // NO recipient/PII — the fact and the instant only.
         logger.info('[automation] send deferred after an email provider refusal', { logId, sendAtMs: outcome.sendAtMs });
         return;
     }
     await db.update(automationLogs)
         .set({ status: 'failed', error: outcome.reason })
-        .where(eq(automationLogs.id, logId));
+        .where(and(eq(automationLogs.id, logId), eq(automationLogs.tenantId, tenantId)));
     logger.warn('[automation] send failed: provider quota exhausted for the month', { logId });
 }
