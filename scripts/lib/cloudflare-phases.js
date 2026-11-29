@@ -97,7 +97,7 @@ export function runRemoteSetup(ctx) {
     try {
         const whoamiOutput = run('npx wrangler whoami --json', { silent: true });
         whoamiJson = extractJson(whoamiOutput);
-    } catch (e) {
+    } catch {
         if (isForce) die("Not logged in and --force enabled. Please run 'npx wrangler login' first.");
         console.log("  Not logged in. Opening browser...");
         run('npx wrangler login');

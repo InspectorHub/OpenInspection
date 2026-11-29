@@ -128,7 +128,10 @@ export async function verifyDataPackage(dir, dp = null) {
             if (file.path.endsWith('.ndjson') && file.rows !== undefined) {
                 let rows = 0;
                 // rows:0 with bytes:0 is a legal empty shard; maxRows must be >=1.
-                for await (const _ of dp.readNdjson(bytesToStream(data), { maxRows: Math.max(1, file.rows) })) rows++;
+                // Counted by hand: only the count matters, so there is no row
+                // binding for a for-await loop to hold.
+                const reader = dp.readNdjson(bytesToStream(data), { maxRows: Math.max(1, file.rows) });
+                while (!(await reader.next()).done) rows++;
                 if (rows !== file.rows) fail(`row count ${rows} != manifest ${file.rows}`);
             }
             return `${data.length} bytes${file.rows !== undefined ? `, ${file.rows} rows` : ''}`;

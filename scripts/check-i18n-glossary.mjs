@@ -97,7 +97,8 @@ function loadCatalogue(locale) {
     const merged = {};
     const files = readdirSync(dir).filter((f) => f.endsWith('.json')).sort();
     for (const file of files) {
-        const { $schema, ...messages } = JSON.parse(readFileSync(join(dir, file), 'utf8'));
+        const messages = JSON.parse(readFileSync(join(dir, file), 'utf8'));
+        delete messages.$schema;
         for (const [key, value] of Object.entries(messages)) merged[key] = { value: String(value), file };
     }
     return { merged, fileCount: files.length };

@@ -180,7 +180,51 @@ export default tseslint.config(
         // directory does not exist. That divergence is worse than the lint it
         // skips: it makes the local pre-push gate disagree with the gate it exists
         // to predict.
-        ignores: ['dist/**', 'dist-check/**', 'build/**', '.types/**', '.types-tsgo/**', '.react-router/**', 'node_modules/**', '.wrangler/**', '.worktrees/**', 'backups/**', 'app/paraglide/**', 'packages/field-ui/src/i18n/generated/**', 'eslint.config.js', '*.config.ts', 'packages/*/tsup.config.ts', 'packages/*/dist/**', 'packages/*/.publish/**', 'drizzle.config.trial.ts', 'public/**', 'tests/**', 'scripts/**'],
+        ignores: ['dist/**', 'dist-check/**', 'build/**', '.types/**', '.types-tsgo/**', '.react-router/**', 'node_modules/**', '.wrangler/**', '.worktrees/**', 'backups/**', 'app/paraglide/**', 'packages/field-ui/src/i18n/generated/**', 'eslint.config.js', '*.config.ts', 'packages/*/tsup.config.ts', 'packages/*/dist/**', 'packages/*/.publish/**', 'drizzle.config.trial.ts', 'public/**', 'tests/**', 'scripts/**/*.ts'],
+    },
+    {
+        // Node.js gate/check scripts (.js/.mjs only — the .ts files under
+        // scripts/ are probe fixtures plus three scripts that belong to no
+        // tsconfig project, so the type-aware parser rejects them; they stay
+        // ignored, see the `scripts/**/*.ts` entry above). The code-quality
+        // bot scans these for unused vars/imports, but they were globally
+        // ignored here, so CI never saw them — PR #547 merged with three dead
+        // imports the bot only flagged after merge. This block enforces only
+        // the bot's check (unused vars/imports, error severity, same as
+        // app/server code); the other recommended rules stay off for scripts
+        // so this change doesn't drag in an unrelated cleanup (empty blocks,
+        // control regexes, irregular whitespace, useless assignments, ...).
+        // Node globals so `process`/`console` don't trip no-undef. The list
+        // is the `globals` package's `node` set (v14), inlined because the
+        // package is not a dependency; if it is ever added, replace this
+        // object with `...globals.node`.
+        files: ['scripts/**/*.js', 'scripts/**/*.mjs'],
+        languageOptions: {
+            globals: {
+                AbortController: 'readonly', AbortSignal: 'readonly', Blob: 'readonly', BroadcastChannel: 'readonly', Buffer: 'readonly', ByteLengthQueuingStrategy: 'readonly',
+                CompressionStream: 'readonly', CountQueuingStrategy: 'readonly', Crypto: 'readonly', CryptoKey: 'readonly', CustomEvent: 'readonly', DOMException: 'readonly',
+                DecompressionStream: 'readonly', Event: 'readonly', EventTarget: 'readonly', File: 'readonly', FormData: 'readonly', Headers: 'readonly',
+                Intl: 'readonly', MessageChannel: 'readonly', MessageEvent: 'readonly', MessagePort: 'readonly', PerformanceEntry: 'readonly', PerformanceMark: 'readonly',
+                PerformanceMeasure: 'readonly', PerformanceObserver: 'readonly', PerformanceObserverEntryList: 'readonly', PerformanceResourceTiming: 'readonly', ReadableByteStreamController: 'readonly', ReadableStream: 'readonly',
+                ReadableStreamBYOBReader: 'readonly', ReadableStreamBYOBRequest: 'readonly', ReadableStreamDefaultController: 'readonly', ReadableStreamDefaultReader: 'readonly', Request: 'readonly', Response: 'readonly',
+                SubtleCrypto: 'readonly', TextDecoder: 'readonly', TextDecoderStream: 'readonly', TextEncoder: 'readonly', TextEncoderStream: 'readonly', TransformStream: 'readonly',
+                TransformStreamDefaultController: 'readonly', URL: 'readonly', URLSearchParams: 'readonly', WebAssembly: 'readonly', WritableStream: 'readonly', WritableStreamDefaultController: 'readonly',
+                WritableStreamDefaultWriter: 'readonly', __dirname: 'readonly', __filename: 'readonly', atob: 'readonly', btoa: 'readonly', clearImmediate: 'readonly',
+                clearInterval: 'readonly', clearTimeout: 'readonly', console: 'readonly', crypto: 'readonly', exports: 'readonly', fetch: 'readonly',
+                global: 'readonly', module: 'readonly', performance: 'readonly', process: 'readonly', queueMicrotask: 'readonly', require: 'readonly',
+                setImmediate: 'readonly', setInterval: 'readonly', setTimeout: 'readonly', structuredClone: 'readonly',
+            },
+        },
+        rules: {
+            'no-console': 'off',
+            'no-unused-vars': 'off',
+            '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
+            'no-empty': 'off',
+            'no-control-regex': 'off',
+            'no-irregular-whitespace': 'off',
+            'no-useless-assignment': 'off',
+            'preserve-caught-error': 'off',
+        },
     },
     {
         files: ['**/*.ts', '**/*.tsx'],

@@ -21,7 +21,7 @@
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, basename } from 'node:path';
-import { zipSync, strToU8, Zip } from 'fflate';
+import { zipSync, strToU8 } from 'fflate';
 
 let dp;
 try {

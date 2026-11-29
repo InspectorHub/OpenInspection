@@ -12,7 +12,7 @@
  * is preserved across regeneration. Move a spec there when a shared run shows it
  * failing, never the other way round without a repeated shared run.
  */
-import { readFileSync, readdirSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sharedProblems } from './lib/unit-isolation.mjs';

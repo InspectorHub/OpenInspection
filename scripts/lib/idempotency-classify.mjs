@@ -6,7 +6,7 @@
  * One route's classification against the baseline tables, plus the
  * suite-wiring evidence check the `verified` verdict rests on.
  */
-import { readFileSync, existsSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { read } from './idempotency-parse.mjs';

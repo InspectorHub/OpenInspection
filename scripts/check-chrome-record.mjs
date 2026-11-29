@@ -178,7 +178,7 @@ import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { evaluate, parseMessage, judgeFiles, MIN_OBSERVATION_CHARS } from './lib/chrome-record-judge.mjs';
+import { evaluate, parseMessage, MIN_OBSERVATION_CHARS } from './lib/chrome-record-judge.mjs';
 import { readStagedEntries } from './lib/chrome-record-git.mjs';
 import { reportRange } from './lib/chrome-record-git.mjs';
 import { selfTest } from './lib/chrome-record-self-test.mjs';

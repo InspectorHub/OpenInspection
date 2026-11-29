@@ -4,7 +4,7 @@
  * Run: node scripts/vendor-copy.js
  * Called automatically via `npm run vendor:copy` (and as part of `npm run build`).
  */
-import { cpSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'fs';
+import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 

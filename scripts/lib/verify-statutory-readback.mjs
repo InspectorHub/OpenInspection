@@ -91,7 +91,7 @@ export function clippedLinesInAppearance(doc, field, ruler) {
         if (!(stream instanceof PDFRawStream)) continue;
         const box = stream.dict.get(PDFName.of('BBox'));
         if (!(box instanceof PDFArray) || box.size() !== 4) continue;
-        const [bx0, by0, bx1, by1] = box.asArray().map((n) => n.asNumber());
+        const [, by0, bx1, by1] = box.asArray().map((n) => n.asNumber());
 
         let text = '';
         for (const byte of decodePDFRawStream(stream).decode()) text += String.fromCharCode(byte);
