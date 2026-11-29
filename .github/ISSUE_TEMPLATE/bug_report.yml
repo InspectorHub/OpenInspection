@@ -1,7 +1,7 @@
 name: Bug report
 description: Report a defect, regression, or unexpected behavior in OpenInspection.
 title: "[Bug]: "
-labels: ["bug", "needs-triage"]
+labels: ["bug"]
 body:
   - type: markdown
     attributes:
