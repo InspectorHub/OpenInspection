@@ -210,41 +210,18 @@
     // `scripts/check-test-layout.mjs`, which already owns "every spec is
     // collected by exactly one config" and already runs in pre-commit and CI.
     //
-    // ⚠️ THE THREE THAT ARE LEFT ARE NOT SPEC BUGS. Every other entry was a
-    // test that had gone stale against the schema or the role/severity
-    // vocabularies, and was fixed. These three are blocked from the OTHER side:
-    // a `server/` type that is narrower than the function it describes. Fixing
-    // them means editing `server/`, which Phase 1 does not do, so they wait for
-    // a change that has a reason of its own to touch those signatures.
-    //
-    //   create-people / inspection-create-fk-validation
-    //     `InspectionCoreService.createInspection`'s parameter is
-    //     `CreateInspectionData` = `z.infer<CreateInspectionSchema>` — the
-    //     PARSED-REQUEST shape, in which `templateId` and `clientName` are
-    //     required. Its body does not require them (`if (data.templateId)`,
-    //     inspection-core.service.ts), and the one internal production caller
-    //     already routes around the type with `as unknown as CreateInspectionData`
-    //     (inspection-create-variants.service.ts:117). Both specs create
-    //     inspections with neither a template nor a named client — legitimate
-    //     inputs the declared type refuses. The honest fix is a parameter type
-    //     for direct callers; a fixture carrying `templateId: ''` would only be
-    //     a lie that compiles.
-    //
-    //   property-facts
-    //     `InspectionService.updatePropertyFacts` (inspection.service.ts:215)
-    //     forwards straight to `InspectionResultsService.updatePropertyFacts`
-    //     (inspection/inspection-results.service.ts:58) but its parameter type
-    //     omits three keys the delegate declares — `unit`, `county` and
-    //     `metadata`. `metadata` is the commercial subtype-preset envelope, and
-    //     five cases here are about it. They pass at RUNTIME (the facade spreads
-    //     the object through); only the facade's type has fallen behind.
+    // The last three entries were the same shape of problem from the OTHER
+    // side: a `server/` type narrower than the function it describes. Fixed
+    // by giving direct callers their own parameter types instead of the
+    // parsed-request shape — `CoreCreateInspectionData` for
+    // `InspectionCoreService.createInspection` (templateId optional, as the
+    // body already allows) and `UpdatePropertyFactsInput` for
+    // `updatePropertyFacts` (unit, county, metadata included). The ratchet
+    // is now empty; see `scripts/tests-tsconfig-baseline.json`.
     "exclude": [
         "node_modules",
         "dist",
         ".types",
-        "tests/e2e/**",
-        "tests/unit/inspections/create-people.spec.ts",
-        "tests/unit/inspections/inspection-create-fk-validation.spec.ts",
-        "tests/unit/inspections/property-facts.spec.ts"
+        "tests/e2e/**"
     ]
 }

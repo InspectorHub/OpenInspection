@@ -10,7 +10,7 @@ import { safeISODate } from '../../lib/date';
 import { computePreflightFromData } from '../../lib/preflight';
 import { INSPECTION_STATUS, type InspectionStatus } from '../../lib/status/inspection-status';
 import type { InspectionScope } from '../../lib/inspection/visibility';
-import type { Inspection, InspectionListParams, CreateInspectionData } from './shared';
+import type { Inspection, InspectionListParams, CoreCreateInspectionData } from './shared';
 import { InspectionSubService } from './base';
 import { ServiceService } from '../service.service';
 import type { ScopedDB } from '../../lib/db/scoped';
@@ -210,7 +210,7 @@ export class InspectionCoreService extends InspectionSubService {
     async completeInterruptedCreate(
         tenantId: string,
         inspection: Inspection,
-        data: CreateInspectionData & { clientContactId?: string; creatorOnRosterId?: string | undefined },
+        data: CoreCreateInspectionData & { clientContactId?: string; creatorOnRosterId?: string | undefined },
         hooks?: CreateInspectionHooks,
     ): Promise<void> {
         await this.assertContactsBelongToTenant(tenantId, [data.referredByAgentId, data.sellingAgentId, data.clientContactId]);
@@ -220,7 +220,7 @@ export class InspectionCoreService extends InspectionSubService {
     }
 
     /** Creates a new inspection. See `createInspectionOnce` for the replay semantics. */
-    async createInspection(tenantId: string, data: CreateInspectionData & { inspectorId?: string | undefined; clientContactId?: string; creatorOnRosterId?: string | undefined }): Promise<Inspection> {
+    async createInspection(tenantId: string, data: CoreCreateInspectionData & { inspectorId?: string | undefined; clientContactId?: string; creatorOnRosterId?: string | undefined }): Promise<Inspection> {
         return (await this.createInspectionOnce(tenantId, data)).inspection;
     }
 
@@ -232,7 +232,7 @@ export class InspectionCoreService extends InspectionSubService {
      */
     async createInspectionOnce(
         tenantId: string,
-        data: CreateInspectionData & { inspectorId?: string | undefined; clientContactId?: string; creatorOnRosterId?: string | undefined },
+        data: CoreCreateInspectionData & { inspectorId?: string | undefined; clientContactId?: string; creatorOnRosterId?: string | undefined },
         hooks?: CreateInspectionHooks,
     ): Promise<{ inspection: Inspection; created: boolean }> {
         if (!this.sdb) throw new Error('ScopedDB session missing');

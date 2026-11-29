@@ -22,9 +22,9 @@ import {
     type PublishReadiness,
     type Inspection,
     type InspectionListParams,
-    type CreateInspectionData,
+    type CoreCreateInspectionData,
     type PropertyFacts,
-    type PropertyFactFoundation,
+    type UpdatePropertyFactsInput,
     type CannedCommentLike,
 } from './inspection/shared';
 import { InspectionSharingService, type AgentViewTokenRole } from './inspection/inspection-sharing.service';
@@ -118,7 +118,7 @@ export class InspectionService {
     }
 
     /** Creates a new inspection. */
-    async createInspection(tenantId: string, data: CreateInspectionData & { inspectorId?: string; clientContactId?: string; creatorOnRosterId?: string | undefined }): Promise<Inspection> {
+    async createInspection(tenantId: string, data: CoreCreateInspectionData & { inspectorId?: string; clientContactId?: string; creatorOnRosterId?: string | undefined }): Promise<Inspection> {
         return this.core.createInspection(tenantId, data);
     }
 
@@ -209,18 +209,7 @@ export class InspectionService {
         return this.results.getPropertyFacts(id, tenantId);
     }
 
-    async updatePropertyFacts(id: string, tenantId: string, facts: {
-        yearBuilt?:      number | null | undefined;
-        sqft?:           number | null | undefined;
-        foundationType?: PropertyFactFoundation | null | undefined;
-        lotSize?:        string | null | undefined;
-        bedrooms?:       number | null | undefined;
-        bathrooms?:      number | null | undefined;
-        // Commercial PCA Phase T — tier elevation from the editor.
-        reportTier?:     'light_commercial' | 'full_pca' | null | undefined;
-        // Commercial PCA Phase T — commercial subtype capture from the editor.
-        commercialSubtype?: string | null | undefined;
-    }): Promise<PropertyFacts> {
+    async updatePropertyFacts(id: string, tenantId: string, facts: UpdatePropertyFactsInput): Promise<PropertyFacts> {
         return this.results.updatePropertyFacts(id, tenantId, facts);
     }
 

@@ -428,6 +428,53 @@ export interface PropertyFacts {
     bathrooms:      number | null;
 }
 
+/**
+ * Input accepted by InspectionCoreService.createInspection(Once) and
+ * completeInterruptedCreate. The API schema requires templateId, but the
+ * core treats it as optional (no template → no snapshot, templateId stored
+ * null); and the zod input type keeps the pre-default optionality
+ * (clientName/clientEmail/addressZip) the output type loses to .default() /
+ * .transform(). The API route still enforces templateId via the zod schema —
+ * this only describes what the core accepts.
+ */
+export type CoreCreateInspectionData = Omit<z.input<typeof CreateInspectionSchema>, 'templateId'> & {
+    templateId?: string | undefined;
+};
+
+/**
+ * Input accepted by updatePropertyFacts (facade and implementation share
+ * this shape). The six dedicated columns plus the open-ended `metadata`
+ * envelope for non-dedicated preset fields, and the `unit`/`county` text
+ * columns. The return stays the six-field PropertyFacts.
+ */
+export interface UpdatePropertyFactsInput {
+    yearBuilt?:       number | null | undefined;
+    sqft?:            number | null | undefined;
+    foundationType?:  PropertyFactFoundation | null | undefined;
+    lotSize?:         string | null | undefined;
+    bedrooms?:        number | null | undefined;
+    bathrooms?:       number | null | undefined;
+    // Real text columns on `inspections`, autofilled at intake and editable
+    // in the Property Facts strip. `unit` is the suite/unit designation;
+    // `county` the property's county. Mirror lotSize's write path.
+    unit?:            string | null | undefined;
+    county?:          string | null | undefined;
+    // Commercial PCA Phase T — tier elevation from the editor.
+    reportTier?:      'light_commercial' | 'full_pca' | null | undefined;
+    // Commercial PCA Phase T — commercial subtype capture from the editor.
+    // Plain text column (org-custom subtypes exist alongside the 6 locked
+    // platform ids) — mirrors reportTier's write path exactly.
+    commercialSubtype?: string | null | undefined;
+    // Non-dedicated commercial subtype-preset fields (nra, floorCount,
+    // occupancyClass, sprinklered, gla, dockCount, ...). Open-ended id set
+    // (org-custom subtypes), so they persist into the property_facts JSON
+    // envelope rather than dedicated columns. Read-modify-write, mirroring
+    // updatePcaNarrative; null clears a key. building-profile.ts reads the
+    // envelope back (facts[f.id] ?? dedicated[f.id]). See design doc
+    // 2026-07-13-oi-property-facts-commercial-persist.
+    metadata?:        Record<string, string | number | boolean | null> | undefined;
+}
+
 // -----------------------------------------------------------------------
 // Sprint 1 Sub-spec A Task 5 — ITEM-aware Quick Comments ranking helper.
 //
