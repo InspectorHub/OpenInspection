@@ -2,10 +2,13 @@
  * #69 — WHERE the inspection hub links to the Repair Request Log.
  *
  * This is a source-level assertion, which is unusual here and deliberate. The
- * hub route is a 1,200-line component with a large loader payload, so
+ * hub route was a 1,200-line component with a large loader payload, so
  * rendering it to ask one structural question is not the cheap option; and the
  * question is genuinely structural — not "does a link exist" but "which of the
- * two report cards is it on, and is it inside the published branch".
+ * two report cards is it on, and is it inside the published branch". The
+ * singular REPORT card now lives in its own module
+ * (`app/components/inspector-portal/HubReportCard.tsx`, split out of the hub
+ * route for the file-size cap), so this reads that module, not the route.
  *
  * WHY IT IS WORTH PINNING AT ALL. The link first shipped on `ReportsCard`, the
  * PLURAL deliverables card, and the component tests passed. In the browser it
@@ -32,13 +35,13 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 let source: string;
 
 beforeAll(() => {
-    source = readFileSync(path.join(HERE, 'inspector-portal.tsx'), 'utf8');
+    source = readFileSync(path.join(HERE, '..', 'components', 'inspector-portal', 'HubReportCard.tsx'), 'utf8');
 });
 
 /** Fails loudly rather than letting `indexOf` return -1 and skew a comparison. */
 function at(needle: string): number {
     const i = source.indexOf(needle);
-    expect(i, `anchor not found in inspector-portal.tsx: ${needle}`).toBeGreaterThan(-1);
+    expect(i, `anchor not found in HubReportCard.tsx: ${needle}`).toBeGreaterThan(-1);
     return i;
 }
 

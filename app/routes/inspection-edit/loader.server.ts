@@ -14,7 +14,6 @@ import { revisionStatusForInspection } from "../../../server/lib/statutory/revis
 import { isReportPublished } from "~/lib/status";
 import { COURTESY_TRANSLATION_LOCALE } from "~/lib/courtesy-locale";
 import { deriveReportState } from "./report-state.server";
-import { resolveReportTier } from "../../../server/lib/report-tier";
 import { parseSnapshot } from "./loader-snapshot.server";
 import { readOptional } from "./loader-optional.server";
 

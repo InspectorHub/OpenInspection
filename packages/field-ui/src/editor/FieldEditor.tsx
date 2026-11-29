@@ -78,7 +78,7 @@ function FieldEditorInner({ data, pageReadOnly, liveWhenReadOnly, onServerLocked
  useScrollTopOnDetails(state.activeView);
 
   const {
-    publishReadiness, setPublishReadiness, showPublishGate, setShowPublishGate, autoSign,
+    publishReadiness, showPublishGate, setShowPublishGate, autoSign,
     handleAutoSignToggle, signModalOpen, setSignModalOpen, inspectorSignature, versionHistoryOpen,
     setVersionHistoryOpen, publishFlow, handlePublishClick, handleFinishFieldwork, finishDialog,
     commercialSave,
@@ -143,7 +143,7 @@ function FieldEditorInner({ data, pageReadOnly, liveWhenReadOnly, onServerLocked
  const { openPreview, previewReportUrl } = useHostActions(String(state.inspection.id));
 
   const {
-    cameraInputRef, libraryInputRef, handleBurstCommit, pendingPhotoTargetRef, photoStudioOpen,
+    libraryInputRef, handleBurstCommit, pendingPhotoTargetRef, photoStudioOpen,
     setPhotoStudioOpen, photoStudioUrl, photoStudioKey, photoStudioIndex, photoStudioTotal,
     photoStudioItem, openPhotoStudio, coverWrites, photoInputsEl, addMediaOverlaysEl, viewer,
     setViewer, photoCropTarget, setPhotoCropTarget, recropWarn, setRecropWarn, galleryCropSource,

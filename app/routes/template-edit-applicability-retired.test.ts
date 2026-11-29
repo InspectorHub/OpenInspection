@@ -20,6 +20,10 @@ describe('template editor: section-applicability rail retired (module A)', () =>
   });
 
   it('keeps the property-type identity panel', () => {
-    expect(routeSrc).toContain('TemplatePropertyTypePanel');
+    // The header (with the panel) moved out of the route into TemplateEditHeader
+    // in the file-size split; the route keeps the panel through that header.
+    expect(routeSrc).toContain('TemplateEditHeader');
+    const headerSrc = readFileSync(path.join(appRoot, 'components/template/TemplateEditHeader.tsx'), 'utf8');
+    expect(headerSrc).toContain('TemplatePropertyTypePanel');
   });
 });

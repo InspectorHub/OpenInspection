@@ -1,14 +1,15 @@
 // Request-scoped DI setup for `diMiddleware`: the per-request email/AI
 // config load plus the lazy service factories (`buildEmailService`,
-// `buildOutbox`, `buildPlanQuota`). Extracted verbatim from ./di (this file
+// `buildPlanQuota`). Extracted verbatim from ./di (this file
 // sits on the size ratchet). Behavior-preserving: bodies are byte-identical
 // moves; the middleware calls this once per request and destructures the
-// same bindings the preamble used to declare inline.
-
+// same bindings the preamble used to declare inline. The outbox factory
+// (`buildOutbox`) is NOT here: it imports the portal outbox service module,
+// which only the composition point (./di.ts) may import (portal-isolation
+// gate), so it lives there. (The module path is spelled out in di.ts only:
+// this file's gate scans for the raw import string, comments included.)
 import type { Context } from 'hono';
 import type { HonoConfig } from '../../types/hono';
-import { OutboxService } from '../../portal/outbox.service';
-import { publishRow } from '../../portal/outbox.service';
 import { assembleTenantEmailService, loadTenantEmailConfig, type LoadedEmailConfig } from '../email/build-email-service';
 import { buildHumanVerifier } from '../email/human-verifier';
 import { PlanQuotaGuard, readTenantPlan } from '../../features/plan-quota/guard';
@@ -24,7 +25,6 @@ export interface DiSetup {
     tenantTierForQuota: string | undefined;
     humanVerified: ReturnType<typeof buildHumanVerifier>;
     buildEmailService: () => ReturnType<typeof assembleTenantEmailService>;
-    buildOutbox: () => OutboxService | undefined;
     buildPlanQuota: () => PlanQuotaGuard | undefined;
 }
 
@@ -77,23 +77,6 @@ export async function buildDiSetup(c: Context<HonoConfig>): Promise<DiSetup> {
     // queueing rows nothing will ever publish. (The portal Service Binding was
     // retired after the queue migration — the old drain POST was its last
     // functional use; saas-mode detection now reads APP_MODE.)
-    // On every append() the freshly-inserted row is pushed to the queue via
-    // executionCtx.waitUntil (zero user-facing latency). A send failure is
-    // swallowed — the row stays `pending` and the cron sweeper republishes it.
-    // AuthService / TeamService stay ignorant of the queue: they only see the
-    // UserSyncOutbox.append seam.
-    const buildOutbox = (): OutboxService | undefined => {
-        const queue = c.env.SYNC_QUEUE;
-        if (!queue) return undefined;
-        return new OutboxService(c.env.DB, (row) => {
-            c.executionCtx.waitUntil(
-                publishRow(c.env.DB, queue, row).catch(() => {
-                    /* send failed — row stays pending; the sweeper handles it */
-                }),
-            );
-        });
-    };
-
     // Free-tier usage-quota guard, gated on the deployment profile (SaaS only —
     // see hasUsageQuota in deployment-profile.ts). Standalone gets `undefined`,
     // so every consuming service's `this.planQuota?.` optional-chain calls
@@ -106,5 +89,5 @@ export async function buildDiSetup(c: Context<HonoConfig>): Promise<DiSetup> {
         if (!c.var.profile.hasUsageQuota) return undefined;
         return new PlanQuotaGuard(c.env.DB, { enforced: true, billingPortalUrl: c.var.profile.billingPortalUrl, aiCaps: tenantAiCapsLoader(c.env.DB) });
     };
-    return { tenantId, emailCfg, emailCfgFor, tenantPlan, tenantTierForQuota, humanVerified, buildEmailService, buildOutbox, buildPlanQuota };
+    return { tenantId, emailCfg, emailCfgFor, tenantPlan, tenantTierForQuota, humanVerified, buildEmailService, buildPlanQuota };
 }

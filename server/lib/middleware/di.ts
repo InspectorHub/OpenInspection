@@ -61,6 +61,7 @@ import { ClientDocumentService } from '../../services/client-document.service';
 import { ComplianceService } from '../../services/compliance/pca-compliance.service';
 import { StandaloneProvider } from '../integration/standalone';
 import { PortalProvider } from '../../portal/portal.provider';
+import { buildRequestOutbox } from '../../portal/integration.module';
 
 /**
  * Middleware that injects a lazy-loaded service registry into the Hono context.
@@ -75,7 +76,13 @@ import { PortalProvider } from '../../portal/portal.provider';
  * in `contextBootstrap` now.
  */
 export async function diMiddleware(c: Context<HonoConfig>, next: Next) {
-    const { tenantId, emailCfg, emailCfgFor, tenantPlan, humanVerified, buildEmailService, buildOutbox, buildPlanQuota } = await buildDiSetup(c);
+    const { tenantId, emailCfg, emailCfgFor, tenantPlan, humanVerified, buildEmailService, buildPlanQuota } = await buildDiSetup(c);
+
+    // Request-scoped outbox (inline publish via executionCtx) lives in the
+    // portal seam (buildRequestOutbox), not in ./di-setup: it imports the
+    // portal outbox service, which only this composition point may import
+    // (portal-isolation gate).
+    const buildOutbox = () => buildRequestOutbox(c);
 
     const services = {} as AppServices;
 

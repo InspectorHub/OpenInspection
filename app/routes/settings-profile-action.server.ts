@@ -8,29 +8,10 @@ import { reorderCredentials } from "~/lib/settings/credential-reorder.server";
 import { m } from "~/paraglide/messages";
 
 // Profile action intents, split out of ./settings-profile.tsx so the route file
-// stays under its size cap. The route module re-exports
-// `signatureEnabledFromForm` below, so its import sites keep working.
-
-/**
- * The email-signature flag carried by a form, or `undefined` when the form does
- * not carry one.
- *
- * ABSENCE IS NOT `false`, and that distinction is the whole function. The
- * toggle used to live inside the profile form; it now saves itself, so the
- * profile form no longer submits it. The obvious read —
- * `fd.getAll(...).at(-1) === "true"` — evaluates `undefined === "true"` on a
- * form that omits the field, quietly switching every inspector's signature OFF
- * the next time they save an unrelated profile field. Nothing on screen would
- * say so; they would find out from a recipient.
- *
- * When the field IS present it arrives twice (a hidden `false` plus a checked
- * `true`), so the last value wins.
- */
-export function signatureEnabledFromForm(fd: FormData): boolean | undefined {
-  if (!fd.has("signatureEnabled")) return undefined;
-  const vals = fd.getAll("signatureEnabled");
-  return vals[vals.length - 1] === "true";
-}
+// stays under its size cap. `signatureEnabledFromForm` lives in the client-safe
+// ./settings-profile-signature.ts (the route re-exports it for its unit test),
+// not here, so the client bundle never imports this server module.
+import { signatureEnabledFromForm } from "./settings-profile-signature";
 
 /**
  * The reason the API refused, or a generic fallback.

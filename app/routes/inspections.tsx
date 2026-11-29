@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
 import { useLoaderData, useFetcher, useNavigate } from "react-router";
+import type { ShouldRevalidateFunctionArgs } from "react-router";
 import type { Inspection } from "~/lib/dashboard-schema";
 import { tabMatches, matchesWorkflow } from "~/lib/dashboard-filters";
 import { useGuardedSubmit } from "~/hooks/useGuardedSubmit";
@@ -22,9 +23,24 @@ import type { loader } from "./inspections-loader.server";
 export { tabMatches, matchesWorkflow };
 
 // Loader / action live in their own server modules (same pattern as
-// inspection-edit/loader.server.ts + action.server.ts).
-export { loader, meta } from "./inspections-loader.server";
-export { action, shouldRevalidate } from "./inspections-action.server";
+// inspection-edit/loader.server.ts + action.server.ts). `meta` stays here:
+// it is a client export, so re-exporting it from a .server module would pull
+// server code into the client bundle.
+export { loader } from "./inspections-loader.server";
+export { action } from "./inspections-action.server";
+
+// `shouldRevalidate` stays here: it is a client export, so re-exporting it
+// from a .server module would pull server code into the client bundle
+// (same reason `meta` above is defined here, not in the loader module).
+// A chunk with more behind it (`more=1`) does not re-read the list; the last one does.
+export function shouldRevalidate({ formData, defaultShouldRevalidate }: ShouldRevalidateFunctionArgs) {
+  const midBatch = formData?.get("intent") === "delete-many" && formData.get("more") === "1";
+  return midBatch ? false : defaultShouldRevalidate;
+}
+
+export function meta() {
+  return [{ title: m.inspections_list_meta_title() }];
+}
 
 function getGreeting() {
   if (typeof window === "undefined") return m.inspections_list_greeting_morning();

@@ -13,7 +13,6 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { useLayer } from "@core/shared-ui";
 import type Konva from "konva";
 import {
-  ANNOTATION_COLOR,
   deserializeMeasureDoc,
   serializeMeasureDoc,
   type Annotation,

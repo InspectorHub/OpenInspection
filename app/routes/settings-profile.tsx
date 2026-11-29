@@ -25,9 +25,9 @@ import { m } from "~/paraglide/messages";
 import { useTimezoneOptions } from "~/hooks/useTimezoneOptions";
 import { handleSettingsProfileAction } from "./settings-profile-action.server";
 
-// Re-exported so existing import sites keep working: the helper lives in
-// ./settings-profile-action.server.ts with the action that uses it.
-export { signatureEnabledFromForm } from "./settings-profile-action.server";
+// Re-exported so existing import sites keep working: the helper lives in the
+// client-safe ./settings-profile-signature.ts, not in the .server action module.
+export { signatureEnabledFromForm } from "./settings-profile-signature";
 
 export async function action(args: Route.ActionArgs) {
   return handleSettingsProfileAction(args);

@@ -6,10 +6,6 @@ import { emptyDashboard } from "~/lib/dashboard-buckets";
 import { m } from "~/paraglide/messages";
 import type { Inspection, Tag, DashboardData } from "~/lib/dashboard-schema";
 
-export function meta() {
-  return [{ title: m.inspections_list_meta_title() }];
-}
-
 
 /* ------------------------------------------------------------------ */
 /*  Loader                                                             */

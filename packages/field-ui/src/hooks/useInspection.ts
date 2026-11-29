@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo, useRef } from "react";
+import { useState, useCallback, useMemo } from "react";
 import { backfillLevelDescriptions, seedResultStubs } from "./inspection/helpers";
 import type { InspectionContext } from "./inspection/helpers";
 import { formatDate } from "../shared/format";

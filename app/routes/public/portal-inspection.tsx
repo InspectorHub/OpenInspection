@@ -32,11 +32,7 @@ import ClientPortalHub, {
 } from "~/components/portal/ClientPortalHub";
 import { signOut } from "~/components/portal/sign-out";
 import type { StatusOverview } from "~/components/portal/InspectionStatusCards";
-import type {
-  DocumentItem,
-  DocumentCategory,
-  DocumentVisibility,
-} from "~/components/DocumentsSection";
+import type { DocumentItem } from "~/components/DocumentsSection";
 import type { ReportLoaderResult } from "~/components/portal/sections/ReportView";
 import type { LoaderResult as RepairLoaderResult } from "~/components/portal/sections/RepairBuilderSection";
 import {

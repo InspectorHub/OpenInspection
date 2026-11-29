@@ -11,7 +11,6 @@ import { useSearchParams } from "react-router";
 import {
   INSPECTION_FILTERS,
   TABS,
-  BUCKET_META,
   PAGE_SIZE,
   type Inspection,
   type FilterId,

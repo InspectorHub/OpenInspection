@@ -16,6 +16,7 @@ import { projectResults, seedResultsDoc } from '@core/field-ui/shared/results-do
 import * as Y from 'yjs';
 import type { InspectionDocDO } from '../../server/durable-objects/inspection-doc';
 import { CLOSE_STALE_LINEAGE, GEN_HEADER, isGeneration } from '../../server/durable-objects/inspection-doc-generation';
+import { STORAGE_KEY } from '../../server/durable-objects/inspection-doc-core';
 import type { StateExport } from '../../server/durable-objects/inspection-doc-state-transfer';
 
 interface TestBindings {
@@ -158,6 +159,31 @@ async function probeEventually(name: string, expected: unknown): Promise<unknown
     return probeValue(name);
 }
 
+/**
+ * Wait until the previous socket's final flush has landed in storage.
+ *
+ * `currentGen()` closes its socket, but the server-side close — and the
+ * final flush it triggers — is delivered asynchronously. On a loaded runner
+ * it can land after the persist patch in the tests below, and the flush would
+ * then be counted as a write the socket under examination made (the refused
+ * socket's count reads 1 instead of 0; the close/error count reads 3 instead
+ * of 2). The stored document is the flush's first write, so polling until it
+ * appears makes the baseline exact. Same pattern as probeEventually above:
+ * poll, never sleep a fixed time — the two earlier commits on this file
+ * (3bc7a4fc, 23f04e84) replaced fixed waits with polls for the same reason.
+ */
+async function flushedAfterClose(name: string): Promise<void> {
+    for (let waited = 0; waited < 5000; waited += 50) {
+        const stored = await runInDurableObject(stub(name), async (instance) => {
+            const io = instance as unknown as DOInternals;
+            return io.ctx.storage.get(STORAGE_KEY);
+        });
+        if (stored !== undefined) return;
+        await new Promise<void>((r) => setTimeout(r, 50));
+    }
+    throw new Error("timed out waiting for the closing socket's final flush");
+}
+
 describe('generation: the object checks the generation the client reports', () => {
     async function currentGen(name: string): Promise<string> {
         const first = await openSocket(name);
@@ -202,7 +228,10 @@ describe('generation: the object checks the generation the client reports', () =
     it('a refused socket that was the only one does not make the object write its storage or the database', async () => {
         const name = freshName();
         const gen = await currentGen(name);
-        await new Promise<void>((r) => setTimeout(r, 50));
+        // Wait for currentGen's own socket to finish its final flush before
+        // patching persist: its close is delivered asynchronously, and on a
+        // loaded runner it lands after the patch, counting as a write here.
+        await flushedAfterClose(name);
         let writes = 0;
         await runInDurableObject(stub(name), async (instance) => {
             const io = instance as unknown as DOInternals;
@@ -229,6 +258,9 @@ describe('generation: the object checks the generation the client reports', () =
     it('closing or erroring a socket whose tags cannot be read does not throw, and still flushes', async () => {
         const name = freshName();
         await currentGen(name);
+        // Same race as the refused test above: currentGen's close flush must
+        // land before persist is patched, or it counts as a third write.
+        await flushedAfterClose(name);
         let writes = 0;
         await runInDurableObject(stub(name), async (instance) => {
             const io = instance as unknown as DOInternals;

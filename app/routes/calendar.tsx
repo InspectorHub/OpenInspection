@@ -20,7 +20,7 @@ import { RescheduleRevisionAdvisory } from "~/components/calendar/RescheduleRevi
 import { rescheduleInspection } from "./calendar.reschedule.server";
 import type { RevisionStatus } from "../../server/lib/statutory/revision-status";
 import { useWeekSummary } from "~/hooks/useWeekSummary";
-import { BlockTimeDrawer, type CalendarMember } from "~/components/calendar/BlockTimeDrawer";
+import { BlockTimeDrawer } from "~/components/calendar/BlockTimeDrawer";
 import { CalendarScopeToolbar } from "~/components/calendar/CalendarScopeToolbar";
 import { CalendarNavBar } from "~/components/calendar/CalendarNavBar";
 import { CalendarEventModal } from "~/components/calendar/CalendarEventModal";

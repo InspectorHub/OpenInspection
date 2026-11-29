@@ -58,8 +58,8 @@ export function useEditorPanels(ctx: {
   const {
     state, data, structure, canEditStructure, statutoryGroups, readOnly, isMobile, isPhone, layout,
     activeUnitId, setMobileDrawer, setAddingToGroup, displayLocale, serverComments, comments,
-    onInsert, setLibrarySideOpen, catColor, inspectionPhotoCount, getItemPhotos, coverKey,
-    onOpenPhoto, videoPosterUrl, pendingPhotoUrl, onViewerAction, setGalleryCropSource,
+    onInsert, setLibrarySideOpen, catColor, inspectionPhotoCount, getItemPhotos,
+    onViewerAction, setGalleryCropSource,
     commercialSave, savePropertyFacts, activePropertyPreset, formProgress,
   } = ctx;
   /* ---------------------------------------------------------------- */

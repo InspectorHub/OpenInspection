@@ -14,8 +14,6 @@ import { clientMessageRoutes } from './api/messages';
 import widgetRoutes from './api/widget';
 import repairBuilderRoutes from './api/repair-builder';
 import portalRoutes from './api/portal';
-import portalNoticeRoutes from './api/portal/notices';
-import portalNotificationPreferenceRoutes from './api/portal/notification-preferences';
 import publicSlugRoutes from './api/public-slug';
 import unsubscribeRoutes from './api/unsubscribe';
 import publicShareRoutes from './api/public-share';
@@ -58,9 +56,10 @@ export function mountPublicRoutes(app: ReturnType<typeof mountInspectionRoutes>)
   // Unified client portal — magic-link request/redeem + session-gated data routes.
   // The :tenant slug lives inside the route definitions (tenantRouter resolves it).
   .route('/api/portal', portalRoutes)
-  // C3 — the client's Notices inbox, its own module under the same prefix.
-  .route('/api/portal', portalNoticeRoutes)
-  // The client's own notification settings (§4.1) — same portal-session auth.
-  .route('/api/portal', portalNotificationPreferenceRoutes)
+  // The two remaining /api/portal sub-routes (notices, notification
+  // preferences) mount in ./index.ts, not here: their modules sit under
+  // ./api/portal/, and only the composition point (index.ts) may import
+  // `portal/` paths (portal-isolation gate). They mount immediately after
+  // this group in index.ts, so the order is unchanged.
 ;
 }

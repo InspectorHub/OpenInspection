@@ -40,6 +40,8 @@ import { registerPortalIntegration } from './portal/integration.module';
 import { mountAuthRoutes } from './routes-auth';
 import { mountInspectionRoutes } from './routes-inspections';
 import { mountPublicRoutes } from './routes-public';
+import portalNoticeRoutes from './api/portal/notices';
+import portalNotificationPreferenceRoutes from './api/portal/notification-preferences';
 import { mountAdminAgentRoutes } from './routes-admin-agent';
 import { mountWebhookRoutes } from './routes-webhooks';
 const app = new OpenAPIHono<HonoConfig>({
@@ -226,7 +228,11 @@ const routes = mountWebhookRoutes(
       mountInspectionRoutes(
         mountAuthRoutes(app),
       ),
-    ),
+    )
+      // C3 — the client's Notices inbox, its own module under the same prefix.
+      .route('/api/portal', portalNoticeRoutes)
+      // The client's own notification settings (§4.1) — same portal-session auth.
+      .route('/api/portal', portalNotificationPreferenceRoutes),
   ),
 );
 

@@ -1,4 +1,3 @@
-import type { ShouldRevalidateFunctionArgs } from "react-router";
 import { redirect, data } from "react-router";
 import type { Route } from "./+types/inspections";
 import { requireToken } from "~/lib/session.server";
@@ -13,12 +12,6 @@ import { createLandingPath } from "~/lib/create-landing";
 /* ------------------------------------------------------------------ */
 /*  Action                                                             */
 /* ------------------------------------------------------------------ */
-
-// A chunk with more behind it (`more=1`) does not re-read the list; the last one does.
-export function shouldRevalidate({ formData, defaultShouldRevalidate }: ShouldRevalidateFunctionArgs) {
-  const midBatch = formData?.get("intent") === "delete-many" && formData.get("more") === "1";
-  return midBatch ? false : defaultShouldRevalidate;
-}
 
 export async function action({ request, context }: Route.ActionArgs) {
   const token = await requireToken(context, request);
