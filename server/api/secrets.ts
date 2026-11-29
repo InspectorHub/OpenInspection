@@ -32,6 +32,7 @@ import {
     isAiKeyAttested,
     type AiKeyAttestation,
 } from '../lib/ai/byo-attestation';
+import { verifyNewVendorKeys } from './secrets-verify';
 
 export const SecretsResponseSchema = z.object({
     success: z.literal(true),
@@ -214,56 +215,13 @@ export async function saveSecretsImpl(c: Context<HonoConfig>, rawBody: SecretsSa
 
     // 3. Live-verify NEW vendor keys BEFORE persisting (fail-closed). Each
     //    probe is a cheap read-only call against the vendor's API; a key that
-    //    fails its probe never enters the store.
-    const newSk = body.STRIPE_SECRET_KEY;
-    if (newSk && !isMasked(newSk) && newSk.trim() !== '') {
-        try {
-            const { StripeService } = await import('../services/stripe.service');
-            await new StripeService(newSk.trim()).getAccount();
-        } catch {
-            return c.json({
-                success: false as const,
-                error: {
-                    code: 'STRIPE_KEY_INVALID',
-                    message: 'Stripe rejected this secret key. Check you copied the full sk_… value from the right mode (test vs live).',
-                    field: 'STRIPE_SECRET_KEY',
-                },
-            }, 422);
-        }
-    }
-
-    const newResend = body.RESEND_API_KEY;
-    if (newResend && !isMasked(newResend) && newResend.trim() !== '') {
-        // Auth-only probe via the Resend provider — no hand-rolled vendor URL.
-        const { ResendProvider } = await import('../lib/email/providers/resend');
-        const probe = await new ResendProvider({ apiKey: newResend.trim() }).probeApiKey();
-        // Network/null status: not the key's fault — let the save proceed.
-        if (!probe.valid) {
-            return c.json({
-                success: false as const,
-                error: {
-                    code: 'RESEND_KEY_INVALID',
-                    message: 'Resend rejected this API key. Check you copied the full re_… value.',
-                    field: 'RESEND_API_KEY',
-                },
-            }, 422);
-        }
-    }
-
-    if (settingAiKey) {
-        const probe = await fetch(
-            `https://generativelanguage.googleapis.com/v1/models?pageSize=1&key=${encodeURIComponent(newAiKey)}`,
-        ).catch(() => null);
-        if (probe && (probe.status === 400 || probe.status === 401 || probe.status === 403)) {
-            return c.json({
-                success: false as const,
-                error: {
-                    code: 'GEMINI_KEY_INVALID',
-                    message: 'Google rejected this Gemini API key. Check you copied the full AIza… value.',
-                    field: 'GEMINI_API_KEY',
-                },
-            }, 422);
-        }
+    //    fails its probe never enters the store. Body in `./secrets-verify`.
+    const verifyError = await verifyNewVendorKeys(body, settingAiKey, newAiKey);
+    if (verifyError) {
+        return c.json({
+            success: false as const,
+            error: verifyError,
+        }, 422);
     }
 
     // 4. Seal. Reuse the existing DEK (rotation converges on write); no secrets

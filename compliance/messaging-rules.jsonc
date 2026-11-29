@@ -138,7 +138,7 @@
           "citations": ["cfr-64.1200-a10"],
           "basis_citation": "cfr-64.1200-a10",
           "note": "The FCC's revocation rules are the authority and they have NOT been read. The requirement is recorded as required because we already honour STOP unconditionally, so nothing about the product waits on the reading.",
-          "architecture_note": "Inbound STOP is recorded as a revocation in server/api/sms.ts and the send gate refuses on the latest revoked row for every purpose, including test sends.",
+          "architecture_note": "Inbound STOP is recorded as a revocation in server/api/sms/webhook-routes.ts and the send gate refuses on the latest revoked row for every purpose, including test sends.",
           "open_question": "Read 47 CFR 64.1200(a)(10) and the 2024 revocation order, then replace the unverified citation."
         }
       }

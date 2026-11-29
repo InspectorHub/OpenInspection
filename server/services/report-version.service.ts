@@ -19,9 +19,9 @@ import { computeDiff, SNAPSHOT_SCHEMA_VERSION, type Snapshot, type SnapshotInspe
 import { CredentialService } from './credential.service';
 import { resolveProfile } from '../lib/report-style/resolve';
 import { sha256Hex } from '../lib/sha256';
-import { SigningKeyService, base64UrlEncode, base64UrlDecode } from './signing-key.service';
+import { SigningKeyService, base64UrlEncode } from './signing-key.service';
+import { verifyReportVersionByToken } from './report-version-verify';
 import type { PackKey } from '../lib/esign/chain-verify';
-import { verifySignatureWithArchivedKeys } from './data-package/archived-evidence.service';
 
 export interface SnapshotResult {
     versionNumber: number;
@@ -265,81 +265,7 @@ export class ReportVersionService {
     }
 
     async verifyByToken(token: string, archivedKeys: readonly PackKey[] = []) {
-        const db = this.getDrizzle();
-        const row = await db.select().from(reportVersions)
-            .where(eq(reportVersions.verificationToken, token)).get();
-        if (!row) return null;
-
-        const legacy = !row.contentHash || !row.signature;
-        const recomputed = await sha256Hex(row.snapshotJson);
-        const hashValid = !legacy && recomputed === row.contentHash;
-
-        // Verified against the key THIS row was sealed with, resolved by the
-        // fingerprint it recorded — not the tenant's current key. Reading the
-        // current one would make every version published before a key rotation
-        // report `signatureValid: false` on the public verifier page, which says
-        // "this document does not check out" about a document that does.
-        let signatureValid = false;
-        let keyMissing = false;
-        if (!legacy) {
-            const signing = SigningKeyService.fromSecrets(this.db, this.encryptionSecret, this.previousSecrets);
-            const pub = row.keyFingerprint
-                ? await signing.getPublicKeyByFingerprint(row.tenantId, row.keyFingerprint)
-                : null;
-            if (pub) {
-                signatureValid = await crypto.subtle.verify(
-                    { name: 'Ed25519' }, pub.publicKey,
-                    base64UrlDecode(row.signature!) as unknown as ArrayBuffer,
-                    new TextEncoder().encode(recomputed),
-                );
-            } else if (row.keyFingerprint) {
-                // J5 — a restored report was signed by the SOURCE workspace's
-                // key, absent from this tenant's live table. Verify with the
-                // matching key from the byte-identical archive; null means no
-                // archived key matched (still keyMissing), never fabricated.
-                const archived = await verifySignatureWithArchivedKeys(
-                    row.keyFingerprint, row.signature!, recomputed, archivedKeys,
-                );
-                keyMissing = archived === null;
-                signatureValid = archived === true;
-            } else {
-                keyMissing = true;
-            }
-        }
-
-        let chainValid: boolean;
-        if (row.versionNumber > 1) {
-            // Walk the chain within this REPORT. Reading by inspection would
-            // pick up the other report's version and report a valid chain as
-            // broken (or worse, a broken one as valid) the moment an order
-            // delivers more than one document.
-            const prev = await db.select().from(reportVersions).where(and(
-                eq(reportVersions.tenantId, row.tenantId),
-                row.reportId
-                    ? eq(reportVersions.reportId, row.reportId)
-                    : eq(reportVersions.inspectionId, row.inspectionId),
-                eq(reportVersions.versionNumber, row.versionNumber - 1),
-            )).get();
-            chainValid = !!prev && prev.contentHash === row.prevHash;
-        } else {
-            chainValid = row.prevHash == null;
-        }
-
-        return {
-            inspectionId:  row.inspectionId,
-            versionNumber: row.versionNumber,
-            isAmendment:   row.isAmendment,
-            // Public contract (app/routes/public/v.$token.tsx formatDate) is
-            // unix SECONDS — independent of the column's own Date storage type.
-            publishedAt:   Math.floor(row.publishedAt.getTime() / 1000),
-            contentHash:   row.contentHash ?? null,
-            keyFingerprint: row.keyFingerprint ?? null,
-            legacy,
-            hashValid,
-            signatureValid,
-            keyMissing,
-            chainValid,
-        };
+        return verifyReportVersionByToken(this.db, this.encryptionSecret, this.previousSecrets, token, archivedKeys);
     }
 
     /** Layer-2 report page: the latest published version's verification metadata, without its snapshot. Null for a draft. */

@@ -26,7 +26,9 @@ import { app } from '../../../server/index';
 const ROOT = join(__dirname, '..', '..', '..');
 const read = (...p: string[]) => readFileSync(join(ROOT, ...p), 'utf8');
 
-const index = read('server', 'index.ts');
+// The mount chain moved out of server/index.ts into mount groups; the auth
+// mounts live in server/routes-auth.ts (same literals).
+const index = read('server', 'routes-auth.ts');
 const suspendGuard = read('server', 'lib', 'middleware', 'tenant-status-guard.ts');
 
 const registered = (method: string) =>

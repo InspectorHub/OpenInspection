@@ -95,10 +95,6 @@
     "kind": "wire-shape",
     "reason": "Crosses the seam: this interface is what portal stores verbatim as `dsar_requests.coverage_json`, so the field is read there, not here. Its own doc line says so."
   },
-  "server/lib/compliance/erasure-coverage.ts#ErasureCoverageDisclosure.outOfScopeCount": {
-    "kind": "wire-shape",
-    "reason": "Crosses the seam: this interface is what portal stores verbatim as `dsar_requests.coverage_json`, so the field is read there, not here. Its own doc line says so."
-  },
   "server/lib/compliance/erasure-coverage.ts#ErasureCoverageDisclosure.catalogueIsAdvisory": {
     "kind": "wire-shape",
     "reason": "Crosses the seam into `dsar_requests.coverage_json`. A literal `true` whose whole job is to tell the reader of that record that the counts describe a document, not the run that produced it."
@@ -215,6 +211,10 @@
     "kind": "wire-shape",
     "reason": "Declared on `AccountDeleteResponseSchema` and returned by the soft-delete endpoint, so the caller receives it. Nothing on this side reads it back."
   },
+  "server/services/concierge/create-booking.ts#CreateBookingDeps.emailPayload": {
+    "kind": "invisible-read",
+    "reason": "Consumed field-by-field, which the name-based scan cannot see: create-booking.ts:177 passes the object to deps.mintTokenAndEmailClient, and the implementation in concierge.service.ts:245-247 reads emailPayload.propertyAddress, .date and .inspectorName into the client-confirm email. The scan only matches `.emailPayload`, so a parameter read through its subfields looks unread."
+  },
   "server/services/data-export.service.ts#ExportManifest.photosEmbedded": {
     "kind": "wire-shape",
     "reason": "Part of the export manifest that travels with the archive and crosses the seam (portal reads the manifest on `cmd.subject.export`). The reader is the person holding the export, or portal's record of it."
@@ -227,9 +227,13 @@
     "kind": "invisible-read",
     "reason": "Rows examined per page, consumed by the /rows response serialization (returned as `data: page`, declared in RowsResponseSchema) and asserted by read.service.spec.ts. The application daily budget is disabled by owner decision, so nothing computes a rate from it in-process; it still travels to the desktop client as measurement data for a future budget re-enable."
   },
-  "server/services/inspection/inspection-analytics.service.ts#RepairListEntry.recommendationLabel": {
+  "server/services/inspection/inspection-analytics-repair.ts#RepairListEntry.recommendationLabel": {
     "kind": "wire-shape",
     "reason": "Part of the published response contract — `report-delivery.ts` declares it on the schema and the analytics service fills it from the slug map. It leaves the process; our own client does not render it, which is a separate question from whether the field is dead."
+  },
+  "server/services/inspection/inspection-publish-gate.ts#ReportGateResult.inspectorPhone": {
+    "kind": "wire-shape",
+    "reason": "Part of the published response contract: ReportGateResponseSchema in server/api/public/report-routes.ts:180 declares it, getReportGateData fills it from inspector?.phone (inspection-publish-gate.ts:188), and the route returns the whole gate object as JSON (server/api/public-report.ts:234-235), so it leaves the process. No in-repo code reads `.inspectorPhone` back — the reader is the API consumer, not this codebase."
   },
   "server/services/integrations.service.ts#IntegrationRow.lastSync": {
     "kind": "wire-shape",

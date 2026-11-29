@@ -32,7 +32,9 @@ describe('qboRegistrationUrls', () => {
  */
 describe('registration paths agree with where they are mounted', () => {
     it('the webhook endpoint is the path the API mounts', () => {
-        expect(read('server/index.ts')).toContain(`.route('${QBO_WEBHOOK_PATH}'`);
+        // The mount chain moved out of server/index.ts into mount groups; the
+        // QBO webhook mount lives in server/routes-webhooks.ts.
+        expect(read('server/routes-webhooks.ts')).toContain(`.route('${QBO_WEBHOOK_PATH}'`);
     });
 
     it('the disconnect page is a route in the app route table', () => {

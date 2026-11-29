@@ -12,12 +12,9 @@ import { Errors } from '../../lib/errors';
 import { logger } from '../../lib/logger';
 import { RECOMMENDATION_CATEGORY_IDS } from '../../lib/recommendation-categories';
 import { deleteRepairPriceKeys } from '@core/field-ui/shared/repair-price-keys';
-import { isDefectTrade, isDefectDeadline, isDefectTimeframe, DEFECT_TRADE_LABELS, DEFECT_DEADLINE_LABELS, DEFECT_TIMEFRAME_LABELS } from '@core/field-ui/shared/defect-fields.types';
-import { listUnresolved } from '../../lib/mustache';
+import { isDefectTrade, isDefectDeadline, isDefectTimeframe } from '@core/field-ui/shared/defect-fields.types';
 import type { InspectionSchema, InspectionListQuerySchema, CreateInspectionSchema } from '../../lib/validations/inspection.schema';
-import type { Severity } from '../../lib/validations/rating-system.schema';
-import type { DefectCommentState } from '@core/field-ui/shared/inspection-item-state';
-import type { CannedDefect, TemplateSchemaV2 } from '@core/field-ui/shared/template-schema';
+import type { TemplateSchemaV2 } from '@core/field-ui/shared/template-schema';
 
 /**
  * An inspection's own frozen structure — the ONE way to read it.
@@ -234,6 +231,14 @@ export function sanitizeDefectStates(data: Record<string, unknown>): void {
 // the specs that `vi.mock` this module — keep working unchanged.
 export { fireAutomation } from './automation-fire';
 
+// Publish-readiness + canned-ranking helpers live in sibling modules (size
+// ratchet). Re-exported so every existing `from './shared'` import path keeps
+// working unchanged.
+export { resolveDefectMustacheVars, resolveRequireDefectFields, computePublishReadinessFromState } from './shared-publish-readiness';
+export type { RequireDefectFields, PublishReadiness } from './shared-publish-readiness';
+export { rankCannedCommentsForItem } from './shared-canned-ranking';
+export type { CannedCommentLike } from './shared-canned-ranking';
+
 /**
  * Which report trigger a publish should fire. The first publish of an
  * inspection is `report.published`; any later re-publish (a prior
@@ -270,147 +275,6 @@ export async function resolvePublishTrigger(
 // mapRatingSystemLevels moved to ../lib/map-rating-levels (B-18: pure +
 // unit-tested so the pausesAdvance passthrough can't silently regress).
 
-/**
- * Resolve a defect-state row into the variables consumed by the Mustache
- * renderer when substituting tokens like `{{location}}` / `{{trade}}` in
- * canned-comment prose. Falls back to the template's default `location`
- * when the inspector hasn't filled an inspection-specific override.
- */
-function stringifyAttributeValue(v: unknown): string | null {
-    if (v === null || v === undefined) return null;
-    if (typeof v === 'string') return v.length > 0 ? v : null;
-    if (typeof v === 'number' && Number.isFinite(v)) return String(v);
-    if (typeof v === 'boolean') return v ? 'yes' : 'no';
-    return null;
-}
-
-export function resolveDefectMustacheVars(
-    st: DefectCommentState | undefined,
-    d: CannedDefect,
-    itemAttributes?: Record<string, unknown>,
-): Record<string, string | null> {
-    const location = (typeof st?.location === 'string' && st.location.length > 0)
-        ? st.location
-        : (d.location || null);
-    const vars: Record<string, string | null> = {
-        location,
-        trade:     st?.trade     ? DEFECT_TRADE_LABELS[st.trade]         : null,
-        deadline:  st?.deadline  ? DEFECT_DEADLINE_LABELS[st.deadline]   : null,
-        timeframe: st?.timeframe ? DEFECT_TIMEFRAME_LABELS[st.timeframe] : null,
-    };
-    if (itemAttributes) {
-        for (const [k, v] of Object.entries(itemAttributes)) {
-            if (k in vars) continue; // defect-level vars take precedence
-            vars[k] = stringifyAttributeValue(v);
-        }
-    }
-    return vars;
-}
-
-interface PublishBlockingDefect {
-    sectionId:        string;
-    sectionTitle:     string;
-    itemId:           string;
-    itemLabel:        string;
-    cannedId:         string;
-    cannedTitle:      string;
-    missing:          Array<'location' | 'trade'>;
-    unresolvedTokens: string[];
-}
-
-/** Track H (IA-7 / P-6②) — which defect fields the publish gate REQUIRES.
- *  Resolved as inspection override ?? tenant default ?? 'none' (loose). */
-export type RequireDefectFields = 'none' | 'location' | 'trade' | 'both';
-
-/** Pure resolution of the two-level config — override (NULL = inherit)
- *  beats the tenant default; both unset → 'none' (loose). */
-export function resolveRequireDefectFields(
-    override: RequireDefectFields | null | undefined,
-    tenantDefault: RequireDefectFields | null | undefined,
-): RequireDefectFields {
-    return override ?? tenantDefault ?? 'none';
-}
-
-export interface PublishReadiness {
-    ready: boolean;
-    blockingDefects: PublishBlockingDefect[];
-    /** Track H (IA-7) — incomplete-but-not-required defects: surfaced as a
-     *  yellow warning on the publish gate, never a block. */
-    warningDefects: PublishBlockingDefect[];
-}
-
-/**
- * Task 12 — pure function: walks the template schema + inspection results
- * and returns the set of included defects that are missing fields
- * (location and/or trade) or have unresolved Mustache tokens.
- *
- * Track H (IA-7 / P-6②): which missing fields BLOCK is now configurable.
- *   - A field in `requirement` missing → the defect blocks publish.
- *   - A field missing but NOT required → the defect lands in warningDefects.
- *   - Unresolved tokens ALWAYS block: the canned prose references a variable
- *     ({{location}}, {{brand}}, …) that would render as a literal gap in the
- *     report — that's broken content, not a policy choice.
- * The parameter defaults to 'both' (the legacy behavior) so existing pure
- * callers are unaffected; the SERVICE resolves the tenant/inspection config.
- */
-export function computePublishReadinessFromState(
-    schema: TemplateSchemaV2,
-    results: Record<string, unknown>,
-    requirement: RequireDefectFields = 'both',
-): PublishReadiness {
-    const requireLocation = requirement === 'location' || requirement === 'both';
-    const requireTrade = requirement === 'trade' || requirement === 'both';
-    const blocking: PublishBlockingDefect[] = [];
-    const warnings: PublishBlockingDefect[] = [];
-    for (const section of schema.sections ?? []) {
-        for (const item of section.items ?? []) {
-            if (item.type !== 'rich') continue;
-            const defectsTpl = item.tabs?.defects ?? [];
-            const entry = results[item.id] as { tabs?: { defects?: DefectCommentState[] }; attributes?: Record<string, unknown> } | undefined;
-            const stateRows = entry?.tabs?.defects ?? [];
-            const stateById = new Map(stateRows.map(d => [d.cannedId, d]));
-            const itemAttrVars: Record<string, string | null> = {};
-            if (entry?.attributes) {
-                for (const [k, v] of Object.entries(entry.attributes)) {
-                    itemAttrVars[k] = stringifyAttributeValue(v);
-                }
-            }
-            for (const d of defectsTpl) {
-                const st = stateById.get(d.id);
-                const included = st ? !!st.included : !!d.default;
-                if (!included) continue;
-                const missing: Array<'location' | 'trade'> = [];
-                const hasLocation = (typeof st?.location === 'string' && st.location.length > 0)
-                    || (typeof d.location === 'string' && d.location.length > 0);
-                if (!hasLocation) missing.push('location');
-                if (!st?.trade) missing.push('trade');
-                const effectiveComment = (st?.comment && st.comment.length > 0) ? st.comment : d.comment;
-                const unresolved = listUnresolved(effectiveComment, {
-                    location:  hasLocation ? 'x' : null,
-                    trade:     st?.trade     ?? null,
-                    deadline:  st?.deadline  ?? null,
-                    timeframe: st?.timeframe ?? null,
-                    ...itemAttrVars,
-                });
-                if (missing.length === 0 && unresolved.length === 0) continue;
-                const requiredMissing = missing.filter(f =>
-                    (f === 'location' && requireLocation) || (f === 'trade' && requireTrade));
-                const target = (requiredMissing.length > 0 || unresolved.length > 0) ? blocking : warnings;
-                target.push({
-                    sectionId:        section.id,
-                    sectionTitle:     section.title,
-                    itemId:           item.id,
-                    itemLabel:        item.label,
-                    cannedId:         d.id,
-                    cannedTitle:      d.title,
-                    missing,
-                    unresolvedTokens: unresolved,
-                });
-            }
-        }
-    }
-    return { ready: blocking.length === 0, blockingDefects: blocking, warningDefects: warnings };
-}
 
 export type Inspection = z.infer<typeof InspectionSchema>;
 export type InspectionListParams = z.infer<typeof InspectionListQuerySchema>;
@@ -473,74 +337,4 @@ export interface UpdatePropertyFactsInput {
     // envelope back (facts[f.id] ?? dedicated[f.id]). See design doc
     // 2026-07-13-oi-property-facts-commercial-persist.
     metadata?:        Record<string, string | number | boolean | null> | undefined;
-}
-
-// -----------------------------------------------------------------------
-// Sprint 1 Sub-spec A Task 5 — ITEM-aware Quick Comments ranking helper.
-//
-// Scores a list of canned comments against the active item label so that
-// the QUICK COMMENTS panel surfaces the most relevant entries first.
-// Pure function (no DB) — exported for unit-test isolation; the API caller
-// is expected to fetch the section's comments first, then rank in memory.
-// -----------------------------------------------------------------------
-
-type CannedSeverity = Severity | null;
-
-export interface CannedCommentLike {
-    id:         string;
-    text:       string;
-    section?:   string | null;
-    category?:  string | null;
-    severity?:  CannedSeverity;
-}
-
-export interface RankCommentsOpts {
-    section:    string;
-    itemLabel:  string;
-    severity?:  Severity;
-    limit?:     number;
-}
-
-function tokenize(input: string): string[] {
-    return (input || '')
-        .toLowerCase()
-        .split(/[^a-z0-9]+/i)
-        .filter(t => t.length >= 3);
-}
-
-function scoreCanned(c: CannedCommentLike, opts: RankCommentsOpts): number {
-    const lcItem = (opts.itemLabel || '').toLowerCase().trim();
-    const itemTokens = tokenize(opts.itemLabel);
-    const lcCategory = (c.category || '').toLowerCase();
-    const lcText = (c.text || '').toLowerCase();
-    const lcSection = (c.section || '').toLowerCase();
-
-    let s = 0;
-    // Strongest signal: category exactly matches the item label.
-    if (lcCategory && lcCategory === lcItem) s += 100;
-    // Substring overlap (either direction) — handles "Gutters" vs "Gutters & Downspouts".
-    else if (lcCategory && (lcCategory.includes(lcItem) || lcItem.includes(lcCategory))) s += 60;
-    // Comment text contains all item tokens (length >= 3 each).
-    if (itemTokens.length > 0) {
-        const hits = itemTokens.filter(t => lcText.includes(t) || lcCategory.includes(t)).length;
-        if (hits === itemTokens.length) s += 40;
-        else if (hits > 0) s += 20 * (hits / itemTokens.length);
-    }
-    // Section match.
-    if (lcSection && lcSection === opts.section.toLowerCase()) s += 10;
-    // Severity boost when caller knows the active item's severity.
-    if (opts.severity && c.severity === opts.severity) s += 5;
-    return s;
-}
-
-export function rankCannedCommentsForItem<T extends CannedCommentLike>(
-    comments: T[],
-    opts: RankCommentsOpts,
-): T[] {
-    if (!Array.isArray(comments) || comments.length === 0) return [];
-    const scored = comments.map((c, idx) => ({ c, s: scoreCanned(c, opts), idx }));
-    // Stable sort: higher score first, then preserve original order for ties.
-    scored.sort((a, b) => (b.s - a.s) || (a.idx - b.idx));
-    const out = scored.map(x => x.c);
-    return typeof opts.limit === 'number' ? out.slice(0, opts.limit) : out;
 }

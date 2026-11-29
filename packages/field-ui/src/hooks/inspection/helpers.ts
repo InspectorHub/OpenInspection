@@ -7,8 +7,9 @@ import type {
   ResultMap,
   ActiveView,
   ItemFilter,
-} from "../useInspection";
+} from "./types";
 import type { Severity } from "../../lib/severity";
+import { findingKey } from "../findings/shared";
 import { m } from "../../i18n";
 
 /**
@@ -128,3 +129,36 @@ export type {
   SchemaSection,
   SchemaItem,
 };
+
+/**
+ * Pre-fill empty result stubs for all items so read paths never hit undefined.
+ * The `_default` stub is keyed under both the composite key and the bare
+ * itemId (the editor's dual-key pattern).
+ *
+ * Phase U (Batch C2a) — when a unit is the initial active scope, ALSO seed
+ * its per-unit stubs so per-unit reads never hit undefined. Gated on
+ * `activeUnitId != null`, so the `_default` seeding above is unchanged and
+ * behavior is byte-identical when no unit is active. Re-seeding on a live
+ * scope SWITCH is deferred to Batch C2b (the switcher UI) — `getResult`
+ * already returns `{}` for an unseeded per-unit key, so a switch before
+ * that lands cannot crash a read; it just lacks the empty-shape stub.
+ */
+export function seedResultStubs(
+  sections: SchemaSection[],
+  initial: ResultMap,
+  activeUnitId: string | null,
+): ResultMap {
+  const r = { ...initial };
+  for (const sec of sections) {
+    for (const item of sec.items || []) {
+      const ck = findingKey(null, sec.id, item.id);
+      if (!r[ck]) r[ck] = { rating: null, notes: "", photos: [] };
+      if (!r[item.id]) r[item.id] = r[ck];
+      if (activeUnitId != null) {
+        const uk = findingKey(activeUnitId, sec.id, item.id);
+        if (!r[uk]) r[uk] = { rating: null, notes: "", photos: [] };
+      }
+    }
+  }
+  return r;
+}

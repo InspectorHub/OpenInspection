@@ -3,12 +3,13 @@ import { requireToken } from "~/lib/session.server";
 import { isPathSegment } from "~/lib/path-segment";
 import { createApi } from "~/lib/api-client.server";
 import { sanitizeSettingsPatch } from "~/lib/settings-patch";
-import { unwrapResultsResponse } from "~/lib/results";
 import { mapPool } from "~/lib/map-pool";
 import { handleStatutoryIntent } from "./action-statutory.server";
 import { handleFollowupIntent } from "./action-followup.server";
 import { handleEditAgainIntent } from "./action-edit-again.server";
 import { publishBody } from "./action-publish-body.server";
+import { handleUnitIntent } from "./action-units.server";
+import { handleComplianceIntent } from "./action-compliance.server";
 import { writeKeyFor } from "./action-idempotency.server";
 import { attempt, refusalMessage } from "./action-errors.server";
 
@@ -155,85 +156,8 @@ export async function action({ request, params, context }: Route.ActionArgs) {
  };
  }
 
- // Commercial PCA Phase U (Batch C2b) — per-unit editor mutations + lazy scope
- // read. All ride the BFF relay (no bare client fetch to /api/...): the action
- // holds the authed tenant context that the unit routes' requireRole guard
- // needs. The editor watches this fetcher and revalidates the loader on success
- // so the scope switcher / units manager / progress dots refresh.
- if (intent === "unit-create") {
- const name = String(formData.get("name") ?? "").trim();
- if (!name) return { ok: false as const, intent: "unit-create" };
- const res = await api.inspections[":id"].units.$post({
- param: { id: params.id },
- json: { parentUnitId: null, kind: "unit", type: "unit", name },
- });
- return { ok: res.ok, intent: "unit-create" };
- }
-
- if (intent === "unit-rename") {
- const unitId = String(formData.get("unitId") ?? "");
- const name = String(formData.get("name") ?? "").trim();
- if (!unitId || !name) return { ok: false as const, intent: "unit-rename" };
- const res = await api.inspections[":id"].units[":unitId"].$patch({
- param: { id: params.id, unitId },
- json: { name },
- });
- return { ok: res.ok, intent: "unit-rename" };
- }
-
- if (intent === "unit-delete") {
- const unitId = String(formData.get("unitId") ?? "");
- if (!unitId) return { ok: false as const, intent: "unit-delete" };
- const res = await api.inspections[":id"].units[":unitId"].$delete({
- param: { id: params.id, unitId },
- });
- return { ok: res.ok, intent: "unit-delete" };
- }
-
- if (intent === "unit-duplicate") {
- const unitId = String(formData.get("unitId") ?? "");
- if (!unitId) return { ok: false as const, intent: "unit-duplicate" };
- const res = await api.inspections[":id"].units[":unitId"].duplicate.$post({
- param: { id: params.id, unitId },
- });
- return { ok: res.ok, intent: "unit-duplicate" };
- }
-
- if (intent === "unit-bulk-create") {
- // The panel forwards the whole discriminated-union body as JSON so a single
- // relay covers both floors_stacks and csv modes.
- const payload = JSON.parse(String(formData.get("payload") ?? "{}"));
- const res = await api.inspections[":id"].units.bulk.$post({
- param: { id: params.id },
- json: payload,
- });
- return { ok: res.ok, intent: "unit-bulk-create" };
- }
-
- if (intent === "unit-mode-switch") {
- const mode = formData.get("mode") === "per_unit" ? ("per_unit" as const) : ("tagged" as const);
- const res = await api.inspections[":id"]["unit-mode"].$post({
- param: { id: params.id },
- json: { mode },
- });
- return { ok: res.ok, intent: "unit-mode-switch" };
- }
-
- if (intent === "load-scope") {
- // Lazy per-unit results slice — the loader only fetches the '_default'
- // common scope on first paint; a scope switch pulls the selected unit's
- // findings on demand (only when the collab doc has not already synced the
- // full map). Returns the composite-keyed slice for the editor to merge.
- const scope = String(formData.get("scope") ?? "");
- if (!scope) return { ok: false as const, intent: "load-scope" };
- const res = await api.inspections[":id"].results.$get({
- param: { id: params.id },
- query: { scope },
- });
- if (!res.ok) return { ok: false as const, intent: "load-scope", scope };
- const body = await res.json();
- return { ok: true as const, intent: "load-scope", scope, results: unwrapResultsResponse(body) };
- }
+ const units = await handleUnitIntent(String(intent ?? ""), formData, api, params.id);
+ if (units) return units;
 
  if (intent === "set-cover") {
  // DB-16 — set/clear the report cover photo. The value is the R2 key of a
@@ -374,90 +298,8 @@ if (intent === "sign-inspector") {
  }
  }
 
- // Commercial PCA Phase M Task 10 — Compliance panel mutations. All ride the
- // BFF relay (no raw client fetch to /api/...) through the Task 6 compliance
- // API. Mirrors the save-pca-narrative / save-property-facts shape: relay
- // through createApi, return { ok: res.ok, intent }.
- if (intent === "compliance-signoff") {
-  const role = String(formData.get("role") ?? "");
-  const personId = String(formData.get("personId") ?? "").trim();
-  const name = String(formData.get("name") ?? "").trim();
-  const license = String(formData.get("license") ?? "").trim() || null;
-  const dualRole = formData.get("dualRole") === "true";
-  if ((role !== "field_observer" && role !== "pcr_reviewer")) {
-   return { ok: false as const, intent: "compliance-signoff" };
-  }
-  const res = await api.inspections[":id"].compliance.signoff.$post({
-   param: { id: params.id },
-   json: { role, ...(personId ? { personId } : {}), ...(name ? { name } : {}), license, dualRole },
-  });
-  return { ok: res.ok, intent: "compliance-signoff", role, ...(res.ok ? {} : { error: await refusalMessage(res, "The sign-off could not be recorded.") }) };
- }
-
- if (intent === "compliance-remove-signoff") {
-  const role = String(formData.get("role") ?? "");
-  if (role !== "field_observer" && role !== "pcr_reviewer") {
-   return { ok: false as const, intent: "compliance-remove-signoff" };
-  }
-  const res = await api.inspections[":id"].compliance.signoff[":role"].$delete({
-   param: { id: params.id, role },
-  });
-  return { ok: res.ok, intent: "compliance-remove-signoff", role };
- }
-
- if (intent === "compliance-doc-review-seed") {
-  // Not one of the Task 10 brief's five listed intents, but required so the
-  // checklist is reachable at all — nothing else in the app calls
-  // seedDocumentReview, so an inspector with an empty checklist would
-  // otherwise have no way to populate it.
-  const res = await api.inspections[":id"].compliance["doc-review"].seed.$post({
-   param: { id: params.id },
-  });
-  return { ok: res.ok, intent: "compliance-doc-review-seed" };
- }
-
- if (intent === "compliance-doc-review") {
-  const documentKey = String(formData.get("documentKey") ?? "");
-  if (!documentKey) return { ok: false as const, intent: "compliance-doc-review" };
-  const res = await api.inspections[":id"].compliance["doc-review"][":documentKey"].$patch({
-   param: { id: params.id, documentKey },
-   json: {
-    requested: formData.get("requested") === "true",
-    received: formData.get("received") === "true",
-    reviewed: formData.get("reviewed") === "true",
-    na: formData.get("na") === "true",
-    notes: String(formData.get("notes") ?? "") || null,
-   },
-  });
-  return { ok: res.ok, intent: "compliance-doc-review", documentKey };
- }
-
- if (intent === "compliance-psq") {
-  let responses: Record<string, unknown> = {};
-  try {
-   responses = JSON.parse(String(formData.get("responses") ?? "{}"));
-  } catch {
-   /* malformed payload — send the empty object rather than throwing */
-  }
-  const res = await api.inspections[":id"].compliance.psq.$put({
-   param: { id: params.id },
-   json: { responses },
-  });
-  return { ok: res.ok, intent: "compliance-psq" };
- }
-
- if (intent === "compliance-psq-status") {
-  const status = String(formData.get("status") ?? "");
-  if (status !== "sent" && status !== "received" && status !== "declined") {
-   return { ok: false as const, intent: "compliance-psq-status" };
-  }
-  const reason = formData.get("reason");
-  const res = await api.inspections[":id"].compliance.psq.status.$post({
-   param: { id: params.id },
-   json: { status, ...(reason ? { reason: String(reason) } : {}) },
-  });
-  return { ok: res.ok, intent: "compliance-psq-status", status };
- }
+ const compliance = await handleComplianceIntent(String(intent ?? ""), formData, api, params.id);
+ if (compliance) return compliance;
 
  // FE-2: photo upload rides the BFF relay like every other mutation —
  // the old client-side fetch('/api/…/upload') was unauthenticated in saas

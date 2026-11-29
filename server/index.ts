@@ -27,101 +27,21 @@ import { requestLog } from './lib/middleware/request-log';
 import { BUILD } from './generated/version';
 import { r2Keys } from './lib/r2-keys';
 
-import { setupWizardRoutes } from './features/setup-wizard';
 
 import { jwtAuthMiddleware } from './lib/middleware/jwt-auth';
 import { agentTermsGate } from './lib/middleware/agent-terms-gate';
 import { idempotencyMiddleware } from './lib/middleware/idempotency';
 
-import coreAuthRoutes, { ssoRootRoutes } from './api/auth';
-import testHooksRoutes from './api/test-hooks';
 import { verifyExportRoutes } from './api/public/verify-export';
 import { verifyLinkRoutes } from './api/public/verify-links';
 import { signRedirectRoutes } from './api/sign-redirect';
-import identityRoutes from './api/identity';
-import integrationsApiRoutes from './api/integrations';
-import integrationsAiRoutes from './api/integrations-ai';
-import integrationsTestStepsRoutes from './api/integrations-test-steps';
-import analyticsRoutes from './api/analytics';
-import billingRoutes from './api/billing';
-import usageRoutes from './api/usage';
 import { registerPortalIntegration } from './portal/integration.module';
-import { inspectionsRoutes } from './api/inspections';
-import tenantPresenceRoutes from './api/tenant-presence';
-import inspectionPrefsRoutes from './api/inspection-prefs';
-import aiRoutes from './api/ai';
-import { bookingsRoutes } from './api/bookings';
-import { smsPublicRoutes, smsWebhookRoutes, smsAdminRoutes } from './api/sms';
-import adminRoutes from './api/admin';
-import adminBrandingRoutes from './api/admin/branding';
-import adminDefectCategoriesRoutes from './api/admin/admin-defect-categories';
-import secretsRoutes from './api/secrets';
-import emailTemplateRoutes from './api/email-templates';
-import agentRoutes from './api/agent';
-import agentsRoutes from './api/agents';
-import agentSignupRoutes from './api/agent-signup';
-import { agentMagicLoginRequestRoutes, agentMagicLoginRedeemRoutes } from './api/agent/magic-login';
-import { agentReportContextRoutes } from './api/agent/report-context'; // Spec 3 Task 3
-import { agentNoticeRoutes } from './api/agent/notices'; // C3 — agent Notices inbox
-import { agentLoginRoutes } from './api/agent/login'; // Spec 3 Task 5
-import { agentTermsRoutes } from './api/agent/terms'; // the way out of the agent-terms gate
-import placesRoutes from './api/places';
-import { availabilityRoutes } from './api/availability';
-import calendarRoutes from './api/calendar';
-import calendarEventsRoutes from './api/calendar-events';
-import scheduleWeekSummaryRoutes from './api/schedule-week-summary';
-import teamRoutes from './api/team';
-import { clientRoutes } from './api/client';
-import contactRoutes from './api/contacts';
-import contactsImportRoutes from './api/contacts/import';
-import migrationIntakeRoutes from './api/migration-intake';
-import invoiceRoutes from './api/invoices';
-import { servicesRoutes } from './api/services';
-import automationsRoutes from './api/automations';
-import messageTemplateRoutes from './api/message-templates';
-import metricsRoutes from './api/metrics';
-import auditRoutes from './api/audit';
-import marketplaceRoutes from './api/marketplace';
-import dataRoutes from './api/data';
-import icsRoutes from './api/ics';
-import userRoutes from './api/users';
-import messageRoutes, { inspectorMessageRoutes, clientMessageRoutes } from './api/messages';
-import widgetRoutes from './api/widget';
-import notificationsRoutes from './api/notifications';
-import notificationPreferenceRoutes from './api/notification-preferences';
-import inspectionSyncRoutes from './api/inspection-sync';
-import recommendationsRoutes from './api/recommendations';
-import contractorTypesRoutes from './api/contractor-types';
-import credentialsRoutes from './api/credentials';
-import roleProfilesRoutes from './api/role-profiles';
-import ratingSystemsRoutes from './api/rating-systems';
-import eventsRoutes from './api/events';
-import inspectionTypesRoutes from './api/inspection-types';
-import inspectionRequestsRoutes from './api/inspection-requests';
-import repairBuilderRoutes from './api/repair-builder';
-import portalRoutes from './api/portal';
-import portalNoticeRoutes from './api/portal/notices';
-import portalNotificationPreferenceRoutes from './api/portal/notification-preferences';
-import tagsRoutes, { inspectionTagRoutes } from './api/tags';
-import publicSlugRoutes from './api/public-slug';
-import unsubscribeRoutes from './api/unsubscribe';
-import publicShareRoutes from './api/public-share';
-import publicReportRoutes from './api/public-report';
-import { publicUploadsRoutes } from './api/public/uploads';
-import clientDocumentsRoutes, { inspectorDocumentsRoutes } from './api/client-documents';
-import profileRoutes from './api/profile';
-import conciergeRoutes from './api/concierge';
-import sessionContextRoutes from './api/session-context';
-import qboRoutes from './api/qbo';
-import qboWebhookRoutes from './api/qbo-webhook';
-import qboOauthRoutes from './api/qbo-oauth';
-import { QBO_OAUTH_MOUNT } from './lib/qbo-oauth-paths';
-import stripeWebhookRoutes from './api/stripe-webhook';
-import agreementsRenderRoutes from './api/agreements-render';
-import evidenceRoutes from './api/evidence';
-import wellKnownRoutes from './api/well-known';
-import mcpGrantsRoutes from './api/mcp-grants';
 
+import { mountAuthRoutes } from './routes-auth';
+import { mountInspectionRoutes } from './routes-inspections';
+import { mountPublicRoutes } from './routes-public';
+import { mountAdminAgentRoutes } from './routes-admin-agent';
+import { mountWebhookRoutes } from './routes-webhooks';
 const app = new OpenAPIHono<HonoConfig>({
     // Intercept Zod validation failures so the response body carries a readable
     // `error.message` + per-field map, instead of the default ZodError dump that
@@ -299,196 +219,16 @@ registerPublishedReportLockGuard(app);
 // After the other inspection guards: an inspection restored from a package is an immutable copy.
 registerImportedInspectionGuard(app);
 
-// API Routes
-
-// Module Routes — chained so that `typeof routes` accumulates every sub-router's
-// path schema, enabling typed `hc<CoreApiType>()` API calls in the future.
-//
-// Currently the sub-routers themselves use void `.openapi()` calls, so the
-// merged schema carries only path shapes (not request/response types). Once
-// sub-routers are also refactored to chain their `.openapi()` calls, the full
-// endpoint types will propagate automatically through this chain.
-//
-// Middleware `.use()` and inline `.get()` handlers are kept as separate `app.*`
-// statements (above and below) since they don't affect the route type signature.
-// eslint-disable-next-line @typescript-eslint/no-unused-vars -- referenced via `typeof routes` on line 800 (CoreApiType export)
-const routes = app
-  // Auth mounts ONCE. `GET /sso` alone also answers at the root, because portal mints that absolute URL and the browser follows it.
-  .route('/api/auth', coreAuthRoutes)
-  .route('/', ssoRootRoutes)
-  // Agent unified link — the GET /agent/magic-login redeem handler. The entry does NOT forward that address: it is a page, and the
-  // page's Continue action calls this handler in-process, so the handler is never reached from outside the worker.
-  .route('/', agentMagicLoginRedeemRoutes)
-  // Test-only hooks, fail-closed behind E2E_EMAIL_SINK (404 in prod). See test-hooks.ts.
-  .route('/api/__test__', testHooksRoutes)
-  .route('/api/billing', billingRoutes)
-  .route('/api/usage', usageRoutes)
-  // Design System 0520 subsystem E — identity / integrations / analytics.
-  .route('/api/identities', identityRoutes)
-  .route('/api/integrations', integrationsApiRoutes)
-  // Its own base path, not a second router on /api/integrations: two routers
-  // under one path collapse to the first in the typed client, so the second's
-  // routes would exist at runtime and be uncallable from a loader.
-  .route('/api/integrations/ai', integrationsAiRoutes)
-  .route('/api/integrations/test-steps', integrationsTestStepsRoutes)
-  .route('/api/analytics', analyticsRoutes)
-  .route('/api/inspections', inspectionsRoutes)
-  .route('/api/credentials', credentialsRoutes)
-  // Design System 0520 subsystem B phase 2 — tenant-level presence channel
-  // (one WS per dashboard tab). Per-inspection presence is mounted inline on
-  // inspectionsRoutes above as /api/inspections/:id/presence/ws.
-  .route('/api/tenant', tenantPresenceRoutes)
-  // Workflow shortcuts PR — tenant-scoped editor preferences (clone defaults,
-  // auto-advance delay, pinned tag ids). GET returns merged defaults; PATCH
-  // validates and persists.
-  .route('/api/tenant/inspection-prefs', inspectionPrefsRoutes)
-  .route('/api/inspections', inspectionSyncRoutes)
-  // Sprint 3 S3-3 — tag link/unlink endpoints share the /api/inspections root
-  // so the URL carries inspection id + item id directly. Mounted before the
-  // generic inspection routes finish registering so OpenAPI catches both.
-  .route('/api/inspections', inspectionTagRoutes)
-  // Unified client portal ⑦ — authed INSPECTOR document routes. Shares the
-  // /api/inspections root (paths are /:id/documents). Behind the global JWT
-  // gate by default (/api/inspections/* is not in the isPublic allowlist).
-  .route('/api/inspections', inspectorDocumentsRoutes)
-  // Customer messaging ⑥ — authed INSPECTOR message routes. Shares the
-  // /api/inspections root (paths are /:id/messages...). Behind the global JWT
-  // gate by default (mirrors inspectorDocumentsRoutes). The static "messages"
-  // segment after :id keeps it disjoint from the per-id document/tag routes.
-  .route('/api/inspections', inspectorMessageRoutes)
-  .route('/api/tags', tagsRoutes)
-  .route('/api/inspection-requests', inspectionRequestsRoutes)
-  .route('/api/ai', aiRoutes)
-  // C-10 residual ③-A — public token-gated report/observe/invoice/inspector
-  // endpoints. Mounted first so its static paths win over the other public routers.
-  .route('/api/public', publicReportRoutes)
-  .route('/api/public', bookingsRoutes)
-  .route('/api/public/widget', widgetRoutes)
-  // Booking #7 Sprint A — slug availability check; under /api/public so the slug
-  // input on /settings/profile (and any future un-authed page) needs no JWT.
-  .route('/api/public', publicSlugRoutes)
-  // Booking #7 Sprint A — authenticated profile endpoints (slug write).
-  .route('/api/profile', profileRoutes)
-  // RRB builder CRUD — interactive repair request list authoring (Task 4).
-  .route('/api/public', repairBuilderRoutes)
-  // UC-C-7 — public share-token mint (customer Forward report flow).
-  .route('/api/public', publicShareRoutes)
-  // Unified client portal ⑦ — client document streaming upload/list/download/delete
-  // (router defines /inspections/:id/documents). Session- OR token-gated; the
-  // global JWT middleware skips /api/public/* so auth is performed in-route.
-  .route('/api/public', clientDocumentsRoutes)
-  // Customer messaging ⑥ — client message routes (router defines
-  // /inspections/:id/messages...). Session- OR token-gated via resolveClientActor;
-  // the global JWT middleware skips /api/public/* so auth is performed in-route.
-  .route('/api/public', clientMessageRoutes)
-  // Track L (D6) — the SMS opt-in pair (resolve/confirm) a person opens.
-  .route('/api/public', smsPublicRoutes)
-  // Signed email unsubscribe. MUST stay under /api/public — that prefix is what
-  // keeps it outside the agent-terms gate; see server/api/unsubscribe.ts.
-  .route('/api/public', unsubscribeRoutes)
-  // Native background uploads: authorized by the signed token in the query string, not a session.
-  .route('/api/public', publicUploadsRoutes)
-  // Unified client portal — magic-link request/redeem + session-gated data routes.
-  // The :tenant slug lives inside the route definitions (tenantRouter resolves it).
-  .route('/api/portal', portalRoutes)
-  // C3 — the client's Notices inbox, its own module under the same prefix.
-  .route('/api/portal', portalNoticeRoutes)
-  // The client's own notification settings (§4.1) — same portal-session auth.
-  .route('/api/portal', portalNotificationPreferenceRoutes)
-  .route('/api/admin', adminRoutes)
-  // Branding sub-router — extracted to fix hono/client type-collapse (C-10)
-  .route('/api/admin', adminBrandingRoutes)
-  // Evidence download — GET /api/admin/agreement-requests/:id/pdf + certificate.pdf
-  .route('/api/admin', evidenceRoutes)
-  // Secrets UI — GET/PUT/POST /api/admin/secrets for all 14 integration keys
-  .route('/api/admin', secretsRoutes)
-  // Track L — authed SMS consent attestation + test-send + consent status.
-  .route('/api/admin', smsAdminRoutes)
-  // Email-template CRUD + preview — GET/PUT/POST /api/admin/email-templates
-  .route('/api/admin', emailTemplateRoutes)
-  // Settings + Library IA — GET/POST/PUT/DELETE /api/admin/inspection-types
-  .route('/api/admin', inspectionTypesRoutes)
-  // Authoring unification Plan-4 module K — GET/POST/PUT/DELETE /api/admin/defect-categories
-  .route('/api/admin', adminDefectCategoriesRoutes)
-  .route('/api/agent', agentRoutes)
-  // Agent unified link (Spec 3 Task 2) — POST /api/agent/magic-login/request.
-  // The GET /agent/magic-login redeem handler is mounted at root (above); it is in-process only, called by the page's action.
-  .route('/api/agent', agentMagicLoginRequestRoutes)
-  .route('/api/agent', agentReportContextRoutes) // Spec 3 Task 3 — POST /api/agent/report-context
-  .route('/api/agent', agentNoticeRoutes) // C3 — the agent's Notices inbox
-  // Spec 3 Task 5 — POST /api/agent/login + POST /api/agent/login-link (core
-  // dual-mode front door: password primary, magic-link fallback).
-  .route('/api/agent', agentLoginRoutes)
-  // POST /api/agent/accept-terms — the door in the agent-terms gate.
-  .route('/api/agent', agentTermsRoutes)
-  // Agent Accounts A1 — invite + accept endpoints
-  .route('/api/agents', agentsRoutes)
-  // Agent Accounts A1 — self-serve signup
-  .route('/api/agent-signup', agentSignupRoutes)
-  // Agent Accounts A3 — concierge magic-link confirmation (public, no JWT)
-  .route('/api/concierge', conciergeRoutes)
-  // React Router v7 frontend session context (branding + user + deployment info)
-  .route('/api/session', sessionContextRoutes)
-  .route('/api/places', placesRoutes)
-  .route('/api/availability', availabilityRoutes)
-  // Mount /api/calendar/events BEFORE /api/calendar so the more-specific path takes precedence.
-  .route('/api/calendar/events', calendarEventsRoutes)
-  .route('/api/calendar', calendarRoutes)
-  .route('/api/schedule', scheduleWeekSummaryRoutes)
-  .route('/api/team', teamRoutes)
-  .route('/api/client', clientRoutes)
-  .route('/api/contacts', contactRoutes)
-  // Import sub-router — extracted to fix hono/client type-collapse (C-10)
-  .route('/api/contacts', contactsImportRoutes)
-  .route('/api/imports', migrationIntakeRoutes)
-  .route('/api/recommendations', recommendationsRoutes)
-  .route('/api/contractor-types', contractorTypesRoutes)
-  .route('/api/role-profiles', roleProfilesRoutes)
-  .route('/api/rating-systems', ratingSystemsRoutes)
-  .route('/api', eventsRoutes)
-  .route('/api/invoices', invoiceRoutes)
-  .route('/api/services', servicesRoutes)
-  .route('/api/automations', automationsRoutes)
-  .route('/api/message-templates', messageTemplateRoutes)
-  .route('/api/metrics', metricsRoutes)
-  .route('/api/audit', auditRoutes)
-  .route('/api/templates/marketplace', marketplaceRoutes)
-  .route('/api/data', dataRoutes)
-  .route('/api/ics', icsRoutes)
-  .route('/api/users', userRoutes)
-  // Lone cross-cutting messages summary: GET /api/messages/unread-count (sidebar
-  // badge). Per-inspection message routes live under /api/inspections or /api/public.
-  .route('/api/messages', messageRoutes)
-  .route('/api/notifications', notificationsRoutes)
-  .route('/api', notificationPreferenceRoutes)   // reader's own preferences (§4)
-  // Inbound webhooks mount at the TOP LEVEL, never under /api/: the producer
-  // owns the body schema, headers and signature, and none of the /api/*
-  // middleware applies — no CORS, no last-active touch, no idempotency guard
-  // (they dedupe via processed_webhook_events), and emphatically no
-  // subscription gate: a lapsed tenant is when a provider most needs delivery.
-  .route('/webhooks/quickbooks', qboWebhookRoutes)
-  // Browser-facing OAuth pair (/connect, /callback). The redirect_uri Intuit
-  // matches byte-for-byte comes from one constant; see lib/qbo-oauth-paths.ts.
-  .route(QBO_OAUTH_MOUNT, qboOauthRoutes)
-  // Management API, same prefix but AFTER the pair — its router-wide use('*')
-  // guards would else 401 Intuit's cookie-less /callback (qbo-api-mount.spec).
-  .route('/api/integrations/qbo', qboRoutes)
-  // :tenant is load-bearing — Stripe's verifier secret is per-tenant, so
-  // PUBLIC_PREFIXES must resolve it BEFORE the signature can be checked.
-  .route('/webhooks/stripe/:tenant', stripeWebhookRoutes)
-  .route('/webhooks/stripe', stripeWebhookRoutes)
-  // Track L (D9) — SMS inbound/status, compliance-status, email events.
-  .route('/webhooks', smsWebhookRoutes)
-  // Remote MCP OAuth — grant management API (self list/revoke + admin oversight).
-  // Mounted at /api/mcp so paths become /api/mcp/grants*.
-  .route('/api/mcp', mcpGrantsRoutes)
-  // Spec 5H — signed agreement render for Browser-Run PDF export (token-in-URL, no JWT).
-  .route('/m2m', agreementsRenderRoutes)
-  // Spec 5H — public key discovery for independent verification of tenant signing keys.
-  .route('/.well-known', wellKnownRoutes)
-  // Profile-gated setup wizard — 404s in saas modes (see features/setup-wizard).
-  .route('/setup', setupWizardRoutes())
-;
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- referenced via `typeof routes` (CoreApiType export below)
+const routes = mountWebhookRoutes(
+  mountAdminAgentRoutes(
+    mountPublicRoutes(
+      mountInspectionRoutes(
+        mountAuthRoutes(app),
+      ),
+    ),
+  ),
+);
 
 // Mount the SaaS portal M2M integration routes (the one composition seam).
 // No-op surface for standalone. The worker entry 404s these in standalone
@@ -646,3 +386,5 @@ export { app };
 // has 40+ intersected MergeSchemaPath entries. The frontend uses `as any` to
 // bridge this constraint until sub-router types are individually chained.
 export type CoreApiType = typeof routes;
+
+

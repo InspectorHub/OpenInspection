@@ -37,7 +37,6 @@
  * preventing silent manifest↔orchestrator drift.
  */
 import { and, eq, inArray, or } from 'drizzle-orm';
-import type { DrizzleD1Database } from 'drizzle-orm/d1';
 import {
     contacts,
     notificationPreferences,
@@ -63,59 +62,10 @@ import { eraseRepairRequests } from './erase-repair-requests';
 import { eraseReportViews, eraseReportTranslations } from './erase-report-artifacts';
 import { eraseStatutoryDetails } from './erase-statutory-details';
 import { holdGate, writeErasureLog } from './erasure-hold-gate';
+import { ANONYMIZED_TITLE, type AnyDb, type ErasureDecision, type ErasureSummary, type RunErasureInput } from './erasure-types';
+import { locateEnvelopes } from './erasure-envelopes';
+export type { ErasureDecision, ErasureSummary, RunErasureInput } from './erasure-types';
 
-/**
- * What a report title becomes. Not blank: a reader of the version chain needs
- * to see that a document existed and was deliberately cleared, not wonder
- * whether the field was never filled in.
- */
-const ANONYMIZED_TITLE = 'Inspection Report (details removed)';
-
-/**
- * A single recorded erasure decision (serialized into `decisions_json`).
- *
- * @declarationEmit Exported so the emitted `.d.ts` can NAME it: it surfaces in
- * an `AdminService` member's inferred return type, and a composite project
- * cannot reference an unexported alias there (TS4053).
- */
-export interface ErasureDecision {
-    table: string;
-    action: 'delete' | 'null' | 'erase_in_place' | 'preserve';
-    count: number;
-    legalBasis?: 'art_17_3_b' | 'art_17_3_e';
-    /** Unix-MS integer: signedAt + retentionYears. Present on in-place erasures. */
-    retentionExpiry?: number;
-    /** Set when this step threw (fail-closed accountability). */
-    error?: string;
-    /** Set on `preserve` only: why this was kept. */
-    holdReason?: string;
-}
-
-export interface RunErasureInput {
-    tenantId: string;
-    subjectEmail: string;
-    retentionYears: number;
-    requestedBy?: string;
-    identityBasis?: string;
-}
-
-export interface ErasureSummary {
-    /** `held` is NOT a flavour of `refused`: refused means we could not act,
-     *  held means we deliberately did not. See `erasure-hold-gate.ts`. */
-    status: 'completed' | 'partially_completed' | 'refused' | 'held';
-    anonymizedCount: number;
-    deletedCount: number;
-    retainedCount: number;
-    /** Scopes kept because a legal hold covers them — a different ground from
-     *  `retainedCount`, which counts rows kept under an Art. 17(3) exemption. */
-    preservedCount: number;
-    decisions: ErasureDecision[];
-    logId: string;
-}
-
-// Accept either the D1 drizzle type (prod) or the better-sqlite3 test db.
-// Both expose the same query-builder surface used here.
-type AnyDb = DrizzleD1Database<Record<string, unknown>> | { [k: string]: unknown };
 
 /**
  * Run a data-subject erasure for `subjectEmail` within `tenantId`. The caller
@@ -161,59 +111,8 @@ export async function runErasure(
     const gated = await holdGate(db, subject);
     if (gated) return gated;
 
-    // ── Locate agreement envelopes for the subject (signed vs draft split) ────
-    // Envelopes the subject is the named client on, OR is a signer on.
-    const byClient = await db.select().from(agreementRequests)
-        .where(and(eq(agreementRequests.tenantId, tenantId), eq(agreementRequests.clientEmail, subjectEmail)))
-        .all();
-    const signerRows = await db.select().from(agreementSigners)
-        .where(and(eq(agreementSigners.tenantId, tenantId), eq(agreementSigners.email, subjectEmail)))
-        .all();
+    const { evidenceEnvelopes, draftEnvelopes, earliestSignerSignedAt } = await locateEnvelopes(db, tenantId, subjectEmail);
 
-    const reqIdsFromSigners: string[] = signerRows.map((s: { requestId: string }) => s.requestId);
-    const envelopes = byClient as Array<{ id: string; status: string; signedAt: unknown }>;
-    if (reqIdsFromSigners.length > 0) {
-        const extra = await db.select().from(agreementRequests)
-            .where(and(eq(agreementRequests.tenantId, tenantId), inArray(agreementRequests.id, reqIdsFromSigners)))
-            .all();
-        const seen = new Set(envelopes.map((e) => e.id));
-        for (const e of extra as typeof envelopes) if (!seen.has(e.id)) { envelopes.push(e); seen.add(e.id); }
-    }
-
-    // An envelope holds retainable signed EVIDENCE if the envelope itself is
-    // signed OR ANY of its signer rows has signed — even when the envelope is
-    // still incomplete (e.g. completionPolicy 'all', one signer signed, others
-    // pending; envelope status 'viewed'/'sent', signed_at NULL). Such a partial
-    // envelope already carries collected signature evidence (image + IP + UA +
-    // audit chain) that must be ERASED-IN-PLACE-and-retained, never hard-deleted.
-    // Load, in ONE grouped query (tenant-scoped, no N+1), the request ids that
-    // have at least one signed signer row, and the EARLIEST signer signed_at per
-    // request (used to anchor retentionExpiry when the envelope's own signedAt is
-    // NULL). Only envelopes where NO signer has EVER signed are true drafts.
-    const earliestSignerSignedAt = new Map<string, number>();
-    const envelopeIds = envelopes.map((e) => e.id);
-    if (envelopeIds.length > 0) {
-        const allSigners = await db.select().from(agreementSigners)
-            .where(and(eq(agreementSigners.tenantId, tenantId), inArray(agreementSigners.requestId, envelopeIds)))
-            .all();
-        for (const s of allSigners as Array<{ requestId: string; status: string; signedAt: unknown }>) {
-            const sMs = toMs(s.signedAt);
-            const hasSigned = s.status === 'signed' || sMs != null;
-            if (!hasSigned) continue;
-            if (sMs != null) {
-                const prev = earliestSignerSignedAt.get(s.requestId);
-                if (prev == null || sMs < prev) earliestSignerSignedAt.set(s.requestId, sMs);
-            } else if (!earliestSignerSignedAt.has(s.requestId)) {
-                // Signed signer without a timestamp: record presence; a later row
-                // with a real timestamp may still tighten the anchor.
-                earliestSignerSignedAt.set(s.requestId, Number.POSITIVE_INFINITY);
-            }
-        }
-    }
-    const hasSignedEvidence = (e: { id: string; status: string; signedAt: unknown }) =>
-        e.status === 'signed' || toMs(e.signedAt) != null || earliestSignerSignedAt.has(e.id);
-    const evidenceEnvelopes = envelopes.filter(hasSignedEvidence);
-    const draftEnvelopes = envelopes.filter((e) => !hasSignedEvidence(e));
 
     // ── 1) Evidence envelopes: erase the SUBJECT'S signer rows in place (D5) ─
     // Tenant + subject email scoped, restricted to evidence-bearing envelopes so

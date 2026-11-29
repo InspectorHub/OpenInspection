@@ -58,7 +58,11 @@
  * an unreadable mount is the one case where the gate must say it went blind.
  */
 import { readFileSync, existsSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { dirname, resolve, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+
+/** Repo root, from this file in `scripts/lib/`. */
+const LIB_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
 /** Characters after which a `/` begins a regex literal rather than a division. */
 const REGEX_PRECEDERS = new Set(["", "(", ",", "=", ":", "[", "!", "&", "|", "?", "{", "}", ";", "+", "-", "*", "%", "~", "^", "<", ">", "\n"]);
@@ -211,6 +215,57 @@ function resolveConstant(identifier, file, source) {
 }
 
 /**
+ * The mount-group files a file composes through `mount*Routes(app)` calls.
+ *
+ * The file-size split moved the mount chain out of `server/index.ts` into
+ * `server/routes-*.ts`: each exports a `mountXRoutes(app)` that returns
+ * `app.route(...).route(...)`, and `server/index.ts` only composes them
+ * (`mountWebhookRoutes(mountAdminAgentRoutes(...mountAuthRoutes(app)))`).
+ * A scanner that reads only the entry file sees the handful of mounts still
+ * written there and goes blind to the ~93 the mount files register.
+ *
+ * A mount file is found by its VALUE import, never a `import type` one: the
+ * mount files import each other only as types (for the `ReturnType<typeof
+ * mountXRoutes>` parameter), and following a type import would re-collect a
+ * file that is already followed for real. The identifier must match
+ * `mount*Routes`; anything else imported from a routes file is not a mount
+ * group. Resolution is the same server-relative lookup the idempotency
+ * walker uses (`<spec>.ts`, `<spec>/index.ts`). Recursion follows a mount
+ * file that itself composes another mount group; `seen` stops a cycle.
+ *
+ * @returns {Array<{ path: string, label: string }>} absolute path + repo-relative label, in import order
+ */
+const MOUNT_FN_RE = /^mount\w+Routes$/;
+
+export function resolveMountFiles(file, rawSource, seen = new Set()) {
+  const found = [];
+  const text = stripComments(rawSource);
+  for (const m of text.matchAll(/import\s+(?!type\b)([^;]+?)\s+from\s*['"](\.[^'"]+)['"]/g)) {
+    const clause = m[1];
+    const idents = [];
+    const defaultMatch = clause.match(/^\s*(\w+)/);
+    if (defaultMatch) idents.push(defaultMatch[1]);
+    const named = clause.match(/\{([\s\S]*)\}/);
+    if (named) {
+      for (const part of named[1].split(",")) {
+        const t = part.trim();
+        if (!t) continue;
+        const as = t.match(/^(\w+)\s+as\s+(\w+)$/);
+        idents.push(as ? as[2] : t);
+      }
+    }
+    if (!idents.some((ident) => MOUNT_FN_RE.test(ident))) continue;
+    const base = resolve(dirname(file), m[2]);
+    const candidate = [`${base}.ts`, `${base}.tsx`, resolve(base, "index.ts")].find((p) => existsSync(p));
+    if (!candidate || seen.has(candidate)) continue;
+    seen.add(candidate);
+    found.push({ path: candidate, label: relative(LIB_ROOT, candidate).split("\\").join("/") });
+    found.push(...resolveMountFiles(candidate, readFileSync(candidate, "utf8"), seen));
+  }
+  return found;
+}
+
+/**
  * Collect the mount points a file registers.
  *
  * @param {string} file absolute path (used for import resolution and reporting)
@@ -220,8 +275,13 @@ function resolveConstant(identifier, file, source) {
  *   `mounts` are from comment-stripped source; `raw` from the source as written.
  *   `dropped` names the literals that stripping removed — the number a human
  *   checks to confirm stripping ate comments and not routes.
+ *
+ * Mounts registered by a `mount*Routes` group the file composes are collected
+ * from that group file as well, labelled with the group file's own path — the
+ * entry file's count is the count of what the entry serves, not of what is
+ * written literally in it. A file that composes no mount group is unaffected.
  */
-export function collectMounts(file, rawSource, label) {
+export function collectMounts(file, rawSource, label, seen = new Set()) {
   const scan = (text) => {
     const found = [];
     const unresolved = [];
@@ -250,7 +310,22 @@ export function collectMounts(file, rawSource, label) {
     .filter((x) => !keep.has(`${x.path}@${x.line}`))
     .map((x) => `${x.path} (${label}:${x.line})`);
 
-  return { mounts: strippedRun.found, raw: rawRun.found, dropped, unresolved: strippedRun.unresolved };
+  // Follow the mount groups this file composes (see resolveMountFiles):
+  // their `.route(...)` calls are mounts of this entry just as surely as
+  // the ones written in it. `seen` is shared across the recursion so a
+  // group reached twice is collected once.
+  const followed = { mounts: [...strippedRun.found], raw: [...rawRun.found], dropped, unresolved: [...strippedRun.unresolved] };
+  if (!seen.has(file)) {
+    seen.add(file);
+    for (const mountFile of resolveMountFiles(file, rawSource, seen)) {
+      const sub = collectMounts(mountFile.path, readFileSync(mountFile.path, "utf8"), mountFile.label, seen);
+      followed.mounts.push(...sub.mounts);
+      followed.raw.push(...sub.raw);
+      followed.dropped.push(...sub.dropped);
+      followed.unresolved.push(...sub.unresolved);
+    }
+  }
+  return followed;
 }
 
 /** Read a source file for the gates, with a clear failure if it has moved. */

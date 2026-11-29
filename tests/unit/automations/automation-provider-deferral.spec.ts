@@ -91,13 +91,13 @@ describe('providerOutcomeFor', () => {
 describe('applyProviderOutcome', () => {
     it('keeps a deferred row PENDING and moves send_at', async () => {
         const { db, set } = fakeDb();
-        await applyProviderOutcome(db, 'log-1', { action: 'defer', sendAtMs: 5_000, reason: RATE_LIMIT_DEFER_REASON });
+        await applyProviderOutcome(db, 'tenant-1', 'log-1', { action: 'defer', sendAtMs: 5_000, reason: RATE_LIMIT_DEFER_REASON });
         expect(set).toHaveBeenCalledWith({ status: 'pending', error: RATE_LIMIT_DEFER_REASON, sendAt: new Date(5_000) });
     });
 
     it('marks a failed row failed with the reason', async () => {
         const { db, set } = fakeDb();
-        await applyProviderOutcome(db, 'log-1', { action: 'fail', reason: MONTHLY_QUOTA_FAIL_REASON });
+        await applyProviderOutcome(db, 'tenant-1', 'log-1', { action: 'fail', reason: MONTHLY_QUOTA_FAIL_REASON });
         expect(set).toHaveBeenCalledWith({ status: 'failed', error: MONTHLY_QUOTA_FAIL_REASON });
     });
 

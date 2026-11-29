@@ -37,7 +37,7 @@
 import { readFileSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { resolveEnum } from './lib/resolve-enum.mjs';
+import { parseColumnBody } from './lib/drizzle-column-body.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(root, 'docs', 'reference', 'database-schema.md');
@@ -140,6 +140,11 @@ function walk(dir) {
         e.isDirectory() ? walk(join(dir, e.name)) : (e.name.endsWith('.ts') ? [join(dir, e.name)] : []));
 }
 const meta = {};
+// Plain columns objects split out of a table file (`export const X = { ... }`
+// spread back into the table literal as `...X`); keyed by object name, merged
+// into their table below. Parsed by the same parser as the tables, so a
+// spread column keeps its comment and its enum.
+const objects = {};
 // Counted from the schema text rather than the migrations: the storage type is
 // `integer` either way, and only the Drizzle mode says whether the integer is
 // seconds or milliseconds.
@@ -153,54 +158,37 @@ for (const file of walk(join(root, 'server', 'lib', 'db', 'schema'))) {
     const rel = file.slice(root.length + 1).replace(/\\/g, '/');
     for (let i = 0; i < lines.length; i++) {
         const t = lines[i].match(/export const \w+ = sqliteTable\(\s*'([a-z_0-9]+)'/);
-        if (!t) continue;
+        const o = !t && lines[i].match(/export const (\w+) = \{/);
+        if (!t && !o) continue;
         const doc = [];
-        for (let j = i - 1; j >= 0; j--) {
+        if (t) for (let j = i - 1; j >= 0; j--) {
             const s = lines[j].trim();
             if (!/^(\/\/|\*|\/\*)/.test(s) && s !== '*/') break;
             const c = s.replace(/^(\/\*\*?|\/\/+|\*\/|\*)\s?/, '').replace(/\*\/\s*$/, '').trim();
             if (c) doc.unshift(c);
         }
-        const entry = { file: rel, doc: doc.join(' '), cols: {} };
-        let buf = [], depth = 0, k = i;
-        for (; k < lines.length; k++) {
-            const ln = lines[k];
-            depth += (ln.match(/\{/g) || []).length - (ln.match(/\}/g) || []).length;
-            const s = ln.trim();
-            if (/^(\/\/|\*|\/\*)/.test(s) || s === '*/') {
-                const c = s.replace(/^(\/\*\*?|\/\/+|\*\/|\*)\s?/, '').replace(/\*\/\s*$/, '').trim();
-                if (c) buf.push(c);
-            } else {
-                const c = s.match(/^(\w+):\s*(?:text|integer|real|blob)\(\s*['"]([a-z_0-9]+)['"]/);
-                if (c) {
-                    // Read the NEXT line only when this one leaves the column's
-                    // own call open, which a wrapped `enum: [...]` does. Joining
-                    // unconditionally handed 16 columns the enum belonging to
-                    // the column BELOW: `client_name` documented as the
-                    // signature statuses, `price_cents` as having values at all.
-                    // A plausible-looking name hid it until names began
-                    // resolving to their values.
-                    const unclosed = (ln.match(/\(/g) || []).length - (ln.match(/\)/g) || []).length;
-                    const probe = unclosed > 0 ? `${ln} ${lines[k + 1] || ''}` : ln;
-                    const en = probe.match(/enum:\s*(\[[^\]]*\]|[\w.]+)/);
-                    // A TRAILING comment documents its column just as well as a
-                    // preceding one, and this file is full of them
-                    // (`tokenHash: text('token_hash'), // SHA-256 hex; NULL on …`).
-                    // Reading only the lines above counted those columns as
-                    // undocumented and would have sent someone to write a second
-                    // comment beside the one already there.
-                    const tail = s.match(/,\s*\/\/\s*(.+)$/);
-                    const parts = buf.slice();
-                    if (tail) parts.push(tail[1].trim());
-                    entry.cols[c[2]] = { prop: c[1], raw: parts.join(' '), enum: resolveEnum(en ? en[1] : null, raw, dirname(file)) };
-                }
-                buf = [];
-            }
-            if (depth <= 0 && k > i) break;
-        }
-        meta[t[1]] = entry;
-        i = k;
+        const { cols, spreads, end } = parseColumnBody(lines, i, raw, file);
+        if (t) meta[t[1]] = { file: rel, doc: doc.join(' '), cols, spreads };
+        else objects[o[1]] = { file: rel, cols };
+        i = end;
     }
+}
+
+// A table tail split out for the file-size cap into a plain columns object
+// (`...tenantConfigExtraColumns`) is parsed as its own body above; merge it
+// back into the table that spreads it, so the doc keeps the descriptions and
+// enums the split moved. Inline columns win on a name clash. A spread the
+// generator cannot find is a parse failure, not a table with fewer columns.
+for (const entry of Object.values(meta)) {
+    for (const name of entry.spreads ?? []) {
+        const obj = objects[name];
+        if (!obj) {
+            console.error(`[schema-doc] a table spreads ...${name} but no such columns object was found in server/lib/db/schema/.`);
+            process.exit(1);
+        }
+        for (const [col, v] of Object.entries(obj.cols)) entry.cols[col] ??= v;
+    }
+    delete entry.spreads;
 }
 
 // ── descriptions ────────────────────────────────────────────────────────────

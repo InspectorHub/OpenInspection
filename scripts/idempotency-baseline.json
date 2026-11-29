@@ -12,8 +12,8 @@
         "run so it is never silently forgotten."
     ],
     "coverage": {
-        "declaredMutating": 371,
-        "resolvedMutating": 371
+        "declaredMutating": 374,
+        "resolvedMutating": 374
     },
     "knownUnreachable": {},
     "uncoveredByDesign": {

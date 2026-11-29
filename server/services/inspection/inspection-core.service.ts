@@ -1,17 +1,16 @@
-import { eq, and, inArray } from 'drizzle-orm';
-import { inspections, inspectionResults, templates, tenantConfigs, agreementRequests } from '../../lib/db/schema';
-import { resolveAgentRepairAccess, type AgentRepairAccess } from '../../lib/people/agent-repair-access';
-import { contacts } from '../../lib/db/schema/contact';
+import { eq, and } from 'drizzle-orm';
+import { inspections, templates, tenantConfigs, agreementRequests } from '../../lib/db/schema';
+import { type AgentRepairAccess } from '../../lib/people/agent-repair-access';
 import { runCreatePipeline, pipelineInputFrom, type CreatePipelineOptions } from './create-pipeline';
 import { isUniqueViolation } from '../../lib/db/unique-violation';
 import { PeopleService } from '../people.service';
 import { AppError, ErrorCode, Errors } from '../../lib/errors';
 import { safeISODate } from '../../lib/date';
-import { computePreflightFromData } from '../../lib/preflight';
 import { INSPECTION_STATUS, type InspectionStatus } from '../../lib/status/inspection-status';
 import type { InspectionScope } from '../../lib/inspection/visibility';
 import type { Inspection, InspectionListParams, CoreCreateInspectionData } from './shared';
 import { InspectionSubService } from './base';
+import { resolveAgentRepairAccessForTenant, assertContactsBelongToTenant, computeInspectionPreflight } from './inspection-core-helpers';
 import { ServiceService } from '../service.service';
 import type { ScopedDB } from '../../lib/db/scoped';
 import type { ImagesBinding } from '../../lib/media/strip-exif';
@@ -71,36 +70,19 @@ export class InspectionCoreService extends InspectionSubService {
     }
 
     /**
-     * Guard: every non-null id in `ids` must be a `contacts` row that belongs
-     * to `tenantId`. Throws BadRequest for the first id that fails — preventing
-     * cross-tenant contact/agent references from being persisted (D1 does not
-     * enforce FK constraints at runtime, so this is the application-layer gate).
      * IA-35 / IA-73 — the tenant's policy for whether agents may act on the
-     * repair request list (`off` / `read` / `readwrite`). Stored in the
-     * inspectionPrefs JSON; absent → `read` (DEFAULT_AGENT_REPAIR_ACCESS).
+     * repair request list. Body in `./inspection-core-helpers`.
      */
     async getAgentRepairAccess(tenantId: string): Promise<AgentRepairAccess> {
-        const db = this.getDrizzle();
-        const row = await db.select({ prefs: tenantConfigs.inspectionPrefs })
-            .from(tenantConfigs)
-            .where(eq(tenantConfigs.tenantId, tenantId))
-            .get();
-        // Shared with the agent portal, which decides what to OFFER from the
-        // same answer this enforces.
-        return resolveAgentRepairAccess(row?.prefs);
+        return resolveAgentRepairAccessForTenant(this.getDrizzle(), tenantId);
     }
 
     /**
      * Called in createInspection before the inspections insert.
+     * Body in `./inspection-core-helpers`.
      */
     private async assertContactsBelongToTenant(tenantId: string, ids: Array<string | null | undefined>) {
-        const want = ids.filter((x): x is string => !!x);
-        if (!want.length) return;
-        const db = this.getDrizzle();
-        const found = await db.select({ id: contacts.id }).from(contacts)
-            .where(and(eq(contacts.tenantId, tenantId), inArray(contacts.id, want))).all();
-        const ok = new Set(found.map(r => r.id as string));
-        for (const id of want) if (!ok.has(id)) throw Errors.BadRequest('Unknown contact for this workspace');
+        return assertContactsBelongToTenant(this.getDrizzle(), tenantId, ids);
     }
 
     /** Lists inspections with pagination and filtering. Body in `./inspection-query.service`. */
@@ -115,36 +97,12 @@ export class InspectionCoreService extends InspectionSubService {
 
     /**
      * Design System 0520 subsystem E P1.2 — Publish pre-flight gates.
-     *
-     * Loads the inspection + parsed inspection_results.data and
-     * delegates to the pure aggregator in server/lib/preflight.ts.
+     * Body in `./inspection-core-helpers`.
      */
     async computePreflight(inspectionId: string, tenantId: string) {
         if (!this.sdb) throw new Error('ScopedDB session missing');
 
-        const ins = await this.sdb.getById(inspections, inspectionId);
-        if (!ins) throw Errors.NotFound('Inspection not found');
-
-        const resultsRow = await this.sdb.raw.select().from(inspectionResults)
-            .where(and(eq(inspectionResults.inspectionId, inspectionId), eq(inspectionResults.tenantId, tenantId)))
-            .get();
-        const items: Record<string, { rating?: unknown; value?: unknown }> = (() => {
-            const raw = resultsRow?.data;
-            if (!raw) return {};
-            try {
-                const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
-                return (parsed && typeof parsed === 'object') ? parsed as Record<string, never> : {};
-            } catch { return {}; }
-        })();
-
-        return computePreflightFromData(
-            {
-                coverPhotoId:      (ins.coverPhotoId as string | null) ?? null,
-                propertyFacts:     (ins.propertyFacts as Record<string, unknown> | null) ?? null,
-                agreementSignedAt: (ins.agreementSignedAt as number | null) ?? null,
-            },
-            items,
-        );
+        return computeInspectionPreflight(this.sdb, inspectionId, tenantId);
     }
 
     async getInspection(id: string, tenantId: string) {

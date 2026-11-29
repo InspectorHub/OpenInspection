@@ -30,23 +30,23 @@
       "category": "self-guarded-in-handler",
       "reason": "handler throws 401 unless c.get(agentUserId) is set, then records acceptance for that agent only"
     },
-    "server/api/auth.ts::POST /change-password": {
+    "server/api/auth/routes.ts::POST /change-password": {
       "category": "authenticated-any-role",
       "reason": "own account: handler 401s without user.sub and requires the current password; agents refused centrally"
     },
-    "server/api/auth.ts::POST /forgot-password": {
+    "server/api/auth/routes.ts::POST /forgot-password": {
       "category": "public-by-design",
       "reason": "in ANONYMOUS_API_ALLOW: password reset request, sent without a session; handler answers uniformly"
     },
-    "server/api/auth.ts::POST /join": {
+    "server/api/auth/routes.ts::POST /join": {
       "category": "token-track",
       "reason": "in ANONYMOUS_API_ALLOW: accepting an invitation; the invite token is the credential (joinTeam verifies it)"
     },
-    "server/api/auth.ts::POST /reset-password": {
+    "server/api/auth/routes.ts::POST /reset-password": {
       "category": "token-track",
       "reason": "in ANONYMOUS_API_ALLOW: the emailed reset token is the credential (resetPassword verifies it)"
     },
-    "server/api/auth.ts::POST /setup": {
+    "server/api/auth/routes.ts::POST /setup": {
       "category": "self-guarded-in-handler",
       "reason": "isAuthPublic path; handler refuses with 409 once any tenant user exists and requires the SETUP_CODE secret (fails closed when unset)"
     },
@@ -74,11 +74,11 @@
       "category": "authenticated-any-role",
       "reason": "own account: rate-limited, loadCurrentUser, verifies the code against that user pending secret; agents refused centrally"
     },
-    "server/api/bookings/agreement.ts::POST /agreements/:token/decline": {
+    "server/api/bookings/agreement-routes.ts::POST /agreements/:token/decline": {
       "category": "token-track",
       "reason": "public signing page; the presented token resolves to a signer or 404"
     },
-    "server/api/bookings/agreement.ts::POST /agreements/:token/sign": {
+    "server/api/bookings/agreement-routes.ts::POST /agreements/:token/sign": {
       "category": "token-track",
       "reason": "public signing page; the presented token resolves to a signer (getSignerByPresentedToken) or 404"
     },
@@ -154,11 +154,11 @@
       "category": "authenticated-any-role",
       "reason": "own notices: requireUserId (401 without a session) and every write is scoped to that user"
     },
-    "server/api/portal.ts::POST /{tenant}/logout": {
+    "server/api/portal-routes.ts::POST /{tenant}/logout": {
       "category": "public-by-design",
       "reason": "/api/portal/ is public: only clears the portal cookie; idempotent and tenant-agnostic"
     },
-    "server/api/portal.ts::POST /{tenant}/request-link": {
+    "server/api/portal-routes.ts::POST /{tenant}/request-link": {
       "category": "public-by-design",
       "reason": "/api/portal/ is public: asks for a sign-in link by email; answers uniformly whether or not the address has access"
     },
@@ -170,7 +170,7 @@
       "category": "authenticated-any-role",
       "reason": "own profile photo: handler 401s without user.sub and stores under that user key; agents refused centrally"
     },
-    "server/api/public-report.ts::POST /inspections/{id}/pay-intent": {
+    "server/api/public/report-routes.ts::POST /inspections/{id}/pay-intent": {
       "category": "token-track",
       "reason": "resolveClientActor: client or co-client grant required (401 otherwise); refuses a tenant mismatch"
     },
@@ -242,7 +242,7 @@
       "category": "token-track",
       "reason": "/repair-request/ is token-track: the share token in the path is the credential and the report must be published"
     },
-    "server/api/sms.ts::POST /sms/inbound/:tenant": {
+    "server/api/sms/webhook-routes.ts::POST /sms/inbound/:tenant": {
       "category": "webhook-signature",
       "reason": "/webhooks/ prefix: verifies the provider signature with the company own secret before acting"
     },

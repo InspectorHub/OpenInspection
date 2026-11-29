@@ -69,7 +69,7 @@ describe('automation delivery — cooling-window refusal', () => {
     it('re-schedules to the unlock instant and leaves the row PENDING, so the message is still owed', async () => {
         const { db, set } = fakeDb();
         const now = 1_000_000;
-        await deferUntilCoolingWindowOpens(db, 'log-1', now + 3_600_000, now);
+        await deferUntilCoolingWindowOpens(db, 'tenant-1', 'log-1', now + 3_600_000, now);
         expect(set).toHaveBeenCalledWith({
             status: 'pending',
             error: COOLING_WINDOW_DEFER_REASON,
@@ -80,14 +80,14 @@ describe('automation delivery — cooling-window refusal', () => {
     it('floors an unlock already in the past, so the same refusal cannot re-run every tick forever', async () => {
         const { db, set } = fakeDb();
         const now = 1_000_000;
-        await deferUntilCoolingWindowOpens(db, 'log-1', now - 500_000, now);
+        await deferUntilCoolingWindowOpens(db, 'tenant-1', 'log-1', now - 500_000, now);
         expect((set.mock.calls[0][0] as { sendAt: Date }).sendAt.getTime()).toBe(now + 60_000);
     });
 
     it('caps an unlock beyond the window\'s own length — the policy never asked to hide a report longer', async () => {
         const { db, set } = fakeDb();
         const now = 1_000_000;
-        await deferUntilCoolingWindowOpens(db, 'log-1', now + COOLING_WINDOW_MS * 9, now);
+        await deferUntilCoolingWindowOpens(db, 'tenant-1', 'log-1', now + COOLING_WINDOW_MS * 9, now);
         expect((set.mock.calls[0][0] as { sendAt: Date }).sendAt.getTime()).toBe(now + COOLING_WINDOW_MS);
     });
 

@@ -227,9 +227,14 @@ describe('the three catalogue parsers are one shape', () => {
     // `check-non-translatable.mjs` and the two siblings kept the broken copy for
     // as long as nobody renamed a catalogue. Prose asking the next person to
     // keep them in sync is what failed the first time; this asserts it instead.
+    //
+    // The erasure parser lives in `check-erasure-manifest-lib.mjs` (split out of
+    // `check-erasure-manifest.mjs` under the file-size cap); the main gate
+    // imports `arrayBody` from it, pinned by the test below, so this list names
+    // the file that actually holds the declaration lookup.
     const PARSERS = [
         'scripts/check-non-translatable.mjs',
-        'scripts/check-erasure-manifest.mjs',
+        'scripts/check-erasure-manifest-lib.mjs',
         'scripts/check-retention-manifest.mjs',
     ];
     const readGate = (rel: string) => readFileSync(path.join(ROOT, rel), 'utf8');
@@ -245,6 +250,16 @@ describe('the three catalogue parsers are one shape', () => {
         // this says the wrong one is gone. A parser carrying both — a fixed
         // `arrayBody` beside a forgotten second copy — satisfies only the first.
         expect(readGate(rel)).not.toContain(PREFIX_SEARCH);
+    });
+
+    it('scripts/check-erasure-manifest.mjs still locates its arrays through the lib parser', () => {
+        // The anchored lookup above is pinned in the lib file; this pins the
+        // wiring, so the gate cannot silently stop using it (e.g. by growing
+        // its own prefix search) while the lib copy stays correct.
+        const main = readGate('scripts/check-erasure-manifest.mjs');
+        expect(main).toContain('from "./check-erasure-manifest-lib.mjs"');
+        expect(main).toContain('arrayBody,');
+        expect(main).toContain('arrayBody(src, "ERASURE_MANIFEST")');
     });
 });
 

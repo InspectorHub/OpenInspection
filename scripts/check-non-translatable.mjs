@@ -60,6 +60,7 @@
  */
 import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
+import { locatorOccurs, objectLiterals, parseEntry } from "./lib/non-translatable-parse.mjs";
 
 const ROOT = new URL("..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
 
@@ -111,22 +112,6 @@ const REQUIRED_CATEGORIES = [
  */
 const CATALOGUE_IMPORT = /from\s+['"]~\/paraglide\/(messages|runtime)['"]/;
 
-/**
- * Does `locator` still occur in `text`?
- *
- * An identifier-shaped locator is matched on IDENTIFIER BOUNDARIES, not as a
- * substring, and that distinction was also a live hole: renaming
- * `userReliance` to `userRelianceText` left `text.includes('userReliance')`
- * true, so the gate reported coverage of a constant that no longer exists under
- * that name. Prose locators ('Limitation of Liability') stay a plain substring
- * search — a heading is not an identifier and has no boundaries to respect.
- */
-function locatorOccurs(text, locator) {
-    if (/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(locator)) {
-        return new RegExp(`(?<![A-Za-z0-9_$])${locator}(?![A-Za-z0-9_$])`).test(text);
-    }
-    return text.includes(locator);
-}
 
 const errors = [];
 
@@ -186,37 +171,7 @@ function arrayBody(text, name) {
     return null;
 }
 
-/** Split an array body into its top-level `{ ... }` object literals. */
-function objectLiterals(body) {
-    const out = [];
-    let depth = 0;
-    let buf = "";
-    for (const ch of body) {
-        if (ch === "{") {
-            depth++;
-            buf += ch;
-        } else if (ch === "}") {
-            depth--;
-            buf += ch;
-            if (depth === 0) {
-                out.push(buf);
-                buf = "";
-            }
-        } else if (depth > 0) {
-            buf += ch;
-        }
-    }
-    return out;
-}
 
-/** Pull `key: 'value'` string-literal pairs out of one object literal. */
-function parseEntry(literal) {
-    const entry = {};
-    const re = /(\w+)\s*:\s*'((?:[^'\\]|\\.)*)'/g;
-    let m;
-    while ((m = re.exec(literal)) !== null) entry[m[1]] = m[2].replace(/\\'/g, "'");
-    return entry;
-}
 
 function readArray(name) {
     const body = arrayBody(src, name);

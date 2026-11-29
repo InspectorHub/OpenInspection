@@ -6,7 +6,7 @@
   ],
   "globalMiddlewareUse": 12,
   "fanOutTotals": {
-    "files": 169,
+    "files": 176,
     "dollarMethods": 611,
     "apiWorker": 11
   },
@@ -59,13 +59,25 @@
       "dollarMethods": 4,
       "apiWorker": 0
     },
+    "app/lib/inspector-portal-action.server.ts": {
+      "dollarMethods": 15,
+      "apiWorker": 0
+    },
     "app/lib/inspector-portal-actions.ts": {
       "dollarMethods": 9,
       "apiWorker": 0
     },
+    "app/lib/inspector-portal-loader.server.ts": {
+      "dollarMethods": 10,
+      "apiWorker": 1
+    },
     "app/lib/portal-exchange.ts": {
       "dollarMethods": 2,
       "apiWorker": 0
+    },
+    "app/lib/portal-hub-sections.ts": {
+      "dollarMethods": 0,
+      "apiWorker": 1
     },
     "app/lib/portal-notices.ts": {
       "dollarMethods": 4,
@@ -191,12 +203,16 @@
       "dollarMethods": 2,
       "apiWorker": 0
     },
+    "app/routes/calendar.loader.server.ts": {
+      "dollarMethods": 3,
+      "apiWorker": 0
+    },
     "app/routes/calendar.reschedule.server.ts": {
       "dollarMethods": 1,
       "apiWorker": 0
     },
     "app/routes/calendar.tsx": {
-      "dollarMethods": 6,
+      "dollarMethods": 3,
       "apiWorker": 0
     },
     "app/routes/comments.tsx": {
@@ -215,6 +231,10 @@
       "dollarMethods": 1,
       "apiWorker": 0
     },
+    "app/routes/inspection-edit/action-compliance.server.ts": {
+      "dollarMethods": 6,
+      "apiWorker": 0
+    },
     "app/routes/inspection-edit/action-edit-again.server.ts": {
       "dollarMethods": 1,
       "apiWorker": 0
@@ -227,29 +247,37 @@
       "dollarMethods": 3,
       "apiWorker": 0
     },
+    "app/routes/inspection-edit/action-units.server.ts": {
+      "dollarMethods": 7,
+      "apiWorker": 0
+    },
     "app/routes/inspection-edit/action.server.ts": {
-      "dollarMethods": 33,
+      "dollarMethods": 20,
+      "apiWorker": 0
+    },
+    "app/routes/inspection-edit/loader-optional.server.ts": {
+      "dollarMethods": 5,
       "apiWorker": 0
     },
     "app/routes/inspection-edit/loader.server.ts": {
-      "dollarMethods": 12,
+      "dollarMethods": 7,
       "apiWorker": 0
     },
     "app/routes/inspection-repair-requests.tsx": {
       "dollarMethods": 1,
       "apiWorker": 0
     },
-    "app/routes/inspections.new.tsx": {
+    "app/routes/inspections-action.server.ts": {
+      "dollarMethods": 3,
+      "apiWorker": 0
+    },
+    "app/routes/inspections-loader.server.ts": {
       "dollarMethods": 4,
       "apiWorker": 0
     },
-    "app/routes/inspections.tsx": {
-      "dollarMethods": 7,
+    "app/routes/inspections.new.tsx": {
+      "dollarMethods": 4,
       "apiWorker": 0
-    },
-    "app/routes/inspector-portal.tsx": {
-      "dollarMethods": 25,
-      "apiWorker": 1
     },
     "app/routes/invoices.tsx": {
       "dollarMethods": 8,
@@ -330,10 +358,6 @@
     "app/routes/public/portal-auth.tsx": {
       "dollarMethods": 1,
       "apiWorker": 0
-    },
-    "app/routes/public/portal-inspection.tsx": {
-      "dollarMethods": 0,
-      "apiWorker": 1
     },
     "app/routes/public/portal-notifications.tsx": {
       "dollarMethods": 2,
@@ -619,8 +643,12 @@
       "dollarMethods": 11,
       "apiWorker": 0
     },
+    "app/routes/settings-profile-action.server.ts": {
+      "dollarMethods": 12,
+      "apiWorker": 0
+    },
     "app/routes/settings-profile.tsx": {
-      "dollarMethods": 14,
+      "dollarMethods": 2,
       "apiWorker": 0
     },
     "app/routes/settings-schedule.tsx": {
@@ -675,7 +703,7 @@
       "dollarMethods": 3,
       "apiWorker": 0
     },
-    "app/routes/template-edit.tsx": {
+    "app/routes/template-edit.server.ts": {
       "dollarMethods": 3,
       "apiWorker": 0
     },

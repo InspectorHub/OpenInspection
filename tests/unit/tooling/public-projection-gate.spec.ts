@@ -8,7 +8,7 @@ import { detectPublicProjection, MIN_REASON } from '../../../scripts/lib/public-
 // @ts-expect-error -- plain .mjs helper.
 import { CONTAINER_NAMES, CONTAINER_SUFFIX, JSON_COLUMN_NAMES, jsonColumnNamesIn } from '../../../scripts/lib/public-projection-containers.mjs';
 // @ts-expect-error -- plain .mjs helper.
-import { CONTROLS, DELEGATES, OUT_OF_SCOPE, PAGE_PATHS, PUBLIC_MODULES, missedControls, parseMounts, publicMounts, publicPathModules, readOpenPaths, readPathConstants } from '../../../scripts/check-public-projection.mjs';
+import { CONTROLS, DELEGATES, OUT_OF_SCOPE, PAGE_PATHS, PUBLIC_MODULES, entryMountFiles, missedControls, parseMounts, publicMounts, publicPathModules, readOpenPaths, readPathConstants } from '../../../scripts/check-public-projection.mjs';
 
 interface Hit { line: number; rule: string }
 const run = (src: string) => detectPublicProjection(src, 'route.ts') as { sites: number; violations: Hit[] };
@@ -419,8 +419,17 @@ describe('the gate run as a command', () => {
         expect(PUBLIC_MODULES).toContain(':(glob)server/api/client.ts');
     });
 
+    it('follows a mount group split out of the entry, and not a type-only import of one', () => {
+        expect(entryMountFiles(
+            "import { mountAdminAgentRoutes } from './routes-admin-agent';" + NL
+            + "import type { mountAuthRoutes } from './routes-auth';",
+            'server/index.ts',
+        )).toEqual(['server/routes-admin-agent.ts']);
+        expect(entryMountFiles("import agentRoutes from './api/agent';", 'server/index.ts')).toEqual([]);
+    });
+
     it('reads the real mounts: every unauthenticated /api path resolves to a module that is scanned or out of scope', () => {
-        const all = ['server/index.ts', 'server/portal/integration.module.ts'].flatMap((f) => {
+        const all = ['server/index.ts', ...entryMountFiles(readFileSync('server/index.ts', 'utf8')), 'server/portal/integration.module.ts'].flatMap((f) => {
             const r = parseMounts(readFileSync(f, 'utf8'), f);
             expect(r.problems, f).toEqual([]);
             return r.mounts;

@@ -1,0 +1,82 @@
+// Template editor overlays: the shared comment-library drawer (hard-filtered by
+// item + rating) and the rating-system editor modal. Split out of
+// ./template-edit.tsx (app/routes) at the 400-line ceiling. The rating-level
+// save-back handler stays in the route file and arrives here as a prop.
+// Behavior-preserving move: no logic changed, only the module boundary.
+import type { ComponentProps } from "react";
+import { CommentLibraryDrawer } from "@core/field-ui/components/editor/CommentLibraryDrawer";
+import { RatingSystemEditor } from "~/components/RatingSystemEditor";
+import { useCannedComments } from "@core/field-ui/hooks/useCannedComments";
+import { TAB_SEVERITY, type CannedTab } from "~/lib/editor/canned-from-library";
+import type { TemplateItem, TemplateSection } from "~/components/template/types";
+
+export interface TemplateEditOverlaysProps {
+  libraryTab: CannedTab | null;
+  selectedItem: TemplateItem | null;
+  section: TemplateSection | null;
+  comments: ReturnType<typeof useCannedComments>;
+  serverComments: Array<{ id: string; text: string; useCount?: number; lastUsedAt?: string | null }>;
+  commentLibrarySearch: string;
+  setCommentLibrarySearch: (search: string) => void;
+  commentLibrarySelectedIdx: number;
+  setCommentLibrarySelectedIdx: (idx: number) => void;
+  onCloseLibrary: () => void;
+  onInsertFromLibrary: (tab: CannedTab, text: string) => void;
+  ratingModalOpen: boolean;
+  onCloseRatingModal: () => void;
+  editorSystem: ComponentProps<typeof RatingSystemEditor>["system"];
+  onSaveRatingLevels: ComponentProps<typeof RatingSystemEditor>["onSaveLevels"];
+}
+
+export function TemplateEditOverlays(props: TemplateEditOverlaysProps) {
+  const {
+    libraryTab, selectedItem, section, comments, serverComments,
+    commentLibrarySearch, setCommentLibrarySearch,
+    commentLibrarySelectedIdx, setCommentLibrarySelectedIdx,
+    onCloseLibrary, onInsertFromLibrary,
+    ratingModalOpen, onCloseRatingModal, editorSystem, onSaveRatingLevels,
+  } = props;
+  return (
+    <>
+      {/* Comment library drawer (shared with inspection editor; hard-filtered) */}
+      {libraryTab && selectedItem && section && (
+        <CommentLibraryDrawer
+          open              // required prop (CommentLibraryDrawer.tsx: `open: boolean`); host mounts only while open
+          comments={{
+            filterMode: "auto",            // locked: item context always rides
+            setFilterMode: () => {},       // template hard-filters — no auto/all toggle
+            sort: comments.sort,
+            setSort: comments.setSort,
+            touchSnippet: comments.touchSnippet,
+          }}
+          state={{
+            activeItem: { label: selectedItem.label },
+            currentSection: { id: section.id, title: section.title },
+            activeItemId: selectedItem.id,
+            getResult: () => ({}),          // template authoring has no per-item rating result
+            commentLibraryFilter: TAB_SEVERITY[libraryTab], // severity chip pinned to the tab's severity
+            setCommentLibraryFilter: () => {},            // locked
+            setCommentLibrarySelectedIdx,
+            commentLibrarySearch,
+            setCommentLibrarySearch,
+            commentLibrarySelectedIdx,
+            setShowCommentLibrary: (open: boolean) => { if (!open) onCloseLibrary(); },
+          }}
+          serverComments={serverComments}
+          onInsert={(_sectionId, _itemId, text) => onInsertFromLibrary(libraryTab, text)}
+          onClose={onCloseLibrary}
+        />
+      )}
+
+      {/* Rating system editor — canonical editor shared with /library/rating-systems (module F).
+          `onSaveLevels` writes back onto the template's own schema instead of POSTing to the
+          library table. */}
+      <RatingSystemEditor
+        open={ratingModalOpen}
+        onClose={onCloseRatingModal}
+        system={editorSystem}
+        onSaveLevels={onSaveRatingLevels}
+      />
+    </>
+  );
+}

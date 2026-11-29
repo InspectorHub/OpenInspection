@@ -43,10 +43,10 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { detectPublicProjection } from './lib/public-projection-detect.mjs';
 import { makeImportReader } from './lib/public-projection-imports.mjs';
 import {
-    PAGE_PATHS, moduleFile, parseMounts, publicMounts, publicPathModules, readOpenPaths, readPathConstants,
+    PAGE_PATHS, entryMountFiles, moduleFile, parseMounts, publicMounts, publicPathModules, readOpenPaths, readPathConstants,
 } from './lib/public-projection-mounts.mjs';
 
-export { PAGE_PATHS, moduleFile, parseMounts, publicMounts, publicPathModules, readOpenPaths, readPathConstants };
+export { PAGE_PATHS, entryMountFiles, moduleFile, parseMounts, publicMounts, publicPathModules, readOpenPaths, readPathConstants };
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const BASELINE = 'scripts/public-projection-baseline.json';
@@ -197,13 +197,24 @@ function main() {
 
     const read = (p) => (present(p) ? readFileSync(join(ROOT, p), 'utf8') : '');
     const indexSrc = read('server/index.ts');
-    let mounts = [];
+    // The mount chain lives in server/routes-*.ts now (see entryMountFiles):
+    // the entry only composes the mount groups, so both mount readings below
+    // — the /api/public mounts and every mount an open path resolves through —
+    // must read the group files as well as the entry, or they go blind to
+    // the ~93 mounts the split moved out of the entry.
+    const mountFiles = entryMountFiles(indexSrc);
     const mountProblems = [];
-    try { mounts = publicMounts(indexSrc); } catch (e) { mountProblems.push(e.message); }
+    for (const f of mountFiles) {
+        if (!present(f)) mountProblems.push(`mount group ${f} does not exist`);
+    }
+    let mounts = [];
+    for (const { src, file } of [{ src: indexSrc, file: 'server/index.ts' }, ...mountFiles.map((f) => ({ src: read(f), file: f }))]) {
+        try { mounts.push(...publicMounts(src, file)); } catch (e) { mountProblems.push(e.message); }
+    }
     const unlisted = mounts.filter((m) => !files.some((f) => f === `${m.target}.ts` || f === `${m.target}/index.ts`));
 
     // Second, independent reading: the paths the session middleware leaves open, resolved through every mount we can read.
-    const allMounts = ['server/index.ts', 'server/portal/integration.module.ts'].flatMap((f) => {
+    const allMounts = ['server/index.ts', ...mountFiles, 'server/portal/integration.module.ts'].flatMap((f) => {
         const r = parseMounts(read(f), f);
         mountProblems.push(...r.problems.filter((p) => !p.includes('/api/public')));
         return r.mounts;

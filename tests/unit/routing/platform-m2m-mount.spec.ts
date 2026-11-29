@@ -61,6 +61,8 @@ describe('portal->engine M2M mounts at /api/platform', () => {
     it('keeps the tenant-scoped integrations settings API distinct', () => {
         // Positive control: the PLURAL prefix must still exist, otherwise the
         // negative assertions above are vacuously green.
-        expect(read('server', 'index.ts')).toContain(`.route('/api/integrations'`);
+        // The mount chain moved out of server/index.ts into mount groups; the
+        // /api/integrations mount lives in server/routes-auth.ts.
+        expect(read('server', 'routes-auth.ts')).toContain(`.route('/api/integrations'`);
     });
 });

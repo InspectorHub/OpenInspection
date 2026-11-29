@@ -77,6 +77,6 @@ describe('retention windows that bound how long history survives are pinned', ()
 
     it('keeps the signed-agreement default at six years, in the sweep and in the setting it falls back to', () => {
         expect(code('server/cron/jobs/agreements.ts')).toMatch(/coalesce\(\$\{tenantConfigs\.agreementRetentionYears\}, 6\)/);
-        expect(code('server/api/admin/admin-settings.ts')).toMatch(/agreementRetentionYears: config\?\.agreementRetentionYears \?\? 6,/);
+        expect(code('server/api/admin/admin-settings-tenant-config.ts')).toMatch(/agreementRetentionYears: config\?\.agreementRetentionYears \?\? 6,/);
     });
 });

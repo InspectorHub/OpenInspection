@@ -151,7 +151,7 @@ messageThreadRoutes.openapi(sendThreadRoute, async (c) => {
     try {
         if (inspectionId) {
             await c.var.services.email.sendMessageNotification('client', inspectionId, row, {
-                db: c.env.DB, kv: c.env.TENANT_CACHE, baseUrl: c.env.APP_BASE_URL || `https://${c.req.header('host') ?? ''}`,
+                db: c.env.DB, tenantId, kv: c.env.TENANT_CACHE, baseUrl: c.env.APP_BASE_URL || `https://${c.req.header('host') ?? ''}`,
                 contactEmail: contact.email ?? undefined,
             });
         } else if (contact.email) {

@@ -16,7 +16,9 @@ import { QBO_OAUTH_MOUNT, QBO_CALLBACK_PATH } from '../../../server/lib/qbo-oaut
 import type { HonoConfig } from '../../../server/types/hono';
 
 const ROOT = join(__dirname, '..', '..', '..');
-const index = readFileSync(join(ROOT, 'server', 'index.ts'), 'utf8');
+// The 93-mount chain moved out of server/index.ts into mount groups; the QBO
+// mounts live in server/routes-webhooks.ts (same literals, same order).
+const index = readFileSync(join(ROOT, 'server', 'routes-webhooks.ts'), 'utf8');
 const page = readFileSync(join(ROOT, 'app', 'routes', 'settings-integrations-qbo.tsx'), 'utf8');
 // The base path lives in the one module the page calls the API through.
 const client = readFileSync(join(ROOT, 'app', 'lib', 'qbo-api.server.ts'), 'utf8');

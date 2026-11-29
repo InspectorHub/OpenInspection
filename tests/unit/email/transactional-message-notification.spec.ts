@@ -85,7 +85,7 @@ describe('TransactionalEmailMixin.sendMessageNotification — client sourcing (T
         await people.addPerson(TENANT, 'insp-1', CLIENT_CONTACT, roleProfileId('client'));
 
         await svc.sendMessageNotification('client', 'insp-1', { body: 'Hello there' }, {
-            db: testD1.binding, baseUrl: 'https://app.acme.test',
+            db: testD1.binding, tenantId: TENANT, baseUrl: 'https://app.acme.test',
         });
 
         expect(sent).toHaveLength(1);
@@ -105,7 +105,7 @@ describe('TransactionalEmailMixin.sendMessageNotification — client sourcing (T
         await people.addPerson(TENANT, 'insp-2', CLIENT_CONTACT, roleProfileId('client'));
 
         await svc.sendMessageNotification('inspector', 'insp-2', { body: 'Hello there' }, {
-            db: testD1.binding, baseUrl: 'https://app.acme.test',
+            db: testD1.binding, tenantId: TENANT, baseUrl: 'https://app.acme.test',
         });
 
         expect(sent).toHaveLength(1);
@@ -121,7 +121,7 @@ describe('TransactionalEmailMixin.sendMessageNotification — client sourcing (T
         // No inspection_people client row — simulates post-erasure state.
 
         await svc.sendMessageNotification('client', 'insp-erased', { body: 'Hello there' }, {
-            db: testD1.binding, baseUrl: 'https://app.acme.test',
+            db: testD1.binding, tenantId: TENANT, baseUrl: 'https://app.acme.test',
         });
 
         expect(sent).toHaveLength(0);
@@ -134,7 +134,7 @@ describe('TransactionalEmailMixin.sendMessageNotification — client sourcing (T
         });
 
         await svc.sendMessageNotification('inspector', 'insp-erased-2', { body: 'Hello there' }, {
-            db: testD1.binding, baseUrl: 'https://app.acme.test',
+            db: testD1.binding, tenantId: TENANT, baseUrl: 'https://app.acme.test',
         });
 
         expect(sent).toHaveLength(1);
