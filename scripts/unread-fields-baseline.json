@@ -11,10 +11,6 @@
     "kind": "deferred",
     "reason": "Flags an entry larger than the volume byte budget so the future exporter can route it to an oversize path instead of a normal media volume. Only specs read it today; the export runner consumes it when it lands."
   },
-  "packages/field-ui/src/collab/results-doc-lineage.ts#DiscardedStoreInfo.serverGen": {
-    "kind": "deferred",
-    "reason": "Stored with the discarded-store backup slot (web-lineage-store.ts spreads the whole info object into IndexedDB, so no `.serverGen` read exists) as a diagnostic of which server generation replaced the store; nothing in the product reads the slot back yet, only tests do."
-  },
   "packages/field-ui/src/decode-image.ts#DecodeImageOptions.keepOriginal": {
     "kind": "invisible-read",
     "reason": "The byte budget field-ui hands to the host's image decoder when the keep-original setting is on. It is filled here and read only by the decoder a host supplies through `media.decodeImage`, which lives in the native client repository, so no consumer exists in this tree. Dropping it would leave the host unable to learn the limit."
@@ -92,8 +88,8 @@
     "reason": "Returned whole: `GET /api/billing/summary` does `{ ...summary, portalUrl }` (or returns `summary` unchanged) and ships it. The spread reads every field. Whether the seat page RENDERS the guest count is a different question from whether the field is read."
   },
   "server/lib/collab/do-jurisdiction.ts#JurisdictionEnv.INSPECTOR_MCP": {
-    "kind": "deferred",
-    "reason": "Typing for the INSPECTOR_MCP binding pinned by name: PINNED_BINDINGS in the same file lists it and reads it by key (env[name]), so no `.INSPECTOR_MCP` property read exists; the field keeps the binding in the declared env shape."
+    "kind": "invisible-read",
+    "reason": "Read by dynamic key access: pinDurableObjects iterates PINNED_BINDINGS in the same file and reads env[name], so the name-based scan sees no `.INSPECTOR_MCP` property read; the field keeps the binding in the declared env shape."
   },
   "server/lib/compliance/erasure-coverage.ts#ErasureCoverageDisclosure.manifestRuleCount": {
     "kind": "wire-shape",

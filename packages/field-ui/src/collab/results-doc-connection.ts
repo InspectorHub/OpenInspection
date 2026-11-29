@@ -213,7 +213,7 @@ export function connectResultsDoc(
             // best-effort and the resync goes ahead; the notice then says no backup was kept.
             doc.off('update', docUpdateHandler);
             if (lineage && discardedItemCount > 0) {
-                backupInfo = discard ?? { storedGen: storedGen ?? '', serverGen: newGen ?? '' };
+                backupInfo = discard ?? { storedGen: storedGen ?? '' };
                 try { saved = await backUpStale(lineage, oldDoc, backupInfo); } catch {
                     if (discard) {
                         console.error('Results document: the stale offline copy could not be backed up, so it was kept and not synced; will retry.', { inspectionId });
@@ -286,7 +286,7 @@ export function connectResultsDoc(
         if (gen === null || !lineage) { markChecked(); return; }
         if (judgeLineage(storedGen, gen) === 'discard') {
             console.warn('Results document: the server holds a different history than this device; the offline copy was discarded (one backup slot kept).', { inspectionId });
-            void handleRestore(gen, { storedGen: storedGen ?? '', serverGen: gen });
+            void handleRestore(gen, { storedGen: storedGen ?? '' });
             return;
         }
         markChecked(); docGen = gen;

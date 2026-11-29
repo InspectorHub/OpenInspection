@@ -89,7 +89,7 @@ function staleStoreBytes(): Uint8Array {
 
 interface World {
     stored: { bytes: Uint8Array | null };
-    lineage: { gen: string | null; failBackup: boolean; backupGate: Promise<void> | null; onClear: (() => void) | null; writes: string[]; discarded: Array<{ update: Uint8Array; storedGen: string; serverGen: string }> };
+    lineage: { gen: string | null; failBackup: boolean; backupGate: Promise<void> | null; onClear: (() => void) | null; writes: string[]; discarded: Array<{ update: Uint8Array; storedGen: string }> };
     opts: ConnectOptions;
     cleared: () => number;
 }
@@ -154,7 +154,6 @@ describe('lineage guard: a stale offline store is never handed back', () => {
         expect(w.lineage.discarded).toHaveLength(1);
         const kept = w.lineage.discarded[0];
         expect(kept?.storedGen).toBe('gen-old-0001');
-        expect(kept?.serverGen).toBe('gen-new-0002');
         const copy = new Y.Doc();
         Y.applyUpdate(copy, kept?.update ?? new Uint8Array());
         expect(photoKeys(copy)).toEqual(['STALE1', 'STALE2']);
@@ -304,7 +303,6 @@ describe('lineage guard: restore frames', () => {
         expect(w.lineage.gen).toBe('gen-restored-3');
         expect(w.lineage.discarded).toHaveLength(1);
         expect(w.lineage.discarded[0]?.storedGen).toBe('gen-old-0001');
-        expect(w.lineage.discarded[0]?.serverGen).toBe('gen-restored-3');
         const copy = new Y.Doc();
         Y.applyUpdate(copy, w.lineage.discarded[0]?.update ?? new Uint8Array());
         expect(photoKeys(copy)).toEqual(['STALE1', 'STALE2']);

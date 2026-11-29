@@ -28,7 +28,6 @@ export type LineageVerdict = 'adopt' | 'keep' | 'discard';
 /** Why a store was discarded, for the backup slot and the log line. */
 export interface DiscardedStoreInfo {
     storedGen: string;
-    serverGen: string;
 }
 
 /** Host-supplied, per inspection: where the generation and the one-slot backup of a discarded store live (IndexedDB on the web). */
