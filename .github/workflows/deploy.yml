@@ -1,0 +1,73 @@
+name: Deploy
+
+# Manual deploys only. There is deliberately no push or pull_request trigger:
+# the production SaaS deployment is deployed when a maintainer runs this
+# workflow by hand, never as a side effect of merging to main.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  checks: read
+
+# Deploys touch the live database and the live Worker, so never run two at
+# once; queueing is safer than cancelling a deploy halfway through.
+concurrency:
+  group: deploy-saas
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy SaaS to Cloudflare
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version-file: '.nvmrc'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --prefer-offline --no-audit --no-fund
+
+      - name: Verify CI is green on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Deploy model: deploy only a commit whose `verify` check run is
+          # green. CI runs on push to main; this workflow is dispatched by
+          # hand, so confirm that run finished green before touching prod.
+          SHA="${{ github.sha }}"
+          STATUS=$(gh api "repos/${{ github.repository }}/commits/${SHA}/check-runs?check_name=verify&per_page=10" --jq '
+            [.check_runs[] | select(.name == "verify")]
+            | if length == 0 then "missing"
+              elif (.[0].status != "completed" or .[0].conclusion != "success") then "not-green"
+              else "green" end')
+          if [ "$STATUS" != "green" ]; then
+            echo "::error::verify check run on ${SHA} is '${STATUS}'; refusing to deploy. Wait for green CI on main, then re-run this workflow."
+            exit 1
+          fi
+          echo "verify is green on ${SHA}; proceeding with the deploy."
+
+      - name: Write wrangler.saas.jsonc from secrets
+        run: |
+          # The real D1/KV resource ids live in the gitignored
+          # wrangler.saas.jsonc; the committed wrangler.jsonc only carries
+          # placeholders. The file's contents are stored as a repo/org secret
+          # and written back here. R2, queues, Browser, Stream and Images are
+          # name-only bindings and need nothing from secrets.
+          if [ -z "${{ secrets.WRANGLER_SAAS_JSONC }}" ]; then
+            echo "::error::WRANGLER_SAAS_JSONC secret is not set. Add it in repo/org Settings first (entire contents of the local gitignored wrangler.saas.jsonc)."
+            exit 1
+          fi
+          printf '%s' '${{ secrets.WRANGLER_SAAS_JSONC }}' > wrangler.saas.jsonc
+
+      - name: Deploy SaaS
+        run: npm run deploy:saas
