@@ -51,7 +51,7 @@ export function PermissionTemplatePicker({ templates, value, customized, onChang
           )}
         </span>
         <select
-          className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card text-sm text-ih-fg-1"
+          className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card text-[16px] text-ih-fg-1"
           value={value}
           onChange={(e) => onChange(e.target.value)}
         >

@@ -218,7 +218,7 @@ export function DashboardInspectionRow({
             value={insp.status}
             onChange={(e) => chooseStatus(e.target.value)}
             onClick={(e) => e.stopPropagation()}
-            className="h-6 px-1 rounded text-[10px] font-bold bg-ih-bg-muted text-ih-fg-2 border-0 outline-none cursor-pointer"
+            className="h-6 px-1 rounded text-[16px] font-bold bg-ih-bg-muted text-ih-fg-2 border-0 outline-none cursor-pointer"
           >
             {(orderStatusesOnly ? STAFF_ORDER_STATUSES : ROW_STATUSES).map((status) => (
               <option key={status} value={status}>{STATUS_LABEL[status]()}</option>
@@ -259,7 +259,7 @@ export function DashboardInspectionRow({
             value={insp.status}
             disabled
             aria-label={m.dashboard_row_status_cancelled()}
-            className="h-6 px-1 rounded text-[10px] font-bold bg-ih-bg-muted text-ih-fg-2 border-0 outline-none disabled:opacity-100"
+            className="h-6 px-1 rounded text-[16px] font-bold bg-ih-bg-muted text-ih-fg-2 border-0 outline-none disabled:opacity-100"
           >
             <option value="cancelled">{m.dashboard_row_status_cancelled()}</option>
           </select>

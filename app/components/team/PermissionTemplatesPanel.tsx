@@ -73,7 +73,7 @@ export function PermissionTemplatesPanel({ templates }: { templates: readonly Te
               {renaming?.id === t.id ? (
                 <div className="flex flex-1 items-center gap-2">
                   <input
-                    className="flex-1 px-3 py-1.5 rounded-md border border-ih-border bg-ih-bg-card text-sm text-ih-fg-1"
+                    className="flex-1 px-3 py-1.5 rounded-md border border-ih-border bg-ih-bg-card text-[16px] text-ih-fg-1"
                     value={renaming.name}
                     maxLength={MAX_TEMPLATE_NAME_LENGTH} enterKeyHint="done"
                     aria-label={m.team_template_save_name_label()}

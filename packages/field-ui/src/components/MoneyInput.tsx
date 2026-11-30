@@ -58,7 +58,10 @@ export function MoneyInput({
       value={display}
       placeholder={placeholder ?? (currency ? formatDollars(0, fmt) : "$0")}
       disabled={disabled}
-      className={className}
+      // 16px floor (#541): iOS auto-zooms on focus below 16px. The caller's
+      // classes carry layout and colour; the size stays here so a caller that
+      // passes no size (or a smaller one) can never reintroduce the zoom.
+      className={`text-[16px] ${className ?? ""}`}
       onFocus={() => {
         setDraft(editable);
         setFocused(true);

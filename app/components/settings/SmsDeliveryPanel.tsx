@@ -113,7 +113,7 @@ export function SmsDeliveryPanel({
           <input
             type="tel" inputMode="tel" name="companyPhone" id="companyPhone" defaultValue={companyPhone}
             placeholder="+1 555 123 4567"
-            className="w-full md:w-1/2 h-9 px-3 rounded-ih-button border border-ih-border bg-ih-bg-card text-[13px] text-ih-fg-1 focus:border-ih-primary focus:shadow-ih-focus outline-none"
+            className="w-full md:w-1/2 h-9 px-3 rounded-ih-button border border-ih-border bg-ih-bg-card text-[16px] text-ih-fg-1 focus:border-ih-primary focus:shadow-ih-focus outline-none"
           />
           <p className="text-xs text-ih-fg-3 mt-1">{m.settings_smsdelivery_phone_note_prefix()}<code>{"{{company_phone}}"}</code>{m.settings_smsdelivery_phone_note_suffix()}</p>
         </div>

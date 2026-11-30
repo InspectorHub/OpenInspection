@@ -249,7 +249,7 @@ export function ItemList({
                     ariaLabel={m.editor_shared_item_name_aria()}
                     onCommit={(next) => { onRenameItem(item.id, next); setEditingId(null); }}
                     onCancel={() => setEditingId(null)}
-                    className="min-w-0 flex-1 bg-transparent border-b border-ih-primary outline-none text-[13px] text-ih-fg-1"
+                    className="min-w-0 flex-1 bg-transparent border-b border-ih-primary outline-none text-[16px] text-ih-fg-1"
                   />
                 </div>
               ) : (

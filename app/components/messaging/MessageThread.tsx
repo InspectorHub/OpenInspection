@@ -213,7 +213,7 @@ export function MessageThread({
           onChange={(e) => setComposeBody(e.target.value)}
           rows={3}
           placeholder={m.portal_messages_compose_placeholder()}
-          className="w-full px-3 py-2 rounded-xl border border-ih-border text-sm resize-none bg-ih-bg-card text-ih-fg-1 outline-none focus:border-ih-primary"
+          className="w-full px-3 py-2 rounded-xl border border-ih-border text-[16px] resize-none bg-ih-bg-card text-ih-fg-1 outline-none focus:border-ih-primary"
         />
         {sendFailed && <p className="text-[12px] text-ih-bad-fg mt-1">{m.comm_send_failed()}</p>}
         <div className="mt-2 flex items-center justify-between gap-2">

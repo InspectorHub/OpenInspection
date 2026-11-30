@@ -68,7 +68,7 @@ function RelianceFieldRow({
         disabled={busy}
         onChange={(e) => setValue(e.target.value)}
         onBlur={() => void commit()}
-        className="w-full rounded border border-ih-border bg-ih-bg-app p-2 text-[12px] text-ih-fg-1"
+        className="w-full rounded border border-ih-border bg-ih-bg-app p-2 text-[16px] text-ih-fg-1"
       />
     </label>
   );

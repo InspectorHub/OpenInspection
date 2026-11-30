@@ -233,7 +233,7 @@ export function AgreementRichText({ value, onChange, disabled = false, described
                 onDrop={handleDrop}
                 onDragOver={(event) => event.preventDefault()}
                 onBlur={handleBlur}
-                className="ih-agreement-prose min-h-64 max-h-[50vh] overflow-y-auto px-4 py-3 text-[14px] leading-relaxed text-ih-fg-1 outline-none"
+                className="ih-agreement-prose min-h-64 max-h-[50vh] overflow-y-auto px-4 py-3 text-[16px] leading-relaxed text-ih-fg-1 outline-none"
             />
         </div>
     );

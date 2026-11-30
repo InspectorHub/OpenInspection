@@ -31,7 +31,7 @@ export function SectionPickerModal({
  placeholder={m.editor_sectionpicker_placeholder()}
  value={sectionPickerQuery}
  onChange={(e) => setSectionPickerQuery(e.target.value)}
- className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-app text-[13px]"
+ className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-app text-[16px]"
  />
  <div className="mt-3 -mx-4 max-h-60 overflow-y-auto border-t border-ih-border">
  {filteredSectionsForPicker.map((sec) => (

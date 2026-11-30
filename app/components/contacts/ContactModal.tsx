@@ -77,7 +77,7 @@ export function ContactModal({
               id={fields.type.id}
               name={fields.type.name}
               defaultValue={contact?.type || "client"}
-              className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card focus:border-ih-primary focus:ring-1 focus:ring-ih-primary outline-none text-sm"
+              className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card focus:border-ih-primary focus:ring-1 focus:ring-ih-primary outline-none text-[16px]"
             >
               <option value="client">{m.contacts_type_client()}</option>
               <option value="agent">{m.contacts_type_agent()}</option>
@@ -97,7 +97,7 @@ export function ContactModal({
               defaultValue={contact?.name || ""}
               placeholder={m.contacts_modal_name_placeholder()}
               aria-invalid={fields.name.errors ? true : undefined}
-              className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card focus:border-ih-primary focus:ring-1 focus:ring-ih-primary outline-none text-sm"
+              className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card focus:border-ih-primary focus:ring-1 focus:ring-ih-primary outline-none text-[16px]"
             />
             {fields.name.errors && (
               <p className="mt-1 text-xs text-ih-bad-fg">{fields.name.errors[0]}</p>
@@ -115,7 +115,7 @@ export function ContactModal({
                 placeholder={m.contacts_modal_email_placeholder()}
                 aria-invalid={fields.email.errors ? true : undefined}
                 readOnly={isEdit && contact?.type === "agent"}
-                className={`w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card focus:border-ih-primary focus:ring-1 focus:ring-ih-primary outline-none text-sm ${
+                className={`w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card focus:border-ih-primary focus:ring-1 focus:ring-ih-primary outline-none text-[16px] ${
                   isEdit && contact?.type === "agent" ? "opacity-60 cursor-not-allowed" : ""
                 }`}
               />
@@ -133,7 +133,7 @@ export function ContactModal({
                 type="tel" inputMode="tel"
                 defaultValue={contact?.phone || ""}
                 placeholder={m.contacts_modal_phone_placeholder()}
-                className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card focus:border-ih-primary focus:ring-1 focus:ring-ih-primary outline-none text-sm"
+                className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card focus:border-ih-primary focus:ring-1 focus:ring-ih-primary outline-none text-[16px]"
               />
             </div>
           </div>
@@ -146,7 +146,7 @@ export function ContactModal({
               type="text" autoCapitalize="words"
               defaultValue={contact?.agency || ""}
               placeholder={m.contacts_modal_agency_placeholder()}
-              className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card focus:border-ih-primary focus:ring-1 focus:ring-ih-primary outline-none text-sm"
+              className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card focus:border-ih-primary focus:ring-1 focus:ring-ih-primary outline-none text-[16px]"
             />
           </div>
 
@@ -166,7 +166,7 @@ export function ContactModal({
               id={fields.locale.id}
               name={fields.locale.name}
               defaultValue={contact?.locale ?? ""}
-              className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card focus:border-ih-primary focus:ring-1 focus:ring-ih-primary outline-none text-sm"
+              className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card focus:border-ih-primary focus:ring-1 focus:ring-ih-primary outline-none text-[16px]"
             >
               <option value="">{m.contacts_modal_language_unset_option()}</option>
               {SUPPORTED_CONTACT_LOCALES.map((tag) => (

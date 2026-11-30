@@ -52,7 +52,7 @@ export function NewInvoiceModal({
 
   if (!open) return null;
   const inputCls =
-    "w-full h-9 px-3 rounded-md border border-ih-border bg-ih-bg-card text-[13px] text-ih-fg-1 focus:border-ih-primary focus:shadow-ih-focus outline-none transition-all";
+    "w-full h-9 px-3 rounded-md border border-ih-border bg-ih-bg-card text-[16px] text-ih-fg-1 focus:border-ih-primary focus:shadow-ih-focus outline-none transition-all";
   const labelCls = "block text-[10px] font-bold uppercase tracking-[0.2em] text-ih-fg-3 mb-1";
 
   return (

@@ -155,7 +155,7 @@ function TemplateEditor({ detail }: { detail: Detail }) {
           <div>
             <label htmlFor="field-subject" className="block text-[10px] font-bold uppercase tracking-[0.2em] text-ih-fg-3 mb-1">{m.settings_comms_template_subject_label()}</label>
             <input id="field-subject" name="subject" value={subject} onFocus={(e) => (activeRef.current = e.currentTarget)} onChange={(e) => setSubject(e.target.value)}
-              className="w-full h-9 px-3 rounded-md border border-ih-border bg-ih-bg-card text-[13px] text-ih-fg-1 focus:border-ih-primary focus:shadow-ih-focus outline-none" />
+              className="w-full h-9 px-3 rounded-md border border-ih-border bg-ih-bg-card text-[16px] text-ih-fg-1 focus:border-ih-primary focus:shadow-ih-focus outline-none" />
           </div>
 
           {detail.blocks.map((b, i) => (
@@ -163,10 +163,10 @@ function TemplateEditor({ detail }: { detail: Detail }) {
               <label htmlFor={`field-block-${b.key}`} className="block text-[10px] font-bold uppercase tracking-[0.2em] text-ih-fg-3 mb-1">{b.label}</label>
               {b.multiline ? (
                 <textarea id={`field-block-${b.key}`} name={`block:${b.key}`} rows={3} value={blocks[b.key] ?? ""} onFocus={(e) => (activeRef.current = e.currentTarget)} onChange={(e) => setBlocks((s) => ({ ...s, [b.key]: e.target.value }))}
-                  className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card text-[13px] text-ih-fg-1 leading-relaxed focus:border-ih-primary focus:shadow-ih-focus outline-none resize-y" />
+                  className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card text-[16px] text-ih-fg-1 leading-relaxed focus:border-ih-primary focus:shadow-ih-focus outline-none resize-y" />
               ) : (
                 <input id={`field-block-${b.key}`} name={`block:${b.key}`} value={blocks[b.key] ?? ""} onFocus={(e) => (activeRef.current = e.currentTarget)} onChange={(e) => setBlocks((s) => ({ ...s, [b.key]: e.target.value }))}
-                  className="w-full h-9 px-3 rounded-md border border-ih-border bg-ih-bg-card text-[13px] text-ih-fg-1 focus:border-ih-primary focus:shadow-ih-focus outline-none" />
+                  className="w-full h-9 px-3 rounded-md border border-ih-border bg-ih-bg-card text-[16px] text-ih-fg-1 focus:border-ih-primary focus:shadow-ih-focus outline-none" />
               )}
             </div>
           ))}

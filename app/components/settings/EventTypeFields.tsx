@@ -32,7 +32,7 @@ export function EventTypeFields({ form, setForm, nameRef }: {
                     setForm((f) => ({ ...f, name: e.target.value }))
                   }
                   placeholder={m.settings_event_types_name_placeholder()}
-                  className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card text-[13px] text-ih-fg-1 focus:border-ih-primary focus:shadow-ih-focus outline-none"
+                  className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card text-[16px] text-ih-fg-1 focus:border-ih-primary focus:shadow-ih-focus outline-none"
                 />
               </div>
               <div>
@@ -46,7 +46,7 @@ export function EventTypeFields({ form, setForm, nameRef }: {
                     setForm((f) => ({ ...f, slug: e.target.value }))
                   }
                   placeholder={m.settings_event_types_slug_placeholder()}
-                  className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card text-[13px] text-ih-fg-1 font-mono focus:border-ih-primary focus:shadow-ih-focus outline-none"
+                  className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card text-[16px] text-ih-fg-1 font-mono focus:border-ih-primary focus:shadow-ih-focus outline-none"
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
@@ -64,7 +64,7 @@ export function EventTypeFields({ form, setForm, nameRef }: {
                       }))
                     }
                     min={1}
-                    className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card text-[13px] text-ih-fg-1 focus:border-ih-primary focus:shadow-ih-focus outline-none"
+                    className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card text-[16px] text-ih-fg-1 focus:border-ih-primary focus:shadow-ih-focus outline-none"
                   />
                 </div>
                 <div>
@@ -80,7 +80,7 @@ export function EventTypeFields({ form, setForm, nameRef }: {
                       }))
                     }
                     ariaLabel={m.settings_event_types_price_label()}
-                    className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card text-[13px] text-ih-fg-1 focus:border-ih-primary focus:shadow-ih-focus outline-none"
+                    className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card text-[16px] text-ih-fg-1 focus:border-ih-primary focus:shadow-ih-focus outline-none"
                   />
                 </div>
               </div>
@@ -104,7 +104,7 @@ export function EventTypeFields({ form, setForm, nameRef }: {
                       onChange={(e) =>
                         setForm((f) => ({ ...f, color: e.target.value }))
                       }
-                      className="flex-1 px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card text-[13px] text-ih-fg-1 font-mono focus:border-ih-primary focus:shadow-ih-focus outline-none"
+                      className="flex-1 px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card text-[16px] text-ih-fg-1 font-mono focus:border-ih-primary focus:shadow-ih-focus outline-none"
                     />
                   </div>
                 </div>
@@ -122,7 +122,7 @@ export function EventTypeFields({ form, setForm, nameRef }: {
                       }))
                     }
                     min={0}
-                    className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card text-[13px] text-ih-fg-1 focus:border-ih-primary focus:shadow-ih-focus outline-none"
+                    className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card text-[16px] text-ih-fg-1 focus:border-ih-primary focus:shadow-ih-focus outline-none"
                   />
                 </div>
               </div>
@@ -140,7 +140,7 @@ export function EventTypeFields({ form, setForm, nameRef }: {
                   max={8760}
                   placeholder="72"
                   data-testid="event-type-followup-input"
-                  className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card text-[13px] text-ih-fg-1 focus:border-ih-primary focus:shadow-ih-focus outline-none"
+                  className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card text-[16px] text-ih-fg-1 focus:border-ih-primary focus:shadow-ih-focus outline-none"
                 />
                 {/* This one earns always-on help: the field's whole subtlety is
                     that 0 is a setting rather than a blank, which a label and a

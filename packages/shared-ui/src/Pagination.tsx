@@ -151,7 +151,7 @@ export function Pagination({
           aria-label="Items per page"
           value={pageSize}
           onChange={(e) => onPageSizeChange(Number(e.target.value))}
-          className="h-9 px-2 text-[13px] rounded-md border border-ih-border bg-ih-bg-card text-ih-fg-1 hover:bg-ih-bg-muted focus:outline-none focus:shadow-ih-focus"
+          className="h-9 px-2 text-[16px] rounded-md border border-ih-border bg-ih-bg-card text-ih-fg-1 hover:bg-ih-bg-muted focus:outline-none focus:shadow-ih-focus"
         >
           {pageSizeOptions.map((n) => (
             <option key={n} value={n}>

@@ -32,15 +32,15 @@ export function ItemPropertiesPanel({ selectedItem, sectionItems, updateItem, ch
     <>
       <div>
         <label className="block text-[10px] font-bold uppercase tracking-widest text-ih-fg-3 mb-1">{m.templates_item_label()}</label>
-        <input value={selectedItem.label} onChange={(e) => updateItem(selectedItem.id, { label: e.target.value })} className="w-full h-8 px-2 rounded border border-ih-border text-[12px] bg-transparent outline-none" />
+        <input value={selectedItem.label} onChange={(e) => updateItem(selectedItem.id, { label: e.target.value })} className="w-full h-8 px-2 rounded border border-ih-border text-[16px] bg-transparent outline-none" />
       </div>
       <div>
         <label className="block text-[10px] font-bold uppercase tracking-widest text-ih-fg-3 mb-1">{m.templates_item_description()}</label>
-        <textarea value={selectedItem.description || ""} onChange={(e) => updateItem(selectedItem.id, { description: e.target.value })} rows={2} className="w-full px-2 py-1 rounded border border-ih-border text-[12px] bg-transparent outline-none" />
+        <textarea value={selectedItem.description || ""} onChange={(e) => updateItem(selectedItem.id, { description: e.target.value })} rows={2} className="w-full px-2 py-1 rounded border border-ih-border text-[16px] bg-transparent outline-none" />
       </div>
       <div>
         <label className="block text-[10px] font-bold uppercase tracking-widest text-ih-fg-3 mb-1">{m.templates_item_type()}</label>
-        <select value={selectedItem.type} onChange={(e) => updateItem(selectedItem.id, { type: e.target.value })} className="w-full h-8 px-2 rounded border border-ih-border text-[12px] bg-transparent outline-none">
+        <select value={selectedItem.type} onChange={(e) => updateItem(selectedItem.id, { type: e.target.value })} className="w-full h-8 px-2 rounded border border-ih-border text-[16px] bg-transparent outline-none">
           {ITEM_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
         </select>
       </div>
@@ -55,7 +55,7 @@ export function ItemPropertiesPanel({ selectedItem, sectionItems, updateItem, ch
              would leave the stored parentId in place, so the author would
              un-nest, save, reload, and find the item nested again. */
           onChange={(e) => updateItem(selectedItem.id, { parentId: e.target.value || null })}
-          className="w-full h-8 px-2 rounded border border-ih-border text-[12px] bg-transparent outline-none"
+          className="w-full h-8 px-2 rounded border border-ih-border text-[16px] bg-transparent outline-none"
         >
           <option value="">{m.editor_shared_nest_under_none()}</option>
           {eligibleParents(sectionItems, selectedItem.id).map((it) => (
@@ -83,7 +83,7 @@ export function ItemPropertiesPanel({ selectedItem, sectionItems, updateItem, ch
               });
             }}
             rows={4}
-            className="w-full px-2 py-1 rounded border border-ih-border text-[12px] bg-transparent outline-none font-mono"
+            className="w-full px-2 py-1 rounded border border-ih-border text-[16px] bg-transparent outline-none font-mono"
           />
         </div>
       )}
@@ -91,17 +91,17 @@ export function ItemPropertiesPanel({ selectedItem, sectionItems, updateItem, ch
         <div className="grid grid-cols-2 gap-2">
           <div>
             <label className="block text-[10px] font-bold uppercase tracking-widest text-ih-fg-3 mb-1">{m.templates_item_min()}</label>
-            <input type="number" value={selectedItem.options?.min ?? ""} onChange={(e) => updateItem(selectedItem.id, { options: { ...selectedItem.options, min: e.target.value ? Number(e.target.value) : null } })} className="w-full h-8 px-2 rounded border border-ih-border text-[12px] bg-transparent outline-none" />
+            <input type="number" value={selectedItem.options?.min ?? ""} onChange={(e) => updateItem(selectedItem.id, { options: { ...selectedItem.options, min: e.target.value ? Number(e.target.value) : null } })} className="w-full h-8 px-2 rounded border border-ih-border text-[16px] bg-transparent outline-none" />
           </div>
           <div>
             <label className="block text-[10px] font-bold uppercase tracking-widest text-ih-fg-3 mb-1">{m.templates_item_max()}</label>
-            <input type="number" value={selectedItem.options?.max ?? ""} onChange={(e) => updateItem(selectedItem.id, { options: { ...selectedItem.options, max: e.target.value ? Number(e.target.value) : null } })} className="w-full h-8 px-2 rounded border border-ih-border text-[12px] bg-transparent outline-none" />
+            <input type="number" value={selectedItem.options?.max ?? ""} onChange={(e) => updateItem(selectedItem.id, { options: { ...selectedItem.options, max: e.target.value ? Number(e.target.value) : null } })} className="w-full h-8 px-2 rounded border border-ih-border text-[16px] bg-transparent outline-none" />
           </div>
         </div>
       )}
       <div>
         <label className="block text-[10px] font-bold uppercase tracking-widest text-ih-fg-3 mb-1">{m.templates_item_default_recommendation()}</label>
-        <input value={selectedItem.defaultRecommendation || ""} onChange={(e) => updateItem(selectedItem.id, { defaultRecommendation: e.target.value })} className="w-full h-8 px-2 rounded border border-ih-border text-[12px] bg-transparent outline-none" />
+        <input value={selectedItem.defaultRecommendation || ""} onChange={(e) => updateItem(selectedItem.id, { defaultRecommendation: e.target.value })} className="w-full h-8 px-2 rounded border border-ih-border text-[16px] bg-transparent outline-none" />
       </div>
     </>
   );

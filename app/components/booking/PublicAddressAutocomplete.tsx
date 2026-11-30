@@ -156,7 +156,7 @@ export function PublicAddressAutocomplete({
         onChange={(e) => handleChange(e.target.value)}
         onKeyDown={onKeyDown}
         onBlur={() => setTimeout(() => setOpen(false), 120)}
-        className="mt-1 w-full h-10 px-3 rounded-md border border-ih-border bg-ih-bg-card focus:border-ih-primary focus:shadow-ih-focus outline-none text-[14px] font-medium transition-colors"
+        className="mt-1 w-full h-10 px-3 rounded-md border border-ih-border bg-ih-bg-card focus:border-ih-primary focus:shadow-ih-focus outline-none text-[16px] font-medium transition-colors"
       />
       {dropdownOpen && dropdownStyle && createPortal(
         <ul

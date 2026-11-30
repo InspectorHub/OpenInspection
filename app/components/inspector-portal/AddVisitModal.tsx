@@ -77,7 +77,7 @@ export function AddVisitModal({
                         <select
                             value={eventTypeId}
                             onChange={(e) => choose(e.target.value)}
-                            className="mt-1 w-full h-10 px-3 rounded-md border border-ih-border bg-ih-bg-card text-ih-fg-1 text-[14px] font-medium focus:border-ih-primary focus:shadow-ih-focus outline-none"
+                            className="mt-1 w-full h-10 px-3 rounded-md border border-ih-border bg-ih-bg-card text-ih-fg-1 text-[16px] font-medium focus:border-ih-primary focus:shadow-ih-focus outline-none"
                             data-testid="hub-add-visit-select"
                         >
                             <option value="">{m.inspections_hub_visits_select_type()}</option>
@@ -112,7 +112,7 @@ export function AddVisitModal({
                             lang="en"
                             value={when}
                             onChange={(e) => setWhen(e.target.value)}
-                            className="mt-1 w-full h-10 px-3 rounded-md border border-ih-border bg-ih-bg-card text-ih-fg-1 text-[14px] font-medium focus:border-ih-primary focus:shadow-ih-focus outline-none"
+                            className="mt-1 w-full h-10 px-3 rounded-md border border-ih-border bg-ih-bg-card text-ih-fg-1 text-[16px] font-medium focus:border-ih-primary focus:shadow-ih-focus outline-none"
                             data-testid="hub-add-visit-when"
                         />
                     </label>
@@ -125,7 +125,7 @@ export function AddVisitModal({
                             min={1}
                             value={durationMin}
                             onChange={(e) => setDurationMin(Number(e.target.value) || 1)}
-                            className="mt-1 w-full h-10 px-3 rounded-md border border-ih-border bg-ih-bg-card text-ih-fg-1 text-[14px] font-medium focus:border-ih-primary focus:shadow-ih-focus outline-none"
+                            className="mt-1 w-full h-10 px-3 rounded-md border border-ih-border bg-ih-bg-card text-ih-fg-1 text-[16px] font-medium focus:border-ih-primary focus:shadow-ih-focus outline-none"
                             data-testid="hub-add-visit-duration"
                         />
                     </label>

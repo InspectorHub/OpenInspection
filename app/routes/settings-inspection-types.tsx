@@ -320,7 +320,7 @@ export default function SettingsInspectionTypes() {
                     setForm((f) => ({ ...f, name: e.target.value }))
                   }
                   placeholder={m.settings_inspection_types_name_placeholder()}
-                  className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card text-[13px] text-ih-fg-1 focus:border-ih-primary focus:shadow-ih-focus outline-none"
+                  className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card text-[16px] text-ih-fg-1 focus:border-ih-primary focus:shadow-ih-focus outline-none"
                 />
               </div>
               <div>
@@ -332,7 +332,7 @@ export default function SettingsInspectionTypes() {
                   onChange={(e) =>
                     setForm((f) => ({ ...f, basedOn: e.target.value }))
                   }
-                  className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card text-[13px] text-ih-fg-1 focus:border-ih-primary focus:shadow-ih-focus outline-none"
+                  className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card text-[16px] text-ih-fg-1 focus:border-ih-primary focus:shadow-ih-focus outline-none"
                 >
                   <option value="">{m.settings_inspection_types_based_on_placeholder()}</option>
                   {platformSubtypes.map((pt) => (
@@ -353,7 +353,7 @@ export default function SettingsInspectionTypes() {
                   }
                   rows={2}
                   placeholder={m.settings_inspection_types_description_placeholder()}
-                  className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card text-[13px] text-ih-fg-1 focus:border-ih-primary focus:shadow-ih-focus outline-none"
+                  className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card text-[16px] text-ih-fg-1 focus:border-ih-primary focus:shadow-ih-focus outline-none"
                 />
               </div>
         </div>

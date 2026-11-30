@@ -124,7 +124,7 @@ export function ItemCommentsPanel({ selectedItem, activeSection, editingItem, up
                       });
                     }}
                     placeholder={m.templates_comments_title_placeholder()}
-                    className="w-full text-[11px] font-bold bg-transparent border-b border-ih-border outline-none text-ih-fg-2 mb-0.5"
+                    className="w-full text-[16px] font-bold bg-transparent border-b border-ih-border outline-none text-ih-fg-2 mb-0.5"
                   />
                 }
                 trailing={
@@ -150,7 +150,7 @@ export function ItemCommentsPanel({ selectedItem, activeSection, editingItem, up
                       placeholder={m.templates_comments_abbr_placeholder()}
                       maxLength={12}
                       title={m.templates_comments_abbr_title()}
-                      className="w-16 text-[10px] font-mono bg-transparent border-b border-ih-border outline-none text-ih-fg-3 mb-0.5"
+                      className="w-16 text-[16px] font-mono bg-transparent border-b border-ih-border outline-none text-ih-fg-3 mb-0.5"
                     />
                     <div className="relative">
                       <textarea
@@ -183,7 +183,7 @@ export function ItemCommentsPanel({ selectedItem, activeSection, editingItem, up
                         }}
                         placeholder={m.templates_comments_text_placeholder()}
                         rows={2}
-                        className="w-full text-[11px] bg-transparent border border-ih-border rounded px-1 py-0.5 outline-none text-ih-fg-3"
+                        className="w-full text-[16px] bg-transparent border border-ih-border rounded px-1 py-0.5 outline-none text-ih-fg-3"
                       />
                       <CommentTypeahead
                         entries={taEntries}

@@ -83,7 +83,7 @@ export function PeopleStep({
               setTimeout(() => clientSearch.setDropdownOpen(false), 150);
             }}
             placeholder={m.newinsp_people_client_search_ph()} autoCapitalize="words"
-            className="w-full h-9 px-3 rounded-md border border-ih-border bg-ih-bg-card text-[13px] focus:shadow-ih-focus outline-none placeholder:text-ih-fg-4"
+            className="w-full h-9 px-3 rounded-md border border-ih-border bg-ih-bg-card text-[16px] focus:shadow-ih-focus outline-none placeholder:text-ih-fg-4"
           />
           <ContactSuggestions
             open={clientSearch.dropdownOpen}
@@ -122,7 +122,7 @@ export function PeopleStep({
             value={clientEmail}
             onChange={(e) => setClientEmail(e.target.value)}
             placeholder={m.newinsp_people_client_email_ph()}
-            className="w-full h-9 px-3 rounded-md border border-ih-border bg-ih-bg-card text-[13px] focus:shadow-ih-focus outline-none placeholder:text-ih-fg-4"
+            className="w-full h-9 px-3 rounded-md border border-ih-border bg-ih-bg-card text-[16px] focus:shadow-ih-focus outline-none placeholder:text-ih-fg-4"
           />
         </div>
         <div>
@@ -132,7 +132,7 @@ export function PeopleStep({
             value={clientPhone}
             onChange={(e) => setClientPhone(e.target.value)}
             placeholder={m.newinsp_people_phone_ph()}
-            className="w-full h-9 px-3 rounded-md border border-ih-border bg-ih-bg-card text-[13px] focus:shadow-ih-focus outline-none placeholder:text-ih-fg-4"
+            className="w-full h-9 px-3 rounded-md border border-ih-border bg-ih-bg-card text-[16px] focus:shadow-ih-focus outline-none placeholder:text-ih-fg-4"
           />
         </div>
       </div>
@@ -172,7 +172,7 @@ export function PeopleStep({
                 value={newAgentName}
                 onChange={(e) => setNewAgentName(e.target.value)}
                 placeholder={m.newinsp_people_agent_name_ph()} autoCapitalize="words"
-                className="w-full h-9 px-3 rounded-md border border-ih-border bg-ih-bg-card text-[13px] focus:shadow-ih-focus outline-none placeholder:text-ih-fg-4"
+                className="w-full h-9 px-3 rounded-md border border-ih-border bg-ih-bg-card text-[16px] focus:shadow-ih-focus outline-none placeholder:text-ih-fg-4"
               />
             </div>
             <div>
@@ -182,7 +182,7 @@ export function PeopleStep({
                 value={newAgentEmail}
                 onChange={(e) => setNewAgentEmail(e.target.value)}
                 placeholder={m.newinsp_people_agent_email_ph()}
-                className="w-full h-9 px-3 rounded-md border border-ih-border bg-ih-bg-card text-[13px] focus:shadow-ih-focus outline-none placeholder:text-ih-fg-4"
+                className="w-full h-9 px-3 rounded-md border border-ih-border bg-ih-bg-card text-[16px] focus:shadow-ih-focus outline-none placeholder:text-ih-fg-4"
               />
             </div>
           </div>
@@ -198,7 +198,7 @@ export function PeopleStep({
                 setTimeout(() => agentSearchCtl.setDropdownOpen(false), 150);
               }}
               placeholder={m.newinsp_people_search_ph()} autoCapitalize="words"
-              className="w-full h-9 px-3 rounded-md border border-ih-border bg-ih-bg-card text-[13px] focus:shadow-ih-focus outline-none placeholder:text-ih-fg-4"
+              className="w-full h-9 px-3 rounded-md border border-ih-border bg-ih-bg-card text-[16px] focus:shadow-ih-focus outline-none placeholder:text-ih-fg-4"
             />
             <ContactSuggestions
               open={agentSearchCtl.dropdownOpen}

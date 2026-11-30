@@ -79,7 +79,7 @@ export function ItemEditorNotes(props: ItemEditorNotesProps) {
    }
   }}
   placeholder={onOpenSnippets ? m.editor_item_notes_placeholder() : m.editor_item_notes_placeholder_no_library()}
-  className="w-full h-28 px-3 py-2 rounded-lg border border-ih-border bg-ih-bg-card text-[13px] resize-none focus:shadow-ih-focus focus:border-ih-primary outline-none"
+  className="w-full h-28 px-3 py-2 rounded-lg border border-ih-border bg-ih-bg-card text-[16px] resize-none focus:shadow-ih-focus focus:border-ih-primary outline-none"
  />
  <CommentTypeahead
   entries={taEntries}

@@ -83,7 +83,7 @@ export function RetentionWindowSection({
                         step={1}
                         value={years}
                         onChange={(e) => { setYears(e.target.value); setDirty(true); }}
-                        className="w-28 px-3 py-1.5 rounded-md border border-ih-border bg-ih-bg-card text-[13px] text-ih-fg-1 focus:border-ih-primary focus:shadow-ih-focus outline-none"
+                        className="w-28 px-3 py-1.5 rounded-md border border-ih-border bg-ih-bg-card text-[16px] text-ih-fg-1 focus:border-ih-primary focus:shadow-ih-focus outline-none"
                     />
                 </label>
                 <button

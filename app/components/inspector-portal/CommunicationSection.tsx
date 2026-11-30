@@ -257,7 +257,7 @@ export function CommunicationSection({
                                         value={effectiveRecipient}
                                         onChange={(e) => setRecipientId(e.target.value)}
                                         aria-label={m.comm_compose_to_aria()}
-                                        className="h-7 px-2 rounded-lg border border-ih-border bg-ih-bg-card text-[12px] text-ih-fg-1 outline-none focus:border-ih-primary"
+                                        className="h-7 px-2 rounded-lg border border-ih-border bg-ih-bg-card text-[16px] text-ih-fg-1 outline-none focus:border-ih-primary"
                                     >
                                         {threadOptions.map((o) => (
                                             <option key={o.contactId} value={o.contactId}>

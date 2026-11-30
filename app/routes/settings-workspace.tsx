@@ -240,7 +240,7 @@ export default function SettingsWorkspacePage() {
               <label htmlFor={fields.companyName.id} className="block text-[11px] font-bold text-ih-fg-2 uppercase tracking-[0.2em]">{m.settings_workspace_company_name_label()}</label>
               <input type="text" autoCapitalize="words" id={fields.companyName.id} name={fields.companyName.name} defaultValue={branding.companyName ?? "OpenInspection"}
                 aria-invalid={fields.companyName.errors ? true : undefined}
-                className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card focus:border-ih-primary focus:shadow-ih-focus outline-none transition-all font-medium text-[13px] text-ih-fg-1" />
+                className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card focus:border-ih-primary focus:shadow-ih-focus outline-none transition-all font-medium text-[16px] text-ih-fg-1" />
               {fields.companyName.errors && (
                 <p className="mt-1 text-xs text-ih-bad-fg">{fields.companyName.errors[0]}</p>
               )}
@@ -253,7 +253,7 @@ export default function SettingsWorkspacePage() {
               <input type="text" autoCapitalize="words" id={fields.legalName.id} name={fields.legalName.name} defaultValue={branding.legalName ?? ""}
                 placeholder={branding.companyName ?? ""}
                 aria-invalid={fields.legalName.errors ? true : undefined}
-                className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card focus:border-ih-primary focus:shadow-ih-focus outline-none transition-all font-medium text-[13px] text-ih-fg-1" />
+                className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card focus:border-ih-primary focus:shadow-ih-focus outline-none transition-all font-medium text-[16px] text-ih-fg-1" />
               {fields.legalName.errors && (
                 <p className="mt-1 text-xs text-ih-bad-fg">{fields.legalName.errors[0]}</p>
               )}
@@ -266,7 +266,7 @@ export default function SettingsWorkspacePage() {
                   onChange={(e) => setColor(e.target.value)}
                   className="h-10 w-16 rounded-md border border-ih-border p-1 cursor-pointer bg-ih-bg-card" />
                 <input type="text" readOnly value={color}
-                  className="flex-1 px-3 py-2 rounded-md border border-ih-border bg-ih-bg-muted text-ih-fg-2 font-mono text-[13px] cursor-default" />
+                  className="flex-1 px-3 py-2 rounded-md border border-ih-border bg-ih-bg-muted text-ih-fg-2 font-mono text-[16px] cursor-default" />
               </div>
               {fields.primaryColor.errors && (
                 <p className="mt-1 text-xs text-ih-bad-fg">{fields.primaryColor.errors[0]}</p>

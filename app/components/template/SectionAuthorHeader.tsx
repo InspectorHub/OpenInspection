@@ -27,7 +27,7 @@ export function SectionAuthorHeader({ section, activeSection, renameSection, upd
         value={section.disclaimerText || ""}
         onChange={(e) => updateSections((s) => { s[activeSection].disclaimerText = e.target.value; return s; })}
         placeholder={m.templates_section_disclaimer_placeholder()}
-        className="w-full text-[12px] text-ih-fg-3 bg-transparent border-b border-transparent focus:border-ih-border-strong outline-none"
+        className="w-full text-[16px] text-ih-fg-3 bg-transparent border-b border-transparent focus:border-ih-border-strong outline-none"
       />
     </div>
   );

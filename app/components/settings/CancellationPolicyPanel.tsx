@@ -50,7 +50,7 @@ import { pendingProps, PENDING_CLASS } from "@core/shared-ui";
  */
 
 const NUM_FIELD =
-  "h-8 w-20 px-2 rounded-md border border-ih-border bg-ih-bg-card text-[13px] " +
+  "h-8 w-20 px-2 rounded-md border border-ih-border bg-ih-bg-card text-[16px] " +
   "text-ih-fg-1 focus:outline-none focus:ring-2 focus:ring-ih-primary";
 
 /** One agreement template, as much of it as this panel needs. */
@@ -281,7 +281,7 @@ export function CancellationPolicyPanel({ policy, clause, agreements }: Props) {
               </label>
               <select
                 id="cancellation-clause-agreement"
-                className="h-8 px-2 rounded-md border border-ih-border bg-ih-bg-card text-[13px] text-ih-fg-1 focus:outline-none focus:ring-2 focus:ring-ih-primary"
+                className="h-8 px-2 rounded-md border border-ih-border bg-ih-bg-card text-[16px] text-ih-fg-1 focus:outline-none focus:ring-2 focus:ring-ih-primary"
                 value={attesting ?? ""}
                 onChange={(e) => setAttesting(e.target.value || null)}
               >

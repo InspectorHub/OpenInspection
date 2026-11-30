@@ -7,7 +7,7 @@ import { m } from "~/paraglide/messages";
 import type { action } from "~/routes/inspector-portal";
 
 const FIELD_CLASS =
-    "mt-1 w-full h-10 px-3 rounded-md border border-ih-border bg-ih-bg-card text-ih-fg-1 text-[14px] font-medium focus:border-ih-primary focus:shadow-ih-focus outline-none";
+    "mt-1 w-full h-10 px-3 rounded-md border border-ih-border bg-ih-bg-card text-ih-fg-1 text-[16px] font-medium focus:border-ih-primary focus:shadow-ih-focus outline-none";
 const LABEL_CLASS = "text-[10px] font-bold uppercase tracking-[0.2em] text-ih-fg-3";
 
 /**

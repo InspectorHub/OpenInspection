@@ -162,7 +162,7 @@ export function AddressAutocomplete({
         onKeyDown={onKeyDown}
         onFocus={() => value.trim().length >= 2 && suggestions.length > 0 && setOpen(true)}
         onBlur={() => setTimeout(() => setOpen(false), 120)}
-        className="w-full h-9 px-3 rounded-md border border-ih-border bg-ih-bg-card text-[13px] focus:shadow-ih-focus outline-none"
+        className="w-full h-9 px-3 rounded-md border border-ih-border bg-ih-bg-card text-[16px] focus:shadow-ih-focus outline-none"
       />
       {dropdownOpen && dropdownStyle && createPortal(
         <ul

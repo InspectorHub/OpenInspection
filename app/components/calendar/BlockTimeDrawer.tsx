@@ -187,7 +187,7 @@ export function BlockTimeDrawer({
               value={title}
               onChange={(event) => setTitle(event.target.value)}
               placeholder={m.calendar_block_title_placeholder()}
-              className="w-full rounded-md border border-ih-border bg-ih-bg-card px-3 py-2 text-[13px] text-ih-fg-1"
+              className="w-full rounded-md border border-ih-border bg-ih-bg-card px-3 py-2 text-[16px] text-ih-fg-1"
             />
           </label>
 
@@ -197,7 +197,7 @@ export function BlockTimeDrawer({
               <select
                 value={userId}
                 onChange={(event) => setUserId(event.target.value)}
-                className="w-full rounded-md border border-ih-border bg-ih-bg-card px-3 py-2 text-[13px] text-ih-fg-1"
+                className="w-full rounded-md border border-ih-border bg-ih-bg-card px-3 py-2 text-[16px] text-ih-fg-1"
               >
                 {members.map((member) => (
                   <option key={member.id} value={member.id}>{member.name}</option>
@@ -216,7 +216,7 @@ export function BlockTimeDrawer({
               required
               value={date}
               onChange={(event) => setDate(event.target.value)}
-              className="w-full rounded-md border border-ih-border bg-ih-bg-card px-3 py-2 text-[13px] text-ih-fg-1"
+              className="w-full rounded-md border border-ih-border bg-ih-bg-card px-3 py-2 text-[16px] text-ih-fg-1"
             />
           </label>
 
@@ -234,7 +234,7 @@ export function BlockTimeDrawer({
                   required
                   value={startTime}
                   onChange={(event) => setStartTime(event.target.value)}
-                  className="w-full rounded-md border border-ih-border bg-ih-bg-card px-3 py-2 text-[13px] text-ih-fg-1"
+                  className="w-full rounded-md border border-ih-border bg-ih-bg-card px-3 py-2 text-[16px] text-ih-fg-1"
                 />
               </label>
               <label>
@@ -244,7 +244,7 @@ export function BlockTimeDrawer({
                   required
                   value={endTime}
                   onChange={(event) => setEndTime(event.target.value)}
-                  className="w-full rounded-md border border-ih-border bg-ih-bg-card px-3 py-2 text-[13px] text-ih-fg-1"
+                  className="w-full rounded-md border border-ih-border bg-ih-bg-card px-3 py-2 text-[16px] text-ih-fg-1"
                 />
               </label>
             </div>
@@ -257,7 +257,7 @@ export function BlockTimeDrawer({
               maxLength={2000}
               value={notes}
               onChange={(event) => setNotes(event.target.value)}
-              className="w-full rounded-md border border-ih-border bg-ih-bg-card px-3 py-2 text-[13px] text-ih-fg-1"
+              className="w-full rounded-md border border-ih-border bg-ih-bg-card px-3 py-2 text-[16px] text-ih-fg-1"
             />
           </label>
           {error && <p className="text-[12px] font-medium text-ih-bad-fg">{error}</p>}

@@ -232,7 +232,7 @@ export default function RepairItemsPage() {
   );
 }
 
-const INPUT ="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card text-[13px] text-ih-fg-1 focus:border-ih-primary focus:shadow-ih-focus outline-none";
+const INPUT ="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card text-[16px] text-ih-fg-1 focus:border-ih-primary focus:shadow-ih-focus outline-none";
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (

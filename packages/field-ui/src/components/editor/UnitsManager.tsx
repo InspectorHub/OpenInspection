@@ -187,7 +187,7 @@ function UnitRow({
         }}
         aria-label={m.editor_unitsmanager_rename_aria({ name: unit.name })} enterKeyHint="done"
         maxLength={80}
-        className="flex-1 h-8 px-2.5 rounded-ih-input border border-ih-border bg-ih-bg-app text-[13px] text-ih-fg-1"
+        className="flex-1 h-8 px-2.5 rounded-ih-input border border-ih-border bg-ih-bg-app text-[16px] text-ih-fg-1"
       />
       <IconButton
         pending={busy}
@@ -245,7 +245,7 @@ function AddUnitForm({ busy, onSubmit }: { busy: boolean; onSubmit: SubmitUnit }
         placeholder={m.editor_unitsmanager_new_unit_name()} enterKeyHint="done"
         maxLength={80}
         aria-label={m.editor_unitsmanager_new_unit_name()}
-        className="flex-1 h-8 px-2.5 rounded-ih-input border border-ih-border bg-ih-bg-app text-[13px] text-ih-fg-1 placeholder:text-ih-fg-4"
+        className="flex-1 h-8 px-2.5 rounded-ih-input border border-ih-border bg-ih-bg-app text-[16px] text-ih-fg-1 placeholder:text-ih-fg-4"
       />
       <Button variant="secondary" size="sm" pending={busy || !trimmed} onClick={add}>
         {m.common_add()}
@@ -355,7 +355,7 @@ function BulkCreateForm({ busy, onSubmit }: { busy: boolean; onSubmit: SubmitUni
             placeholder={m.editor_unitsmanager_csv_placeholder()}
             rows={5}
             aria-label={m.editor_unitsmanager_csv_aria()}
-            className="w-full px-2.5 py-2 rounded-ih-input border border-ih-border bg-ih-bg-app text-[13px] text-ih-fg-1 font-mono"
+            className="w-full px-2.5 py-2 rounded-ih-input border border-ih-border bg-ih-bg-app text-[16px] text-ih-fg-1 font-mono"
           />
           <div className="flex items-center justify-between">
             <span className="text-[11px] text-ih-fg-3 tabular-nums">

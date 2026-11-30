@@ -75,7 +75,7 @@ export function SaveAsTemplate({ role, overrides, savedCount, maxTemplates }: Pr
           <label className="block">
             <span className="block text-[10px] font-bold uppercase tracking-widest text-ih-fg-3 mb-1">{m.team_template_save_name_label()}</span>
             <input
-              className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card text-sm text-ih-fg-1"
+              className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card text-[16px] text-ih-fg-1"
               value={name}
               maxLength={MAX_TEMPLATE_NAME_LENGTH}
               onChange={(e) => setName(e.target.value)}

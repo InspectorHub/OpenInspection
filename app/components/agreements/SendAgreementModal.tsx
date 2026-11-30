@@ -181,7 +181,7 @@ export function SendAgreementModal({
                         value={agreementId}
                         disabled={busy || noTemplates}
                         onChange={(e) => setAgreementId(e.target.value)}
-                        className="px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card text-sm text-ih-fg-1 focus:ring-2 focus:ring-ih-primary/30 outline-none disabled:opacity-60"
+                        className="px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card text-[16px] text-ih-fg-1 focus:ring-2 focus:ring-ih-primary/30 outline-none disabled:opacity-60"
                     >
                         {noTemplates ? (
                             <option value="">{m.hub_agreement_no_template()}</option>
@@ -205,7 +205,7 @@ export function SendAgreementModal({
                                 aria-label={m.agreement_send_name_aria()}
                                 disabled={busy}
                                 onChange={(e) => update(i, { name: e.target.value })}
-                                className="px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card text-sm text-ih-fg-1 focus:ring-2 focus:ring-ih-primary/30 outline-none"
+                                className="px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card text-[16px] text-ih-fg-1 focus:ring-2 focus:ring-ih-primary/30 outline-none"
                             />
                             <input
                                 type="email" inputMode="email" autoCapitalize="none" autoCorrect="off" spellCheck={false}
@@ -214,14 +214,14 @@ export function SendAgreementModal({
                                 aria-label={m.agreement_send_email_aria()}
                                 disabled={busy}
                                 onChange={(e) => update(i, { email: e.target.value })}
-                                className="px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card text-sm text-ih-fg-1 focus:ring-2 focus:ring-ih-primary/30 outline-none"
+                                className="px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card text-[16px] text-ih-fg-1 focus:ring-2 focus:ring-ih-primary/30 outline-none"
                             />
                         </div>
                         <select
                             value={s.role}
                             disabled={busy}
                             onChange={(e) => update(i, { role: e.target.value as SignerRole })}
-                            className="px-2 py-2 rounded-md border border-ih-border bg-ih-bg-card text-sm text-ih-fg-1 focus:ring-2 focus:ring-ih-primary/30 outline-none"
+                            className="px-2 py-2 rounded-md border border-ih-border bg-ih-bg-card text-[16px] text-ih-fg-1 focus:ring-2 focus:ring-ih-primary/30 outline-none"
                             aria-label={m.agreement_send_role_aria()}
                         >
                             {ROLE_OPTIONS.map((o) => (

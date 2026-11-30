@@ -14,10 +14,10 @@ import { m } from "~/paraglide/messages";
  */
 
 const NUM_FIELD =
-  "h-8 w-20 px-2 rounded-md border border-ih-border bg-ih-bg-card text-[13px] " +
+  "h-8 w-20 px-2 rounded-md border border-ih-border bg-ih-bg-card text-[16px] " +
   "text-ih-fg-1 focus:outline-none focus:ring-2 focus:ring-ih-primary";
 const MONEY_FIELD =
-  "h-8 w-28 px-2 rounded-md border border-ih-border bg-ih-bg-card text-[13px] " +
+  "h-8 w-28 px-2 rounded-md border border-ih-border bg-ih-bg-card text-[16px] " +
   "text-ih-fg-1 focus:outline-none focus:ring-2 focus:ring-ih-primary";
 
 /** One rung's controls. Both rungs are the same three answers, so both use this. */

@@ -119,7 +119,7 @@ export function DefectCategoryEditor({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder={m.defect_category_editor_name_placeholder()}
-              className="w-full h-9 px-3 rounded-md border border-ih-border bg-ih-bg-card text-[13px] text-ih-fg-1 focus:shadow-ih-focus focus:border-ih-primary outline-none"
+              className="w-full h-9 px-3 rounded-md border border-ih-border bg-ih-bg-card text-[16px] text-ih-fg-1 focus:shadow-ih-focus focus:border-ih-primary outline-none"
             />
           </div>
         </div>
@@ -133,7 +133,7 @@ export function DefectCategoryEditor({
             max={999}
             value={sortOrder}
             onChange={(e) => setSortOrder(Number(e.target.value))}
-            className="w-24 h-9 px-3 rounded-md border border-ih-border bg-ih-bg-card text-[13px] text-ih-fg-1 focus:shadow-ih-focus focus:border-ih-primary outline-none"
+            className="w-24 h-9 px-3 rounded-md border border-ih-border bg-ih-bg-card text-[16px] text-ih-fg-1 focus:shadow-ih-focus focus:border-ih-primary outline-none"
           />
         </div>
 

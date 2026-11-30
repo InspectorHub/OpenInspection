@@ -70,7 +70,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   return { ok: false, intent };
 }
 
-const INPUT = "px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card text-[13px] text-ih-fg-1 focus:border-ih-primary focus:shadow-ih-focus outline-none";
+const INPUT = "px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card text-[16px] text-ih-fg-1 focus:border-ih-primary focus:shadow-ih-focus outline-none";
 
 function ContractorTypeRow({ t, idx, count, reordering, onMove, onRequestDelete }: { t: ContractorType; idx: number; count: number; reordering: boolean; onMove: (idx: number, dir: -1 | 1) => void; onRequestDelete: () => void }) {
   const fetcher = useFetcher<typeof action>();

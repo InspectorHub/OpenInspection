@@ -211,7 +211,7 @@ export function ScheduleStep({
             aria-invalid={dateIssue ? true : undefined}
             aria-describedby={dateIssue ? "booking-date-problem" : undefined}
             onChange={(e) => setInspectionDate(e.target.value)}
-            className="mt-1 w-full h-10 px-3 rounded-md border border-ih-border bg-ih-bg-card focus:border-ih-primary focus:shadow-ih-focus outline-none text-[14px] font-medium tabular-nums transition-colors"
+            className="mt-1 w-full h-10 px-3 rounded-md border border-ih-border bg-ih-bg-card focus:border-ih-primary focus:shadow-ih-focus outline-none text-[16px] font-medium tabular-nums transition-colors"
           />
           {/* The native control renders its own placeholder and parts in the
               BROWSER's language, not the page's: measured on an English page
@@ -285,7 +285,7 @@ export function ScheduleStep({
                 type="time"
                 value={customTime}
                 onChange={(e) => setCustomTime(e.target.value)}
-                className="h-9 px-3 rounded-md border border-ih-border bg-ih-bg-card focus:border-ih-primary focus:shadow-ih-focus outline-none text-[13px] font-medium tabular-nums"
+                className="h-9 px-3 rounded-md border border-ih-border bg-ih-bg-card focus:border-ih-primary focus:shadow-ih-focus outline-none text-[16px] font-medium tabular-nums"
               />
               <span className="text-[11px] text-ih-fg-3">{m.booking_schedule_custom_time_suffix()}</span>
             </div>
@@ -297,7 +297,7 @@ export function ScheduleStep({
             <select
               value={chosenInspectorId ?? ""}
               onChange={(e) => setChosenInspectorId(e.target.value || null)}
-              className="mt-1 w-full h-10 px-3 rounded-md border border-ih-border bg-ih-bg-card focus:border-ih-primary focus:shadow-ih-focus outline-none text-[14px] font-medium transition-colors"
+              className="mt-1 w-full h-10 px-3 rounded-md border border-ih-border bg-ih-bg-card focus:border-ih-primary focus:shadow-ih-focus outline-none text-[16px] font-medium transition-colors"
             >
               <option value="">{m.booking_schedule_inspector_no_preference()}</option>
               {inspectorOptions.map((i) => (
@@ -322,7 +322,7 @@ export function ScheduleStep({
               onChange={(e) => setClientName(e.target.value)}
               placeholder={m.booking_placeholder_name()}
               autoComplete={contactIsSelf ? "name" : "off"} autoCapitalize="words"
-              className="mt-1 w-full h-10 px-3 rounded-md border border-ih-border bg-ih-bg-card focus:border-ih-primary focus:shadow-ih-focus outline-none text-[14px] font-medium transition-colors"
+              className="mt-1 w-full h-10 px-3 rounded-md border border-ih-border bg-ih-bg-card focus:border-ih-primary focus:shadow-ih-focus outline-none text-[16px] font-medium transition-colors"
             />
           </label>
           <label className="block">
@@ -333,7 +333,7 @@ export function ScheduleStep({
               onChange={(e) => setClientEmail(e.target.value)}
               placeholder={m.booking_placeholder_email()}
               autoComplete={contactIsSelf ? "email" : "off"} inputMode="email" autoCapitalize="none" autoCorrect="off" spellCheck={false}
-              className="mt-1 w-full h-10 px-3 rounded-md border border-ih-border bg-ih-bg-card focus:border-ih-primary focus:shadow-ih-focus outline-none text-[14px] font-medium transition-colors"
+              className="mt-1 w-full h-10 px-3 rounded-md border border-ih-border bg-ih-bg-card focus:border-ih-primary focus:shadow-ih-focus outline-none text-[16px] font-medium transition-colors"
             />
           </label>
         </div>

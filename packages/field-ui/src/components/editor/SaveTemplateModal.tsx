@@ -63,7 +63,7 @@ export function SaveTemplateModal({ mode, name, onChangeName, onConfirm, onCance
             value={name}
             onChange={(e) => onChangeName(e.target.value)}
             placeholder={m.editor_savetpl_name_placeholder()}
-            className="mt-1 w-full h-9 px-3 rounded-md border border-ih-border bg-ih-bg-app text-[13px] font-normal"
+            className="mt-1 w-full h-9 px-3 rounded-md border border-ih-border bg-ih-bg-app text-[16px] font-normal"
             onKeyDown={(e) => { if (e.key === "Enter") onConfirm(); }}
             data-testid="save-template-name"
           />

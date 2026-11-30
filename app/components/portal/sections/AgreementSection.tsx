@@ -329,7 +329,7 @@ export function AgreementSection({
                     value={declineReason}
                     onChange={(e) => setDeclineReason(e.target.value)}
                     rows={3}
-                    className="w-full px-3 py-2 rounded-lg border border-ih-bad bg-ih-bg-card text-sm text-ih-fg-1 focus:ring-2 focus:ring-ih-bad/30 outline-none"
+                    className="w-full px-3 py-2 rounded-lg border border-ih-bad bg-ih-bg-card text-[16px] text-ih-fg-1 focus:ring-2 focus:ring-ih-bad/30 outline-none"
                     placeholder={m.portal_agreement_reason_placeholder()}
                   />
                   <button

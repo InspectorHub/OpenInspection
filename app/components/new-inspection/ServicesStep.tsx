@@ -58,7 +58,7 @@ export function ServicesStep({
                 <MoneyInput
                   cents={priceCents}
                   onChange={(c) => handlePriceOverrideChange(s.id, c, catalogCents)}
-                  className="w-24 h-7 px-1.5 rounded border border-ih-border bg-ih-bg-card text-[12px] text-right focus:shadow-ih-focus outline-none"
+                  className="w-24 h-7 px-1.5 rounded border border-ih-border bg-ih-bg-card text-[16px] text-right focus:shadow-ih-focus outline-none"
                   ariaLabel={m.newinsp_services_price_aria({ name: s.name })}
                 />
               ) : catalogCents !== null ? (

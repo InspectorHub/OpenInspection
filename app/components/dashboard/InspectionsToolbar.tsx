@@ -35,7 +35,7 @@ export function InspectionsToolbar({
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder={m.dashboard_toolbar_search()}
-          className="h-8 w-full sm:w-56 pl-8 pr-3 rounded-md border border-ih-border bg-ih-bg-card text-[13px] text-ih-fg-2 focus:ring-2 focus:ring-ih-primary/30 focus:border-ih-primary outline-none placeholder:text-ih-fg-4"
+          className="h-8 w-full sm:w-56 pl-8 pr-3 rounded-md border border-ih-border bg-ih-bg-card text-[16px] text-ih-fg-2 focus:ring-2 focus:ring-ih-primary/30 focus:border-ih-primary outline-none placeholder:text-ih-fg-4"
         />
         <Icon name="search" size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-ih-fg-4" />
       </div>

@@ -57,7 +57,7 @@ export function RepairQuickPhrasesPanel({
             value={value}
             onChange={(e) => setValue(e.target.value)}
             placeholder={m.settings_workspace_quick_phrases_placeholder()}
-            className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card focus:border-ih-primary focus:shadow-ih-focus outline-none transition-all font-medium text-[13px] placeholder:text-ih-fg-4 text-ih-fg-1" />
+            className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card focus:border-ih-primary focus:shadow-ih-focus outline-none transition-all font-medium text-[16px] placeholder:text-ih-fg-4 text-ih-fg-1" />
           <p className="text-[11px] text-ih-fg-3">{m.settings_workspace_quick_phrases_hint()}</p>
         </div>
         <div className="space-y-2">

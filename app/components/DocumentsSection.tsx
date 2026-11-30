@@ -195,7 +195,7 @@ export default function DocumentsSection({
                 value={category}
                 onChange={(e) => { if (!uploading) setCategory(e.target.value as DocumentCategory); }}
                 aria-disabled={uploading || undefined}
-                className="rounded-md border border-ih-border bg-ih-bg-card px-2 py-1.5 text-[13px] text-ih-fg-1 aria-disabled:opacity-50"
+                className="rounded-md border border-ih-border bg-ih-bg-card px-2 py-1.5 text-[16px] text-ih-fg-1 aria-disabled:opacity-50"
               >
                 {DOCUMENT_CATEGORIES.map((c) => (
                   <option key={c} value={c}>{CATEGORY_LABELS[c]}</option>
@@ -210,7 +210,7 @@ export default function DocumentsSection({
                   value={visibility}
                   onChange={(e) => { if (!uploading) setVisibility(e.target.value as DocumentVisibility); }}
                   aria-disabled={uploading || undefined}
-                  className="rounded-md border border-ih-border bg-ih-bg-card px-2 py-1.5 text-[13px] text-ih-fg-1 aria-disabled:opacity-50"
+                  className="rounded-md border border-ih-border bg-ih-bg-card px-2 py-1.5 text-[16px] text-ih-fg-1 aria-disabled:opacity-50"
                 >
                   <option value="client_visible">{m.documents_visibility_client()}</option>
                   <option value="internal">{m.documents_visibility_internal()}</option>
@@ -227,7 +227,7 @@ export default function DocumentsSection({
                 readOnly={uploading}
                 aria-disabled={uploading || undefined}
                 placeholder={m.documents_label_placeholder()}
-                className="rounded-md border border-ih-border bg-ih-bg-card px-2 py-1.5 text-[13px] text-ih-fg-1 placeholder:text-ih-fg-3 aria-disabled:opacity-50"
+                className="rounded-md border border-ih-border bg-ih-bg-card px-2 py-1.5 text-[16px] text-ih-fg-1 placeholder:text-ih-fg-3 aria-disabled:opacity-50"
               />
             </label>
           </div>

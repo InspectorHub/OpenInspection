@@ -120,7 +120,7 @@ export function ReportGateUnlock({
                         maxLength={500}
                         placeholder={m.hub_gate_unlock_reason_placeholder()}
                         aria-label={m.hub_gate_unlock_reason_label()}
-                        className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card text-[13px] text-ih-fg-1 focus:border-ih-primary focus:shadow-ih-focus outline-none"
+                        className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card text-[16px] text-ih-fg-1 focus:border-ih-primary focus:shadow-ih-focus outline-none"
                     />
                 </label>
             </Modal>

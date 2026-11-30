@@ -67,7 +67,7 @@ export function OnBehalfFields({
                             maxLength={200} autoCapitalize="words"
                             onChange={(e) => onChange({ ...value, onBehalfOf: e.target.value })}
                             placeholder={m.agreement_onbehalf_name_placeholder()}
-                            className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card text-sm text-ih-fg-1 focus:ring-2 focus:ring-ih-primary/30 outline-none"
+                            className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card text-[16px] text-ih-fg-1 focus:ring-2 focus:ring-ih-primary/30 outline-none"
                         />
                     </div>
                     <div>
@@ -82,7 +82,7 @@ export function OnBehalfFields({
                             maxLength={2000}
                             onChange={(e) => onChange({ ...value, onBehalfDisclaimer: e.target.value })}
                             placeholder={m.agreement_onbehalf_disclaimer_placeholder()}
-                            className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card text-sm text-ih-fg-1 focus:ring-2 focus:ring-ih-primary/30 outline-none"
+                            className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card text-[16px] text-ih-fg-1 focus:ring-2 focus:ring-ih-primary/30 outline-none"
                         />
                     </div>
                 </div>

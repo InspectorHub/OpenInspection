@@ -51,7 +51,7 @@ export function FormField({
  onChange: (val: string | boolean | number) => void;
 }) {
  const base =
- "w-full px-3 py-2 rounded-lg border border-ih-border bg-ih-bg-card text-ih-fg-1 text-[13px] focus:shadow-ih-focus focus:border-ih-primary outline-none";
+ "w-full px-3 py-2 rounded-lg border border-ih-border bg-ih-bg-card text-ih-fg-1 text-[16px] focus:shadow-ih-focus focus:border-ih-primary outline-none";
 
  switch (item.type) {
  case "boolean":
