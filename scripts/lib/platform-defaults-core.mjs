@@ -2,7 +2,7 @@
 // Split out of scripts/check-platform-defaults.mjs at the 400-line ceiling;
 // the CLI driver and its self-test live there and in ./platform-defaults-selftest.mjs.
 // Behavior-preserving move: no logic changed, only the module boundary.
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 

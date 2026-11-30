@@ -5,12 +5,9 @@
  * under the large-file ceiling. The CLI, the judgement and the self-test
  * stay in that file; everything that reads routers out of source lives here.
  */
-import { resolve, dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
 import ts from 'typescript';
 import { recordLink, readStatementRegistrations } from './lib/router-registrations.mjs';
-
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** The mounts an authenticated agent session reaches. Matched exactly. */
 export const AGENT_MOUNTS = ['/api/agent', '/api/agent-signup', '/api/identities'];

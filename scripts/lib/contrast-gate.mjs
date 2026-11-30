@@ -76,20 +76,6 @@ export function surfaces(css) {
 const surfaceOf = (chunk, alias, annotation) =>
   resolveSurface({ chunk, alias, annotation, reference: REFERENCE_SURFACE });
 
-/* ───────────────────────────── source scanning ──────────────────────────── */
-
-function walk(dir, acc = []) {
-  for (const name of readdirSync(dir)) {
-    const full = join(dir, name);
-    if (statSync(full).isDirectory()) {
-      if (name !== "paraglide" && name !== "node_modules") walk(full, acc);
-    } else if (/\.tsx?$/.test(name) && !/\.d\.ts$/.test(name) && !/\.test\.tsx?$/.test(name)) {
-      acc.push(full);
-    }
-  }
-  return acc;
-}
-
 /* ─────────────────────────────── the gate ───────────────────────────────── */
 
 /** Ratios equal to within this are "the same measurement". */

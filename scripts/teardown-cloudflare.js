@@ -160,7 +160,7 @@ function extractJson(output) {
         if (close <= i) continue;
         try {
             return JSON.parse(clean.slice(i, close + 1));
-        } catch (e) { /* try the next candidate start */ }
+        } catch { /* try the next candidate start */ }
     }
     return null;
 }
@@ -173,20 +173,20 @@ function getCloudflareState() {
     try {
         const d1 = extractJson(run('npx wrangler d1 list --json', { silent: true, ignoreError: true, stdoutOnly: true }));
         state.d1 = Array.isArray(d1) ? d1 : [];
-    } catch (e) {}
+    } catch {}
 
     // KV
     try {
         const kv = extractJson(run('npx wrangler kv namespace list', { silent: true, ignoreError: true, stdoutOnly: true }));
         state.kv = Array.isArray(kv) ? kv : [];
-    } catch (e) {}
+    } catch {}
 
     // R2
     try {
         const r2Output = run('npx wrangler r2 bucket list', { silent: true, ignoreError: true, stdoutOnly: true });
         const lines = r2Output.split('\n');
         state.r2 = lines.filter(l => l.startsWith('name:')).map(l => l.replace('name:', '').trim());
-    } catch (e) {}
+    } catch {}
 
     return state;
 }

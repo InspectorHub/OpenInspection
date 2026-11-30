@@ -47,7 +47,8 @@ function load(locale) {
   const files = readdirSync(dir).filter((f) => f.endsWith('.json')).sort();
   const merged = {};
   for (const file of files) {
-    const { $schema, ...messages } = JSON.parse(readFileSync(join(dir, file), 'utf8'));
+    const messages = JSON.parse(readFileSync(join(dir, file), 'utf8'));
+    delete messages.$schema;
     for (const [key, value] of Object.entries(messages)) {
       if (Object.prototype.hasOwnProperty.call(merged, key)) {
         console.error(`[i18n-catalog] ${locale}: duplicate key '${key}' across modules (conflicts in the shared m.* namespace).`);
@@ -71,7 +72,8 @@ const allow = new Set(FALLBACK_ALLOW);
 {
   const dir = join(root, 'messages', SOURCE_LOCALE);
   for (const file of readdirSync(dir).filter((f) => f.endsWith('.json'))) {
-    const { $schema, ...messages } = JSON.parse(readFileSync(join(dir, file), 'utf8'));
+    const messages = JSON.parse(readFileSync(join(dir, file), 'utf8'));
+    delete messages.$schema;
     const isCommon = file === 'common.json';
     for (const key of Object.keys(messages)) {
       if (key.startsWith('common_') && !isCommon) {

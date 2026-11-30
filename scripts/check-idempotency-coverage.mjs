@@ -84,7 +84,7 @@
  *
  * Exit 0 = OK; exit 1 = drift, or zero routes parsed (fails closed).
  */
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { writeFileSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { read } from './lib/idempotency-parse.mjs';

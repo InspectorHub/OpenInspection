@@ -46,18 +46,12 @@ import {
     findMissing, findStale, surfacesAreImplausible, findUnattributedVars,
     fieldProblems, selfTest, COORDINATES, DELETION_GAPS,
 } from './lib/check-processing-stores-lib.mjs';
-import { join, dirname, relative } from 'node:path';
+import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const REGISTRY = join(ROOT, 'compliance', 'processing-stores.jsonc');
 const CONFIGS = ['wrangler.jsonc', 'wrangler.saas.jsonc'];
-const ADAPTER_DIRS = [
-    join('server', 'lib', 'email', 'providers'),
-    join('server', 'lib', 'ai', 'providers'),
-];
-/** Not a processor: the shared call-recording helper both provider families import. */
-const ADAPTER_SKIP = /recording\.ts$/;
 /** Vars naming an external endpoint or model. Each must be attributed to an entry. */
 const TRACKED_VARS = ['AI_MODEL', 'SENDER_EMAIL', 'STREAM_CUSTOMER_SUBDOMAIN'];
 

@@ -45,7 +45,6 @@
  *   node scripts/check-converter-literals.mjs --self-test
  */
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
-import { join } from 'node:path';
 
 const root = process.cwd();
 import { SCANNED, analyse, report, verdict } from './check-converter-literals-analyse.mjs';

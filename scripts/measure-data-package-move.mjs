@@ -28,7 +28,7 @@
  *
  * Requires a built format library: npm run build -w @inspectorhub/data-package
  */
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join, basename } from 'node:path';
 import { unzipSync, strFromU8 } from 'fflate';
 

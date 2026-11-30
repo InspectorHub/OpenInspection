@@ -80,7 +80,7 @@ export function extractJson(output) {
         if (close <= i) continue;
         try {
             return JSON.parse(clean.slice(i, close + 1));
-        } catch (e) { /* try the next candidate start */ }
+        } catch { /* try the next candidate start */ }
     }
     return null;
 }

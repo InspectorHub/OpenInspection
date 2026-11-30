@@ -96,7 +96,7 @@ for (const bucket of BUCKETS) {
     let objects = [];
     try {
         objects = JSON.parse(listJson);
-    } catch (e) {
+    } catch {
         warn(`Could not parse object list for ${bucket}. It might be empty.`);
     }
 

@@ -10,7 +10,7 @@
 import { existsSync } from 'node:fs';
 import { join, dirname, relative } from 'node:path';
 import {
-    read, stripComments, walkTs, countNewlines, joinPaths,
+    read, stripComments, walkTs, joinPaths,
     parseImports, parseReexports, parseRouteConsts, parseRouters, parseRouterHelpers,
     parseHelperCalls, parseDefaultExport,
     API_DIR, INDEX_FILE, MUTATING, DECL_METHOD_RE, DECL_VERB_RE,
