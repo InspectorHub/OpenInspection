@@ -279,7 +279,7 @@ function AddServiceModal({
                         <select
                             value={serviceId}
                             onChange={(e) => choose(e.target.value)}
-                            className="mt-1 w-full h-10 px-3 rounded-md border border-ih-border bg-ih-bg-card text-ih-fg-1 text-[14px] font-medium focus:border-ih-primary focus:shadow-ih-focus outline-none"
+                            className="mt-1 w-full h-10 px-3 rounded-md border border-ih-border bg-ih-bg-card text-ih-fg-1 text-[16px] font-medium focus:border-ih-primary focus:shadow-ih-focus outline-none"
                             data-testid="hub-add-service-select"
                         >
                             {/* Not the field's own label again — a placeholder
@@ -300,7 +300,7 @@ function AddServiceModal({
                             cents={cents}
                             onChange={setCents}
                             disabled={!serviceId}
-                            className="mt-1 w-full h-10 px-3 rounded-md border border-ih-border bg-ih-bg-card text-ih-fg-1 text-[14px] font-medium focus:border-ih-primary focus:shadow-ih-focus outline-none"
+                            className="mt-1 w-full h-10 px-3 rounded-md border border-ih-border bg-ih-bg-card text-ih-fg-1 text-[16px] font-medium focus:border-ih-primary focus:shadow-ih-focus outline-none"
                             ariaLabel={m.inspections_hub_services_field_price()}
                         />
                         <span className="mt-1 block text-[11px] text-ih-fg-3">
@@ -364,7 +364,7 @@ function RepriceModal({
             <MoneyInput
                 cents={cents}
                 onChange={setCents}
-                className="w-full h-10 px-3 rounded-md border border-ih-border bg-ih-bg-card text-ih-fg-1 text-[14px] font-medium focus:border-ih-primary focus:shadow-ih-focus outline-none"
+                className="w-full h-10 px-3 rounded-md border border-ih-border bg-ih-bg-card text-ih-fg-1 text-[16px] font-medium focus:border-ih-primary focus:shadow-ih-focus outline-none"
                 ariaLabel={m.inspections_hub_services_field_price()}
             />
             <div className="mt-2 flex items-center gap-2 flex-wrap">

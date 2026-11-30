@@ -132,7 +132,7 @@ export function EmailDeliveryPanel({
                   type="email" name={emailFields.senderEmail.name} id={emailFields.senderEmail.id} inputMode="email" autoCapitalize="none" autoCorrect="off" spellCheck={false}
                   defaultValue={config.senderEmail || ""} placeholder={m.settings_emaildelivery_sender_email_placeholder()}
                   aria-invalid={emailFields.senderEmail.errors ? true : undefined}
-                  className="w-full h-9 px-3 rounded-md border border-ih-border bg-ih-bg-card text-[13px] text-ih-fg-1 focus:border-ih-primary focus:shadow-ih-focus outline-none"
+                  className="w-full h-9 px-3 rounded-md border border-ih-border bg-ih-bg-card text-[16px] text-ih-fg-1 focus:border-ih-primary focus:shadow-ih-focus outline-none"
                 />
                 {emailFields.senderEmail.errors ? (
                   <p className="mt-1 text-xs text-ih-bad-fg">{emailFields.senderEmail.errors[0]}</p>
@@ -166,7 +166,7 @@ export function EmailDeliveryPanel({
                 <input
                   type="text" name={emailFields.senderDisplayName.name} id={emailFields.senderDisplayName.id} autoCapitalize="words"
                   defaultValue={config.senderDisplayName || ""} placeholder={m.settings_emaildelivery_display_name_placeholder()}
-                  className="w-full h-9 px-3 rounded-md border border-ih-border bg-ih-bg-card text-[13px] text-ih-fg-1 focus:border-ih-primary focus:shadow-ih-focus outline-none"
+                  className="w-full h-9 px-3 rounded-md border border-ih-border bg-ih-bg-card text-[16px] text-ih-fg-1 focus:border-ih-primary focus:shadow-ih-focus outline-none"
                 />
               ) : (
                 <input type="hidden" name={emailFields.senderDisplayName.name} value="" />
@@ -192,7 +192,7 @@ export function EmailDeliveryPanel({
                 type="email" name={emailFields.replyTo.name} id={emailFields.replyTo.id} inputMode="email" autoCapitalize="none" autoCorrect="off" spellCheck={false}
                 defaultValue={config.replyTo || ""} placeholder={m.settings_emaildelivery_replyto_placeholder()}
                 aria-invalid={emailFields.replyTo.errors ? true : undefined}
-                className="w-full h-9 px-3 rounded-md border border-ih-border bg-ih-bg-card text-[13px] text-ih-fg-1 focus:border-ih-primary focus:shadow-ih-focus outline-none"
+                className="w-full h-9 px-3 rounded-md border border-ih-border bg-ih-bg-card text-[16px] text-ih-fg-1 focus:border-ih-primary focus:shadow-ih-focus outline-none"
               />
               {emailFields.replyTo.errors ? (
                 <p className="mt-1 text-xs text-ih-bad-fg">{emailFields.replyTo.errors[0]}</p>

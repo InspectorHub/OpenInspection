@@ -85,7 +85,7 @@ function DocReviewRow({ inspectionId, item }: { inspectionId: string; item: Docu
         disabled={busy}
         onChange={(e) => setLocal((l) => ({ ...l, notes: e.target.value }))}
         onBlur={() => submitPatch(local)}
-        className="w-full rounded border border-ih-border bg-ih-bg-app p-1.5 text-[12px] text-ih-fg-1"
+        className="w-full rounded border border-ih-border bg-ih-bg-app p-1.5 text-[16px] text-ih-fg-1"
       />
     </li>
   );

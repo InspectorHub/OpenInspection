@@ -247,7 +247,7 @@ export function SideRail({ mode, activeItem, activeResult, getRatingColor, getRa
                   type="text" inputMode="search" enterKeyHint="search" autoComplete="off" autoCorrect="off"
                   placeholder={m.editor_siderail_search_placeholder()}
                   onChange={(e) => onLibrarySearch?.(e.target.value)}
-                  className="w-full px-2 py-1.5 rounded border border-ih-border bg-ih-bg-app text-[12px] mb-2"
+                  className="w-full px-2 py-1.5 rounded border border-ih-border bg-ih-bg-app text-[16px] mb-2"
                 />
                 {activeItem && (
                   <p className="text-[10px] text-ih-fg-3 mb-1.5">{m.editor_siderail_filtered_to({ label: activeItem.label })}</p>

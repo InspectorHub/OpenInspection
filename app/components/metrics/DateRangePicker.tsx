@@ -146,7 +146,7 @@ export function DateRangePicker({ range, today, locale, onChange }: DateRangePic
                   value={draftFrom}
                   max={draftTo || today}
                   onChange={(e) => setDraftFrom(e.target.value)}
-                  className="w-full h-8 px-2 rounded-md border border-ih-border bg-ih-bg-card text-[12px] text-ih-fg-1 outline-none focus:border-ih-primary"
+                  className="w-full h-8 px-2 rounded-md border border-ih-border bg-ih-bg-card text-[16px] text-ih-fg-1 outline-none focus:border-ih-primary"
                 />
               </label>
               <span className="text-ih-fg-3 text-[12px]" aria-hidden="true">–</span>
@@ -157,7 +157,7 @@ export function DateRangePicker({ range, today, locale, onChange }: DateRangePic
                   value={draftTo}
                   min={draftFrom || undefined}
                   onChange={(e) => setDraftTo(e.target.value)}
-                  className="w-full h-8 px-2 rounded-md border border-ih-border bg-ih-bg-card text-[12px] text-ih-fg-1 outline-none focus:border-ih-primary"
+                  className="w-full h-8 px-2 rounded-md border border-ih-border bg-ih-bg-card text-[16px] text-ih-fg-1 outline-none focus:border-ih-primary"
                 />
               </label>
             </div>

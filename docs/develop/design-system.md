@@ -167,7 +167,7 @@ patterns that recur across many components:
 | Class | Purpose |
 |---|---|
 | `.ih-eyebrow` | 9px, bold, uppercase, letter-spaced label style (used by the deprecated `Eyebrow` component and a few standalone labels) |
-| `.ih-input` | The canonical 36px-tall block input style (border, radius, focus ring). `Input` and most raw `<input>`/`<select>` field markup in `app/` build on this class directly |
+| `.ih-input` | The canonical 36px-tall block input style (border, radius, focus ring; 16px text). `Input` and most raw `<input>`/`<select>` field markup in `app/` build on this class directly |
 | `.ih-kbd` | Keyboard-shortcut chip (monospace, bordered) |
 | `.ih-pill` (+ `--sat` / `--monitor` / `--defect` / `--ni`) | Base pill shape; the shared-ui `Pill` component composes this with a `tone` prop — prefer the component over the raw class in new code |
 | `.ih-row` / `.ih-row__hover` | Hover-reveal pattern: child marked `.ih-row__hover` is invisible until the `.ih-row` ancestor is hovered or has `.is-active` |
@@ -177,6 +177,16 @@ Use these for the exact pattern they name. For anything else, compose
 Tailwind utilities from the token layer directly (`text-[13px] text-ih-fg-2
 font-bold`, etc.) — there is no separate general-purpose typography scale
 beyond the ad hoc pixel sizes already used throughout `app/components/`.
+
+**Text-entry controls are 16px or larger, everywhere.** iOS Safari/WebView
+auto-zooms on focus when a text field is under 16px, and the viewport stays
+zoomed, cutting off sheets (#541) — so `input`, `textarea`, `select` and
+`contenteditable` regions never use a sub-16px size, in any host. The
+iOS-only guard in `app/styles/tailwind.css` (`@supports
+(-webkit-touch-callout: none)`) raises them to 16px on iOS as a backstop, but
+the base sizes themselves are 16px; do not reintroduce a smaller size on a
+field and rely on the guard. Labels, hints and other non-entry text keep
+their smaller sizes.
 
 ---
 

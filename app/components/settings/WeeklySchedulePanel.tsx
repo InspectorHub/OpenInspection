@@ -152,14 +152,14 @@ export function WeeklySchedulePanel({
                   type="time"
                   value={days[dow].startTime}
                   onChange={(e) => updateDay(dow, { startTime: e.target.value })}
-                  className="px-2 py-1.5 rounded-md border border-ih-border bg-ih-bg-card text-[13px] text-ih-fg-1 focus:border-ih-primary focus:shadow-ih-focus outline-none"
+                  className="px-2 py-1.5 rounded-md border border-ih-border bg-ih-bg-card text-[16px] text-ih-fg-1 focus:border-ih-primary focus:shadow-ih-focus outline-none"
                 />
                 <span className="text-[12px] text-ih-fg-3">{m.settings_weekly_to()}</span>
                 <input
                   type="time"
                   value={days[dow].endTime}
                   onChange={(e) => updateDay(dow, { endTime: e.target.value })}
-                  className="px-2 py-1.5 rounded-md border border-ih-border bg-ih-bg-card text-[13px] text-ih-fg-1 focus:border-ih-primary focus:shadow-ih-focus outline-none"
+                  className="px-2 py-1.5 rounded-md border border-ih-border bg-ih-bg-card text-[16px] text-ih-fg-1 focus:border-ih-primary focus:shadow-ih-focus outline-none"
                 />
               </div>
             ) : (

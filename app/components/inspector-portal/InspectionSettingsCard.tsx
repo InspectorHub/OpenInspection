@@ -141,7 +141,7 @@ export function InspectionSettingsCard({ inspectionId, initialSettings, canEdit 
         saveSubmit({ intent: "save-settings", payload: JSON.stringify(payload) }, { method: "post" });
     }
 
-    const inputClass = "mt-1 w-full h-10 px-3 rounded-md border border-ih-border bg-ih-bg-card text-ih-fg-1 text-[14px] font-medium focus:border-ih-primary focus:shadow-ih-focus outline-none disabled:opacity-60";
+    const inputClass = "mt-1 w-full h-10 px-3 rounded-md border border-ih-border bg-ih-bg-card text-ih-fg-1 text-[16px] font-medium focus:border-ih-primary focus:shadow-ih-focus outline-none disabled:opacity-60";
     const labelClass = "text-[10px] font-bold uppercase tracking-[0.2em] text-ih-fg-3";
 
     return (

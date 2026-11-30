@@ -191,7 +191,7 @@ export function CollectPaymentPanel({
               <div className="flex items-center gap-1">
                 <input
                   type="number" inputMode="numeric" min="1" max="100" step="1"
-                  className="h-8 w-20 px-2 rounded-md border border-ih-border bg-ih-bg-card text-[13px] text-ih-fg-1 focus:outline-none focus:ring-2 focus:ring-ih-primary"
+                  className="h-8 w-20 px-2 rounded-md border border-ih-border bg-ih-bg-card text-[16px] text-ih-fg-1 focus:outline-none focus:ring-2 focus:ring-ih-primary"
                   value={percentText}
                   onChange={(e) => setPercentText(e.target.value)}
                   aria-label={m.settings_deposit_percent_aria()}
@@ -203,7 +203,7 @@ export function CollectPaymentPanel({
               <MoneyInput
                 cents={amountCents}
                 onChange={setAmountCents}
-                className="h-8 w-28 px-2 rounded-md border border-ih-border bg-ih-bg-card text-[13px] text-ih-fg-1 focus:outline-none focus:ring-2 focus:ring-ih-primary"
+                className="h-8 w-28 px-2 rounded-md border border-ih-border bg-ih-bg-card text-[16px] text-ih-fg-1 focus:outline-none focus:ring-2 focus:ring-ih-primary"
                 ariaLabel={m.settings_deposit_amount_aria()}
                 currency={currency}
                 locale={locale}

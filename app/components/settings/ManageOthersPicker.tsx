@@ -30,7 +30,7 @@ export function ManageOthersPicker({
           const v = e.target.value;
           navigate(v ? `/settings/schedule?inspectorId=${v}` : "/settings/schedule");
         }}
-        className="h-9 px-3 rounded-md border border-ih-border bg-ih-bg-card text-[13px] text-ih-fg-1 focus:border-ih-primary focus:shadow-ih-focus outline-none"
+        className="h-9 px-3 rounded-md border border-ih-border bg-ih-bg-card text-[16px] text-ih-fg-1 focus:border-ih-primary focus:shadow-ih-focus outline-none"
       >
         <option value="">{m.settings_schedule_myself()}</option>
         {members.map((member) => (

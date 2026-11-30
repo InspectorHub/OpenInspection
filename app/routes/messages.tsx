@@ -288,7 +288,7 @@ export default function MessagesPage() {
                         value={mentionId}
                         onChange={(e) => setMentionId(e.target.value)}
                         aria-label={m.messages_mention_aria()}
-                        className="h-7 px-2 rounded-lg border border-ih-border bg-ih-bg-card text-[12px] text-ih-fg-1 outline-none focus:border-ih-primary"
+                        className="h-7 px-2 rounded-lg border border-ih-border bg-ih-bg-card text-[16px] text-ih-fg-1 outline-none focus:border-ih-primary"
                       >
                         <option value="">{m.messages_mention_none()}</option>
                         {mentionOptions.map(([id, address]) => (

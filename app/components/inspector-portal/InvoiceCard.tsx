@@ -218,7 +218,7 @@ export function InvoiceCard({
                 <MoneyInput
                     cents={cents}
                     onChange={setCents}
-                    className="w-full h-10 px-3 rounded-md border border-ih-border bg-ih-bg-card text-ih-fg-1 text-[14px] font-medium focus:border-ih-primary focus:shadow-ih-focus outline-none"
+                    className="w-full h-10 px-3 rounded-md border border-ih-border bg-ih-bg-card text-ih-fg-1 text-[16px] font-medium focus:border-ih-primary focus:shadow-ih-focus outline-none"
                     ariaLabel={m.inspections_hub_invoice_amount_title()}
                 />
                 <p className="mt-2 text-[11px] text-ih-fg-3">{m.inspections_hub_invoice_amount_hint()}</p>

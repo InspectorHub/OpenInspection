@@ -31,7 +31,7 @@ export function TemplatePropertyTypePanel({ propertyType, commercialSubtype, onC
             // Clearing commercial drops the now-meaningless subtype.
             onChange({ propertyType: next, commercialSubtype: next === "commercial" ? commercialSubtype : undefined });
           }}
-          className="h-7 px-2 rounded border border-ih-border text-[12px] bg-transparent outline-none text-ih-fg-2"
+          className="h-7 px-2 rounded border border-ih-border text-[16px] bg-transparent outline-none text-ih-fg-2"
         >
           <option value="">{m.templates_property_type_unspecified()}</option>
           {PROPERTY_TYPE_OPTIONS.map((p) => <option key={p.value} value={p.value}>{propertyTypeLabel(p.value)}</option>)}
@@ -44,7 +44,7 @@ export function TemplatePropertyTypePanel({ propertyType, commercialSubtype, onC
             data-testid="template-commercial-subtype"
             value={commercialSubtype ?? ""}
             onChange={(e) => onChange({ propertyType, commercialSubtype: e.target.value || undefined })}
-            className="h-7 px-2 rounded border border-ih-border text-[12px] bg-transparent outline-none text-ih-fg-2"
+            className="h-7 px-2 rounded border border-ih-border text-[16px] bg-transparent outline-none text-ih-fg-2"
           >
             <option value="">{m.templates_subtype_all()}</option>
             {PLATFORM_SUBTYPES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}

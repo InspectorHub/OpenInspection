@@ -81,14 +81,14 @@ export function RepairSharePanel({
             placeholder={m.repair_share_email_placeholder()}
             value={emailTo}
             onChange={(e) => onEmailToChange(e.target.value)}
-            className="w-full h-8 px-3 rounded-md border border-ih-border bg-ih-bg-app text-[13px] text-ih-fg-1 placeholder:text-ih-fg-4 focus:outline-none focus:border-ih-primary"
+            className="w-full h-8 px-3 rounded-md border border-ih-border bg-ih-bg-app text-[16px] text-ih-fg-1 placeholder:text-ih-fg-4 focus:outline-none focus:border-ih-primary"
           />
           <textarea
             placeholder={m.repair_share_email_msg_placeholder()}
             rows={2}
             value={emailMsg}
             onChange={(e) => onEmailMsgChange(e.target.value)}
-            className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-app text-[13px] text-ih-fg-1 placeholder:text-ih-fg-4 resize-none focus:outline-none focus:border-ih-primary"
+            className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-app text-[16px] text-ih-fg-1 placeholder:text-ih-fg-4 resize-none focus:outline-none focus:border-ih-primary"
           />
           {/* pending, not disabled: a focused button that goes disabled drops focus to <body>. */}
           <Button variant="primary" disabled={!emailTo} pending={emailSubmitting} onClick={onSendEmail}>

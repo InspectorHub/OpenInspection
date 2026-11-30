@@ -116,7 +116,7 @@ export function PsqPanel({ inspectionId, psq }: { inspectionId: string; psq: Psq
               disabled={savingResponses}
               onChange={(e) => setResponses((r) => ({ ...r, [q.key]: e.target.value }))}
               onBlur={commitResponses}
-              className="w-full rounded border border-ih-border bg-ih-bg-app p-2 text-[12px] text-ih-fg-1"
+              className="w-full rounded border border-ih-border bg-ih-bg-app p-2 text-[16px] text-ih-fg-1"
             />
           </label>
         ))}
@@ -146,7 +146,7 @@ export function PsqPanel({ inspectionId, psq }: { inspectionId: string; psq: Psq
             rows={3}
             value={declineReason}
             onChange={(e) => setDeclineReason(e.target.value)}
-            className="w-full rounded border border-ih-border bg-ih-bg-app p-2 text-[12px] text-ih-fg-1"
+            className="w-full rounded border border-ih-border bg-ih-bg-app p-2 text-[16px] text-ih-fg-1"
             placeholder={m.editor_compliance_decline_placeholder()}
           />
         </label>

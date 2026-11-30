@@ -135,7 +135,7 @@ export function TemplateCombobox({
                     }, 150);
                 }}
                 onKeyDown={onKeyDown}
-                className="w-full h-9 pl-3 pr-9 rounded-md border border-ih-border bg-ih-bg-card text-[13px] focus:shadow-ih-focus outline-none placeholder:text-ih-fg-4"
+                className="w-full h-9 pl-3 pr-9 rounded-md border border-ih-border bg-ih-bg-card text-[16px] focus:shadow-ih-focus outline-none placeholder:text-ih-fg-4"
             />
             {/* A chosen template and a half-typed word looked the same: plain
                 text in a plain box. The magnifier says "type to search", and

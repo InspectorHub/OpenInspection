@@ -111,7 +111,7 @@ export function SecretField({
           spellCheck={false}
           className={`w-full h-9 px-3 rounded-md border ${
             error ? "border-ih-bad" : "border-ih-border"
-          } bg-ih-bg-card text-[13px] focus:border-ih-primary focus:shadow-ih-focus outline-none transition-all ${
+          } bg-ih-bg-card text-[16px] focus:border-ih-primary focus:shadow-ih-focus outline-none transition-all ${
             isSet && !editing
               ? "font-mono text-ih-fg-3"
               : "text-ih-fg-1"

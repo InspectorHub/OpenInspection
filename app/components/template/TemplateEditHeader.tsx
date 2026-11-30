@@ -74,7 +74,7 @@ export function TemplateEditHeader(props: TemplateEditHeaderProps) {
             onChange={(e) => onTemplateNameChange(e.target.value)}
             size={textInputSize(templateName)}
             aria-label={m.templates_name_label()}
-            className="text-[14px] font-bold bg-transparent border-b border-transparent focus:border-ih-primary outline-none text-ih-fg-1 min-w-0 max-w-full"
+            className="text-[16px] font-bold bg-transparent border-b border-transparent focus:border-ih-primary outline-none text-ih-fg-1 min-w-0 max-w-full"
           />
           <span className="text-[10px] font-mono text-ih-fg-3">v{initialVersion}</span>
         </div>
@@ -108,7 +108,7 @@ export function TemplateEditHeader(props: TemplateEditHeaderProps) {
           <select
             value={defaultProfileId}
             onChange={(e) => onDefaultProfileIdChange(e.target.value)}
-            className="h-7 px-2 rounded-md border border-ih-border bg-ih-bg-card text-ih-fg-1 text-[12px] focus:border-ih-primary focus:shadow-ih-focus outline-none"
+            className="h-7 px-2 rounded-md border border-ih-border bg-ih-bg-card text-ih-fg-1 text-[16px] focus:border-ih-primary focus:shadow-ih-focus outline-none"
             data-testid="template-default-profile"
           >
             <option value="">{m.templates_edit_appearance_inherit()}</option>

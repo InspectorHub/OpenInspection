@@ -55,7 +55,7 @@ export function CommentLibraryDrawer({ open, comments, state, serverComments, on
  state.setCommentLibrarySearch(e.target.value);
  state.setCommentLibrarySelectedIdx(0);
  }}
- className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-app text-[12px]"
+ className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-app text-[16px]"
  />
  <p className="text-[10px] text-ih-fg-3 mt-1">
  {m.editor_comment_library_count({ count: serverComments.length })}
@@ -80,7 +80,7 @@ export function CommentLibraryDrawer({ open, comments, state, serverComments, on
  <select
  value={comments.filterMode}
  onChange={e => comments.setFilterMode(e.target.value as 'auto' | 'all')}
- className="px-2 py-1 rounded border border-ih-border bg-ih-bg-app text-[11px]"
+ className="px-2 py-1 rounded border border-ih-border bg-ih-bg-app text-[16px]"
  >
  <option value="auto">{m.editor_comment_library_filter_auto()}</option>
  <option value="all">{m.editor_comment_library_all()}</option>
@@ -91,7 +91,7 @@ export function CommentLibraryDrawer({ open, comments, state, serverComments, on
  <select
  value={comments.sort}
  onChange={e => comments.setSort(e.target.value)}
- className="px-2 py-1 rounded border border-ih-border bg-ih-bg-app text-[11px]"
+ className="px-2 py-1 rounded border border-ih-border bg-ih-bg-app text-[16px]"
  >
  <option value="relevance">{m.editor_comment_library_sort_relevance()}</option>
  <option value="recent">{m.editor_comment_library_sort_recent()}</option>

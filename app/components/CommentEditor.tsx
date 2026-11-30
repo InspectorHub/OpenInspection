@@ -80,7 +80,7 @@ export function CommentEditor({ open, onClose, comment, contractorTypes = [] }: 
     );
   }
 
-  const inputCls = "w-full h-9 px-3 rounded-md border border-ih-border bg-ih-bg-card text-[13px] text-ih-fg-1 focus:shadow-ih-focus focus:border-ih-primary outline-none";
+  const inputCls = "w-full h-9 px-3 rounded-md border border-ih-border bg-ih-bg-card text-[16px] text-ih-fg-1 focus:shadow-ih-focus focus:border-ih-primary outline-none";
   const labelCls = "block text-[11px] font-bold uppercase tracking-[0.14em] text-ih-fg-3 mb-1.5";
 
   return (
@@ -98,7 +98,7 @@ export function CommentEditor({ open, onClose, comment, contractorTypes = [] }: 
           <label htmlFor="ce-text" className={labelCls}>{m.comment_editor_text_label()}</label>
           <textarea id="ce-text" value={text} onChange={(e) => setText(e.target.value)} rows={3}
             placeholder={m.comment_editor_text_placeholder()}
-            className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card text-[13px] text-ih-fg-1 focus:shadow-ih-focus focus:border-ih-primary outline-none" />
+            className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card text-[16px] text-ih-fg-1 focus:shadow-ih-focus focus:border-ih-primary outline-none" />
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>

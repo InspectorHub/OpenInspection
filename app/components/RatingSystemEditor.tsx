@@ -195,7 +195,7 @@ export function RatingSystemEditor({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder={m.rating_editor_name_placeholder()}
-              className="w-full h-9 px-3 rounded-md border border-ih-border bg-ih-bg-card text-[13px] text-ih-fg-1 focus:shadow-ih-focus focus:border-ih-primary outline-none"
+              className="w-full h-9 px-3 rounded-md border border-ih-border bg-ih-bg-card text-[16px] text-ih-fg-1 focus:shadow-ih-focus focus:border-ih-primary outline-none"
             />
             {name.trim() && (
               <p className="mt-1 text-[11px] text-ih-fg-3 font-mono">/{effectiveSlug || "…"}</p>
@@ -207,7 +207,7 @@ export function RatingSystemEditor({
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder={m.rating_editor_description_placeholder()}
-              className="w-full h-9 px-3 rounded-md border border-ih-border bg-ih-bg-card text-[13px] text-ih-fg-1 focus:shadow-ih-focus focus:border-ih-primary outline-none"
+              className="w-full h-9 px-3 rounded-md border border-ih-border bg-ih-bg-card text-[16px] text-ih-fg-1 focus:shadow-ih-focus focus:border-ih-primary outline-none"
             />
           </div>
         </div>
@@ -261,14 +261,14 @@ export function RatingSystemEditor({
                   onChange={(e) => patchLevel(i, { abbreviation: e.target.value })}
                   placeholder={m.rating_editor_abbr_placeholder()}
                   maxLength={8} autoCapitalize="characters" autoCorrect="off" spellCheck={false}
-                  className="w-16 h-8 px-2 rounded-md border border-ih-border bg-ih-bg-card text-[12px] font-bold uppercase text-ih-fg-1 focus:shadow-ih-focus focus:border-ih-primary outline-none"
+                  className="w-16 h-8 px-2 rounded-md border border-ih-border bg-ih-bg-card text-[16px] font-bold uppercase text-ih-fg-1 focus:shadow-ih-focus focus:border-ih-primary outline-none"
                 />
                 <input
                   value={lvl.label}
                   onChange={(e) => patchLevel(i, { label: e.target.value })}
                   placeholder={m.rating_editor_label_placeholder()}
                   maxLength={40}
-                  className="flex-1 min-w-0 h-8 px-2 rounded-md border border-ih-border bg-ih-bg-card text-[13px] text-ih-fg-1 focus:shadow-ih-focus focus:border-ih-primary outline-none"
+                  className="flex-1 min-w-0 h-8 px-2 rounded-md border border-ih-border bg-ih-bg-card text-[16px] text-ih-fg-1 focus:shadow-ih-focus focus:border-ih-primary outline-none"
                 />
 
                 {/* Severity — the single rating-axis classification (spec §4.F) */}
@@ -279,7 +279,7 @@ export function RatingSystemEditor({
                   <select
                     value={lvl.severity}
                     onChange={(e) => patchLevel(i, { severity: e.target.value as Severity })}
-                    className="h-8 pl-6 pr-6 rounded-md border border-ih-border bg-ih-bg-card text-[12px] font-semibold text-ih-fg-2 focus:shadow-ih-focus focus:border-ih-primary outline-none appearance-none"
+                    className="h-8 pl-6 pr-6 rounded-md border border-ih-border bg-ih-bg-card text-[16px] font-semibold text-ih-fg-2 focus:shadow-ih-focus focus:border-ih-primary outline-none appearance-none"
                     title={m.rating_editor_severity_title()}
                   >
                     {SEVERITIES.map((s) => (

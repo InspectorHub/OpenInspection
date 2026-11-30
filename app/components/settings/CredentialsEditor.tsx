@@ -171,13 +171,13 @@ export function CredentialsEditor({
                   defaultValue={c.label}
                   placeholder={m.settings_profile_credentials_label_placeholder()}
                   onBlur={(e) => { if (e.target.value !== c.label) onUpdate(c.id, { label: e.target.value }); }}
-                  className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card text-[13px] focus:border-ih-primary focus:shadow-ih-focus outline-none"
+                  className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card text-[16px] focus:border-ih-primary focus:shadow-ih-focus outline-none"
                 />
                 <input
                   defaultValue={c.memberNumber ?? ""} autoCapitalize="none" autoCorrect="off" spellCheck={false}
                   placeholder={m.settings_profile_credentials_member_placeholder()}
                   onBlur={(e) => { if (e.target.value !== (c.memberNumber ?? "")) onUpdate(c.id, { memberNumber: e.target.value }); }}
-                  className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card text-[13px] focus:border-ih-primary focus:shadow-ih-focus outline-none"
+                  className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card text-[16px] focus:border-ih-primary focus:shadow-ih-focus outline-none"
                 />
               </div>
             </details>

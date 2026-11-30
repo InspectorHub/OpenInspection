@@ -43,7 +43,7 @@ interface PayRuleWidgetProps {
 }
 
 const FIELD =
-    "h-7 px-2 rounded-md border border-ih-border bg-ih-bg-card text-[12px] text-ih-fg-1 " +
+    "h-7 px-2 rounded-md border border-ih-border bg-ih-bg-card text-[16px] text-ih-fg-1 " +
     "focus:outline-none focus:ring-2 focus:ring-ih-primary";
 
 function rateOf(rule: PayRule): string {

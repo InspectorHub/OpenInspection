@@ -183,7 +183,7 @@ export function CannedCommentTabs({
           onChange={(e) => onDefectQueryChange(e.target.value)}
           placeholder={m.editor_canned_search_placeholder()}
           aria-label={m.editor_canned_search_aria()}
-          className="w-full h-9 px-3 mb-2 rounded-lg border border-ih-border bg-ih-bg-card text-[13px] focus:shadow-ih-focus focus:border-ih-primary outline-none placeholder:text-ih-fg-4"
+          className="w-full h-9 px-3 mb-2 rounded-lg border border-ih-border bg-ih-bg-card text-[16px] focus:shadow-ih-focus focus:border-ih-primary outline-none placeholder:text-ih-fg-4"
         />
       )}
 

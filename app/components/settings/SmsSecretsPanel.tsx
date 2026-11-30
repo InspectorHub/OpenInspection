@@ -141,7 +141,7 @@ export function SmsSecretsPanel({
             <div className="flex items-center gap-2">
               <input
                 type="text" readOnly value={inboundUrl || m.settings_smssecrets_inbound_placeholder()}
-                className="flex-1 h-8 px-2 rounded-md border border-ih-border bg-ih-bg-muted text-[11px] font-mono text-ih-fg-2 outline-none"
+                className="flex-1 h-8 px-2 rounded-md border border-ih-border bg-ih-bg-muted text-[16px] font-mono text-ih-fg-2 outline-none"
               />
               <Button variant="primary" size="sm" disabled={!inboundUrl} className="shrink-0"
                 onClick={() => { if (inboundUrl) void navigator.clipboard.writeText(inboundUrl); }}>
@@ -163,7 +163,7 @@ export function SmsSecretsPanel({
             <label htmlFor="sms-test-to" className="block text-[10px] font-bold uppercase tracking-[0.2em] text-ih-fg-3 mb-1">{m.settings_smssecrets_test_label()}</label>
             <input
               type="tel" inputMode="tel" name="to" id="sms-test-to" placeholder="+15551234567"
-              className="w-full h-9 px-3 rounded-md border border-ih-border bg-ih-bg-card text-[13px] text-ih-fg-1 focus:border-ih-primary focus:shadow-ih-focus outline-none"
+              className="w-full h-9 px-3 rounded-md border border-ih-border bg-ih-bg-card text-[16px] text-ih-fg-1 focus:border-ih-primary focus:shadow-ih-focus outline-none"
             />
           </div>
           <Button type="submit" variant="secondary" pending={smsTestFetcher.state !== "idle"}>

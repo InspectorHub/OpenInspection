@@ -47,7 +47,7 @@ export function CreateTemplateModal({
           onChange={(e) => setNewName(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && handleCreate()}
           placeholder={m.templates_create_name_placeholder()}
-          className="w-full h-9 px-3 rounded-md border border-ih-border bg-ih-bg-card text-[13px] outline-none focus:shadow-ih-focus"
+          className="w-full h-9 px-3 rounded-md border border-ih-border bg-ih-bg-card text-[16px] outline-none focus:shadow-ih-focus"
         />
       </div>
       {typeof error === "string" && (

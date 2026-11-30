@@ -161,7 +161,7 @@ export function HolidayAdvancedDetails({
                 type="date"
                 value={newDate}
                 onChange={(e) => setNewDate(e.target.value)}
-                className="mt-1 block h-8 px-2 rounded-md border border-ih-border bg-ih-bg-card text-[13px]"
+                className="mt-1 block h-8 px-2 rounded-md border border-ih-border bg-ih-bg-card text-[16px]"
               />
             </label>
             <label className="block flex-1 min-w-[8rem]">
@@ -172,7 +172,7 @@ export function HolidayAdvancedDetails({
                 type="text"
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
-                className="mt-1 block w-full h-8 px-2 rounded-md border border-ih-border bg-ih-bg-card text-[13px]"
+                className="mt-1 block w-full h-8 px-2 rounded-md border border-ih-border bg-ih-bg-card text-[16px]"
                 placeholder={m.settings_holiday_custom_name_placeholder()}
               />
             </label>

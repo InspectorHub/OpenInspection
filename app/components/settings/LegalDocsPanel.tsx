@@ -120,7 +120,7 @@ export function LegalDocsPanel({ initial }: { initial: LegalDocsInitial }) {
               }}
               rows={6}
               placeholder={m.settings_compliance_legal_body_placeholder()}
-              className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card text-[13px] text-ih-fg-1 focus:border-ih-primary focus:shadow-ih-focus outline-none"
+              className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card text-[16px] text-ih-fg-1 focus:border-ih-primary focus:shadow-ih-focus outline-none"
             />
           </label>
           <label className="block">
@@ -135,7 +135,7 @@ export function LegalDocsPanel({ initial }: { initial: LegalDocsInitial }) {
               }}
               rows={6}
               placeholder={m.settings_compliance_legal_body_placeholder()}
-              className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card text-[13px] text-ih-fg-1 focus:border-ih-primary focus:shadow-ih-focus outline-none"
+              className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card text-[16px] text-ih-fg-1 focus:border-ih-primary focus:shadow-ih-focus outline-none"
             />
           </label>
         </div>
@@ -154,7 +154,7 @@ export function LegalDocsPanel({ initial }: { initial: LegalDocsInitial }) {
                 markDirty();
               }}
               placeholder="https://"
-              className="w-full px-3 py-1.5 rounded-md border border-ih-border bg-ih-bg-card text-[13px] text-ih-fg-1 focus:border-ih-primary focus:shadow-ih-focus outline-none"
+              className="w-full px-3 py-1.5 rounded-md border border-ih-border bg-ih-bg-card text-[16px] text-ih-fg-1 focus:border-ih-primary focus:shadow-ih-focus outline-none"
             />
           </label>
           <label className="block">
@@ -169,7 +169,7 @@ export function LegalDocsPanel({ initial }: { initial: LegalDocsInitial }) {
                 markDirty();
               }}
               placeholder="https://"
-              className="w-full px-3 py-1.5 rounded-md border border-ih-border bg-ih-bg-card text-[13px] text-ih-fg-1 focus:border-ih-primary focus:shadow-ih-focus outline-none"
+              className="w-full px-3 py-1.5 rounded-md border border-ih-border bg-ih-bg-card text-[16px] text-ih-fg-1 focus:border-ih-primary focus:shadow-ih-focus outline-none"
             />
           </label>
         </div>

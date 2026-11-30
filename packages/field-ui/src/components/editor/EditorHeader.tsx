@@ -190,7 +190,7 @@ export function EditorHeader({
   aria-label={m.editor_header_search_placeholder()}
   value={state.searchQuery}
   onChange={(e) => state.setSearchQuery(e.target.value)}
-  className="w-36 h-8 px-3 rounded-md border border-ih-border bg-ih-bg-app text-[12px]"
+  className="w-36 h-8 px-3 rounded-md border border-ih-border bg-ih-bg-app text-[16px]"
  />
 
  {/* Item fullscreen + batch mode moved OUT of the header — object-scoped

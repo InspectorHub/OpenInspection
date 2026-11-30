@@ -34,7 +34,7 @@ export function ReferralSourcesPanel({
         <textarea id={fieldId} name={fieldName} rows={6}
           defaultValue={(customReferralSources ?? []).join("\n")}
           placeholder={m.settings_workspace_referral_custom_placeholder()}
-          className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card focus:border-ih-primary focus:shadow-ih-focus outline-none transition-all font-medium text-[13px] placeholder:text-ih-fg-4 text-ih-fg-1" />
+          className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card focus:border-ih-primary focus:shadow-ih-focus outline-none transition-all font-medium text-[16px] placeholder:text-ih-fg-4 text-ih-fg-1" />
         <p className="text-[11px] text-ih-fg-3">{m.settings_workspace_referral_custom_hint()}</p>
       </div>
     </section>

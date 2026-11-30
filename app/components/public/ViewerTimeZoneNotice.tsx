@@ -36,7 +36,7 @@ export function ViewerTimeZoneNotice({ className }: { className?: string }) {
           aria-label={m.public_viewer_tz_select_aria()}
           value={tz}
           onChange={(e) => setTz(e.target.value)}
-          className="rounded-md border border-ih-border bg-ih-bg-card px-2 py-1 text-[12px] text-ih-fg-2 focus:outline-none focus-visible:shadow-ih-focus"
+          className="rounded-md border border-ih-border bg-ih-bg-card px-2 py-1 text-[16px] text-ih-fg-2 focus:outline-none focus-visible:shadow-ih-focus"
         >
           {options.map((o) => (
             <option key={o.value} value={o.value}>

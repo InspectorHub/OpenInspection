@@ -140,7 +140,7 @@ export function RepairDefectRow({
                 // `.ih-input` is 36px; this row's controls are 32px. Matching the
                 // neighbour beats matching the default when the two sit in one grid
                 // cell pair — a half-step height difference reads as a mistake.
-                className="!h-8 text-[13px]"
+                className="!h-8 text-[16px]"
                 options={[
                   // Untagged is an OPTION, not a blank. Having no preference is a
                   // different statement from not having reached the question.
@@ -172,7 +172,7 @@ export function RepairDefectRow({
                   cents={creditCents}
                   onChange={(c) => onUpdateCredit(defect, c)}
                   ariaLabel={m.repair_defect_credit_aria({ label: defect.itemLabel })}
-                  className="w-full h-8 px-3 rounded-md border border-ih-border bg-ih-bg-app text-[13px] text-ih-fg-1 placeholder:text-ih-fg-4 focus:outline-none focus:border-ih-primary"
+                  className="w-full h-8 px-3 rounded-md border border-ih-border bg-ih-bg-app text-[16px] text-ih-fg-1 placeholder:text-ih-fg-4 focus:outline-none focus:border-ih-primary"
                 />
                 {/* The credit is the client's own number and nothing else feeds
                     it. There used to be a "report estimate" hint here with a
@@ -198,7 +198,7 @@ export function RepairDefectRow({
               rows={2}
               value={draft?.note ?? ""}
               onChange={(e) => onUpdateNote(defect, e.target.value)}
-              className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-app text-[13px] text-ih-fg-1 placeholder:text-ih-fg-4 resize-none focus:outline-none focus:border-ih-primary"
+              className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-app text-[16px] text-ih-fg-1 placeholder:text-ih-fg-4 resize-none focus:outline-none focus:border-ih-primary"
             />
             {/* #275 — one-click fill for the adjacent field. Styled as inline
                 text links rather than buttons so they read as secondary to the

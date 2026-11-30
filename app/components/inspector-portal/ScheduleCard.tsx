@@ -136,7 +136,7 @@ export function ScheduleCard({
                             name="date"
                             lang="en"
                             defaultValue={toLocalInputValue(date)}
-                            className="mt-1 w-full h-10 px-3 rounded-md border border-ih-border bg-ih-bg-card text-ih-fg-1 text-[14px] font-medium focus:border-ih-primary focus:shadow-ih-focus outline-none"
+                            className="mt-1 w-full h-10 px-3 rounded-md border border-ih-border bg-ih-bg-card text-ih-fg-1 text-[16px] font-medium focus:border-ih-primary focus:shadow-ih-focus outline-none"
                             data-testid="hub-schedule-date"
                         />
                     </label>
@@ -152,7 +152,7 @@ export function ScheduleCard({
                             defaultValue={inspectorId ?? ""}
                             disabled={!membersReady}
                             aria-describedby={membersReady ? undefined : statusId}
-                            className="mt-1 w-full h-10 px-3 rounded-md border border-ih-border bg-ih-bg-card text-ih-fg-1 text-[14px] font-medium focus:border-ih-primary focus:shadow-ih-focus outline-none disabled:opacity-60"
+                            className="mt-1 w-full h-10 px-3 rounded-md border border-ih-border bg-ih-bg-card text-ih-fg-1 text-[16px] font-medium focus:border-ih-primary focus:shadow-ih-focus outline-none disabled:opacity-60"
                             data-testid="hub-schedule-inspector"
                         >
                             <option value="">{m.inspections_hub_schedule_inspector_unassigned()}</option>

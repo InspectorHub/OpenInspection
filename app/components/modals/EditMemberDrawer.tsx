@@ -187,7 +187,7 @@ export function EditMemberDrawer({ open, onClose, member, actor, templates = NO_
           <label className="block">
             <span className="block text-[10px] font-bold uppercase tracking-widest text-ih-fg-3 mb-1">{m.modal_invite_role_label()}</span>
             <select
-              className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card text-sm text-ih-fg-1"
+              className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card text-[16px] text-ih-fg-1"
               value={role}
               onChange={(e) => changeRole(e.target.value as EditableRole)}
             >

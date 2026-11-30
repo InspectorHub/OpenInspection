@@ -58,7 +58,10 @@ export function InlineRename({ value, onCommit, onCancel, className, ariaLabel }
       onBlur={() => finish(true)}
       onClick={(e) => e.stopPropagation()} // typing/clicking must not re-select the row
       onPointerDown={(e) => e.stopPropagation()} // …or start a drag
-      className={className}
+      // 16px floor (#541): iOS auto-zooms on focus below 16px. The caller's
+      // classes carry layout; the size stays here so the rename can never
+      // reintroduce the zoom.
+      className={`text-[16px] ${className ?? ""}`}
     />
   );
 }

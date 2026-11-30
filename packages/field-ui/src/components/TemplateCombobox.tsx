@@ -174,7 +174,7 @@ export function TemplateCombobox({
                                 onChange={e => setQuery(e.target.value)}
                                 onKeyDown={handleKeyDown}
                                 placeholder={m.template_combobox_search_placeholder()}
-                                className="w-full h-8 pl-8 pr-3 text-[13px] bg-ih-bg-muted rounded border border-ih-border outline-none focus:border-ih-primary text-ih-fg-1 placeholder:text-ih-fg-4"
+                                className="w-full h-8 pl-8 pr-3 text-[16px] bg-ih-bg-muted rounded border border-ih-border outline-none focus:border-ih-primary text-ih-fg-1 placeholder:text-ih-fg-4"
                             />
                         </div>
                     </div>

@@ -271,7 +271,7 @@ function BookingForm({ data, privacyUrl }: { data: EmbedData; privacyUrl: string
           name="address"
           required
           placeholder={m.booking_embed_address_placeholder()}
-          className="w-full px-2.5 py-2 border border-ih-border rounded-md text-sm bg-ih-bg-card text-ih-fg-1 outline-none focus:border-ih-primary focus:shadow-ih-focus"
+          className="w-full px-2.5 py-2 border border-ih-border rounded-md text-[16px] bg-ih-bg-card text-ih-fg-1 outline-none focus:border-ih-primary focus:shadow-ih-focus"
         />
       </div>
 
@@ -285,7 +285,7 @@ function BookingForm({ data, privacyUrl }: { data: EmbedData; privacyUrl: string
             name="clientName" autoComplete="name" autoCapitalize="words"
             required
             placeholder={m.booking_placeholder_name()}
-            className="w-full px-2.5 py-2 border border-ih-border rounded-md text-sm bg-ih-bg-card text-ih-fg-1 outline-none focus:border-ih-primary focus:shadow-ih-focus"
+            className="w-full px-2.5 py-2 border border-ih-border rounded-md text-[16px] bg-ih-bg-card text-ih-fg-1 outline-none focus:border-ih-primary focus:shadow-ih-focus"
           />
         </div>
         <div>
@@ -297,7 +297,7 @@ function BookingForm({ data, privacyUrl }: { data: EmbedData; privacyUrl: string
             name="clientEmail" inputMode="email" autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false}
             required
             placeholder={m.booking_placeholder_email()}
-            className="w-full px-2.5 py-2 border border-ih-border rounded-md text-sm bg-ih-bg-card text-ih-fg-1 outline-none focus:border-ih-primary focus:shadow-ih-focus"
+            className="w-full px-2.5 py-2 border border-ih-border rounded-md text-[16px] bg-ih-bg-card text-ih-fg-1 outline-none focus:border-ih-primary focus:shadow-ih-focus"
           />
         </div>
       </div>
@@ -311,7 +311,7 @@ function BookingForm({ data, privacyUrl }: { data: EmbedData; privacyUrl: string
             type="tel"
             name="clientPhone" inputMode="tel" autoComplete="tel"
             placeholder={m.booking_embed_phone_placeholder()}
-            className="w-full px-2.5 py-2 border border-ih-border rounded-md text-sm bg-ih-bg-card text-ih-fg-1 outline-none focus:border-ih-primary focus:shadow-ih-focus"
+            className="w-full px-2.5 py-2 border border-ih-border rounded-md text-[16px] bg-ih-bg-card text-ih-fg-1 outline-none focus:border-ih-primary focus:shadow-ih-focus"
           />
         </div>
         <div>
@@ -328,7 +328,7 @@ function BookingForm({ data, privacyUrl }: { data: EmbedData; privacyUrl: string
             // by a server error on a one-screen form.
             min={todayCivil()}
             max={addDaysCivil(todayCivil(), BOOKING_HORIZON_DAYS)}
-            className="w-full px-2.5 py-2 border border-ih-border rounded-md text-sm bg-ih-bg-card text-ih-fg-1 outline-none focus:border-ih-primary focus:shadow-ih-focus"
+            className="w-full px-2.5 py-2 border border-ih-border rounded-md text-[16px] bg-ih-bg-card text-ih-fg-1 outline-none focus:border-ih-primary focus:shadow-ih-focus"
           />
         </div>
       </div>
