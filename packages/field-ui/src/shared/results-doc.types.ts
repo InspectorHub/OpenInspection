@@ -179,6 +179,16 @@ export interface ItemEntry {
     /** Re-inspection disposition assigned by the inspector. */
     followupStatus?: string | null;
     followupNotes?:  string | null;
+    /** Rating-model scheme v11.6, §3 — per-item ignore markers. Each hides
+     *  its matching prompt/check for this item only, until the inspector
+     *  re-opens it from the combined list. Live in the Yjs doc (not host
+     *  storage) so the web editor and the App see the same state. */
+    /** The Defect prompt was dismissed for this item. */
+    defectPromptDismissed?: boolean;
+    /** The Monitor pause was dismissed for this item. */
+    monitorPauseDismissed?: boolean;
+    /** The pre-publish summary check was dismissed for this item. */
+    categoryCheckDismissed?: boolean;
     /** Repair items attached to this finding (read by aggregate-recommendations). */
     recommendations?: RepairItemSnapshot[];
     /** Per-inspection custom comments, grouped by tab. */

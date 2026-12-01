@@ -142,10 +142,20 @@ const BaseItemFields = {
     parentId:              z.string().min(1).nullable().optional().describe('Id of the item this one nests under, within the same section; null or absent = top level'),
 } as const;
 
+/** Per-item rating override marker (rating-model scheme v11.6, §1). Present
+ *  means the item is customised; absent means it follows the template
+ *  standard and its `ratingOptions` are a derived cache. */
+const RatingCustomSchema = z.object({
+    defectOptions:         z.array(z.string().min(1)).optional().describe('Words in this item ratingOptions that count as defect.'),
+    pendingDefectReview:   z.array(z.string().min(1)).optional().describe('Backfill-guessed defect words not yet confirmed or unchecked, one per word.'),
+    orderDeviationConfirmed: z.boolean().optional().describe('The owner explicitly confirmed the current order even though it deviates from good-to-bad; cleared when the order is edited again.'),
+}).strict();
+
 const RichItemSchema = z.object({
     ...BaseItemFields,
     type:          z.literal('rich').describe('Rated item: a rating from ratingOptions plus the three canned-comment tabs. This is the main inspection item type.'),
     ratingOptions: z.array(z.string().min(1)).min(1).describe('Rating labels offered at the top of the item card, in display order; at least one is required.'),
+    ratingCustom:  RatingCustomSchema.optional().describe('Explicit per-item rating override; absent means the item follows the template standard.'),
     tabs:          ItemTabsSchema.describe('The Information, Limitations and Defects canned-comment tabs for the item.'),
 }).strict();
 
@@ -316,6 +326,7 @@ const RatingSystemSchema = z.object({
     defaultLevelId: z.string().optional().describe('Id of the level treated as the default rating; should match the id of one of the levels.'),
     source:         z.string().nullable().optional().describe('Where the rating system came from when it was imported; null when authored here.'),
     levels:         z.array(RatingLevelSchema).describe('The ordered rating levels an inspector can apply to items.'),
+    orderDeviationConfirmed: z.boolean().optional().describe('The owner explicitly confirmed the current level order even though it deviates from good-to-bad; cleared when the order is edited again.'),
 }).strict();
 
 /**
@@ -343,6 +354,7 @@ export const TemplateSchemaV2Schema = z.object({
     schemaVersion: z.literal(2).describe('Template format version. Only version 2 is accepted; the older flat format is rejected.'),
     sections:      z.array(TemplateSectionSchema).describe('Ordered sections of the checklist, each with its own items.'),
     ratingSystem:  RatingSystemSchema.optional().describe('Rating levels embedded in this template; inspections copy them when created, so later edits do not change existing inspections.'),
+    ratingBackfillPendingConfirm: z.boolean().optional().describe('Set by any backfill while unreviewed guessed defect words or unhandled order deviations remain; clears only when both are resolved. The editor checks it on load.'),
     // PCA / multi-unit — template-level property classification. Mirrored to the
     // templates.property_type / commercial_subtype columns server-side on save.
     propertyType:      PropertyTypeEnum.optional().describe('single-family | multi-unit | commercial'),

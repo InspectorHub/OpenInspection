@@ -1,0 +1,83 @@
+/**
+ * Rating-model scheme v11.6 (§1) — the new template-schema fields must pass
+ * the strict validators, and the strictness that rejects unknown keys must
+ * still hold (negative control).
+ */
+import { describe, it, expect } from 'vitest';
+import { TemplateSchemaV2Schema } from '../../../server/lib/validations/template.schema';
+
+const baseTemplate = {
+    schemaVersion: 2,
+    sections: [
+        {
+            id: 's1',
+            title: 'Roof',
+            items: [
+                {
+                    id: 'roof',
+                    label: 'Roof covering',
+                    type: 'rich',
+                    ratingOptions: ['Satisfactory', 'Defect'],
+                    tabs: { information: [], limitations: [], defects: [] },
+                },
+            ],
+        },
+    ],
+};
+
+describe('rating-model template schema fields', () => {
+    it('accepts ratingCustom on a rich item', () => {
+        const parsed = TemplateSchemaV2Schema.safeParse({
+            ...baseTemplate,
+            sections: [
+                {
+                    ...baseTemplate.sections[0],
+                    items: [
+                        {
+                            ...baseTemplate.sections[0].items[0],
+                            ratingCustom: {
+                                defectOptions: ['Defect'],
+                                pendingDefectReview: ['Repair'],
+                                orderDeviationConfirmed: true,
+                            },
+                        },
+                    ],
+                },
+            ],
+        });
+        expect(parsed.success).toBe(true);
+    });
+
+    it('accepts ratingBackfillPendingConfirm and ratingSystem.orderDeviationConfirmed', () => {
+        const parsed = TemplateSchemaV2Schema.safeParse({
+            ...baseTemplate,
+            ratingBackfillPendingConfirm: true,
+            ratingSystem: {
+                name: 'Standard 5-Level',
+                defaultLevelId: 'S',
+                orderDeviationConfirmed: true,
+                levels: [
+                    { id: 'S', label: 'Satisfactory', severity: 'good' },
+                    { id: 'D', label: 'Defect', severity: 'significant', isDefect: true },
+                ],
+            },
+        });
+        expect(parsed.success).toBe(true);
+    });
+
+    it('still rejects unknown keys on a rich item (strictness preserved)', () => {
+        const parsed = TemplateSchemaV2Schema.safeParse({
+            ...baseTemplate,
+            sections: [
+                {
+                    ...baseTemplate.sections[0],
+                    items: [{ ...baseTemplate.sections[0].items[0], ratingBogus: true }],
+                },
+            ],
+        });
+        expect(parsed.success).toBe(false);
+        if (!parsed.success) {
+            expect(parsed.error.issues[0].message).toMatch(/Unrecognized key/);
+        }
+    });
+});

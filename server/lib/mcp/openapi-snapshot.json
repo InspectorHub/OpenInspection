@@ -2868,6 +2868,33 @@
                                     "minItems": 1,
                                     "description": "Rating labels offered at the top of the item card, in display order; at least one is required. At least 1 items."
                                   },
+                                  "ratingCustom": {
+                                    "type": "object",
+                                    "properties": {
+                                      "defectOptions": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string",
+                                          "minLength": 1
+                                        },
+                                        "description": "Words in this item ratingOptions that count as defect."
+                                      },
+                                      "pendingDefectReview": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string",
+                                          "minLength": 1
+                                        },
+                                        "description": "Backfill-guessed defect words not yet confirmed or unchecked, one per word."
+                                      },
+                                      "orderDeviationConfirmed": {
+                                        "type": "boolean",
+                                        "description": "The owner explicitly confirmed the current order even though it deviates from good-to-bad; cleared when the order is edited again."
+                                      }
+                                    },
+                                    "additionalProperties": false,
+                                    "description": "Explicit per-item rating override; absent means the item follows the template standard."
+                                  },
                                   "tabs": {
                                     "type": "object",
                                     "properties": {
@@ -4792,6 +4819,10 @@
                           "additionalProperties": false
                         },
                         "description": "The ordered rating levels an inspector can apply to items."
+                      },
+                      "orderDeviationConfirmed": {
+                        "type": "boolean",
+                        "description": "The owner explicitly confirmed the current level order even though it deviates from good-to-bad; cleared when the order is edited again."
                       }
                     },
                     "required": [
@@ -4799,6 +4830,10 @@
                     ],
                     "additionalProperties": false,
                     "description": "Rating levels embedded in this template; inspections copy them when created, so later edits do not change existing inspections."
+                  },
+                  "ratingBackfillPendingConfirm": {
+                    "type": "boolean",
+                    "description": "Set by any backfill while unreviewed guessed defect words or unhandled order deviations remain; clears only when both are resolved. The editor checks it on load."
                   },
                   "propertyType": {
                     "type": "string",
@@ -15669,6 +15704,33 @@
                                 "minItems": 1,
                                 "description": "Rating labels offered at the top of the item card, in display order; at least one is required. At least 1 items."
                               },
+                              "ratingCustom": {
+                                "type": "object",
+                                "properties": {
+                                  "defectOptions": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "description": "Words in this item ratingOptions that count as defect."
+                                  },
+                                  "pendingDefectReview": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "description": "Backfill-guessed defect words not yet confirmed or unchecked, one per word."
+                                  },
+                                  "orderDeviationConfirmed": {
+                                    "type": "boolean",
+                                    "description": "The owner explicitly confirmed the current order even though it deviates from good-to-bad; cleared when the order is edited again."
+                                  }
+                                },
+                                "additionalProperties": false,
+                                "description": "Explicit per-item rating override; absent means the item follows the template standard."
+                              },
                               "tabs": {
                                 "type": "object",
                                 "properties": {
@@ -17593,6 +17655,10 @@
                       "additionalProperties": false
                     },
                     "description": "The ordered rating levels an inspector can apply to items."
+                  },
+                  "orderDeviationConfirmed": {
+                    "type": "boolean",
+                    "description": "The owner explicitly confirmed the current level order even though it deviates from good-to-bad; cleared when the order is edited again."
                   }
                 },
                 "required": [
@@ -17600,6 +17666,10 @@
                 ],
                 "additionalProperties": false,
                 "description": "Rating levels embedded in this template; inspections copy them when created, so later edits do not change existing inspections."
+              },
+              "ratingBackfillPendingConfirm": {
+                "type": "boolean",
+                "description": "Set by any backfill while unreviewed guessed defect words or unhandled order deviations remain; clears only when both are resolved. The editor checks it on load."
               },
               "propertyType": {
                 "type": "string",
@@ -22955,6 +23025,33 @@
                                     "minItems": 1,
                                     "description": "Rating labels offered at the top of the item card, in display order; at least one is required. At least 1 items."
                                   },
+                                  "ratingCustom": {
+                                    "type": "object",
+                                    "properties": {
+                                      "defectOptions": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string",
+                                          "minLength": 1
+                                        },
+                                        "description": "Words in this item ratingOptions that count as defect."
+                                      },
+                                      "pendingDefectReview": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string",
+                                          "minLength": 1
+                                        },
+                                        "description": "Backfill-guessed defect words not yet confirmed or unchecked, one per word."
+                                      },
+                                      "orderDeviationConfirmed": {
+                                        "type": "boolean",
+                                        "description": "The owner explicitly confirmed the current order even though it deviates from good-to-bad; cleared when the order is edited again."
+                                      }
+                                    },
+                                    "additionalProperties": false,
+                                    "description": "Explicit per-item rating override; absent means the item follows the template standard."
+                                  },
                                   "tabs": {
                                     "type": "object",
                                     "properties": {
@@ -24879,6 +24976,10 @@
                           "additionalProperties": false
                         },
                         "description": "The ordered rating levels an inspector can apply to items."
+                      },
+                      "orderDeviationConfirmed": {
+                        "type": "boolean",
+                        "description": "The owner explicitly confirmed the current level order even though it deviates from good-to-bad; cleared when the order is edited again."
                       }
                     },
                     "required": [
@@ -24886,6 +24987,10 @@
                     ],
                     "additionalProperties": false,
                     "description": "Rating levels embedded in this template; inspections copy them when created, so later edits do not change existing inspections."
+                  },
+                  "ratingBackfillPendingConfirm": {
+                    "type": "boolean",
+                    "description": "Set by any backfill while unreviewed guessed defect words or unhandled order deviations remain; clears only when both are resolved. The editor checks it on load."
                   },
                   "propertyType": {
                     "type": "string",
