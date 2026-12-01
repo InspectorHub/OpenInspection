@@ -70,19 +70,35 @@ export function ratingAdvanceDecision(opts: {
   source: 'pointer' | 'keyboard';
   level: EditorRatingLevel | undefined;
   mode: AutoAdvanceMode;
+  /**
+   * Doc-synced: `false` while the collab doc is still connecting — a rating
+   * queues invisibly (#477) and its button only checks once the flush
+   * lands. Advancing on the 200ms timer would move off the item before the
+   * inspector can see the keypress registered (hotkeys e2e, PR #551 CI).
+   * Stay put instead: the flush lands the rating and the inspector
+   * advances deliberately. Defaults to `true` (callers that do not know).
+   */
+  ready?: boolean;
 }): AdvanceDecision {
   // Rating-model scheme v11.6, §3: a pointer tap (touch/mouse) never moves
   // focus — a defect or monitor level only pauses the advance. Only a
   // keyboard rating moves focus (to the defect-comment input for a defect
   // level, to the notes field for Monitor).
+  let decision: AdvanceDecision;
   if (opts.level?.pausesAdvance) {
-    return { advance: false, focusNotes: opts.source === 'keyboard' };
+    decision = { advance: false, focusNotes: opts.source === 'keyboard' };
+  } else if (opts.mode === 'off') {
+    decision = { advance: false, focusNotes: false };
+  } else if (opts.mode === 'keyboard') {
+    decision = { advance: opts.source === 'keyboard', focusNotes: false };
+  } else {
+    decision = { advance: true, focusNotes: false };
   }
-  if (opts.mode === 'off') return { advance: false, focusNotes: false };
-  if (opts.mode === 'keyboard') {
-    return { advance: opts.source === 'keyboard', focusNotes: false };
-  }
-  return { advance: true, focusNotes: false };
+  // Not synced yet: never advance. `focusNotes` is untouched — focusing
+  // the notes field is harmless (notes echo optimistically), only the
+  // move-off is what would hide the queued rating.
+  if (opts.ready === false) return { ...decision, advance: false };
+  return decision;
 }
 
 /**
@@ -101,9 +117,9 @@ const SEVERITY_COLOR: Record<'good' | 'marginal' | 'significant', string> = {
 };
 
 /** §8 keyword groups. The import mapping and the backfill walk the same table. */
-export const KEYWORD_GOOD = ['good', 'satisfactory', 'acceptable', 'ok', 'pass'] as const;
-export const KEYWORD_MARGINAL = ['fair', 'marginal', 'monitor', 'watch'] as const;
-export const KEYWORD_DEFECT = ['defect', 'repair', 'replace', 'safety', 'hazard', 'poor', 'fail', 'damage'] as const;
+const KEYWORD_GOOD = ['good', 'satisfactory', 'acceptable', 'ok', 'pass'] as const;
+const KEYWORD_MARGINAL = ['fair', 'marginal', 'monitor', 'watch'] as const;
+const KEYWORD_DEFECT = ['defect', 'repair', 'replace', 'safety', 'hazard', 'poor', 'fail', 'damage'] as const;
 
 export type KeywordSeverity = 'good' | 'marginal' | 'significant';
 
@@ -409,7 +425,7 @@ export function resolveItemLevels(
  * `Safety Hazard`), `Inspected → good` is a hand-tuned special case
  * ("inspected" is an OK outcome); the other four follow the generic rules.
  */
-export const FIVE_WORD_IMPORTED_OPTIONS = [
+const FIVE_WORD_IMPORTED_OPTIONS = [
   'Inspected',
   'Not Inspected',
   'Not Present',

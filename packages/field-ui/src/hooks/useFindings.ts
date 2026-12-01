@@ -165,6 +165,9 @@ export function useFindings(
     if (pendingWritesRef.current.length > 0) setSaveStatus("saving");
   };
   const fallback: CollabFindingsApi = {
+    // Pre-connect (or pre-sync): writes queue until the doc syncs, so the
+    // API reports not-ready and the editor holds its auto-advance.
+    ready,
     getResult,
     setRating: (sectionId, itemId, rating) => queueWrite((api) => api.setRating(sectionId, itemId, rating)),
     // setNotes is the optimistic keystroke echo (React state only, no doc

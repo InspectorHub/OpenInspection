@@ -72,6 +72,15 @@ export interface CollabFindingsDeps {
  * return so the editor can consume it without changes.
  */
 export interface CollabFindingsApi {
+    /**
+     * Doc-synced: `true` when writes land in the doc (and the projection)
+     * immediately, `false` while the doc is still connecting and writes
+     * queue invisibly (#477) until the first sync flushes them. Callers
+     * that move the inspector off the item they just rated (keyboard
+     * auto-advance) must not do so while this is `false` — the rating
+     * would not be visible yet (hotkeys e2e, PR #551 CI).
+     */
+    ready: boolean;
     getResult: (itemId: string, sectionId?: string) => Record<string, unknown>;
     setRating: (sectionId: string, itemId: string, rating: string | null) => void;
     setNotes: (sectionId: string, itemId: string, notes: string) => void;
@@ -411,6 +420,9 @@ export function buildCollabFindingsApi(doc: Y.Doc, deps: CollabFindingsDeps): Co
     };
 
     return {
+        // The live API is only handed out once the doc has synced (see
+        // `useFindings`): a write through it lands in the doc immediately.
+        ready: true,
         getResult,
         setRating,
         setNotes,

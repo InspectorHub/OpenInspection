@@ -195,6 +195,12 @@ export function useEditorInteraction(ctx: {
   // user-initiated and its result is visible immediately, so a
   // wrong-scope clone announces itself in a way a stolen keystroke does not.
   mode: prefsLoaded ? inspectionPrefs.autoAdvance : 'off',
+  // Rating-model scheme v11.6, §3 — before the collab doc syncs, a
+  // rating queues invisibly and its button only checks once the flush
+  // lands; advancing on the 200ms timer would move off the item before
+  // the inspector can see the keypress registered (hotkeys e2e, PR #551
+  // CI). `findings.ready` is false in that window; stay put instead.
+  ready: findings.ready,
   });
   if (decision.focusNotes) {
   // Rating-model scheme v11.6, §3 — keyboard only, and only Monitor
@@ -214,7 +220,7 @@ export function useEditorInteraction(ctx: {
   inspectionPrefs.autoAdvanceDelayMs,
   );
   },
-  [state.activeItemId, state.currentSection, state.activeItem, state.getResult, commitRating, state.advanceToNextUnrated, state.ratingLevels, prefsLoaded, inspectionPrefs.autoAdvance, inspectionPrefs.autoAdvanceDelayMs, notify, checkLeaveDefect],
+  [state.activeItemId, state.currentSection, state.activeItem, state.getResult, commitRating, state.advanceToNextUnrated, state.ratingLevels, prefsLoaded, inspectionPrefs.autoAdvance, inspectionPrefs.autoAdvanceDelayMs, notify, checkLeaveDefect, findings.ready],
   );
 
   /* ---------------------------------------------------------------- */

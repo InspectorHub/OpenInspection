@@ -76,6 +76,21 @@ describe('ratingAdvanceDecision', () => {
     const d = ratingAdvanceDecision({ source: 'keyboard', level: undefined, mode: 'keyboard' });
     expect(d).toEqual({ advance: true, focusNotes: false });
   });
+
+  it('not synced yet (ready: false) never advances — the rating queues invisibly until the flush lands (hotkeys e2e, PR #551 CI)', () => {
+    // Keyboard rating that would otherwise advance in 'keyboard' mode.
+    expect(ratingAdvanceDecision({ source: 'keyboard', level: plain, mode: 'keyboard', ready: false }))
+      .toEqual({ advance: false, focusNotes: false });
+    // 'always' mode is gated the same way: the write, not the preference, decides.
+    expect(ratingAdvanceDecision({ source: 'pointer', level: plain, mode: 'always', ready: false }))
+      .toEqual({ advance: false, focusNotes: false });
+    // A pausing level keeps its keyboard focusNotes (notes echo
+    // optimistically); only the move-off is suppressed.
+    expect(ratingAdvanceDecision({ source: 'keyboard', level: pausing, mode: 'always', ready: false }))
+      .toEqual({ advance: false, focusNotes: true });
+    // Omitted ready keeps the old behaviour (callers that do not know).
+    expect(ratingAdvanceDecision({ source: 'keyboard', level: plain, mode: 'keyboard' }).advance).toBe(true);
+  });
 });
 
 /**
