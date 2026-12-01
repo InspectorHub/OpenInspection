@@ -137,6 +137,8 @@ export type AuditAction =
     | 'rating_system.updated'
     | 'rating_system.cloned'
     | 'rating_system.deleted'
+    | 'rating_system.backfilled'
+    | 'rating_system.bulk_applied'
     | 'data.export'
     | 'data.import'
     | 'data.import.preview'

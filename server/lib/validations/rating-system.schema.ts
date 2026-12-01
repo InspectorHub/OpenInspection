@@ -51,6 +51,11 @@ export type CreateRatingSystemInput = z.infer<typeof CreateRatingSystemSchema>;
 // `.partial()` alone keeps `isDefault`'s `.default(false)`, which would clear the company default on every partial update.
 export const UpdateRatingSystemSchema = CreateRatingSystemSchema.partial().extend({
     isDefault: CreateRatingSystemSchema.shape.isDefault.unwrap().describe('Make this the company default; the flag is cleared on every other system.'),
+    // Rating-model scheme v11.6, §6 — library guardrail: saving a levels
+    // rewrite while un-backfilled templates still resolve through this row
+    // needs an explicit confirmation (the editor shows the dependent
+    // templates first). Not a stored field; the service reads it only.
+    confirmUnbackfilledDependents: z.boolean().optional().describe('Confirm saving this rating system even though un-backfilled templates still resolve through it. Required when such templates exist.'),
 });
 export type UpdateRatingSystemInput = z.infer<typeof UpdateRatingSystemSchema>;
 
@@ -81,4 +86,59 @@ export const RatingSystemListResponseSchema = z.object({
 export const RatingSystemSingleResponseSchema = z.object({
     success: z.literal(true),
     data:    RatingSystemResponseSchema,
+});
+
+/** Rating-model scheme v11.6, §6 — the library guardrail's dependent list. */
+export const RatingSystemDependentsResponseSchema = z.object({
+    success: z.literal(true),
+    data: z.object({
+        system: RatingSystemResponseSchema,
+        dependents: z.array(z.object({
+            id:   z.string().describe('Template id.'),
+            name: z.string().describe('Template name.'),
+            via:  z.enum(['bound', 'default']).describe('How the template resolves through this row: bound by ratingSystemId, or via the tenant default.'),
+        })),
+    }),
+});
+
+/** Rating-model scheme v11.6, §6/§9 — one-click backfill of listed templates. */
+export const RatingSystemBackfillRequestSchema = z.object({
+    templateIds: z.array(z.string().min(1)).min(1, 'At least one template is required').max(50).describe('Templates to backfill.'),
+}).strict();
+
+export const RatingSystemBackfillResponseSchema = z.object({
+    success: z.literal(true),
+    data: z.object({
+        results: z.array(z.object({
+            templateId:     z.string(),
+            name:           z.string(),
+            changed:        z.boolean().describe('True when the template was rewritten (markers added, standard embedded, or flag corrected).'),
+            custom:         z.number().int().describe('Items newly marked custom by this backfill.'),
+            guessed:        z.number().int().describe('Guessed defect words awaiting per-word review.'),
+            orderDeviating: z.number().int().describe('Newly marked items whose word order deviates from good-to-bad.'),
+            pendingConfirm: z.boolean().describe('True while unreviewed guessed words or unhandled order deviations remain.'),
+        })),
+    }),
+});
+
+/** Rating-model scheme v11.6, §5 — bulk apply, dry-run first. */
+export const RatingSystemApplyRequestSchema = z.object({
+    templateIds: z.array(z.string().min(1)).min(1, 'At least one template is required').max(50).describe('Target templates.'),
+    dryRun:      z.boolean().optional().describe('When true, compute the trial counts without writing anything.'),
+}).strict();
+
+export const RatingSystemApplyResponseSchema = z.object({
+    success: z.literal(true),
+    data: z.object({
+        dryRun:  z.boolean(),
+        results: z.array(z.object({
+            templateId:     z.string(),
+            name:           z.string(),
+            follow:         z.number().int().describe('Rich items that will follow the new standard and be recomputed.'),
+            custom:         z.number().int().describe('Items that keep their custom words.'),
+            orderDeviating: z.number().int().describe('Custom items whose word order deviates from good-to-bad (against the OLD standard).'),
+            guessed:        z.number().int().describe('Guessed defect words awaiting per-word review.'),
+            applied:        z.boolean().describe('True when the new standard was written; false on a dry run.'),
+        })),
+    }),
 });

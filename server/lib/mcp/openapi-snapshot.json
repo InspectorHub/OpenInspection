@@ -512,6 +512,57 @@
     "description": "Writes every prepared entry to its real table, settling clashes by the chosen policy, and sends any invitations the run created. Resumable: pressing it again finishes a run that stopped part way, without repeating what already landed. Invitation delivery is reported as two numbers rather than folded into success, because a message that did not go out does not take its invitation back."
   },
   {
+    "operationId": "applyRatingSystem",
+    "method": "POST",
+    "pathTemplate": "/api/rating-systems/{id}/apply",
+    "scopes": [
+      "write"
+    ],
+    "tag": "ratings",
+    "tier": "extended",
+    "inputSchema": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "description": "Rating system id.",
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Rating system id."
+          }
+        }
+      ],
+      "body": {
+        "type": "object",
+        "properties": {
+          "templateIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1,
+            "maxItems": 50,
+            "description": "Target templates. 1-50 items."
+          },
+          "dryRun": {
+            "type": "boolean",
+            "description": "When true, compute the trial counts without writing anything."
+          }
+        },
+        "required": [
+          "templateIds"
+        ],
+        "additionalProperties": false,
+        "description": "Target templates, and whether to dry-run."
+      }
+    },
+    "summary": "Apply a rating system to templates (bulk)",
+    "description": "Copies this rating system into each listed template's embedded standard. With dryRun true, only the trial counts are returned (follow/custom/order-deviating/guessed per template, computed against each template's current standard) and nothing is written. Otherwise each template is first backfilled against its old standard and then rewritten with the new standard, through the normal template update (validation + version bump). Published reports and in-progress inspections are unaffected. Writes a rating_system.bulk_applied audit entry. Restricted to owners and managers."
+  },
+  {
     "operationId": "applyTenantReportLinkExpiry",
     "method": "POST",
     "pathTemplate": "/api/tenant/inspection-prefs/report-link-expiry",
@@ -773,6 +824,53 @@
     },
     "summary": "Auto-fill property facts from public records (Estated.io)",
     "description": "Returns mapped Property Facts payload or null + reason code. Inspector remains free to override fields manually after auto-fill. Available to owner, manager and inspector roles; an inspector is limited to the inspections they may see."
+  },
+  {
+    "operationId": "backfillRatingSystemTemplates",
+    "method": "POST",
+    "pathTemplate": "/api/rating-systems/{id}/backfill",
+    "scopes": [
+      "write"
+    ],
+    "tag": "ratings",
+    "tier": "extended",
+    "inputSchema": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "description": "Rating system id.",
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Rating system id."
+          }
+        }
+      ],
+      "body": {
+        "type": "object",
+        "properties": {
+          "templateIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1,
+            "maxItems": 50,
+            "description": "Templates to backfill. 1-50 items."
+          }
+        },
+        "required": [
+          "templateIds"
+        ],
+        "additionalProperties": false,
+        "description": "Templates to backfill."
+      }
+    },
+    "summary": "Backfill templates resolving through a rating system",
+    "description": "Runs the one-time rating backfill over the listed templates: items whose words differ from the template standard get a custom marker (defect words prefilled, guessed ones flagged for review), the resolved standard is embedded when the template has none, and the pending-confirm flag is set while guessed words or order deviations remain. Each template is rewritten through the normal template update (validation + version bump); a template with nothing to change is left untouched. Writes a rating_system.backfilled audit entry. Restricted to owners and managers."
   },
   {
     "operationId": "batchPatchInspectionResults",
@@ -6989,7 +7087,7 @@
       "body": null
     },
     "summary": "Delete rating system for current tenant",
-    "description": "Permanently delete a custom rating system and write a rating_system.deleted audit entry. Built-in systems cannot be deleted (403), and a system that any template still uses is refused with 409 naming how many templates bind it. Returns 404 for an unknown id. Not reversible. Restricted to owners and managers."
+    "description": "Permanently delete a custom rating system and write a rating_system.deleted audit entry. Built-in systems cannot be deleted (403), and a system that any un-backfilled template still resolves through — bound by ratingSystemId, or via the tenant default — is refused with 409 naming how many templates and which ones. Returns 404 for an unknown id. Not reversible. Restricted to owners and managers."
   },
   {
     "operationId": "deleteRecommendation",
@@ -13985,6 +14083,34 @@
     "description": "Authenticated proxy that resolves one Google Places placeId (from the autocomplete route) to a structured address: formatted address, street, city, state, ZIP, county (each nullable) and latitude and longitude. meta.cached says whether it came from the 60 day cache keyed by placeId. Pass the same session token used for the autocomplete calls. Fails with 400 when the deployment has no Google Places key or Google cannot resolve the place. The route applies no role check of its own beyond a signed-in session."
   },
   {
+    "operationId": "listRatingSystemDependents",
+    "method": "GET",
+    "pathTemplate": "/api/rating-systems/{id}/dependents",
+    "scopes": [
+      "read"
+    ],
+    "tag": "ratings",
+    "tier": "extended",
+    "inputSchema": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "description": "Rating system id.",
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Rating system id."
+          }
+        }
+      ],
+      "body": null
+    },
+    "summary": "List un-backfilled templates resolving through a rating system",
+    "description": "Lists the templates that would change their field buttons if this rating system changed: templates with no embedded standard that bind this row, plus templates with no binding and no standard when this row is the tenant default. Backfilled templates (embedded standard) never appear. Returns 404 for an unknown id. Available to owner, manager and inspector roles."
+  },
+  {
     "operationId": "listRatingSystems",
     "method": "GET",
     "pathTemplate": "/api/rating-systems",
@@ -19770,6 +19896,10 @@
             "minItems": 2,
             "maxItems": 9,
             "description": "Ordered rating levels inspectors choose from. Updating replaces the whole list. 2-9 items."
+          },
+          "confirmUnbackfilledDependents": {
+            "type": "boolean",
+            "description": "Confirm saving this rating system even though un-backfilled templates still resolve through it. Required when such templates exist."
           }
         },
         "additionalProperties": false,
@@ -19777,7 +19907,7 @@
       }
     },
     "summary": "Replace rating system for current tenant",
-    "description": "Update a custom rating system. Despite the PUT verb it is a partial update: only the fields sent change, and sending levels replaces the whole level list. Setting isDefault clears the default flag on every other system. Built-in systems are read-only (403; clone one first) and changing the slug to one already in use returns 409; 404 for an unknown id. Writes a rating_system.updated audit entry. Restricted to owners and managers."
+    "description": "Update a custom rating system. Despite the PUT verb it is a partial update: only the fields sent change, and sending levels replaces the whole level list. Setting isDefault clears the default flag on every other system. Built-in systems are read-only (403; clone one first) and changing the slug to one already in use returns 409; 404 for an unknown id. A levels rewrite while un-backfilled templates still resolve through this row returns 409 naming them — pass confirmUnbackfilledDependents to save anyway. Writes a rating_system.updated audit entry. Restricted to owners and managers."
   },
   {
     "operationId": "replaceRecommendation",
