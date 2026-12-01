@@ -1,0 +1,1 @@
+ALTER TABLE `rating_systems` ADD `order_deviation_confirmed` integer DEFAULT false NOT NULL;

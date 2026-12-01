@@ -39,7 +39,12 @@ export const CreateRatingSystemSchema = z.object({
     slug:        z.string().regex(/^[a-z0-9-]{2,40}$/, 'Slug must be lowercase alphanumeric + dashes, 2–40 chars').describe('Unique identifier within the company, lowercase letters, digits and dashes.'),
     description: z.string().max(200).optional().describe('Short explanation of when to use this rating system.'),
     isDefault:   z.boolean().optional().default(false).describe('Make this the company default; the flag is cleared on every other system.'),
-    levels:      z.array(RatingLevelInputSchema).min(2, 'A rating system needs at least 2 levels').max(10).describe('Ordered rating levels inspectors choose from. Updating replaces the whole list.'),
+    // Rating-model scheme v11.6, §8 — the owner explicitly confirmed the
+    // current level order even though it deviates from good-to-bad. Lives on
+    // the standard itself; the preset-copy path carries it into a template's
+    // embedded ratingSystem. Cleared when the order is edited again.
+    orderDeviationConfirmed: z.boolean().optional().describe('The owner explicitly confirmed the current level order even though it deviates from good-to-bad.'),
+    levels:      z.array(RatingLevelInputSchema).min(2, 'A rating system needs at least 2 levels').max(9).describe('Ordered rating levels inspectors choose from. Updating replaces the whole list.'),
 }).strict();
 export type CreateRatingSystemInput = z.infer<typeof CreateRatingSystemSchema>;
 
@@ -62,6 +67,7 @@ const RatingSystemResponseSchema = z.object({
     description: z.string().nullable(),
     isDefault:   z.boolean(),
     isSeed:      z.boolean(),
+    orderDeviationConfirmed: z.boolean(),
     levels:      z.array(RatingLevelSchema),
     createdAt:   z.number(),
     updatedAt:   z.number(),

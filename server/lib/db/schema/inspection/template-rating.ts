@@ -21,6 +21,12 @@ export const ratingSystems = sqliteTable('rating_systems', {
     isSeed:      integer('is_seed',    { mode: 'boolean' }).notNull().default(false),
     createdAt:   integer('created_at', { mode: 'timestamp_ms' }).notNull(),
     updatedAt:   integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
+    // Rating-model scheme v11.6, §8 — the owner explicitly confirmed this
+    // row's current level order even though it deviates from good-to-bad.
+    // The confirmation lives on the standard itself; the preset-copy path
+    // carries it into a template's embedded ratingSystem. Default false,
+    // no data backfill.
+    orderDeviationConfirmed: integer('order_deviation_confirmed', { mode: 'boolean' }).notNull().default(false),
 }, (t) => ({
     tenantSlugUnique: uniqueIndex('idx_rating_systems_tenant_slug').on(t.tenantId, t.slug),
     // Keyset paging within one tenant (export): leading (tenant_id, key).

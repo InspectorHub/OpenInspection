@@ -34,6 +34,9 @@ export interface RatingSystemRecord {
     levels:      RatingLevel[];
     isDefault:   boolean;
     isSeed:      boolean;
+    /** Rating-model scheme v11.6, §8 — the owner confirmed this row's current
+     *  level order even though it deviates from good-to-bad. */
+    orderDeviationConfirmed: boolean;
     createdAt:   number;
     updatedAt:   number;
 }
@@ -73,6 +76,7 @@ function rowToRecord(row: typeof ratingSystems.$inferSelect): RatingSystemRecord
         levels,
         isDefault:   Boolean(row.isDefault),
         isSeed:      Boolean(row.isSeed),
+        orderDeviationConfirmed: Boolean(row.orderDeviationConfirmed),
         createdAt:   Number(row.createdAt),
         updatedAt:   Number(row.updatedAt),
     };
@@ -161,6 +165,7 @@ export class RatingSystemService {
             levels:      levels as unknown as typeof ratingSystems.$inferInsert['levels'],
             isDefault:   Boolean(input.isDefault),
             isSeed:      false,
+            orderDeviationConfirmed: Boolean(input.orderDeviationConfirmed),
             createdAt:   now,
             updatedAt:   now,
         });
@@ -183,6 +188,8 @@ export class RatingSystemService {
             slug,
             ...(src.description ? { description: src.description } : {}),
             isDefault:   false,
+            // The order confirmation travels with the copied preset (§8).
+            orderDeviationConfirmed: src.orderDeviationConfirmed,
             // Drop ids so normalizeLevels mints fresh ones for the new system.
             levels:      src.levels.map(({ id: _id, order: _order, ...rest }) => rest),
         });
@@ -199,7 +206,14 @@ export class RatingSystemService {
         if (input.slug !== undefined)        updates.slug        = input.slug;
         if (input.description !== undefined) updates.description = input.description ?? null;
         if (input.isDefault !== undefined)   updates.isDefault   = Boolean(input.isDefault);
-        if (input.levels !== undefined)      updates.levels      = normalizeLevels(input.levels);
+        if (input.orderDeviationConfirmed !== undefined) updates.orderDeviationConfirmed = Boolean(input.orderDeviationConfirmed);
+        if (input.levels !== undefined) {
+            updates.levels = normalizeLevels(input.levels);
+            // A levels rewrite may reorder them, which clears the order
+            // confirmation (§8) — unless the caller explicitly confirms the
+            // new order in the same update.
+            if (input.orderDeviationConfirmed === undefined) updates.orderDeviationConfirmed = false;
+        }
 
         // Slug uniqueness when changed.
         if (input.slug !== undefined && input.slug !== existing.slug) {

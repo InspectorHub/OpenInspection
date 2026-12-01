@@ -62,7 +62,7 @@ const createRatingSystemRoute = createRoute(withMcpMetadata({
     },
     operationId: "createRatingSystem",
     summary: "Create rating system for current tenant",
-    description: "Create a custom rating system, the set of levels (for example Satisfactory, Monitor, Defect) inspectors choose from when rating checklist items. The slug must be unique in the company (409 otherwise) and a system needs two to ten levels; level ids and order are assigned when left out. Setting isDefault clears the default flag on every other system. Writes a rating_system.created audit entry and answers 200 with the stored system. Each call creates another system. Restricted to owners and managers."
+    description: "Create a custom rating system, the set of levels (for example Satisfactory, Monitor, Defect) inspectors choose from when rating checklist items. The slug must be unique in the company (409 otherwise) and a system needs two to nine levels; level ids and order are assigned when left out. Setting isDefault clears the default flag on every other system. Writes a rating_system.created audit entry and answers 200 with the stored system. Each call creates another system. Restricted to owners and managers."
 }, { scopes: ['write'], tier: 'extended' }));
 
 /* ── POST /api/rating-systems/:id/clone ───────────────────────────────── */

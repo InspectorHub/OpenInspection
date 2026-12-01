@@ -5437,6 +5437,10 @@
             "default": false,
             "description": "Make this the company default; the flag is cleared on every other system. Defaults to false."
           },
+          "orderDeviationConfirmed": {
+            "type": "boolean",
+            "description": "The owner explicitly confirmed the current level order even though it deviates from good-to-bad."
+          },
           "levels": {
             "type": "array",
             "items": {
@@ -5505,8 +5509,8 @@
               "additionalProperties": false
             },
             "minItems": 2,
-            "maxItems": 10,
-            "description": "Ordered rating levels inspectors choose from. Updating replaces the whole list. 2-10 items."
+            "maxItems": 9,
+            "description": "Ordered rating levels inspectors choose from. Updating replaces the whole list. 2-9 items."
           }
         },
         "required": [
@@ -5519,7 +5523,7 @@
       }
     },
     "summary": "Create rating system for current tenant",
-    "description": "Create a custom rating system, the set of levels (for example Satisfactory, Monitor, Defect) inspectors choose from when rating checklist items. The slug must be unique in the company (409 otherwise) and a system needs two to ten levels; level ids and order are assigned when left out. Setting isDefault clears the default flag on every other system. Writes a rating_system.created audit entry and answers 200 with the stored system. Each call creates another system. Restricted to owners and managers."
+    "description": "Create a custom rating system, the set of levels (for example Satisfactory, Monitor, Defect) inspectors choose from when rating checklist items. The slug must be unique in the company (409 otherwise) and a system needs two to nine levels; level ids and order are assigned when left out. Setting isDefault clears the default flag on every other system. Writes a rating_system.created audit entry and answers 200 with the stored system. Each call creates another system. Restricted to owners and managers."
   },
   {
     "operationId": "createRecommendation",
@@ -19692,6 +19696,10 @@
             "type": "boolean",
             "description": "Make this the company default; the flag is cleared on every other system."
           },
+          "orderDeviationConfirmed": {
+            "type": "boolean",
+            "description": "The owner explicitly confirmed the current level order even though it deviates from good-to-bad."
+          },
           "levels": {
             "type": "array",
             "items": {
@@ -19760,8 +19768,8 @@
               "additionalProperties": false
             },
             "minItems": 2,
-            "maxItems": 10,
-            "description": "Ordered rating levels inspectors choose from. Updating replaces the whole list. 2-10 items."
+            "maxItems": 9,
+            "description": "Ordered rating levels inspectors choose from. Updating replaces the whole list. 2-9 items."
           }
         },
         "additionalProperties": false,

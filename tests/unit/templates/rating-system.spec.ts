@@ -14,6 +14,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { RatingSystemService } from '../../../server/services/rating-system.service';
+import { CreateRatingSystemSchema } from '../../../server/lib/validations/rating-system.schema';
 import { RECOMMENDATION_CATEGORIES, getRecommendationCategory, getRecommendationPhrase } from '../../../server/lib/recommendation-categories';
 import { createTestDb, setupSchema } from '../db';
 import * as schema from '../../../server/lib/db/schema';
@@ -187,6 +188,67 @@ describe('RatingSystemService — seed + tenant scope', () => {
         const sys = await svc.resolveForTemplate(tplId, TENANT_A);
         expect(sys?.slug).toBe('trec');
     });
+
+    it('round-trips orderDeviationConfirmed, defaulting to false (rating-model §8)', async () => {
+        const created = await svc.create(TENANT_A, {
+            name: 'Confirmed order', slug: 'confirmed-order', isDefault: false,
+            orderDeviationConfirmed: true,
+            levels: [
+                { abbreviation: 'D', label: 'Defect', color: '#ef4444', severity: 'significant', isDefect: true },
+                { abbreviation: 'S', label: 'Satisfactory', color: '#10b981', severity: 'good', isDefect: false },
+            ],
+        });
+        expect(created.orderDeviationConfirmed).toBe(true);
+
+        const plain = await svc.create(TENANT_A, {
+            name: 'Plain', slug: 'plain-order', isDefault: false,
+            levels: [
+                { abbreviation: 'S', label: 'Satisfactory', color: '#10b981', severity: 'good', isDefect: false },
+                { abbreviation: 'D', label: 'Defect', color: '#ef4444', severity: 'significant', isDefect: true },
+            ],
+        });
+        expect(plain.orderDeviationConfirmed).toBe(false);
+    });
+
+    it('clears the order confirmation on a levels rewrite unless confirmed in the same call', async () => {
+        const created = await svc.create(TENANT_A, {
+            name: 'Reorder', slug: 'reorder', isDefault: false,
+            orderDeviationConfirmed: true,
+            levels: [
+                { abbreviation: 'D', label: 'Defect', color: '#ef4444', severity: 'significant', isDefect: true },
+                { abbreviation: 'S', label: 'Satisfactory', color: '#10b981', severity: 'good', isDefect: false },
+            ],
+        });
+        const cleared = await svc.update(created.id, TENANT_A, {
+            levels: [
+                { abbreviation: 'S', label: 'Satisfactory', color: '#10b981', severity: 'good', isDefect: false },
+                { abbreviation: 'D', label: 'Defect', color: '#ef4444', severity: 'significant', isDefect: true },
+            ],
+        });
+        expect(cleared.orderDeviationConfirmed).toBe(false);
+
+        const kept = await svc.update(created.id, TENANT_A, {
+            orderDeviationConfirmed: true,
+            levels: [
+                { abbreviation: 'S', label: 'Satisfactory', color: '#10b981', severity: 'good', isDefect: false },
+                { abbreviation: 'D', label: 'Defect', color: '#ef4444', severity: 'significant', isDefect: true },
+            ],
+        });
+        expect(kept.orderDeviationConfirmed).toBe(true);
+    });
+
+    it('clone carries the order confirmation with the copied preset (§8)', async () => {
+        const created = await svc.create(TENANT_A, {
+            name: 'Source', slug: 'confirm-source', isDefault: false,
+            orderDeviationConfirmed: true,
+            levels: [
+                { abbreviation: 'D', label: 'Defect', color: '#ef4444', severity: 'significant', isDefect: true },
+                { abbreviation: 'S', label: 'Satisfactory', color: '#10b981', severity: 'good', isDefect: false },
+            ],
+        });
+        const cloned = await svc.clone(created.id, TENANT_A, 'Source copy');
+        expect(cloned.orderDeviationConfirmed).toBe(true);
+    });
 });
 
 describe('Recommendation categories enum (S2-3)', () => {
@@ -216,5 +278,21 @@ describe('Recommendation categories enum (S2-3)', () => {
         expect(getRecommendationPhrase('electrician')).toMatch(/electrician/i);
         expect(getRecommendationPhrase(null)).toBe('');
         expect(getRecommendationPhrase('nope-not-a-slug')).toBe('');
+    });
+});
+
+describe('CreateRatingSystemSchema — level cap (rating-model §8)', () => {
+    const level = (n: number) => ({
+        abbreviation: `L${n}`,
+        label: `Level ${n}`,
+        color: '#10b981',
+        severity: 'good' as const,
+        isDefect: false,
+    });
+
+    it('accepts 9 levels and rejects 10', () => {
+        const base = { name: 'Nine', slug: 'nine-levels', isDefault: false };
+        expect(CreateRatingSystemSchema.safeParse({ ...base, levels: Array.from({ length: 9 }, (_, i) => level(i)) }).success).toBe(true);
+        expect(CreateRatingSystemSchema.safeParse({ ...base, slug: 'ten-levels', levels: Array.from({ length: 10 }, (_, i) => level(i)) }).success).toBe(false);
     });
 });
