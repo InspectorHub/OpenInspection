@@ -58,7 +58,7 @@ export interface BackfillResultRow {
  *  label until the owner types one: single word → first 3 letters,
  *  multi-word → initials of the first 3 words. The label's own casing is
  *  kept (`Satisfactory` → `Sat`, matching the presets). */
-export function defaultAbbreviation(label: string): string {
+function defaultAbbreviation(label: string): string {
   const words = label.trim().split(/\s+/).filter(Boolean);
   if (words.length === 0) return "";
   if (words.length === 1) return words[0].slice(0, 3);
@@ -68,12 +68,12 @@ export function defaultAbbreviation(label: string): string {
 /** §8 (v11.6) conflict fallback — first 3 letters of the label, spaces
  *  removed, label casing kept: `Not Inspected`/`Needs Inspection` (NI/NI)
  *  become Not/Nee. */
-export function conflictAbbreviation(label: string): string {
+function conflictAbbreviation(label: string): string {
   return label.replace(/\s+/g, "").slice(0, 3);
 }
 
 /** First duplicated abbreviation (case-insensitive), if any. */
-export function findDuplicateAbbr(levels: readonly { abbreviation: string }[]): string | null {
+function findDuplicateAbbr(levels: readonly { abbreviation: string }[]): string | null {
   const seen = new Map<string, string>();
   for (const l of levels) {
     const abbr = l.abbreviation.trim();

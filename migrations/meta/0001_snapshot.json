@@ -8146,8 +8146,8 @@
           "notNull": true,
           "autoincrement": false
         },
-        "order_deviation_confirmed": {
-          "name": "order_deviation_confirmed",
+        "is_order_deviation_confirmed": {
+          "name": "is_order_deviation_confirmed",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,

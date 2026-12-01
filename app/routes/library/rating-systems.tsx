@@ -2,6 +2,7 @@ import { tintedChipStyle } from "@core/field-ui/lib/readable-text";
 import { useEffect, useState } from "react";
 import { useLoaderData, useFetcher } from "react-router";
 import { useSubmitLatch } from "~/hooks/useSubmitLatch";
+import { useGuardedSubmit } from "~/hooks/useGuardedSubmit";
 import type { Route } from "./+types/rating-systems";
 import { requireToken } from "~/lib/session.server";
 import { createApi } from "~/lib/api-client.server";
@@ -127,8 +128,10 @@ export default function RatingSystemsPage() {
   // Guardrail one-click backfill (§6): the fetcher posts the backfill intent
   // and the results land here for the editor to display. A fetcher submit
   // revalidates the loader, so the dependents lists refresh on their own.
-  const backfillFetcher = useFetcher();
-  const backfilling = backfillFetcher.state !== "idle";
+  // The submit goes through `useGuardedSubmit`: a double click must not
+  // fire the backfill twice (busy-controls / submit-guard gates).
+  const { submit: backfillSubmit, fetcher: backfillFetcher, busy: backfilling } =
+    useGuardedSubmit<{ ok?: boolean; intent?: string; results?: BackfillResultRow[] }>();
   const [backfillResults, setBackfillResults] = useState<BackfillResultRow[] | null>(null);
   useEffect(() => {
     const data = backfillFetcher.data as { ok?: boolean; intent?: string; results?: BackfillResultRow[] } | undefined;
@@ -146,7 +149,7 @@ export default function RatingSystemsPage() {
 
   function backfillDependents() {
     if (!editing) return;
-    backfillFetcher.submit(
+    backfillSubmit(
       { intent: "backfill", id: editing.id, templateIds: JSON.stringify(editingDependents.map((d) => d.id)) },
       { method: "post" },
     );

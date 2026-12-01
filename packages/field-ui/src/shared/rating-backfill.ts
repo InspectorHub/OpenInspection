@@ -43,7 +43,7 @@ import {
  * generic over the concrete section type so the markers land on the
  * caller's own objects (spreads preserve every other key).
  */
-export interface BackfillItem {
+interface BackfillItem {
   id: string;
   type: string;
   ratingOptions?: readonly string[];
@@ -54,7 +54,7 @@ export interface BackfillSection {
   items: readonly BackfillItem[];
 }
 
-export interface BackfillCounts {
+interface BackfillCounts {
   /** Items newly marked custom by this backfill. */
   custom: number;
   /** Guessed defect words awaiting per-word review. */

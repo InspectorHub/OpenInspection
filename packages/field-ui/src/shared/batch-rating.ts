@@ -14,7 +14,7 @@ import {
     type ItemRatingWords,
 } from './rating-levels';
 
-export interface BatchRatingLevel {
+interface BatchRatingLevel {
     /** The value written to every selected item — the shared word itself. */
     id: string;
     label: string;

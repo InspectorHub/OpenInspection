@@ -129,7 +129,7 @@ export interface RatingSystem {
 }
 
 /** Per-item rating override marker (rating-model scheme v11.6, §1). */
-export interface RatingCustom {
+interface RatingCustom {
   defectOptions?: string[];
   pendingDefectReview?: string[];
   orderDeviationConfirmed?: boolean;

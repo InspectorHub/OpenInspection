@@ -57,7 +57,7 @@ export const REVIEWED_COLUMN_SNAPSHOT: Readonly<Record<string, ColumnSnapshotEnt
     order_payments: { columns: ['amount_cents', 'created_at', 'id', 'inspection_id', 'invoice_id', 'kind', 'method', 'note', 'occurred_at', 'provider', 'provider_ref', 'recorded_by', 'refunds_id', 'tenant_id'] },
     permission_templates: { columns: ['archived_at', 'base_role', 'created_at', 'created_by', 'id', 'name', 'overrides', 'tenant_id', 'updated_at'] },
     psq_responses: { columns: ['id', 'inspection_id', 'received_at', 'responses', 'sent_at', 'share_token', 'status', 'tenant_id', 'updated_at'] },
-    rating_systems: { columns: ['created_at', 'description', 'id', 'is_default', 'is_seed', 'levels', 'name', 'order_deviation_confirmed', 'slug', 'tenant_id', 'updated_at'] },
+    rating_systems: { columns: ['created_at', 'description', 'id', 'is_default', 'is_order_deviation_confirmed', 'is_seed', 'levels', 'name', 'slug', 'tenant_id', 'updated_at'] },
     repair_request_items: { columns: ['category_snapshot', 'comment_snapshot', 'defect_title_snapshot', 'finding_key', 'id', 'item_label', 'location_snapshot', 'note', 'repair_action_tag', 'repair_request_id', 'requested_credit_cents', 'section_title', 'sort_order', 'tenant_id', 'trade_snapshot'] },
     repair_requests: { columns: ['created_at', 'created_by_kind', 'created_by_ref', 'custom_intro', 'expires_at', 'id', 'inspection_id', 'revoked_at', 'share_token', 'tenant_id', 'updated_at'] },
     report_pdfs: { columns: ['content_hash', 'error', 'id', 'inspection_id', 'r2_key', 'rendered_at', 'size_bytes', 'source_version', 'status', 'tenant_id', 'type', 'version_number'] },

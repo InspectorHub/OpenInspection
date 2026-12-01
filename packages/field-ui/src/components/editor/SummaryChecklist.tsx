@@ -87,7 +87,7 @@ export function SummaryChecklist({
         <div data-testid={testIdPrefix}>
             <div
                 className={`px-5 py-2 text-[11px] font-bold uppercase tracking-[0.1em] border-y border-ih-border ${
-                    nc ? "bg-ih-watch-bg text-ih-watch-fg" : "bg-ih-bg-muted text-ih-fg-3"
+                    nc ? "bg-ih-watch-bg text-ih-watch-fg" : "bg-ih-bg-muted text-ih-fg-2"
                 }`}
             >
                 {m.editor_gate_summary_heading()}

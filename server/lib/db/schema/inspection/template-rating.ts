@@ -26,7 +26,7 @@ export const ratingSystems = sqliteTable('rating_systems', {
     // The confirmation lives on the standard itself; the preset-copy path
     // carries it into a template's embedded ratingSystem. Default false,
     // no data backfill.
-    orderDeviationConfirmed: integer('order_deviation_confirmed', { mode: 'boolean' }).notNull().default(false),
+    orderDeviationConfirmed: integer('is_order_deviation_confirmed', { mode: 'boolean' }).notNull().default(false),
 }, (t) => ({
     tenantSlugUnique: uniqueIndex('idx_rating_systems_tenant_slug').on(t.tenantId, t.slug),
     // Keyset paging within one tenant (export): leading (tenant_id, key).

@@ -36,7 +36,7 @@ import {
 } from './rating-levels';
 import type { RatingCustom } from './template-schema';
 
-export type SummaryCheckRowKind = 'no-comment' | 'category' | 'monitor';
+type SummaryCheckRowKind = 'no-comment' | 'category' | 'monitor';
 
 export interface SummaryCheckRow {
     itemId: string;
@@ -47,8 +47,6 @@ export interface SummaryCheckRow {
     categoryName?: string;
     /** On a `category` row: the comment exists but was excluded from the summary. */
     excluded?: boolean;
-    /** Which ignore put this row on the ignored list. */
-    ignoredKind?: 'defect' | 'monitor' | 'category';
 }
 
 export interface SummaryCheckResult {
@@ -215,7 +213,7 @@ export function computeSummaryCheck(opts: {
                     ...(a.excluded ? { excluded: true } : {}),
                 };
                 if (a.categoryIgnored) {
-                    ignored.push({ ...row, ignoredKind: 'category' });
+                    ignored.push(row);
                 } else {
                     pending.push(row);
                 }
@@ -227,7 +225,7 @@ export function computeSummaryCheck(opts: {
                     kind: 'no-comment',
                 };
                 if (a.defectIgnored) {
-                    ignored.push({ ...row, ignoredKind: 'defect' });
+                    ignored.push(row);
                 } else {
                     pending.push(row);
                 }
@@ -242,7 +240,6 @@ export function computeSummaryCheck(opts: {
                 sectionId: item.sectionId,
                 label: item.label,
                 kind: 'monitor',
-                ignoredKind: 'monitor',
             });
         }
     }

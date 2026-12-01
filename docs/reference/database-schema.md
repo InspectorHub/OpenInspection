@@ -2097,7 +2097,7 @@ neither is left blank. `[more]` marks a column whose source comment runs past
 | `is_seed` | integer | NN | `false` |  | *Boolean flag, stored as integer 0/1.* |
 | `created_at` | integer | NN |  |  | *Creation time, epoch milliseconds.* |
 | `updated_at` | integer | NN |  |  | *Last write time, epoch milliseconds.* |
-| `order_deviation_confirmed` | integer | NN | `false` |  | Rating-model scheme v11.6, §8 — the owner explicitly confirmed this row's current level order even though it deviates from good-to-bad. |
+| `is_order_deviation_confirmed` | integer | NN | `false` |  | Rating-model scheme v11.6, §8 — the owner explicitly confirmed this row's current level order even though it deviates from good-to-bad. |
 
 **Indexes**
 

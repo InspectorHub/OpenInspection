@@ -6,7 +6,7 @@ import { serializeTemplateMeta, serializeSectionMeta } from "~/lib/editor/templa
 import { serializeItemForSave } from "~/lib/editor/serialize-template";
 import type { PropertyType, RatingLevel, RatingSystem, TemplateSection } from "~/components/template/types";
 
-export const NEW_RICH_ITEM = {
+const NEW_RICH_ITEM = {
   ratingOptions: ["Inspected", "Not Inspected", "Not Present", "Repair", "Safety Hazard"],
   options: { choices: [] as string[] },
 };

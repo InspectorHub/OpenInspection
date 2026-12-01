@@ -99,7 +99,7 @@ describe('computeSummaryCheck (§4)', () => {
         const out = run([item('a')], { a: { rating: 'Defect', defectPromptDismissed: true } });
         expect(out.pending).toEqual([]);
         expect(out.ignored).toEqual([{
-            itemId: 'a', sectionId: 's1', label: 'Item a', kind: 'no-comment', ignoredKind: 'defect',
+            itemId: 'a', sectionId: 's1', label: 'Item a', kind: 'no-comment',
         }]);
         expect(out.ignoredCount).toBe(1);
     });
@@ -110,14 +110,14 @@ describe('computeSummaryCheck (§4)', () => {
             { a: { rating: 'Defect', categoryCheckDismissed: true } },
         );
         expect(out.pending).toEqual([]);
-        expect(out.ignored[0]?.ignoredKind).toBe('category');
+        expect(out.ignored[0]?.kind).toBe('category');
     });
 
     it('a Monitor rating with a monitor ignore is an ignored monitor row', () => {
         const out = run([item('a')], { a: { rating: 'Monitor', monitorPauseDismissed: true } });
         expect(out.pending).toEqual([]);
         expect(out.ignored).toEqual([{
-            itemId: 'a', sectionId: 's1', label: 'Item a', kind: 'monitor', ignoredKind: 'monitor',
+            itemId: 'a', sectionId: 's1', label: 'Item a', kind: 'monitor',
         }]);
     });
 

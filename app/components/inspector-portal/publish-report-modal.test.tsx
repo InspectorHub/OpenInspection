@@ -151,7 +151,7 @@ describe("PublishReportModal unresolved-items notice", () => {
 describe("PublishReportModal summary check", () => {
     const summaryCheck: SummaryCheckResult = {
         pending: [{ itemId: "item1", sectionId: "sec1", label: "Roof Covering", kind: "no-comment" }],
-        ignored: [{ itemId: "item2", sectionId: "sec1", label: "Flashing", kind: "monitor", ignoredKind: "monitor" }],
+        ignored: [{ itemId: "item2", sectionId: "sec1", label: "Flashing", kind: "monitor" }],
         pendingCount: 1,
         ignoredCount: 1,
     };
