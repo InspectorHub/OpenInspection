@@ -205,6 +205,10 @@ export default function RatingSystemsPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {systems.map((sys) => {
             const levels = [...(sys.levels ?? [])].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+            // Loader data always enriches with dependents, but a row without
+            // the field (stale stub, older cached payload) is "no dependents
+            // known", not a crash — same defensive read as levels above.
+            const dependents = Array.isArray(sys.dependents) ? sys.dependents : [];
             const confirming = confirmId === sys.id;
             return (
               <Card key={sys.id} className="p-4">
@@ -223,11 +227,11 @@ export default function RatingSystemsPage() {
                         cannot be deleted until they are backfilled (the
                         server refuses with 409 too); the count is the link
                         to the editor, where the backfill lives. */}
-                    {sys.dependents.length > 0 && (
+                    {dependents.length > 0 && (
                       <p className="text-[12px] text-ih-watch-fg mt-1">
-                        {sys.dependents.length === 1
-                          ? m.library_rating_used_by_one({ count: sys.dependents.length })
-                          : m.library_rating_used_by_other({ count: sys.dependents.length })}
+                        {dependents.length === 1
+                          ? m.library_rating_used_by_one({ count: dependents.length })
+                          : m.library_rating_used_by_other({ count: dependents.length })}
                       </p>
                     )}
                   </div>
@@ -235,7 +239,7 @@ export default function RatingSystemsPage() {
                     <button onClick={() => openEdit(sys)} className="text-[13px] text-ih-primary-text hover:opacity-80 font-semibold px-1">
                       {m.common_edit()}
                     </button>
-                    {!sys.isSeed && sys.dependents.length === 0 && (
+                    {!sys.isSeed && dependents.length === 0 && (
                       confirming ? (
                         <deleteFetcher.Form method="post" onSubmit={latch(() => setConfirmId(null))}>
                           <input type="hidden" name="intent" value="delete" />
@@ -246,7 +250,7 @@ export default function RatingSystemsPage() {
                         <button onClick={() => setConfirmId(sys.id)} className="text-[13px] text-ih-fg-3 hover:text-ih-bad-fg font-semibold px-1" title={m.common_delete()}>{m.common_delete()}</button>
                       )
                     )}
-                    {!sys.isSeed && sys.dependents.length > 0 && (
+                    {!sys.isSeed && dependents.length > 0 && (
                       <button
                         disabled
                         title={m.library_rating_delete_blocked()}

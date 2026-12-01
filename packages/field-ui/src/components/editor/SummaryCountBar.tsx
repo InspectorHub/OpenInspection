@@ -38,7 +38,9 @@ export function SummaryCountBar({
  const [open, setOpen] = useState(false);
  const { sections, getResult, ratingLevels, selectSectionById, setActiveItemId } = state;
  const check = useMemo(() => {
-  const items = sections.flatMap((sec) =>
+  // The header test renders a partial state (no sections); an empty list
+  // is the same check with nothing pending, not a crash.
+  const items = (Array.isArray(sections) ? sections : []).flatMap((sec) =>
   sec.items.map((item) => ({
   id: item.id,
   sectionId: sec.id,

@@ -73,9 +73,14 @@ describe.each(TREES)("%s: every rating entry is the same write", (tree, width) =
     await openSpeed();
     expect(speedTitle()).toBe("Flashing condition");
     fireEvent.click(within(speedDialog()).getByRole("button", { name: /Defect/ }));
+    // Rating-model scheme v11.6, §3 — a Defect rating pauses the queue and
+    // opens the inline area instead of advancing; [Continue] is the exit
+    // that moves on. The write itself is unchanged (asserted below).
+    fireEvent.click(await within(speedDialog()).findByRole("button", { name: m.common_continue() }));
     // 2. Speed mode, keyboard "3" (Defect): the tap moved to the NEXT unrated item, not past it.
     await waitFor(() => expect(speedTitle()).toBe("Gutter condition"));
     fireEvent.keyDown(document.body, { key: "3" });
+    fireEvent.click(await within(speedDialog()).findByRole("button", { name: m.common_continue() }));
     await waitFor(() => expect(speedTitle()).toBe("Chimney cap"));
     closeSpeed();
     await waitFor(() => expect(screen.queryByRole("dialog", { name: m.editor_speedmode_aria_label() })).toBeNull());
@@ -139,6 +144,8 @@ describe.each(TREES)("%s: every rating entry is the same write", (tree, width) =
     fireEvent.click(within(speedDialog()).getByRole("button", { name: /Satisfactory/ }));
     await waitFor(() => expect(speedTitle()).toBe("Gutter condition"));
     fireEvent.click(within(speedDialog()).getByRole("button", { name: /Defect/ }));
+    // Rating-model scheme v11.6, §3 — Defect pauses; [Continue] moves on.
+    fireEvent.click(await within(speedDialog()).findByRole("button", { name: m.common_continue() }));
     await waitFor(() => expect(speedTitle()).toBe("Chimney cap"));
     expect(ratingCalls).toEqual([["s1", "i1", "ok"], ["s1", "i2", "def"]]);
     expect(within(speedDialog()).getByText("1 / 2")).toBeTruthy();

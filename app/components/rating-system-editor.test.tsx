@@ -16,5 +16,5 @@ test('onSaveLevels mode persists canonical levels without hitting the fetcher', 
   fireEvent.click(screen.getByRole('button', { name: /Save changes/ }));
   expect(onSaveLevels).toHaveBeenCalledWith(expect.arrayContaining([
     expect.objectContaining({ abbreviation: 'D', severity: 'significant', isDefect: true }),
-  ]));
+  ]), false);
 });
