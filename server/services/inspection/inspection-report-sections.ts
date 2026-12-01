@@ -281,6 +281,12 @@ export function buildReportSections(args: {
                 parentId: item.parentId ?? null,
                 type:  item.type ?? 'rich',
                 ratingOptions: item.ratingOptions ?? null,
+                // Rating-model scheme v11.6, §2 — the per-item override
+                // marker travels with the item: the loader overlays the
+                // editor's sections with these report sections, so a field
+                // dropped here never reaches the editor at all (the custom
+                // badge and the per-item levels both read it).
+                ratingCustom: item.ratingCustom ?? null,
                 // Spec 5B — pass the raw template canned tabs through so
                 // the editor can render checkbox toggles. Per-state
                 // resolution happens client-side; the resolved view is

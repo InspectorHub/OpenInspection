@@ -10,6 +10,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { eq } from 'drizzle-orm';
 import {
     buildItemRatingLevels,
+    buildReportSections,
     resolveItemReportLevels,
     resolveReportLevels,
 } from '../../../server/services/inspection/inspection-report-sections';
@@ -264,5 +265,40 @@ describe('updateResults freeze (§2)', () => {
         expect(snap?.levels?.map((l) => l.id)).toEqual([
             'Satisfactory', 'Monitor', 'Defect', 'Not Inspected', 'Not Present',
         ]);
+    });
+});
+
+describe('buildReportSections — ratingCustom passthrough (§2)', () => {
+    it('carries the per-item override marker so the editor can resolve per-item levels', () => {
+        const sections = [
+            {
+                id: 's1',
+                title: 'Roof',
+                items: [
+                    { id: 'custom', label: 'Custom', type: 'rich', ratingOptions: ['Good', 'Poor'], ratingCustom: { defectOptions: ['Poor'] }, tabs: { information: [], limitations: [], defects: [] } },
+                    { id: 'follow', label: 'Follow', type: 'rich', ratingOptions: ['Satisfactory', 'Defect'], tabs: { information: [], limitations: [], defects: [] } },
+                ],
+            },
+        ];
+        const stats = computeReportStats(
+            sections as never,
+            {} as never,
+            STANDARD,
+            (_sectionId, item) => resolveItemReportLevels(item as never, STANDARD),
+        );
+        const out = buildReportSections({
+            schemaData: { sections } as never,
+            resultData: {} as never,
+            levels: STANDARD,
+            stats,
+            makePhotoUrl: (key: string) => key,
+            defectCategories: [],
+        });
+        const items = out[0]?.items as Array<{ id: string; ratingCustom?: unknown }>;
+        // The loader overlays the editor's sections with these report
+        // sections: a marker dropped here never reaches the editor, so the
+        // custom badge and the per-item levels silently vanish.
+        expect(items.find((i) => i.id === 'custom')?.ratingCustom).toEqual({ defectOptions: ['Poor'] });
+        expect(items.find((i) => i.id === 'follow')?.ratingCustom).toBeNull();
     });
 });
