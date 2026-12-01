@@ -4,7 +4,7 @@ import { loadPinnedSnapshot } from '../../lib/report-snapshot';
 import { logger } from '../../lib/logger';
 import { freezeInspection, freezeResultsRow, frozenPresentation } from '../../lib/report-freeze';
 import { Errors } from '../../lib/errors';
-import { computeReportStats } from '../../lib/report-utils';
+import { computeReportStats, DEFAULT_FIVE_RATING_LEVELS } from '../../lib/report-utils';
 import { resolveBuildingProfile } from '../../lib/building-profile';
 import type { buildSystemsSummary } from '../../lib/pca-systems-summary';
 import { buildPcaReportBlock } from '../../lib/pca-report-block';
@@ -22,7 +22,7 @@ import type { ImagesBinding } from '../../lib/media/strip-exif';
 import type { ResultsProjection } from '@core/field-ui/shared/results-doc.types';
 import type { SchemaData } from './report-schema-types';
 import type { ReportMediaContext } from '../../lib/report-video';
-import { buildReportSections, numberReportPhotos, resolveReportLevels } from './inspection-report-sections';
+import { buildItemRatingLevels, buildReportSections, numberReportPhotos, resolveItemReportLevels, resolveReportLevels } from './inspection-report-sections';
 import { resolveDefectCategories } from './inspection-report-categories';
 import {
     resolveReportAmendmentTrail,
@@ -170,19 +170,23 @@ export class InspectionReportService extends InspectionSubService {
             ? { sections: [{ id: 'general', title: 'General', items: rawSchema }] }
             : (rawSchema as SchemaData).sections ? rawSchema as SchemaData : { sections: [] };
 
-        // Sprint 2 S2-1 + Feature #20 — multi-rating system resolution.
-        // Order of precedence:
-        //   1. inspection_results.rating_system_snapshot (frozen at creation;
-        //      cleared when the inspector switches systems mid-inspection)
-        //   2. inspection.templateSnapshot.ratingSystem  ← phase 2 swap target
-        //   3. template.rating_system_id → live rating_systems row
-        //   4. legacy template.schema.ratingSystem.levels
-        const levels = await resolveReportLevels({ db, tenantId, template, resultsRow, inspectionSnapshot, schemaData });
+        // Rating-model scheme v11.6, §2/§6 — multi-rating system resolution.
+        // Precedence: inspection snapshot's embedded standard → results-row
+        // frozen snapshot (only when the snapshot has no embedded standard)
+        // → legacy schema ratingSystem. The live library row is never
+        // consulted, and when nothing resolves the default five-level preset
+        // applies. Custom items resolve against their own levels (the
+        // itemRatingLevels map below), so the stats and the sections below
+        // share one per-item derivation.
+        const levels = resolveReportLevels({ resultsRow, inspectionSnapshot, schemaData });
+        const effectiveLevels = levels.length > 0 ? levels : DEFAULT_FIVE_RATING_LEVELS;
+        const itemRatingLevels = buildItemRatingLevels(schemaData, effectiveLevels);
         const resultData: ResultsProjection = resultsRow?.data
             ? (typeof resultsRow.data === 'string' ? JSON.parse(resultsRow.data) : resultsRow.data) as ResultsProjection
             : {};
 
-        const stats = computeReportStats(schemaData.sections, resultData, levels);
+        const stats = computeReportStats(schemaData.sections, resultData, effectiveLevels,
+            (_sectionId, item) => resolveItemReportLevels(item, effectiveLevels));
 
         // Authoring unification Plan-4 module K — resolve the tenant's defect
         // categories ONCE (seeding the 3 canonical rows on first use), so the
@@ -193,7 +197,7 @@ export class InspectionReportService extends InspectionSubService {
         const frozenLook = frozenPresentation(pinned); // categories and zone as published (version 4+); older versions read them live
         const defectCategories = await resolveDefectCategories(this.db, tenantId, frozenLook);
 
-        const sections = buildReportSections({ schemaData, resultData, levels, stats, makePhotoUrl, videoCtx, defectCategories });
+        const sections = buildReportSections({ schemaData, resultData, levels: effectiveLevels, stats, makePhotoUrl, videoCtx, defectCategories });
 
         const { photoMode, numberedSections, photoAppendix } = numberReportPhotos(sections, inspection);
 
@@ -278,7 +282,7 @@ export class InspectionReportService extends InspectionSubService {
 
         const { astmConformance, reportSignoffs, psq, documentReview, relianceText } = await resolveReportCompliance({ rawDb: this.db, tenantId, inspectionId, reportTier, inspection, pinned, signing: this.signing });
 
-        const { unitInspectionMode, units, unitConditionMatrix, defectCountsByUnit } = await resolveReportUnits({ db, tenantId, inspectionId, pinned, inspection, sectionIds: sections.map((s) => s.id), resultData, levels });
+        const { unitInspectionMode, units, unitConditionMatrix, defectCountsByUnit } = await resolveReportUnits({ db, tenantId, inspectionId, pinned, inspection, sectionIds: sections.map((s) => s.id), resultData, levels: effectiveLevels });
 
         // The staff editor, the PDF and the Word export use the whole row. Two columns the account track withholds from agents
         // (agent.schema.ts), the private `internalNotes` and the commercial `price`, are removed here as well; the response for a
@@ -305,12 +309,11 @@ export class InspectionReportService extends InspectionSubService {
             // the renderer decides whether to display the appendix (mode === 'appendix').
             photoMode,
             photoAppendix,
-            ratingLevels: levels.length > 0 ? levels : [
-                { id: 'Satisfactory', label: 'Satisfactory', abbreviation: 'SAT', color: '#22c55e', severity: 'good', isDefect: false },
-                { id: 'Monitor', label: 'Monitor', abbreviation: 'MON', color: '#f59e0b', severity: 'marginal', isDefect: false },
-                { id: 'Defect', label: 'Defect', abbreviation: 'DEF', color: '#f43f5e', severity: 'significant', isDefect: true },
-                { id: 'Not Inspected', label: 'Not Inspected', abbreviation: 'NI', color: '#3b82f6', severity: 'minor', isDefect: false },
-            ],
+            ratingLevels: effectiveLevels,
+            // Rating-model scheme v11.6, §2 — per-item levels for custom
+            // items only, keyed by item id. The editor resolves each item's
+            // buttons from this map; follow items use `ratingLevels`.
+            itemRatingLevels,
             showEstimates,
             enableCustomerRepairExport,
             reportTimeZone,

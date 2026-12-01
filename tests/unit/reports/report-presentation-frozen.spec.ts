@@ -37,7 +37,11 @@ const TEMPLATE_SCHEMA = {
     }],
 };
 
-const SAFETY_RED = '#ef4444';
+// The safety category's red must stay distinct from the Defect rating chip
+// red (#ef4444, the Standard 5-Level preset): chip() serializes whole
+// sections, so the "not toContain(SAFETY_RED)" assertions only test the
+// category colour when the two reds differ.
+const SAFETY_RED = '#b91c1c';
 const REPAINTED = '#00aa55';
 
 describe('a published version freezes its presentation', () => {

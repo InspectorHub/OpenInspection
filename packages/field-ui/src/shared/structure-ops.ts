@@ -60,6 +60,7 @@ const ITEM_KEYS = new Set<string>([
     'type',
     'description',
     'ratingOptions',
+    'ratingCustom',
     'tabs',
     'options',
     'icon',

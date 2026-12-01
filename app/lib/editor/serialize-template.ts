@@ -38,6 +38,9 @@ export function serializeItemForSave(it: TemplateItem): Record<string, unknown> 
   if (it.source?.platform) base.source = it.source;
   if (it.type === "rich") {
     base.ratingOptions = it.ratingOptions?.length ? it.ratingOptions : ["Inspected"];
+    // Rating-model scheme v11.6, §1 — the override marker passes through
+    // untouched; absent means the item follows the template standard.
+    if (it.ratingCustom) base.ratingCustom = it.ratingCustom;
     base.tabs = {
       information: (it.tabs?.information || []).map(serializeCanned),
       limitations: (it.tabs?.limitations || []).map(serializeCanned),

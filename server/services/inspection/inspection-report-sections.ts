@@ -3,12 +3,11 @@
  * out of `inspection-report.service.ts`: the rating-system resolution, the
  * per-section/item projection (photos, canned tabs, defects, custom defects)
  * and its two small closures (`mapReportPhoto`, `resolveTab`). Pure assembly
- * over values the caller resolved — no reads of its own except the
- * rating-system row.
+ * over values the caller resolved — it reads no database of its own.
  */
-import { eq, and } from 'drizzle-orm';
-import { computeReportStats, getRatingBucket, getRatingColor, getNaKind, toReportItemValue, mapCustomDefectsForReport, type RatingLevel } from '../../lib/report-utils';
+import { computeReportStats, getItemRatingBucket, getRatingColor, getNaKind, toReportItemValue, mapCustomDefectsForReport, type RatingLevel } from '../../lib/report-utils';
 import { mapRatingSystemLevels } from '../../lib/map-rating-levels';
+import { resolveItemLevels } from '@core/field-ui/shared/rating-levels';
 import { renderTemplate } from '../../lib/mustache';
 import { mapRepairItems } from '../../lib/report-repair-items';
 import { selectReportMedia, type ReportMediaContext } from '../../lib/report-video';
@@ -17,61 +16,79 @@ import { assignPhotoNumbers, derivePhotoMode, type AppendixPhoto, type PhotoMode
 import { resolveDefectMustacheVars } from './shared';
 import { RECOMMENDATION_CATEGORY_LABELS } from '../../lib/recommendation-categories';
 import { defectDrivesSummary } from './inspection-report-categories';
-import type { SnapshotDb } from '../../lib/report-snapshot';
 import type { CannedDefect, CannedInfoComment, SchemaData, SchemaItem, SchemaSection } from './report-schema-types';
 import type { CannedState, DefectState, PhotoEntry, ResultsProjection } from '@core/field-ui/shared/results-doc.types';
 import type { DefectCommentState } from '@core/field-ui/shared/inspection-item-state';
 
 /**
- * Multi-rating system resolution. Order of precedence:
- *   1. inspection_results.rating_system_snapshot (frozen at creation)
- *   2. inspection.templateSnapshot.ratingSystem
- *   3. template.rating_system_id → live rating_systems row
- *   4. legacy template.schema.ratingSystem.levels
+ * Rating-model scheme v11.6, §2/§6 — multi-rating system resolution.
+ * Order of precedence (first non-empty wins):
+ *   1. inspection.templateSnapshot.ratingSystem (the embedded standard)
+ *   2. inspection_results.ratingSystemSnapshot (frozen at first results
+ *      write) — only when the snapshot carries no embedded standard
+ *   3. legacy schemaData.ratingSystem.levels (the same source as step 1 in
+ *      practice, since schemaData IS the snapshot; mapped here, where the
+ *      old code passed it through raw)
+ *
+ * The live library row is deliberately NOT consulted: a template without an
+ * embedded standard must not change its buttons when the library changes.
+ * When nothing resolves here the caller falls back to the default five-level
+ * preset (DEFAULT_FIVE_RATING_LEVELS).
  */
-export async function resolveReportLevels(args: {
-    db: SnapshotDb;
-    tenantId: string;
-    template: unknown;
+export function resolveReportLevels(args: {
     resultsRow: unknown;
     inspectionSnapshot: unknown;
     schemaData: SchemaData;
-}): Promise<RatingLevel[]> {
-    const { db, tenantId, template, resultsRow, inspectionSnapshot, schemaData } = args;
-    let levels: RatingLevel[] = [];
+}): RatingLevel[] {
+    const { resultsRow, inspectionSnapshot, schemaData } = args;
+    const snapshotLevels = (inspectionSnapshot as unknown as { ratingSystem?: { levels?: unknown[] } }).ratingSystem?.levels;
+    if (Array.isArray(snapshotLevels)) {
+        const mapped = mapRatingSystemLevels(snapshotLevels as Array<Record<string, unknown>>);
+        if (mapped.length > 0) return mapped;
+    }
     const snapshotRaw = (resultsRow as unknown as { ratingSystemSnapshot?: unknown })?.ratingSystemSnapshot;
     if (snapshotRaw) {
         const snap = typeof snapshotRaw === 'string' ? JSON.parse(snapshotRaw) : snapshotRaw;
         if (snap && Array.isArray((snap as { levels?: unknown }).levels)) {
-            levels = mapRatingSystemLevels((snap as { levels: Array<Record<string, unknown>> }).levels);
+            const mapped = mapRatingSystemLevels((snap as { levels: Array<Record<string, unknown>> }).levels);
+            if (mapped.length > 0) return mapped;
         }
     }
-    if (levels.length === 0) {
-        // Precedence step 2. The snapshot is now guaranteed to exist, so
-        // the old `hasInspectionSnapshot` guard would always be true.
-        const snapLevels = (inspectionSnapshot as unknown as { ratingSystem?: { levels?: unknown[] } }).ratingSystem?.levels;
-        if (Array.isArray(snapLevels)) {
-            levels = mapRatingSystemLevels(snapLevels as Array<Record<string, unknown>>);
+    const legacyLevels = schemaData.ratingSystem?.levels;
+    if (legacyLevels && legacyLevels.length > 0) {
+        return mapRatingSystemLevels(legacyLevels as unknown as Array<Record<string, unknown>>);
+    }
+    return [];
+}
+
+/**
+ * Rating-model scheme v11.6, §2 — per-item level resolution for the report.
+ * An item with a `ratingCustom` marker resolves against its own words via
+ * the shared resolver; every other item uses the inspection standard
+ * unchanged. The resolved custom levels are mapped into the report
+ * `RatingLevel` shape with the same mapper the standard uses.
+ */
+export function resolveItemReportLevels(item: SchemaItem, levels: RatingLevel[]): RatingLevel[] {
+    if (!item.ratingCustom || !(item.ratingOptions?.length)) return levels;
+    const resolved = resolveItemLevels(levels, { ratingOptions: item.ratingOptions, ratingCustom: item.ratingCustom });
+    return mapRatingSystemLevels(resolved as unknown as Array<Record<string, unknown>>);
+}
+
+/**
+ * The per-item levels the report-data endpoint returns alongside the
+ * standard `ratingLevels`: only custom items appear, keyed by item id, so
+ * the editor can resolve each item's buttons without re-running the
+ * resolver. Follow items are absent — they use the standard.
+ */
+export function buildItemRatingLevels(schemaData: SchemaData, levels: RatingLevel[]): Record<string, RatingLevel[]> {
+    const out: Record<string, RatingLevel[]> = {};
+    for (const section of schemaData.sections) {
+        for (const item of section.items) {
+            if (!item.ratingCustom || !(item.ratingOptions?.length)) continue;
+            out[item.id] = resolveItemReportLevels(item, levels);
         }
     }
-    if (levels.length === 0 && template && (template as unknown as { ratingSystemId?: string | null }).ratingSystemId) {
-        const ratingSystemId = (template as unknown as { ratingSystemId: string | null }).ratingSystemId as string | null;
-        if (ratingSystemId) {
-            const { ratingSystems } = await import('../../lib/db/schema');
-            const sysRow = await db.select().from(ratingSystems)
-                .where(and(eq(ratingSystems.id, ratingSystemId), eq(ratingSystems.tenantId, tenantId)))
-                .get();
-            if (sysRow) {
-                const rawLevels = sysRow.levels as unknown;
-                const lvlArr = typeof rawLevels === 'string' ? JSON.parse(rawLevels) : rawLevels;
-                if (Array.isArray(lvlArr)) levels = mapRatingSystemLevels(lvlArr);
-            }
-        }
-    }
-    if (levels.length === 0) {
-        levels = schemaData.ratingSystem?.levels ?? [];
-    }
-    return levels;
+    return out;
 }
 
 /**
@@ -150,8 +167,14 @@ export function buildReportSections(args: {
         items: sec.items.map((item: SchemaItem) => {
             const res = readItemEntry(resultData, sec.id, item.id);
             const ratingId = res.rating ?? null;
-            const bucket = getRatingBucket(ratingId, levels);
-            const level = levels.find((l: RatingLevel) => l.id === ratingId);
+            // Rating-model scheme v11.6, §2 — a custom item buckets, colours
+            // and labels against its own levels; an orphan value (a stored
+            // rating matching no level) shows its raw label in neutral grey
+            // and buckets as a defect only when it hits the §8 defect
+            // keywords (getItemRatingBucket).
+            const itemLevels = resolveItemReportLevels(item, levels);
+            const bucket = getItemRatingBucket(ratingId, itemLevels);
+            const level = itemLevels.find((l: RatingLevel) => l.id === ratingId);
 
             // Phase T (T16): prefer annotated composite when present; expose original via originalKey.
             // Plan 7: mapReportPhoto enriches video entries with their media kind.
@@ -264,10 +287,10 @@ export function buildReportSections(args: {
                 // also exposed under `resolvedTabs` for report renderers.
                 tabs: item.tabs ?? null,
                 rating: ratingId,
-                ratingColor: getRatingColor(ratingId, levels),
+                ratingColor: getRatingColor(ratingId, itemLevels),
                 ratingLabel: level?.label ?? ratingId,
                 severityBucket: bucket,
-                naKind: getNaKind(ratingId, levels),
+                naKind: getNaKind(ratingId, itemLevels),
                 notInspectedReason: (res as { notInspectedReason?: string | null }).notInspectedReason ?? null,
                 notes: res.notes ?? null,
                 photos,

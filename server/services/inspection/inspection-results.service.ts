@@ -1,6 +1,7 @@
 import { eq, and } from 'drizzle-orm';
 import { normalizeStoredObject } from '../../lib/stored-json';
-import { inspections, inspectionResults, templates } from '../../lib/db/schema';
+import { inspections, inspectionResults } from '../../lib/db/schema';
+import { DEFAULT_FIVE_RATING_LEVELS } from '../../lib/report-utils';
 import { Errors } from '../../lib/errors';
 import { sanitizeDefectStates, type PropertyFacts, type PropertyFactFoundation, type UpdatePropertyFactsInput } from './shared';
 import { InspectionSubService } from './base';
@@ -163,38 +164,32 @@ export class InspectionResultsService extends InspectionSubService {
             const mergedData = { ...(existing.data as Record<string, unknown>), ...data };
             await db.update(inspectionResults).set({ data: mergedData, lastSyncedAt: new Date() }).where(and(eq(inspectionResults.id, existing.id), eq(inspectionResults.tenantId, tenantId)));
         } else {
-            // Sprint 2 S2-1 — when seeding an inspection_results row for the
-            // first time, also freeze the active rating system onto the row
-            // so future edits to the source system never mutate this report.
-            let ratingSystemId: string | null = null;
-            let ratingSystemSnapshot: unknown = null;
-            if (inspection.templateId) {
-                const tpl = await db.select().from(templates)
-                    .where(and(eq(templates.id, inspection.templateId), eq(templates.tenantId, tenantId)))
-                    .get();
-                const tplRatingSystemId = tpl
-                    ? ((tpl as unknown as { ratingSystemId?: string | null }).ratingSystemId ?? null)
-                    : null;
-                if (tplRatingSystemId) {
-                    const { ratingSystems } = await import('../../lib/db/schema');
-                    const sysRow = await db.select().from(ratingSystems)
-                        .where(and(eq(ratingSystems.id, tplRatingSystemId), eq(ratingSystems.tenantId, tenantId)))
-                        .get();
-                    if (sysRow) {
-                        ratingSystemId = sysRow.id as string;
-                        const rawLevels = sysRow.levels as unknown;
-                        const lvls = typeof rawLevels === 'string' ? JSON.parse(rawLevels) : rawLevels;
-                        ratingSystemSnapshot = { id: sysRow.id, slug: sysRow.slug, name: sysRow.name, levels: lvls };
-                    }
+            // Rating-model scheme v11.6, §2 — when seeding an
+            // inspection_results row for the first time, freeze the standard
+            // from the inspection's snapshot (embedded standard if it has
+            // one, else the default five-level). Never from the library row:
+            // a later library edit must not move this inspection's buttons.
+            // ratingSystemId stays null — no library row is involved.
+            const snapshot = inspection.templateSnapshot as unknown as
+                | { ratingSystem?: { name?: string; levels?: unknown[] } }
+                | null;
+            const embeddedLevels = snapshot?.ratingSystem?.levels;
+            const ratingSystemSnapshot = Array.isArray(embeddedLevels) && embeddedLevels.length > 0
+                ? {
+                    name: snapshot?.ratingSystem?.name ?? null,
+                    levels: embeddedLevels,
                 }
-            }
+                : {
+                    name: 'Standard 5-Level',
+                    levels: DEFAULT_FIVE_RATING_LEVELS,
+                };
             const insertValues = {
                 id: crypto.randomUUID(),
                 inspectionId: id,
                 tenantId,
                 data,
                 lastSyncedAt: new Date(),
-                ratingSystemId,
+                ratingSystemId: null,
                 ratingSystemSnapshot: ratingSystemSnapshot as never,
             };
             await db.insert(inspectionResults).values(insertValues);

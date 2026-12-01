@@ -4,6 +4,8 @@
  */
 import { findingKey, DEFAULT_UNIT } from '@core/field-ui/shared/finding-key';
 import { DEFECT_TRADE_LABELS, isDefectTrade } from '@core/field-ui/shared/defect-fields.types';
+import { orphanIsDefect } from '@core/field-ui/shared/rating-levels';
+import type { RatingCustom } from '@core/field-ui/shared/template-schema';
 
 export interface RatingLevel {
   id: string;
@@ -94,8 +96,23 @@ export function mapCustomDefectsForReport(
 interface SchemaSection {
   id: string;
   title: string;
-  items: { id: string; label: string }[];
+  items: Array<{ id: string; label: string; ratingOptions?: string[]; ratingCustom?: RatingCustom }>;
 }
+
+/**
+ * Rating-model scheme v11.6, §2 — the default five-level preset used when an
+ * inspection's snapshot carries no standard and no freeze exists. Colours
+ * match the template editor's Standard 5-Level preset; ids are the full
+ * labels, matching the previous four-level fallback's convention so ratings
+ * stored against it keep resolving.
+ */
+export const DEFAULT_FIVE_RATING_LEVELS: RatingLevel[] = [
+  { id: 'Satisfactory', label: 'Satisfactory', abbreviation: 'SAT', color: '#22c55e', severity: 'good', isDefect: false },
+  { id: 'Monitor', label: 'Monitor', abbreviation: 'MON', color: '#f59e0b', severity: 'marginal', isDefect: false, pausesAdvance: true },
+  { id: 'Defect', label: 'Defect', abbreviation: 'DEF', color: '#ef4444', severity: 'significant', isDefect: true, pausesAdvance: true },
+  { id: 'Not Inspected', label: 'Not Inspected', abbreviation: 'NI', color: '#9ca3af', severity: 'minor', isDefect: false },
+  { id: 'Not Present', label: 'Not Present', abbreviation: 'NP', color: '#6b7280', severity: 'minor', isDefect: false },
+];
 
 const LEGACY_BUCKET_MAP: Record<string, 'satisfactory' | 'monitor' | 'defect'> = {
   Satisfactory: 'satisfactory',
@@ -131,6 +148,22 @@ export function getRatingBucket(
   }
 
   return LEGACY_BUCKET_MAP[ratingId] ?? 'other';
+}
+
+/**
+ * Rating-model scheme v11.6, §2 — per-item bucket. A rating that matches one
+ * of the item's levels buckets by that level's severity; a stored value that
+ * matches no level (orphan) is a defect iff its label hits the §8 defect
+ * keyword group, and otherwise enters no bucket.
+ */
+export function getItemRatingBucket(
+  ratingId: string | null | undefined,
+  levels: RatingLevel[],
+): 'satisfactory' | 'monitor' | 'defect' | 'other' {
+  if (!ratingId) return 'other';
+  if (levels.length === 0) return getRatingBucket(ratingId, levels);
+  if (levels.some((l) => l.id === ratingId)) return getRatingBucket(ratingId, levels);
+  return orphanIsDefect(ratingId) ? 'defect' : 'other';
 }
 
 /**
@@ -226,11 +259,16 @@ export function getRatingColor(
 /**
  * Computes aggregate statistics for an inspection report:
  * totals per bucket, per-section defect counts, and completion percentage.
+ *
+ * `levelsForItem` resolves the levels per item (rating-model scheme v11.6,
+ * §2): a custom item is bucketed against its own levels, not the inspection
+ * standard. Absent, every item uses the single `levels` array as before.
  */
 export function computeReportStats(
   sections: SchemaSection[],
   results: Record<string, { rating?: string; value?: unknown }>,
   levels: RatingLevel[],
+  levelsForItem?: (sectionId: string, item: SchemaSection['items'][number]) => RatingLevel[],
 ): ReportStats {
   const stats: ReportStats = {
     total: 0,
@@ -257,12 +295,13 @@ export function computeReportStats(
       // or the summary cards disagree with the rendered item buckets.
       const result = results[findingKey(DEFAULT_UNIT, section.id, item.id)] ?? results[item.id];
       const ratingId = result?.rating ?? null;
-      const bucket = getRatingBucket(ratingId, levels);
+      const itemLevels = levelsForItem ? levelsForItem(section.id, item) : levels;
+      const bucket = getItemRatingBucket(ratingId, itemLevels);
       stats[bucket]++;
       if (bucket === 'defect') sectionDefects++;
       // Commercial PCA Phase F (F1) — NI/NP roll-up. `result` is the same
       // per-item lookup used above; reuse it (do not re-fetch).
-      const naKind = getNaKind(ratingId, levels);
+      const naKind = getNaKind(ratingId, itemLevels);
       if (naKind === 'not_inspected') stats.notInspected++;
       else if (naKind === 'not_present') stats.notPresent++;
       // Per-priority defect counts. Counts INCLUDED defects across canned tabs

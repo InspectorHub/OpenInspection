@@ -126,6 +126,14 @@ export const ReportDataResponseSchema = z.object({
     severity: z.string().describe('Severity class of the rating level.'),
     isDefect: z.boolean().describe('True when items with this rating count as defects.'),
   })).describe('Rating levels available to the report, in display order.'),
+  itemRatingLevels: z.record(z.string(), z.array(z.object({
+    id: z.string().describe('Rating level id.'),
+    label: z.string().describe('Rating level label.'),
+    abbreviation: z.string().describe('Short form of the rating label.'),
+    color: z.string().describe('Display colour of the rating level.'),
+    severity: z.string().describe('Severity class of the rating level.'),
+    isDefect: z.boolean().describe('True when items with this rating count as defects.'),
+  }))).optional().describe('Per-item rating levels for custom items only, keyed by item id (rating-model scheme v11.6, §2). Follow items are absent — they use ratingLevels.'),
 }).openapi('ReportData');
 
 

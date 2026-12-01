@@ -48,6 +48,7 @@ const read = (p) => readFileSync(join(root, p), 'utf8');
 const DECLARED_SKIPS = {
     'server/lib/validations/template.schema.ts': {
         ratingOptions: 'lives on RichItemSchema, not on the shared base fields',
+        ratingCustom:  'lives on RichItemSchema, not on the shared base fields',
         tabs:          'lives on RichItemSchema',
         options:       'lives on the seven non-rich member schemas',
         type:          'the discriminator; declared per member',
@@ -62,6 +63,7 @@ const DECLARED_SKIPS = {
         defaultRecommendation: 'rendered by the report, never by the input control',
         parentId:              'nesting is drawn by ItemList; a single field has no depth',
         icon:                  'drawn by ItemList',
+        ratingCustom:          'only rich items carry it; FormField returns null for rich items',
     },
     'server/services/inspection/report-schema-types.ts': {
         options:               'the report prints the answer, not the input constraints',

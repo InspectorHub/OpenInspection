@@ -69,6 +69,9 @@ export interface TemplateItem {
    *  `packages/field-ui/src/shared/template-schema.ts`). */
   defaultRecommendation?: string;
   ratingOptions?: string[];
+  /** Per-item rating override (rating-model scheme v11.6, §1). Present means
+   *  the item is customised; absent means it follows the template standard. */
+  ratingCustom?: RatingCustom;
   tabs?: {
     information: CannedComment[];
     limitations: CannedComment[];
@@ -120,6 +123,16 @@ export interface RatingSystem {
   defaultLevelId?: string;
   levels: RatingLevel[];
   source?: unknown;
+  /** The owner confirmed the current level order even though it deviates from
+   *  good-to-bad; cleared when the order is edited again (scheme v11.6, §8). */
+  orderDeviationConfirmed?: boolean;
+}
+
+/** Per-item rating override marker (rating-model scheme v11.6, §1). */
+export interface RatingCustom {
+  defectOptions?: string[];
+  pendingDefectReview?: string[];
+  orderDeviationConfirmed?: boolean;
 }
 
 export interface TemplateSchema {
