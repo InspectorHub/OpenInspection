@@ -8,7 +8,7 @@ import { AppError, ErrorCode, Errors } from '../../lib/errors';
 import { safeISODate } from '../../lib/date';
 import { INSPECTION_STATUS, type InspectionStatus } from '../../lib/status/inspection-status';
 import type { InspectionScope } from '../../lib/inspection/visibility';
-import type { Inspection, InspectionListParams, CoreCreateInspectionData } from './shared';
+import type { Inspection, InspectionRecord, InspectionListParams, CoreCreateInspectionData } from './shared';
 import { InspectionSubService } from './base';
 import { resolveAgentRepairAccessForTenant, assertContactsBelongToTenant, computeInspectionPreflight } from './inspection-core-helpers';
 import { ServiceService } from '../service.service';
@@ -159,7 +159,7 @@ export class InspectionCoreService extends InspectionSubService {
     }
 
     /** The caller's own inspection with this id, or null: another tenant's id reads as absent. */
-    async findInspectionById(tenantId: string, id: string): Promise<Inspection | null> {
+    async findInspectionById(tenantId: string, id: string): Promise<InspectionRecord | null> {
         if (!this.sdb) throw new Error('ScopedDB session missing');
         return (await this.sdb.getById(inspections, id)) ? (await this.getInspection(id, tenantId)).inspection : null;
     }
@@ -181,7 +181,7 @@ export class InspectionCoreService extends InspectionSubService {
     }
 
     /** Creates a new inspection. See `createInspectionOnce` for the replay semantics. */
-    async createInspection(tenantId: string, data: CoreCreateInspectionData & { inspectorId?: string | undefined; clientContactId?: string; creatorOnRosterId?: string | undefined }): Promise<Inspection> {
+    async createInspection(tenantId: string, data: CoreCreateInspectionData & { inspectorId?: string | undefined; clientContactId?: string; creatorOnRosterId?: string | undefined }): Promise<InspectionRecord> {
         return (await this.createInspectionOnce(tenantId, data)).inspection;
     }
 
@@ -195,7 +195,7 @@ export class InspectionCoreService extends InspectionSubService {
         tenantId: string,
         data: CoreCreateInspectionData & { inspectorId?: string | undefined; clientContactId?: string; creatorOnRosterId?: string | undefined },
         hooks?: CreateInspectionHooks,
-    ): Promise<{ inspection: Inspection; created: boolean }> {
+    ): Promise<{ inspection: InspectionRecord; created: boolean }> {
         if (!this.sdb) throw new Error('ScopedDB session missing');
         const id = data.id ?? crypto.randomUUID();
         const createdAt = new Date();
@@ -341,7 +341,7 @@ export class InspectionCoreService extends InspectionSubService {
             clientEmail: clientEmailInput,
             inspectorId: newInspection.inspectorId as string | null,
             createdAt: safeISODate(newInspection.createdAt)
-        } as Inspection };
+        } as InspectionRecord };
     }
 
     /** #119 — creates a follow-up round over a published baseline. Body in `./inspection-reinspection.service`. */

@@ -70,15 +70,19 @@ describe('resolveReportLevels — flipped precedence (§6)', () => {
     });
 
     it('maps the legacy schemaData path instead of passing it through raw', () => {
+        // A stored legacy level has no abbreviation / color / isDefect —
+        // that is exactly what the mapper derives, so the fixture is raw
+        // on purpose (production casts the same way at the legacy branch).
+        const legacyLevels = [
+            { id: 'X', label: 'Broken', severity: 'significant' },
+        ] as unknown as RatingLevel[];
         const levels = resolveReportLevels({
             resultsRow: {},
             inspectionSnapshot: { sections: [] },
             schemaData: {
                 sections: [],
                 ratingSystem: {
-                    levels: [
-                        { id: 'X', label: 'Broken', severity: 'significant' },
-                    ],
+                    levels: legacyLevels,
                 },
             },
         });

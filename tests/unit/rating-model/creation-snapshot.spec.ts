@@ -31,8 +31,8 @@ const LIBRARY_LEVELS = [
     { id: 'L2', label: 'Bad', abbreviation: 'B', color: '#ef4444', severity: 'significant', isDefect: true, order: 1 },
 ];
 const EMBEDDED_LEVELS = [
-    { id: 'E1', label: 'Pass', abbreviation: 'P', color: '#22c55e', severity: 'good', isDefect: false },
-    { id: 'E2', label: 'Fail', abbreviation: 'F', color: '#ef4444', severity: 'significant', isDefect: true },
+    { id: 'E1', label: 'Pass', abbreviation: 'P', color: '#22c55e', severity: 'good' as const, isDefect: false },
+    { id: 'E2', label: 'Fail', abbreviation: 'F', color: '#ef4444', severity: 'significant' as const, isDefect: true },
 ];
 
 const LIBRARY_ID = '00000000-0000-0000-0000-000000000020';
@@ -190,7 +190,7 @@ describe('createInspectionOnce — client-carried snapshot (§2)', () => {
 
     it('uses a client-carried snapshot verbatim and never reads the live template', async () => {
         const clientSnapshot = {
-            schemaVersion: 2,
+            schemaVersion: 2 as const,
             sections: [{ id: 'cached', title: 'Cached', items: [] }],
             ratingSystem: { name: 'Cached', levels: EMBEDDED_LEVELS },
         };

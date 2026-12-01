@@ -13,7 +13,7 @@ import { logger } from '../../lib/logger';
 import { RECOMMENDATION_CATEGORY_IDS } from '../../lib/recommendation-categories';
 import { deleteRepairPriceKeys } from '@core/field-ui/shared/repair-price-keys';
 import { isDefectTrade, isDefectDeadline, isDefectTimeframe } from '@core/field-ui/shared/defect-fields.types';
-import type { InspectionSchema, InspectionListQuerySchema, CreateInspectionSchema } from '../../lib/validations/inspection.schema';
+import type { InspectionSchema, InspectionRecordSchema, InspectionListQuerySchema, CreateInspectionSchema } from '../../lib/validations/inspection.schema';
 import type { TemplateSchemaV2 } from '@core/field-ui/shared/template-schema';
 
 /**
@@ -277,6 +277,14 @@ export async function resolvePublishTrigger(
 
 
 export type Inspection = z.infer<typeof InspectionSchema>;
+/**
+ * The inspection record as a create/read returns it: the `Inspection` header
+ * plus the row columns (all optional in the type). `createInspectionOnce`
+ * and `findInspectionById` return this — the row really carries the frozen
+ * `templateSnapshot` / `templateSnapshotVersion`, and the short DTO hid
+ * them from the rating-model creation tests (PR #551 CI, type-check app).
+ */
+export type InspectionRecord = z.infer<typeof InspectionRecordSchema>;
 export type InspectionListParams = z.infer<typeof InspectionListQuerySchema>;
 export type CreateInspectionData = z.infer<typeof CreateInspectionSchema>;
 
