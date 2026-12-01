@@ -39,6 +39,7 @@ import {
     type ConvertStats,
 } from '../bundle';
 import { readXlsxSheet } from '../formats/xlsx-sheet';
+import { attachImportedStandard, RATING_ORDER_DEVIATION_WARNING } from '../imported-standard';
 import type { AdapterInspection, BundleResult, MigrationAdapter } from './types';
 import { emptyEntityCounts } from './types';
 
@@ -336,6 +337,11 @@ export const spectoraAdapter: MigrationAdapter<SpectoraAdapterOptions> = {
             return { ok: false, error: { code: read.code, message: REFUSALS[read.code] } };
         }
         const { template, stats, untyped } = buildTemplate(read);
+        // Rating-model scheme v11.6, §9 — the imported standard is generated
+        // from the file's own vocabulary and embedded; a deviating order is
+        // surfaced as a bundle warning for the import preview.
+        const imported = attachImportedStandard(template);
+        const orderWarning = imported.orderDeviates ? [RATING_ORDER_DEVIATION_WARNING] : [];
         return {
             ok: true,
             bundle: {
@@ -352,16 +358,19 @@ export const spectoraAdapter: MigrationAdapter<SpectoraAdapterOptions> = {
                     // operator that 65 of 1872 comments need attention without
                     // telling them which 65, and the file is too long to find
                     // them by reading.
-                    warnings: untyped.map((comment) => ({
-                        code: 'COMMENT_TYPE_NOT_READ',
-                        message: comment.said
-                            ? `"${comment.name}" (${comment.at}) is marked "${comment.said}", which this reader `
-                                + 'does not know. It was kept under Information — move it in the editor.'
-                            : `"${comment.name}" (${comment.at}) has no comment type. It was kept under `
-                                + 'Information — move it in the editor.',
-                    })),
+                    warnings: [
+                        ...untyped.map((comment) => ({
+                            code: 'COMMENT_TYPE_NOT_READ',
+                            message: comment.said
+                                ? `"${comment.name}" (${comment.at}) is marked "${comment.said}", which this reader `
+                                    + 'does not know. It was kept under Information — move it in the editor.'
+                                : `"${comment.name}" (${comment.at}) has no comment type. It was kept under `
+                                    + 'Information — move it in the editor.',
+                        })),
+                        ...orderWarning,
+                    ],
                 },
-                templates: [{ name: options.name, schema: template, stats }],
+                templates: [{ name: options.name, schema: imported.schema, stats }],
                 contacts: [],
                 members: [],
             },

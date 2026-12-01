@@ -34,6 +34,7 @@ import { z } from 'zod';
 import { AI_PROMPTS } from '../ai/prompts';
 import type { AiRequest } from '../ai/provider';
 import { TemplateSchemaV2Schema } from '../validations/template.schema';
+import { attachImportedStandard } from './imported-standard';
 import { DEFAULT_IMPORTED_RATING_OPTIONS } from './bundle';
 import type { TemplateSchemaV2, TemplateItem, TemplateSection } from '@core/field-ui/shared/template-schema';
 
@@ -241,7 +242,7 @@ export async function inferredToBundle(modelOutput: unknown): Promise<InferredOu
         problems.push({ at: text, detail: 'could not be read' });
     }
 
-    const schema: TemplateSchemaV2 = { schemaVersion: 2, sections };
+    const schema: TemplateSchemaV2 = attachImportedStandard({ schemaVersion: 2, sections }).schema;
     // The OUTPUT is validated too, not only the input. A converter can refuse
     // every malformed outline and still emit something the editor cannot open —
     // the two are different bugs, and only this catches the second.
