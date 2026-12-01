@@ -1,5 +1,5 @@
 import { tintedChipStyle } from "@core/field-ui/lib/readable-text";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLoaderData, useFetcher } from "react-router";
 import { useSubmitLatch } from "~/hooks/useSubmitLatch";
 import type { Route } from "./+types/rating-systems";
@@ -8,7 +8,7 @@ import { createApi } from "~/lib/api-client.server";
 import { PageHeader, Card, Button, EmptyState, pendingProps, PENDING_CLASS } from "@core/shared-ui";
 import { Breadcrumb } from "~/components/Breadcrumb";
 import { ActionFailureAlert } from "~/components/ActionFailureAlert";
-import { RatingSystemEditor, type EditorSystem } from "~/components/RatingSystemEditor";
+import { RatingSystemEditor, type BackfillResultRow, type EditorSystem, type RatingDependent } from "~/components/RatingSystemEditor";
 import type { Severity } from "@core/field-ui/lib/severity";
 import { SEVERITY_LABEL } from "@core/field-ui/lib/severity";
 import { m } from "~/paraglide/messages";
@@ -19,7 +19,7 @@ export function meta() {
 }
 
 type Level = { id: string; abbreviation: string; label: string; color: string; severity: Severity; isDefect?: boolean; pausesAdvance?: boolean; hotkey?: string; order?: number };
-type System = { id: string; name: string; slug: string; description?: string | null; isDefault?: boolean; isSeed?: boolean; levels: Level[] };
+type System = { id: string; name: string; slug: string; description?: string | null; isDefault?: boolean; isSeed?: boolean; orderDeviationConfirmed?: boolean; levels: Level[]; dependents: RatingDependent[] };
 
 export async function loader({ request, context }: Route.LoaderArgs) {
   const token = await requireToken(context, request);
@@ -27,7 +27,23 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     const api = createApi(context, { token });
     const res = await api.ratingSystems.index.$get();
     const body = res.ok ? ((await res.json()) as Record<string, unknown>) : { data: [] };
-    return { systems: (body.data ?? []) as System[], loadFailed: false };
+    const systems = (body.data ?? []) as System[];
+    // Rating-model scheme v11.6, §6 guardrail — each row carries the
+    // templates that still resolve through it, so the card can block delete
+    // and the editor can warn + offer a one-click backfill. A failed
+    // dependents fetch degrades to "no dependents known" rather than
+    // failing the whole page; the server 409 stays the backstop.
+    const withDependents = await Promise.all(systems.map(async (sys) => {
+      try {
+        const depRes = await api.ratingSystems[":id"].dependents.$get({ param: { id: sys.id } });
+        if (!depRes.ok) return { ...sys, dependents: [] as RatingDependent[] };
+        const depBody = (await depRes.json()) as { data?: { dependents?: RatingDependent[] } };
+        return { ...sys, dependents: depBody.data?.dependents ?? [] };
+      } catch {
+        return { ...sys, dependents: [] as RatingDependent[] };
+      }
+    }));
+    return { systems: withDependents, loadFailed: false };
   } catch {
     return { systems: [] as System[], loadFailed: true };
   }
@@ -54,6 +70,12 @@ export async function action({ request, context }: Route.ActionArgs) {
       slug: String(form.get("slug") || ""),
       description: String(form.get("description") || "") || undefined,
       isDefault: form.get("isDefault") === "true",
+      // Rating-model scheme v11.6, §8/§6 — the order-deviation confirmation
+      // lives on the standard object, and the guardrail save-confirm flag
+      // passes through when the owner explicitly saved over un-backfilled
+      // dependents.
+      ...(form.get("orderDeviationConfirmed") === "true" ? { orderDeviationConfirmed: true } : {}),
+      ...(form.get("confirmUnbackfilledDependents") === "true" ? { confirmUnbackfilledDependents: true } : {}),
       levels: levels as Level[],
     };
     const res = id
@@ -64,6 +86,26 @@ export async function action({ request, context }: Route.ActionArgs) {
       return { ok: false, error: errBody?.error?.message || m.library_rating_err_save_failed() };
     }
     return { ok: true, intent: "save" as const };
+  }
+
+  // Rating-model scheme v11.6, §6 — guardrail one-click backfill: mark the
+  // listed templates' custom items, embed the resolved standard, and set the
+  // pending-confirm flag where guessed words or order deviations remain.
+  if (intent === "backfill") {
+    const id = String(form.get("id") || "");
+    let templateIds: string[];
+    try {
+      const parsed: unknown = JSON.parse(String(form.get("templateIds") || "[]"));
+      templateIds = Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === "string") : [];
+    } catch { return { ok: false, error: m.library_rating_err_invalid_levels() }; }
+    if (!id || templateIds.length === 0) return { ok: false, error: m.library_rating_err_save_failed() };
+    const res = await api.ratingSystems[":id"].backfill.$post({ param: { id }, json: { templateIds } });
+    if (!res.ok) {
+      const errBody = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
+      return { ok: false, error: errBody?.error?.message || m.library_rating_err_save_failed() };
+    }
+    const body = (await res.json()) as { data?: { results?: BackfillResultRow[] } };
+    return { ok: true, intent: "backfill" as const, results: body.data?.results ?? [] };
   }
 
   return { ok: false };
@@ -81,10 +123,38 @@ export default function RatingSystemsPage() {
   const [editorOpen, setEditorOpen] = useState(false);
   const [editing, setEditing] = useState<EditorSystem | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  // Guardrail one-click backfill (§6): the fetcher posts the backfill intent
+  // and the results land here for the editor to display. A fetcher submit
+  // revalidates the loader, so the dependents lists refresh on their own.
+  const backfillFetcher = useFetcher();
+  const backfilling = backfillFetcher.state !== "idle";
+  const [backfillResults, setBackfillResults] = useState<BackfillResultRow[] | null>(null);
+  useEffect(() => {
+    const data = backfillFetcher.data as { ok?: boolean; intent?: string; results?: BackfillResultRow[] } | undefined;
+    if (data?.ok && data.intent === "backfill") {
+      setBackfillResults(data.results ?? []);
+    }
+  }, [backfillFetcher.data]);
+
+  // The dependents list is live: it is read off the revalidated `systems`
+  // (not the snapshot taken when the editor opened), so a backfill narrows
+  // it without reopening the modal.
+  const editingDependents = editing
+    ? (systems.find((s) => s.id === editing.id)?.dependents ?? [])
+    : [];
+
+  function backfillDependents() {
+    if (!editing) return;
+    backfillFetcher.submit(
+      { intent: "backfill", id: editing.id, templateIds: JSON.stringify(editingDependents.map((d) => d.id)) },
+      { method: "post" },
+    );
+  }
 
   function openNew() {
     setEditing(null);
     setEditorOpen(true);
+    setBackfillResults(null);
   }
   function openEdit(sys: System) {
     // Guard `levels`: a system row may arrive without a `levels` array (the card
@@ -103,9 +173,12 @@ export default function RatingSystemsPage() {
       slug: sys.slug,
       description: sys.description ?? "",
       isDefault: sys.isDefault,
+      // §8 — the order-deviation confirmation travels with the standard.
+      orderDeviationConfirmed: sys.orderDeviationConfirmed === true,
       levels,
     });
     setEditorOpen(true);
+    setBackfillResults(null);
   }
 
   return (
@@ -146,12 +219,23 @@ export default function RatingSystemsPage() {
                     {sys.description && (
                       <p className="text-[13px] text-ih-fg-3 mt-1 line-clamp-2">{sys.description}</p>
                     )}
+                    {/* §6 guardrail — a row with un-backfilled dependents
+                        cannot be deleted until they are backfilled (the
+                        server refuses with 409 too); the count is the link
+                        to the editor, where the backfill lives. */}
+                    {sys.dependents.length > 0 && (
+                      <p className="text-[12px] text-ih-watch-fg mt-1">
+                        {sys.dependents.length === 1
+                          ? m.library_rating_used_by_one({ count: sys.dependents.length })
+                          : m.library_rating_used_by_other({ count: sys.dependents.length })}
+                      </p>
+                    )}
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
                     <button onClick={() => openEdit(sys)} className="text-[13px] text-ih-primary-text hover:opacity-80 font-semibold px-1">
                       {m.common_edit()}
                     </button>
-                    {!sys.isSeed && (
+                    {!sys.isSeed && sys.dependents.length === 0 && (
                       confirming ? (
                         <deleteFetcher.Form method="post" onSubmit={latch(() => setConfirmId(null))}>
                           <input type="hidden" name="intent" value="delete" />
@@ -161,6 +245,16 @@ export default function RatingSystemsPage() {
                       ) : (
                         <button onClick={() => setConfirmId(sys.id)} className="text-[13px] text-ih-fg-3 hover:text-ih-bad-fg font-semibold px-1" title={m.common_delete()}>{m.common_delete()}</button>
                       )
+                    )}
+                    {!sys.isSeed && sys.dependents.length > 0 && (
+                      <button
+                        disabled
+                        title={m.library_rating_delete_blocked()}
+                        aria-disabled="true"
+                        className="text-[13px] text-ih-fg-4 font-semibold px-1 cursor-not-allowed"
+                      >
+                        {m.common_delete()}
+                      </button>
                     )}
                   </div>
                 </div>
@@ -185,7 +279,15 @@ export default function RatingSystemsPage() {
         </div>
       )}
 
-      <RatingSystemEditor open={editorOpen} onClose={() => setEditorOpen(false)} system={editing} />
+      <RatingSystemEditor
+        open={editorOpen}
+        onClose={() => { setEditorOpen(false); setBackfillResults(null); }}
+        system={editing}
+        dependents={editing ? editingDependents : undefined}
+        backfillResults={backfillResults}
+        backfilling={backfilling}
+        onBackfillDependents={editing ? backfillDependents : undefined}
+      />
     </div>
   );
 }

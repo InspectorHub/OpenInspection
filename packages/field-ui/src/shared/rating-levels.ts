@@ -235,6 +235,26 @@ export function findOrderDeviation<T extends EditorRatingLevel>(levels: readonly
   return { ok: deviatingIds.length === 0, deviatingIds };
 }
 
+/**
+ * §8 — reorder severity-bearing levels into good → marginal → significant,
+ * leaving severity-less words exactly where they are (they are exempt from
+ * the check, so a fix must not move them). One implementation for the
+ * standard editor's [Fix order] and the custom-items list's [Fix order],
+ * so the two surfaces can never disagree about what "good to bad" means.
+ */
+export function orderLevelsGoodToBad<T extends { severity?: string }>(levels: readonly T[]): T[] {
+  const rankedSlots: number[] = [];
+  levels.forEach((l, i) => {
+    if (l.severity !== undefined && l.severity in SEVERITY_RANK) rankedSlots.push(i);
+  });
+  const sorted = rankedSlots
+    .map((i) => levels[i])
+    .sort((a, b) => (SEVERITY_RANK[a.severity as string] ?? 0) - (SEVERITY_RANK[b.severity as string] ?? 0));
+  const next = [...levels];
+  rankedSlots.forEach((slot, k) => { next[slot] = sorted[k]; });
+  return next;
+}
+
 export interface ItemRatingWords {
   ratingOptions?: readonly string[] | undefined;
   ratingCustom?: RatingCustom | undefined;

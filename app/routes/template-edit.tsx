@@ -284,13 +284,30 @@ function TemplateEditPageBody() {
   // prop identity) does not re-seed and discard in-progress edits on unrelated
   // re-renders while the modal is open.
   const editorSystem = useMemo(
-    () => ({ id, name: ratingSystem.name || m.templates_edit_rating_system(), slug: "template", levels: ratingSystem.levels.map(toEditorLevel) }),
+    () => ({
+      id,
+      name: ratingSystem.name || m.templates_edit_rating_system(),
+      slug: "template",
+      levels: ratingSystem.levels.map(toEditorLevel),
+      // §8 — the order-deviation confirmation travels with the standard.
+      ...(ratingSystem.orderDeviationConfirmed !== undefined
+        ? { orderDeviationConfirmed: ratingSystem.orderDeviationConfirmed }
+        : {}),
+    }),
     [id, ratingSystem],
+  );
+
+  // §8 live follow/custom counts — the template's rich items' word lists,
+  // recomputed as the owner edits items, so the editor's counts track the
+  // template as it stands.
+  const itemWords = useMemo(
+    () => sections.flatMap((s) => s.items).filter((i) => i.type === "rich").map((i) => i.ratingOptions ?? []),
+    [sections],
   );
 
   // Rating-system save-back: writes onto the template's own schema instead of
   // POSTing to the library table (see TemplateEditOverlays).
-  const handleSaveRatingLevels: ComponentProps<typeof TemplateEditOverlays>["onSaveRatingLevels"] = (levels) => {
+  const handleSaveRatingLevels: ComponentProps<typeof TemplateEditOverlays>["onSaveRatingLevels"] = (levels, orderDeviationConfirmed) => {
         setRatingSystem((prev) => {
           const nextLevels = levels.map((l, i) => {
             const next = fromEditorLevel(l, i);
@@ -308,7 +325,10 @@ function TemplateEditPageBody() {
           const defaultLevelId = nextLevels.some((l) => l.id === prev.defaultLevelId)
             ? prev.defaultLevelId
             : nextLevels[0]?.id;
-          return { ...prev, levels: nextLevels, defaultLevelId };
+          // §8 — the order-deviation confirmation lives on the standard
+          // object: the editor passes its final value (seeded from the
+          // standard, cleared on any reorder, set by [Save anyway]).
+          return { ...prev, levels: nextLevels, defaultLevelId, orderDeviationConfirmed };
         });
   };
   return (
@@ -447,6 +467,7 @@ function TemplateEditPageBody() {
         onCloseRatingModal={() => setRatingModalOpen(false)}
         editorSystem={editorSystem}
         onSaveRatingLevels={handleSaveRatingLevels}
+        itemWords={itemWords}
       />
     </div>
   );

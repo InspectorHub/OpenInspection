@@ -8,7 +8,7 @@
 // unchecked, because the backfill never runs on a marked item again.
 import { useMemo, useState } from "react";
 import { Button } from "@core/shared-ui";
-import { findOrderDeviation, resolveItemLevels } from "@core/field-ui/shared/rating-levels";
+import { findOrderDeviation, orderLevelsGoodToBad, resolveItemLevels } from "@core/field-ui/shared/rating-levels";
 import { m } from "~/paraglide/messages";
 import type { RatingLevel, TemplateItem, TemplateSection } from "~/components/template/types";
 
@@ -24,16 +24,6 @@ interface ListRow {
   orderDeviates: boolean;
   orderConfirmed: boolean;
   isCustom: boolean;
-}
-
-/** §8 monotonic order: good → marginal → significant. Severities with no
- *  rank (e.g. `minor`, or none) are exempt from the check and stay put when
- *  an order is fixed — only severity-bearing words move, among their own
- *  slots, so a fix never reorders words the check ignores. */
-const SEVERITY_RANK: Record<string, number> = { good: 0, marginal: 1, significant: 2 };
-
-function rankOf(level: { severity?: string }): number | undefined {
-  return level.severity === undefined ? undefined : SEVERITY_RANK[level.severity];
 }
 
 export function CustomItemsList({
@@ -131,16 +121,9 @@ export function CustomItemsList({
   };
   const fixOrder = (row: ListRow) => {
     // Reorder only the severity-bearing words among their own slots (see
-    // SEVERITY_RANK above); exempt words keep their positions.
+    // `orderLevelsGoodToBad`); exempt words keep their positions.
     const resolved = resolveItemLevels(standardLevels, row.item);
-    const rankedSlots: number[] = [];
-    resolved.forEach((l, i) => { if (rankOf(l) !== undefined) rankedSlots.push(i); });
-    const sorted = rankedSlots
-      .map((i) => resolved[i])
-      .sort((a, b) => (rankOf(a) ?? 0) - (rankOf(b) ?? 0));
-    const next = [...resolved];
-    rankedSlots.forEach((slot, k) => { next[slot] = sorted[k]; });
-    const words = next.map((l) => l.label ?? l.id);
+    const words = orderLevelsGoodToBad(resolved).map((l) => l.label ?? l.id);
     patchItem(row.item.id, (it) => { it.ratingOptions = words; });
   };
   const keepOrder = (row: ListRow) => {

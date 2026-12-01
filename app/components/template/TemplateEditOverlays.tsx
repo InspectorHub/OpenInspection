@@ -26,6 +26,9 @@ export interface TemplateEditOverlaysProps {
   onCloseRatingModal: () => void;
   editorSystem: ComponentProps<typeof RatingSystemEditor>["system"];
   onSaveRatingLevels: ComponentProps<typeof RatingSystemEditor>["onSaveLevels"];
+  /** Rating-model scheme v11.6, §8 — the template's rich items' word lists,
+   *  for the editor's live follow/custom counts. */
+  itemWords?: ComponentProps<typeof RatingSystemEditor>["itemWords"];
 }
 
 export function TemplateEditOverlays(props: TemplateEditOverlaysProps) {
@@ -34,7 +37,7 @@ export function TemplateEditOverlays(props: TemplateEditOverlaysProps) {
     commentLibrarySearch, setCommentLibrarySearch,
     commentLibrarySelectedIdx, setCommentLibrarySelectedIdx,
     onCloseLibrary, onInsertFromLibrary,
-    ratingModalOpen, onCloseRatingModal, editorSystem, onSaveRatingLevels,
+    ratingModalOpen, onCloseRatingModal, editorSystem, onSaveRatingLevels, itemWords,
   } = props;
   return (
     <>
@@ -76,6 +79,7 @@ export function TemplateEditOverlays(props: TemplateEditOverlaysProps) {
         onClose={onCloseRatingModal}
         system={editorSystem}
         onSaveLevels={onSaveRatingLevels}
+        itemWords={itemWords}
       />
     </>
   );
