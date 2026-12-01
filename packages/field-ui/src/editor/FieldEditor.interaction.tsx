@@ -91,7 +91,7 @@ export function useEditorInteraction(ctx: {
   // inspector's own words; the default never deletes it).
   useEffect(() => { setLeavePrompt(null); }, [state.activeItemId]);
 
-  /** Rating-model scheme v11.6, §3 — leave-defect prompt [从摘要排除]:
+  /** Rating-model scheme v11.6, §3 — leave-defect prompt [Exclude from summary]:
    *  switch every included defect comment on this item off. */
   const excludeLeaveDefects = useCallback(() => {
   if (!leavePrompt) return;

@@ -52,6 +52,7 @@ export function HubModals({ page }: { page: HubPageState }) {
     invoiceAmountCents,
     requestableCents,
     invoiceSent,
+    statutoryForm,
   } = page;
 
   return (
@@ -122,6 +123,14 @@ export function HubModals({ page }: { page: HubPageState }) {
         error={publishModal.error}
         onClose={() => publishModal.setOpen(false)}
         onPublishSubmit={setLastPublishNotice}
+        // Rating-model scheme v11.6, §4 — the summary-check section, from
+        // the same fresh readiness check the Publish button just ran. The
+        // jump leaves the Hub for the editor; the modal closes with the
+        // route, and re-entering publish re-runs the check, so a fixed item
+        // has dropped out of the list.
+        summaryCheck={gateReadiness?.summaryCheck ?? null}
+        summaryNc={statutoryForm.available}
+        onJumpToSummaryItem={() => navigate(`/inspections/${inspection.id}/edit`)}
       />
 
       {/* Publish pre-flight gate — the defect list the hub used to show only

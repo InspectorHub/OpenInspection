@@ -14,7 +14,7 @@
  *
  * Ignores (three fields, never mixed):
  * - `defectPromptDismissed` — the Defect prompt was ignored;
- * - `categoryCheckDismissed` — a [检查类别] row was ignored;
+ * - `categoryCheckDismissed` — a [Check category] row was ignored;
  * - `monitorPauseDismissed` — a Monitor rating was told not to pause.
  * An ignored item leaves the pending list and enters the ignored list. A
  * monitor ignore only counts while the item is currently rated a
@@ -54,9 +54,9 @@ export interface SummaryCheckRow {
 export interface SummaryCheckResult {
     pending: SummaryCheckRow[];
     ignored: SummaryCheckRow[];
-    /** pending.length — "N 项待处理". */
+    /** pending.length — "N to fix". */
     pendingCount: number;
-    /** ignored.length — "M 项已忽略". */
+    /** ignored.length — "M ignored". */
     ignoredCount: number;
 }
 
@@ -251,9 +251,10 @@ export function computeSummaryCheck(opts: {
 
 /**
  * §2 orphan values: stored ratings that match no level of the item's own
- * levels. Used for the on-open notice ("X 项已评的评价值不在默认五级里" +
- * [去查看] to the first orphan item) — normal editor only, live-updated
- * within a session, gone once the count hits zero.
+ * levels. Used for the on-open notice ("{count} rated items use values
+ * outside this template's rating levels — kept as-is." + [View first] to
+ * the first orphan item) — normal editor only, live-updated within a
+ * session, gone once the count hits zero.
  */
 export function findOrphanItems(opts: {
     items: readonly SummaryCheckItem[];
@@ -286,7 +287,7 @@ export function hasIncludedDefectComment(
 }
 
 /**
- * §3 [从摘要排除] — the included defect comments to switch off: canned
+ * §3 [Exclude from summary] — the included defect comments to switch off: canned
  * defects by entry id, custom defects by their own id.
  */
 export function includedDefectRefs(

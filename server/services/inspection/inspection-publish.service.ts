@@ -21,6 +21,10 @@ import { InspectionSubService } from './base';
 import type { InspectionService } from '../inspection.service';
 import { getReportGateData, type ReportGateResult } from './inspection-publish-gate';
 import { buildInspectionHub, type InspectionHubPayload } from './inspection-publish-hub';
+import { resolveReportLevels } from './inspection-report-sections';
+import { resolveDefectCategories } from './inspection-report-categories';
+import type { SchemaData } from './report-schema-types';
+import { DEFAULT_FIVE_RATING_LEVELS } from '../../lib/report-utils';
 
 /** Normalise a possibly-JSON-encoded D1 column: parse when it's a string,
  *  pass objects through, and collapse any falsy value (undefined/null/'') to
@@ -281,6 +285,27 @@ export class InspectionPublishService extends InspectionSubService {
         const override = (inspection as unknown as { requireDefectFieldsOverride?: RequireDefectFields | null }).requireDefectFieldsOverride;
         const requirement = resolveRequireDefectFields(override, cfgRow?.requireDefectFields);
 
-        return computePublishReadinessFromState(schemaData, resultData, requirement);
+        // Rating-model scheme v11.6, §4 — the summary check's inputs, resolved
+        // the same way the report does: the inspection standard
+        // snapshot-first (resolveReportLevels), with the default five-level
+        // fallback when nothing resolves, and the tenant's live defect
+        // categories (this path has no pinned report version to freeze from,
+        // so `null` reads them live — listOrDefaults seeds the 3 canonical
+        // rows on first use).
+        const resolvedLevels = resolveReportLevels({
+            resultsRow,
+            inspectionSnapshot: inspection.templateSnapshot,
+            // Same cast the report service uses: the snapshot IS the schema,
+            // and the report's RatingLevel spells `abbreviation` required
+            // where the template schema spells it optional.
+            schemaData: schemaData as unknown as SchemaData,
+        });
+        const standardLevels = resolvedLevels.length > 0 ? resolvedLevels : DEFAULT_FIVE_RATING_LEVELS;
+        const categories = await resolveDefectCategories(this.db, tenantId, null);
+
+        return computePublishReadinessFromState(schemaData, resultData, requirement, {
+            levels: standardLevels,
+            categories,
+        });
     }
 }

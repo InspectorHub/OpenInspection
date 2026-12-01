@@ -178,4 +178,79 @@ describe('computePublishReadinessFromState', () => {
         const r = computePublishReadinessFromState(schemaWithDefault, results);
         expect(r.ready).toBe(true);
     });
+
+    // Rating-model scheme v11.6, §4 — the summary check, computed from the
+    // same schema + results as the defect gate. One derivation, shared by
+    // the editor gate modal and the Hub publish modal.
+    describe('summaryCheck', () => {
+        const levels = [
+            { id: 'sat', label: 'Satisfactory', severity: 'good' },
+            { id: 'monitor', label: 'Monitor', severity: 'marginal', pausesAdvance: true },
+            { id: 'defect', label: 'Defect', severity: 'significant', isDefect: true },
+        ] as const;
+        const categories = [
+            { id: 'safety', name: 'Safety', drivesSummary: true },
+            { id: 'maintenance', name: 'Maintenance', drivesSummary: false },
+        ] as const;
+        const summaryInput = { levels, categories };
+
+        it('is absent when the caller passes no summary input', () => {
+            const r = computePublishReadinessFromState(schema, {});
+            expect(r.summaryCheck).toBeUndefined();
+        });
+
+        it('lists a defect-rated item with no defect comment as pending', () => {
+            const r = computePublishReadinessFromState(schema, { item1: { rating: 'defect' } }, 'both', summaryInput);
+            expect(r.summaryCheck?.pendingCount).toBe(1);
+            expect(r.summaryCheck?.pending[0]).toMatchObject({ itemId: 'item1', sectionId: 'sec1', kind: 'no-comment' });
+            expect(r.summaryCheck?.ignoredCount).toBe(0);
+        });
+
+        it('clears a defect-rated item with an included driving defect', () => {
+            const results = {
+                item1: {
+                    rating: 'defect',
+                    tabs: { defects: [{ cannedId: 'rd1', included: true, location: 'attic', trade: 'licensed-roofer' }] },
+                },
+            };
+            const r = computePublishReadinessFromState(schema, results, 'both', summaryInput);
+            expect(r.summaryCheck?.pendingCount).toBe(0);
+            expect(r.summaryCheck?.ignoredCount).toBe(0);
+        });
+
+        it('lists a defect-rated item whose only defect does not drive the summary as a category row', () => {
+            const results = {
+                item1: {
+                    rating: 'defect',
+                    customComments: { defects: [{ category: 'maintenance', included: true }] },
+                },
+            };
+            const r = computePublishReadinessFromState(schema, results, 'both', summaryInput);
+            expect(r.summaryCheck?.pendingCount).toBe(1);
+            expect(r.summaryCheck?.pending[0]).toMatchObject({ kind: 'category', categoryName: 'maintenance' });
+        });
+
+        it('moves an ignored defect prompt to the ignored list', () => {
+            const results = { item1: { rating: 'defect', defectPromptDismissed: true } };
+            const r = computePublishReadinessFromState(schema, results, 'both', summaryInput);
+            expect(r.summaryCheck?.pendingCount).toBe(0);
+            expect(r.summaryCheck?.ignoredCount).toBe(1);
+            expect(r.summaryCheck?.ignored[0]).toMatchObject({ kind: 'no-comment', ignoredKind: 'defect' });
+        });
+
+        it('lists a monitor-rated item with a monitor ignore as an ignored monitor row', () => {
+            const results = { item1: { rating: 'monitor', monitorPauseDismissed: true } };
+            const r = computePublishReadinessFromState(schema, results, 'both', summaryInput);
+            expect(r.summaryCheck?.pendingCount).toBe(0);
+            expect(r.summaryCheck?.ignoredCount).toBe(1);
+            expect(r.summaryCheck?.ignored[0]).toMatchObject({ kind: 'monitor', ignoredKind: 'monitor' });
+        });
+
+        it('treats a keyword-defect orphan value as defect-rated', () => {
+            const results = { item1: { rating: 'Poor' } };
+            const r = computePublishReadinessFromState(schema, results, 'both', summaryInput);
+            expect(r.summaryCheck?.pendingCount).toBe(1);
+            expect(r.summaryCheck?.pending[0].kind).toBe('no-comment');
+        });
+    });
 });

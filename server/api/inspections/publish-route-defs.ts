@@ -54,6 +54,20 @@ const PublishDefectEntrySchema = z.object({
     unresolvedTokens: z.array(z.string()),
 });
 
+/** Rating-model scheme v11.6, §4 — one row of the summary check: a
+ *  defect-rated item with no included driving defect comment (pending), or
+ *  an ignored one. `kind` says what is missing; `ignoredKind` says which
+ *  dismissal put the row on the ignored list. */
+const PublishSummaryCheckRowSchema = z.object({
+    itemId: z.string(),
+    sectionId: z.string(),
+    label: z.string(),
+    kind: z.enum(['no-comment', 'category', 'monitor']),
+    categoryName: z.string().optional(),
+    excluded: z.boolean().optional(),
+    ignoredKind: z.enum(['defect', 'monitor', 'category']).optional(),
+});
+
 export const publishReadinessRoute = createRoute(withMcpMetadata({
     method: 'get',
     path: '/{id}/publish-readiness',
@@ -73,13 +87,23 @@ export const publishReadinessRoute = createRoute(withMcpMetadata({
                         // Track H (IA-7) — incomplete-but-not-required defects:
                         // yellow warning on the gate, never a block.
                         warningDefects: z.array(PublishDefectEntrySchema),
+                        // Rating-model scheme v11.6, §4 — the summary check:
+                        // defect-rated items with no included driving defect
+                        // comment (pending) and ignored ones. Optional: only
+                        // present when the service computed it.
+                        summaryCheck: z.object({
+                            pending: z.array(PublishSummaryCheckRowSchema),
+                            ignored: z.array(PublishSummaryCheckRowSchema),
+                            pendingCount: z.number(),
+                            ignoredCount: z.number(),
+                        }).optional(),
                     }),
                 },
             },
         },
     },
     operationId: 'getInspectionPublishReadiness',
-    description: 'Returns ready=true when every included defect has its REQUIRED fields filled (configurable per tenant/inspection — Track H IA-7); non-required gaps surface as warningDefects.',
+    description: 'Returns ready=true when every included defect has its REQUIRED fields filled (configurable per tenant/inspection — Track H IA-7); non-required gaps surface as warningDefects. The response also carries the summary check (defect-rated items with no included driving defect comment, pending and ignored).',
 }, { scopes: ['read'], tier: 'extended' }));
 
 /**

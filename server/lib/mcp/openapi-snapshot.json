@@ -9104,7 +9104,7 @@
       "body": null
     },
     "summary": "Check whether an inspection is ready to publish (required defect fields filled)",
-    "description": "Returns ready=true when every included defect has its REQUIRED fields filled (configurable per tenant/inspection — Track H IA-7); non-required gaps surface as warningDefects."
+    "description": "Returns ready=true when every included defect has its REQUIRED fields filled (configurable per tenant/inspection — Track H IA-7); non-required gaps surface as warningDefects. The response also carries the summary check (defect-rated items with no included driving defect comment, pending and ignored)."
   },
   {
     "operationId": "getInspectionRepairRequestLog",

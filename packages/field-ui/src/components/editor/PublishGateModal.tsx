@@ -1,5 +1,7 @@
 import { Icon, Button, Modal } from '@core/shared-ui';
 import type { PublishReadiness, PublishBlockingDefect } from '../../shared/types';
+import type { SummaryCheckRow } from '../../shared/summary-check';
+import { SummaryChecklist } from './SummaryChecklist';
 import { m } from '../../i18n';
 
 export interface PublishGateModalProps {
@@ -10,6 +12,16 @@ export interface PublishGateModalProps {
     /** IA-7 warning mode — called by "Publish anyway" when nothing blocks
      *  but soft gaps exist. Omitting it hides the button. */
     onProceed?: () => void;
+    /** Rating-model scheme v11.6, §4 — NC inspections (the loader's
+     *  statutory determination) render the summary section in warning style
+     *  with the statute citation; the list still never blocks publishing. */
+    summaryNc?: boolean;
+    /** Rating-model scheme v11.6, §4 — jump from a summary-check row to its
+     *  item. Omitting it hides the section's jump buttons. */
+    onJumpToSummaryItem?: (row: SummaryCheckRow) => void;
+    /** Rating-model scheme v11.6, §4 — resolves a summary row's section id
+     *  to its title for the row's breadcrumb. */
+    summarySectionTitle?: (sectionId: string) => string;
 }
 
 function DefectList({ entries, onJump, tone }: {
@@ -50,17 +62,28 @@ function DefectList({ entries, onJump, tone }: {
     );
 }
 
-export function PublishGateModal({ open, readiness, onClose, onJump, onProceed }: PublishGateModalProps) {
+export function PublishGateModal({ open, readiness, onClose, onJump, onProceed, summaryNc, onJumpToSummaryItem, summarySectionTitle }: PublishGateModalProps) {
     if (!open || !readiness) return null;
     const warnings = readiness.warningDefects ?? [];
     const blocking = readiness.blockingDefects;
+    // Rating-model scheme v11.6, §4 — the summary check rides the same soft
+    // gate: pending summary items open this modal like warnings, and
+    // "Publish anyway" publishes past them. Ignored items alone never open
+    // it — they are visible in the section, not a reason to stop.
+    const summary = readiness.summaryCheck ?? null;
+    const summaryPending = summary?.pending.length ?? 0;
+    const summaryIgnored = summary?.ignored.length ?? 0;
+    const hasSummaryRows = summaryPending > 0 || summaryIgnored > 0;
     // IA-7: ready + warnings = soft gate ("Publish anyway" allowed);
     // !ready = hard gate, warnings (if any) listed beneath the blockers.
     const warningOnly = readiness.ready && warnings.length > 0;
-    if (readiness.ready && warnings.length === 0) return null;
-    const title = warningOnly
-        ? (warnings.length === 1 ? m.editor_gate_warn_title_one({ count: warnings.length }) : m.editor_gate_warn_title_other({ count: warnings.length }))
-        : (blocking.length === 1 ? m.editor_gate_block_title_one({ count: blocking.length }) : m.editor_gate_block_title_other({ count: blocking.length }));
+    const summaryOnly = readiness.ready && warnings.length === 0 && summaryPending > 0;
+    if (readiness.ready && warnings.length === 0 && summaryPending === 0) return null;
+    const title = summaryOnly
+        ? (summaryPending === 1 ? m.editor_gate_summary_title_one({ count: summaryPending }) : m.editor_gate_summary_title_other({ count: summaryPending }))
+        : warningOnly
+            ? (warnings.length === 1 ? m.editor_gate_warn_title_one({ count: warnings.length }) : m.editor_gate_warn_title_other({ count: warnings.length }))
+            : (blocking.length === 1 ? m.editor_gate_block_title_one({ count: blocking.length }) : m.editor_gate_block_title_other({ count: blocking.length }));
     // Shared Modal owns Escape, Tab trap, scroll lock and focus return; the close
     // button and the footer both route to the same onClose.
     return (
@@ -72,9 +95,9 @@ export function PublishGateModal({ open, readiness, onClose, onJump, onProceed }
             footer={(
                 <>
                     <Button variant="ghost" size="sm" onClick={onClose}>
-                        {warningOnly ? m.common_cancel() : m.common_close()}
+                        {(warningOnly || summaryOnly) ? m.common_cancel() : m.common_close()}
                     </Button>
-                    {warningOnly && onProceed && (
+                    {(warningOnly || summaryOnly) && onProceed && (
                         <Button
                             variant="primary"
                             size="sm"
@@ -96,6 +119,15 @@ export function PublishGateModal({ open, readiness, onClose, onJump, onProceed }
                         </div>
                         <DefectList entries={warnings} onJump={onJump} tone="warning" />
                     </>
+                )}
+                {hasSummaryRows && summary && onJumpToSummaryItem && (
+                    <SummaryChecklist
+                        summary={summary}
+                        nc={summaryNc}
+                        onJump={onJumpToSummaryItem}
+                        sectionTitle={summarySectionTitle}
+                        testIdPrefix="publish-gate-summary"
+                    />
                 )}
             </div>
         </Modal>

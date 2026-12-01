@@ -232,7 +232,7 @@ export function buildCollabFindingsApi(doc: Y.Doc, deps: CollabFindingsDeps): Co
      * defect comment is "deleted" in this system) clears the Defect-prompt
      * ignore, so the prompt comes back when the item is again rated defect
      * with no comment; toggling a defect comment either way clears the
-     * [检查类别] ignore, whose row is about the comment set as it stands.
+     * [Check category] ignore, whose row is about the comment set as it stands.
      * Toggling an information/limitations comment touches neither flag.
      */
     const voidStaleSummaryIgnores = (sectionId: string, itemId: string, included: boolean): void => {
@@ -368,7 +368,7 @@ export function buildCollabFindingsApi(doc: Y.Doc, deps: CollabFindingsDeps): Co
         // plus arbitrary fields. Widen via unknown (structurally compatible).
         bindingAddCustomDefect(doc, sectionId, itemId, defect as unknown as { id: string } & Record<string, unknown>, unit);
         // Rating-model scheme v11.6, §4 — a new defect comment changes the
-        // [检查类别] row's comment set; a stale ignore must not hide it.
+        // [Check category] row's comment set; a stale ignore must not hide it.
         applyItemPatch(doc, findingKey(unit, sectionId, itemId), 'categoryCheckDismissed', false);
         setDirty(true);
     };

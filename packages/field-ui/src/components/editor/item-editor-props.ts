@@ -96,7 +96,7 @@ export interface ItemEditorProps {
   *  Only a keyboard rating opens the defect form (and focuses it); a
   *  pointer tap only expands the defects tab, never moves focus. */
  lastRatingSource?: 'pointer' | 'keyboard' | null;
- /** Rating-model scheme v11.6, §3 — the Defect prompt's [忽略]: persist
+ /** Rating-model scheme v11.6, §3 — the Defect prompt's [Ignore]: persist
   *  `defectPromptDismissed` on this item (per-item, per-inspection). */
  onDismissDefectPrompt?: () => void;
  /** Rating-model scheme v11.6, §3 — re-open an ignored Defect prompt
@@ -112,10 +112,10 @@ export interface ItemEditorProps {
   *  for this item (rated defect, now rated something else, with an
   *  included defect comment). */
  leaveDefectPrompt?: boolean;
- /** Rating-model scheme v11.6, §3 — leave-defect prompt [保留评注]:
+ /** Rating-model scheme v11.6, §3 — leave-defect prompt [Keep note]:
   *  dismiss, keeping the comment (also the default when leaving the item). */
  onKeepDefectComment?: () => void;
- /** Rating-model scheme v11.6, §3 — leave-defect prompt [从摘要排除]:
+ /** Rating-model scheme v11.6, §3 — leave-defect prompt [Exclude from summary]:
   *  switch every included defect comment on this item off. */
  onExcludeDefectComment?: () => void; onItemAttribute?: (itemId: string, attributeId: string, value: ItemAttributeValue) => void;
  onCloneLast?: (scope: 'rating' | 'rating_notes' | 'all') => void;

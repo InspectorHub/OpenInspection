@@ -7,7 +7,7 @@
  * local UI state. An ignore voids when the comments it was about change:
  * toggling a defect comment off clears the Defect-prompt ignore (the prompt
  * comes back when the item is again rated defect with no comment), and
- * toggling a defect comment either way clears the [检查类别] ignore.
+ * toggling a defect comment either way clears the [Check category] ignore.
  * Toggling an information/limitations comment touches neither flag.
  */
 import { describe, it, expect, vi } from "vitest";

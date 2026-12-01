@@ -151,7 +151,7 @@ export function ItemEditor({
  );
  const isMonitorRated = isMonitorLevel(activeLevel);
  // The Defect prompt: rated defect, no defect comment at all, not ignored.
- // (A comment that exists but does not drive the summary is a [检查类别]
+ // (A comment that exists but does not drive the summary is a [Check category]
  // row in the count list / publish checklist, not this prompt.)
  const showDefectPrompt =
   summaryAssessment.isDefectRated &&

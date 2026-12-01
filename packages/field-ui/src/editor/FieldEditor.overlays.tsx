@@ -100,6 +100,17 @@ export function EditorOverlays({ page }: { page: EditorPage }) {
      if (el) el.focus();
     }, 100);
    }}
+   // Rating-model scheme v11.6, §4 — the summary-check section. NC is the
+   // loader's statutory determination (statutoryDetails/statutoryCoverage
+   // present); the jump lands on the item card, where the inline Defect
+   // prompt is waiting — no defect-field focus, the prompt is the fix.
+   summaryNc={data.statutoryDetails != null || data.statutoryCoverage != null}
+   onJumpToSummaryItem={(row) => {
+    state.selectSectionById(row.sectionId);
+    state.setActiveItemId(row.itemId);
+    setShowPublishGate(false);
+   }}
+   summarySectionTitle={(sectionId) => state.sections.find((s) => s.id === sectionId)?.title ?? ""}
   />
   </>
   );

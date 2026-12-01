@@ -1,4 +1,5 @@
 import type { ItemChoice } from "./template-schema";
+import type { SummaryCheckResult } from "./summary-check";
 
 export interface PublishBlockingDefect {
     sectionId:    string;
@@ -18,6 +19,13 @@ export interface PublishReadiness {
      *  yellow warnings, never block. Optional so stale server responses
      *  (pre-split) still type-check. */
     warningDefects?: PublishBlockingDefect[];
+    /** Rating-model scheme v11.6, §4 — the summary check, computed by the
+     *  readiness endpoint from the same schema + results the defect gate
+     *  reads: defect-rated items with no included driving defect comment
+     *  (pending) and ignored ones. Optional so stale server responses
+     *  (pre-summary-check) still type-check; absent means "not computed",
+     *  never "clean". */
+    summaryCheck?: SummaryCheckResult;
 }
 
 export interface ItemAttribute {

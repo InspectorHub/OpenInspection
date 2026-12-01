@@ -143,8 +143,12 @@ export function useInspectionHubPage(data: HubLoaderData) {
   const [gateOpen, setGateOpen] = useState(false);
   const handlePublishClick = useCallback(async () => {
     const readiness = await createWebPublishReadiness().check(inspection.id);
+    // Rating-model scheme v11.6, §4 — the publish modal's summary-check
+    // section reads this same fresh check, whether or not the gate opened:
+    // a clean readiness still carries summary rows, and the modal must show
+    // them. Storing null clears a stale check from an earlier click.
+    setGateReadiness(readiness);
     if (shouldShowPublishGate(readiness)) {
-      setGateReadiness(readiness);
       setGateOpen(true);
       return;
     }
