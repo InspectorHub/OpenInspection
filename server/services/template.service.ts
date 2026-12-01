@@ -168,6 +168,42 @@ export function deriveTemplateMirrorColumns(schema: Record<string, unknown>): {
 /**
  * Service to manage inspection templates.
  */
+/**
+ * Rating-model scheme v11.6, §9 — the template list's "needs review" badge:
+ * whether the template still has unreviewed backfill work, and how many
+ * guessed defect words await per-word review. The template-level flag is
+ * the source of truth (set while guessed words or unhandled order
+ * deviations remain); the word count is a safety net for rows backfilled
+ * before the flag existed, so a template with guessed words always shows
+ * the badge.
+ */
+export function ratingReviewOf(schema: string | object | null | undefined): { pending: boolean; guessedWords: number } {
+    if (!schema) return { pending: false, guessedWords: 0 };
+    let parsed: unknown;
+    if (typeof schema === 'string') {
+        try { parsed = JSON.parse(schema); } catch { return { pending: false, guessedWords: 0 }; }
+    } else {
+        parsed = schema;
+    }
+    const s = parsed as { ratingBackfillPendingConfirm?: unknown; sections?: unknown } | null;
+    if (!s || typeof s !== 'object') return { pending: false, guessedWords: 0 };
+    let guessedWords = 0;
+    const sections = s.sections;
+    if (Array.isArray(sections)) {
+        for (const sec of sections) {
+            if (!sec || typeof sec !== 'object') continue;
+            const items = (sec as { items?: unknown }).items;
+            if (!Array.isArray(items)) continue;
+            for (const item of items) {
+                if (!item || typeof item !== 'object') continue;
+                const pending = (item as { ratingCustom?: { pendingDefectReview?: unknown } }).ratingCustom?.pendingDefectReview;
+                if (Array.isArray(pending)) guessedWords += pending.length;
+            }
+        }
+    }
+    return { pending: s.ratingBackfillPendingConfirm === true || guessedWords > 0, guessedWords };
+}
+
 export class TemplateService {
     constructor(private db: D1Database) {}
 
@@ -250,6 +286,10 @@ export class TemplateService {
             name: row.name,
             version: row.version,
             itemCount: this.countSchemaItems(row.schema as never),
+            // Rating-model scheme v11.6, §9 — the list badge's data: the
+            // schema is already loaded for the item count, so the pending
+            // review is read off it at no extra round trip.
+            ratingReview: ratingReviewOf(row.schema as never),
             source: catalogIdByLocalId.has(row.id as string) ? 'marketplace' as const : 'custom' as const,
             marketplaceLibraryId: catalogIdByLocalId.get(row.id as string) ?? null,
             // The state or country this template is written to, or null for one

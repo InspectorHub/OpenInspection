@@ -18,13 +18,20 @@ export function useTemplateEditStructure(
    * standard can change mid-session in the rating modal).
    */
   standardLabels: readonly string[] = [],
+  /**
+   * Rating-model scheme v11.6, §9 — the template list's "needs review"
+   * badge deep-links here with `?tab=custom`, opening the editor on the
+   * custom-items list instead of the properties tab. Any other value (or
+   * none) opens on properties, as before.
+   */
+  initialRightRail: "properties" | "comments" | "preview" | "custom" = "properties",
 ) {
   const [sections, setSections] = useState<TemplateSection[]>(initialSections);
   const labelsRef = useRef(standardLabels);
   labelsRef.current = standardLabels;
   const [activeSection, setActiveSection] = useState(0);
   const [editingItem, setEditingItem] = useState<string | null>(null);
-  const [rightRail, setRightRail] = useState<"properties" | "comments" | "preview" | "custom">("properties");
+  const [rightRail, setRightRail] = useState<"properties" | "comments" | "preview" | "custom">(initialRightRail);
 
   const section = sections[activeSection] || null;
   const activeSectionId = sections[activeSection]?.id ?? "";

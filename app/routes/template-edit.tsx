@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import type { ComponentProps } from "react";
-import { useLoaderData, useRouteError } from "react-router";
+import { useLoaderData, useRouteError, useSearchParams } from "react-router";
 import type { loader } from "./template-edit.server";
 export { loader, action } from "./template-edit.server";
 import { Banner, Button } from "@core/shared-ui";
@@ -80,13 +80,19 @@ function TemplateEditPageBody() {
   const [backfillPromptDismissed, setBackfillPromptDismissed] = useState(false);
   const [cleanupCandidates, setCleanupCandidates] = useState<CleanupCandidate[] | null>(null);
 
+  // Rating-model scheme v11.6, §9 — the template list's "needs review"
+  // badge links here with `?tab=custom`; the editor opens on the
+  // custom-items list. Any other value opens on properties, as before.
+  const [searchParams] = useSearchParams();
+  const initialRightRail = searchParams.get("tab") === "custom" ? "custom" : "properties";
+
   const {
     sections, activeSection, editingItem, setEditingItem, rightRail, setRightRail,
     section, activeSectionId, findSectionIdx, selectSectionById, updateSections,
     addSection, renameSection, removeSection, moveSection, reorderSection,
     addItem, addSubItem, removeItem, moveItem, reorderItem, updateItem, duplicateItem,
     addCannedToItem, removeCannedFromItem,
-  } = useTemplateEditStructure(backfill.sections, ratingSystem.levels.map((l) => l.label));
+  } = useTemplateEditStructure(backfill.sections, ratingSystem.levels.map((l) => l.label), initialRightRail);
 
   // Live guessed-word / order-deviation counts for the flag-only prompt
   // (the template was backfilled on an earlier save and still needs review).
