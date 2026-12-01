@@ -144,8 +144,9 @@ const BaseItemFields = {
 
 /** Per-item rating override marker (rating-model scheme v11.6, §1). Present
  *  means the item is customised; absent means it follows the template
- *  standard and its `ratingOptions` are a derived cache. */
-const RatingCustomSchema = z.object({
+ *  standard and its `ratingOptions` are a derived cache. Exported for the
+ *  report-data schema, which documents the same marker on report items. */
+export const RatingCustomSchema = z.object({
     defectOptions:         z.array(z.string().min(1)).optional().describe('Words in this item ratingOptions that count as defect.'),
     pendingDefectReview:   z.array(z.string().min(1)).optional().describe('Backfill-guessed defect words not yet confirmed or unchecked, one per word.'),
     orderDeviationConfirmed: z.boolean().optional().describe('The owner explicitly confirmed the current order even though it deviates from good-to-bad; cleared when the order is edited again.'),

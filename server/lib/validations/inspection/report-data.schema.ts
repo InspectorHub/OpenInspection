@@ -11,6 +11,7 @@
 import { z } from '@hono/zod-openapi';
 import { inspectionRowFieldsWithout } from './inspection-row';
 import { InspectionSchema } from './crud';
+import { RatingCustomSchema } from '../template.schema';
 
 /** The item types a template item can have (the template schema's item types; tests/unit/reports/report-item-types-match-template.spec.ts fails when the two differ). */
 export const REPORT_ITEM_TYPES = ['rich', 'boolean', 'text', 'textarea', 'number', 'select', 'multi_select', 'date', 'photo_only'] as const;
@@ -64,6 +65,7 @@ const ReportItemSchema = z.object({
   // written before repair pricing was withdrawn still hold the snapshot, and it
   // is emitted as null on every finding written since.
   ratingOptions: z.array(z.string()).nullable().optional().describe('The rating labels offered at the top of the item card, or null when the template sets none.'),
+  ratingCustom: RatingCustomSchema.nullable().optional().describe('Explicit per-item rating override (rating-model scheme v11.6, §1); null or absent means the item follows the template standard.'),
   original: z.object({
     rating: z.string().nullable().describe('Rating the item carried in the inspection this one follows up on, or null.'),
     notes: z.string().nullable().describe('Notes the item carried in that earlier inspection, or null.'),
@@ -125,6 +127,9 @@ export const ReportDataResponseSchema = z.object({
     color: z.string().describe('Display colour of the rating level.'),
     severity: z.string().describe('Severity class of the rating level.'),
     isDefect: z.boolean().describe('True when items with this rating count as defects.'),
+    // Passed through only when the level sets it (mapRatingSystemLevels):
+    // Defect/Monitor levels pause advance; the rest carry no such flag.
+    pausesAdvance: z.boolean().optional().describe('True when rating this level pauses advance so the inspector can add a note; absent when the level does not pause.'),
   })).describe('Rating levels available to the report, in display order.'),
   itemRatingLevels: z.record(z.string(), z.array(z.object({
     id: z.string().describe('Rating level id.'),
@@ -133,6 +138,7 @@ export const ReportDataResponseSchema = z.object({
     color: z.string().describe('Display colour of the rating level.'),
     severity: z.string().describe('Severity class of the rating level.'),
     isDefect: z.boolean().describe('True when items with this rating count as defects.'),
+    pausesAdvance: z.boolean().optional().describe('True when rating this level pauses advance so the inspector can add a note; absent when the level does not pause.'),
   }))).optional().describe('Per-item rating levels for custom items only, keyed by item id (rating-model scheme v11.6, §2). Follow items are absent — they use ratingLevels.'),
 }).openapi('ReportData');
 

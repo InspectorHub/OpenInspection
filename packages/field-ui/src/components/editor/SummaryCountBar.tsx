@@ -107,7 +107,7 @@ export function SummaryCountBar({
   {m.editor_summary_count({ pending: check.pendingCount, ignored: check.ignoredCount })}
   </button>
   {open && (
-  <div className="absolute top-full left-0 mt-1 w-80 max-h-96 overflow-y-auto rounded-lg border border-ih-border bg-ih-bg-card shadow-lg z-50">
+  <div className="absolute top-full left-0 mt-1 w-80 max-h-96 overflow-y-auto rounded-lg border border-ih-border bg-ih-bg-card shadow-ih-popover z-50">
   <ul>
   {check.pending.map((row) => renderRow(row, false))}
   {check.ignored.length > 0 && (

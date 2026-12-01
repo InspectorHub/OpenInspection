@@ -62,7 +62,10 @@ export const NOT_COVERED: Record<string, string> = {
  */
 export const EMPTY_OK: Record<string, string> = {
     'GET /api/inspections/{id}/report-data::data.sections[].items[].repairItems[]': 'repair items are derived from a rated defect that carries repair fields; seeding one needs a full rating system and defect payload',
+    'GET /api/inspections/{id}/report-data::data.itemRatingLevels.*[]': 'per-item resolved levels exist only for customised items; the seeded inspection has none',
     'GET /api/inspections/{id}/publish-readiness::blockingDefects[]': 'lists defects missing required repair fields; the seeded draft has no rated defects, and seeding one needs a defect payload',
     'GET /api/inspections/{id}/publish-readiness::warningDefects[]': 'lists defects with unresolved tokens; the seeded draft has no rated defects, and seeding one needs a defect payload',
+    'GET /api/inspections/{id}/publish-readiness::summaryCheck.ignored[]': 'lists ignored summary items; the seeded draft has no ignored items, and seeding one needs a defect rating with an ignore flag',
+    'GET /api/inspections/{id}/publish-readiness::summaryCheck.pending[]': 'lists pending summary items; the seeded draft has no defect ratings without a defect note, and seeding one needs a defect payload',
     'POST /api/inspections::data.inspection.deviations[]': 'a freshly created inspection records no deviations from the standard guide; they are added later by the commercial report flow',
 };

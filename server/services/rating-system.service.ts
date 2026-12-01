@@ -209,15 +209,16 @@ export class RatingSystemService {
      * standard is returned unchanged; otherwise the standard resolves
      * library row → tenant default → default five-level and is embedded, so
      * the inspection is frozen from birth and never reads the live library row.
+     * A snapshot that is not a document at all (an unreadable template value)
+     * is carried across unchanged: there is nothing to embed into, and a bad
+     * row stays visible instead of silently vanishing.
      */
     async embedCreationStandard(tenantId: string, templateId: string | null, snapshot: unknown): Promise<unknown> {
         const rs = (snapshot as { ratingSystem?: { levels?: unknown } } | null)?.ratingSystem;
         if (Array.isArray(rs?.levels) && rs.levels.length > 0) return snapshot;
+        if (snapshot === null || typeof snapshot !== 'object' || Array.isArray(snapshot)) return snapshot;
         const standard = await this.resolveCreationStandard(tenantId, templateId);
-        if (snapshot !== null && typeof snapshot === 'object' && !Array.isArray(snapshot)) {
-            return { ...(snapshot as Record<string, unknown>), ratingSystem: standard };
-        }
-        return { ratingSystem: standard };
+        return { ...(snapshot as Record<string, unknown>), ratingSystem: standard };
     }
 
     // ── Rating-model scheme v11.6, §5/§6/§9 — backfill, bulk apply, guardrail ──

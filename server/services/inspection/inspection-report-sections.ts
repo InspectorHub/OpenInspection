@@ -41,7 +41,9 @@ export function resolveReportLevels(args: {
     schemaData: SchemaData;
 }): RatingLevel[] {
     const { resultsRow, inspectionSnapshot, schemaData } = args;
-    const snapshotLevels = (inspectionSnapshot as unknown as { ratingSystem?: { levels?: unknown[] } }).ratingSystem?.levels;
+    // A template-less inspection carries a null snapshot (requireTemplateSnapshot
+    // returns an empty schema for it); a null snapshot simply has no levels.
+    const snapshotLevels = (inspectionSnapshot as unknown as { ratingSystem?: { levels?: unknown[] } } | null)?.ratingSystem?.levels;
     if (Array.isArray(snapshotLevels)) {
         const mapped = mapRatingSystemLevels(snapshotLevels as Array<Record<string, unknown>>);
         if (mapped.length > 0) return mapped;

@@ -33,6 +33,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     // and the editor can warn + offer a one-click backfill. A failed
     // dependents fetch degrades to "no dependents known" rather than
     // failing the whole page; the server 409 stays the backstop.
+    // loader-budget-allow: one parallel dependents read per rating system (a tenant holds a handful at most), all consumed by the first paint
     const withDependents = await Promise.all(systems.map(async (sys) => {
       try {
         const depRes = await api.ratingSystems[":id"].dependents.$get({ param: { id: sys.id } });
@@ -255,7 +256,7 @@ export default function RatingSystemsPage() {
                         disabled
                         title={m.library_rating_delete_blocked()}
                         aria-disabled="true"
-                        className="text-[13px] text-ih-fg-4 font-semibold px-1 cursor-not-allowed"
+                        className="text-[13px] text-ih-fg-3 disabled:text-ih-fg-4 font-semibold px-1 cursor-not-allowed"
                       >
                         {m.common_delete()}
                       </button>
