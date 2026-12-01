@@ -56,8 +56,9 @@ const PublishDefectEntrySchema = z.object({
 
 /** Rating-model scheme v11.6, §4 — one row of the summary check: a
  *  defect-rated item with no included driving defect comment (pending), or
- *  an ignored one. `kind` says what is missing; `ignoredKind` says which
- *  dismissal put the row on the ignored list. */
+ *  an ignored one. `kind` says what is missing; which dismissal put the
+ *  row on the ignored list is exactly `kind` (no-comment/defect,
+ *  category/category, monitor/monitor), so no second field is carried. */
 const PublishSummaryCheckRowSchema = z.object({
     itemId: z.string(),
     sectionId: z.string(),
@@ -65,7 +66,6 @@ const PublishSummaryCheckRowSchema = z.object({
     kind: z.enum(['no-comment', 'category', 'monitor']),
     categoryName: z.string().optional(),
     excluded: z.boolean().optional(),
-    ignoredKind: z.enum(['defect', 'monitor', 'category']).optional(),
 });
 
 export const publishReadinessRoute = createRoute(withMcpMetadata({

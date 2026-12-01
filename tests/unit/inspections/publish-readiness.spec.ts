@@ -235,7 +235,7 @@ describe('computePublishReadinessFromState', () => {
             const r = computePublishReadinessFromState(schema, results, 'both', summaryInput);
             expect(r.summaryCheck?.pendingCount).toBe(0);
             expect(r.summaryCheck?.ignoredCount).toBe(1);
-            expect(r.summaryCheck?.ignored[0]).toMatchObject({ kind: 'no-comment', ignoredKind: 'defect' });
+            expect(r.summaryCheck?.ignored[0]).toMatchObject({ kind: 'no-comment' });
         });
 
         it('lists a monitor-rated item with a monitor ignore as an ignored monitor row', () => {
@@ -243,7 +243,7 @@ describe('computePublishReadinessFromState', () => {
             const r = computePublishReadinessFromState(schema, results, 'both', summaryInput);
             expect(r.summaryCheck?.pendingCount).toBe(0);
             expect(r.summaryCheck?.ignoredCount).toBe(1);
-            expect(r.summaryCheck?.ignored[0]).toMatchObject({ kind: 'monitor', ignoredKind: 'monitor' });
+            expect(r.summaryCheck?.ignored[0]).toMatchObject({ kind: 'monitor' });
         });
 
         it('treats a keyword-defect orphan value as defect-rated', () => {
