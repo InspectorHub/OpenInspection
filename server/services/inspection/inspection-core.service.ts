@@ -19,6 +19,8 @@ import { InspectionReinspectionService, type CreatedReinspection } from './inspe
 import { InspectionCreateVariantsService } from './inspection-create-variants.service';
 import { InspectionRecipientsService } from './inspection-recipients.service';
 import { normalizeStoredJson } from '../../lib/stored-json';
+import { RatingSystemService } from '../rating-system.service';
+import { TemplateSchemaV2Schema } from '../../lib/validations/template.schema';
 import type { PlanQuotaGuard } from '../../features/plan-quota/guard';
 
 /** Steps a caller needs run inside the create, ahead of its last write. */
@@ -208,11 +210,25 @@ export class InspectionCoreService extends InspectionSubService {
                 .where(and(eq(templates.id, data.templateId), eq(templates.tenantId, tenantId))).get();
             // Unknown and another company's template answer alike; the insert would otherwise fail on its constraint.
             if (!tpl) throw Errors.BadRequest('Unknown template for this workspace');
-            templateSnapshot = normalizeStoredJson(tpl.schema) ?? tpl.schema;
-            templateSnapshotVersion = tpl.version;
-            // Sprint 2 S2-1 — the template's rating system is captured at first results-write time
-            // (see updateResults below) rather than at inspection creation. Until the inspector touches an
-            // item the inspection_results row doesn't exist yet, so there is nowhere to attach it here.
+            if (data.templateSnapshot) {
+                // Rating-model scheme v11.6, §2 — offline replay: a
+                // client-carried snapshot is used verbatim; the live template
+                // is not read. A snapshot that fails validation fails the
+                // replay — never silently fall back to the live template.
+                const parsed = TemplateSchemaV2Schema.safeParse(data.templateSnapshot);
+                if (!parsed.success) {
+                    throw Errors.BadRequest(`Invalid templateSnapshot: ${parsed.error.message}`);
+                }
+                templateSnapshot = parsed.data;
+                templateSnapshotVersion = data.templateSnapshotVersion ?? tpl.version;
+            } else {
+                const raw = normalizeStoredJson(tpl.schema) ?? tpl.schema;
+                // Rating-model scheme v11.6, §2 — creation resolves the
+                // standard (library row → tenant default → default five-level)
+                // and embeds it, so the inspection is frozen from birth.
+                templateSnapshot = await new RatingSystemService(this.db).embedCreationStandard(tenantId, data.templateId, raw);
+                templateSnapshotVersion = tpl.version;
+            }
         }
 
         // Round-2 #10 — read tenant block-report policy. New inspections

@@ -7,6 +7,7 @@ import { INSPECTION_PROPERTY_TYPES } from '@core/field-ui/shared/inspection-prop
 import { RESERVED_INSPECTION_SEGMENTS } from '../../inspection/reserved-segments';
 import { RevisionStatusSchema } from '../statutory-revision.schema';
 import { INSPECTION_ROW_FIELDS, INSPECTION_COMPUTED_FIELDS } from './inspection-row';
+import { TemplateSchemaV2Schema } from '../template.schema';
 
 /**
  * Core Inspection Schema (Output)
@@ -76,6 +77,14 @@ export const CreateInspectionSchema = z.object({
         .openapi({ example: 'john@example.com' }).describe('Client email address; an empty string is treated as no email.'),
     clientPhone: z.string().max(30).optional().nullable().openapi({ example: '(555) 123-4567' }).describe('Client phone number.'),
     templateId: z.string().min(1, 'Template is required').openapi({ example: '550e8400-e29b-41d4-a716-446655440002' }).describe('Id of the inspection template to build the inspection from.'),
+    // Rating-model scheme v11.6, §2 — offline create: the client carries the
+    // whole template snapshot it cached when the inspection was created
+    // offline (sections, items and embedded standard). When present the
+    // server uses it verbatim as the inspection's templateSnapshot and never
+    // reads the live template; a snapshot that fails validation fails the
+    // replay with an error instead of silently falling back.
+    templateSnapshot: TemplateSchemaV2Schema.optional().describe('Full template snapshot cached by the client at offline creation time. Used verbatim as the inspection templateSnapshot; the live template is not read.'),
+    templateSnapshotVersion: z.number().int().min(1).optional().describe('Version of the cached template the snapshot came from; stored as templateSnapshotVersion. Defaults to the live template version.'),
     inspectorId: z.string().trim().min(1).optional().openapi({ example: '550e8400-e29b-41d4-a716-446655440001' }).describe('Inspector (users.id) to assign to the inspection.'),
     date: z.string().datetime().optional().openapi({ example: '2024-03-20T10:00:00Z' }).describe('Scheduled date and time as an ISO 8601 datetime.'),
     referredByAgentId: z.string().trim().min(1).optional().nullable().openapi({ example: '550e8400-e29b-41d4-a716-446655440003' }).describe('Contact id of the agent who referred the job.'),

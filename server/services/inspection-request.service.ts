@@ -24,6 +24,7 @@ import { listRequests, getRequest, type ListFilter } from './inspection-request/
 import { ALL_INSPECTIONS, type InspectionScope } from '../lib/inspection/visibility';
 import type { PlanQuotaGuard } from '../features/plan-quota/guard';
 import { normalizeStoredJson } from '../lib/stored-json';
+import { RatingSystemService } from './rating-system.service';
 
 export interface CreateRequestInput {
     clientName:      string;
@@ -161,6 +162,18 @@ export class InspectionRequestService {
             updatedAt:       now,
         });
 
+        // Rating-model scheme v11.6, §2 — resolve the standard for each
+        // distinct template once and embed it in the snapshot copy, so a new
+        // inspection never reads the live library row afterwards.
+        const snapshotByTemplate = new Map<string, unknown>();
+        {
+            const ratingSystems = new RatingSystemService(this.db);
+            for (const tpl of tplRows) {
+                const raw = normalizeStoredJson(tpl.schema) ?? tpl.schema;
+                snapshotByTemplate.set(tpl.id, await ratingSystems.embedCreationStandard(tenantId, tpl.id, raw));
+            }
+        }
+
         const subRows = subs.map(s => {
             const tpl = tplById.get(s.templateId);
             return {
@@ -169,7 +182,10 @@ export class InspectionRequestService {
                 inspectorId:              input.inspectorId ?? null,
                 propertyAddress:          input.propertyAddress,
                 templateId:               s.templateId,
-                templateSnapshot:         tpl ? (normalizeStoredJson(tpl.schema) ?? tpl.schema) : null,
+                // Rating-model scheme v11.6, §2 — creation resolves the
+                // standard and embeds it, so the inspection is frozen from
+                // birth (see snapshotByTemplate above).
+                templateSnapshot:         tpl ? (snapshotByTemplate.get(s.templateId) ?? null) : null,
                 templateSnapshotVersion:  tpl ? tpl.version : 1,
                 date:                     input.scheduledAt,
                 status:                   INSPECTION_STATUS.REQUESTED,
@@ -263,7 +279,11 @@ export class InspectionRequestService {
             tenantId,
             propertyAddress:          req.propertyAddress,
             templateId:               sub.templateId,
-            templateSnapshot:         normalizeStoredJson(tpl.schema) ?? tpl.schema,
+            // Rating-model scheme v11.6, §2 — creation resolves the standard
+            // and embeds it, so the inspection is frozen from birth.
+            templateSnapshot:         await new RatingSystemService(this.db).embedCreationStandard(
+                tenantId, sub.templateId, normalizeStoredJson(tpl.schema) ?? tpl.schema,
+            ),
             templateSnapshotVersion:  tpl.version,
             date:                     req.scheduledAt.toISOString(),
             status:                   INSPECTION_STATUS.REQUESTED,

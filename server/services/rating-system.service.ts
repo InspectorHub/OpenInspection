@@ -17,6 +17,8 @@ import { and, eq, ne } from 'drizzle-orm';
 import { ratingSystems, templates } from '../lib/db/schema';
 import { Errors } from '../lib/errors';
 import { logger } from '../lib/logger';
+import { mapRatingSystemLevels } from '../lib/map-rating-levels';
+import { DEFAULT_FIVE_RATING_LEVELS, type RatingLevel as ReportRatingLevel } from '../lib/report-utils';
 import { RATING_SYSTEM_SEEDS } from '../data/rating-system-seeds';
 import type {
     CreateRatingSystemInput,
@@ -143,6 +145,35 @@ export class RatingSystemService {
             if (sys) return sys;
         }
         return this.getDefault(tenantId);
+    }
+
+    /**
+     * Rating-model scheme v11.6, §2 — the standard to embed into a new
+     * inspection's snapshot: the library row the template binds, else the
+     * tenant default, else the default five-level preset. Levels are mapped
+     * into the template-schema shape (sorted, severity normalised).
+     */
+    async resolveCreationStandard(tenantId: string, templateId: string | null): Promise<{ name: string; levels: ReportRatingLevel[] }> {
+        const row = await this.resolveForTemplate(templateId, tenantId);
+        if (row) return { name: row.name, levels: mapRatingSystemLevels(row.levels as unknown as Array<Record<string, unknown>>) };
+        return { name: 'Standard 5-Level', levels: DEFAULT_FIVE_RATING_LEVELS };
+    }
+
+    /**
+     * Rating-model scheme v11.6, §2 — embed the resolved standard into a new
+     * inspection's snapshot copy. A snapshot that already carries an embedded
+     * standard is returned unchanged; otherwise the standard resolves
+     * library row → tenant default → default five-level and is embedded, so
+     * the inspection is frozen from birth and never reads the live library row.
+     */
+    async embedCreationStandard(tenantId: string, templateId: string | null, snapshot: unknown): Promise<unknown> {
+        const rs = (snapshot as { ratingSystem?: { levels?: unknown } } | null)?.ratingSystem;
+        if (Array.isArray(rs?.levels) && rs.levels.length > 0) return snapshot;
+        const standard = await this.resolveCreationStandard(tenantId, templateId);
+        if (snapshot !== null && typeof snapshot === 'object' && !Array.isArray(snapshot)) {
+            return { ...(snapshot as Record<string, unknown>), ratingSystem: standard };
+        }
+        return { ratingSystem: standard };
     }
 
     async create(tenantId: string, input: CreateRatingSystemInput): Promise<RatingSystemRecord> {
