@@ -23,7 +23,7 @@ function serializeCanned(c: CannedComment): Record<string, unknown> {
   return { id: c.id, title: c.title || "", comment: c.comment || "", default: !!c.default };
 }
 
-export function serializeItemForSave(it: TemplateItem): Record<string, unknown> {
+export function serializeItemForSave(it: TemplateItem, standardLabels?: readonly string[]): Record<string, unknown> {
   const base: Record<string, unknown> = { id: it.id, label: it.label, type: it.type };
   if (it.description) base.description = it.description;
   if (it.icon) base.icon = it.icon;
@@ -37,7 +37,16 @@ export function serializeItemForSave(it: TemplateItem): Record<string, unknown> 
   if (it.attributes?.length) base.attributes = it.attributes;
   if (it.source?.platform) base.source = it.source;
   if (it.type === "rich") {
-    base.ratingOptions = it.ratingOptions?.length ? it.ratingOptions : ["Inspected"];
+    // Rating-model scheme v11.6, §9 — save-time derivation, by marker: an
+    // item without `ratingCustom` follows the template standard, so its
+    // `ratingOptions` are the standard's level labels in order; a marked
+    // item keeps its own words untouched. With no standard to derive from,
+    // the old fallback stands (its own words, or ["Inspected"]).
+    if (!it.ratingCustom && standardLabels?.length) {
+      base.ratingOptions = [...standardLabels];
+    } else {
+      base.ratingOptions = it.ratingOptions?.length ? it.ratingOptions : ["Inspected"];
+    }
     // Rating-model scheme v11.6, §1 — the override marker passes through
     // untouched; absent means the item follows the template standard.
     if (it.ratingCustom) base.ratingCustom = it.ratingCustom;

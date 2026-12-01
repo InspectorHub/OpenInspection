@@ -45,3 +45,40 @@ describe('serializeItemForSave', () => {
         expect('icon' in out).toBe(false);
     });
 });
+
+describe('serializeItemForSave rating derivation (scheme v11.6, §9)', () => {
+    const standard = ['Satisfactory', 'Monitor', 'Defect'];
+
+    it('derives an unmarked rich item from the standard labels', () => {
+        const out = serializeItemForSave(
+            { id: 'a', label: 'Shingles', type: 'rich', ratingOptions: ['Inspected', 'Repair'] },
+            standard,
+        );
+        expect(out.ratingOptions).toEqual(standard);
+    });
+
+    it('keeps a marked item’s own words', () => {
+        const out = serializeItemForSave(
+            {
+                id: 'a', label: 'Shingles', type: 'rich',
+                ratingOptions: ['Good', 'Poor'],
+                ratingCustom: { defectOptions: ['Poor'] },
+            },
+            standard,
+        );
+        expect(out.ratingOptions).toEqual(['Good', 'Poor']);
+        expect(out.ratingCustom).toEqual({ defectOptions: ['Poor'] });
+    });
+
+    it('without a standard keeps the item’s own words', () => {
+        const out = serializeItemForSave(
+            { id: 'a', label: 'Shingles', type: 'rich', ratingOptions: ['Inspected', 'Repair'] },
+        );
+        expect(out.ratingOptions).toEqual(['Inspected', 'Repair']);
+    });
+
+    it('without a standard or words still falls back to ["Inspected"]', () => {
+        const out = serializeItemForSave({ id: 'a', label: 'Shingles', type: 'rich' });
+        expect(out.ratingOptions).toEqual(['Inspected']);
+    });
+});

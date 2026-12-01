@@ -3,17 +3,28 @@
 // comment CRUD, all delegated to the shared tree ops). Split out of
 // ./template-edit.tsx (app/routes) at the 400-line ceiling.
 // Behavior-preserving move: no logic changed, only the module boundary.
-import { useState } from "react";
+import { useRef, useState } from "react";
 import * as ops from "@core/field-ui/shared/structure-ops";
 import { m } from "~/paraglide/messages";
-import { NEW_RICH_ITEM } from "~/lib/editor/template-edit-payload";
+import { newRichItemSeed } from "~/lib/editor/template-edit-payload";
 import type { CannedComment, TemplateItem, TemplateSection } from "~/components/template/types";
 
-export function useTemplateEditStructure(initialSections: TemplateSection[]) {
+export function useTemplateEditStructure(
+  initialSections: TemplateSection[],
+  /**
+   * Rating-model scheme v11.6, §9 — the template's current standard labels.
+   * A new rich item takes its words from these, not a hardcoded list. Kept
+   * in a ref so `addItem` reads the standard as it stands at add time (the
+   * standard can change mid-session in the rating modal).
+   */
+  standardLabels: readonly string[] = [],
+) {
   const [sections, setSections] = useState<TemplateSection[]>(initialSections);
+  const labelsRef = useRef(standardLabels);
+  labelsRef.current = standardLabels;
   const [activeSection, setActiveSection] = useState(0);
   const [editingItem, setEditingItem] = useState<string | null>(null);
-  const [rightRail, setRightRail] = useState<"properties" | "comments" | "preview">("properties");
+  const [rightRail, setRightRail] = useState<"properties" | "comments" | "preview" | "custom">("properties");
 
   const section = sections[activeSection] || null;
   const activeSectionId = sections[activeSection]?.id ?? "";
@@ -89,10 +100,10 @@ export function useTemplateEditStructure(initialSections: TemplateSection[]) {
   }
 
   const addItem = () => addAndSelect((snap) =>
-    ops.addItem(snap, activeSectionId, m.templates_edit_new_item(), "rich", NEW_RICH_ITEM));
+    ops.addItem(snap, activeSectionId, m.templates_edit_new_item(), "rich", newRichItemSeed(labelsRef.current)));
 
   const addSubItem = (parentItemId: string) => addAndSelect((snap) =>
-    ops.addSubItem(snap, activeSectionId, parentItemId, m.templates_edit_new_item(), "rich", NEW_RICH_ITEM));
+    ops.addSubItem(snap, activeSectionId, parentItemId, m.templates_edit_new_item(), "rich", newRichItemSeed(labelsRef.current)));
 
   function removeItem(itemId: string) {
     applyOps((snap) => ops.deleteItem(snap, activeSectionId, itemId));

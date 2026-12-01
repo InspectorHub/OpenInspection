@@ -141,6 +141,11 @@ export interface TemplateSchema {
   ratingSystem?: RatingSystem;
   propertyType?: PropertyType;
   commercialSubtype?: string;
+  /** Rating-model scheme v11.6, §9 — set while unreviewed guessed defect
+   *  words or unhandled order deviations remain (any backfill path sets it);
+   *  clears only when both are resolved. The editor shows the §9 prompt
+   *  while it is set. */
+  ratingBackfillPendingConfirm?: boolean;
 }
 
 /* ------------------------------------------------------------------ */

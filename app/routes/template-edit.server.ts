@@ -11,12 +11,17 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   const token = await requireToken(context, request);
   const id = params.id;
   const api = createApi(context, { token });
-  const [res, defectCatRes] = await Promise.all([
+  const [res, defectCatRes, ratingSystemsRes] = await Promise.all([
     api.inspections.templates[":id"].$get({ param: { id } }),
     // Authoring unification Plan-4 module K — the tenant's defect categories,
     // fetched ONCE here (seeded on first read) so the editor can build a
     // single name/id → color lookup for the defects-tab chip.
     api.defectCategories["defect-categories"].$get().catch(() => null),
+    // Rating-model scheme v11.6, §6 — the library rows, for resolving the
+    // standard of a legacy template with no embedded standard (below). A
+    // failed fetch only means "no library resolution": the editor falls
+    // back to the default five-level preset, exactly as before.
+    api.ratingSystems.index.$get().catch(() => null),
   ]);
   // A non-OK response previously fell through to an empty `{}`, which rendered a
   // section-less editor that looks blank ("the editor never opened"). Surface the
@@ -64,6 +69,44 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   if (defectCatRes?.ok) {
     const defectCatBody = await defectCatRes.json() as { data?: Array<{ id: string; name: string; color: string }> };
     defectCategories = defectCatBody.data ?? [];
+  }
+  // Rating-model scheme v11.6, §6 — a legacy template with no embedded
+  // standard resolves its standard the template way (embedded → the
+  // `ratingSystemId` library row → the tenant default row → the default
+  // five-level preset) and the resolved standard is embedded here, so the
+  // editor's first-load backfill (§9) compares items against the standard
+  // the template actually resolves through — not the preset, which would
+  // mark every imported item custom on first open. The resolution mirrors
+  // `RatingSystemService.resolveForTemplate` server-side; it lives here
+  // because the editor loads through the typed API client, not the service.
+  // The preset fallback stays in the route (unchanged): a template with no
+  // resolvable row still edits against Standard 5-Level.
+  if (!schema.ratingSystem?.levels?.length) {
+    const ratingSystemId = (tpl?.ratingSystemId as string | null) ?? null;
+    let librarySystems: Array<{ id: string; name: string; slug: string; isDefault?: boolean; isSeed?: boolean; levels: Array<{ id: string; label: string; abbreviation?: string; color?: string; severity?: string; isDefect?: boolean; pausesAdvance?: boolean; order?: number }> }> = [];
+    if (ratingSystemsRes?.ok) {
+      const body = await ratingSystemsRes.json() as { data?: typeof librarySystems };
+      librarySystems = body.data ?? [];
+    }
+    const row = (ratingSystemId ? librarySystems.find((s) => s.id === ratingSystemId) : undefined)
+      ?? librarySystems.find((s) => s.isDefault)
+      ?? librarySystems.find((s) => s.isSeed);
+    if (row) {
+      const levels = [...row.levels]
+        .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+        .map((l) => ({
+          id: l.id,
+          label: l.label,
+          ...(l.abbreviation ? { abbreviation: l.abbreviation } : {}),
+          ...(l.color ? { color: l.color } : {}),
+          ...(l.severity ? { severity: l.severity } : {}),
+          ...(typeof l.isDefect === "boolean" ? { isDefect: l.isDefect } : {}),
+          ...(typeof l.pausesAdvance === "boolean" ? { pausesAdvance: l.pausesAdvance } : {}),
+        }));
+      if (levels.length) {
+        schema.ratingSystem = { name: row.name, levels };
+      }
+    }
   }
   const defaultProfileId = (tpl?.defaultProfileId as string | null) ?? null;
   // A platform-supplied template that produces an authority's own form. The

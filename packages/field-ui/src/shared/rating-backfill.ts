@@ -25,13 +25,34 @@
  *   clears only when both are resolved (`computePendingConfirm`).
  */
 
-import type { RatingCustom, TemplateItem, TemplateSection } from './template-schema';
+import type { RatingCustom } from './template-schema';
 import {
   findOrderDeviation,
   matchKeywordSeverity,
   resolveItemLevels,
   type EditorRatingLevel,
 } from './rating-levels';
+
+/**
+ * The minimal shape the backfill reads. The web app carries its own
+ * parallel `TemplateSection`/`TemplateItem` types (`type: string`, nullable
+ * `disclaimerText`) that are not assignable to field-ui's schema types, so
+ * the helpers take this structural shape instead of either concrete type —
+ * the same pattern as `resolveItemLevels`' `ItemRatingWords`. Both the
+ * field-ui and the app section types satisfy it, and the functions are
+ * generic over the concrete section type so the markers land on the
+ * caller's own objects (spreads preserve every other key).
+ */
+export interface BackfillItem {
+  id: string;
+  type: string;
+  ratingOptions?: readonly string[];
+  ratingCustom?: RatingCustom;
+}
+
+export interface BackfillSection {
+  items: readonly BackfillItem[];
+}
 
 export interface BackfillCounts {
   /** Items newly marked custom by this backfill. */
@@ -42,9 +63,9 @@ export interface BackfillCounts {
   orderDeviating: number;
 }
 
-export interface BackfillResult {
+export interface BackfillResult<T extends BackfillSection = BackfillSection> {
   /** Sections with `ratingCustom` markers applied where needed. */
-  sections: TemplateSection[];
+  sections: T[];
   counts: BackfillCounts;
   /** True while unreviewed guessed words or unhandled order deviations remain. */
   pendingConfirm: boolean;
@@ -71,7 +92,7 @@ function findSameLabelLevel(
 }
 
 function itemOrderDeviates(
-  item: TemplateItem,
+  item: BackfillItem,
   standardLevels: readonly EditorRatingLevel[],
 ): boolean {
   const resolved = resolveItemLevels(standardLevels, {
@@ -81,10 +102,10 @@ function itemOrderDeviates(
   return !findOrderDeviation(resolved).ok;
 }
 
-export function computeTemplateBackfill(
-  sections: readonly TemplateSection[],
+export function computeTemplateBackfill<T extends BackfillSection>(
+  sections: readonly T[],
   standardLevels: readonly EditorRatingLevel[],
-): BackfillResult {
+): BackfillResult<T> {
   const standardLabels = standardLevels.map((l) => l.label ?? l.id);
   const counts: BackfillCounts = { custom: 0, guessed: 0, orderDeviating: 0 };
   const backfilledItemIds: string[] = [];
@@ -112,7 +133,7 @@ export function computeTemplateBackfill(
       const ratingCustom: RatingCustom = {};
       if (defectOptions.length > 0) ratingCustom.defectOptions = defectOptions;
       if (pending.length > 0) ratingCustom.pendingDefectReview = pending;
-      const marked: TemplateItem = { ...item, ratingCustom };
+      const marked = { ...item, ratingCustom };
       counts.custom += 1;
       counts.guessed += pending.length;
       backfilledItemIds.push(item.id);
@@ -138,7 +159,10 @@ export function computeTemplateBackfill(
   }
   if (counts.guessed > 0 || counts.orderDeviating > 0) pendingConfirm = true;
 
-  return { sections: nextSections, counts, pendingConfirm, backfilledItemIds };
+  // The map only spreads each section/item and adds `ratingCustom` where it
+  // was absent, so the result is the caller's own shape — but TypeScript
+  // cannot prove a spread back into the generic `T`, hence the cast.
+  return { sections: nextSections as T[], counts, pendingConfirm, backfilledItemIds };
 }
 
 /**
@@ -150,7 +174,7 @@ export function computeTemplateBackfill(
  * itself (`ratingSystem.orderDeviationConfirmed`), not per item.
  */
 export function computePendingConfirm(
-  sections: readonly TemplateSection[],
+  sections: readonly BackfillSection[],
   standardLevels: readonly EditorRatingLevel[],
 ): boolean {
   for (const section of sections) {

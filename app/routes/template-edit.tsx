@@ -1,8 +1,11 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import type { ComponentProps } from "react";
 import { useLoaderData, useRouteError } from "react-router";
 import type { loader } from "./template-edit.server";
 export { loader, action } from "./template-edit.server";
+import { Banner, Button } from "@core/shared-ui";
+import { computePendingConfirm, computeTemplateBackfill } from "@core/field-ui/shared/rating-backfill";
+import { findOrderDeviation, resolveItemLevels } from "@core/field-ui/shared/rating-levels";
 import { RATING_PRESETS } from "~/components/template/types";
 import type { RatingSystem } from "~/components/template/types";
 import { toEditorLevel, fromEditorLevel } from "~/lib/editor/rating-level-adapter";
@@ -10,7 +13,7 @@ import { SectionAuthorHeader } from "~/components/template/SectionAuthorHeader";
 import { SectionPreview } from "~/components/template/SectionPreview";
 import { SectionRail } from "@core/field-ui/components/editor-shared/SectionRail";
 import { ItemList } from "@core/field-ui/components/editor-shared/ItemList";
-import type { PropertyType } from "~/components/template/types";
+import type { PropertyType, TemplateSection } from "~/components/template/types";
 import { useCannedComments } from "@core/field-ui/hooks/useCannedComments";
 import { buildCannedFromText, TAB_SEVERITY, type CannedTab } from "~/lib/editor/canned-from-library";
 import { useGuardedSubmit } from "~/hooks/useGuardedSubmit";
@@ -22,6 +25,7 @@ import { useTemplateEditStructure } from "./template-edit-structure";
 import { TemplateEditHeader } from "~/components/template/TemplateEditHeader";
 import { TemplateEditRightRail } from "~/components/template/TemplateEditRightRail";
 import { TemplateEditOverlays } from "~/components/template/TemplateEditOverlays";
+import { FakeCustomCleanupDialog, type CleanupCandidate } from "~/components/template/FakeCustomCleanupDialog";
 
 export function meta() {
   return [{ title: m.templates_edit_meta_title() }];
@@ -59,13 +63,68 @@ function TemplateEditPageBody() {
   const [choicesText, setChoicesText] = useState("");
   const [saveSuccess, setSaveSuccess] = useState(false);
 
+  // Rating-model scheme v11.6, §9 — one-time backfill, computed in memory on
+  // first load (it lands on disk only at the next save): items whose words
+  // differ from the standard get their custom marker restored, defect
+  // classes prefilled (certain by label match, guessed by keyword), and
+  // order deviations flagged. Idempotent — a marked item is never
+  // re-inferred, so re-running it on every load is safe until the markers
+  // are saved. The loader already resolved the standard (§6) before this.
+  const [backfill] = useState(() =>
+    computeTemplateBackfill(initial.sections, ratingSystem.levels),
+  );
+  // The standard as it stood when the editor opened — the fake-custom
+  // cleanup gate below only fires when the owner changed the standard's
+  // words during this session.
+  const oldStandardLabelsRef = useRef(ratingSystem.levels.map((l) => l.label));
+  const [backfillPromptDismissed, setBackfillPromptDismissed] = useState(false);
+  const [cleanupCandidates, setCleanupCandidates] = useState<CleanupCandidate[] | null>(null);
+
   const {
     sections, activeSection, editingItem, setEditingItem, rightRail, setRightRail,
     section, activeSectionId, findSectionIdx, selectSectionById, updateSections,
     addSection, renameSection, removeSection, moveSection, reorderSection,
     addItem, addSubItem, removeItem, moveItem, reorderItem, updateItem, duplicateItem,
     addCannedToItem, removeCannedFromItem,
-  } = useTemplateEditStructure(initial.sections || []);
+  } = useTemplateEditStructure(backfill.sections, ratingSystem.levels.map((l) => l.label));
+
+  // Live guessed-word / order-deviation counts for the flag-only prompt
+  // (the template was backfilled on an earlier save and still needs review).
+  // Declared after the structure hook: it reads `sections`.
+  const pendingCounts = useMemo(() => {
+    let guessed = 0;
+    let orderDeviating = 0;
+    for (const s of sections) {
+      for (const it of s.items) {
+        if (it.type !== "rich" || !it.ratingCustom) continue;
+        guessed += it.ratingCustom.pendingDefectReview?.length ?? 0;
+        if (
+          it.ratingCustom.orderDeviationConfirmed !== true &&
+          !findOrderDeviation(resolveItemLevels(ratingSystem.levels, it)).ok
+        ) {
+          orderDeviating += 1;
+        }
+      }
+    }
+    return { guessed, orderDeviating };
+  }, [sections, ratingSystem.levels]);
+
+  // The §9 prompt shows while there is a fresh backfill to confirm, or
+  // while the template-level flag says earlier guesses are still unreviewed.
+  // Dismissing it without handling anything does NOT clear the flag — the
+  // prompt returns on the next load until the list is actually resolved.
+  const backfillPromptShown = !backfillPromptDismissed
+    && (backfill.counts.custom > 0 || initial.ratingBackfillPendingConfirm === true);
+  const backfillPromptCopy = backfill.counts.custom > 0
+    ? m.templates_edit_backfill_prompt({
+        custom: backfill.counts.custom,
+        guessed: backfill.counts.guessed,
+        orderDeviating: backfill.counts.orderDeviating,
+      })
+    : m.templates_edit_backfill_prompt_pending({
+        guessed: pendingCounts.guessed,
+        orderDeviating: pendingCounts.orderDeviating,
+      });
 
   const fetcherData = fetcher.data as { ok?: boolean; error?: string; version?: number } | undefined;
 
@@ -78,11 +137,80 @@ function TemplateEditPageBody() {
   }, [fetcherData]);
 
   /* ---- Save ---- */
-  function handleSave() {
+  function submitWith(currentSections: TemplateSection[]) {
     submit(
-      { name: templateName, schema: JSON.stringify(buildTemplatePayload({ propertyType, commercialSubtype, sections, ratingSystem })), defaultProfileId: defaultProfileId ?? "" },
+      {
+        name: templateName,
+        schema: JSON.stringify(buildTemplatePayload({
+          propertyType,
+          commercialSubtype,
+          sections: currentSections,
+          ratingSystem,
+          // Rating-model scheme v11.6, §9 — the flag is derived at save time
+          // from the sections as saved, never kept in editor state.
+          ratingBackfillPendingConfirm: computePendingConfirm(currentSections, ratingSystem.levels),
+        })),
+        defaultProfileId: defaultProfileId ?? "",
+      },
       { method: "post" },
     );
+    // The standard as saved is the new baseline for the cleanup gate.
+    oldStandardLabelsRef.current = ratingSystem.levels.map((l) => l.label);
+  }
+
+  function handleSave() {
+    // Rating-model scheme v11.6, §9 — fake-custom cleanup: only when the
+    // standard's words changed this session, list custom items whose words
+    // now match the NEW standard and ask whether to restore follow. The
+    // dialog's answer feeds the save; a cancelled dialog saves nothing.
+    const oldLabels = oldStandardLabelsRef.current;
+    const newLabels = ratingSystem.levels.map((l) => l.label);
+    const standardChanged = oldLabels.length !== newLabels.length
+      || oldLabels.some((w, i) => w !== newLabels[i]);
+    if (standardChanged) {
+      const candidates: CleanupCandidate[] = [];
+      for (const section of sections) {
+        for (const item of section.items) {
+          if (item.type !== "rich" || !item.ratingCustom) continue;
+          const words = item.ratingOptions ?? [];
+          if (words.length === newLabels.length && words.every((w, i) => w === newLabels[i])) {
+            candidates.push({ itemId: item.id, label: item.label, sectionTitle: section.title });
+          }
+        }
+      }
+      if (candidates.length) {
+        setCleanupCandidates(candidates);
+        return;
+      }
+    }
+    submitWith(sections);
+  }
+
+  function submitAfterCleanup(restoredItemIds: ReadonlySet<string>) {
+    const standardLabels = ratingSystem.levels.map((l) => l.label);
+    let nextSections = sections;
+    if (restoredItemIds.size > 0) {
+      nextSections = sections.map((s) => ({
+        ...s,
+        items: s.items.map((it) => {
+          if (!restoredItemIds.has(it.id)) return it;
+          const next = { ...it, ratingOptions: [...standardLabels] };
+          delete next.ratingCustom;
+          return next;
+        }),
+      }));
+      updateSections(() => nextSections);
+    }
+    setCleanupCandidates(null);
+    submitWith(nextSections);
+  }
+
+  // Rating-model scheme v11.6, §9 — the custom-items list's jump: open the
+  // item in its section and show its properties.
+  function jumpToCustomItem(sectionId: string, itemId: string) {
+    selectSectionById(sectionId);
+    setEditingItem(itemId);
+    setRightRail("properties");
   }
 
   /* ---- Currently selected item ---- */
@@ -203,6 +331,27 @@ function TemplateEditPageBody() {
         onDefaultProfileIdChange={setDefaultProfileId}
         saveError={fetcherData?.error}
       />
+      {/* Rating-model scheme v11.6, §9 — the one-time backfill prompt. [Go to
+          list] opens the custom-items list; dismissing it here does not
+          clear the template flag, so it returns on the next load. */}
+      {backfillPromptShown && (
+        <Banner
+          tone="warn"
+          dismissible
+          onDismiss={() => setBackfillPromptDismissed(true)}
+          actions={
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => { setRightRail("custom"); setBackfillPromptDismissed(true); }}
+            >
+              {m.templates_edit_backfill_go_list()}
+            </Button>
+          }
+        >
+          {backfillPromptCopy}
+        </Banner>
+      )}
       <div className="flex flex-1 overflow-hidden">
         {/* Section rail */}
         <SectionRail
@@ -265,8 +414,22 @@ function TemplateEditPageBody() {
           removeCannedFromItem={removeCannedFromItem}
           onOpenLibrary={openCommentLibrary}
           categoryColor={catColor}
+          allSections={sections}
+          standardLevels={ratingSystem.levels}
+          onJumpToCustomItem={jumpToCustomItem}
         />
       </div>
+
+      {/* Rating-model scheme v11.6, §9 — fake-custom cleanup, opened by the
+          save gate above when the standard's words changed. */}
+      {cleanupCandidates && (
+        <FakeCustomCleanupDialog
+          open
+          candidates={cleanupCandidates}
+          onSave={submitAfterCleanup}
+          onCancel={() => setCleanupCandidates(null)}
+        />
+      )}
 
       <TemplateEditOverlays
         libraryTab={libraryTab}
