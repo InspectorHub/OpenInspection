@@ -5,14 +5,16 @@
  */
 import { useCallback, useMemo, useEffect, useState } from "react";
 import type { FieldDataSource } from "../data-source";
-import { findRatingLevel, ratingAdvanceDecision, resolveItemLevels, isMonitorLevel } from "../shared/rating-levels";
-import { hasIncludedDefectComment, includedDefectRefs, type SummaryCheckItem } from "../shared/summary-check";
+import { findRatingLevel, ratingAdvanceDecision, resolveItemLevels, isMonitorLevel, hasRatingCustom } from "../shared/rating-levels";
+import { assessItemSummary, hasIncludedDefectComment, includedDefectRefs, type SummaryCheckCategory, type SummaryCheckItem } from "../shared/summary-check";
+import { makeCustomDefect, type CustomDefect } from "../shared/custom-defects";
 import { useInspectionState } from "../hooks/useInspection";
 import { useFindings } from "../hooks/useFindings";
 import { useInspectionPrefs } from "../hooks/useInspectionPrefs";
 import { usePhotoBatchUpload } from "../hooks/usePhotoBatchUpload";
 import { useSpeedRating } from "../hooks/useSpeedRating";
 import { SpeedMode } from "../components/editor/SpeedMode";
+import { SummaryCountBar } from "../components/editor/SummaryCountBar";
 import { countUnratedItems } from "./speed-queue";
 import { m } from "../i18n";
 import type * as Y from "yjs";
@@ -29,10 +31,13 @@ export function useEditorInteraction(ctx: {
   isMobile: boolean;
   readOnly: boolean;
   photoUpload: ReturnType<typeof usePhotoBatchUpload>;
+  defectCategories?: SummaryCheckCategory[];
+  /** Start a photo capture/pick pinned to one of the item's defects. */
+  onAddDefectPhoto?: (itemId: string, target: { kind: "canned" | "custom"; id: string }) => void;
 }) {
   const {
     state, findings, inspectionPrefs, prefsLoaded, notify, writeDoc, activeUnitId, dataSource,
-    isMobile, readOnly, photoUpload,
+    isMobile, readOnly, photoUpload, defectCategories, onAddDefectPhoto,
   } = ctx;
   /* ---------------------------------------------------------------- */
   /* Item attribute handler */
@@ -110,6 +115,27 @@ export function useEditorInteraction(ctx: {
   const dismissLeavePrompt = useCallback(() => setLeavePrompt(null), []);
 
   /**
+  * Rating-model scheme v11.6, §3 — leave-defect prompt, shared by the
+  * ordinary editor and Speed Mode: rated Defect, now rated something else,
+  * with an included defect comment that will still reach the summary.
+  * Repeats on every such transition; rating back to Defect clears it.
+  * Read BEFORE the rating is written: the comment state is unchanged by
+  * the rating itself.
+  */
+  const checkLeaveDefect = useCallback((itemId: string, sectionId: string, prevRating: string | null, newRating: string): boolean => {
+  const item = state.findItemById(itemId);
+  const itemLevels = resolveItemLevels(state.ratingLevels, item ?? {});
+  const prevLevel = findRatingLevel(itemLevels, prevRating);
+  const level = findRatingLevel(itemLevels, newRating);
+  if (prevLevel?.isDefect !== true || level?.isDefect === true) return false;
+  const prevResult = state.getResult(itemId, sectionId);
+  return hasIncludedDefectComment(
+  { id: itemId, sectionId, label: item?.label ?? "", tabs: (item?.tabs ?? {}) as SummaryCheckItem["tabs"] },
+  prevResult,
+  );
+  }, [state.findItemById, state.ratingLevels, state.getResult]);
+
+  /**
   * The ONE place a rating is written. The item editor's rating row, the 1-5 and N/A keys, clearing, Speed mode's
   * tap, its keys and its Undo, and the batch bar's Undo all end here, with the same (section, item, rating)
   * arguments, so a rating is the same entry in the results document, moves the same counters and dirties the
@@ -141,22 +167,16 @@ export function useEditorInteraction(ctx: {
   // Rating-model scheme v11.6, §2 — the old and new levels resolve
   // against THIS item's levels (a custom word's defect-ness is per-item).
   const itemLevels = resolveItemLevels(state.ratingLevels, state.activeItem ?? {});
-  const prevLevel = findRatingLevel(itemLevels, prevRating);
   const level = findRatingLevel(itemLevels, rating);
   commitRating(sectionId, itemId, rating);
   setLastRatingSource(source);
   // Rating-model scheme v11.6, §3 — leave-defect prompt: Defect →
   // non-defect with an included defect comment. Repeats on every such
   // transition; rating back to Defect clears it.
-  if (prevLevel?.isDefect === true && level?.isDefect !== true) {
-  if (hasIncludedDefectComment(
-  { id: itemId, sectionId, label: state.activeItem?.label ?? "", tabs: (state.activeItem?.tabs ?? {}) as SummaryCheckItem["tabs"] },
-  prevResult,
-  )) {
-  setLeavePrompt({ itemId, sectionId });
-  }
-  } else if (level?.isDefect === true) {
+  if (level?.isDefect === true) {
   setLeavePrompt(null);
+  } else if (checkLeaveDefect(itemId, sectionId, prevRating, rating)) {
+  setLeavePrompt({ itemId, sectionId });
   }
   // Rating-model scheme v11.6, §3 — a Monitor rating that was told not
   // to pause advances like a plain level (the ignore survives rating
@@ -194,7 +214,7 @@ export function useEditorInteraction(ctx: {
   inspectionPrefs.autoAdvanceDelayMs,
   );
   },
-  [state.activeItemId, state.currentSection, state.activeItem, state.getResult, commitRating, state.advanceToNextUnrated, state.ratingLevels, prefsLoaded, inspectionPrefs.autoAdvance, inspectionPrefs.autoAdvanceDelayMs, notify],
+  [state.activeItemId, state.currentSection, state.activeItem, state.getResult, commitRating, state.advanceToNextUnrated, state.ratingLevels, prefsLoaded, inspectionPrefs.autoAdvance, inspectionPrefs.autoAdvanceDelayMs, notify, checkLeaveDefect],
   );
 
   /* ---------------------------------------------------------------- */
@@ -215,6 +235,11 @@ export function useEditorInteraction(ctx: {
   sectionName: sec.title || sec.name || "",
   sectionIdx: s,
   rating: (r?.rating as string) || null,
+  // Rating-model scheme v11.6, §2 — the item's own words + override
+  // marker travel with the queue entry, so the pause decision and the
+  // button row resolve this item's levels, not the global standard's.
+  ratingOptions: item.ratingOptions,
+  ratingCustom: item.ratingCustom,
   });
   }
   }
@@ -245,10 +270,22 @@ export function useEditorInteraction(ctx: {
   const openSpeedMode = useCallback(() => { if (!state.speedMode) toggleSpeedMode(); }, [state.speedMode, toggleSpeedMode]);
 
   // Rating and Undo in Speed mode (every write goes through `commitRating`); see the hook for the queue rules.
-  const { speedRate, undoSpeedRating, finishedItem, pendingUndo, setPendingUndo } = useSpeedRating({
+  const { speedRate, undoSpeedRating, finishedItem, pendingUndo, setPendingUndo, paused, speedContinue, speedSkip, speedIgnore, speedCollapseForm, speedExpandForm, clearPause } = useSpeedRating({
   state, commitRating, doc: writeDoc, activeUnitId,
   onUndoUnavailable: () => dataSource.notify(m.editor_speedmode_undo_unavailable(), "error"),
+  // Rating-model scheme v11.6, §3 — [Ignore] persists per item per
+  // inspection in the collab doc (same flags the ordinary editor uses).
+  onIgnore: (itemId, kind) => {
+  const sid = state.sectionIdForItem(itemId);
+  if (sid) findings.setItemFlag(sid, itemId, kind === "defect" ? "defectPromptDismissed" : "monitorPauseDismissed", true);
+  },
   });
+
+  // Leaving a paused item without choosing is [Keep note] for the
+  // leave-defect prompt (the note is the inspector's own words).
+  const speedContinueExit = useCallback(() => { dismissLeavePrompt(); speedContinue(); }, [dismissLeavePrompt, speedContinue]);
+  const speedSkipExit = useCallback(() => { dismissLeavePrompt(); speedSkip(); }, [dismissLeavePrompt, speedSkip]);
+  const speedIgnoreExit = useCallback(() => { dismissLeavePrompt(); speedIgnore(); }, [dismissLeavePrompt, speedIgnore]);
 
   /* ---------------------------------------------------------------- */
   /* Speed mode derived data */
@@ -256,27 +293,47 @@ export function useEditorInteraction(ctx: {
 
   const speedItem = useMemo(() => {
   if (!state.speedMode) return null;
+  if (state.speedCurrent >= state.speedQueue.length) return null;
   const idx = state.speedQueue[state.speedCurrent];
-  return idx != null ? state.speedItemsRef.current[idx] || null : null;
-  }, [state.speedMode, state.speedQueue, state.speedCurrent]);
+  return state.speedItemsRef.current.at(idx) ?? null;
+  }, [state.speedMode, state.speedQueue, state.speedCurrent, state.speedItemsRef]);
 
   // Shared next/prev cursor moves for the SpeedMode overlay (clamped to the queue).
+  // Leaving the item collapses the auto-expanded area (content kept).
   const speedNext = useCallback(() => {
+  clearPause();
   if (state.speedCurrent < state.speedQueue.length - 1) {
   state.setSpeedCurrent(state.speedCurrent + 1);
   }
-  }, [state.speedCurrent, state.speedQueue.length, state.setSpeedCurrent]);
+  }, [clearPause, state.speedCurrent, state.speedQueue.length, state.setSpeedCurrent]);
 
   const speedPrev = useCallback(() => {
+  clearPause();
   if (state.speedCurrent > 0) {
   state.setSpeedCurrent(state.speedCurrent - 1);
   }
-  }, [state.speedCurrent, state.setSpeedCurrent]);
+  }, [clearPause, state.speedCurrent, state.setSpeedCurrent]);
 
   /* Speed mode, mounted once by whichever tree renders. State and handlers live here, above the layout, so a
   * rotation keeps the item, the queue position and the toast. A rating tap does not also call onNext: speedRate
-  * has already taken the rated item out of the queue, so the cursor points at the next one. */
+  * has already taken the rated item out of the queue, so the cursor points at the next one — unless the rating
+  * pauses the queue, in which case the item stays put with its inline area. */
   const shownSpeedItem = speedItem ?? finishedItem;
+  // Rating-model scheme v11.6, §2 — this item's own levels: the standard
+  // levels, or the item's override words mapped through the shared resolver
+  // (same pattern as ItemEditor / ReadOnlyItemView).
+  const speedTemplateItem = shownSpeedItem ? state.findItemById(shownSpeedItem.id) : undefined;
+  const speedItemLevels = resolveItemLevels(state.ratingLevels, speedTemplateItem ?? {});
+  const speedResult = shownSpeedItem ? state.getResult(shownSpeedItem.id) : undefined;
+  // Rating-model scheme v11.6, §3/§4 — the inline [Ignore] hides once a
+  // defect comment exists (the prompt condition is already satisfied).
+  const speedSummary = shownSpeedItem && speedTemplateItem ? assessItemSummary(
+  { id: shownSpeedItem.id, sectionId: state.sectionIdForItem(shownSpeedItem.id) ?? "", label: shownSpeedItem.label, ratingOptions: speedTemplateItem.ratingOptions, ratingCustom: speedTemplateItem.ratingCustom, tabs: (speedTemplateItem.tabs ?? {}) as SummaryCheckItem["tabs"] },
+  speedResult,
+  speedItemLevels,
+  defectCategories ?? [],
+  ) : null;
+  const speedCustomDefects = (((speedResult?.customComments as { defects?: CustomDefect[] } | undefined)?.defects) ?? []);
   const speedModeEl = state.speedMode && shownSpeedItem ? (
   <SpeedMode
   item={{
@@ -285,24 +342,35 @@ export function useEditorInteraction(ctx: {
   type: "rich",
   }}
   sectionTitle={shownSpeedItem.sectionName}
-  result={state.getResult(shownSpeedItem.id)}
+  result={speedResult ?? {}}
   finished={!speedItem}
   pendingUndo={pendingUndo}
   onPendingUndoChange={setPendingUndo}
   onRating={(rating) => {
-  const levelIdx = state.ratingLevels.findIndex(
-  (l) => l.id === rating,
-  );
-  if (levelIdx >= 0) speedRate(levelIdx);
+  const sectionId = state.sectionIdForItem(shownSpeedItem.id) ?? "";
+  const prevResult = state.getResult(shownSpeedItem.id, sectionId);
+  const prevRating = typeof prevResult?.rating === "string" ? (prevResult.rating as string) : null;
+  const levelIdx = speedItemLevels.findIndex((l) => l.id === rating);
+  if (levelIdx < 0) return;
+  const newLevel = speedItemLevels[levelIdx];
+  // The leave-defect prompt is read BEFORE the write; it only shows
+  // while the item stays paused (Defect → Monitor). A rating that
+  // advances leaves the item, which counts as [Keep note].
+  const triggersLeave = checkLeaveDefect(shownSpeedItem.id, sectionId, prevRating, rating);
+  const didPause = speedRate(levelIdx);
+  if (newLevel.isDefect === true) setLeavePrompt(null);
+  else if (triggersLeave && didPause) setLeavePrompt({ itemId: shownSpeedItem.id, sectionId });
   }}
   onPrev={speedPrev}
   onNext={speedNext}
-  onExit={() => state.setSpeedMode(false)}
+  onExit={() => { dismissLeavePrompt(); state.setSpeedMode(false); }}
   currentIndex={state.speedCurrent}
   totalCount={state.speedQueue.length}
   onNextItem={speedNext}
   onPrevItem={speedPrev}
   onJumpTo={(sectionId, itemId) => {
+  clearPause();
+  dismissLeavePrompt();
   state.selectSectionById(sectionId);
   state.setActiveItemId(itemId);
   state.setSpeedMode(false);
@@ -310,12 +378,68 @@ export function useEditorInteraction(ctx: {
   advanceOnRate={false}
   onUndoRating={undoSpeedRating}
   touch={isMobile}
-  ratingLevels={state.ratingLevels}
+  ratingLevels={speedItemLevels}
+  isCustom={hasRatingCustom(speedTemplateItem ?? {})}
+  paused={paused}
+  onContinue={speedContinueExit}
+  onSkip={speedSkipExit}
+  onIgnore={speedIgnoreExit}
+  onCollapseForm={speedCollapseForm}
+  onExpandForm={speedExpandForm}
+  customDefects={speedCustomDefects}
+  defectCategories={defectCategories}
+  onAddCustomDefect={(input) => {
+  const sid = state.sectionIdForItem(shownSpeedItem.id);
+  if (!sid) return;
+  // Forwarded and spread WHOLE — never destructured (same rule as the
+  // ordinary editor's defect form: a dropped field is a lost `trade`).
+  const d = makeCustomDefect(input);
+  if (d) findings.addCustomDefect(sid, shownSpeedItem.id, { ...d, comment: d.comment ?? "" });
+  }}
+  onToggleCustomDefect={(customId, included) => {
+  const sid = state.sectionIdForItem(shownSpeedItem.id);
+  if (sid) findings.toggleCustomDefect(sid, shownSpeedItem.id, customId, included);
+  }}
+  onAddDefectPhoto={(target) => onAddDefectPhoto?.(shownSpeedItem.id, target)}
+  photoUploading={photoUpload.busy}
+  onNotesChange={(notes) => {
+  const sid = state.sectionIdForItem(shownSpeedItem.id);
+  if (sid) findings.setNotes(sid, shownSpeedItem.id, notes);
+  }}
+  onNotesCommit={(notes) => {
+  const sid = state.sectionIdForItem(shownSpeedItem.id);
+  if (sid) findings.commitNotes(sid, shownSpeedItem.id, notes);
+  }}
+  hasDefectComment={speedSummary?.hasAnyDefect === true}
+  leavePrompt={leavePrompt?.itemId === shownSpeedItem.id}
+  onKeepDefectComment={dismissLeavePrompt}
+  onExcludeDefectComment={excludeLeaveDefects}
+  summaryBar={
+  <SummaryCountBar
+  state={state}
+  defectCategories={defectCategories}
+  alwaysVisible
+  onJump={(row) => {
+  // Rating-model scheme v11.6, §4 — a list row jumps to that item in
+  // the ordinary editor (exit Speed Mode, select the item). Re-entering
+  // Speed Mode rebuilds the queue from unrated items, which restores
+  // the queue position: rated items were already removed.
+  dismissLeavePrompt();
+  state.setSpeedMode(false);
+  state.selectSectionById(row.sectionId);
+  state.setActiveItemId(row.itemId);
+  }}
+  />
+  }
   sections={state.sections as Array<{ id: string; title?: string; name?: string; items?: Array<{ id: string; label?: string; name?: string }> }>}
   />
   ) : null;
   return {
     commitRating, handleRating, handleItemAttribute, speedUnrated, toggleSpeedMode, openSpeedMode,
     speedRate, speedModeEl, lastRatingSource, leavePrompt, excludeLeaveDefects, dismissLeavePrompt,
+    // Rating-model scheme v11.6, §3 — the keyboard needs the pause: while
+    // the inline form is open, Tab walks into it and Enter is [Continue].
+    speedInlineOpen: paused?.formOpen === true,
+    speedContinue: speedContinueExit,
   };
 }

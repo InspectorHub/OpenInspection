@@ -2,6 +2,12 @@ import { useCallback, useEffect, useRef, useState, type Dispatch, type MutableRe
 import type * as Y from "yjs";
 import { setRating as bindingSetRating } from "../collab/results-binding";
 import type { SpeedUndo } from "../components/editor/SpeedMode";
+import {
+  isMonitorLevel,
+  resolveItemLevels,
+  type EditorRatingLevel,
+  type ItemRatingWords,
+} from "../shared/rating-levels";
 
 /** One entry of the flat list Speed mode walks. */
 export interface SpeedItem {
@@ -10,6 +16,22 @@ export interface SpeedItem {
   sectionName: string;
   sectionIdx: number;
   rating: string | null;
+  /** Rating-model scheme v11.6, §2 — the item's own words + override
+   *  marker, so the queue resolves this item's levels (not the global
+   *  standard's) when it decides whether a rating pauses. */
+  ratingOptions?: readonly string[];
+  ratingCustom?: ItemRatingWords["ratingCustom"];
+}
+
+/**
+ * Rating-model scheme v11.6, §3 — a paused item: the queue stopped on a
+ * defect or monitor rating and the inline area is up. `formOpen` is the
+ * note form itself; Escape collapses the form only, the exits stay.
+ */
+export interface SpeedPause {
+  itemId: string;
+  kind: "defect" | "monitor";
+  formOpen: boolean;
 }
 
 /** The part of the editor state Speed mode reads and moves. */
@@ -18,7 +40,8 @@ export interface SpeedStateSlice {
   speedQueue: number[];
   speedCurrent: number;
   speedItemsRef: MutableRefObject<SpeedItem[]>;
-  ratingLevels: Array<{ id: string }>;
+  ratingLevels: EditorRatingLevel[];
+  getResult: (itemId: string, sectionId?: string) => Record<string, unknown>;
   setSpeedMode: Dispatch<SetStateAction<boolean>>;
   setSpeedQueue: Dispatch<SetStateAction<number[]>>;
   setSpeedCurrent: Dispatch<SetStateAction<number>>;
@@ -39,14 +62,26 @@ const SPEED_DONE_LINGER_MS = 3500;
  *   changed in between, the write goes to the recorded unit's finding, not the one now on screen.
  * - A previous value of '' (an old document's cleared rating) is written back as null.
  * - The toast's state is held here, above any layout tree, so it survives a rotation across a breakpoint.
+ *
+ * Rating-model scheme v11.6, §3 — pause: rating a defect or monitor level
+ * does NOT take the item out of the queue. The item stays on screen with an
+ * inline area (defect note + photo entry, or notes) and three exits:
+ * [Continue] advances, [Skip] advances and re-queues the item to the end
+ * once per inspection (a second Skip behaves as Continue), [Ignore]
+ * persistently ignores the pause for this item (written by the host) and
+ * advances. An ignored pause never pauses again: a defect rating skips the
+ * pause while `defectPromptDismissed` is set, a monitor rating while
+ * `monitorPauseDismissed` is set.
  */
-export function useSpeedRating({ state, commitRating, doc, activeUnitId, onUndoUnavailable }: {
+export function useSpeedRating({ state, commitRating, doc, activeUnitId, onUndoUnavailable, onIgnore }: {
   state: SpeedStateSlice;
   commitRating: (sectionId: string, itemId: string, rating: string | null) => void;
   doc: Y.Doc | null;
   activeUnitId: string | null;
   /** Called when an Undo cannot be written (no live document to write the other unit's finding into), so the person is told instead of seeing nothing happen. */
   onUndoUnavailable?: () => void;
+  /** Persist a pause ignore for one item (the host writes the collab-doc flag). */
+  onIgnore?: (itemId: string, kind: "defect" | "monitor") => void;
 }) {
   // The toast outlives the render that rated: what it needs later is read from refs, not from that render's closure.
   const queueRef = useRef(state.speedQueue);
@@ -56,26 +91,103 @@ export function useSpeedRating({ state, commitRating, doc, activeUnitId, onUndoU
   const ratedUnit = useRef(new Map<string, string | null>());
   const lastRated = useRef<SpeedItem | null>(null);
   const [pendingUndo, setPendingUndo] = useState<SpeedUndo | null>(null);
+  const [paused, setPaused] = useState<SpeedPause | null>(null);
+  const pausedRef = useRef(paused);
+  pausedRef.current = paused;
+  // [Skip] re-queues an item once per inspection; a second Skip on the
+  // re-queued item behaves as [Continue], or the queue would never finish.
+  const skippedOnceRef = useRef(new Set<string>());
+
+  /** Take the item at the cursor out of the queue, keeping the cursor valid. */
+  const removeCurrentFromQueue = useCallback(() => {
+    const newQueue = [...queueRef.current];
+    newQueue.splice(state.speedCurrent, 1);
+    state.setSpeedQueue(newQueue);
+    if (newQueue.length > 0 && state.speedCurrent >= newQueue.length) state.setSpeedCurrent(newQueue.length - 1);
+  }, [state]);
+
+  const clearPause = useCallback(() => setPaused(null), []);
 
   const speedRate = useCallback(
-    (levelIdx: number) => {
-      if (!state.speedMode) return;
-      const qi = state.speedQueue[state.speedCurrent];
-      if (qi == null) return;
-      const item = state.speedItemsRef.current[qi];
-      if (!item || !state.ratingLevels[levelIdx]) return;
+    (levelIdx: number): boolean => {
+      if (!state.speedMode) return false;
+      const qi = state.speedQueue.at(state.speedCurrent);
+      if (qi == null) return false;
+      const item = state.speedItemsRef.current.at(qi);
+      if (!item) return false;
+      const itemLevels = resolveItemLevels(state.ratingLevels, item);
+      const level = itemLevels.at(levelIdx);
+      if (!level) return false;
       const sid = state.sectionIdForItem(item.id);
-      if (sid) commitRating(sid, item.id, state.ratingLevels[levelIdx].id);
+      if (sid) commitRating(sid, item.id, level.id);
       ratedUnit.current.set(item.id, unitRef.current);
       lastRated.current = item;
-      // Remove from queue + auto-advance
-      const newQueue = [...state.speedQueue];
-      newQueue.splice(state.speedCurrent, 1);
-      state.setSpeedQueue(newQueue);
-      if (newQueue.length > 0 && state.speedCurrent >= newQueue.length) state.setSpeedCurrent(newQueue.length - 1);
+      const result = state.getResult(item.id, sid ?? undefined);
+      const isDefect = level.isDefect === true || level.severity === "significant";
+      const ignoredDefect = result.defectPromptDismissed === true;
+      const ignoredMonitor = result.monitorPauseDismissed === true;
+      if (isDefect && !ignoredDefect) {
+        setPaused({ itemId: item.id, kind: "defect", formOpen: true });
+        return true;
+      }
+      if (isMonitorLevel(level) && !ignoredMonitor) {
+        setPaused({ itemId: item.id, kind: "monitor", formOpen: true });
+        return true;
+      }
+      // A non-pausing rating (or an ignored pause) leaves the item: the
+      // auto-expanded area collapses with it, content already written kept.
+      if (pausedRef.current?.itemId === item.id) setPaused(null);
+      removeCurrentFromQueue();
+      return false;
     },
-    [state, commitRating],
+    [state, commitRating, removeCurrentFromQueue],
   );
+
+  /** [Continue]: the pause is over; the item leaves the queue. */
+  const speedContinue = useCallback(() => {
+    if (!pausedRef.current) return;
+    setPaused(null);
+    removeCurrentFromQueue();
+  }, [removeCurrentFromQueue]);
+
+  /**
+   * [Skip]: advance, and show the item once more later — at the end of the
+   * queue. Only once per item per inspection; a second Skip behaves as
+   * [Continue].
+   */
+  const speedSkip = useCallback(() => {
+    const pause = pausedRef.current;
+    if (!pause) return;
+    const flatIdx = state.speedItemsRef.current.findIndex((it) => it.id === pause.itemId);
+    setPaused(null);
+    const newQueue = [...queueRef.current];
+    newQueue.splice(state.speedCurrent, 1);
+    if (flatIdx >= 0 && !skippedOnceRef.current.has(pause.itemId)) {
+      skippedOnceRef.current.add(pause.itemId);
+      newQueue.push(flatIdx);
+    }
+    state.setSpeedQueue(newQueue);
+    if (newQueue.length > 0 && state.speedCurrent >= newQueue.length) state.setSpeedCurrent(newQueue.length - 1);
+  }, [state]);
+
+  /** [Ignore]: persist the ignore for this item, then advance. */
+  const speedIgnore = useCallback(() => {
+    const pause = pausedRef.current;
+    if (!pause) return;
+    onIgnore?.(pause.itemId, pause.kind);
+    setPaused(null);
+    removeCurrentFromQueue();
+  }, [onIgnore, removeCurrentFromQueue]);
+
+  /** Escape: collapse the inline form only — no advance, the item stays. */
+  const speedCollapseForm = useCallback(() => {
+    setPaused((p) => (p && p.formOpen ? { ...p, formOpen: false } : p));
+  }, []);
+
+  /** Re-open the collapsed form (the exits stay visible while collapsed). */
+  const speedExpandForm = useCallback(() => {
+    setPaused((p) => (p && !p.formOpen ? { ...p, formOpen: true } : p));
+  }, []);
 
   const undoSpeedRating = useCallback(
     (itemId: string, previous: string | null) => {
@@ -94,6 +206,7 @@ export function useSpeedRating({ state, commitRating, doc, activeUnitId, onUndoU
         return;
       }
       commitRating(sid, itemId, restored);
+      if (pausedRef.current?.itemId === itemId) setPaused(null);
       if (restored) return;
       const flatIdx = state.speedItemsRef.current.findIndex((it) => it.id === itemId);
       if (flatIdx < 0 || queueRef.current.includes(flatIdx)) return;
@@ -113,8 +226,11 @@ export function useSpeedRating({ state, commitRating, doc, activeUnitId, onUndoU
     return () => clearTimeout(t);
   }, [done, setSpeedMode]);
   useEffect(() => {
-    if (!state.speedMode) setPendingUndo(null);
+    if (!state.speedMode) {
+      setPendingUndo(null);
+      setPaused(null);
+    }
   }, [state.speedMode]);
 
-  return { speedRate, undoSpeedRating, finishedItem: done ? lastRated.current : null, pendingUndo, setPendingUndo };
+  return { speedRate, undoSpeedRating, finishedItem: done ? lastRated.current : null, pendingUndo, setPendingUndo, paused, speedContinue, speedSkip, speedIgnore, speedCollapseForm, speedExpandForm, clearPause };
 }

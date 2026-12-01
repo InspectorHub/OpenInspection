@@ -35,6 +35,9 @@ export interface RatingSegmentProps {
   /** Accessible name for the radiogroup. */
   ariaLabel?: string;
   className?: string;
+  /** Rating-model scheme v11.6, §2 — batch rating with an empty
+   *  intersection: the tiles are inert and the bar states the reason. */
+  disabled?: boolean;
 }
 
 /* Single source of truth for severity-tone -> token mapping. `warn` uses the
@@ -120,6 +123,7 @@ export function RatingSegment({
   size = "md",
   ariaLabel,
   className = "",
+  disabled = false,
 }: RatingSegmentProps) {
   const btnRefs = React.useRef<(HTMLButtonElement | null)[]>([]);
 
@@ -129,6 +133,7 @@ export function RatingSegment({
   const focusIndex = selectedIndex < 0 ? 0 : selectedIndex;
 
   function select(index: number) {
+    if (disabled) return;
     const n = ratings.length;
     if (n === 0) return;
     const clamped = ((index % n) + n) % n;
@@ -206,8 +211,9 @@ export function RatingSegment({
             aria-checked={selected}
             aria-label={r.label}
             title={title}
-            tabIndex={i === focusIndex ? 0 : -1}
-            onClick={() => onChange(r.value)}
+            tabIndex={disabled ? -1 : (i === focusIndex ? 0 : -1)}
+            disabled={disabled}
+            onClick={() => { if (!disabled) onChange(r.value); }}
             onKeyDown={(e) => onKeyDown(e, i)}
             className={`transition-colors focus:outline-none focus:shadow-ih-focus ${sizeClass} ${
               tokenFill ? "bg-ih-bg-muted text-ih-fg-1 border border-ih-border" : colour ? "" : toneClass

@@ -20,11 +20,19 @@ const ITEMS = [
   { id: "i1", label: "One", sectionName: "S", sectionIdx: 0, rating: null },
   { id: "i2", label: "Two", sectionName: "S", sectionIdx: 0, rating: null },
 ];
-const LEVELS = [{ id: "ok", label: "OK" }, { id: "def", label: "Def" }];
+// Rating-model scheme v11.6, §3 — the pause tests need real severities:
+// `def` is a defect level (pauses), `mon` a monitor level (pauses),
+// `ok` a plain level (advances).
+const LEVELS = [
+  { id: "ok", label: "OK", severity: "good" },
+  { id: "mon", label: "Monitor", severity: "marginal", pausesAdvance: true },
+  { id: "def", label: "Def", severity: "significant", isDefect: true, pausesAdvance: true },
+];
 
-function setup(opts: { activeUnitId?: string | null; noDoc?: boolean; onUndoUnavailable?: () => void } = {}) {
+function setup(opts: { activeUnitId?: string | null; noDoc?: boolean; onUndoUnavailable?: () => void; results?: Record<string, Record<string, unknown>>; onIgnore?: (itemId: string, kind: "defect" | "monitor") => void } = {}) {
   const doc = new Y.Doc();
   const writes: unknown[][] = [];
+  const results = opts.results ?? {};
   const hook = renderHook(
     ({ activeUnitId }: { activeUnitId: string | null }) => {
       const [speedMode, setSpeedMode] = useState(true);
@@ -33,12 +41,13 @@ function setup(opts: { activeUnitId?: string | null; noDoc?: boolean; onUndoUnav
       const speedItemsRef = useRef(ITEMS);
       const state: SpeedStateSlice = {
         speedMode, speedQueue, speedCurrent, speedItemsRef, ratingLevels: LEVELS,
+        getResult: (itemId) => results[itemId] ?? {},
         setSpeedMode, setSpeedQueue, setSpeedCurrent,
         sectionIdForItem: () => "s1",
         setDirty: () => {},
       };
       const commitRating = (sid: string, id: string, r: string | null) => { writes.push([sid, id, r]); };
-      return { state, api: useSpeedRating({ state, commitRating, doc: opts.noDoc ? null : doc, activeUnitId, onUndoUnavailable: opts.onUndoUnavailable }) };
+      return { state, api: useSpeedRating({ state, commitRating, doc: opts.noDoc ? null : doc, activeUnitId, onUndoUnavailable: opts.onUndoUnavailable, onIgnore: opts.onIgnore }) };
     },
     { initialProps: { activeUnitId: opts.activeUnitId ?? null } },
   );
@@ -109,5 +118,143 @@ describe("useSpeedRating", () => {
     act(() => hook.result.current.api.undoSpeedRating("i1", "ok"));
     expect(onUndoUnavailable).not.toHaveBeenCalled();
     expect(readResultMap(doc)["u1:s1:i1"]?.rating).toBe("ok");
+  });
+
+  it("rating a Defect level pauses: the item stays in the queue", () => {
+    const { hook, writes } = setup();
+    let paused: boolean | undefined;
+    act(() => { paused = hook.result.current.api.speedRate(2); });
+    expect(paused).toBe(true);
+    expect(writes).toEqual([["s1", "i1", "def"]]);
+    expect(hook.result.current.state.speedQueue).toEqual([0, 1]);
+    expect(hook.result.current.api.paused).toEqual({ itemId: "i1", kind: "defect", formOpen: true });
+  });
+
+  it("rating a Monitor level pauses the same way", () => {
+    const { hook } = setup();
+    act(() => { hook.result.current.api.speedRate(1); });
+    expect(hook.result.current.state.speedQueue).toEqual([0, 1]);
+    expect(hook.result.current.api.paused).toEqual({ itemId: "i1", kind: "monitor", formOpen: true });
+  });
+
+  it("CONTROL - a plain level still advances and never pauses", () => {
+    const { hook } = setup();
+    let paused: boolean | undefined;
+    act(() => { paused = hook.result.current.api.speedRate(0); });
+    expect(paused).toBe(false);
+    expect(hook.result.current.state.speedQueue).toEqual([1]);
+    expect(hook.result.current.api.paused).toBeNull();
+  });
+
+  it("a defect level does not pause when its Defect prompt was ignored", () => {
+    const { hook } = setup({ results: { i1: { defectPromptDismissed: true } } });
+    act(() => { hook.result.current.api.speedRate(2); });
+    expect(hook.result.current.state.speedQueue).toEqual([1]);
+    expect(hook.result.current.api.paused).toBeNull();
+  });
+
+  it("a monitor level does not pause when told not to pause on this item", () => {
+    const { hook } = setup({ results: { i1: { monitorPauseDismissed: true } } });
+    act(() => { hook.result.current.api.speedRate(1); });
+    expect(hook.result.current.state.speedQueue).toEqual([1]);
+    expect(hook.result.current.api.paused).toBeNull();
+  });
+
+  it("a custom word in defectOptions pauses like a Defect level", () => {
+    const customItems = [
+      { ...ITEMS[0], ratingOptions: ["Good", "Needs Repair"], ratingCustom: { defectOptions: ["Needs Repair"] } },
+      ITEMS[1],
+    ];
+    const doc = new Y.Doc();
+    const writes: unknown[][] = [];
+    const hook = renderHook(() => {
+      const [speedMode, setSpeedMode] = useState(true);
+      const [speedQueue, setSpeedQueue] = useState([0, 1]);
+      const [speedCurrent, setSpeedCurrent] = useState(0);
+      const speedItemsRef = useRef(customItems);
+      const state: SpeedStateSlice = {
+        speedMode, speedQueue, speedCurrent, speedItemsRef, ratingLevels: LEVELS,
+        getResult: () => ({}),
+        setSpeedMode, setSpeedQueue, setSpeedCurrent,
+        sectionIdForItem: () => "s1",
+        setDirty: () => {},
+      };
+      const commitRating = (sid: string, id: string, r: string | null) => { writes.push([sid, id, r]); };
+      return { state, api: useSpeedRating({ state, commitRating, doc, activeUnitId: null }) };
+    });
+    act(() => { hook.result.current.api.speedRate(1); });
+    expect(writes).toEqual([["s1", "i1", "Needs Repair"]]);
+    expect(hook.result.current.api.paused).toEqual({ itemId: "i1", kind: "defect", formOpen: true });
+    expect(hook.result.current.state.speedQueue).toEqual([0, 1]);
+  });
+
+  it("re-rating a paused item to a plain level collapses the pause and advances", () => {
+    const { hook } = setup();
+    act(() => { hook.result.current.api.speedRate(2); });
+    expect(hook.result.current.api.paused?.kind).toBe("defect");
+    act(() => { hook.result.current.api.speedRate(0); });
+    expect(hook.result.current.api.paused).toBeNull();
+    expect(hook.result.current.state.speedQueue).toEqual([1]);
+  });
+
+  it("re-rating a paused item to the other pausing kind follows the rating", () => {
+    const { hook } = setup();
+    act(() => { hook.result.current.api.speedRate(2); });
+    act(() => { hook.result.current.api.speedRate(1); });
+    expect(hook.result.current.api.paused).toEqual({ itemId: "i1", kind: "monitor", formOpen: true });
+    expect(hook.result.current.state.speedQueue).toEqual([0, 1]);
+  });
+
+  it("[Continue] advances and clears the pause", () => {
+    const { hook } = setup();
+    act(() => { hook.result.current.api.speedRate(2); });
+    act(() => { hook.result.current.api.speedContinue(); });
+    expect(hook.result.current.api.paused).toBeNull();
+    expect(hook.result.current.state.speedQueue).toEqual([1]);
+    expect(hook.result.current.state.speedCurrent).toBe(0);
+  });
+
+  it("[Skip] advances and re-queues the item at the end, once", () => {
+    const { hook } = setup();
+    act(() => { hook.result.current.api.speedRate(2); });
+    act(() => { hook.result.current.api.speedSkip(); });
+    // i1 left the front and is now last; i2 is on screen.
+    expect(hook.result.current.state.speedQueue).toEqual([1, 0]);
+    expect(hook.result.current.api.paused).toBeNull();
+    // Rate i2 plain, then i1 comes back and pauses again.
+    act(() => { hook.result.current.api.speedRate(0); });
+    expect(hook.result.current.state.speedQueue).toEqual([0]);
+    act(() => { hook.result.current.api.speedRate(2); });
+    expect(hook.result.current.api.paused?.itemId).toBe("i1");
+    // A second Skip on the re-queued item behaves as Continue: no re-queue.
+    act(() => { hook.result.current.api.speedSkip(); });
+    expect(hook.result.current.state.speedQueue).toEqual([]);
+  });
+
+  it("[Ignore] persists the ignore for the item, then advances", () => {
+    const onIgnore = vi.fn();
+    const { hook } = setup({ onIgnore });
+    act(() => { hook.result.current.api.speedRate(1); });
+    act(() => { hook.result.current.api.speedIgnore(); });
+    expect(onIgnore).toHaveBeenCalledWith("i1", "monitor");
+    expect(hook.result.current.state.speedQueue).toEqual([1]);
+    expect(hook.result.current.api.paused).toBeNull();
+  });
+
+  it("Escape collapses the form only: the pause and the item stay", () => {
+    const { hook } = setup();
+    act(() => { hook.result.current.api.speedRate(2); });
+    act(() => { hook.result.current.api.speedCollapseForm(); });
+    expect(hook.result.current.api.paused).toEqual({ itemId: "i1", kind: "defect", formOpen: false });
+    expect(hook.result.current.state.speedQueue).toEqual([0, 1]);
+    act(() => { hook.result.current.api.speedExpandForm(); });
+    expect(hook.result.current.api.paused?.formOpen).toBe(true);
+  });
+
+  it("leaving Speed Mode clears the pause", () => {
+    const { hook } = setup();
+    act(() => { hook.result.current.api.speedRate(2); });
+    act(() => { hook.result.current.state.setSpeedMode(false); });
+    expect(hook.result.current.api.paused).toBeNull();
   });
 });

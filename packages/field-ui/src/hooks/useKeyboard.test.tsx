@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import React from "react";
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, cleanup, fireEvent } from "@testing-library/react";
+import { render, cleanup, fireEvent, screen } from "@testing-library/react";
 import { useLayer } from "@core/shared-ui";
 import { useKeyboard, type KeyboardHandlers } from "./useKeyboard";
 
@@ -83,5 +83,97 @@ describe("useKeyboard comment-library keys", () => {
     const h = handlers({ onOpenLibrary: undefined, onOpenSnippets: undefined, onSaveAsSnippet: undefined });
     render(<Harness h={h} layerOpen={false} />);
     expect(fireEvent.keyDown(window, { key, ...mods })).toBe(true);
+  });
+});
+
+/**
+ * Rating-model scheme v11.6, §3 — Speed Mode with the inline area open:
+ * the hotkeys run 1–9, Tab walks into the note field instead of the next
+ * item, Enter is [Continue], and a field in focus takes typed keys.
+ */
+describe("useKeyboard Speed Mode inline area", () => {
+  function speedHandlers(over: Partial<KeyboardHandlers> = {}): KeyboardHandlers {
+    return handlers({
+      speedMode: true,
+      onSpeedRate: vi.fn(),
+      onSpeedNext: vi.fn(),
+      onSpeedPrev: vi.fn(),
+      onSpeedOpenEditor: vi.fn(),
+      onSpeedContinue: vi.fn(),
+      ...over,
+    });
+  }
+
+  it("hotkeys run 1–9 in Speed Mode", () => {
+    const h = speedHandlers();
+    render(<Harness h={h} layerOpen={false} />);
+    fireEvent.keyDown(window, { key: "6" });
+    expect(h.onSpeedRate).toHaveBeenCalledWith(5);
+    fireEvent.keyDown(window, { key: "9" });
+    expect(h.onSpeedRate).toHaveBeenCalledWith(8);
+  });
+
+  it("CONTROL - a digit outside 1–9 does not rate", () => {
+    const h = speedHandlers();
+    render(<Harness h={h} layerOpen={false} />);
+    fireEvent.keyDown(window, { key: "0" });
+    expect(h.onSpeedRate).not.toHaveBeenCalled();
+  });
+
+  it("Tab advances while the inline area is closed", () => {
+    const h = speedHandlers();
+    render(<Harness h={h} layerOpen={false} />);
+    fireEvent.keyDown(window, { key: "Tab" });
+    expect(h.onSpeedNext).toHaveBeenCalledTimes(1);
+  });
+
+  it("Tab does not advance while the inline area is open (focus walks into the field)", () => {
+    const h = speedHandlers({ speedInlineOpen: true });
+    render(<Harness h={h} layerOpen={false} />);
+    expect(fireEvent.keyDown(window, { key: "Tab" })).toBe(true);
+    expect(h.onSpeedNext).not.toHaveBeenCalled();
+  });
+
+  it("Enter opens the editor while the inline area is closed", () => {
+    const h = speedHandlers();
+    render(<Harness h={h} layerOpen={false} />);
+    fireEvent.keyDown(window, { key: "Enter" });
+    expect(h.onSpeedOpenEditor).toHaveBeenCalledTimes(1);
+    expect(h.onSpeedContinue).not.toHaveBeenCalled();
+  });
+
+  it("Enter is [Continue] while the inline area is open", () => {
+    const h = speedHandlers({ speedInlineOpen: true });
+    render(<Harness h={h} layerOpen={false} />);
+    fireEvent.keyDown(window, { key: "Enter" });
+    expect(h.onSpeedContinue).toHaveBeenCalledTimes(1);
+    expect(h.onSpeedOpenEditor).not.toHaveBeenCalled();
+  });
+
+  it("a digit typed in a field does not rate", () => {
+    function FieldHarness({ h }: { h: KeyboardHandlers }) {
+      useKeyboard(h);
+      return <input data-testid="note-field" />;
+    }
+    const h = speedHandlers({ speedInlineOpen: true });
+    render(<FieldHarness h={h} />);
+    (screen.getByTestId("note-field") as HTMLInputElement).focus();
+    fireEvent.keyDown(window, { key: "2" });
+    expect(h.onSpeedRate).not.toHaveBeenCalled();
+    // ... and the key still types into the field.
+    fireEvent.change(screen.getByTestId("note-field"), { target: { value: "2" } });
+    expect((screen.getByTestId("note-field") as HTMLInputElement).value).toBe("2");
+  });
+
+  it("Tab in a field does not advance either", () => {
+    function FieldHarness({ h }: { h: KeyboardHandlers }) {
+      useKeyboard(h);
+      return <input data-testid="note-field" />;
+    }
+    const h = speedHandlers({ speedInlineOpen: true });
+    render(<FieldHarness h={h} />);
+    (screen.getByTestId("note-field") as HTMLInputElement).focus();
+    fireEvent.keyDown(window, { key: "Tab" });
+    expect(h.onSpeedNext).not.toHaveBeenCalled();
   });
 });

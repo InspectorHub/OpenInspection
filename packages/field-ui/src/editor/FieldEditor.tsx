@@ -160,9 +160,20 @@ function FieldEditorInner({ data, pageReadOnly, liveWhenReadOnly, onServerLocked
   const {
     commitRating, handleRating, handleItemAttribute, speedUnrated, toggleSpeedMode, openSpeedMode,
     speedRate, speedModeEl, lastRatingSource, leavePrompt, excludeLeaveDefects, dismissLeavePrompt,
+    speedInlineOpen, speedContinue,
   } = useEditorInteraction({
   state, findings, inspectionPrefs, prefsLoaded, notify, writeDoc, activeUnitId, dataSource,
-  isMobile, readOnly, photoUpload,
+  isMobile, readOnly, photoUpload, defectCategories: data.defectCategories,
+  onAddDefectPhoto: (itemId, target) => {
+  // Same camera/library split as the ordinary editor's defect photo
+  // entry, scoped to the Speed Mode item instead of the active item.
+  pendingPhotoTargetRef.current = target;
+  if (isMobile) {
+  setAddMediaChooser({ itemId });
+  } else {
+  libraryInputRef.current?.click();
+  }
+  },
  });
 
   const { tagChipRow, toggleTag, handleCloneLast, PRESET_TAGS } = useEditorTags({
@@ -173,7 +184,7 @@ function FieldEditorInner({ data, pageReadOnly, liveWhenReadOnly, onServerLocked
   state, findings, handleRating, commitRating, toggleSpeedMode, speedRate, openSnippets, caps,
   comments, commentLibraryItems, serverComments, isMobile, readOnly, pendingPhotoTargetRef,
   setAddMediaChooser, libraryInputRef, handleCloneLast, inspectionPrefs, publishFlow,
-  setTagPickerOpen,
+  setTagPickerOpen, speedInlineOpen, speedContinue,
  });
 
   const {

@@ -1,8 +1,12 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
-import { Icon, Button, useDialogBehavior } from '@core/shared-ui';
+import { useState, useEffect, useCallback, useRef, type ReactNode } from 'react';
+import { Icon, Button, useDialogBehavior, useLayer } from '@core/shared-ui';
 import { usePointerGesture } from '../../hooks/usePointerGesture';
 import { MobileBottomDrawer } from '../MobileBottomDrawer';
 import { SpeedModeUndoToast } from './SpeedModeUndoToast';
+import { SpeedModeInlineArea, type SpeedInlineDefect } from './SpeedModeInlineArea';
+import type { SpeedPause } from '../../hooks/useSpeedRating';
+import type { CustomDefectCategory } from '../../shared/custom-defects';
+import type { DefectTrade } from '../../shared/defect-fields';
 import { shouldShowSpeedModeCoach, markSpeedModeCoached } from '../../shared/speedmode-coach';
 import { m } from "../../i18n";
 
@@ -60,6 +64,44 @@ interface SpeedModeProps {
    */
   pendingUndo?: SpeedUndo | null;
   onPendingUndoChange?: (undo: SpeedUndo | null) => void;
+  /**
+   * Rating-model scheme v11.6, §2 — this item carries its own rating words:
+   * the button row gets a group-level visual distinction (outline + tint),
+   * not just a badge, because inspectors tap by position.
+   */
+  isCustom?: boolean;
+  /**
+   * Rating-model scheme v11.6, §3 — the pause: a defect or monitor rating
+   * stopped the queue on this item and the inline area is up.
+   */
+  paused?: SpeedPause | null;
+  onContinue?: () => void;
+  onSkip?: () => void;
+  onIgnore?: () => void;
+  onCollapseForm?: () => void;
+  onExpandForm?: () => void;
+  /** Field-authored custom defects already on this item (defect area rows). */
+  customDefects?: SpeedInlineDefect[];
+  defectCategories?: Array<{ id: string; name: string }>;
+  onAddCustomDefect?: (input: { title: string; comment: string; category: CustomDefectCategory; trade?: DefectTrade | null }) => void;
+  onToggleCustomDefect?: (customId: string, included: boolean) => void;
+  onAddDefectPhoto?: (target: { kind: "canned" | "custom"; id: string }) => void;
+  photoUploading?: boolean;
+  onNotesChange?: (notes: string) => void;
+  onNotesCommit?: (notes: string) => void;
+  /** A defect comment already exists: the inline [Ignore] hides. */
+  hasDefectComment?: boolean;
+  /** The leave-defect prompt for this item (Defect → non-defect with an
+   *  included defect comment). */
+  leavePrompt?: boolean;
+  onKeepDefectComment?: () => void;
+  onExcludeDefectComment?: () => void;
+  /**
+   * Rating-model scheme v11.6, §4 — the summary count, rendered inside
+   * Speed Mode (the header bar sits under this overlay). The host passes
+   * the shared count bar; tapping a row jumps out of Speed Mode.
+   */
+  summaryBar?: ReactNode;
 }
 
 export interface SpeedUndo { message: string; onUndo: () => void; keep?: boolean }
@@ -110,6 +152,26 @@ export function SpeedMode({
   finished = false,
   pendingUndo: hostUndo,
   onPendingUndoChange,
+  isCustom = false,
+  paused,
+  onContinue,
+  onSkip,
+  onIgnore,
+  onCollapseForm,
+  onExpandForm,
+  customDefects,
+  defectCategories,
+  onAddCustomDefect,
+  onToggleCustomDefect,
+  onAddDefectPhoto,
+  photoUploading,
+  onNotesChange,
+  onNotesCommit,
+  hasDefectComment = false,
+  leavePrompt = false,
+  onKeepDefectComment,
+  onExcludeDefectComment,
+  summaryBar,
 }: SpeedModeProps) {
   const [showJumpTo, setShowJumpTo] = useState(false);
   const [ownUndo, setOwnUndo] = useState<SpeedUndo | null>(null);
@@ -155,6 +217,29 @@ export function SpeedMode({
   const rootRef = useRef<HTMLDivElement>(null);
   useDialogBehavior(!!item, onExit, rootRef, rootRef, { trapTab: false });
 
+  // Rating-model scheme v11.6, §3 — the pause belongs to the item on
+  // screen; a stale pause for another item never renders its area.
+  const pausedForItem = paused && item && paused.itemId === item.id ? paused : null;
+  // Escape collapses the inline form only — the layer sits above Speed
+  // Mode's own dialog layer, so a first Escape collapses and a second one
+  // exits. No layer while the form is collapsed: Escape exits as before.
+  useLayer(pausedForItem?.formOpen === true, { onEscape: () => onCollapseForm?.() });
+
+  // Rating-model scheme v11.6, §3 — [Continue] is the default button:
+  // Enter advances while paused, unless focus is in a field (where Enter
+  // types) or on a button (which handles Enter itself). Stopping
+  // propagation keeps the window-level hotkey from opening the editor.
+  const onRootKeyDown = (e: React.KeyboardEvent) => {
+    if (!pausedForItem || e.key !== "Enter") return;
+    const target = e.target as HTMLElement;
+    const tag = target.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target.isContentEditable) return;
+    if (target.closest("button")) return;
+    e.preventDefault();
+    e.stopPropagation();
+    onContinue?.();
+  };
+
   if (!item) return null;
 
   const levels = ratingLevels && ratingLevels.length > 0 ? ratingLevels : SPEED_FALLBACK_LEVELS;
@@ -196,12 +281,17 @@ export function SpeedMode({
   });
 
   return (
+    // The overlay root is a focusable dialog (role="dialog", tabIndex={-1}) that owns Enter-to-advance; the
+    // handler belongs here, not on a child, because focus must stay on the rating row while the inline area
+    // is open (§3).
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
     <div
       ref={rootRef}
       role="dialog"
       aria-modal="true"
       aria-label={m.editor_speedmode_aria_label()}
       tabIndex={-1}
+      onKeyDown={onRootKeyDown}
       // Focus now lives in the dialog, so the single-key shortcuts (0 clear, N not applicable, P photo) must be
       // allowed from it; they are otherwise scoped to <body> and data-shortcut-scope containers.
       data-shortcut-scope=""
@@ -211,8 +301,11 @@ export function SpeedMode({
       {/* Top bar */}
       <div className={`h-12 flex items-center justify-between px-4 border-b border-ih-border${touch ? " gap-2 shrink-0" : ""}`}>
         <span className={`text-[12px] text-ih-fg-3 font-bold uppercase tracking-wide${touch ? " truncate min-w-0" : ""}`}>{sectionTitle}</span>
-        <span className={`text-[12px] text-ih-fg-3 font-mono${touch ? " shrink-0" : ""}`}>{finished ? "" : `${currentIndex + 1} / ${totalCount}`}</span>
-        <Button variant="ghost" size="sm" onClick={onExit} className={touch ? "min-h-11 shrink-0 touch-manipulation" : undefined}>{m.editor_speedmode_exit()}</Button>
+        <span className="flex items-center gap-2 shrink-0">
+          <span className={`text-[12px] text-ih-fg-3 font-mono${touch ? " shrink-0" : ""}`}>{finished ? "" : `${currentIndex + 1} / ${totalCount}`}</span>
+          {summaryBar}
+          <Button variant="ghost" size="sm" onClick={onExit} className={touch ? "min-h-11 shrink-0 touch-manipulation" : undefined}>{m.editor_speedmode_exit()}</Button>
+        </span>
       </div>
 
       {/* Item — gesture surface wraps the title/status area, NOT the rating buttons */}
@@ -229,8 +322,49 @@ export function SpeedMode({
           )}
         </div>
 
-        {/* Large rating buttons (kept outside gesture surface so taps fire cleanly) */}
-        {!touch && !finished && <div className="flex gap-3 flex-wrap justify-center">{tiles}</div>}
+        {/* Large rating buttons (kept outside gesture surface so taps fire cleanly).
+            Rating-model scheme v11.6, §2 — a custom item's button row is a
+            visually distinct group (outline + tint), not just a badge. */}
+        {!touch && !finished && (
+          <div className={isCustom ? "rounded-xl border-2 border-ih-primary/60 bg-ih-primary-tint/40 p-2" : undefined}>
+            <div className="flex gap-3 flex-wrap justify-center">{tiles}</div>
+            {isCustom && (
+              <p data-testid="speedmode-custom-badge" className="mt-2 text-center text-[11px] font-bold text-ih-fg-3">{m.editor_item_custom_badge()}</p>
+            )}
+          </div>
+        )}
+
+        {/* Rating-model scheme v11.6, §3 — the inline pause area: the
+            defect area (note + photo) or the notes area, with its three
+            exits. It sits between the rating row and the nav so Tab from a
+            tile reaches its first field. */}
+        {pausedForItem && !finished && onAddCustomDefect && onContinue && onSkip && onIgnore && onCollapseForm && onExpandForm && onNotesChange && onNotesCommit && (
+          <div className={`w-full flex justify-center ${touch ? "mt-3 px-1" : "mt-6"}`}>
+            <SpeedModeInlineArea
+              key={item.id}
+              itemId={item.id}
+              kind={pausedForItem.kind}
+              formOpen={pausedForItem.formOpen}
+              customDefects={customDefects ?? []}
+              defectCategories={defectCategories}
+              onAddCustomDefect={onAddCustomDefect}
+              onToggleCustomDefect={onToggleCustomDefect}
+              onAddDefectPhoto={onAddDefectPhoto}
+              photoUploading={photoUploading}
+              notes={typeof result.notes === "string" ? (result.notes as string) : ""}
+              onNotesChange={onNotesChange}
+              onNotesCommit={onNotesCommit}
+              hasDefectComment={hasDefectComment}
+              leavePrompt={leavePrompt}
+              onKeepDefectComment={onKeepDefectComment}
+              onExcludeDefectComment={onExcludeDefectComment}
+              onContinue={onContinue}
+              onSkip={onSkip}
+              onIgnore={onIgnore}
+              onExpandForm={onExpandForm}
+            />
+          </div>
+        )}
 
         {/* Nav */}
         {!finished && <div className={`flex gap-4 ${touch ? "mt-2" : "mt-8"}`}>
@@ -246,9 +380,12 @@ export function SpeedMode({
 
       {/* Touch: the rating row sits at the bottom, in thumb reach, outside the gesture surface */}
       {touch && !finished && (
-        <div data-testid="speedmode-ratings" className="flex flex-wrap gap-2 px-4 pt-3 shrink-0">
+        <div data-testid="speedmode-ratings" className={`flex flex-wrap gap-2 px-4 pt-3 shrink-0${isCustom ? " rounded-xl border-2 border-ih-primary/60 bg-ih-primary-tint/40" : ""}`}>
           {tiles}
         </div>
+      )}
+      {touch && !finished && isCustom && (
+        <p data-testid="speedmode-custom-badge" className="mt-1 px-4 text-[11px] font-bold text-ih-fg-3">{m.editor_item_custom_badge()}</p>
       )}
 
       {/* Footer */}

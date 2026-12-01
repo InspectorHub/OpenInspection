@@ -14,6 +14,14 @@ export interface CustomDefectFormProps {
   saveToLibrary: boolean;
   /** When set, renders the "Save to my library" checkbox (Track H B-20 back-flow). */
   showSaveToLibrary: boolean;
+  /**
+   * Rating-model scheme v11.6, §3 — Speed Mode never moves focus: the
+   * inline defect form must not focus its title on open (the default stays
+   * true for the ordinary editor, where a keyboard rating opens the form
+   * deliberately). Defaults to true. Named focusTitle (not autoFocus) so the
+   * form's own autoFocus attribute stays the only one the a11y rule sees.
+   */
+  focusTitle?: boolean;
   /** IA-59 — the tenant's configured defect categories, offered alongside the
    *  three built-in seeds so field-added defects can use a custom category. */
   categories?: Array<{ id: string; name: string }>;
@@ -34,6 +42,7 @@ export function CustomDefectForm({
   trade,
   saveToLibrary,
   showSaveToLibrary,
+  focusTitle = true,
   categories,
   onTitleChange,
   onCommentChange,
@@ -50,7 +59,7 @@ export function CustomDefectForm({
         onChange={(e) => onTitleChange(e.target.value)}
         placeholder={m.editor_customdefect_title_placeholder()}
         aria-label={m.editor_customdefect_title_aria()}
-        autoFocus
+        autoFocus={focusTitle}
         className="w-full h-9 px-3 rounded-lg border border-ih-border bg-ih-bg-card text-[16px] focus:shadow-ih-focus focus:border-ih-primary outline-none"
       />
       <textarea

@@ -17,9 +17,22 @@ type EditorState = ReturnType<typeof useInspectionState>;
 export function SummaryCountBar({
  state,
  defectCategories,
+ alwaysVisible,
+ onJump,
 }: {
  state: EditorState;
  defectCategories?: SummaryCheckCategory[];
+ /**
+  * Rating-model scheme v11.6, §4 — the count is also visible inside
+  * Speed Mode, where the header's `min-[900px]` rule would hide it.
+  */
+ alwaysVisible?: boolean;
+ /**
+  * Jump override: Speed Mode exits the overlay before selecting the item,
+  * so the jump lands in the ordinary editor. Absent, the row selects the
+  * item in place (the header's behaviour).
+  */
+ onJump?: (row: SummaryCheckRow) => void;
 }) {
  const readOnly = useReadOnly();
  const [open, setOpen] = useState(false);
@@ -46,6 +59,10 @@ export function SummaryCountBar({
  }, [sections, getResult, ratingLevels, defectCategories]);
  if (readOnly || (check.pendingCount === 0 && check.ignoredCount === 0)) return null;
  const jump = (row: SummaryCheckRow) => {
+  if (onJump) {
+   onJump(row);
+   return;
+  }
   selectSectionById(row.sectionId);
   setActiveItemId(row.itemId);
   setOpen(false);
@@ -78,7 +95,7 @@ export function SummaryCountBar({
   </li>
  );
  return (
-  <div data-testid="summary-count-bar" className="relative hidden min-[900px]:flex items-center shrink-0">
+  <div data-testid="summary-count-bar" className={alwaysVisible ? "relative flex items-center shrink-0" : "relative hidden min-[900px]:flex items-center shrink-0"}>
   <button
   type="button"
   aria-expanded={open}
