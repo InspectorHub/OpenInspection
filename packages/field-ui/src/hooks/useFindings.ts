@@ -193,6 +193,7 @@ export function useFindings(
     },
     addCustomDefect: (sectionId, itemId, defect) => queueWrite((api) => api.addCustomDefect(sectionId, itemId, defect)),
     toggleCustomDefect: (sectionId, itemId, customId, included) => queueWrite((api) => api.toggleCustomDefect(sectionId, itemId, customId, included)),
+    setItemFlag: (sectionId, itemId, flag, value) => queueWrite((api) => api.setItemFlag(sectionId, itemId, flag, value)),
     attachRepairItem: (itemId, snap) => queueWrite((api) => api.attachRepairItem(itemId, snap)),
     detachRepairItem: (itemId, recommendationId) => queueWrite((api) => api.detachRepairItem(itemId, recommendationId)),
     debounceSave: pendingSave,

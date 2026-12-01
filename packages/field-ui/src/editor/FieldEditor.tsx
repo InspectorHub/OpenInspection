@@ -19,6 +19,7 @@ import { useEditorUnits } from "./FieldEditor.units";
 import { useEditorOffline } from "./FieldEditor.offline";
 import { useEditorMedia } from "./FieldEditor.media";
 import { useEditorInteraction } from "./FieldEditor.interaction";
+import { OrphanNoticeBar } from "../components/editor/OrphanNoticeBar";
 import { useEditorKeyboard } from "./FieldEditor.keyboard";
 import { useEditorTags } from "./FieldEditor.tags";
 import { useEditorPanels } from "./FieldEditor.panels";
@@ -130,7 +131,7 @@ function FieldEditorInner({ data, pageReadOnly, liveWhenReadOnly, onServerLocked
   // The host's publish-state banner (published / editing again / published elsewhere), ahead of the revision banner.
   const serverLocked = collab?.locked === true;
   useEffect(() => { if (serverLocked) onServerLocked(true); }, [serverLocked, onServerLocked]);
-  const topBannersEl = <>{offlineBannerEl}{slots.renderPublishBanner?.({ openPublish: () => void handlePublishClick(), locked: serverLocked })}{revisionBannerEl}</>;
+  const topBannersEl = <>{offlineBannerEl}{slots.renderPublishBanner?.({ openPublish: () => void handlePublishClick(), locked: serverLocked })}{revisionBannerEl}<OrphanNoticeBar state={state} /></>;
 
  /* Plan 7 — Stream customer subdomain (from loader env). Null ⇒ fail closed:
   * video posters/players render a graceful "unavailable" state, never a
@@ -158,7 +159,7 @@ function FieldEditorInner({ data, pageReadOnly, liveWhenReadOnly, onServerLocked
 
   const {
     commitRating, handleRating, handleItemAttribute, speedUnrated, toggleSpeedMode, openSpeedMode,
-    speedRate, speedModeEl,
+    speedRate, speedModeEl, lastRatingSource, leavePrompt, excludeLeaveDefects, dismissLeavePrompt,
   } = useEditorInteraction({
   state, findings, inspectionPrefs, prefsLoaded, notify, writeDoc, activeUnitId, dataSource,
   isMobile, readOnly, photoUpload,
@@ -204,11 +205,11 @@ function FieldEditorInner({ data, pageReadOnly, liveWhenReadOnly, onServerLocked
  const page: EditorPage = {
   PRESET_TAGS, activeUnitId, addMediaOverlaysEl, appBarTitles, addingToGroup, autoSign, caps, catColor, collab,
   collabSynced, comments, commitRating, costItemsOpen, coverKey, coverWrites, data, dataSource,
-  defectStates, discardedCopy, emptyTemplateEl, fieldSession, findings, finishDialog,
+  defectStates, discardedCopy, dismissLeavePrompt, emptyTemplateEl, excludeLeaveDefects, fieldSession, findings, finishDialog,
   galleryCropSource, getItemPhotos, goBack, handleAutoSignToggle, handleBurstCommit,
   handleCloneLast, handleFinishFieldwork, handleItemAttribute, handlePublishClick, handleRating,
   inspectionPrefs, inspectorSignature, isMobile, isPerUnit, isPhone, itemFilterBarEl,
-  itemGalleryPhotos, itemListEl, itemUi, libraryInputRef, locationSuggestions, missingFields,
+  itemGalleryPhotos, itemListEl, itemUi, lastRatingSource, leavePrompt, libraryInputRef, locationSuggestions, missingFields,
   mobileDrawer, moveTargets, notesFlushRef, notify, onBulkDetachPhotos, onBulkMovePhotos, onInsert, onOpenPhoto,
   onReorderPhotos, onViewerAction, openPhotoStudio, openPreview, openSnippets, openSpeedFromDrawer, openSpeedMode,
   pendingPhotoTargetRef, pendingPhotoUrl, performPhotoAnnotationSave, performPhotoCropSave,

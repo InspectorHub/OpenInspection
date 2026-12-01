@@ -46,7 +46,9 @@ export interface EditorPage {
   dataSource: FieldDataSource;
   defectStates: ReturnType<typeof useEditorDerived>["defectStates"];
   discardedCopy: ReturnType<typeof useEditorCore>["discardedCopy"];
+  dismissLeavePrompt: ReturnType<typeof useEditorInteraction>["dismissLeavePrompt"];
   emptyTemplateEl: ReactNode;
+  excludeLeaveDefects: ReturnType<typeof useEditorInteraction>["excludeLeaveDefects"];
   fieldSession: ReturnType<FieldDataSource["session"]>;
   findings: ReturnType<typeof useFindings>;
   finishDialog: ReturnType<typeof useEditorPublish>["finishDialog"];
@@ -69,6 +71,8 @@ export interface EditorPage {
   itemGalleryPhotos: ReturnType<typeof useEditorMedia>["itemGalleryPhotos"];
   itemListEl: ReactNode;
   itemUi: ReturnType<typeof useEditorCore>["itemUi"];
+  lastRatingSource: ReturnType<typeof useEditorInteraction>["lastRatingSource"];
+  leavePrompt: ReturnType<typeof useEditorInteraction>["leavePrompt"];
   libraryInputRef: ReturnType<typeof useEditorMedia>["libraryInputRef"];
   locationSuggestions: ReturnType<typeof useEditorDerived>["locationSuggestions"];
   missingFields: ReturnType<typeof useEditorDerived>["missingFields"];

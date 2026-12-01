@@ -15,6 +15,7 @@
 
 import type * as Y from 'yjs';
 import { findingKey } from '../shared/finding-key';
+import { applyItemPatch } from '../shared/results-doc-core';
 import { orderPhotoBatch as docOrderPhotoBatch, type BatchPhotoName } from '../shared/photo-batch-order';
 import { cloneByScope } from '../shared/findings-shared';
 import type { VideoEntry } from '../shared/results-doc';
@@ -134,6 +135,19 @@ export interface CollabFindingsApi {
     getPhotoCount: (itemId: string) => number;
     addCustomDefect: (sectionId: string, itemId: string, defect: CustomCommentEntry) => void;
     toggleCustomDefect: (sectionId: string, itemId: string, customId: string, included: boolean) => void;
+    /**
+     * Rating-model scheme v11.6, §3/§4 — write one of the three per-item
+     * ignore flags (`defectPromptDismissed`, `monitorPauseDismissed`,
+     * `categoryCheckDismissed`). The flags live on the item's Y.Map entry,
+     * so they travel with the inspection draft (offline sync included) —
+     * never local UI state.
+     */
+    setItemFlag: (
+        sectionId: string,
+        itemId: string,
+        flag: 'defectPromptDismissed' | 'monitorPauseDismissed' | 'categoryCheckDismissed',
+        value: boolean,
+    ) => void;
     attachRepairItem: (itemId: string, snap: AttachedRepairItem) => void;
     detachRepairItem: (itemId: string, recommendationId: string) => void;
     debounceSave: () => void;
@@ -202,6 +216,31 @@ export function buildCollabFindingsApi(doc: Y.Doc, deps: CollabFindingsDeps): Co
         setDirty(true);
     };
 
+    const setItemFlag = (
+        sectionId: string,
+        itemId: string,
+        flag: 'defectPromptDismissed' | 'monitorPauseDismissed' | 'categoryCheckDismissed',
+        value: boolean,
+    ): void => {
+        applyItemPatch(doc, findingKey(unit, sectionId, itemId), flag, value);
+        setDirty(true);
+    };
+
+    /**
+     * Rating-model scheme v11.6, §3/§4 — an ignore voids when the comments
+     * it was about change. Toggling a defect comment OFF (the only way a
+     * defect comment is "deleted" in this system) clears the Defect-prompt
+     * ignore, so the prompt comes back when the item is again rated defect
+     * with no comment; toggling a defect comment either way clears the
+     * [检查类别] ignore, whose row is about the comment set as it stands.
+     * Toggling an information/limitations comment touches neither flag.
+     */
+    const voidStaleSummaryIgnores = (sectionId: string, itemId: string, included: boolean): void => {
+        const key = findingKey(unit, sectionId, itemId);
+        if (!included) applyItemPatch(doc, key, 'defectPromptDismissed', false);
+        applyItemPatch(doc, key, 'categoryCheckDismissed', false);
+    };
+
     const toggleCannedComment = (
         sectionId: string,
         itemId: string,
@@ -210,6 +249,7 @@ export function buildCollabFindingsApi(doc: Y.Doc, deps: CollabFindingsDeps): Co
         included: boolean,
     ): void => {
         bindingToggleCanned(doc, sectionId, itemId, tabName as 'information' | 'limitations' | 'defects', cannedId, included, unit);
+        if (tabName === 'defects') voidStaleSummaryIgnores(sectionId, itemId, included);
         setDirty(true);
     };
 
@@ -327,6 +367,9 @@ export function buildCollabFindingsApi(doc: Y.Doc, deps: CollabFindingsDeps): Co
         // CustomCommentEntry has no index signature; the binding only needs `id`
         // plus arbitrary fields. Widen via unknown (structurally compatible).
         bindingAddCustomDefect(doc, sectionId, itemId, defect as unknown as { id: string } & Record<string, unknown>, unit);
+        // Rating-model scheme v11.6, §4 — a new defect comment changes the
+        // [检查类别] row's comment set; a stale ignore must not hide it.
+        applyItemPatch(doc, findingKey(unit, sectionId, itemId), 'categoryCheckDismissed', false);
         setDirty(true);
     };
 
@@ -337,6 +380,7 @@ export function buildCollabFindingsApi(doc: Y.Doc, deps: CollabFindingsDeps): Co
         included: boolean,
     ): void => {
         bindingToggleCustomDefect(doc, sectionId, itemId, customId, included, unit);
+        voidStaleSummaryIgnores(sectionId, itemId, included);
         setDirty(true);
     };
 
@@ -385,6 +429,7 @@ export function buildCollabFindingsApi(doc: Y.Doc, deps: CollabFindingsDeps): Co
         getPhotoCount,
         addCustomDefect,
         toggleCustomDefect,
+        setItemFlag,
         attachRepairItem,
         detachRepairItem,
         debounceSave,

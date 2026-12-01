@@ -3,9 +3,10 @@
  * effect, the single rating write path with auto-advance, and the Speed
  * mode queue, rating, undo and overlay element.
  */
-import { useCallback, useMemo, useEffect } from "react";
+import { useCallback, useMemo, useEffect, useState } from "react";
 import type { FieldDataSource } from "../data-source";
-import { findRatingLevel, ratingAdvanceDecision } from "../shared/rating-levels";
+import { findRatingLevel, ratingAdvanceDecision, resolveItemLevels, isMonitorLevel } from "../shared/rating-levels";
+import { hasIncludedDefectComment, includedDefectRefs, type SummaryCheckItem } from "../shared/summary-check";
 import { useInspectionState } from "../hooks/useInspection";
 import { useFindings } from "../hooks/useFindings";
 import { useInspectionPrefs } from "../hooks/useInspectionPrefs";
@@ -78,6 +79,36 @@ export function useEditorInteraction(ctx: {
   /* Rating handler with auto-advance */
   /* ---------------------------------------------------------------- */
 
+  // Rating-model scheme v11.6, §3 — how the current rating was entered,
+  // so ItemEditor knows whether to open the defect form (keyboard) or
+  // only expand the defects tab (pointer). Set by handleRating, read by
+  // the item editor's rating-change effect.
+  const [lastRatingSource, setLastRatingSource] = useState<'pointer' | 'keyboard' | null>(null);
+  // Rating-model scheme v11.6, §3 — the leave-defect prompt: rated
+  // Defect, now rated something else, with an included defect comment.
+  const [leavePrompt, setLeavePrompt] = useState<{ itemId: string; sectionId: string } | null>(null);
+  // Leaving the item dismisses the prompt as "keep" (the comment is the
+  // inspector's own words; the default never deletes it).
+  useEffect(() => { setLeavePrompt(null); }, [state.activeItemId]);
+
+  /** Rating-model scheme v11.6, §3 — leave-defect prompt [从摘要排除]:
+   *  switch every included defect comment on this item off. */
+  const excludeLeaveDefects = useCallback(() => {
+  if (!leavePrompt) return;
+  const item = state.findItemById(leavePrompt.itemId);
+  const result = state.getResult(leavePrompt.itemId, leavePrompt.sectionId);
+  const refs = includedDefectRefs(
+  { id: leavePrompt.itemId, sectionId: leavePrompt.sectionId, label: "", tabs: (item?.tabs ?? {}) as SummaryCheckItem["tabs"] },
+  result,
+  );
+  for (const ref of refs) {
+  if (ref.kind === "canned") findings.toggleCannedComment(leavePrompt.sectionId, leavePrompt.itemId, "defects", ref.id, false);
+  else findings.toggleCustomDefect(leavePrompt.sectionId, leavePrompt.itemId, ref.id, false);
+  }
+  setLeavePrompt(null);
+  }, [leavePrompt, state.findItemById, state.getResult, findings]);
+  const dismissLeavePrompt = useCallback(() => setLeavePrompt(null), []);
+
   /**
   * The ONE place a rating is written. The item editor's rating row, the 1-5 and N/A keys, clearing, Speed mode's
   * tap, its keys and its Undo, and the batch bar's Undo all end here, with the same (section, item, rating)
@@ -103,11 +134,39 @@ export function useEditorInteraction(ctx: {
   const handleRating = useCallback(
   (rating: string, source: 'pointer' | 'keyboard' = 'pointer') => {
   if (!state.activeItemId || !state.currentSection) return;
-  commitRating(state.currentSection.id, state.activeItemId, rating);
-  const level = findRatingLevel(state.ratingLevels ?? [], rating);
+  const sectionId = state.currentSection.id;
+  const itemId = state.activeItemId;
+  const prevResult = state.getResult(itemId, sectionId);
+  const prevRating = typeof prevResult?.rating === "string" ? (prevResult.rating as string) : null;
+  // Rating-model scheme v11.6, §2 — the old and new levels resolve
+  // against THIS item's levels (a custom word's defect-ness is per-item).
+  const itemLevels = resolveItemLevels(state.ratingLevels, state.activeItem ?? {});
+  const prevLevel = findRatingLevel(itemLevels, prevRating);
+  const level = findRatingLevel(itemLevels, rating);
+  commitRating(sectionId, itemId, rating);
+  setLastRatingSource(source);
+  // Rating-model scheme v11.6, §3 — leave-defect prompt: Defect →
+  // non-defect with an included defect comment. Repeats on every such
+  // transition; rating back to Defect clears it.
+  if (prevLevel?.isDefect === true && level?.isDefect !== true) {
+  if (hasIncludedDefectComment(
+  { id: itemId, sectionId, label: state.activeItem?.label ?? "", tabs: (state.activeItem?.tabs ?? {}) as SummaryCheckItem["tabs"] },
+  prevResult,
+  )) {
+  setLeavePrompt({ itemId, sectionId });
+  }
+  } else if (level?.isDefect === true) {
+  setLeavePrompt(null);
+  }
+  // Rating-model scheme v11.6, §3 — a Monitor rating that was told not
+  // to pause advances like a plain level (the ignore survives rating
+  // changes and is only voided by an explicit re-open).
+  const effectiveLevel = isMonitorLevel(level) && prevResult?.monitorPauseDismissed === true
+  ? { ...level, pausesAdvance: false }
+  : level;
   const decision = ratingAdvanceDecision({
   source,
-  level,
+  level: effectiveLevel,
   // IA-130 — until the tenant's preference is actually known, do not
   // advance. Advancing moves the inspector off the item they just rated;
   // staying put is the recoverable direction (press the key again),
@@ -118,6 +177,11 @@ export function useEditorInteraction(ctx: {
   mode: prefsLoaded ? inspectionPrefs.autoAdvance : 'off',
   });
   if (decision.focusNotes) {
+  // Rating-model scheme v11.6, §3 — keyboard only, and only Monitor
+  // focuses the notes field. A defect rating opens the defect form in
+  // ItemEditor (its title input auto-focuses); focusing notes here
+  // would steal the keyboard from the defect comment.
+  if (level?.isDefect === true) return;
   const ta = document.getElementById('notes-textarea') as HTMLTextAreaElement | null;
   ta?.focus({ preventScroll: true });
   return;
@@ -130,7 +194,7 @@ export function useEditorInteraction(ctx: {
   inspectionPrefs.autoAdvanceDelayMs,
   );
   },
-  [state.activeItemId, state.currentSection, commitRating, state.advanceToNextUnrated, state.ratingLevels, prefsLoaded, inspectionPrefs.autoAdvance, inspectionPrefs.autoAdvanceDelayMs, notify],
+  [state.activeItemId, state.currentSection, state.activeItem, state.getResult, commitRating, state.advanceToNextUnrated, state.ratingLevels, prefsLoaded, inspectionPrefs.autoAdvance, inspectionPrefs.autoAdvanceDelayMs, notify],
   );
 
   /* ---------------------------------------------------------------- */
@@ -252,6 +316,6 @@ export function useEditorInteraction(ctx: {
   ) : null;
   return {
     commitRating, handleRating, handleItemAttribute, speedUnrated, toggleSpeedMode, openSpeedMode,
-    speedRate, speedModeEl,
+    speedRate, speedModeEl, lastRatingSource, leavePrompt, excludeLeaveDefects, dismissLeavePrompt,
   };
 }

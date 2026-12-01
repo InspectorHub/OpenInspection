@@ -98,6 +98,10 @@ export interface DefectCategory {
   id: string;
   name: string;
   color: string;
+  /** Rating-model scheme v11.6, §4 — whether an included defect of this
+   *  category drives the report summary. Absent on older payloads; the
+   *  summary check defaults a missing value to driving (server parity). */
+  drivesSummary?: boolean;
 }
 
 /** Mirrors `UnitScopeRow` in packages/field-ui/src/components/editor/BreadcrumbDropdown.tsx. */

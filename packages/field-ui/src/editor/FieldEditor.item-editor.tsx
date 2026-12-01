@@ -18,7 +18,7 @@ export function EditorItemPane({ page }: { page: EditorPage }) {
     isMobile, photoUpload, defectStates, locationSuggestions, missingFields, requiredDefectFields,
     catColor, handleItemAttribute, handleCloneLast, inspectionPrefs, tagChipRow, caps, comments,
     notify, onReorderPhotos, onBulkDetachPhotos, moveTargets, onBulkMovePhotos, setMobileDrawer,
-    openSnippets,
+    openSnippets, lastRatingSource, leavePrompt, excludeLeaveDefects, dismissLeavePrompt,
   } = page;
   return state.activeItemId ? (
   readOnly ? <ReadOnlyItemView item={state.activeItem} sectionTitle={state.currentSection?.title} result={findings.getResult(state.activeItemId, state.currentSection?.id)} ratingLevels={state.ratingLevels} inspectionId={String(state.inspection.id)} coverKey={coverKey} onOpenPhoto={onOpenPhoto} videoPosterUrl={videoPosterUrl} pendingPhotoUrl={pendingPhotoUrl} /> :
@@ -27,6 +27,31 @@ export function EditorItemPane({ page }: { page: EditorPage }) {
   notesFlushRef={notesFlushRef}
   item={state.activeItem || undefined}
   sectionTitle={state.currentSection?.title}
+  sectionId={state.currentSection?.id}
+  lastRatingSource={lastRatingSource}
+  onDismissDefectPrompt={() => {
+  if (state.activeItemId && state.currentSection) {
+  findings.setItemFlag(state.currentSection.id, state.activeItemId, 'defectPromptDismissed', true);
+  }
+  }}
+  onClearDefectIgnore={() => {
+  if (state.activeItemId && state.currentSection) {
+  findings.setItemFlag(state.currentSection.id, state.activeItemId, 'defectPromptDismissed', false);
+  }
+  }}
+  onDismissMonitorPause={() => {
+  if (state.activeItemId && state.currentSection) {
+  findings.setItemFlag(state.currentSection.id, state.activeItemId, 'monitorPauseDismissed', true);
+  }
+  }}
+  onClearMonitorIgnore={() => {
+  if (state.activeItemId && state.currentSection) {
+  findings.setItemFlag(state.currentSection.id, state.activeItemId, 'monitorPauseDismissed', false);
+  }
+  }}
+  leaveDefectPrompt={leavePrompt?.itemId === state.activeItemId && leavePrompt?.sectionId === state.currentSection?.id}
+  onKeepDefectComment={dismissLeavePrompt}
+  onExcludeDefectComment={excludeLeaveDefects}
   /* #61 — the artifact an AI content-review row cites. */
   resultId={data.resultId}
   result={

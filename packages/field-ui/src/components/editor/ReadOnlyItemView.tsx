@@ -2,7 +2,8 @@ import { useFieldDataSource } from "../../context";
 import { m } from "../../i18n";
 import { renderTemplate } from "../../shared/mustache";
 import { DEFECT_TRADE_LABELS, DEFECT_DEADLINE_LABELS, DEFECT_TIMEFRAME_LABELS } from "../../shared/defect-fields";
-import { findRatingLevel, type EditorRatingLevel } from "../../shared/rating-levels";
+import { findRatingLevel, resolveItemLevels, hasRatingCustom, type EditorRatingLevel } from "../../shared/rating-levels";
+import type { RatingCustom } from "../../shared/template-schema";
 import { ItemPhotoStrip, type StripPhoto, type StripVideoRef } from "../media-studio/ItemPhotoStrip";
 import { ItemHeading } from "./ItemHeading";
 
@@ -11,7 +12,7 @@ type StateRow = { cannedId: string; included?: boolean; comment?: string; locati
 type Line = { id: string; title: string; body: string };
 
 interface ReadOnlyItemViewProps {
-  item: { id: string; label?: string; name?: string; type?: string; description?: string; tabs?: unknown } | null | undefined;
+  item: { id: string; label?: string; name?: string; type?: string; description?: string; tabs?: unknown; ratingOptions?: string[]; ratingCustom?: RatingCustom } | null | undefined;
   sectionTitle: string | undefined;
   result: Record<string, unknown>;
   ratingLevels: EditorRatingLevel[];
@@ -87,7 +88,11 @@ export function ReadOnlyItemView({ item, sectionTitle, result, ratingLevels, ins
   const { urls } = useFieldDataSource();
   if (!item) return null;
   const rating = typeof result.rating === "string" ? result.rating : null;
-  const level = findRatingLevel(ratingLevels, rating);
+  // Rating-model scheme v11.6, §2 — read-only shows the item's own levels
+  // (custom words resolve, badge and colour match the editor).
+  const itemLevels = resolveItemLevels(ratingLevels, item);
+  const level = findRatingLevel(itemLevels, rating);
+  const isCustom = hasRatingCustom(item);
   const notes = typeof result.notes === "string" ? result.notes : "";
   const value = result.value === undefined || result.value === null || result.value === "" ? null : String(result.value);
   const groups = includedByTab(item, result);
@@ -97,6 +102,11 @@ export function ReadOnlyItemView({ item, sectionTitle, result, ratingLevels, ins
       {rating && (
         <p data-testid="read-only-rating" className="inline-block px-2.5 py-1 rounded-full text-[12px] font-bold bg-ih-bg-muted text-ih-fg-1">
           {level?.label ?? level?.name ?? rating}
+        </p>
+      )}
+      {isCustom && (
+        <p data-testid="read-only-custom-badge" className="inline-block ml-2 px-2 py-0.5 rounded-full border border-ih-border-strong text-[11px] font-bold text-ih-fg-3">
+          {m.editor_item_custom_badge()}
         </p>
       )}
       {value && <p className="text-[13px] text-ih-fg-1">{value}</p>}

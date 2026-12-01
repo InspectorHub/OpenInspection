@@ -2,6 +2,7 @@ import { useState, type MouseEvent, type ReactNode } from "react";
 import type { useInspectionState } from "../../hooks/useInspection";
 import { Button, IconButton, Icon } from "@core/shared-ui";
 import { useFieldDataSource, useFieldSlots } from "../../context";
+import { SummaryCountBar } from "./SummaryCountBar";
 import { useEditorCapabilities } from "../../hooks/useEditorCapabilities";
 import { useHostActions } from "../../hooks/useHostActions";
 import { ProgressStripText } from "./ProgressStripText";
@@ -27,6 +28,8 @@ const backIcon = (
 export interface EditorHeaderProps {
  /** Consolidated inspection state (useInspectionState return). */
  state: EditorState;
+ /** Defect categories for the §4 summary count (drivesSummary lookup). */
+ defectCategories?: Array<{ id: string; name: string; drivesSummary?: boolean }>;
  /** Tenant slug (for the full-report preview link); may be null/undefined. */
  tenantSlug?: string | null;
  /** Opens the manual sign modal. */
@@ -69,6 +72,7 @@ export interface EditorHeaderProps {
 
 export function EditorHeader({
  state,
+ defectCategories,
  tenantSlug,
  setSignModalOpen,
  handlePublishClick,
@@ -167,6 +171,13 @@ export function EditorHeader({
  </span>
 
  </div>
+
+ {/* Rating-model scheme v11.6, §4 — the running summary count: "N to
+     fix · M ignored". Outside the identity div on purpose: that div is
+     overflow-hidden and would clip the count bar's expanded list. Renders
+     nothing when there is nothing pending or ignored, and nothing at all
+     in read-only mode. */}
+ <SummaryCountBar state={state} defectCategories={defectCategories} />
 
  {/* SCOPE zone [per-unit only] — the "which unit am I editing" cluster
      (scope breadcrumb + unit progress + Units manager). Its own group, set

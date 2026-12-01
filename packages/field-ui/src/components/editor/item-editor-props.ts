@@ -12,6 +12,7 @@ import type { DefectTrade } from "../../shared/defect-fields";
 import type { CustomDefectCategory } from "../../shared/custom-defects";
 import type { EditorRatingLevel } from "../../shared/rating-levels";
 import type { ItemEditorUiControl } from "./item-editor-ui";
+import type { RatingCustom } from "../../shared/template-schema";
 import { m } from "../../i18n";
 
 /* C-14a — rating buttons render from the inspection's rating-system levels
@@ -52,7 +53,7 @@ export function cannedTabLabel(id: CannedTabId): string {
 /* ------------------------------------------------------------------ */
 
 export interface ItemEditorProps {
- item: { id: string; label: string; type: string; description?: string; options?: ItemOptions; tabs?: unknown; attributes?: ItemAttribute[] } | undefined;
+ item: { id: string; label: string; type: string; description?: string; options?: ItemOptions; tabs?: unknown; attributes?: ItemAttribute[]; ratingOptions?: string[]; ratingCustom?: RatingCustom } | undefined;
  sectionTitle: string | undefined;
  result: Record<string, unknown>;
  /** Rating-system levels for this inspection; falls back to the standard five. */
@@ -87,8 +88,36 @@ export interface ItemEditorProps {
   *  canned/custom defect chip renders the tenant's configured color. */
  categoryColor?: Map<string, string>;
  /** IA-59 — tenant defect categories offered in the custom-defect dropdown. */
- defectCategories?: Array<{ id: string; name: string }>;
- onItemAttribute?: (itemId: string, attributeId: string, value: ItemAttributeValue) => void;
+ defectCategories?: Array<{ id: string; name: string; drivesSummary?: boolean }>;
+ /** Rating-model scheme v11.6, §3/§4 — the section this item belongs to
+  *  (the summary-check rows are keyed by item + section). */
+ sectionId?: string;
+ /** Rating-model scheme v11.6, §3 — how the current rating was entered.
+  *  Only a keyboard rating opens the defect form (and focuses it); a
+  *  pointer tap only expands the defects tab, never moves focus. */
+ lastRatingSource?: 'pointer' | 'keyboard' | null;
+ /** Rating-model scheme v11.6, §3 — the Defect prompt's [忽略]: persist
+  *  `defectPromptDismissed` on this item (per-item, per-inspection). */
+ onDismissDefectPrompt?: () => void;
+ /** Rating-model scheme v11.6, §3 — re-open an ignored Defect prompt
+  *  from the card's "ignored" marker (clears `defectPromptDismissed`). */
+ onClearDefectIgnore?: () => void;
+ /** Rating-model scheme v11.6, §3 — "Don't pause on this item": persist
+  *  `monitorPauseDismissed` for a Monitor rating. */
+ onDismissMonitorPause?: () => void;
+ /** Rating-model scheme v11.6, §3 — cancel a Monitor ignore from the
+  *  card's "won't pause" marker (clears `monitorPauseDismissed`). */
+ onClearMonitorIgnore?: () => void;
+ /** Rating-model scheme v11.6, §3 — the leave-defect prompt is showing
+  *  for this item (rated defect, now rated something else, with an
+  *  included defect comment). */
+ leaveDefectPrompt?: boolean;
+ /** Rating-model scheme v11.6, §3 — leave-defect prompt [保留评注]:
+  *  dismiss, keeping the comment (also the default when leaving the item). */
+ onKeepDefectComment?: () => void;
+ /** Rating-model scheme v11.6, §3 — leave-defect prompt [从摘要排除]:
+  *  switch every included defect comment on this item off. */
+ onExcludeDefectComment?: () => void; onItemAttribute?: (itemId: string, attributeId: string, value: ItemAttributeValue) => void;
  onCloneLast?: (scope: 'rating' | 'rating_notes' | 'all') => void;
  cloneDefaultScope?: 'rating' | 'rating_notes' | 'all';
  tagChipRow?: React.ReactNode;

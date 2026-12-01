@@ -175,7 +175,7 @@ export function DesktopLayout({ page, itemEditorEl }: { page: EditorPage; itemEd
     handleFinishFieldwork, publishFlow, setVersionHistoryOpen, structure, showUnitsSurface,
     isPerUnit, units, activeUnitId, requestScope, setUnitsManagerOpen, setCostItemsOpen,
     emptyTemplateEl, sectionRailEl, itemFilterBarEl, itemListEl, topBannersEl, sideRailEl, presence,
-    propertyOverviewEl,
+    propertyOverviewEl, data,
   } = page;
   const batchBarEl = buildBatchBar(page);
   const toolsDockEl = buildToolsDock(page);
@@ -198,6 +198,7 @@ export function DesktopLayout({ page, itemEditorEl }: { page: EditorPage; itemEd
   {/* ------------------------------------------------------------ */}
   <EditorHeader
   state={state}
+  defectCategories={data.defectCategories}
   tenantSlug={fieldSession.tenantSlug}
   setSignModalOpen={setSignModalOpen}
   handlePublishClick={handlePublishClick}

@@ -4,6 +4,7 @@
  * Split out of `../useInspection.ts` (file-size cap). `useInspection.ts`
  * re-exports them, so existing import sites are unchanged.
  */
+import type { RatingCustom } from "../../shared/template-schema";
 
 export interface RatingLevel {
   id: string;
@@ -28,6 +29,8 @@ export interface SchemaItem {
     defects?: CannedDefect[];
   };
   ratingOptions?: string[];
+  /** Rating-model scheme v11.6, §1 — explicit per-item override marker. */
+  ratingCustom?: RatingCustom;
   source?: string;
 }
 

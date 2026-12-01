@@ -240,6 +240,46 @@ export interface ItemRatingWords {
   ratingCustom?: RatingCustom | undefined;
 }
 
+/**
+ * §7 — an item is custom when it carries the marker at all. Backfill writes
+ * an empty `{}` marker for words that differ from the standard but name no
+ * defect and deviate in no order, so content must not be the test: presence
+ * of the key is the override.
+ */
+export function hasRatingCustom(item: ItemRatingWords): boolean {
+  return item.ratingCustom != null;
+}
+
+/**
+ * §2 — is a stored rating a defect rating for this item? A resolved level
+ * counts when it is a defect level (explicit mark or significant severity);
+ * an orphan value (no level matches) counts when its label hits the §8
+ * defect keyword group.
+ */
+export function ratingIsDefect(
+  levels: readonly EditorRatingLevel[],
+  value: string | null | undefined,
+): boolean {
+  if (!value) return false;
+  const level = findRatingLevel(levels, value);
+  if (level) return level.isDefect === true || level.severity === 'significant';
+  return orphanIsDefect(value);
+}
+
+/**
+ * §3 — is a level a Monitor (a pausing non-defect level)? The Monitor
+ * ignore (`monitorPauseDismissed`) only applies to these: a defect level
+ * always pauses, a plain level never does.
+ */
+export function isMonitorLevel(level: EditorRatingLevel | undefined): level is EditorRatingLevel {
+  return (
+    level !== undefined &&
+    level.isDefect !== true &&
+    level.severity !== 'significant' &&
+    level.pausesAdvance === true
+  );
+}
+
 function colorForSeverity(
   severity: KeywordSeverity,
   standard: readonly EditorRatingLevel[],
