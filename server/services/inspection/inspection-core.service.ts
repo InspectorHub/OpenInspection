@@ -19,6 +19,7 @@ import { InspectionReinspectionService, type CreatedReinspection } from './inspe
 import { InspectionCreateVariantsService } from './inspection-create-variants.service';
 import { InspectionRecipientsService } from './inspection-recipients.service';
 import { normalizeStoredJson } from '../../lib/stored-json';
+import { REPLAY_READ_SCOPE, type RequestScope } from '../../lib/request-scope';
 import { RatingSystemService } from '../rating-system.service';
 import { TemplateSchemaV2Schema } from '../../lib/validations/template.schema';
 import type { PlanQuotaGuard } from '../../features/plan-quota/guard';
@@ -226,7 +227,7 @@ export class InspectionCoreService extends InspectionSubService {
                 // Rating-model scheme v11.6, §2 — creation resolves the
                 // standard (library row → tenant default → default five-level)
                 // and embeds it, so the inspection is frozen from birth.
-                templateSnapshot = await new RatingSystemService(this.db).embedCreationStandard(tenantId, data.templateId, raw);
+                templateSnapshot = await new RatingSystemService(this.db, this.replayReadScope).embedCreationStandard(tenantId, data.templateId, raw, tpl.ratingSystemId);
                 templateSnapshotVersion = tpl.version;
             }
         }
@@ -381,11 +382,29 @@ export class InspectionCoreService extends InspectionSubService {
     }
 
     /**
+     * The request env, when the caller had one. Only used to reach the import
+     * replay's shared read scope (see `replayReadScope`). Set by the DI
+     * middleware via the facade; never set on cron/queue paths, which then
+     * behave as before.
+     */
+    public requestEnv?: unknown;
+
+    /**
+     * The offline import's shared read scope for this request, when this
+     * request is a replay of one (see request-scope.ts). Undefined outside a
+     * replay — creation then resolves the standard per inspection as before.
+     */
+    private get replayReadScope(): RequestScope | undefined {
+        return (this.requestEnv as Record<string, unknown> | undefined)?.[REPLAY_READ_SCOPE] as RequestScope | undefined;
+    }
+
+    /**
      * Hands the request env down to the sub-service that builds PeopleService,
      * so `listPeople` can memoise for the request. Set by the DI middleware via
      * the facade; never set on cron/queue paths, which then behave as before.
      */
     setRequestEnv(env: unknown): void {
+        this.requestEnv = env;
         this.recipients.requestEnv = env;
     }
 

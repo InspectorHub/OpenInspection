@@ -11,6 +11,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { RatingSystemService } from '../../../server/services/rating-system.service';
+import { createRequestScope } from '../../../server/lib/request-scope';
 import { InspectionCoreService } from '../../../server/services/inspection/inspection-core.service';
 import { InspectionRequestService } from '../../../server/services/inspection-request.service';
 import * as schema from '../../../server/lib/db/schema';
@@ -120,6 +121,30 @@ describe('resolveCreationStandard / embedCreationStandard (§2)', () => {
         expect(embedded.sections).toEqual(snapshot.sections);
         expect(embedded.ratingSystem.name).toBe('Library');
         expect(embedded.ratingSystem.levels.map((l) => l.id)).toEqual(['L1', 'L2']);
+    });
+
+    it('getDefault prefers the default over an earlier seed, and falls back to the seed without one', async () => {
+        await db.insert(schema.ratingSystems).values({
+            id: '00000000-0000-0000-0000-000000000025', tenantId: TENANT, name: 'Seed', slug: 'seed',
+            description: null, levels: LIBRARY_LEVELS as never,
+            isDefault: false, isSeed: true, createdAt: new Date('2020-01-01'), updatedAt: new Date(),
+        });
+        expect((await svc.getDefault(TENANT))?.name).toBe('Default');
+        await db.delete(schema.ratingSystems).where(eq(schema.ratingSystems.id, DEFAULT_ID));
+        expect((await svc.getDefault(TENANT))?.name).toBe('Seed');
+        await db.delete(schema.ratingSystems).where(eq(schema.ratingSystems.isSeed, true));
+        expect(await svc.getDefault(TENANT)).toBeNull();
+    });
+
+    it('a read scope shares one resolution across creates and re-resolves with a fresh scope', async () => {
+        const scoped = new RatingSystemService(testD1.binding, createRequestScope());
+        expect((await scoped.resolveCreationStandard(TENANT, PLAIN_TPL)).name).toBe('Default');
+        // The default row is gone, but the scope still serves the resolution it already made.
+        await db.delete(schema.ratingSystems).where(eq(schema.ratingSystems.id, DEFAULT_ID));
+        expect((await scoped.resolveCreationStandard(TENANT, PLAIN_TPL)).name).toBe('Default');
+        // A fresh scope (the next import) sees the live library: no default, no seed.
+        const fresh = new RatingSystemService(testD1.binding, createRequestScope());
+        expect((await fresh.resolveCreationStandard(TENANT, PLAIN_TPL)).name).toBe('Standard 5-Level');
     });
 });
 

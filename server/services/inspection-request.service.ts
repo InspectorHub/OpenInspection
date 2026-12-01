@@ -127,7 +127,7 @@ export class InspectionRequestService {
 
         // Validate all referenced templates belong to this tenant before any insert.
         const templateIds = Array.from(new Set(subs.map(s => s.templateId)));
-        const tplRows = await db.select({ id: templates.id, version: templates.version, schema: templates.schema })
+        const tplRows = await db.select({ id: templates.id, version: templates.version, schema: templates.schema, ratingSystemId: templates.ratingSystemId })
             .from(templates)
             .where(and(eq(templates.tenantId, tenantId), inArray(templates.id, templateIds)))
             .all();
@@ -170,7 +170,7 @@ export class InspectionRequestService {
             const ratingSystems = new RatingSystemService(this.db);
             for (const tpl of tplRows) {
                 const raw = normalizeStoredJson(tpl.schema) ?? tpl.schema;
-                snapshotByTemplate.set(tpl.id, await ratingSystems.embedCreationStandard(tenantId, tpl.id, raw));
+                snapshotByTemplate.set(tpl.id, await ratingSystems.embedCreationStandard(tenantId, tpl.id, raw, tpl.ratingSystemId));
             }
         }
 
@@ -261,7 +261,7 @@ export class InspectionRequestService {
             .get();
         if (!req) throw Errors.NotFound('Inspection request not found');
 
-        const tpl = await db.select({ id: templates.id, version: templates.version, schema: templates.schema })
+        const tpl = await db.select({ id: templates.id, version: templates.version, schema: templates.schema, ratingSystemId: templates.ratingSystemId })
             .from(templates)
             .where(and(eq(templates.id, sub.templateId), eq(templates.tenantId, tenantId)))
             .get();
@@ -282,7 +282,7 @@ export class InspectionRequestService {
             // Rating-model scheme v11.6, §2 — creation resolves the standard
             // and embeds it, so the inspection is frozen from birth.
             templateSnapshot:         await new RatingSystemService(this.db).embedCreationStandard(
-                tenantId, sub.templateId, normalizeStoredJson(tpl.schema) ?? tpl.schema,
+                tenantId, sub.templateId, normalizeStoredJson(tpl.schema) ?? tpl.schema, tpl.ratingSystemId,
             ),
             templateSnapshotVersion:  tpl.version,
             date:                     req.scheduledAt.toISOString(),

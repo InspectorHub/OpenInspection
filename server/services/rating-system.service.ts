@@ -13,7 +13,7 @@
  * automatically clears the flag on any other system inside the tenant.
  */
 import { drizzle } from 'drizzle-orm/d1';
-import { and, eq, ne } from 'drizzle-orm';
+import { and, desc, eq, ne, or } from 'drizzle-orm';
 import { ratingSystems, templates } from '../lib/db/schema';
 import { Errors } from '../lib/errors';
 import { logger } from '../lib/logger';
@@ -23,6 +23,7 @@ import { computePendingConfirm, computeTemplateBackfill } from '@core/field-ui/s
 import { findOrderDeviation, resolveItemLevels } from '@core/field-ui/shared/rating-levels';
 import type { TemplateItem, TemplateSection } from '@core/field-ui/shared/template-schema';
 import { normalizeStoredJson } from '../lib/stored-json';
+import type { RequestScope } from '../lib/request-scope';
 import { TemplateService } from './template.service';
 import { RATING_SYSTEM_SEEDS } from '../data/rating-system-seeds';
 import type {
@@ -129,7 +130,16 @@ function countTrialOutcomes(
 }
 
 export class RatingSystemService {
-    constructor(private db: D1Database) {}
+    /**
+     * `readScope` shares the creation-standard resolution across the several
+     * calls one import replay makes for the same template (see
+     * REPLAY_READ_SCOPE): without it an 8-inspection package resolves the same
+     * binding and tenant default 8 times (offline-import budget). Absent on
+     * ordinary requests, which resolve per inspection as before. The key
+     * carries the binding the caller already holds, so a template whose
+     * binding changed re-resolves instead of serving the old standard.
+     */
+    constructor(private db: D1Database, private readScope?: RequestScope) {}
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     private getDrizzle() { return drizzle(this.db as any); }
@@ -158,37 +168,43 @@ export class RatingSystemService {
         return row ? rowToRecord(row) : null;
     }
 
-    /** Tenant default — the single row marked isDefault=true, or the first seed as fallback. */
+    /** Tenant default — the single row marked isDefault=true, or the first seed as fallback. One round trip: the
+     *  default sorts first, else the earliest seed. The old two-query form cost a second read on every tenant
+     *  without a default — which is every legacy template's inspection creation (offline-import budget). */
     async getDefault(tenantId: string): Promise<RatingSystemRecord | null> {
         const db = this.getDrizzle();
-        const def = await db.select().from(ratingSystems)
-            .where(and(eq(ratingSystems.tenantId, tenantId), eq(ratingSystems.isDefault, true)))
-            .get();
-        if (def) return rowToRecord(def);
-        // Fallback: first seed in the tenant. Ensures inspections always
-        // resolve a level set even if the tenant accidentally cleared the
-        // default flag.
-        const fallback = await db.select().from(ratingSystems)
-            .where(and(eq(ratingSystems.tenantId, tenantId), eq(ratingSystems.isSeed, true)))
-            .orderBy(ratingSystems.createdAt)
+        const row = await db.select().from(ratingSystems)
+            .where(and(eq(ratingSystems.tenantId, tenantId), or(eq(ratingSystems.isDefault, true), eq(ratingSystems.isSeed, true))))
+            .orderBy(desc(ratingSystems.isDefault), ratingSystems.createdAt)
             .limit(1)
             .get();
-        return fallback ? rowToRecord(fallback) : null;
+        return row ? rowToRecord(row) : null;
     }
 
-    /** Resolve the rating system the inspection-edit page should use for a template. */
-    async resolveForTemplate(templateId: string | null, tenantId: string): Promise<RatingSystemRecord | null> {
+    /** Resolve the rating system the inspection-edit page should use for a template.
+     *  `knownRatingSystemId` is the template row's binding when the caller already holds the row: `undefined`
+     *  means unknown (read it), `null` means known to bind nothing, a string is the bound id. Passing it
+     *  saves a re-read of a row the creation paths already fetched (offline-import budget). */
+    async resolveForTemplate(templateId: string | null, tenantId: string, knownRatingSystemId?: string | null): Promise<RatingSystemRecord | null> {
         if (!templateId) return this.getDefault(tenantId);
+        const ratingSystemId = knownRatingSystemId !== undefined
+            ? knownRatingSystemId
+            : await this.readTemplateBinding(templateId, tenantId);
+        if (ratingSystemId) {
+            const sys = await this.get(ratingSystemId, tenantId);
+            if (sys) return sys;
+        }
+        return this.getDefault(tenantId);
+    }
+
+    /** The template row's `ratingSystemId`, or null when it binds nothing. One narrow read. */
+    private async readTemplateBinding(templateId: string, tenantId: string): Promise<string | null> {
         const db = this.getDrizzle();
         const tpl = await db.select({ ratingSystemId: templates.ratingSystemId })
             .from(templates)
             .where(and(eq(templates.id, templateId), eq(templates.tenantId, tenantId)))
             .get();
-        if (tpl?.ratingSystemId) {
-            const sys = await this.get(tpl.ratingSystemId as string, tenantId);
-            if (sys) return sys;
-        }
-        return this.getDefault(tenantId);
+        return tpl?.ratingSystemId ?? null;
     }
 
     /**
@@ -197,10 +213,14 @@ export class RatingSystemService {
      * tenant default, else the default five-level preset. Levels are mapped
      * into the template-schema shape (sorted, severity normalised).
      */
-    async resolveCreationStandard(tenantId: string, templateId: string | null): Promise<{ name: string; levels: ReportRatingLevel[] }> {
-        const row = await this.resolveForTemplate(templateId, tenantId);
-        if (row) return { name: row.name, levels: mapRatingSystemLevels(row.levels as unknown as Array<Record<string, unknown>>) };
-        return { name: 'Standard 5-Level', levels: DEFAULT_FIVE_RATING_LEVELS };
+    async resolveCreationStandard(tenantId: string, templateId: string | null, knownRatingSystemId?: string | null): Promise<{ name: string; levels: ReportRatingLevel[] }> {
+        const resolve = async (): Promise<{ name: string; levels: ReportRatingLevel[] }> => {
+            const row = await this.resolveForTemplate(templateId, tenantId, knownRatingSystemId);
+            if (row) return { name: row.name, levels: mapRatingSystemLevels(row.levels as unknown as Array<Record<string, unknown>>) };
+            return { name: 'Standard 5-Level', levels: DEFAULT_FIVE_RATING_LEVELS };
+        };
+        if (!this.readScope) return resolve();
+        return this.readScope.once(`rating-standard:${tenantId}:${templateId ?? 'none'}:${knownRatingSystemId ?? '?'}`, resolve);
     }
 
     /**
@@ -213,11 +233,11 @@ export class RatingSystemService {
      * is carried across unchanged: there is nothing to embed into, and a bad
      * row stays visible instead of silently vanishing.
      */
-    async embedCreationStandard(tenantId: string, templateId: string | null, snapshot: unknown): Promise<unknown> {
+    async embedCreationStandard(tenantId: string, templateId: string | null, snapshot: unknown, knownRatingSystemId?: string | null): Promise<unknown> {
         const rs = (snapshot as { ratingSystem?: { levels?: unknown } } | null)?.ratingSystem;
         if (Array.isArray(rs?.levels) && rs.levels.length > 0) return snapshot;
         if (snapshot === null || typeof snapshot !== 'object' || Array.isArray(snapshot)) return snapshot;
-        const standard = await this.resolveCreationStandard(tenantId, templateId);
+        const standard = await this.resolveCreationStandard(tenantId, templateId, knownRatingSystemId);
         return { ...(snapshot as Record<string, unknown>), ratingSystem: standard };
     }
 
