@@ -673,6 +673,22 @@ Delete a template. Returns `409` if any inspection references it. **Roles:** `ow
 
 ---
 
+### Rating systems
+
+#### `GET /api/rating-systems`
+List all rating systems for the tenant (built-in and custom), each with its levels. **Roles:** `owner`, `manager`, `inspector`
+
+#### `POST /api/rating-systems`
+Create a custom rating system. A system needs 2–9 levels; `orderDeviationConfirmed` records that the owner explicitly confirmed the current level order even though it deviates from good-to-bad. **Roles:** `owner`, `manager`
+
+#### `PUT /api/rating-systems/:id`
+Update a rating system. Rewriting the levels clears `orderDeviationConfirmed` unless the new order is confirmed in the same update. **Roles:** `owner`, `manager`
+
+#### `DELETE /api/rating-systems/:id`
+Delete a rating system. **Roles:** `owner`, `manager`
+
+---
+
 ### Google Calendar
 
 #### `GET /api/calendar/connect`

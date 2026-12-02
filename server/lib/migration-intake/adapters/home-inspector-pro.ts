@@ -59,6 +59,7 @@ import {
     objectsOfClass, propertyBoolean, propertyStrings,
 } from '../formats/java-xml-encoder';
 import { readZipEntry } from '../formats/zip';
+import { attachImportedStandard, RATING_ORDER_DEVIATION_WARNING } from '../imported-standard';
 import type { AdapterInspection, BundleResult, MigrationAdapter } from './types';
 import { emptyEntityCounts } from './types';
 
@@ -294,18 +295,25 @@ export const homeInspectorProAdapter: MigrationAdapter<HomeInspectorProOptions> 
         // twenty-two is empty, and refusing it would tell an operator his own
         // file is wrong. It stages as a row the repair step calls out instead.
         const { schema, stats } = toSchema(readTemplate(xml), options.ratingKind);
+        // Rating-model scheme v11.6, §9 — the imported standard is generated
+        // from the file's own vocabulary and embedded; a deviating order is
+        // surfaced as a bundle warning for the import preview.
+        const imported = attachImportedStandard(schema);
         const nested = nestedPanelCount(xml);
         // A COUNT, not one warning per panel: the operator cannot act on which
         // panel it was -- the level is gone before this reader can name it --
         // and the number is the part that can be checked against the source.
-        const warnings = nested > 0
-            ? [{
-                code: 'NESTED_PANELS_FLATTENED',
-                message: `${nested} panel(s) contain nested panels. This reader returns a nested panel `
-                    + 'as a sibling of its parent, so one level of structure is lost on import. '
-                    + 'Re-create it in the editor after importing.',
-            }]
-            : [];
+        const warnings = [
+            ...(nested > 0
+                ? [{
+                    code: 'NESTED_PANELS_FLATTENED',
+                    message: `${nested} panel(s) contain nested panels. This reader returns a nested panel `
+                        + 'as a sibling of its parent, so one level of structure is lost on import. '
+                        + 'Re-create it in the editor after importing.',
+                }]
+                : []),
+            ...(imported.orderDeviates ? [RATING_ORDER_DEVIATION_WARNING] : []),
+        ];
         return {
             ok: true,
             bundle: {
@@ -320,7 +328,7 @@ export const homeInspectorProAdapter: MigrationAdapter<HomeInspectorProOptions> 
                     },
                     warnings,
                 },
-                templates: [{ name: options.name, schema, stats }],
+                templates: [{ name: options.name, schema: imported.schema, stats }],
                 contacts: [],
                 members: [],
             },

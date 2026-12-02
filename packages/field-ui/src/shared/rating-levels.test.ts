@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
-import { findRatingLevel, ratingAdvanceDecision } from '@core/field-ui/shared/rating-levels';
+import { findRatingLevel, isMonitorLevel, ratingAdvanceDecision, ratingIsDefect } from '@core/field-ui/shared/rating-levels';
 
 /**
  * B-18 — the editor looked ratings up via `levels.find(l => l.id === rating)`
@@ -49,11 +49,12 @@ describe('ratingAdvanceDecision', () => {
   const plain = { id: 'Satisfactory' };
   const pausing = { id: 'Defect', pausesAdvance: true };
 
-  it('pausing levels never advance and focus notes (rate → describe flow)', () => {
+  it('pausing levels never advance; only keyboard moves focus (§3)', () => {
     expect(ratingAdvanceDecision({ source: 'keyboard', level: pausing, mode: 'always' }))
       .toEqual({ advance: false, focusNotes: true });
+    // A pointer tap never moves focus — a defect/monitor level only pauses.
     expect(ratingAdvanceDecision({ source: 'pointer', level: pausing, mode: 'keyboard' }))
-      .toEqual({ advance: false, focusNotes: true });
+      .toEqual({ advance: false, focusNotes: false });
   });
 
   it("default 'keyboard' mode: keyboard rating advances, pointer click stays put", () => {
@@ -74,5 +75,56 @@ describe('ratingAdvanceDecision', () => {
   it('unknown level (lookup miss) behaves like a plain level, not a crash', () => {
     const d = ratingAdvanceDecision({ source: 'keyboard', level: undefined, mode: 'keyboard' });
     expect(d).toEqual({ advance: true, focusNotes: false });
+  });
+
+  it('not synced yet (ready: false) never advances — the rating queues invisibly until the flush lands (hotkeys e2e, PR #551 CI)', () => {
+    // Keyboard rating that would otherwise advance in 'keyboard' mode.
+    expect(ratingAdvanceDecision({ source: 'keyboard', level: plain, mode: 'keyboard', ready: false }))
+      .toEqual({ advance: false, focusNotes: false });
+    // 'always' mode is gated the same way: the write, not the preference, decides.
+    expect(ratingAdvanceDecision({ source: 'pointer', level: plain, mode: 'always', ready: false }))
+      .toEqual({ advance: false, focusNotes: false });
+    // A pausing level keeps its keyboard focusNotes (notes echo
+    // optimistically); only the move-off is suppressed.
+    expect(ratingAdvanceDecision({ source: 'keyboard', level: pausing, mode: 'always', ready: false }))
+      .toEqual({ advance: false, focusNotes: true });
+    // Omitted ready keeps the old behaviour (callers that do not know).
+    expect(ratingAdvanceDecision({ source: 'keyboard', level: plain, mode: 'keyboard' }).advance).toBe(true);
+  });
+});
+
+/**
+ * Rating-model scheme v11.6, §2/§3 — the per-item defect/monitor
+ * predicates the Defect prompt, the Monitor ignore and the summary check
+ * all read.
+ */
+describe('ratingIsDefect / isMonitorLevel', () => {
+  const levels = [
+    { id: 'Satisfactory', label: 'Satisfactory', abbreviation: 'Sat', severity: 'good' as const },
+    { id: 'Monitor', label: 'Monitor', abbreviation: 'Mon', severity: 'marginal' as const, pausesAdvance: true },
+    { id: 'Defect', label: 'Defect', abbreviation: 'Def', severity: 'significant' as const, isDefect: true, pausesAdvance: true },
+    { id: 'Not Inspected', label: 'Not Inspected', abbreviation: 'NI', severity: 'minor' as const },
+  ];
+
+  it('a resolved defect level counts, a resolved non-defect level does not', () => {
+    expect(ratingIsDefect(levels, 'Defect')).toBe(true);
+    expect(ratingIsDefect(levels, 'Satisfactory')).toBe(false);
+    expect(ratingIsDefect(levels, 'Not Inspected')).toBe(false);
+    expect(ratingIsDefect(levels, null)).toBe(false);
+  });
+
+  it('a keyword-defect orphan counts, a non-defect orphan does not', () => {
+    expect(ratingIsDefect(levels, 'Poor')).toBe(true);
+    expect(ratingIsDefect(levels, 'Fair')).toBe(false);
+  });
+
+  it('only a pausing non-defect level is a Monitor level', () => {
+    const monitor = levels.find((l) => l.id === 'Monitor');
+    const defect = levels.find((l) => l.id === 'Defect');
+    const satisfactory = levels.find((l) => l.id === 'Satisfactory');
+    expect(isMonitorLevel(monitor)).toBe(true);
+    expect(isMonitorLevel(defect)).toBe(false);
+    expect(isMonitorLevel(satisfactory)).toBe(false);
+    expect(isMonitorLevel(undefined)).toBe(false);
   });
 });

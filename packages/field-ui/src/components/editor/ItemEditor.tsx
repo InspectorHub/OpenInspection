@@ -7,7 +7,8 @@ import { ItemAttributesPanel, type ItemAttributeValue } from "./ItemAttributesPa
 import { RatingButtonRow } from "./RatingButtonRow";
 import type { CannedTabId, LibraryMatch } from "./CannedCommentTabs";
 import type { StripPhoto } from "../media-studio/ItemPhotoStrip";
-import { findRatingLevel } from "../../shared/rating-levels";
+import { findRatingLevel, resolveItemLevels, hasRatingCustom, orphanIsDefect, isMonitorLevel } from "../../shared/rating-levels";
+import { assessItemSummary } from "../../shared/summary-check";
 import { findRatingContradictions } from "../../shared/contradiction-lint";
 import type { CustomDefect } from "../../shared/custom-defects";
 import { ItemHeading } from "./ItemHeading";
@@ -32,6 +33,7 @@ import { ItemEditorCannedTabs } from "./ItemEditorCannedTabs";
 export function ItemEditor({
  item,
  sectionTitle,
+ sectionId,
  result,
  ratingLevels,
  onRating,
@@ -51,6 +53,14 @@ export function ItemEditor({
  requiredDefectFields,
  categoryColor,
  defectCategories,
+ lastRatingSource,
+ onDismissDefectPrompt,
+ onClearDefectIgnore,
+ onDismissMonitorPause,
+ onClearMonitorIgnore,
+ leaveDefectPrompt,
+ onKeepDefectComment,
+ onExcludeDefectComment,
  onItemAttribute,
  onCloneLast,
  cloneDefaultScope,
@@ -121,6 +131,72 @@ export function ItemEditor({
  return () => { cancelled = true; clearTimeout(t); };
  }, [defectQuery, activeTab, onSearchLibrary]);
 
+ // Rating-model scheme v11.6, §2 — this item's own levels: the standard
+ // levels, or the item's override words mapped through the shared resolver.
+ const standardLevels = ratingLevels && ratingLevels.length > 0 ? ratingLevels : FALLBACK_LEVELS;
+ const levels = resolveItemLevels(standardLevels, item ?? {});
+ const isCustom = hasRatingCustom(item ?? {});
+ // Normalised lookup: legacy stored values ('DEF') resolve onto the system's
+ // level ('Defect'), so highlights survive the id-scheme split (B-18).
+ const activeLevel = findRatingLevel(levels, (result.rating as string) || null);
+
+ // Rating-model scheme v11.6, §3/§4 — this item's summary-check
+ // assessment: the Defect prompt, the Monitor ignore and the C-14b
+ // priority all read this one derivation (same as the header count).
+ const summaryAssessment = assessItemSummary(
+  { id: item?.id ?? '', sectionId: sectionId ?? '', label: item?.label ?? '', ratingOptions: item?.ratingOptions, ratingCustom: item?.ratingCustom, tabs: (item?.tabs ?? {}) as { defects?: Array<{ id: string; category?: string; default?: boolean }> } },
+  result,
+  levels,
+  defectCategories ?? [],
+ );
+ const isMonitorRated = isMonitorLevel(activeLevel);
+ // The Defect prompt: rated defect, no defect comment at all, not ignored.
+ // (A comment that exists but does not drive the summary is a [Check category]
+ // row in the count list / publish checklist, not this prompt.)
+ const showDefectPrompt =
+  summaryAssessment.isDefectRated &&
+  !summaryAssessment.hasDrivingDefect &&
+  !summaryAssessment.hasAnyDefect &&
+  !summaryAssessment.defectIgnored;
+ // The ignored prompt leaves a marker on the card: tap to re-open it.
+ const showDefectIgnoredMarker =
+  summaryAssessment.isDefectRated &&
+  !summaryAssessment.hasDrivingDefect &&
+  !summaryAssessment.hasAnyDefect &&
+  summaryAssessment.defectIgnored;
+
+ // Rating-model scheme v11.6, §3 — the defect area follows the rating.
+ // Rating Defect auto-expands the defects tab; a keyboard rating also
+ // opens the custom-defect form (its title input auto-focuses). Rating
+ // away from Defect collapses an area this rating auto-opened — a tab
+ // the inspector opened by hand stays where they put it.
+ const prevRatingRef = useRef<string | null>((result.rating as string) || null);
+ const autoExpandedRef = useRef<{ itemId: string; tab: CannedTabId } | null>(null);
+ useEffect(() => {
+  const rating = (result.rating as string) || null;
+  const prev = prevRatingRef.current;
+  prevRatingRef.current = rating;
+  if (rating === prev || !item) return;
+  const level = findRatingLevel(levels, rating);
+  const prevLevel = findRatingLevel(levels, prev);
+  if (prevLevel?.isDefect === true && level?.isDefect !== true) {
+   if (autoExpandedRef.current?.itemId === item.id && activeTab === 'defects') {
+    setActiveTab(autoExpandedRef.current.tab);
+   }
+   autoExpandedRef.current = null;
+  }
+  if (level?.isDefect === true && prevLevel?.isDefect !== true) {
+   if (activeTab !== 'defects') {
+    autoExpandedRef.current = { itemId: item.id, tab: activeTab };
+    setActiveTab('defects');
+   }
+   if (lastRatingSource === 'keyboard') setCustomFormOpen(true);
+  }
+  // The effect answers a rating change, not a tab change: `activeTab` is
+  // read, not watched.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+ }, [result.rating]);
+
  if (!item) return null;
 
  const tabs = (item.tabs || {}) as ItemTabs;
@@ -150,11 +226,13 @@ export function ItemEditor({
  };
 
 
- const levels = ratingLevels && ratingLevels.length > 0 ? ratingLevels : FALLBACK_LEVELS;
- // Normalised lookup: legacy stored values ('DEF') resolve onto the system's
- // level ('Defect'), so highlights survive the id-scheme split (B-18).
- const activeLevel = findRatingLevel(levels, (result.rating as string) || null);
-
+ // Rating-model scheme v11.6, §2 — an orphan rating that hits the §8
+ // defect keywords still counts as a defect rating for the C-14b lint.
+ const orphanLintLevel = (() => {
+  const rating = (result.rating as string) || "";
+  if (!rating || activeLevel) return undefined;
+  return orphanIsDefect(rating) ? { id: rating, isDefect: true } : undefined;
+ })();
  // C-14b — included "all clear" narratives that contradict a Defect/Monitor
  // rating (e.g. the pre-checked "no visible defects" Condition line).
  const lintEntries = ([
@@ -166,7 +244,7 @@ export function ItemEditor({
  ...getIncludedSet("limitations"),
  ]);
  const contradictions = hasTabs
- ? findRatingContradictions({ level: activeLevel, entries: lintEntries, includedIds: lintIncluded })
+ ? findRatingContradictions({ level: activeLevel ?? orphanLintLevel, entries: lintEntries, includedIds: lintIncluded })
   .map((hit) => hit as typeof hit & { tab: "information" | "limitations" })
  : [];
 
@@ -246,10 +324,91 @@ export function ItemEditor({
  </div>
  )}
 
- {/* Rating buttons — driven by the rating system's levels (C-14a):
+ {/* Rating buttons — driven by this item's levels (C-14a):
  full words on ≥sm, abbreviation on narrow, always-on semantic colour. */}
  {item.type === "rich" && (
+ <div>
  <RatingButtonRow levels={levels} activeLevel={activeLevel} onRating={onRating} />
+ {/* Rating-model scheme v11.6, §7 — a custom item says so on its card. */}
+ {isCustom && (
+ <p data-testid="item-custom-badge" className="mt-1.5 inline-block px-2 py-0.5 rounded-full border border-ih-border-strong text-[11px] font-bold text-ih-fg-3">
+ {m.editor_item_custom_badge()}
+ </p>
+ )}
+ </div>
+ )}
+
+ {/* Rating-model scheme v11.6, §3 — the leave-defect prompt: rated
+ Defect, now rated something else, with an included defect comment that
+ will still reach the summary. Repeats on every Defect→non-defect
+ transition; leaving the item dismisses it as "keep". */}
+ {leaveDefectPrompt && (
+ <div data-testid="leave-defect-prompt" className="rounded-lg border border-ih-watch/40 bg-ih-watch-bg px-3 py-2">
+ <p className="text-[12px] font-bold text-ih-watch-fg">{m.editor_leave_defect_text()}</p>
+ <div className="mt-1.5 flex gap-2">
+ <Button variant="secondary" size="sm" onClick={() => onKeepDefectComment?.()} className="h-auto px-2 py-1 text-[12px]">{m.editor_leave_defect_keep()}</Button>
+ <Button variant="link" size="sm" onClick={() => onExcludeDefectComment?.()} className="h-auto px-0 py-1 text-[12px] text-ih-watch-fg underline decoration-ih-watch hover:text-ih-fg-1">{m.editor_leave_defect_exclude()}</Button>
+ </div>
+ </div>
+ )}
+
+ {/* Rating-model scheme v11.6, §3 — the Defect prompt: rated defect with
+ no defect comment. Inline, non-blocking, ignorable per item. When a
+ C-14b contradiction also holds, only this prompt shows — but ignoring
+ it does not suppress C-14b, and adding a comment re-evaluates C-14b
+ immediately (both are derived from the same render state). */}
+ {showDefectPrompt && (
+ <div data-testid="defect-prompt" className="rounded-lg border border-ih-bad/40 bg-ih-bad-bg px-3 py-2">
+ <p className="text-[12px] font-bold text-ih-bad-fg">{m.editor_defect_prompt_text()}</p>
+ {contradictions.length > 0 && (
+ <p className="mt-1 text-[12px] text-ih-bad-fg">
+ {m.editor_defect_prompt_overlap()}
+ {' '}
+ {contradictions.map((hit) => (
+ <Button
+ key={hit.id}
+ variant="link" size="sm"
+ onClick={() => onToggleCanned?.(hit.tab, hit.id, false)}
+ className="h-auto px-0 py-0 text-[12px] text-ih-bad-fg underline decoration-ih-bad hover:text-ih-fg-1"
+ >
+ {m.editor_defect_prompt_overlap_uncheck()}
+ </Button>
+ ))}
+ </p>
+ )}
+ <div className="mt-1.5 flex gap-2">
+ <Button variant="secondary" size="sm" onClick={() => { setActiveTab('defects'); setCustomFormOpen(true); }} className="h-auto px-2 py-1 text-[12px]">{m.editor_defect_prompt_add()}</Button>
+ <Button variant="link" size="sm" onClick={() => onDismissDefectPrompt?.()} className="h-auto px-0 py-1 text-[12px] text-ih-bad-fg underline decoration-ih-bad hover:text-ih-fg-1">{m.editor_defect_prompt_ignore()}</Button>
+ </div>
+ </div>
+ )}
+
+ {/* Rating-model scheme v11.6, §3 — an ignored Defect prompt leaves a
+ marker on the card: tap to re-open it. */}
+ {showDefectIgnoredMarker && (
+ <div>
+ <Button data-testid="defect-ignored-marker" variant="link" size="sm" onClick={() => onClearDefectIgnore?.()} className="h-auto px-0 py-0 text-[11px] text-ih-fg-3 underline decoration-ih-border-strong hover:text-ih-fg-1">
+ {m.editor_defect_prompt_ignored_marker()}
+ </Button>
+ </div>
+ )}
+
+ {/* Rating-model scheme v11.6, §3 — a Monitor rating pauses the advance;
+ the card offers "don't pause on this item" (per-item, per-inspection),
+ and a paused-ignore leaves a marker that re-opens the pause. */}
+ {isMonitorRated && !summaryAssessment.monitorIgnored && (
+ <div>
+ <Button data-testid="monitor-no-pause" variant="link" size="sm" onClick={() => onDismissMonitorPause?.()} className="h-auto px-0 py-0 text-[11px] text-ih-fg-3 underline decoration-ih-border-strong hover:text-ih-fg-1">
+ {m.editor_monitor_no_pause()}
+ </Button>
+ </div>
+ )}
+ {isMonitorRated && summaryAssessment.monitorIgnored && (
+ <div>
+ <Button data-testid="monitor-no-pause-marker" variant="link" size="sm" onClick={() => onClearMonitorIgnore?.()} className="h-auto px-0 py-0 text-[11px] text-ih-fg-3 underline decoration-ih-border-strong hover:text-ih-fg-1">
+ {m.editor_monitor_no_pause_marker()}
+ </Button>
+ </div>
  )}
 
  {/* Module B — non-rich typed inputs (text/number/boolean/select/
@@ -272,8 +431,9 @@ export function ItemEditor({
  )}
 
  {/* C-14b — contradiction lint: the rating says defect/monitor while an
- included canned narrative still claims "no visible defects". */}
- {contradictions.length > 0 && (
+ included canned narrative still claims "no visible defects". Suppressed
+ only while the Defect prompt is showing — never by ignoring it. */}
+ {contradictions.length > 0 && !showDefectPrompt && (
  <div className="rounded-lg border border-ih-watch/40 bg-ih-watch-bg px-3 py-2">
  <p className="text-[12px] font-bold text-ih-watch-fg">
  {contradictions.length === 1 ? m.editor_item_contradiction_one() : m.editor_item_contradiction_other({ count: contradictions.length })}

@@ -82,6 +82,18 @@ export function loadResultsProjection(doc: Y.Doc, projection: ResultsProjection)
                 applyItemPatch(doc, findingKey, 'followupNotes', entry.followupNotes);
             }
 
+            // Rating-model scheme v11.6, §3/§4 — the per-item ignore flags.
+            // Only `true` is hydrated: `false` is the default.
+            if (entry.defectPromptDismissed === true) {
+                applyItemPatch(doc, findingKey, 'defectPromptDismissed', true);
+            }
+            if (entry.monitorPauseDismissed === true) {
+                applyItemPatch(doc, findingKey, 'monitorPauseDismissed', true);
+            }
+            if (entry.categoryCheckDismissed === true) {
+                applyItemPatch(doc, findingKey, 'categoryCheckDismissed', true);
+            }
+
             // ── attributes ─────────────────────────────────────────────────────
             if (entry.attributes) {
                 for (const [k, v] of Object.entries(entry.attributes)) {
@@ -310,6 +322,21 @@ export function projectResults(doc: Y.Doc): ResultsProjection {
         const followupNotes = rawItem.get('followupNotes');
         if (followupNotes !== undefined) {
             entry.followupNotes = followupNotes as string | null;
+        }
+
+        // Rating-model scheme v11.6, §3/§4 — the per-item ignore flags.
+        // Only `true` is surfaced: `false` is the default, and the
+        // projection stays minimal (same as the other scalar guards above).
+        // Without this read-back the flags would be written to the doc and
+        // never seen by the editor again.
+        if (rawItem.get('defectPromptDismissed') === true) {
+            entry.defectPromptDismissed = true;
+        }
+        if (rawItem.get('monitorPauseDismissed') === true) {
+            entry.monitorPauseDismissed = true;
+        }
+        if (rawItem.get('categoryCheckDismissed') === true) {
+            entry.categoryCheckDismissed = true;
         }
 
         projection[findingKey] = entry;

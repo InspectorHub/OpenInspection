@@ -3,6 +3,7 @@
 // ceiling. Behavior-preserving move: no logic changed, only the module boundary.
 import type { ComponentProps } from "react";
 import { CannedCommentTabs, type CannedInfoComment, type CannedDefect, type CannedTabId } from "./CannedCommentTabs";
+import { CustomDefectForm } from "./CustomDefectForm";
 import { CANNED_TAB_IDS, cannedTabLabel, type ItemEditorProps, type ItemTabs } from "./item-editor-props";
 import { filterCannedEntries, deriveDefectTitle } from "../../shared/custom-defects";
 
@@ -128,6 +129,28 @@ export function ItemEditorCannedTabs(props: ItemEditorCannedTabsProps) {
  attachedRepairItems={attachedRepairItems}
  onAttachRepairItem={onAttachRepairItem ? (snap) => onAttachRepairItem(itemId, snap) : undefined}
  onDetachRepairItem={onDetachRepairItem ? (rid) => onDetachRepairItem(itemId, rid) : undefined}
+ />
+ )}
+ {/* Rating-model scheme v11.6, §3 — a tab-less item has no canned tabs,
+     so the defects panel (and its custom-defect form) never renders. The
+     Defect prompt's [Add note] — and the keyboard auto-open — must still
+     open the form: render it standalone while it is open. */}
+ {!hasTabs && customFormOpen && onAddCustomDefect && (
+ <CustomDefectForm
+  title={customTitle}
+  comment={customComment}
+  category={customCategory}
+  trade={customTrade}
+  categories={customCategories}
+  saveToLibrary={saveToLibrary}
+  showSaveToLibrary={showSaveToLibrary}
+  onTitleChange={onCustomTitleChange}
+  onCommentChange={onCustomCommentChange}
+  onCategoryChange={onCustomCategoryChange}
+  onTradeChange={onCustomTradeChange}
+  onSaveToLibraryChange={onSaveToLibraryChange}
+  onCancel={() => setCustomFormOpen(false)}
+  onSubmit={onSubmitCustomDefect}
  />
  )}
     </>

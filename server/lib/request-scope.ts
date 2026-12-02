@@ -18,6 +18,24 @@
 export const REQUEST_SCOPE = '__requestScope' as const;
 
 /**
+ * Env key carrying a scope for read-only reference data shared across one
+ * offline import's replays (see `createRequestScope`). The import replays
+ * each queued write as its own in-process call, and resolving the creation
+ * standard per replay would re-read the same template binding and tenant
+ * default for every inspection in the package (offline-import budget).
+ *
+ * The data shared here is READ data the replay never writes: no replay
+ * creates or edits a rating system or a template, so the standard one replay
+ * resolves is the one the next would resolve — the same argument the
+ * credential scope makes for overrides. A concurrent external edit mid-import
+ * is picked up by the NEXT import, not mid-package; within one package every
+ * create shares one standard, which is the coherent outcome for one package.
+ * Deliberately separate from REQUEST_SCOPE: that scope is credential-only by
+ * design, and a rating key must not ride on it.
+ */
+export const REPLAY_READ_SCOPE = '__replayReadScope' as const;
+
+/**
  * Env key marking an in-process call made by a PAGE RENDER's loaders and actions.
  * Set only by `workers/app.ts` on the env it gives the page-render self-binding.
  * Deliberately separate from REQUEST_SCOPE: the offline import also attaches a

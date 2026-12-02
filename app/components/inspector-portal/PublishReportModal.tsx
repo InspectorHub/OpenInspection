@@ -2,6 +2,8 @@ import { useState } from "react";
 import { Link, type useFetcher } from "react-router";
 import { useHumanGatedSubmit } from "~/components/OutboundVerification";
 import { Modal, Button, Checkbox, Textarea } from "@core/shared-ui";
+import { SummaryChecklist } from "@core/field-ui/components/editor/SummaryChecklist";
+import type { SummaryCheckResult, SummaryCheckRow } from "@core/field-ui/shared/summary-check";
 import type { action } from "~/routes/inspector-portal";
 import { m } from "~/paraglide/messages";
 
@@ -21,6 +23,9 @@ export function PublishReportModal({
   autoSign,
   orderCompleted,
   blockingCount,
+  summaryCheck,
+  summaryNc,
+  onJumpToSummaryItem,
   paymentRequired = false,
   agreementRequired = false,
   fetcher,
@@ -88,8 +93,36 @@ export function PublishReportModal({
    * A count and not a list because the list lives one step earlier: the
    * Publish button runs the readiness endpoint on demand and shows the
    * editor's PublishGateModal with the defects before this modal ever opens.
+   *
+   * The summary check is the deliberate exception (rating-model scheme
+   * v11.6, §4): the same fresh readiness check carries its rows, so this
+   * modal lists them in `summaryCheck` below, with a jump to the editor
+   * for each row. The defect list stays one step earlier; the summary
+   * list is here because the Hub is where the publisher decides.
    */
   blockingCount: number;
+  /**
+   * Rating-model scheme v11.6, §4 — the summary check, from the same fresh
+   * readiness check the Publish button ran (see HubModals): defect-rated
+   * items with no included driving defect comment (pending) and ignored
+   * ones. Null when the check could not be made — the section hides, and
+   * publishing proceeds exactly as before. Shown, never enforced: the list
+   * informs and the decision stays the publisher's.
+   */
+  summaryCheck?: SummaryCheckResult | null;
+  /**
+   * Rating-model scheme v11.6, §4 — NC inspections (the Hub loader's
+   * statutory determination) render the summary section in warning style
+   * with the statute citation; the list still never blocks publishing.
+   */
+  summaryNc?: boolean;
+  /**
+   * Rating-model scheme v11.6, §4 — jump from a summary-check row to its
+   * item in the editor. The modal closes with the route; re-entering
+   * publish re-runs the readiness check, so a fixed item has dropped out
+   * of the list.
+   */
+  onJumpToSummaryItem?: (row: SummaryCheckRow) => void;
   /**
    * #497 — the ACTUAL delivery-gate state from the inspection row, shown
    * here so the publisher sees what will really hold the report. The
@@ -182,6 +215,20 @@ export function PublishReportModal({
           <p className="rounded-md border border-ih-watch bg-ih-watch-bg px-3 py-2 text-[12px] text-ih-watch-fg">
             {m.hub_publish_unresolved({ count: blockingCount })}
           </p>
+        )}
+        {/* Rating-model scheme v11.6, §4 — the summary check: the same
+            shared checklist the editor's gate modal renders, so the two
+            lists cannot drift. Pending rows first, ignored behind the
+            expandable row; a row's button leaves for the editor. */}
+        {summaryCheck && (summaryCheck.pending.length > 0 || summaryCheck.ignored.length > 0) && onJumpToSummaryItem && (
+          <div className="overflow-hidden rounded-md border border-ih-border">
+            <SummaryChecklist
+              summary={summaryCheck}
+              nc={summaryNc}
+              onJump={onJumpToSummaryItem}
+              testIdPrefix="hub-publish-summary"
+            />
+          </div>
         )}
         {/* #497 — the actual gate state, stated not toggled. */}
         <div

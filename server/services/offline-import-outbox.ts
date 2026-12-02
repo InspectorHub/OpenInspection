@@ -41,7 +41,7 @@ import { Errors, type AppError } from '../lib/errors';
 import { offlineImportApplied } from '../lib/db/schema';
 import { findTombstonedIds } from '../lib/inspection/tombstones';
 import { getDrizzle } from '../lib/route-helpers';
-import { createCredentialScope, isInProcessRequest, OFFLINE_IMPORT_REPLAY, REQUEST_SCOPE } from '../lib/request-scope';
+import { createCredentialScope, createRequestScope, isInProcessRequest, OFFLINE_IMPORT_REPLAY, REPLAY_READ_SCOPE, REQUEST_SCOPE } from '../lib/request-scope';
 import { logger } from '../lib/logger';
 import { getApiApp } from '../lib/api-app';
 import { APPLIED_RECORD_RETENTION_DAYS, APPLIED_RECORD_SWEEP_BATCH, type OutboxEntry } from '@core/offline-package';
@@ -216,7 +216,11 @@ export async function applyOutbox(
     const app = await getApiApp();
     // Every replay carries the same bearer. Share the credential lookups across them (and only
     // those) instead of resolving the token and re-reading the credential-change marker per entry.
-    const replayEnv = { ...c.env, ...(isInProcessRequest(c.env) ? {} : { [REQUEST_SCOPE]: createCredentialScope() }), [OFFLINE_IMPORT_REPLAY]: true };
+    // The read scope shares the same way the read-only reference data no replay writes — the
+    // creation standard per (tenant, template) — so an 8-inspection package resolves it once
+    // instead of once per create (offline-import budget). A fresh scope per import: the next
+    // import re-resolves from the live library.
+    const replayEnv = { ...c.env, ...(isInProcessRequest(c.env) ? {} : { [REQUEST_SCOPE]: createCredentialScope() }), [OFFLINE_IMPORT_REPLAY]: true, [REPLAY_READ_SCOPE]: createRequestScope() };
 
     // Inspections whose update the server refused in this replay.
     const refusedUpdates = new Set<string>();

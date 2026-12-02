@@ -6,21 +6,42 @@ import { serializeTemplateMeta, serializeSectionMeta } from "~/lib/editor/templa
 import { serializeItemForSave } from "~/lib/editor/serialize-template";
 import type { PropertyType, RatingLevel, RatingSystem, TemplateSection } from "~/components/template/types";
 
-export const NEW_RICH_ITEM = {
+const NEW_RICH_ITEM = {
   ratingOptions: ["Inspected", "Not Inspected", "Not Present", "Repair", "Safety Hazard"],
   options: { choices: [] as string[] },
 };
+
+/**
+ * Rating-model scheme v11.6, §9 — a new rich item takes its words from the
+ * template's current standard, not the hardcoded five-word list. With no
+ * standard (empty levels) the old five-word seed stands, so a brand-new
+ * template still starts with something to rate against.
+ */
+export function newRichItemSeed(standardLabels: readonly string[]) {
+  return {
+    ratingOptions: standardLabels.length ? [...standardLabels] : [...NEW_RICH_ITEM.ratingOptions],
+    options: { choices: [] as string[] },
+  };
+}
 
 export function buildTemplatePayload(input: {
   propertyType: PropertyType | undefined;
   commercialSubtype: string | undefined;
   sections: TemplateSection[];
   ratingSystem: RatingSystem;
+  /** Rating-model scheme v11.6, §9 — the template-level "needs review"
+   *  flag, derived at save time (see `computePendingConfirm`); included
+   *  when provided so a resolved flag clears on disk. */
+  ratingBackfillPendingConfirm?: boolean;
 }): Record<string, unknown> {
   const { propertyType, commercialSubtype, sections, ratingSystem } = input;
+  const standardLabels = ratingSystem.levels.map((l) => l.label);
   return {
     schemaVersion: 2,
     ...serializeTemplateMeta(propertyType, commercialSubtype),
+    ...(typeof input.ratingBackfillPendingConfirm === "boolean"
+      ? { ratingBackfillPendingConfirm: input.ratingBackfillPendingConfirm }
+      : {}),
     sections: sections.map((s) => ({
       id: s.id,
       title: s.title,
@@ -30,11 +51,16 @@ export function buildTemplatePayload(input: {
       ...(s.alwaysPageBreak ? { alwaysPageBreak: true } : {}),
       ...(s.source?.platform ? { source: s.source } : {}),
       ...serializeSectionMeta(s),
-      items: s.items.map(serializeItemForSave),
+      items: s.items.map((it) => serializeItemForSave(it, standardLabels)),
     })),
     ratingSystem: ratingSystem.levels.length ? {
       ...(ratingSystem.name ? { name: ratingSystem.name } : {}),
       ...(ratingSystem.defaultLevelId ? { defaultLevelId: ratingSystem.defaultLevelId } : {}),
+      // Rating-model scheme v11.6, §8/§11.6 — the order-deviation
+      // confirmation lives on the standard object itself (library rows and
+      // embedded standards alike); it travels with a copied preset and
+      // clears on reorder (the editor clears it, not the serializer).
+      ...(ratingSystem.orderDeviationConfirmed ? { orderDeviationConfirmed: true } : {}),
       levels: ratingSystem.levels.map((l) => {
         const lv: Record<string, unknown> = { id: l.id, label: l.label };
         if (l.abbreviation) lv.abbreviation = l.abbreviation;

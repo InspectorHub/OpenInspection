@@ -24,6 +24,9 @@ export function useEditorKeyboard(ctx: {
   commitRating: ReturnType<typeof useEditorInteraction>["commitRating"];
   toggleSpeedMode: ReturnType<typeof useEditorInteraction>["toggleSpeedMode"];
   speedRate: ReturnType<typeof useEditorInteraction>["speedRate"];
+  /** Rating-model scheme v11.6, §3 — the pause's inline form is open. */
+  speedInlineOpen?: boolean;
+  speedContinue?: () => void;
   openSnippets: ReturnType<typeof useEditorComments>["openSnippets"];
   caps: ReturnType<typeof useEditorCapabilities>;
   comments: ReturnType<typeof useEditorComments>["comments"];
@@ -43,7 +46,7 @@ export function useEditorKeyboard(ctx: {
     state, findings, handleRating, commitRating, toggleSpeedMode, speedRate, openSnippets, caps,
     comments, commentLibraryItems, serverComments, isMobile, readOnly, pendingPhotoTargetRef,
     setAddMediaChooser, libraryInputRef, handleCloneLast, inspectionPrefs, publishFlow,
-    setTagPickerOpen,
+    setTagPickerOpen, speedInlineOpen, speedContinue,
   } = ctx;
   /* ---------------------------------------------------------------- */
   /* Keyboard shortcuts */
@@ -77,6 +80,8 @@ export function useEditorKeyboard(ctx: {
   onToggleSpeed: toggleSpeedMode,
   speedMode: state.speedMode,
   onSpeedRate: speedRate,
+  speedInlineOpen,
+  onSpeedContinue: speedContinue,
   onSpeedNext: () => {
   if (state.speedCurrent < state.speedQueue.length - 1) {
   state.setSpeedCurrent(state.speedCurrent + 1);
@@ -184,6 +189,8 @@ export function useEditorKeyboard(ctx: {
   handleRating,
   toggleSpeedMode,
   speedRate,
+  speedInlineOpen,
+  speedContinue,
   openSnippets,
   caps.commentsLibrary,
   comments,

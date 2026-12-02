@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 import { Table, Icon } from "@core/shared-ui";
 import { TemplateIcon } from "./TemplateIcon";
+import { TemplateRatingReviewBadge } from "./TemplateRatingReviewBadge";
 import { countItems, type Template } from "./types";
 import { EntityAuditTrail } from "~/components/audit/EntityAuditTrail";
 import { importEntryHref } from "~/lib/import-entry-points";
@@ -94,6 +95,7 @@ export function TemplatesListView({
                   <Link to={`/templates/${t.id}/edit`} className="text-[13px] font-bold text-ih-fg-1 hover:text-ih-primary-text transition-colors">
                     {t.name}
                   </Link>
+                  <TemplateRatingReviewBadge template={t} />
                   {t.source === "marketplace" && (
                     <span className="ml-2 text-[9px] font-bold uppercase tracking-widest text-ih-info-fg bg-ih-info-bg px-1.5 py-0.5 rounded">{m.templates_badge_marketplace()}</span>
                   )}

@@ -8,21 +8,17 @@
  */
 
 import { useEffect, useRef, useState } from "react";
+import type { SpeedItem } from "../useSpeedRating";
 
 export function useInspectionUiState() {
   // Speed mode
   const [speedMode, setSpeedMode] = useState(false);
   const [speedQueue, setSpeedQueue] = useState<number[]>([]);
   const [speedCurrent, setSpeedCurrent] = useState(0);
-  const speedItemsRef = useRef<
-    Array<{
-      id: string;
-      label: string;
-      sectionName: string;
-      sectionIdx: number;
-      rating: string | null;
-    }>
-  >([]);
+  // Rating-model scheme v11.6, §2 — the queue entry carries the item's own
+  // words + override marker (see SpeedItem), so Speed Mode resolves this
+  // item's levels instead of the global standard's.
+  const speedItemsRef = useRef<SpeedItem[]>([]);
 
   // Comment library
   const [showCommentLibrary, setShowCommentLibrary] = useState(false);

@@ -34,6 +34,14 @@ export interface SchemaItem {
     icon?: string;
     type?: string;
     ratingOptions?: string[];
+    /** Per-item rating override (rating-model scheme v11.6, §1). Present
+     *  means the item is customised; absent means it follows the template
+     *  standard. The report resolves the item's levels from it. */
+    ratingCustom?: {
+        defectOptions?: string[];
+        pendingDefectReview?: string[];
+        orderDeviationConfirmed?: boolean;
+    };
     tabs?: ItemTabs;
     number?: string;
     /**

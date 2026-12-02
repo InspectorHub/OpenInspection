@@ -29,8 +29,13 @@ import {
 } from './helpers/editor-layout';
 
 const SPEED_DIALOG = 'Speed-rate inspection items';
-/** The second level of the rating system: the one every entry below picks. */
-const LEVEL_INDEX = 1;
+/**
+ * The first level of the rating system (Satisfactory): the one every entry
+ * below picks. Rating-model scheme v11.6, §3 — the second level (Monitor)
+ * pauses the advance, so it cannot be the parity level: this spec rates
+ * Roof in Speed mode and expects the dialog to move on to Plumbing.
+ */
+const LEVEL_INDEX = 0;
 
 const speedDialog = (page: Page) => page.getByRole('dialog', { name: SPEED_DIALOG });
 

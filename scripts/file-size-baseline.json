@@ -1,1 +1,12 @@
-{}
+{
+  "app/components/RatingSystemEditor.tsx": 662,
+  "server/services/rating-system.service.ts": 615,
+  "packages/field-ui/src/components/editor/ItemEditor.tsx": 545,
+  "app/routes/template-edit.tsx": 501,
+  "packages/field-ui/src/components/editor/SpeedMode.tsx": 489,
+  "packages/field-ui/src/shared/rating-levels.ts": 486,
+  "packages/field-ui/src/editor/FieldEditor.interaction.tsx": 452,
+  "packages/field-ui/src/collab/collab-findings-api.ts": 451,
+  "server/services/inspection/inspection-core.service.ts": 420,
+  "server/services/template.service.ts": 409
+}

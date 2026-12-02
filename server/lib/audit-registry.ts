@@ -248,6 +248,8 @@ export const AUDIT_REGISTRY: Record<AuditAction | RetiredAuditAction, AuditActio
     'permission_template.update': { family: 'permission_template', label: 'audit_action_permission_template_update', meta: { name: 'name', baseRole: 'name' }, status: { kind: 'live' } },
     'portal_access.revoked': { family: 'inspection', label: 'audit_action_portal_access_revoked', meta: { previousTokenHash: 'id', reason: 'reason', recipientEmail: 'person' }, status: { kind: 'live' } },
     'portal_access.rotated': { family: 'inspection', label: 'audit_action_portal_access_rotated', meta: { previousTokenHash: 'id', recipientEmail: 'person' }, status: { kind: 'live' } },
+    'rating_system.backfilled': { family: 'rating_system', label: 'audit_action_rating_system_backfilled', meta: { templateIds: 'id', changed: 'count' }, status: { kind: 'live' } },
+    'rating_system.bulk_applied': { family: 'rating_system', label: 'audit_action_rating_system_bulk_applied', meta: { templateIds: 'id' }, status: { kind: 'live' } },
     'rating_system.cloned': { family: 'rating_system', label: 'audit_action_rating_system_cloned', meta: { name: 'name', sourceId: 'id' }, status: { kind: 'live' } },
     'rating_system.created': { family: 'rating_system', label: 'audit_action_rating_system_created', meta: { name: 'name', slug: 'name' }, status: { kind: 'live' } },
     'rating_system.deleted': { family: 'rating_system', label: 'audit_action_rating_system_deleted', meta: {}, status: { kind: 'live' } },

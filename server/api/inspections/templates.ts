@@ -53,6 +53,14 @@ const listTemplatesRoute = createRoute(withMcpMetadata({
                                 .describe('The state or country whose rules this template is written to, or null when it is written to none'),
                             marketplaceLibraryId: z.string().nullable().optional()
                                 .describe('Id of the marketplace library this template was installed from, or null for a template the company wrote'),
+                            // Rating-model scheme v11.6, §9 — the list badge's
+                            // data: whether the template still has unreviewed
+                            // backfill work, and how many guessed defect words
+                            // await per-word review in its custom-items list.
+                            ratingReview: z.object({
+                                pending: z.boolean(),
+                                guessedWords: z.number().int(),
+                            }),
                         })),
                         meta: PaginatedMetaSchema,
                     }),

@@ -241,6 +241,8 @@ describe("Speed mode: the last item and the toast", () => {
     for (let i = 0; i < 4; i++) {
       await waitFor(() => expect(within(speedDialog()).getByTestId("speedmode-ratings")).toBeTruthy());
       fireEvent.click(tile(/Defect/));
+      // Rating-model scheme v11.6, §3 — Defect pauses; [Continue] moves on.
+      fireEvent.click(await within(speedDialog()).findByRole("button", { name: m.common_continue() }));
     }
     await waitFor(() => expect(within(speedDialog()).getByRole("heading", { level: 2 }).textContent).toBe(m.editor_speedmode_all_rated()));
     fireEvent.click(screen.getByRole("button", { name: m.common_undo() }));

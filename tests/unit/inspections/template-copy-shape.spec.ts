@@ -4,10 +4,15 @@
  * Template rows written by older code hold the document wrapped in a JSON string literal; the copy has to
  * unwrap it so the new snapshot is stored as a document. A value that cannot be read at all is carried
  * across unchanged rather than replaced by null, so a bad row stays visible instead of silently vanishing.
+ *
+ * Rating-model scheme v11.6, §2 — creation also embeds the resolved standard (embedded → library row →
+ * tenant default → default five-level) into the copied document, so the inspection is frozen from birth.
+ * A template with no standard of its own gets the default five-level standard embedded.
  */
 import { describe, it, expect, beforeEach } from 'vitest';
 import type { Database as SqliteDatabase } from 'better-sqlite3';
 import { InspectionCoreService } from '../../../server/services/inspection/inspection-core.service';
+import { DEFAULT_FIVE_RATING_LEVELS } from '../../../server/lib/report-utils';
 import { ScopedDB } from '../../../server/lib/db/scoped';
 import { seedRoleProfiles } from '../../../server/services/seed/seed-role-profiles';
 import { createTestDb, setupSchema } from '../db';
@@ -51,7 +56,7 @@ describe('inspection create: template copy', () => {
         const created = await svc.createInspection(T1, { ...BASE, templateId: 'wrapped' });
         const row = snapshotOf(created.id);
         expect(row.t).toBe('object');
-        expect(JSON.parse(row.s)).toStrictEqual(DOC);
+        expect(JSON.parse(row.s)).toStrictEqual({ ...DOC, ratingSystem: { name: 'Standard 5-Level', levels: DEFAULT_FIVE_RATING_LEVELS } });
     });
 
     it('control: an object template row is copied as the same document', async () => {
@@ -59,7 +64,7 @@ describe('inspection create: template copy', () => {
         const created = await svc.createInspection(T1, { ...BASE, templateId: 'plain' });
         const row = snapshotOf(created.id);
         expect(row.t).toBe('object');
-        expect(JSON.parse(row.s)).toStrictEqual(DOC);
+        expect(JSON.parse(row.s)).toStrictEqual({ ...DOC, ratingSystem: { name: 'Standard 5-Level', levels: DEFAULT_FIVE_RATING_LEVELS } });
     });
 
     it('copies an unreadable value unchanged instead of storing null', async () => {

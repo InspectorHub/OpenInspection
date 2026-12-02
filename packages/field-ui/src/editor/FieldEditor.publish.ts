@@ -78,7 +78,11 @@ export function useEditorPublish(ctx: {
    const readiness = await dataSource.resources.publishReadiness?.check(String(state.inspection.id)) ?? null;
    // IA-7: hard gaps block; soft gaps (below the tenant's required
    // threshold) surface as a yellow warning pass with "Publish anyway".
-   if (readiness && (!readiness.ready || (readiness.warningDefects?.length ?? 0) > 0)) {
+   // Rating-model scheme v11.6, §4 — pending summary items open the same
+   // soft gate: they warn, they never block, and "Publish anyway" (the
+   // gate's onProceed) publishes past them.
+   const summaryPending = readiness?.summaryCheck?.pending.length ?? 0;
+   if (readiness && (!readiness.ready || (readiness.warningDefects?.length ?? 0) > 0 || summaryPending > 0)) {
     setPublishReadiness(readiness);
     setShowPublishGate(true);
     return;

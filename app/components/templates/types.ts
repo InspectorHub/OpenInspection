@@ -8,6 +8,11 @@ export interface Template {
   upstreamUpdateAvailable?: boolean;
   usageCount?: number;
   itemCount?: number;
+  /** Rating-model scheme v11.6, §9 — the list badge's data, computed by the
+   *  list endpoint off the stored schema: whether the template still has
+   *  unreviewed backfill work, and how many guessed defect words await
+   *  per-word review. Absent on rows from an older server. */
+  ratingReview?: { pending: boolean; guessedWords: number };
   createdAt?: string;
   updatedAt?: string;
   schema?: {

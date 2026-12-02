@@ -15,11 +15,14 @@
  *      left open, so the count informs and the decision stays theirs. A
  *      disabled publish button here would take that decision away.
  *
- * The count is all THIS modal has: its payload carries `{ ready, blockingCount }`
- * and not the defects themselves. The list lives one step earlier — the
- * Publish button runs the readiness endpoint on demand and shows the editor's
- * PublishGateModal with the defects before this modal ever opens — so this
- * modal still shows the count, and the gate shows the list.
+ * The count is all THIS modal has for the defect gate: its payload carries
+ * `{ ready, blockingCount }` and not the defects themselves. The list lives
+ * one step earlier — the Publish button runs the readiness endpoint on
+ * demand and shows the editor's PublishGateModal with the defects before
+ * this modal ever opens — so this modal still shows the count, and the gate
+ * shows the list. The SUMMARY check is the exception: the same fresh
+ * readiness check carries its rows, so the modal lists them here (rating
+ * model scheme v11.6, §4), with a jump to the editor for each row.
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react";
@@ -27,12 +30,13 @@ import { createRoutesStub, useFetcher } from "react-router";
 import type { FormHTMLAttributes } from "react";
 
 import { PublishReportModal } from "~/components/inspector-portal/PublishReportModal";
+import type { SummaryCheckResult, SummaryCheckRow } from "@core/field-ui/shared/summary-check";
 
 afterEach(cleanup);
 
 function renderModal(
     blockingCount: number,
-    opts: { isAmendment?: boolean; noticeChoice?: boolean; autoSign?: boolean; orderCompleted?: boolean; paymentRequired?: boolean; agreementRequired?: boolean } = {},
+    opts: { isAmendment?: boolean; noticeChoice?: boolean; autoSign?: boolean; orderCompleted?: boolean; paymentRequired?: boolean; agreementRequired?: boolean; summaryCheck?: SummaryCheckResult | null; summaryNc?: boolean; onJumpToSummaryItem?: (row: SummaryCheckRow) => void } = {},
 ) {
     const Stub = createRoutesStub([
         {
@@ -52,6 +56,9 @@ function renderModal(
                         // existing /publish/i selectors stay unambiguous.
                         orderCompleted={opts.orderCompleted ?? true}
                         blockingCount={blockingCount}
+                        summaryCheck={opts.summaryCheck}
+                        summaryNc={opts.summaryNc}
+                        onJumpToSummaryItem={opts.onJumpToSummaryItem}
                         paymentRequired={opts.paymentRequired ?? false}
                         agreementRequired={opts.agreementRequired ?? false}
                         fetcher={fetcher as never}
@@ -134,6 +141,60 @@ describe("PublishReportModal unresolved-items notice", () => {
     it("says nothing when there is nothing unresolved", () => {
         renderModal(0);
         expect(screen.queryByText(/item\(s\)|items? still need attention/i)).toBeNull();
+    });
+});
+
+// Rating-model scheme v11.6, §4 — the summary check, from the same fresh
+// readiness check the Publish button ran. Same shared checklist the
+// editor's gate modal renders, so the two lists cannot drift. Shown, never
+// enforced: the list informs and the decision stays the publisher's.
+describe("PublishReportModal summary check", () => {
+    const summaryCheck: SummaryCheckResult = {
+        pending: [{ itemId: "item1", sectionId: "sec1", label: "Roof Covering", kind: "no-comment" }],
+        ignored: [{ itemId: "item2", sectionId: "sec1", label: "Flashing", kind: "monitor" }],
+        pendingCount: 1,
+        ignoredCount: 1,
+    };
+
+    it("lists pending summary rows with the section heading", () => {
+        renderModal(0, { summaryCheck, onJumpToSummaryItem: () => {} });
+        expect(screen.getByTestId("hub-publish-summary")).toBeTruthy();
+        expect(screen.getByText("Roof Covering")).toBeTruthy();
+    });
+
+    it("leaves the publish button usable — a warning, not a gate", () => {
+        renderModal(0, { summaryCheck, onJumpToSummaryItem: () => {} });
+        const publish = screen.getByRole("button", { name: /publish report/i });
+        expect((publish as HTMLButtonElement).disabled).toBe(false);
+    });
+
+    it("jumps from a summary row to the editor", () => {
+        const onJumpToSummaryItem = vi.fn();
+        renderModal(0, { summaryCheck, onJumpToSummaryItem });
+        fireEvent.click(screen.getByRole("button", { name: /Add a defect note/ }));
+        expect(onJumpToSummaryItem).toHaveBeenCalledTimes(1);
+        expect(onJumpToSummaryItem).toHaveBeenCalledWith(
+            expect.objectContaining({ itemId: "item1", sectionId: "sec1" }),
+        );
+    });
+
+    it("keeps ignored summary items behind an expandable row", () => {
+        renderModal(0, { summaryCheck, onJumpToSummaryItem: () => {} });
+        expect(screen.queryByText("Flashing")).toBeNull();
+        fireEvent.click(screen.getByTestId("hub-publish-summary-ignored-toggle"));
+        expect(screen.getByText("Flashing")).toBeTruthy();
+    });
+
+    it("renders the NC citation for a statutory inspection", () => {
+        renderModal(0, { summaryCheck, summaryNc: true, onJumpToSummaryItem: () => {} });
+        expect(screen.getByText("North Carolina — G.S. 143-151.58(a1)")).toBeTruthy();
+    });
+
+    // POSITIVE CONTROL: with no summary check (the readiness check could
+    // not be made) the section hides and publishing proceeds as before.
+    it("shows no section when the readiness check could not be made", () => {
+        renderModal(0, { summaryCheck: null });
+        expect(screen.queryByTestId("hub-publish-summary")).toBeNull();
     });
 });
 

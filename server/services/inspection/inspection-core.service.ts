@@ -8,7 +8,7 @@ import { AppError, ErrorCode, Errors } from '../../lib/errors';
 import { safeISODate } from '../../lib/date';
 import { INSPECTION_STATUS, type InspectionStatus } from '../../lib/status/inspection-status';
 import type { InspectionScope } from '../../lib/inspection/visibility';
-import type { Inspection, InspectionListParams, CoreCreateInspectionData } from './shared';
+import type { Inspection, InspectionRecord, InspectionListParams, CoreCreateInspectionData } from './shared';
 import { InspectionSubService } from './base';
 import { resolveAgentRepairAccessForTenant, assertContactsBelongToTenant, computeInspectionPreflight } from './inspection-core-helpers';
 import { ServiceService } from '../service.service';
@@ -19,6 +19,9 @@ import { InspectionReinspectionService, type CreatedReinspection } from './inspe
 import { InspectionCreateVariantsService } from './inspection-create-variants.service';
 import { InspectionRecipientsService } from './inspection-recipients.service';
 import { normalizeStoredJson } from '../../lib/stored-json';
+import { REPLAY_READ_SCOPE, type RequestScope } from '../../lib/request-scope';
+import { RatingSystemService } from '../rating-system.service';
+import { TemplateSchemaV2Schema } from '../../lib/validations/template.schema';
 import type { PlanQuotaGuard } from '../../features/plan-quota/guard';
 
 /** Steps a caller needs run inside the create, ahead of its last write. */
@@ -156,7 +159,7 @@ export class InspectionCoreService extends InspectionSubService {
     }
 
     /** The caller's own inspection with this id, or null: another tenant's id reads as absent. */
-    async findInspectionById(tenantId: string, id: string): Promise<Inspection | null> {
+    async findInspectionById(tenantId: string, id: string): Promise<InspectionRecord | null> {
         if (!this.sdb) throw new Error('ScopedDB session missing');
         return (await this.sdb.getById(inspections, id)) ? (await this.getInspection(id, tenantId)).inspection : null;
     }
@@ -178,7 +181,7 @@ export class InspectionCoreService extends InspectionSubService {
     }
 
     /** Creates a new inspection. See `createInspectionOnce` for the replay semantics. */
-    async createInspection(tenantId: string, data: CoreCreateInspectionData & { inspectorId?: string | undefined; clientContactId?: string; creatorOnRosterId?: string | undefined }): Promise<Inspection> {
+    async createInspection(tenantId: string, data: CoreCreateInspectionData & { inspectorId?: string | undefined; clientContactId?: string; creatorOnRosterId?: string | undefined }): Promise<InspectionRecord> {
         return (await this.createInspectionOnce(tenantId, data)).inspection;
     }
 
@@ -192,7 +195,7 @@ export class InspectionCoreService extends InspectionSubService {
         tenantId: string,
         data: CoreCreateInspectionData & { inspectorId?: string | undefined; clientContactId?: string; creatorOnRosterId?: string | undefined },
         hooks?: CreateInspectionHooks,
-    ): Promise<{ inspection: Inspection; created: boolean }> {
+    ): Promise<{ inspection: InspectionRecord; created: boolean }> {
         if (!this.sdb) throw new Error('ScopedDB session missing');
         const id = data.id ?? crypto.randomUUID();
         const createdAt = new Date();
@@ -208,11 +211,25 @@ export class InspectionCoreService extends InspectionSubService {
                 .where(and(eq(templates.id, data.templateId), eq(templates.tenantId, tenantId))).get();
             // Unknown and another company's template answer alike; the insert would otherwise fail on its constraint.
             if (!tpl) throw Errors.BadRequest('Unknown template for this workspace');
-            templateSnapshot = normalizeStoredJson(tpl.schema) ?? tpl.schema;
-            templateSnapshotVersion = tpl.version;
-            // Sprint 2 S2-1 — the template's rating system is captured at first results-write time
-            // (see updateResults below) rather than at inspection creation. Until the inspector touches an
-            // item the inspection_results row doesn't exist yet, so there is nowhere to attach it here.
+            if (data.templateSnapshot) {
+                // Rating-model scheme v11.6, §2 — offline replay: a
+                // client-carried snapshot is used verbatim; the live template
+                // is not read. A snapshot that fails validation fails the
+                // replay — never silently fall back to the live template.
+                const parsed = TemplateSchemaV2Schema.safeParse(data.templateSnapshot);
+                if (!parsed.success) {
+                    throw Errors.BadRequest(`Invalid templateSnapshot: ${parsed.error.message}`);
+                }
+                templateSnapshot = parsed.data;
+                templateSnapshotVersion = data.templateSnapshotVersion ?? tpl.version;
+            } else {
+                const raw = normalizeStoredJson(tpl.schema) ?? tpl.schema;
+                // Rating-model scheme v11.6, §2 — creation resolves the
+                // standard (library row → tenant default → default five-level)
+                // and embeds it, so the inspection is frozen from birth.
+                templateSnapshot = await new RatingSystemService(this.db, this.replayReadScope).embedCreationStandard(tenantId, data.templateId, raw, tpl.ratingSystemId);
+                templateSnapshotVersion = tpl.version;
+            }
         }
 
         // Round-2 #10 — read tenant block-report policy. New inspections
@@ -324,7 +341,7 @@ export class InspectionCoreService extends InspectionSubService {
             clientEmail: clientEmailInput,
             inspectorId: newInspection.inspectorId as string | null,
             createdAt: safeISODate(newInspection.createdAt)
-        } as Inspection };
+        } as InspectionRecord };
     }
 
     /** #119 — creates a follow-up round over a published baseline. Body in `./inspection-reinspection.service`. */
@@ -365,11 +382,29 @@ export class InspectionCoreService extends InspectionSubService {
     }
 
     /**
+     * The request env, when the caller had one. Only used to reach the import
+     * replay's shared read scope (see `replayReadScope`). Set by the DI
+     * middleware via the facade; never set on cron/queue paths, which then
+     * behave as before.
+     */
+    public requestEnv?: unknown;
+
+    /**
+     * The offline import's shared read scope for this request, when this
+     * request is a replay of one (see request-scope.ts). Undefined outside a
+     * replay — creation then resolves the standard per inspection as before.
+     */
+    private get replayReadScope(): RequestScope | undefined {
+        return (this.requestEnv as Record<string, unknown> | undefined)?.[REPLAY_READ_SCOPE] as RequestScope | undefined;
+    }
+
+    /**
      * Hands the request env down to the sub-service that builds PeopleService,
      * so `listPeople` can memoise for the request. Set by the DI middleware via
      * the facade; never set on cron/queue paths, which then behave as before.
      */
     setRequestEnv(env: unknown): void {
+        this.requestEnv = env;
         this.recipients.requestEnv = env;
     }
 

@@ -4,6 +4,10 @@
 
 import { DEFECT_TRADE_LABELS, DEFECT_DEADLINE_LABELS, DEFECT_TIMEFRAME_LABELS } from '@core/field-ui/shared/defect-fields.types';
 import { listUnresolved } from '../../lib/mustache';
+import { readItemEntry } from '../../lib/read-item-defects';
+import { computeSummaryCheck, type SummaryCheckCategory, type SummaryCheckResult } from '@core/field-ui/shared/summary-check';
+import type { EditorRatingLevel } from '@core/field-ui/shared/rating-levels';
+import type { ResultsProjection } from '@core/field-ui/shared/results-doc.types';
 import type { DefectCommentState } from '@core/field-ui/shared/inspection-item-state';
 import type { CannedDefect, TemplateSchemaV2 } from '@core/field-ui/shared/template-schema';
 
@@ -74,6 +78,10 @@ export interface PublishReadiness {
     /** Track H (IA-7) — incomplete-but-not-required defects: surfaced as a
      *  yellow warning on the publish gate, never a block. */
     warningDefects: PublishBlockingDefect[];
+    /** Rating-model scheme v11.6, §4 — the summary check. Present only
+     *  when the caller supplies the resolved standard + categories (the
+     *  publish service does); absent means "not computed", never "clean". */
+    summaryCheck?: SummaryCheckResult;
 }
 
 /**
@@ -94,6 +102,17 @@ export function computePublishReadinessFromState(
     schema: TemplateSchemaV2,
     results: Record<string, unknown>,
     requirement: RequireDefectFields = 'both',
+    /**
+     * Rating-model scheme v11.6, §4 — the summary check's inputs: the
+     * resolved inspection standard (snapshot-first, with the default
+     * five-level fallback applied by the caller) and the tenant's defect
+     * categories. Optional so existing pure callers are unaffected; when
+     * absent no `summaryCheck` is attached — never a silent "clean".
+     */
+    summaryInput?: {
+        levels: readonly EditorRatingLevel[];
+        categories: readonly SummaryCheckCategory[];
+    },
 ): PublishReadiness {
     const requireLocation = requirement === 'location' || requirement === 'both';
     const requireTrade = requirement === 'trade' || requirement === 'both';
@@ -103,7 +122,14 @@ export function computePublishReadinessFromState(
         for (const item of section.items ?? []) {
             if (item.type !== 'rich') continue;
             const defectsTpl = item.tabs?.defects ?? [];
-            const entry = results[item.id] as { tabs?: { defects?: DefectCommentState[] }; attributes?: Record<string, unknown> } | undefined;
+            // Results are keyed by composite findingKey
+            // (`_default:<section>:<item>`) with a bare-itemId fallback for
+            // pre-composite rows — resolved through the single source of
+            // truth in server/lib/read-item-defects.ts. Keying by bare
+            // itemId read nothing in the live path, so the canned-defect
+            // gate below never blocked (and the summary check never saw a
+            // rating either).
+            const entry = readItemEntry(results as ResultsProjection, section.id, item.id) as unknown as { tabs?: { defects?: DefectCommentState[] }; attributes?: Record<string, unknown> } | undefined;
             const stateRows = entry?.tabs?.defects ?? [];
             const stateById = new Map(stateRows.map(d => [d.cannedId, d]));
             const itemAttrVars: Record<string, string | null> = {};
@@ -146,5 +172,44 @@ export function computePublishReadinessFromState(
             }
         }
     }
-    return { ready: blocking.length === 0, blockingDefects: blocking, warningDefects: warnings };
+    // Rating-model scheme v11.6, §4 — the summary check, derived from the
+    // same schema + results the defect gate just read, so the publish
+    // checklists and the header count cannot disagree: a defect-rated item
+    // with no included driving defect comment is pending; ignored items
+    // (three separate dismissals) land on the ignored list. Rich items
+    // only — a non-rich item carries no rating and can never be pending.
+    const summaryCheck = summaryInput
+        ? computeSummaryCheck({
+            items: schema.sections.flatMap((section) =>
+                section.items
+                    .filter((item) => item.type === 'rich')
+                    .map((item) => ({
+                        id: item.id,
+                        sectionId: section.id,
+                        label: item.label,
+                        // exactOptionalPropertyTypes: an optional field must
+                        // be absent, never explicitly undefined.
+                        ...(item.ratingOptions ? { ratingOptions: item.ratingOptions } : {}),
+                        ...(item.ratingCustom ? { ratingCustom: item.ratingCustom } : {}),
+                        ...(item.tabs
+                            ? { tabs: { defects: item.tabs.defects.map((d) => ({ id: d.id, category: d.category, default: d.default })) } }
+                            : {}),
+                    })),
+            ),
+            standardLevels: summaryInput.levels,
+            // Same composite-key resolution: computeSummaryCheck passes the
+            // section id, so the server reads the entry the client count
+            // bar reads. A bare-id lookup returned undefined here and the
+            // summary pending list was always empty in the live path.
+            getResult: (itemId, sectionId) =>
+                readItemEntry(results as ResultsProjection, sectionId ?? '', itemId) as unknown as Record<string, unknown> | undefined,
+            categories: summaryInput.categories,
+        })
+        : undefined;
+    return {
+        ready: blocking.length === 0,
+        blockingDefects: blocking,
+        warningDefects: warnings,
+        ...(summaryCheck ? { summaryCheck } : {}),
+    };
 }

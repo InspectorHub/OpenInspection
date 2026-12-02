@@ -211,7 +211,10 @@ export function applyItemPatch(
         | 'value'
         | 'recommendation'
         | 'followupStatus'
-        | 'followupNotes',
+        | 'followupNotes'
+        | 'defectPromptDismissed'
+        | 'monitorPauseDismissed'
+        | 'categoryCheckDismissed',
     value: unknown,
 ): void {
     const results = doc.getMap<unknown>('results');

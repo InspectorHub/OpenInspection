@@ -34,6 +34,28 @@ afterEach(cleanup);
 const root = () => screen.getByRole("dialog", { name: m.editor_speedmode_aria_label() });
 
 describe("SpeedMode touch layout", () => {
+  it("touch: the pause area renders above the bottom rating row", () => {
+    const props = {
+      ...base,
+      onExit: () => {},
+      paused: { itemId: "i1", kind: "defect" as const, formOpen: true },
+      onContinue: vi.fn(),
+      onSkip: vi.fn(),
+      onIgnore: vi.fn(),
+      onCollapseForm: vi.fn(),
+      onExpandForm: vi.fn(),
+      onAddCustomDefect: vi.fn(),
+      onNotesChange: vi.fn(),
+      onNotesCommit: vi.fn(),
+    };
+    render(<SpeedMode {...props} touch />);
+    const area = screen.getByTestId("speedmode-inline-area");
+    const tiles = screen.getByTestId("speedmode-ratings");
+    expect(area.compareDocumentPosition(tiles) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByLabelText(m.editor_customdefect_title_aria())).toBeTruthy();
+    expect(screen.getByRole("button", { name: m.common_continue() })).toBeTruthy();
+  });
+
   it("desktop markup is unchanged: no dynamic-viewport or safe-area classes, 80px tiles", () => {
     render(<SpeedMode {...base} />);
     expect(root().className).toBe("fixed inset-0 z-[100] bg-ih-bg-card flex flex-col");

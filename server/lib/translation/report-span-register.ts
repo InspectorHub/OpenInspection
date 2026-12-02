@@ -131,6 +131,11 @@ export const REPORT_SPAN_REGISTER: readonly ReportSpanRegisterEntry[] = [
         reason: 'The rating system: ids, abbreviations, colours and severity buckets, looked up by id from every item in the report. The label is display text, but it is one half of a keyed pair that also appears on each item, and translating one half would let the same rating print two ways in one document. If rating names are to reach a reader in their own language, that is the interface layer of the product, not a per-report model call.',
     },
     {
+        key: 'itemRatingLevels',
+        disposition: 'not_text',
+        reason: 'The per-item resolved rating levels for customised items, keyed by item id: the same ids, labels, abbreviations, colours and severity buckets as ratingLevels, resolved per item. Same rule as ratingLevels — the label is one half of a keyed pair that also appears on the item, and translating one half would let the same rating print two ways in one document.',
+    },
+    {
         key: 'showEstimates',
         disposition: 'not_text',
         reason: 'A boolean deciding whether cost estimates render in the report body.',

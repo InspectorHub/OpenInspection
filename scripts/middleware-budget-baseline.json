@@ -7,7 +7,7 @@
   "globalMiddlewareUse": 12,
   "fanOutTotals": {
     "files": 176,
-    "dollarMethods": 611,
+    "dollarMethods": 614,
     "apiWorker": 11
   },
   "fanOut": {
@@ -296,7 +296,7 @@
       "apiWorker": 0
     },
     "app/routes/library/rating-systems.tsx": {
-      "dollarMethods": 4,
+      "dollarMethods": 6,
       "apiWorker": 0
     },
     "app/routes/library/tags.tsx": {
@@ -704,7 +704,7 @@
       "apiWorker": 0
     },
     "app/routes/template-edit.server.ts": {
-      "dollarMethods": 3,
+      "dollarMethods": 4,
       "apiWorker": 0
     },
     "app/routes/templates.tsx": {

@@ -24,6 +24,7 @@ import {
 } from '../../lib/db/schema';
 import { TemplateService } from '../template.service';
 import { captureContactPriorState } from './contact-snapshot';
+import { attachImportedStandard } from '../../lib/migration-intake/imported-standard';
 import { asBundleContactType, type BundleContact, type BundleTemplate } from '../../lib/migration-intake/bundle';
 import type { IntakeDb } from '../../lib/migration-intake/conflicts';
 
@@ -53,6 +54,11 @@ export async function applyTemplateRow(
 ): Promise<RowOutcome> {
     const payload = JSON.parse(row.payload) as BundleTemplate;
     const service = new TemplateService(d1);
+    // Rating-model scheme v11.6, §9 — safety net: a staged row written before
+    // the import generated its standard (or from an adapter that skipped it)
+    // still lands with one embedded. Rows converted since carry it already
+    // and are untouched.
+    const schemaWithStandard = attachImportedStandard(payload.schema).schema as unknown as Record<string, unknown>;
 
     if (batch.intent === 'templates.overwrite') {
         const targetId = row.conflictWith ?? batch.targetId;
@@ -83,7 +89,7 @@ export async function applyTemplateRow(
             targetId,
             tenantId,
             undefined,
-            payload.schema as unknown as Record<string, unknown>,
+            schemaWithStandard,
         );
         return { kind: 'applied', createdId: targetId, priorState };
     }
@@ -91,7 +97,7 @@ export async function applyTemplateRow(
     const created = await service.createTemplate(
         tenantId,
         payload.name,
-        payload.schema as unknown as Record<string, unknown>,
+        schemaWithStandard,
     );
     return { kind: 'applied', createdId: created.id, priorState: null };
 }

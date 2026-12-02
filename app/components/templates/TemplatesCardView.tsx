@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 import { Icon } from "@core/shared-ui";
 import { TemplateIcon } from "./TemplateIcon";
+import { TemplateRatingReviewBadge } from "./TemplateRatingReviewBadge";
 import { countItems, type Template } from "./types";
 import { importEntryHref } from "~/lib/import-entry-points";
 import { m } from "~/paraglide/messages";
@@ -88,6 +89,7 @@ export function TemplatesCardView({
                 <Link to={`/templates/${t.id}/edit`} className="text-[14px] font-bold text-ih-fg-1 hover:text-ih-primary-text transition-colors">
                   {t.name}
                 </Link>
+                <TemplateRatingReviewBadge template={t} />
                 {t.description && (
                   <p className="text-[11px] text-ih-fg-3 line-clamp-2 mt-1">{t.description}</p>
                 )}

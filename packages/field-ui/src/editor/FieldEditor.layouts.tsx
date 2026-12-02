@@ -9,6 +9,7 @@ import { FullscreenToggle } from "../components/editor/FullscreenToggle";
 import { FooterBar } from "../components/editor/FooterBar";
 import { BatchActionBar } from "../components/editor/BatchActionBar";
 import { capturePriorRatings } from "../shared/batch-undo";
+import { computeBatchLevels } from "../shared/batch-rating";
 import { InspectorToolsDock } from "../components/editor/InspectorToolsDock";
 import { photoStudioTarget } from "../components/media-studio/photo-studio-target";
 import type { PhotoEntry } from "../shared/results-doc.types";
@@ -27,10 +28,24 @@ import type { EditorPage } from "./FieldEditor.page";
 function buildBatchBar(page: EditorPage) {
   const { state, findings, notify, commitRating } = page;
   // Batch action bar: spans the full editor width and shows while items are selected. Desktop and tablet mount it.
+  // Rating-model scheme v11.6, §2 — the buttons show only the INTERSECTION
+  // of the selected items' per-item resolved levels (by label,
+  // case-insensitive); defect-ness is per item, and the button tone takes
+  // the most severe among the selected items.
+  const selectedItems = state.currentSectionItems.filter((it) => state.batchSelected[it.id]);
+  const batchLevels = computeBatchLevels(state.ratingLevels, selectedItems);
+  const ratingNote = batchLevels.sharedOnly && batchLevels.levels.length > 0
+    ? m.editor_batch_shared_only({ count: batchLevels.levels.length })
+    : undefined;
+  const emptyReason = batchLevels.levels.length === 0 && selectedItems.length > 0
+    ? m.editor_batch_no_shared()
+    : undefined;
   return state.batchMode && state.selectedBatchCount > 0 ? (
   <BatchActionBar
    count={state.selectedBatchCount}
-   ratingLevels={state.ratingLevels.slice(0, 5)}
+   ratingLevels={batchLevels.levels}
+   ratingNote={ratingNote}
+   emptyReason={emptyReason}
    getRatingColor={state.getRatingColor}
    onSelectAll={() => state.batchSelectAll()}
    onClear={() => state.setBatchSelected({})}
@@ -175,7 +190,7 @@ export function DesktopLayout({ page, itemEditorEl }: { page: EditorPage; itemEd
     handleFinishFieldwork, publishFlow, setVersionHistoryOpen, structure, showUnitsSurface,
     isPerUnit, units, activeUnitId, requestScope, setUnitsManagerOpen, setCostItemsOpen,
     emptyTemplateEl, sectionRailEl, itemFilterBarEl, itemListEl, topBannersEl, sideRailEl, presence,
-    propertyOverviewEl,
+    propertyOverviewEl, data,
   } = page;
   const batchBarEl = buildBatchBar(page);
   const toolsDockEl = buildToolsDock(page);
@@ -198,6 +213,7 @@ export function DesktopLayout({ page, itemEditorEl }: { page: EditorPage; itemEd
   {/* ------------------------------------------------------------ */}
   <EditorHeader
   state={state}
+  defectCategories={data.defectCategories}
   tenantSlug={fieldSession.tenantSlug}
   setSignModalOpen={setSignModalOpen}
   handlePublishClick={handlePublishClick}

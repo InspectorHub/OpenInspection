@@ -23,6 +23,13 @@ export interface KeyboardHandlers {
   onSpeedNext?: () => void;
   onSpeedPrev?: () => void;
   onSpeedOpenEditor?: () => void;
+  /**
+   * Rating-model scheme v11.6, §3 — the pause's inline area is open.
+   * While it is, Tab walks into the note field instead of the next item,
+   * and Enter is [Continue] instead of opening the editor.
+   */
+  speedInlineOpen?: boolean;
+  onSpeedContinue?: () => void;
 
   // Comment library. A host without the library leaves both out, and the keys are then left alone (typed as text).
   onOpenLibrary?: () => void;
@@ -123,36 +130,34 @@ export function useKeyboard(
         return;
       }
 
-      // Speed mode intercepts
+      // Speed mode intercepts. Rating-model scheme v11.6, §3 — the inline
+      // area has real fields: while focus is in one, digits type and Tab /
+      // arrows move the caret, they do not rate or advance. While the inline
+      // area is open and focus is on the rating row, Tab walks into the
+      // note field instead of the next item, Enter is [Continue], and the
+      // hotkeys run 1–9 (a custom word list has up to nine levels).
       if (h.speedMode) {
-        if (e.key >= "1" && e.key <= "5") {
+        if (e.key >= "1" && e.key <= "9" && !inField) {
           e.preventDefault();
           h.onSpeedRate?.(parseInt(e.key, 10) - 1);
           return;
         }
-        if (e.key === "Tab" && !e.shiftKey) {
+        if (e.key === "Tab" && !inField && !h.speedInlineOpen) {
           e.preventDefault();
-          h.onSpeedNext?.();
+          if (e.shiftKey) h.onSpeedPrev?.();
+          else h.onSpeedNext?.();
           return;
         }
-        if (e.key === "Tab" && e.shiftKey) {
+        if ((e.key === "ArrowRight" || e.key === "ArrowLeft") && !inField) {
           e.preventDefault();
-          h.onSpeedPrev?.();
+          if (e.key === "ArrowRight") h.onSpeedNext?.();
+          else h.onSpeedPrev?.();
           return;
         }
-        if (e.key === "ArrowRight") {
+        if (e.key === "Enter" && !inField) {
           e.preventDefault();
-          h.onSpeedNext?.();
-          return;
-        }
-        if (e.key === "ArrowLeft") {
-          e.preventDefault();
-          h.onSpeedPrev?.();
-          return;
-        }
-        if (e.key === "Enter") {
-          e.preventDefault();
-          h.onSpeedOpenEditor?.();
+          if (h.speedInlineOpen) h.onSpeedContinue?.();
+          else h.onSpeedOpenEditor?.();
           return;
         }
         if (e.key === "Escape") {

@@ -138,6 +138,25 @@ interface ItemSource {
     externalId: string;
 }
 
+/** Per-item rating override marker (rating-model scheme v11.6, §1).
+ *
+ * Present means the item is customised: its `ratingOptions` are the owner's
+ * own words, not a projection of the template standard. Absent means the item
+ * follows the template standard and its `ratingOptions` are a derived cache,
+ * re-derived from the standard on save. The marker is the single source of
+ * truth for follow-vs-custom — nothing infers it by comparing words.
+ */
+export interface RatingCustom {
+    /** Words in this item's `ratingOptions` that count as defect. */
+    defectOptions?: string[];
+    /** Backfill-guessed defect words not yet confirmed or unchecked, one per
+     *  word; cleared word by word in the custom-items list. */
+    pendingDefectReview?: string[];
+    /** The owner explicitly confirmed the item's current order even though it
+     *  deviates from good-to-bad; cleared when the order is edited again. */
+    orderDeviationConfirmed?: boolean;
+}
+
 export interface TemplateItem {
     id: string;
     label: string;
@@ -145,6 +164,9 @@ export interface TemplateItem {
     description?: string;
     /** Rating options shown at the top of an item card. Required for 'rich'. */
     ratingOptions?: string[];
+    /** Explicit per-item rating override (see `RatingCustom`). Absent means
+     *  the item follows the template standard. */
+    ratingCustom?: RatingCustom;
     /** Three tabs of canned comments. Required for 'rich'. */
     tabs?: ItemTabs;
     /** Sub-properties on non-rich types (min/max/choices/...). */
@@ -246,6 +268,11 @@ interface RatingSystem {
     defaultLevelId?: string;
     source?: string | null;
     levels: RatingLevel[];
+    /** The owner explicitly confirmed this standard's current level order
+     *  even though it deviates from good-to-bad; cleared when the order is
+     *  edited again. Lives on the standard object itself, so a library row
+     *  and a template-embedded standard carry it the same way. */
+    orderDeviationConfirmed?: boolean;
 }
 
 /**
@@ -296,6 +323,12 @@ export interface TemplateSchemaV2 {
     schemaVersion: 2;
     sections: TemplateSection[];
     ratingSystem?: RatingSystem;
+    /** Set by any backfill (template-editor first load, bulk apply, library
+     *  guardrail one-click) while unreviewed guessed defect words or
+     *  unhandled order deviations remain. Clears only when every item's
+     *  `pendingDefectReview` is empty and all order deviations are handled
+     *  or explicitly confirmed. The editor checks it on load. */
+    ratingBackfillPendingConfirm?: boolean;
     propertyType?: 'single-family' | 'multi-unit' | 'commercial';
     commercialSubtype?: string;
     /**

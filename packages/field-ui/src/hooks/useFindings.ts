@@ -165,6 +165,9 @@ export function useFindings(
     if (pendingWritesRef.current.length > 0) setSaveStatus("saving");
   };
   const fallback: CollabFindingsApi = {
+    // Pre-connect (or pre-sync): writes queue until the doc syncs, so the
+    // API reports not-ready and the editor holds its auto-advance.
+    ready,
     getResult,
     setRating: (sectionId, itemId, rating) => queueWrite((api) => api.setRating(sectionId, itemId, rating)),
     // setNotes is the optimistic keystroke echo (React state only, no doc
@@ -193,6 +196,7 @@ export function useFindings(
     },
     addCustomDefect: (sectionId, itemId, defect) => queueWrite((api) => api.addCustomDefect(sectionId, itemId, defect)),
     toggleCustomDefect: (sectionId, itemId, customId, included) => queueWrite((api) => api.toggleCustomDefect(sectionId, itemId, customId, included)),
+    setItemFlag: (sectionId, itemId, flag, value) => queueWrite((api) => api.setItemFlag(sectionId, itemId, flag, value)),
     attachRepairItem: (itemId, snap) => queueWrite((api) => api.attachRepairItem(itemId, snap)),
     detachRepairItem: (itemId, recommendationId) => queueWrite((api) => api.detachRepairItem(itemId, recommendationId)),
     debounceSave: pendingSave,
