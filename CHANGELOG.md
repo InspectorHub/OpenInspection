@@ -26,6 +26,47 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * Unused API routes that no client called: `PUT /api/event-types/:id`, `DELETE /api/event-types/:id`, `POST /api/event-types/seed`, `GET /api/events/upcoming`, `GET /api/calendar/connections/:id/calendars`, `GET /api/inspections/{id}/full`, `GET /api/inspections/{id}/sign-status`, the `statusFlags` object on dashboard rows, `POST /api/auth/setup/skip` and `POST /api/auth/onboarding/flag`. Missing default event types are filled in by `POST /api/admin/data/install-bundled-content`; the signed state of an inspection is still returned as `signedByClient` by the inspection read.
 * The unreachable `feature-disabled` page and its translation strings.
 
+## [2.10.0](https://github.com/InspectorHub/OpenInspection/compare/openinspection-v2.9.1...openinspection-v2.10.0) (2026-12-02)
+
+
+### Features
+
+* **editor:** library guardrail + standard editor counts, abbreviations, order check ([3096751](https://github.com/InspectorHub/OpenInspection/commit/309675172b7a5067bd2f89a160be914198822bda))
+* **editor:** template first-load backfill prompt + custom-items list ([acb027a](https://github.com/InspectorHub/OpenInspection/commit/acb027adc83eecd79c947336841bf49dbbe48a73))
+* **field-ui:** add Defect prompt, Monitor ignore, summary count and orphan notice ([6b25176](https://github.com/InspectorHub/OpenInspection/commit/6b251761c6270930b730abd60bec934b03666b73))
+* **field-ui:** add ratingCustom marker, shared rating resolver and backfill ([d448e67](https://github.com/InspectorHub/OpenInspection/commit/d448e673d433eda6d57cfa31bdb4d4c9b254cfb7))
+* **field-ui:** publish checklist for the summary check ([7fe0b0f](https://github.com/InspectorHub/OpenInspection/commit/7fe0b0fc7ef05987d51bb12071f951b858f8facb))
+* **ratings:** system-authoritative rating standard with per-item override and pre-publish summary check ([a2667a7](https://github.com/InspectorHub/OpenInspection/commit/a2667a7ee004c2a66cae15bc5399f2bf5d929bd7))
+* **server:** add order-deviation confirmation to rating_systems ([15caa62](https://github.com/InspectorHub/OpenInspection/commit/15caa62009fe9ba8ba935d39de81ba3964423a8c))
+* **server:** add rating backfill, bulk apply and library guardrail ([cf73ea0](https://github.com/InspectorHub/OpenInspection/commit/cf73ea03c2f1488f8be01df3293c9cce1d6bb0e1))
+* **server:** embed resolved standard at inspection creation, accept offline snapshot ([4136c4e](https://github.com/InspectorHub/OpenInspection/commit/4136c4e3d76641e6f37ce71cd6fb608cedabdccf))
+* **server:** flip report rating resolution to snapshot-first and freeze from snapshot ([8039f73](https://github.com/InspectorHub/OpenInspection/commit/8039f73a8d76eea2104ff4f2a2a8548c9dadde67))
+* **server:** generate the imported standard on template import ([5fb0488](https://github.com/InspectorHub/OpenInspection/commit/5fb04885349b6527376c35dfbbb9f42aa0b61804))
+
+
+### Bug Fixes
+
+* CI lint-gates fallout for the rating-model build (PR [#551](https://github.com/InspectorHub/OpenInspection/issues/551)) ([116f342](https://github.com/InspectorHub/OpenInspection/commit/116f342759a4cb340835eae70dd65162609db398))
+* **ci:** repair build, lint and test regressions from file-size splits ([cd4c2ef](https://github.com/InspectorHub/OpenInspection/commit/cd4c2efbccbc6a8b3813dd35e5c4a3c90512a033))
+* **collab:** drop write-only DiscardedStoreInfo.serverGen; reclassify INSPECTOR_MCP ([0fc102d](https://github.com/InspectorHub/OpenInspection/commit/0fc102d514de4ae81970ca23efbb66b3f400625c))
+* **deploy:** drop literal empty expression from a workflow comment ([d3f4e97](https://github.com/InspectorHub/OpenInspection/commit/d3f4e9754e1aa196e76da6743d2722049f70a45b))
+* **deploy:** drop literal empty expression from a workflow comment ([4b85ae2](https://github.com/InspectorHub/OpenInspection/commit/4b85ae2ca65ef6bf13691abd661958af3ef49c18))
+* **deploy:** pass wrangler secrets via env, not script interpolation ([02837e6](https://github.com/InspectorHub/OpenInspection/commit/02837e6f5eb7038b1a81b823d19b73b7766e226b))
+* **deploy:** pass wrangler secrets via env, not script interpolation ([cb9a8e1](https://github.com/InspectorHub/OpenInspection/commit/cb9a8e12588c93681d425f4d4f5cdd388d36a756))
+* drop ignoredKind from the publish-readiness contract too ([9244297](https://github.com/InspectorHub/OpenInspection/commit/9244297ec72d992da993a3547c8492df007995e3))
+* **field-ui:** full-suite fallout from the rating-model build ([9b9c533](https://github.com/InspectorHub/OpenInspection/commit/9b9c533d122975a5fb44ec38a48ad97fa23e9a8e))
+* **field-ui:** hold keyboard auto-advance until the collab doc syncs ([7f2460b](https://github.com/InspectorHub/OpenInspection/commit/7f2460b4b983b38d6e3890b0d749560886dc8a22))
+* **inputs:** use 16px font on text-entry controls so iOS does not auto-zoom ([493b876](https://github.com/InspectorHub/OpenInspection/commit/493b876056fc088147c8fb5104a0fc65c4c51a52))
+* **inputs:** use 16px font on text-entry controls so iOS does not auto-zoom ([d153c33](https://github.com/InspectorHub/OpenInspection/commit/d153c33612a91438d16e4167b06d9acd1e5d90ea))
+* **lint:** align scripts lint with the code-quality bot's unused-var checks ([c2a2592](https://github.com/InspectorHub/OpenInspection/commit/c2a25921a9954f45764d40e407daa5f859edbd89))
+* **lint:** align scripts lint with the code-quality bot's unused-var checks ([1885fae](https://github.com/InspectorHub/OpenInspection/commit/1885faebd6beea17d5a401715540916af795ee4c))
+* **lint:** replace bare status literals with status constants ([74cd8cb](https://github.com/InspectorHub/OpenInspection/commit/74cd8cba46b952a25ec027cb3f8a15e8043b4246))
+* regenerate the native contract after dropping ignoredKind ([345e9ba](https://github.com/InspectorHub/OpenInspection/commit/345e9ba8a1d6e03d65551111fb93f5427559f97b))
+* **server:** carry ratingCustom through the report-section projection ([b42a85c](https://github.com/InspectorHub/OpenInspection/commit/b42a85c306de31e15ff4ef6f4bb68ac6db4e5d3e))
+* **server:** resolve composite finding keys in publish readiness ([b829d5a](https://github.com/InspectorHub/OpenInspection/commit/b829d5a88f6b333409fb09160893f11d218b02e7))
+* **server:** return the inspection record, not the short DTO, from create/find ([3c13d6d](https://github.com/InspectorHub/OpenInspection/commit/3c13d6d6ff5829a5f1bb994865f883379509ae54))
+* **server:** widen inspection input types so the excluded specs type-check ([4d9bdc0](https://github.com/InspectorHub/OpenInspection/commit/4d9bdc0be77bea4fa105f6335054a6a05e1aba98))
+
 ## [2.9.1](https://github.com/InspectorHub/OpenInspection/compare/openinspection-v2.9.0...openinspection-v2.9.1) (2026-11-29)
 
 
