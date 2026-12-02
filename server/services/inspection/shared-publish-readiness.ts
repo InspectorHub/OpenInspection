@@ -4,8 +4,10 @@
 
 import { DEFECT_TRADE_LABELS, DEFECT_DEADLINE_LABELS, DEFECT_TIMEFRAME_LABELS } from '@core/field-ui/shared/defect-fields.types';
 import { listUnresolved } from '../../lib/mustache';
+import { readItemEntry } from '../../lib/read-item-defects';
 import { computeSummaryCheck, type SummaryCheckCategory, type SummaryCheckResult } from '@core/field-ui/shared/summary-check';
 import type { EditorRatingLevel } from '@core/field-ui/shared/rating-levels';
+import type { ResultsProjection } from '@core/field-ui/shared/results-doc.types';
 import type { DefectCommentState } from '@core/field-ui/shared/inspection-item-state';
 import type { CannedDefect, TemplateSchemaV2 } from '@core/field-ui/shared/template-schema';
 
@@ -120,7 +122,14 @@ export function computePublishReadinessFromState(
         for (const item of section.items ?? []) {
             if (item.type !== 'rich') continue;
             const defectsTpl = item.tabs?.defects ?? [];
-            const entry = results[item.id] as { tabs?: { defects?: DefectCommentState[] }; attributes?: Record<string, unknown> } | undefined;
+            // Results are keyed by composite findingKey
+            // (`_default:<section>:<item>`) with a bare-itemId fallback for
+            // pre-composite rows — resolved through the single source of
+            // truth in server/lib/read-item-defects.ts. Keying by bare
+            // itemId read nothing in the live path, so the canned-defect
+            // gate below never blocked (and the summary check never saw a
+            // rating either).
+            const entry = readItemEntry(results as ResultsProjection, section.id, item.id) as unknown as { tabs?: { defects?: DefectCommentState[] }; attributes?: Record<string, unknown> } | undefined;
             const stateRows = entry?.tabs?.defects ?? [];
             const stateById = new Map(stateRows.map(d => [d.cannedId, d]));
             const itemAttrVars: Record<string, string | null> = {};
@@ -188,7 +197,12 @@ export function computePublishReadinessFromState(
                     })),
             ),
             standardLevels: summaryInput.levels,
-            getResult: (itemId) => results[itemId] as Record<string, unknown> | undefined,
+            // Same composite-key resolution: computeSummaryCheck passes the
+            // section id, so the server reads the entry the client count
+            // bar reads. A bare-id lookup returned undefined here and the
+            // summary pending list was always empty in the live path.
+            getResult: (itemId, sectionId) =>
+                readItemEntry(results as ResultsProjection, sectionId ?? '', itemId) as unknown as Record<string, unknown> | undefined,
             categories: summaryInput.categories,
         })
         : undefined;

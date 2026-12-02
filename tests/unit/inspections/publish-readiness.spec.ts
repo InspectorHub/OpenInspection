@@ -253,4 +253,89 @@ describe('computePublishReadinessFromState', () => {
             expect(r.summaryCheck?.pending[0].kind).toBe('no-comment');
         });
     });
+
+    // The live results map is keyed by composite findingKey
+    // (`_default:<section>:<item>`) — the stored inspection_results row is
+    // written that way by the results service and the Yjs projection. The
+    // readiness function used to look entries up by bare item id, so in the
+    // live path the canned-defect gate never blocked and the summary check
+    // never saw a rating, while bare-id unit fixtures kept passing. These
+    // tests feed the real keying (plus mixed legacy rows) so the wiring
+    // cannot regress unnoticed again.
+    describe('composite finding keys (live results shape)', () => {
+        const levels = [
+            { id: 'sat', label: 'Satisfactory', severity: 'good' },
+            { id: 'monitor', label: 'Monitor', severity: 'marginal', pausesAdvance: true },
+            { id: 'defect', label: 'Defect', severity: 'significant', isDefect: true },
+        ] as const;
+        const categories = [
+            { id: 'safety', name: 'Safety', drivesSummary: true },
+            { id: 'maintenance', name: 'Maintenance', drivesSummary: false },
+            { id: 'recommendation', name: 'Recommendation', drivesSummary: false },
+        ] as const;
+        const summaryInput = { levels, categories };
+        const key = '_default:sec1:item1';
+
+        it('summary check reads a composite-keyed rating', () => {
+            const r = computePublishReadinessFromState(schema, { [key]: { rating: 'defect' } }, 'both', summaryInput);
+            expect(r.summaryCheck?.pendingCount).toBe(1);
+            expect(r.summaryCheck?.pending[0]).toMatchObject({ itemId: 'item1', sectionId: 'sec1', kind: 'no-comment' });
+        });
+
+        it('summary check still reads a bare-id legacy row', () => {
+            const r = computePublishReadinessFromState(schema, { item1: { rating: 'defect' } }, 'both', summaryInput);
+            expect(r.summaryCheck?.pendingCount).toBe(1);
+        });
+
+        it('composite key wins over a stale bare-id entry', () => {
+            const results = { [key]: { rating: 'defect' }, item1: { rating: 'sat' } };
+            const r = computePublishReadinessFromState(schema, results, 'both', summaryInput);
+            expect(r.summaryCheck?.pendingCount).toBe(1);
+        });
+
+        it('blocking gate reads composite-keyed defect state', () => {
+            const results = { [key]: { tabs: { defects: [{ cannedId: 'rd1', included: true }] } } };
+            const r = computePublishReadinessFromState(schema, results);
+            expect(r.ready).toBe(false);
+            expect(r.blockingDefects).toHaveLength(1);
+            expect(r.blockingDefects[0].missing).toEqual(['location', 'trade']);
+        });
+
+        it('a custom comment with a driving category clears pending', () => {
+            const results = {
+                [key]: {
+                    rating: 'defect',
+                    customComments: { defects: [{ id: 'c1', category: 'safety', included: true }] },
+                },
+            };
+            const r = computePublishReadinessFromState(schema, results, 'both', summaryInput);
+            expect(r.summaryCheck?.pendingCount).toBe(0);
+            expect(r.summaryCheck?.ignoredCount).toBe(0);
+        });
+
+        it('a custom comment with a non-driving category stays pending as a category row', () => {
+            const results = {
+                [key]: {
+                    rating: 'defect',
+                    customComments: { defects: [{ id: 'c1', category: 'recommendation', included: true }] },
+                },
+            };
+            const r = computePublishReadinessFromState(schema, results, 'both', summaryInput);
+            expect(r.summaryCheck?.pendingCount).toBe(1);
+            expect(r.summaryCheck?.pending[0]).toMatchObject({ kind: 'category', categoryName: 'recommendation' });
+        });
+
+        it('composite-keyed included driving defect clears pending and does not block', () => {
+            const results = {
+                [key]: {
+                    rating: 'defect',
+                    tabs: { defects: [{ cannedId: 'rd1', included: true, location: 'attic', trade: 'licensed-roofer' }] },
+                },
+            };
+            const r = computePublishReadinessFromState(schema, results, 'both', summaryInput);
+            expect(r.summaryCheck?.pendingCount).toBe(0);
+            expect(r.ready).toBe(true);
+            expect(r.blockingDefects).toHaveLength(0);
+        });
+    });
 });
