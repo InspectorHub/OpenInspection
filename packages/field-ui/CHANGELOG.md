@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.13.0](https://github.com/InspectorHub/OpenInspection/compare/field-ui-v0.12.1...field-ui-v0.13.0) (2026-12-02)
+
+
+### Features
+
+* **editor:** library guardrail + standard editor counts, abbreviations, order check ([3096751](https://github.com/InspectorHub/OpenInspection/commit/309675172b7a5067bd2f89a160be914198822bda))
+* **editor:** template first-load backfill prompt + custom-items list ([acb027a](https://github.com/InspectorHub/OpenInspection/commit/acb027adc83eecd79c947336841bf49dbbe48a73))
+* **field-ui:** add Defect prompt, Monitor ignore, summary count and orphan notice ([6b25176](https://github.com/InspectorHub/OpenInspection/commit/6b251761c6270930b730abd60bec934b03666b73))
+* **field-ui:** add ratingCustom marker, shared rating resolver and backfill ([d448e67](https://github.com/InspectorHub/OpenInspection/commit/d448e673d433eda6d57cfa31bdb4d4c9b254cfb7))
+* **field-ui:** publish checklist for the summary check ([7fe0b0f](https://github.com/InspectorHub/OpenInspection/commit/7fe0b0fc7ef05987d51bb12071f951b858f8facb))
+* **ratings:** system-authoritative rating standard with per-item override and pre-publish summary check ([a2667a7](https://github.com/InspectorHub/OpenInspection/commit/a2667a7ee004c2a66cae15bc5399f2bf5d929bd7))
+* **server:** flip report rating resolution to snapshot-first and freeze from snapshot ([8039f73](https://github.com/InspectorHub/OpenInspection/commit/8039f73a8d76eea2104ff4f2a2a8548c9dadde67))
+
+
+### Bug Fixes
+
+* CI lint-gates fallout for the rating-model build (PR [#551](https://github.com/InspectorHub/OpenInspection/issues/551)) ([116f342](https://github.com/InspectorHub/OpenInspection/commit/116f342759a4cb340835eae70dd65162609db398))
+* **ci:** repair build, lint and test regressions from file-size splits ([cd4c2ef](https://github.com/InspectorHub/OpenInspection/commit/cd4c2efbccbc6a8b3813dd35e5c4a3c90512a033))
+* **collab:** drop write-only DiscardedStoreInfo.serverGen; reclassify INSPECTOR_MCP ([0fc102d](https://github.com/InspectorHub/OpenInspection/commit/0fc102d514de4ae81970ca23efbb66b3f400625c))
+* **field-ui:** full-suite fallout from the rating-model build ([9b9c533](https://github.com/InspectorHub/OpenInspection/commit/9b9c533d122975a5fb44ec38a48ad97fa23e9a8e))
+* **field-ui:** hold keyboard auto-advance until the collab doc syncs ([7f2460b](https://github.com/InspectorHub/OpenInspection/commit/7f2460b4b983b38d6e3890b0d749560886dc8a22))
+* **inputs:** use 16px font on text-entry controls so iOS does not auto-zoom ([493b876](https://github.com/InspectorHub/OpenInspection/commit/493b876056fc088147c8fb5104a0fc65c4c51a52))
+* **inputs:** use 16px font on text-entry controls so iOS does not auto-zoom ([d153c33](https://github.com/InspectorHub/OpenInspection/commit/d153c33612a91438d16e4167b06d9acd1e5d90ea))
+* **lint:** replace bare status literals with status constants ([74cd8cb](https://github.com/InspectorHub/OpenInspection/commit/74cd8cba46b952a25ec027cb3f8a15e8043b4246))
+
 ## [0.12.1](https://github.com/InspectorHub/OpenInspection/compare/field-ui-v0.12.0...field-ui-v0.12.1) (2026-11-29)
 
 
