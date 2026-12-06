@@ -96,12 +96,11 @@ export function TemplateEditHeader(props: TemplateEditHeaderProps) {
           </Button>
           {/* #480 — persistent save state: an amber dot + "Save" while dirty,
               "Saving..." in flight, "Saved" once the last save re-baselined.
-              The dot is decorative (its title is a hover tooltip only — an
-              aria-label on it would join the button's accessible name and
-              make it read "Unsaved changes Save"); the text — "Save" vs
-              "Saved" — carries the state. The button stays clickable when
-              clean (a deliberate re-save), so a dirty computation that ever
-              reads clean cannot strand the owner with no way to save. */}
+              The dot's title joins the button's accessible name (Chromium reads
+              "Unsaved changes Save"), so the dirty state is announced; the text —
+              "Save" vs "Saved" — carries the state visually. The button stays
+              clickable when clean (a deliberate re-save), so a dirty computation
+              that ever reads clean cannot strand the owner with no way to save. */}
           <Button variant="primary" size="sm" onClick={onSave} pending={saving} aria-busy={saving || undefined}>
             {dirty && !saving && (
               <span
