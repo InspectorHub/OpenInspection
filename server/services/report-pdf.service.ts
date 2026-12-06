@@ -2,7 +2,8 @@ import { drizzle } from 'drizzle-orm/d1';
 import { eq, and, isNull, desc, isNotNull } from 'drizzle-orm';
 import { reportPdfs, tenantConfigs } from '../lib/db/schema';
 import type { ReportPdf } from '../lib/db/schema';
-import { generatePdfWithTocPages } from '../lib/pdf';
+import { generatePdfWithTocPages, RENDER_VERSION } from '../lib/pdf';
+import { sha256Hex } from '../lib/sha256';
 import { Errors } from '../lib/errors';
 import type { BrowserRun } from '../types/hono';
 import type { PdfSettings } from '../lib/pdf-settings';
@@ -47,6 +48,33 @@ export class ReportPdfService {
     ) {}
 
     private getDrizzle() { return drizzle(this.db); }
+
+    /**
+     * Cache key for a stored render.
+     *
+     * #558 — the summary key is salted with the render version. The live
+     * hash already carries RENDER_VERSION, but the published version's own
+     * hash is a digest over the publish snapshot — it carries no
+     * render-template version — so a summary row stored under it would be
+     * served forever even after the summary render template changes (the
+     * #120 archive is frozen by design, and a summary PDF rendered before
+     * the summary-only template existed holds the full report). Salting
+     * here, inside the service, keeps every caller (publish pre-render,
+     * owner download, public download) on the same key without each having
+     * to remember it. Full rows keep the raw hash: their render is
+     * unchanged and the verify page + send-pdf share that key.
+     *
+     * Deliberately NOT a RENDER_VERSION bump: the full render is
+     * byte-identical before/after this change, so a bump would only force
+     * useless re-renders — and it would withhold every stored courtesy
+     * translation, whose freshness hash is the RENDER_VERSION-salted
+     * content hash. The salt below IS the invalidation for this change:
+     * pre-change summary rows were stored unsalted, so the salted lookup
+     * misses them and re-renders.
+     */
+    private async cacheHash(type: ReportPdfType, contentHash: string): Promise<string> {
+        return type === 'summary' ? sha256Hex(`${RENDER_VERSION}:${contentHash}`) : contentHash;
+    }
 
     /**
      * Gate the Browser-Rendering pipeline behind a tenant
@@ -117,8 +145,12 @@ export class ReportPdfService {
         const pdfBuffer = await generatePdfWithTocPages(this.browser, renderUrl, opts.footer);
 
         // Content-addressed key when a hash is available; legacy key for back-compat.
-        const r2Key = opts.contentHash != null
-            ? `${tenantId}/${inspectionId}/reports/${type}-${opts.contentHash}.pdf`
+        // #558 — the summary key is the RENDER_VERSION-salted form (see
+        // cacheHash): a pre-change summary row stored under the raw hash is
+        // never looked up again.
+        const cacheKey = opts.contentHash != null ? await this.cacheHash(type, opts.contentHash) : null;
+        const r2Key = cacheKey != null
+            ? `${tenantId}/${inspectionId}/reports/${type}-${cacheKey}.pdf`
             : opts.versionNumber != null
                 ? `${tenantId}/${inspectionId}/reports/v${opts.versionNumber}/${type}.pdf`
                 : `${tenantId}/${inspectionId}/reports/${type}.pdf`;
@@ -138,7 +170,7 @@ export class ReportPdfService {
             status: 'ready' as ReportPdfStatus,
             error: null,
             versionNumber: opts.versionNumber ?? null,
-            contentHash: opts.contentHash ?? null,
+            contentHash: cacheKey,
         };
 
         // INSERT OR REPLACE via Drizzle: delete then insert (cheap; row count is small).
@@ -247,7 +279,10 @@ export class ReportPdfService {
         type: ReportPdfType,
         opts: { reportUrl: string; contentHash: string; versionNumber: number | null; footer?: ReportPdfFooterOpts },
     ): Promise<ReportPdf> {
-        const cached = await this.getPdfRecordByContentHash(inspectionId, tenantId, type, opts.contentHash);
+        // #558 — look up under the salted key (see cacheHash); renderAndStore
+        // salts the raw hash again before storing, so pass it raw here.
+        const cacheKey = await this.cacheHash(type, opts.contentHash);
+        const cached = await this.getPdfRecordByContentHash(inspectionId, tenantId, type, cacheKey);
         // A row is only a cache hit while the file it names is still in storage. A row can outlive its file (production holds
         // `ready` rows whose objects are gone), and serving it would answer 404 for good, since nothing else rewrites the row.
         // One HEAD per request; a missing file falls through to a fresh render, which replaces the stale row.

@@ -10,6 +10,9 @@ import { drizzle as mockDrizzle } from 'drizzle-orm/d1';
 vi.mock('../../../server/lib/pdf', () => ({
     generatePdfFromUrl: vi.fn(async () => new ArrayBuffer(1024)),
     generatePdfWithTocPages: vi.fn(async () => new ArrayBuffer(4096)),
+    // The service salts the summary cache key with this; the value is the
+    // mock's, so the salted-hash expectations below derive from it.
+    RENDER_VERSION: 'r11',
 }));
 import { generatePdfFromUrl, generatePdfWithTocPages } from '../../../server/lib/pdf';
 import type { BrowserRun } from '../../../server/types/hono';
@@ -282,6 +285,64 @@ describe('ReportPdfService', () => {
             expect(generatePdfWithTocPages).toHaveBeenCalledTimes(1);
             expect(rec.status).toBe('ready');
             expect(rec.contentHash).toBe(HASH_H1);
+        });
+    });
+
+    describe('summary cache key (#558 — salted with the render version)', () => {
+        // The service reads RENDER_VERSION from server/lib/pdf, which this
+        // file mocks: pin the mock to the value the salt is computed from so
+        // the expected digest is derived from the same input the service saw.
+        // The test proves the SALTING, not the version number.
+        const RENDER_SALT = 'r11';
+
+        it('summary renderAndStore stores the salted hash, not the raw input hash', async () => {
+            const { sha256Hex } = await import('../../../server/lib/sha256');
+            const expected = await sha256Hex(`${RENDER_SALT}:hash-summary`);
+            const rec = await svc.renderAndStore(INSP_1, TENANT_A, 'summary', {
+                reportUrl: 'u', sourceVersion: 1, contentHash: 'hash-summary',
+            });
+            expect(rec.contentHash).toBe(expected);
+            expect(rec.contentHash).not.toBe('hash-summary');
+            expect(rec.r2Key).toBe(`${TENANT_A}/${INSP_1}/reports/summary-${expected}.pdf`);
+        });
+
+        it('summary getOrRender does NOT hit a row stored under the raw (pre-change) hash', async () => {
+            // A row as the publish pipeline stored it before #558: the raw
+            // version hash, holding a full-report render under a summary key.
+            await testDb.insert(schema.reportPdfs).values({
+                id: 'pre-change-row', tenantId: TENANT_A, inspectionId: INSP_1, type: 'summary',
+                r2Key: `${TENANT_A}/${INSP_1}/reports/summary-raw-hash.pdf`,
+                renderedAt: new Date(100), sourceVersion: 100, sizeBytes: 2048,
+                status: 'ready', error: null, versionNumber: 1, contentHash: 'raw-hash',
+            });
+            vi.clearAllMocks();
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            (generatePdfWithTocPages as any).mockResolvedValue(new ArrayBuffer(2048));
+            (mockR2 as any).put = vi.fn(async () => undefined);
+
+            const rec = await svc.getOrRender(INSP_1, TENANT_A, 'summary', {
+                reportUrl: 'u', contentHash: 'raw-hash', versionNumber: 1,
+            });
+
+            // Cache miss: the salted lookup never sees the raw row.
+            expect(generatePdfWithTocPages).toHaveBeenCalledTimes(1);
+            expect(rec.contentHash).not.toBe('raw-hash');
+            // The stale row is replaced, not duplicated.
+            const rows = await testDb.select().from(schema.reportPdfs).all();
+            expect(rows).toHaveLength(1);
+            expect(rows[0]!.contentHash).toBe(rec.contentHash);
+        });
+
+        it('summary and full renders with the same content hash are different cached files', async () => {
+            const summary = await svc.renderAndStore(INSP_1, TENANT_A, 'summary', {
+                reportUrl: 'u', sourceVersion: 1, contentHash: 'same-hash',
+            });
+            const full = await svc.renderAndStore(INSP_1, TENANT_A, 'full', {
+                reportUrl: 'u', sourceVersion: 1, contentHash: 'same-hash',
+            });
+            expect(summary.r2Key).not.toBe(full.r2Key);
+            expect(full.r2Key).toBe(`${TENANT_A}/${INSP_1}/reports/full-same-hash.pdf`);
+            expect(summary.r2Key).toMatch(/summary-[0-9a-f]{64}\.pdf$/);
         });
     });
 });
