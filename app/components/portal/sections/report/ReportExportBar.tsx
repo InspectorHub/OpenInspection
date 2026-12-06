@@ -1,7 +1,7 @@
 /**
  * <ReportExportBar> — the fixed bottom-right cluster of "get this report out of
  * the browser" actions: the Commercial-PCA cost exports, Export to Word, and
- * the Download PDF button with the shared Browser-Rendering rate-limit hint.
+ * the Download PDF buttons with the shared Browser-Rendering rate-limit hint.
  *
  * Grouped because they share one gate and one failure story. Cost export and
  * Word export are owner-preview + commercial only — a public token viewer never
@@ -12,8 +12,12 @@
  * unit tests, so it is only MOUNTED when the gate is satisfied rather than
  * always-mounted-but-internally-hidden.
  *
- * The PDF button is driven by the shared usePdfExport state, which the report
- * owns (the same hook instance also backs any other trigger on the page).
+ * The PDF buttons are driven by the shared usePdfExport state, which the report
+ * owns (the same hook instance also backs any other trigger on the page). The
+ * Summary PDF button (#558) is gated on the same template opt-ins the summary
+ * page itself uses (`hasSummaryPdf`), so the button and the page can never
+ * disagree — and on nothing else: a commercial report whose template opts in
+ * gets one too, unlike the fork's residential-only button.
  *
  * lint:ds — only `ih-*` design tokens; raw Tailwind colors are forbidden.
  */
@@ -31,9 +35,11 @@ export interface ReportExportBarProps {
   reportTier: string | null;
   /** Whether the report carries at least one cost-table row. */
   hasCostTables: boolean;
+  /** Whether the template opts in to a summary page (NC or generic). */
+  hasSummaryPdf: boolean;
   pdf: PdfExportState;
-  /** The report's own fetch→blob download handler. */
-  onDownload: () => void;
+  /** The report's own fetch→blob download handler, per PDF type. */
+  onDownload: (type: "summary" | "full") => void;
 }
 
 export function ReportExportBar({
@@ -41,6 +47,7 @@ export function ReportExportBar({
   ownerPreview,
   reportTier,
   hasCostTables,
+  hasSummaryPdf,
   pdf,
   onDownload,
 }: ReportExportBarProps) {
@@ -62,10 +69,20 @@ export function ReportExportBar({
             {pdf.error ?? pdfBusyHint()}
           </div>
         ) : null}
+        {hasSummaryPdf ? (
+          <button
+            type="button"
+            // aria-disabled while busy so focus stays on the button.
+            {...pendingProps(pdf.busy, () => onDownload("summary"))}
+            className={`px-4 py-2 rounded-full bg-ih-bg-card border border-ih-border text-ih-fg-1 text-[11px] font-bold uppercase tracking-widest shadow-ih-popover hover:bg-ih-bg-muted transition-all ${PENDING_CLASS}`}
+          >
+            {m.report_view_download_summary_pdf()}
+          </button>
+        ) : null}
         <button
           type="button"
           // aria-disabled while busy so focus stays on the button.
-          {...pendingProps(pdf.busy, onDownload)}
+          {...pendingProps(pdf.busy, () => onDownload("full"))}
           className={`px-5 py-3 rounded-full bg-ih-bg-inverse text-ih-fg-inverse text-xs font-bold uppercase tracking-widest shadow-ih-popover hover:bg-ih-primary transition-all flex items-center gap-2 ${PENDING_CLASS}`}
         >
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">

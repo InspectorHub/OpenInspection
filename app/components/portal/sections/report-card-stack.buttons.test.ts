@@ -121,7 +121,10 @@ describe('report-card-stack buttons (Task 9)', () => {
     const text = await source();
 
     expect(text).toContain('/api/inspections/');
-    expect(text).toContain('/pdf?type=full');
+    // #558 — the type is a parameter now ("full" by default); the literal
+    // `?type=full` no longer appears.
+    expect(text).toContain('/pdf?type=${type}');
+    expect(text).toContain('const downloadPdf = (type: "summary" | "full" = "full")');
   });
 
   it('client URL path: /api/public/report/:tenant/:id/pdf with token', async () => {
@@ -139,7 +142,18 @@ describe('report-card-stack buttons (Task 9)', () => {
     // are asserted, the same way the image-robustness spec verifies
     // onPhotoFailed across the ReportView/ReportMediaTile boundary.
     expect(text).toContain('onDownload={downloadPdf}');
-    expect(text).toContain('pendingProps(pdf.busy, onDownload)');
+    expect(text).toContain('pendingProps(pdf.busy, () => onDownload("full"))');
+  });
+
+  it('summary download: button calls onDownload("summary"), filename is summary-<id>.pdf', async () => {
+    const text = await source();
+
+    expect(text).toContain('pendingProps(pdf.busy, () => onDownload("summary"))');
+    expect(text).toContain('m.report_view_download_summary_pdf()');
+    expect(text).toContain('`${type === "summary" ? "summary" : "report"}-${id}.pdf`');
+
+    const en = await import('../../../../messages/en/reports.json');
+    expect(en.report_view_download_summary_pdf).toBe('Summary PDF');
   });
 
   it('no native alert/confirm/prompt in downloadPdf handler', async () => {

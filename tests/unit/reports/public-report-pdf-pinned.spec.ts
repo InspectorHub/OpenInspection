@@ -20,7 +20,7 @@ import { createHarness, INSPECTOR_ID, TENANT_ID, TENANT_SLUG } from '../helpers/
 const ID = '44444444-0000-4000-8000-0000000000b1';
 const SNAPSHOT = { schemaVersion: 2, sections: [{ id: 'sec_roof', title: 'Roof', items: [{ id: 'itm_cover', label: 'Roof cover', type: 'rich' }] }] };
 
-interface RenderCall { reportUrl: string; contentHash: string; versionNumber: number | null; footer: unknown }
+interface RenderCall { reportUrl: string; contentHash: string; versionNumber: number | null; footer: unknown; type: string }
 
 async function setup(opts: { versions?: Array<{ n: number; hash: string }> } = {}) {
     const h = await createHarness('standalone');
@@ -37,8 +37,8 @@ async function setup(opts: { versions?: Array<{ n: number; hash: string }> } = {
     }
     const token = await new PortalAccessService(h.env.DB, { jwtSecret: h.env.JWT_SECRET }).issueToken({ tenantId: TENANT_ID, inspectionId: ID, recipientEmail: 'client@example.test', role: 'client' });
     const calls: RenderCall[] = [];
-    vi.spyOn(ReportPdfService.prototype, 'getOrRender').mockImplementation(async (_i, _t, _type, o) => {
-        calls.push(o as unknown as RenderCall);
+    vi.spyOn(ReportPdfService.prototype, 'getOrRender').mockImplementation(async (_i, _t, type, o) => {
+        calls.push({ ...(o as unknown as RenderCall), type });
         return { status: 'ready', r2Key: 'k' } as never;
     });
     vi.spyOn(ReportPdfService.prototype, 'streamPdf').mockResolvedValue({ body: new Blob(['%PDF']).stream() } as never);
@@ -78,6 +78,22 @@ describe('the client PDF download', () => {
             expect(calls[0]!.versionNumber).toBeNull();
             expect(calls[0]!.contentHash).toMatch(/^[0-9a-f]{64}$/);
             expect((await resolveRenderAccess(renderToken(calls[0]!.reportUrl), ID, h.env.JWT_SECRET))?.versionNumber).toBeUndefined();
+        } finally { h.close(); }
+    }, 120_000);
+
+    it('names a summary download summary-<id>.pdf and renders the summary type', async () => {
+        const { h, calls, get } = await setup({ versions: [{ n: 1, hash: 'hash-v1' }] });
+        try {
+            const res = await get(TENANT_SLUG, '&type=summary');
+            expect(res.status).toBe(200);
+            expect(res.headers.get('Content-Disposition')).toContain(`summary-${ID}.pdf`);
+            expect(calls).toHaveLength(1);
+            expect(calls[0]).toMatchObject({ contentHash: 'hash-v1', versionNumber: 1, type: 'summary' });
+            // The default stays the full report under its own name.
+            const full = await get(TENANT_SLUG);
+            expect(full.status).toBe(200);
+            expect(full.headers.get('Content-Disposition')).toContain(`report-${ID}.pdf`);
+            expect(calls[1]).toMatchObject({ type: 'full' });
         } finally { h.close(); }
     }, 120_000);
 

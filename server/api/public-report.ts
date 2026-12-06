@@ -118,7 +118,7 @@ app.openapi(reportPdfDownloadRoute, async (c) => {
     const obj = await c.var.services.reportPdf.streamPdf(record);
     if (!obj) return c.notFound();
 
-    const filename = `report-${id}${reportType === 'summary' ? '-summary' : ''}.pdf`;
+    const filename = reportType === 'summary' ? `summary-${id}.pdf` : `report-${id}.pdf`;
     return new Response(obj.body, { status: 200, headers: {
         'Content-Type': 'application/pdf',
         'Content-Disposition': `attachment; filename="${filename}"`,

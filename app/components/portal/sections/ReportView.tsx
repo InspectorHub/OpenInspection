@@ -33,6 +33,7 @@ import { ReportMediaTile } from "./report/ReportMediaTile";
 import { mediaTileKey } from "./report/media-tile-key";
 import { ReportFilterChips } from "./report/ReportFilterChips";
 import { SummaryPage } from "./report/SummaryPage";
+import { SummaryOnlyHalf, hasSummaryPage, isSummaryOnlyRender } from "./report/SummaryOnlyHalf";
 import { ReportHalfScope } from "./report/report-half-scope";
 import { PRINT_TRANSLATED_HALF_CLASS } from "./report/print-layout";
 import { ReportUnavailable } from "./report/ReportUnavailable";
@@ -145,11 +146,11 @@ function ReportHalf(props: ReportViewProps & { forcedHalf?: "en" | "translated" 
   /** A media entry is "visible" when it is a video OR a photo whose thumb hasn't failed. */
   const mediaVisible = (p: ReportPhoto) => p.media?.kind === "video-player" || p.media?.kind === "video-poster" || p.media?.kind === "r2-video-player" || p.media?.kind === "r2-video-poster" || !failedPhotos.has(p.key);
 
-  const downloadPdf = () => {
+  const downloadPdf = (type: "summary" | "full" = "full") => {
     const url = urlToken
-      ? `/api/public/report/${tenant}/${id}/pdf?type=full&token=${encodeURIComponent(urlToken)}`
-      : `/api/inspections/${id}/pdf?type=full`;
-    void pdf.exportPdf(url, { filename: `report-${id}.pdf` });
+      ? `/api/public/report/${tenant}/${id}/pdf?type=${type}&token=${encodeURIComponent(urlToken)}`
+      : `/api/inspections/${id}/pdf?type=${type}`;
+    void pdf.exportPdf(url, { filename: `${type === "summary" ? "summary" : "report"}-${id}.pdf` });
   };
 
   if (data.error) {
@@ -181,6 +182,13 @@ function ReportHalf(props: ReportViewProps & { forcedHalf?: "en" | "translated" 
           }))
       : data.sections;
 
+  // #558 — the summary page alone, no header, sections or tail. The
+  // translated half renders nothing inside <SummaryOnlyHalf>, so a print
+  // render with a courtesy translation still yields one page.
+  if (isSummaryOnlyRender(data)) {
+    return <SummaryOnlyHalf data={data} showingTranslation={showingTranslation} forcedHalf={props.forcedHalf} />;
+  }
+
   return (
     <ReportHalfScope
       /* Only the SECOND half of a printed file namespaces its anchors; a lone
@@ -203,6 +211,7 @@ function ReportHalf(props: ReportViewProps & { forcedHalf?: "en" | "translated" 
         ownerPreview={data.ownerPreview}
         reportTier={data.reportTier}
         hasCostTables={Boolean(data.costTables)}
+        hasSummaryPdf={hasSummaryPage(data)}
         pdf={pdf}
         onDownload={downloadPdf}
       />
