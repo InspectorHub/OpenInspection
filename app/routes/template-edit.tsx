@@ -25,6 +25,8 @@ import { TemplateFieldHost } from "~/components/field/WebFieldHost";
 import { WebUnsavedGuard } from "~/components/field/WebUnsavedGuard";
 import { buildTemplatePayload } from "~/lib/editor/template-edit-payload";
 import { useTemplateEditStructure } from "./template-edit-structure";
+import { deleteConfirmCopy, useTemplateDeletes } from "./template-edit-delete";
+import { ConfirmDialog } from "@core/field-ui/components/ConfirmDialog";
 import { TemplateEditHeader } from "~/components/template/TemplateEditHeader";
 import { TemplateEditRightRail } from "~/components/template/TemplateEditRightRail";
 import { TemplateEditOverlays } from "~/components/template/TemplateEditOverlays";
@@ -94,12 +96,24 @@ function TemplateEditPageBody() {
   const initialRightRail = searchParams.get("tab") === "custom" ? "custom" : "properties";
 
   const {
-    sections, activeSection, editingItem, setEditingItem, rightRail, setRightRail,
+    sections, activeSection, setActiveSection, editingItem, setEditingItem, rightRail, setRightRail,
     section, activeSectionId, findSectionIdx, selectSectionById, updateSections,
     addSection, renameSection, removeSection, moveSection, reorderSection,
     addItem, addSubItem, removeItem, moveItem, reorderItem, updateItem, duplicateItem,
     addCannedToItem, removeCannedFromItem,
   } = useTemplateEditStructure(backfill.sections, ratingSystem.levels.map((l) => l.label), initialRightRail);
+
+  // #483 — delete confirmation + undo: every destructive delete on this
+  // route asks first (naming the section/item and its count) and offers the
+  // delete back on a toast. The hook owns the pending confirm; the dialog
+  // below renders it.
+  const {
+    pendingDelete, requestSectionDelete, requestItemDelete,
+    requestCannedDelete, confirmPendingDelete, cancelPendingDelete,
+  } = useTemplateDeletes({
+    sections, activeSection, activeSectionId, editingItem, setEditingItem,
+    setActiveSection, updateSections, removeSection, removeItem, removeCannedFromItem,
+  });
 
   // #480 — dirty tracking against the POST-backfill snapshot: the editor
   // opens on the backfilled sections and the resolved standard, so those —
@@ -447,10 +461,7 @@ function TemplateEditPageBody() {
             const idx = findSectionIdx(id);
             if (idx >= 0) moveSection(idx, dir);
           }}
-          onDeleteSection={(id) => {
-            const idx = findSectionIdx(id);
-            if (idx >= 0) removeSection(idx);
-          }}
+          onDeleteSection={requestSectionDelete}
           onReorderSection={reorderSection}
         />
 
@@ -469,9 +480,8 @@ function TemplateEditPageBody() {
                 onSelect={(id) => { setEditingItem(id); setRightRail("properties"); }}
                 onAddItem={addItem}
                 onAddSubItem={addSubItem}
-                confirmSubtreeDelete
                 onDuplicateItem={duplicateItem}
-                onDeleteItem={removeItem}
+                onDeleteItem={requestItemDelete}
                 onMoveItem={moveItem}
                 onReorderItem={reorderItem}
               />
@@ -494,7 +504,7 @@ function TemplateEditPageBody() {
           setChoicesText={setChoicesText}
           updateSections={updateSections}
           addCannedToItem={addCannedToItem}
-          removeCannedFromItem={removeCannedFromItem}
+          removeCannedFromItem={requestCannedDelete}
           onOpenLibrary={openCommentLibrary}
           categoryColor={catColor}
           allSections={sections}
@@ -502,6 +512,18 @@ function TemplateEditPageBody() {
           onJumpToCustomItem={jumpToCustomItem}
         />
       </div>
+
+      {/* #483 — one confirm dialog for every delete on this route: section,
+          item (leaf or subtree) and canned comment alike. */}
+      {pendingDelete && (
+        <ConfirmDialog
+          open
+          title={deleteConfirmCopy(pendingDelete).title}
+          message={deleteConfirmCopy(pendingDelete).message}
+          onConfirm={confirmPendingDelete}
+          onCancel={cancelPendingDelete}
+        />
+      )}
 
       {/* Rating-model scheme v11.6, §9 — fake-custom cleanup, opened by the
           save gate above when the standard's words changed. */}

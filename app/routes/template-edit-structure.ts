@@ -27,6 +27,15 @@ export function useTemplateEditStructure(
   initialRightRail: "properties" | "comments" | "preview" | "custom" = "properties",
 ) {
   const [sections, setSections] = useState<TemplateSection[]>(initialSections);
+  // #483 — a selector closed over by the delete-undo toast must not resolve
+  // against the render that confirmed the delete: the owner can keep editing
+  // while the toast is up, so the lookup reads the latest sections through
+  // this ref. (The undo's own re-selection cannot use the ref either — it
+  // runs in the same tick as the restore, before the next render refreshes
+  // it — so the undo computes the restored index itself and sets it via the
+  // returned `setActiveSection`.)
+  const sectionsRef = useRef(sections);
+  sectionsRef.current = sections;
   const labelsRef = useRef(standardLabels);
   labelsRef.current = standardLabels;
   const [activeSection, setActiveSection] = useState(0);
@@ -35,7 +44,7 @@ export function useTemplateEditStructure(
 
   const section = sections[activeSection] || null;
   const activeSectionId = sections[activeSection]?.id ?? "";
-  const findSectionIdx = (id: string) => sections.findIndex((s) => s.id === id);
+  const findSectionIdx = (id: string) => sectionsRef.current.findIndex((s) => s.id === id);
   const selectSectionById = (id: string) => {
     const idx = findSectionIdx(id);
     if (idx >= 0) { setActiveSection(idx); setEditingItem(null); }
@@ -175,7 +184,7 @@ export function useTemplateEditStructure(
   }
 
   return {
-    sections, activeSection, editingItem, setEditingItem, rightRail, setRightRail,
+    sections, activeSection, setActiveSection, editingItem, setEditingItem, rightRail, setRightRail,
     section, activeSectionId, findSectionIdx, selectSectionById, updateSections,
     addSection, renameSection, removeSection, moveSection, reorderSection,
     addItem, addSubItem, removeItem, moveItem, reorderItem, updateItem, duplicateItem,

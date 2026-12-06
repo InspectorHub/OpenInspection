@@ -2,7 +2,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { act, render, cleanup } from '@testing-library/react';
 import { ToastPortal } from '~/components/Toast';
-import { pushToast } from '~/hooks/useToast';
+import { dismissToast, pushToast } from '~/hooks/useToast';
 
 afterEach(cleanup);
 
@@ -68,5 +68,20 @@ describe('ToastPortal', () => {
     });
     const stack = getByText('Nothing to press').parentElement?.parentElement as HTMLElement;
     expect(stack.querySelectorAll('.pointer-events-auto')).toHaveLength(0);
+  });
+
+  it('dismissToast removes a notice before its duration runs out, and leaves the others', () => {
+    const { getByText, queryByText } = render(<ToastPortal />);
+    let first = '';
+    act(() => {
+      first = pushToast({ message: 'First', variant: 'error', durationMs: 10_000 });
+      pushToast({ message: 'Second', variant: 'error', durationMs: 10_000 });
+    });
+    expect(getByText('First')).toBeInTheDocument();
+    act(() => {
+      dismissToast(first);
+    });
+    expect(queryByText('First')).not.toBeInTheDocument();
+    expect(getByText('Second')).toBeInTheDocument();
   });
 });
