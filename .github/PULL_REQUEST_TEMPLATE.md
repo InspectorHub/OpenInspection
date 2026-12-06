@@ -40,7 +40,6 @@ Thanks for sending a PR! Before you submit:
 - [ ] I have updated the documentation in `docs/` where relevant
 - [ ] My commit message includes `Docs: docs/<path>.md` for mapped documentation changes, or `Docs: n/a — <specific reason>`
 - [ ] I have added entries to `CHANGELOG.md` if this PR is user-visible
-- [ ] My commits include `Co-Authored-By:` lines for any AI assistants used
 
 <!-- Maintainer note: a PR may be merged once CI is green, with a normal merge
      commit. Do NOT squash: a squash rewrites the branch's commits into a new
