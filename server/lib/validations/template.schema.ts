@@ -114,6 +114,36 @@ const ItemSourceSchema = z.object({
     externalId: z.string().min(1).describe('Identifier of this record in the platform it was imported from, kept so the origin can be traced.'),
 }).strict();
 
+/** Per-item rating override marker (rating-model scheme v11.6, §1). Present
+ *  means the item is customised; absent means it follows the template
+ *  standard and its `ratingOptions` are a derived cache. Exported for the
+ *  report-data schema, which documents the same marker on report items.
+ *  Declared before BaseItemFields because the stash below needs it. */
+export const RatingCustomSchema = z.object({
+    defectOptions:         z.array(z.string().min(1)).optional().describe('Words in this item ratingOptions that count as defect.'),
+    pendingDefectReview:   z.array(z.string().min(1)).optional().describe('Backfill-guessed defect words not yet confirmed or unchecked, one per word.'),
+    orderDeviationConfirmed: z.boolean().optional().describe('The owner explicitly confirmed the current order even though it deviates from good-to-bad; cleared when the order is edited again.'),
+}).strict();
+
+/**
+ * Rich-item data parked on a non-rich item across a type switch (#481
+ * preserve-only). The serializer writes it when a non-rich item carries
+ * rich data (live in memory from before the switch, or stashed on an
+ * earlier save); switching back to rich restores the live fields from it.
+ * Only the irreplaceable is stashed: `tabs` always, `ratingOptions` +
+ * `ratingCustom` only for a custom-marked item — an unmarked item's words
+ * are derived from the template standard at save time. It lives on the
+ * shared base fields (not on RichItemSchema) because it only ever appears
+ * on a NON-rich item; a rich item carries the data live and the serializer
+ * never writes a stash for one. Never read by the inspection editor or the
+ * report.
+ */
+const RichStashSchema = z.object({
+    ratingOptions: z.array(z.string().min(1)).optional().describe('Rating words of this item, stashed only when the item is custom-marked (ratingCustom present); an unmarked item derives its words from the template standard.'),
+    ratingCustom:  RatingCustomSchema.optional().describe('Explicit per-item rating override of this item, stashed with its words.'),
+    tabs:          ItemTabsSchema.optional().describe('Information, Limitations and Defects canned-comment tabs of this item.'),
+}).strict();
+
 /** Common fields shared by every item type. */
 const BaseItemFields = {
     id:                    z.string().min(1).describe('Stable id of the item within its section; inspection results are recorded against it, so it should not change once inspections use the template.'),
@@ -136,21 +166,15 @@ const BaseItemFields = {
     // `server/services/inspection/shared.ts`.
     attributes:            z.array(ItemAttributeSchema).optional().describe('Optional sub-fields captured beside the item rating, such as tonnage on an HVAC unit; each has its own input type.'),
     source:                ItemSourceSchema.nullable().optional().describe('Where the item was imported from; null or absent for items authored in the editor.'),
+    /** #481 preserve-only — rich-item data parked on a non-rich item across
+     *  a type switch (see RichStashSchema). Absent on rich items, which carry
+     *  the data live. */
+    richStash:             RichStashSchema.optional().describe('Rich-item data preserved across a type switch away from rich: the canned-comment tabs, and for a custom-marked item its own rating words and override marker. Restored when the type switches back to rich.'),
     // `.min(1)` is not decoration. An empty string reads as "has a parent" to
     // a truthiness check and as "no parent" to a lookup -- which is the exact
     // definition of a dangling node, arriving through a key that looks set.
     parentId:              z.string().min(1).nullable().optional().describe('Id of the item this one nests under, within the same section; null or absent = top level'),
 } as const;
-
-/** Per-item rating override marker (rating-model scheme v11.6, §1). Present
- *  means the item is customised; absent means it follows the template
- *  standard and its `ratingOptions` are a derived cache. Exported for the
- *  report-data schema, which documents the same marker on report items. */
-export const RatingCustomSchema = z.object({
-    defectOptions:         z.array(z.string().min(1)).optional().describe('Words in this item ratingOptions that count as defect.'),
-    pendingDefectReview:   z.array(z.string().min(1)).optional().describe('Backfill-guessed defect words not yet confirmed or unchecked, one per word.'),
-    orderDeviationConfirmed: z.boolean().optional().describe('The owner explicitly confirmed the current order even though it deviates from good-to-bad; cleared when the order is edited again.'),
-}).strict();
 
 const RichItemSchema = z.object({
     ...BaseItemFields,

@@ -23,6 +23,55 @@ function serializeCanned(c: CannedComment): Record<string, unknown> {
   return { id: c.id, title: c.title || "", comment: c.comment || "", default: !!c.default };
 }
 
+/** The three canned-comment tabs in wire shape — the same shape the rich
+ *  branch writes live, so a tab that survives the switch is byte-identical
+ *  to one that never left rich. Accepts an absent tabs object (a rich item
+ *  with no tabs yet) and writes three empty buckets for it. */
+function serializeTabs(tabs: TemplateItem["tabs"] | undefined): Record<string, unknown> {
+  return {
+    information: (tabs?.information || []).map(serializeCanned),
+    limitations: (tabs?.limitations || []).map(serializeCanned),
+    defects: (tabs?.defects || []).map((c) => ({
+      id: c.id, title: c.title || "", category: c.category || "recommendation",
+      location: c.location || "", comment: c.comment || "",
+      photos: Array.isArray(c.photos) ? c.photos : [], default: !!c.default,
+    })),
+  };
+}
+
+function hasAnyTab(tabs: TemplateItem["tabs"] | undefined): boolean {
+  if (!tabs) return false;
+  return tabs.information.length + tabs.limitations.length + tabs.defects.length > 0;
+}
+
+/**
+ * #481 preserve-only — the stash for a non-rich item that carries rich data.
+ *
+ * Live data (kept in memory across the type switch) wins over a stash
+ * carried from disk; the two never coexist on an item the editor itself
+ * wrote, and the fallback only covers a template loaded from storage.
+ *
+ * Only the irreplaceable is stashed. `tabs` always — a canned comment has
+ * no other home. `ratingOptions` + `ratingCustom` only for a custom-marked
+ * item: an unmarked item derives its words from the template standard at
+ * save time, so stashing them would freeze words the standard has since
+ * moved past. The marker rides with the words — a stash with words and no
+ * marker would restore words the item was never meant to keep. An item
+ * with nothing worth keeping gets no stash key at all.
+ */
+function buildRichStash(it: TemplateItem): Record<string, unknown> | undefined {
+  const tabs = it.tabs ?? it.richStash?.tabs;
+  const ratingCustom = it.ratingCustom ?? it.richStash?.ratingCustom;
+  const ratingOptions = it.ratingOptions ?? it.richStash?.ratingOptions;
+  const stash: Record<string, unknown> = {};
+  if (tabs && hasAnyTab(tabs)) stash.tabs = serializeTabs(tabs);
+  if (ratingCustom) {
+    stash.ratingCustom = ratingCustom;
+    if (ratingOptions?.length) stash.ratingOptions = [...ratingOptions];
+  }
+  return Object.keys(stash).length ? stash : undefined;
+}
+
 export function serializeItemForSave(it: TemplateItem, standardLabels?: readonly string[]): Record<string, unknown> {
   const base: Record<string, unknown> = { id: it.id, label: it.label, type: it.type };
   if (it.description) base.description = it.description;
@@ -50,22 +99,24 @@ export function serializeItemForSave(it: TemplateItem, standardLabels?: readonly
     // Rating-model scheme v11.6, §1 — the override marker passes through
     // untouched; absent means the item follows the template standard.
     if (it.ratingCustom) base.ratingCustom = it.ratingCustom;
-    base.tabs = {
-      information: (it.tabs?.information || []).map(serializeCanned),
-      limitations: (it.tabs?.limitations || []).map(serializeCanned),
-      defects: (it.tabs?.defects || []).map((c) => ({
-        id: c.id, title: c.title || "", category: c.category || "recommendation",
-        location: c.location || "", comment: c.comment || "",
-        photos: Array.isArray(c.photos) ? c.photos : [], default: !!c.default,
-      })),
-    };
-  } else if (it.type !== "boolean" && it.type !== "date" && it.options) {
-    const o: Record<string, unknown> = {};
-    if (it.options.choices?.length) o.choices = it.options.choices;
-    if (it.options.min != null) o.min = it.options.min;
-    if (it.options.max != null) o.max = it.options.max;
-    if (it.options.placeholder) o.placeholder = it.options.placeholder;
-    if (Object.keys(o).length) base.options = o;
+    base.tabs = serializeTabs(it.tabs);
+  } else {
+    // #481 preserve-only — a non-rich item that still carries rich data
+    // (live in memory from before the type switch, or stashed on an earlier
+    // save) keeps it in `richStash` instead of losing it at save. The
+    // server's non-rich schemas accept the stash; top-level ratingOptions /
+    // tabs on a non-rich item are still rejected, so this is the only shape
+    // that survives save+reload.
+    const stash = buildRichStash(it);
+    if (stash) base.richStash = stash;
+    if (it.type !== "boolean" && it.type !== "date" && it.options) {
+      const o: Record<string, unknown> = {};
+      if (it.options.choices?.length) o.choices = it.options.choices;
+      if (it.options.min != null) o.min = it.options.min;
+      if (it.options.max != null) o.max = it.options.max;
+      if (it.options.placeholder) o.placeholder = it.options.placeholder;
+      if (Object.keys(o).length) base.options = o;
+    }
   }
   return base;
 }

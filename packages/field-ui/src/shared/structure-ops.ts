@@ -62,6 +62,12 @@ const ITEM_KEYS = new Set<string>([
     'ratingOptions',
     'ratingCustom',
     'tabs',
+    // #481 preserve-only — a stash on a non-rich item is not a live field, but
+    // it is the only copy of the canned comments, so it rides through the
+    // same normalization instead of being stripped by the inspection-side
+    // shape filter. The report never prints it (see the declared skip in
+    // scripts/check-item-key-parity.mjs).
+    'richStash',
     'options',
     'icon',
     'number',

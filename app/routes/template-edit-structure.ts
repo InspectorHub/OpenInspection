@@ -135,7 +135,25 @@ export function useTemplateEditStructure(
   function updateItem(itemId: string, patch: Partial<TemplateItem>) {
     updateSections((s) => {
       const item = s[activeSection].items.find((i) => i.id === itemId);
-      if (item) Object.assign(item, patch);
+      if (!item) return s;
+      // #481 preserve-only — switching back to rich restores the stashed
+      // rich payload saved when the item left rich (tabs, and for a
+      // custom-marked item its own words + marker), then clears the stash
+      // so the data is live again and not stashed twice. Unmarked items
+      // need no restore: their words are derived from the template standard
+      // at save time. The restore runs BEFORE the patch is assigned, so an
+      // explicit field in the patch still wins over the stashed value.
+      // In-session the stash is usually absent — the type patch never
+      // stripped the live fields — and this is a no-op; the stash only
+      // matters for an item loaded from storage as non-rich.
+      if (patch.type === "rich" && item.type !== "rich" && item.richStash) {
+        const stash = item.richStash;
+        if (stash.tabs) item.tabs = stash.tabs;
+        if (stash.ratingOptions) item.ratingOptions = stash.ratingOptions;
+        if (stash.ratingCustom) item.ratingCustom = stash.ratingCustom;
+        delete item.richStash;
+      }
+      Object.assign(item, patch);
       return s;
     });
   }
