@@ -209,7 +209,7 @@ export class InspectionReportService extends InspectionSubService {
         // TIER, not `propertyType`; this is NOT the per-finding price badge.
         // Why, plus both controls: tests/unit/reports/pca-cost-visibility.spec.ts.
         const showEstimates = inspection.reportTier === 'full_pca';
-        const { enableCustomerRepairExport, reserveScheduleEnabled, reserveTermYears, inflationRateBps, reportTimeZone, tenantDefaultProfileId } = await resolveReportTenantFlags({ db, tenantId, pinned, frozenLook });
+        const { enableCustomerRepairExport, reserveScheduleEnabled, reserveTermYears, inflationRateBps, reportTimeZone, tenantDefaultProfileId, ncSummaryStatement } = await resolveReportTenantFlags({ db, tenantId, pinned, frozenLook });
         // Report Style Presets (Plan 1a) — three-tier resolution + field-level tweaks.
         const insp = inspection as { profileOverride?: string | null; badgeLayoutOverride?: string | null; reportPhotoColumns?: number | null };
         // Same rule as the badges: a pinned version keeps the appearance it was
@@ -314,6 +314,18 @@ export class InspectionReportService extends InspectionSubService {
             // items only, keyed by item id. The editor resolves each item's
             // buttons from this map; follow items use `ratingLevels`.
             itemRatingLevels,
+            // #479 — NC summary page (G.S. 143-151.58(a1)). The gate is the
+            // template snapshot opt-in ALONE: `ncSummary === true` on the
+            // snapshot the inspection was created from. The statutory-form
+            // proxy is NOT also required — no NC form exists in the registry
+            // (only FL/TX forms), so requiring it would make the page
+            // unreachable for the NC inspectors it is for. The statement is
+            // read live from tenant config (see resolveReportTenantFlags),
+            // not frozen per published version.
+            ncSummary: {
+                enabled: (rawSchema as { ncSummary?: unknown }).ncSummary === true,
+                statement: ncSummaryStatement,
+            },
             showEstimates,
             enableCustomerRepairExport,
             reportTimeZone,

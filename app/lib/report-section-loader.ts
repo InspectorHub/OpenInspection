@@ -112,6 +112,9 @@ export async function loadReportSection(
       units: (raw?.units as ReportLoaderResult["units"] | undefined) ?? [],
       unitConditionMatrix: (raw?.unitConditionMatrix as ReportLoaderResult["unitConditionMatrix"] | undefined) ?? [],
       defectCountsByUnit: (raw?.defectCountsByUnit as ReportLoaderResult["defectCountsByUnit"] | undefined) ?? {},
+      // #479 — NC summary page (G.S. 143-151.58(a1)): template opt-in + company
+      // statement from the public report payload. Off when absent.
+      ncSummary: (raw?.ncSummary as ReportLoaderResult["ncSummary"] | undefined) ?? { enabled: false, statement: null },
     } satisfies ReportLoaderResult;
   } catch {
     return {
@@ -157,6 +160,7 @@ export async function loadReportSection(
       units: [],
       unitConditionMatrix: [],
       defectCountsByUnit: {},
+      ncSummary: { enabled: false, statement: null },
     } satisfies ReportLoaderResult;
   }
 }

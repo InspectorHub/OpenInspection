@@ -367,4 +367,9 @@ export interface ReportLoaderResult {
      registry. Empty for residential/no-tier reports (no PCA front matter to
      project a TOC over). */
   outline: ReportOutlineEntry[];
+  /** #479 — NC summary page (G.S. 143-151.58(a1)): whether the template opts
+   *  in, and the company-configured statement. `statement` null means "not
+   *  configured" and the page renders the verbatim statute text. Optional so
+   *  older/error payloads still type-check; `reportViewProps()` defaults it. */
+  ncSummary?: { enabled: boolean; statement: string | null };
 }
