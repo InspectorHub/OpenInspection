@@ -162,8 +162,12 @@ export interface RatingCustom {
  * preserve-only). See `TemplateItem.richStash`: `tabs` is the irreplaceable
  * part; `ratingOptions` + `ratingCustom` ride along only for a custom-marked
  * item, whose own words the standard cannot re-derive.
+ *
+ * Not exported: no file outside this one imports it (the app and server
+ * mirrors declare their own shape), and an unreferenced export trips the
+ * dead-code gate.
  */
-export interface RichStash {
+interface RichStash {
     ratingOptions?: string[];
     ratingCustom?: RatingCustom;
     tabs?: ItemTabs;
