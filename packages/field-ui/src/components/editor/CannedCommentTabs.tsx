@@ -103,8 +103,9 @@ export interface CannedCommentTabsProps {
   customCategory: CustomDefectCategory;
   /** IA-85 — the picked trade; `''` when the inspector picked none. */
   customTrade: DefectTrade | "";
-  /** IA-59 — tenant defect categories offered in the custom-defect dropdown. */
-  customCategories?: Array<{ id: string; name: string }>;
+  /** IA-59 — tenant defect categories offered in the custom-defect dropdown.
+   *  `drivesSummary` marks the categories the picker badges "In summary". */
+  customCategories?: Array<{ id: string; name: string; drivesSummary?: boolean }>;
   saveToLibrary: boolean;
   showSaveToLibrary: boolean;
   onCustomTitleChange: (value: string) => void;

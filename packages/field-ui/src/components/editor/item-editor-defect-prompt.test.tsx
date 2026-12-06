@@ -55,9 +55,8 @@ describe("ItemEditor — Defect prompt defaults the note category to Safety", ()
       fireEvent.click(screen.getByRole("button", { name: m.editor_defect_prompt_add() }));
       // The form opens with Safety pre-selected (not the `recommendation`
       // global default).
-      const category = screen.getByRole("combobox", { name: m.editor_customdefect_category_aria() });
-      if (!(category instanceof HTMLSelectElement)) throw new Error("expected a category <select>");
-      expect(category.value).toBe("safety");
+      const safety = screen.getByRole("radio", { name: /Safety/ });
+      expect((safety as HTMLInputElement).checked).toBe(true);
       fireEvent.change(screen.getByLabelText(m.editor_customdefect_title_aria()), { target: { value: "Loose flashing" } });
       fireEvent.click(screen.getByRole("button", { name: m.editor_customdefect_add() }));
       expect(onAddCustomDefect).toHaveBeenCalledWith(
