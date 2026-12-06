@@ -87,7 +87,7 @@
   "templates_edit_saved": "Saved!",
   "templates_edit_unsaved_changes": "Unsaved changes",
   "templates_edit_delete_section_title": "Delete section",
-  "templates_edit_delete_section_message": "Delete \"{title}\" and its {count} items?",
+  "templates_edit_delete_section_message": "Delete \"{title}\" and its {count} item{plural}?",
   "templates_edit_delete_item_title": "Delete item",
   "templates_edit_delete_item_message": "Delete \"{label}\"?",
   "templates_edit_delete_canned_title": "Delete comment",

@@ -116,7 +116,7 @@ export function deleteConfirmCopy(pending: PendingTemplateDelete): { title: stri
     case "section":
       return {
         title: m.templates_edit_delete_section_title(),
-        message: m.templates_edit_delete_section_message({ title: pending.title, count: pending.itemCount }),
+        message: m.templates_edit_delete_section_message({ title: pending.title, count: pending.itemCount, plural: pending.itemCount !== 1 ? "s" : "" }),
       };
     case "item":
       if (pending.descendantCount > 0) {
@@ -124,7 +124,7 @@ export function deleteConfirmCopy(pending: PendingTemplateDelete): { title: stri
         // own modal uses, so the two surfaces never disagree about it.
         return {
           title: m.templates_edit_delete_item_title(),
-          message: m.editor_shared_delete_with_children({ label: pending.label, count: pending.descendantCount }),
+          message: m.editor_shared_delete_with_children({ label: pending.label, count: pending.descendantCount, plural: pending.descendantCount !== 1 ? "s" : "" }),
         };
       }
       return {

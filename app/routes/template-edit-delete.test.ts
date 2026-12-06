@@ -124,7 +124,7 @@ describe("deleteConfirmCopy", () => {
 
   it("names the hidden descendants for a subtree delete", () => {
     const copy = deleteConfirmCopy({ kind: "item", sectionId: "s1", itemId: "i1", label: "Shingles", descendantCount: 1 });
-    expect(copy.message).toBe('Delete "Shingles" and the 1 items under it?');
+    expect(copy.message).toBe('Delete "Shingles" and the 1 item under it?');
   });
 
   it("names a canned comment", () => {

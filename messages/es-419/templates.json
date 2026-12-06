@@ -87,7 +87,7 @@
   "templates_edit_saved": "¡Guardado!",
   "templates_edit_unsaved_changes": "Cambios sin guardar",
   "templates_edit_delete_section_title": "Eliminar sección",
-  "templates_edit_delete_section_message": "¿Eliminar \"{title}\" y sus {count} elementos?",
+  "templates_edit_delete_section_message": "¿Eliminar \"{title}\" y sus {count} elemento{plural}?",
   "templates_edit_delete_item_title": "Eliminar elemento",
   "templates_edit_delete_item_message": "¿Eliminar \"{label}\"?",
   "templates_edit_delete_canned_title": "Eliminar comentario",
