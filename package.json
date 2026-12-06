@@ -233,7 +233,7 @@
     "@types/sortablejs": "^1.15.9",
     "agents": "0.28.1",
     "docx": "^9.7.1",
-    "dompurify": "^3.4.17",
+    "dompurify": "^3.5.0",
     "drizzle-orm": "^0.45.2",
     "exceljs": "^4.4.0",
     "fflate": "^0.8.3",
