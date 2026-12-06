@@ -32,6 +32,7 @@ import { itemDrivesSummary } from "~/lib/report-helpers";
 import { ReportMediaTile } from "./report/ReportMediaTile";
 import { mediaTileKey } from "./report/media-tile-key";
 import { ReportFilterChips } from "./report/ReportFilterChips";
+import { NcSummaryPage } from "./report/NcSummaryPage";
 import { ReportHalfScope } from "./report/report-half-scope";
 import { PRINT_TRANSLATED_HALF_CLASS } from "./report/print-layout";
 import { ReportUnavailable } from "./report/ReportUnavailable";
@@ -246,6 +247,16 @@ function ReportHalf(props: ReportViewProps & { forcedHalf?: "en" | "translated" 
       </div>
 
       <ReportFilterChips filter={filter} onChange={setFilter} />
+
+      {/* #479 — NC summary page (G.S. 143-151.58(a1)): the FIRST page of the
+          report, before `data-report-body` and with no TOC entry. Gated on
+          the template opt-in alone (`ncSummary.enabled`); renders regardless
+          of the filter state and in print mode. English half only — the
+          courtesy-translation half omits it, so the legal page stays on the
+          English record. */}
+      {data.ncSummary?.enabled && !showingTranslation && (
+        <NcSummaryPage sections={data.sections} statement={data.ncSummary.statement} />
+      )}
 
       {/* Sections */}
       {/* `data-report-body` marks where the report's own content starts. The

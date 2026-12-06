@@ -52,6 +52,78 @@ export function itemDrivesSummary(item: {
   return (item.resolvedTabs?.defects ?? []).some((d) => d.drivesSummary !== false);
 }
 
+/* ------------------------------------------------------------------ */
+/* NC summary page (#479)                                              */
+/* ------------------------------------------------------------------ */
+
+/** One defect listed on the NC summary page (G.S. 143-151.58(a1)). */
+export interface NcSummaryDefect {
+  sectionId: string;
+  sectionTitle: string;
+  itemId: string;
+  itemLabel: string;
+  /** The defect comment text, as the inspector wrote it. */
+  comment: string;
+  /** The defect's category label, when the inspector assigned one. */
+  category?: string;
+  /** The tenant-configured colour for the category, when resolved. */
+  categoryColor?: string;
+}
+
+/**
+ * #479 — the defects the NC summary page lists, in report order, grouped by
+ * section by the caller.
+ *
+ * ONLY included defects whose category drives the summary. The rule is the
+ * same shared primitive the "Defects Only" filter reads above
+ * (`drivesSummary !== false` — an unknown/absent category drives, the server
+ * default), plus the `included` flag the inspector controls per defect.
+ *
+ * A defect-rated item with NO defect comment contributes nothing here — there
+ * is nothing to describe — and the §4 publish checklist already flags it
+ * pre-publish. A defect entry whose comment text is blank is likewise
+ * skipped: listing the item label alone would assert a finding nobody wrote.
+ */
+export function ncSummaryDefects(sections: Array<{
+  id: string;
+  title: string;
+  items: Array<{
+    id: string;
+    label: string;
+    resolvedTabs?: {
+      defects?: Array<{
+        included?: boolean;
+        drivesSummary?: boolean;
+        effectiveComment?: string;
+        effectiveCategory?: string;
+        categoryColor?: string;
+      }>;
+    };
+  }>;
+}>): NcSummaryDefect[] {
+  const out: NcSummaryDefect[] = [];
+  for (const section of sections ?? []) {
+    for (const item of section.items ?? []) {
+      for (const d of item.resolvedTabs?.defects ?? []) {
+        if (!d.included) continue;
+        if (d.drivesSummary === false) continue;
+        const comment = (d.effectiveComment ?? "").trim();
+        if (!comment) continue;
+        out.push({
+          sectionId: section.id,
+          sectionTitle: section.title,
+          itemId: item.id,
+          itemLabel: item.label,
+          comment,
+          category: d.effectiveCategory || undefined,
+          categoryColor: d.categoryColor,
+        });
+      }
+    }
+  }
+  return out;
+}
+
 /**
  * An item the inspector never answered.
  *

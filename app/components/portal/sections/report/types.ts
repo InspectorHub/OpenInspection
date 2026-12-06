@@ -133,6 +133,7 @@ type ReportTier = 'light_commercial' | 'full_pca';
 
 export {
     PRINT_CARD_CLASS, PRINT_FIGURE_CLASS, PRINT_SECTION_HEADING_CLASS,
+    PRINT_PAGE_BREAK_AFTER_CLASS,
     DEFECT_PHOTO_GRID_CLASS, ITEM_PHOTO_GRID_CLASS, printThumbWidth,
     REPORT_HEADING_STYLE,
 } from "./print-layout";

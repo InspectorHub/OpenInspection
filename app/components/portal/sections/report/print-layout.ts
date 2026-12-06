@@ -20,6 +20,8 @@ export const PRINT_CARD_CLASS = "print:break-inside-avoid";
 export const PRINT_FIGURE_CLASS = "print:break-inside-avoid";
 /** Section headings: keep a heading glued to the content that follows. */
 export const PRINT_SECTION_HEADING_CLASS = "print:break-after-avoid";
+/** #479 — the NC summary page: the report body starts on a fresh page after it. */
+export const PRINT_PAGE_BREAK_AFTER_CLASS = "print:break-after-page";
 /** Defect photo grid (screen 3/4-col) collapses to a dense 3-col in print. */
 export const DEFECT_PHOTO_GRID_CLASS =
   "grid grid-cols-3 sm:grid-cols-4 print:grid-cols-3 gap-1.5";
