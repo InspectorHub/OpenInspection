@@ -44,6 +44,12 @@ describe('ReportView extraction', () => {
     expect(p.ncSummary).toBe(ncSummary);
   });
 
+  it('carries the generic summary payload through by value', () => {
+    const summaryPage = { enabled: true };
+    const p = reportViewProps({ summaryPage } as Partial<ReportLoaderResult> as ReportLoaderResult);
+    expect(p.summaryPage).toBe(summaryPage);
+  });
+
   it('falls back to safe defaults when fields are omitted (defensive against partial payloads)', () => {
     const empty: Partial<ReportLoaderResult> = {};
     const p = reportViewProps(empty as ReportLoaderResult);
@@ -57,6 +63,8 @@ describe('ReportView extraction', () => {
     // #479 — the NC page is off with no statement when the payload predates
     // the field.
     expect(p.ncSummary).toEqual({ enabled: false, statement: null });
+    // #556 — the generic page is off when the payload predates the field.
+    expect(p.summaryPage).toEqual({ enabled: false });
     expect(p.buildingProfile).toEqual([]);
     expect(p.pcaReport).toBeNull();
     // Phase U — default to 'tagged' so a non-per_unit report renders byte-identically

@@ -113,6 +113,24 @@ describe('buildTemplatePayload rating derivation', () => {
         expect('ncSummary' in buildTemplatePayload({ ...base, ncSummary: false })).toBe(false);
         expect('ncSummary' in buildTemplatePayload(base)).toBe(false);
     });
+
+    // #556 — generic summary-page opt-in: the same write-only-when-true
+    // rule as ncSummary, and the two flags are independent — opting into
+    // one never writes the other.
+    it('writes summaryPage only when the template opts in', () => {
+        const base = {
+            propertyType: undefined,
+            commercialSubtype: undefined,
+            sections: sectionsWith({ id: 'a', label: 'Shingles', type: 'rich' }),
+            ratingSystem: STANDARD,
+        };
+        expect(buildTemplatePayload({ ...base, summaryPage: true }).summaryPage).toBe(true);
+        expect('summaryPage' in buildTemplatePayload({ ...base, summaryPage: false })).toBe(false);
+        expect('summaryPage' in buildTemplatePayload(base)).toBe(false);
+        const both = buildTemplatePayload({ ...base, ncSummary: true, summaryPage: true });
+        expect(both.ncSummary).toBe(true);
+        expect(both.summaryPage).toBe(true);
+    });
 });
 
 describe('newRichItemSeed', () => {
