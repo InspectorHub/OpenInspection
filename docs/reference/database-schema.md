@@ -10,10 +10,10 @@ from the Drizzle definitions in `server/lib/db/schema/` — the two that
 | | |
 |---|---|
 | Tables | 119 |
-| Columns | 1350 |
+| Columns | 1351 |
 | Indexes (excluding primary keys) | 265 |
 | Database foreign keys (all legacy, frozen) | 51 |
-| Columns carrying a source comment | 623 (46%) |
+| Columns carrying a source comment | 624 (46%) |
 
 **Tables without `tenant_id`.** Every table holding tenant data must carry it —
 `npm run lint:tenant-scope` is the gate. These are the tables that are not *about*
@@ -2767,7 +2767,7 @@ neither is left blank. `[more]` marks a column whose source comment runs past
 
 ## `tenant_configs`
 
-<sub>server/lib/db/schema/tenant/core.ts · 84 columns · primary key `tenant_id`</sub>
+<sub>server/lib/db/schema/tenant/core.ts · 85 columns · primary key `tenant_id`</sub>
 
 | Column | Type | Flags | Default | Values | Description |
 |---|---|---|---|---|---|
@@ -2855,6 +2855,7 @@ neither is left blank. `[more]` marks a column whose source comment runs past
 | `is_report_view_counting_enabled` | integer | NN | `false` |  | Whether this workspace counts report opens. Default FALSE. **[more]** |
 | `offline_max_days` | integer | NN | `30` |  | Native clients lock their local data after this many days without a successful refresh. Enforced on the device; the server only publishes it. |
 | `is_new_inspectors_view_all` | integer | NN | `true` |  | Whether an inspector invited from now on starts able to see every inspection in the company (true) or only the ones assigned to them (false). |
+| `nc_summary_statement` | text |  |  |  | #479 — the NC summary-page statement (G.S. 143-151.58(a1)), as the company words it. |
 
 ---
 
