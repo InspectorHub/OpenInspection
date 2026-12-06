@@ -11,5 +11,6 @@
   "server/lib/validations/template.schema.ts": 420,
   "packages/field-ui/src/shared/template-schema.ts": 418,
   "server/services/template.service.ts": 409,
-  "packages/field-ui/src/shared/structure-ops.ts": 404
+  "packages/field-ui/src/shared/structure-ops.ts": 404,
+  "app/routes/settings-workspace.tsx": 401
 }
