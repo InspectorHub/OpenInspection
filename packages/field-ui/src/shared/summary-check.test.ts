@@ -5,7 +5,7 @@
  * ignored; a dormant monitor ignore on a defect-rated item does not.
  */
 import { describe, it, expect } from 'vitest';
-import { computeSummaryCheck, findOrphanItems, type SummaryCheckItem } from './summary-check';
+import { computeSummaryCheck, findOrphanItems, hasIncludedDrivingDefectComment, type SummaryCheckItem } from './summary-check';
 import type { EditorRatingLevel } from './rating-levels';
 
 const LEVELS: EditorRatingLevel[] = [
@@ -151,10 +151,63 @@ describe('computeSummaryCheck (§4)', () => {
         expect(out.pending.map((r) => r.itemId)).toEqual(['a']);
     });
 
+    it('a custom defect with a non-driving category leaves a category row — the behaviour the old recommendation default broke', () => {
+        const out = run([item('a')], {
+            a: { rating: 'Defect', customComments: { defects: [{ id: 'c1', category: 'recommendation', included: true }] } },
+        });
+        expect(out.pending).toEqual([{
+            itemId: 'a', sectionId: 's1', label: 'Item a', kind: 'category', categoryName: 'recommendation',
+        }]);
+    });
+
     it('a non-defect rating is in neither list', () => {
         const out = run([item('a')], { a: { rating: 'Satisfactory' } });
         expect(out.pending).toEqual([]);
         expect(out.ignored).toEqual([]);
+    });
+});
+
+describe('hasIncludedDrivingDefectComment (§3 leave-defect prompt)', () => {
+    // The prompt copy says the note "will still go into the report
+    // summary", so it must only fire for a note whose category actually
+    // drives the summary. A non-driving note never reaches the summary.
+    it('fires for an included driving custom defect', () => {
+        expect(hasIncludedDrivingDefectComment(
+            item('a'),
+            { rating: 'Defect', customComments: { defects: [{ id: 'c1', category: 'safety', included: true }] } },
+            CATEGORIES,
+        )).toBe(true);
+    });
+
+    it('does not fire for an included non-driving custom defect', () => {
+        expect(hasIncludedDrivingDefectComment(
+            item('a'),
+            { rating: 'Defect', customComments: { defects: [{ id: 'c1', category: 'recommendation', included: true }] } },
+            CATEGORIES,
+        )).toBe(false);
+    });
+
+    it('does not fire for an excluded driving defect', () => {
+        expect(hasIncludedDrivingDefectComment(
+            item('a'),
+            { rating: 'Defect', customComments: { defects: [{ id: 'c1', category: 'safety', included: false }] } },
+            CATEGORIES,
+        )).toBe(false);
+    });
+
+    it('fires for an included driving canned defect, not for a non-driving one', () => {
+        const driving = item('a', { tabs: { defects: [{ id: 'd1', category: 'safety', default: true }] } });
+        expect(hasIncludedDrivingDefectComment(driving, { rating: 'Defect' }, CATEGORIES)).toBe(true);
+        const nonDriving = item('a', { tabs: { defects: [{ id: 'd1', category: 'maintenance', default: true }] } });
+        expect(hasIncludedDrivingDefectComment(nonDriving, { rating: 'Defect' }, CATEGORIES)).toBe(false);
+    });
+
+    it('an unknown category drives the summary, so it fires', () => {
+        expect(hasIncludedDrivingDefectComment(
+            item('a'),
+            { rating: 'Defect', customComments: { defects: [{ id: 'c1', category: 'structural', included: true }] } },
+            CATEGORIES,
+        )).toBe(true);
     });
 });
 

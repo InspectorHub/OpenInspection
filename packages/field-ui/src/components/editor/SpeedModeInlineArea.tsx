@@ -83,12 +83,18 @@ export function SpeedModeInlineArea({
   // (Defect → Monitor → Defect) and only reset it for a new item.
   const [title, setTitle] = useState("");
   const [comment, setComment] = useState("");
-  const [category, setCategory] = useState<CustomDefectCategory>("recommendation");
+  // User decision 2026-12-06 — this form only exists for the Defect
+  // pause ("Paused for a defect note"), i.e. the Defect-prompt flow, so
+  // its category defaults to Safety: only `safety` drives the report
+  // summary among the seed categories, and a prompt note must clear the
+  // item's pending state. The global custom-defect default stays
+  // `recommendation` (makeCustomDefect); only this flow overrides it.
+  const [category, setCategory] = useState<CustomDefectCategory>("safety");
   const [trade, setTrade] = useState<DefectTrade | "">("");
   useEffect(() => {
     setTitle("");
     setComment("");
-    setCategory("recommendation");
+    setCategory("safety");
     setTrade("");
   }, [itemId]);
 
@@ -121,7 +127,7 @@ export function SpeedModeInlineArea({
     onAddCustomDefect({ title: t, comment: comment.trim(), category, trade: trade || null });
     setTitle("");
     setComment("");
-    setCategory("recommendation");
+    setCategory("safety");
     setTrade("");
   };
 
@@ -192,7 +198,7 @@ export function SpeedModeInlineArea({
                 onCategoryChange={setCategory}
                 onTradeChange={setTrade}
                 onSaveToLibraryChange={() => {}}
-                onCancel={() => { setTitle(""); setComment(""); setCategory("recommendation"); setTrade(""); }}
+                onCancel={() => { setTitle(""); setComment(""); setCategory("safety"); setTrade(""); }}
                 onSubmit={submitDefect}
               />
             </div>

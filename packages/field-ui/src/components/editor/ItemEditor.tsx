@@ -190,7 +190,10 @@ export function ItemEditor({
     autoExpandedRef.current = { itemId: item.id, tab: activeTab };
     setActiveTab('defects');
    }
-   if (lastRatingSource === 'keyboard') setCustomFormOpen(true);
+   // Same prompt flow as the [Add note] button above: a keyboard rating
+   // to Defect opens the form with the prompt showing, so the note
+   // defaults to Safety (user decision 2026-12-06).
+   if (lastRatingSource === 'keyboard') { setCustomCategory('safety'); setCustomFormOpen(true); }
   }
   // The effect answers a rating change, not a tab change: `activeTab` is
   // read, not watched.
@@ -377,7 +380,12 @@ export function ItemEditor({
  </p>
  )}
  <div className="mt-1.5 flex gap-2">
- <Button variant="secondary" size="sm" onClick={() => { setActiveTab('defects'); setCustomFormOpen(true); }} className="h-auto px-2 py-1 text-[12px]">{m.editor_defect_prompt_add()}</Button>
+ {/* User decision 2026-12-06 — a note started from this prompt defaults
+     to Safety: only `safety` drives the report summary among the seed
+     categories, so a prompt note must clear the item's pending state. The
+     global custom-defect default stays `recommendation`
+     (makeCustomDefect); only this prompt flow overrides it. */}
+ <Button variant="secondary" size="sm" onClick={() => { setCustomCategory('safety'); setActiveTab('defects'); setCustomFormOpen(true); }} className="h-auto px-2 py-1 text-[12px]">{m.editor_defect_prompt_add()}</Button>
  <Button variant="link" size="sm" onClick={() => onDismissDefectPrompt?.()} className="h-auto px-0 py-1 text-[12px] text-ih-bad-fg underline decoration-ih-bad hover:text-ih-fg-1">{m.editor_defect_prompt_ignore()}</Button>
  </div>
  </div>

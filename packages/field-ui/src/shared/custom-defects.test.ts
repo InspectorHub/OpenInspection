@@ -76,6 +76,17 @@ describe('makeCustomDefect', () => {
   it('returns null for a blank title', () => {
     expect(makeCustomDefect({ title: '   ' }, () => 'cd_3')).toBeNull();
   });
+
+  /**
+   * User decision 2026-12-06 — the global default stays `recommendation`.
+   * The Defect-prompt Safety default is applied by the prompt caller
+   * (ItemEditor / SpeedModeInlineArea), never here, so a note added any
+   * other way keeps this default.
+   */
+  it('defaults the category to recommendation when none is given', () => {
+    const d = makeCustomDefect({ title: 'Water stain' }, () => 'cd_6');
+    expect(d?.category).toBe('recommendation');
+  });
 });
 
 describe('appendCustomDefect', () => {
