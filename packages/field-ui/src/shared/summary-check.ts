@@ -272,15 +272,24 @@ export function findOrphanItems(opts: {
 
 /**
  * §3 leave-defect prompt — does the item have an included defect comment
- * (canned or custom)? The trigger is "rated defect, now rated something
- * else, and a defect comment is still included": the comment will still
- * reach the summary, so the inspector is asked on the spot.
+ * (canned or custom) whose category drives the summary? The trigger is
+ * "rated defect, now rated something else, and a defect comment is still
+ * included": the comment will still reach the summary, so the inspector is
+ * asked on the spot. A comment whose category does NOT drive the summary
+ * (e.g. `recommendation`) never reaches it, so it triggers no prompt —
+ * there is nothing to keep or exclude, and claiming otherwise would be
+ * false (the prompt copy says the note "will still go into the report
+ * summary"). An unknown category drives the summary, mirroring the
+ * report side and `categoryDrivesSummary` above.
  */
-export function hasIncludedDefectComment(
+export function hasIncludedDrivingDefectComment(
     item: SummaryCheckItem,
     result: Result | undefined,
+    categories: readonly SummaryCheckCategory[],
 ): boolean {
-    return defectComments(item, result).some((c) => c.included);
+    return defectComments(item, result).some(
+        (c) => c.included && categoryDrivesSummary(c.category, categories),
+    );
 }
 
 /**

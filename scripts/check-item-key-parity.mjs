@@ -64,6 +64,7 @@ const DECLARED_SKIPS = {
         parentId:              'nesting is drawn by ItemList; a single field has no depth',
         icon:                  'drawn by ItemList',
         ratingCustom:          'only rich items carry it; FormField returns null for rich items',
+        richStash:             'parked rich data on a non-rich item; never drawn by the input control',
     },
     'server/services/inspection/report-schema-types.ts': {
         options:               'the report prints the answer, not the input constraints',
@@ -73,6 +74,7 @@ const DECLARED_SKIPS = {
         isSafety:              'severity comes from the rating level, not the item flag',
         defaultRecommendation: 'resolved per-defect, not per-item, in the projection',
         description:           'projected from the resolved tabs',
+        richStash:              'the report prints the live item, never a payload stashed for a later type switch back to rich',
     },
 };
 

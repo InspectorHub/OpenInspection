@@ -17,11 +17,16 @@ import type { PropertyType, TemplateSection } from "~/components/template/types"
 import { useCannedComments } from "@core/field-ui/hooks/useCannedComments";
 import { buildCannedFromText, TAB_SEVERITY, type CannedTab } from "~/lib/editor/canned-from-library";
 import { useGuardedSubmit } from "~/hooks/useGuardedSubmit";
+import { useTemplateAutosave } from "~/hooks/useTemplateAutosave";
+import { isTemplateDirty, snapshotTemplateEditor, stableStringify, type TemplateEditorSnapshot } from "~/lib/editor/template-dirty";
 import { m } from "~/paraglide/messages";
 import { RouteErrorNotice } from "~/components/RouteErrorNotice";
 import { TemplateFieldHost } from "~/components/field/WebFieldHost";
+import { WebUnsavedGuard } from "~/components/field/WebUnsavedGuard";
 import { buildTemplatePayload } from "~/lib/editor/template-edit-payload";
 import { useTemplateEditStructure } from "./template-edit-structure";
+import { deleteConfirmCopy, useTemplateDeletes } from "./template-edit-delete";
+import { ConfirmDialog } from "@core/field-ui/components/ConfirmDialog";
 import { TemplateEditHeader } from "~/components/template/TemplateEditHeader";
 import { TemplateEditRightRail } from "~/components/template/TemplateEditRightRail";
 import { TemplateEditOverlays } from "~/components/template/TemplateEditOverlays";
@@ -61,7 +66,11 @@ function TemplateEditPageBody() {
   const [previewMode, setPreviewMode] = useState(false);
   const [ratingModalOpen, setRatingModalOpen] = useState(false);
   const [choicesText, setChoicesText] = useState("");
-  const [saveSuccess, setSaveSuccess] = useState(false);
+  // #480 — the state this submit carries, so the success effect below can
+  // re-baseline dirty tracking on exactly what was saved (not on the state
+  // as it stands when the response lands — an edit made mid-flight is still
+  // unsaved, and must still read dirty).
+  const submittedSnapshotRef = useRef<TemplateEditorSnapshot | null>(null);
 
   // Rating-model scheme v11.6, §9 — one-time backfill, computed in memory on
   // first load (it lands on disk only at the next save): items whose words
@@ -87,12 +96,51 @@ function TemplateEditPageBody() {
   const initialRightRail = searchParams.get("tab") === "custom" ? "custom" : "properties";
 
   const {
-    sections, activeSection, editingItem, setEditingItem, rightRail, setRightRail,
+    sections, activeSection, setActiveSection, editingItem, setEditingItem, rightRail, setRightRail,
     section, activeSectionId, findSectionIdx, selectSectionById, updateSections,
     addSection, renameSection, removeSection, moveSection, reorderSection,
     addItem, addSubItem, removeItem, moveItem, reorderItem, updateItem, duplicateItem,
     addCannedToItem, removeCannedFromItem,
   } = useTemplateEditStructure(backfill.sections, ratingSystem.levels.map((l) => l.label), initialRightRail);
+
+  // #483 — delete confirmation + undo: every destructive delete on this
+  // route asks first (naming the section/item and its count) and offers the
+  // delete back on a toast. The hook owns the pending confirm; the dialog
+  // below renders it.
+  const {
+    pendingDelete, requestSectionDelete, requestItemDelete,
+    requestCannedDelete, confirmPendingDelete, cancelPendingDelete,
+  } = useTemplateDeletes({
+    sections, activeSection, activeSectionId, editingItem, setEditingItem,
+    setActiveSection, updateSections, removeSection, removeItem, removeCannedFromItem,
+  });
+
+  // #480 — dirty tracking against the POST-backfill snapshot: the editor
+  // opens on the backfilled sections and the resolved standard, so those —
+  // not the loader's raw schema — are the "saved" baseline. Anything else
+  // shows dirty the moment the page loads. The baseline is cloned once so
+  // later edits (which replace state, never mutate it in place) cannot alias
+  // it; the per-render snapshot is built fresh and only read.
+  const [baseline, setBaseline] = useState(() =>
+    structuredClone(snapshotTemplateEditor({
+      name: initialName,
+      defaultProfileId: initialDefaultProfileId ?? "",
+      propertyType: initial.propertyType,
+      commercialSubtype: initial.commercialSubtype,
+      ratingSystem,
+      sections: backfill.sections,
+    })),
+  );
+  const currentSnapshot = useMemo(() => snapshotTemplateEditor({
+    name: templateName,
+    defaultProfileId,
+    propertyType,
+    commercialSubtype,
+    ratingSystem,
+    sections,
+  }), [templateName, defaultProfileId, propertyType, commercialSubtype, ratingSystem, sections]);
+  const dirty = isTemplateDirty(currentSnapshot, baseline);
+  const currentKey = useMemo(() => stableStringify(currentSnapshot), [currentSnapshot]);
 
   // Live guessed-word / order-deviation counts for the flag-only prompt
   // (the template was backfilled on an earlier save and still needs review).
@@ -135,15 +183,22 @@ function TemplateEditPageBody() {
   const fetcherData = fetcher.data as { ok?: boolean; error?: string; version?: number } | undefined;
 
   useEffect(() => {
-    if (fetcherData?.ok) {
-      setSaveSuccess(true);
-      const timer = setTimeout(() => setSaveSuccess(false), 2000);
-      return () => clearTimeout(timer);
+    if (fetcherData?.ok && submittedSnapshotRef.current) {
+      setBaseline(submittedSnapshotRef.current);
+      submittedSnapshotRef.current = null;
     }
   }, [fetcherData]);
 
   /* ---- Save ---- */
   function submitWith(currentSections: TemplateSection[]) {
+    submittedSnapshotRef.current = structuredClone(snapshotTemplateEditor({
+      name: templateName,
+      defaultProfileId,
+      propertyType,
+      commercialSubtype,
+      ratingSystem,
+      sections: currentSections,
+    }));
     submit(
       {
         name: templateName,
@@ -210,6 +265,19 @@ function TemplateEditPageBody() {
     setCleanupCandidates(null);
     submitWith(nextSections);
   }
+
+  // #480 — debounced autosave through the plain submit path (never the
+  // cleanup dialog: that gate belongs to the manual Save only) plus Ctrl+S
+  // as a manual-save shortcut. Paused while the cleanup dialog owns the save
+  // decision, so no autosave fires under it.
+  useTemplateAutosave({
+    dirty,
+    saving,
+    paused: cleanupCandidates !== null,
+    stateKey: currentKey,
+    onAutosave: () => submitWith(sections),
+    onManualSave: handleSave,
+  });
 
   // Rating-model scheme v11.6, §9 — the custom-items list's jump: open the
   // item in its section and show its properties.
@@ -349,7 +417,7 @@ function TemplateEditPageBody() {
         onOpenRatingSystem={() => setRatingModalOpen(true)}
         onSave={handleSave}
         saving={saving}
-        saveSuccess={saveSuccess}
+        dirty={dirty}
         propertyType={propertyType}
         commercialSubtype={commercialSubtype}
         onPropertyTypeChange={(patch) => { setPropertyType(patch.propertyType); setCommercialSubtype(patch.commercialSubtype); }}
@@ -357,6 +425,9 @@ function TemplateEditPageBody() {
         onDefaultProfileIdChange={setDefaultProfileId}
         saveError={fetcherData?.error}
       />
+      {/* #480 — the leave guard: browser close prompt + router blocker +
+          stay/leave dialog while the editor holds unsaved changes. */}
+      <WebUnsavedGuard atRisk={dirty} />
       {/* Rating-model scheme v11.6, §9 — the one-time backfill prompt. [Go to
           list] opens the custom-items list; dismissing it here does not
           clear the template flag, so it returns on the next load. */}
@@ -390,10 +461,7 @@ function TemplateEditPageBody() {
             const idx = findSectionIdx(id);
             if (idx >= 0) moveSection(idx, dir);
           }}
-          onDeleteSection={(id) => {
-            const idx = findSectionIdx(id);
-            if (idx >= 0) removeSection(idx);
-          }}
+          onDeleteSection={requestSectionDelete}
           onReorderSection={reorderSection}
         />
 
@@ -412,9 +480,8 @@ function TemplateEditPageBody() {
                 onSelect={(id) => { setEditingItem(id); setRightRail("properties"); }}
                 onAddItem={addItem}
                 onAddSubItem={addSubItem}
-                confirmSubtreeDelete
                 onDuplicateItem={duplicateItem}
-                onDeleteItem={removeItem}
+                onDeleteItem={requestItemDelete}
                 onMoveItem={moveItem}
                 onReorderItem={reorderItem}
               />
@@ -437,7 +504,7 @@ function TemplateEditPageBody() {
           setChoicesText={setChoicesText}
           updateSections={updateSections}
           addCannedToItem={addCannedToItem}
-          removeCannedFromItem={removeCannedFromItem}
+          removeCannedFromItem={requestCannedDelete}
           onOpenLibrary={openCommentLibrary}
           categoryColor={catColor}
           allSections={sections}
@@ -445,6 +512,18 @@ function TemplateEditPageBody() {
           onJumpToCustomItem={jumpToCustomItem}
         />
       </div>
+
+      {/* #483 — one confirm dialog for every delete on this route: section,
+          item (leaf or subtree) and canned comment alike. */}
+      {pendingDelete && (
+        <ConfirmDialog
+          open
+          title={deleteConfirmCopy(pendingDelete).title}
+          message={deleteConfirmCopy(pendingDelete).message}
+          onConfirm={confirmPendingDelete}
+          onCancel={cancelPendingDelete}
+        />
+      )}
 
       {/* Rating-model scheme v11.6, §9 — fake-custom cleanup, opened by the
           save gate above when the standard's words changed. */}

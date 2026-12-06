@@ -6,7 +6,7 @@
 import { useCallback, useMemo, useEffect, useState } from "react";
 import type { FieldDataSource } from "../data-source";
 import { findRatingLevel, ratingAdvanceDecision, resolveItemLevels, isMonitorLevel, hasRatingCustom } from "../shared/rating-levels";
-import { assessItemSummary, hasIncludedDefectComment, includedDefectRefs, type SummaryCheckCategory, type SummaryCheckItem } from "../shared/summary-check";
+import { assessItemSummary, hasIncludedDrivingDefectComment, includedDefectRefs, type SummaryCheckCategory, type SummaryCheckItem } from "../shared/summary-check";
 import { makeCustomDefect, type CustomDefect } from "../shared/custom-defects";
 import { useInspectionState } from "../hooks/useInspection";
 import { useFindings } from "../hooks/useFindings";
@@ -117,10 +117,12 @@ export function useEditorInteraction(ctx: {
   /**
   * Rating-model scheme v11.6, §3 — leave-defect prompt, shared by the
   * ordinary editor and Speed Mode: rated Defect, now rated something else,
-  * with an included defect comment that will still reach the summary.
+  * with an included defect comment whose category drives the summary.
   * Repeats on every such transition; rating back to Defect clears it.
   * Read BEFORE the rating is written: the comment state is unchanged by
-  * the rating itself.
+  * the rating itself. A non-driving comment triggers no prompt: it never
+  * reaches the summary, so the prompt's "will still go into the report
+  * summary" would be false and [Exclude from summary] meaningless.
   */
   const checkLeaveDefect = useCallback((itemId: string, sectionId: string, prevRating: string | null, newRating: string): boolean => {
   const item = state.findItemById(itemId);
@@ -129,11 +131,12 @@ export function useEditorInteraction(ctx: {
   const level = findRatingLevel(itemLevels, newRating);
   if (prevLevel?.isDefect !== true || level?.isDefect === true) return false;
   const prevResult = state.getResult(itemId, sectionId);
-  return hasIncludedDefectComment(
+  return hasIncludedDrivingDefectComment(
   { id: itemId, sectionId, label: item?.label ?? "", tabs: (item?.tabs ?? {}) as SummaryCheckItem["tabs"] },
   prevResult,
+  defectCategories ?? [],
   );
-  }, [state.findItemById, state.ratingLevels, state.getResult]);
+  }, [state.findItemById, state.ratingLevels, state.getResult, defectCategories]);
 
   /**
   * The ONE place a rating is written. The item editor's rating row, the 1-5 and N/A keys, clearing, Speed mode's
@@ -171,8 +174,9 @@ export function useEditorInteraction(ctx: {
   commitRating(sectionId, itemId, rating);
   setLastRatingSource(source);
   // Rating-model scheme v11.6, §3 — leave-defect prompt: Defect →
-  // non-defect with an included defect comment. Repeats on every such
-  // transition; rating back to Defect clears it.
+  // non-defect with an included defect comment whose category drives
+  // the summary. Repeats on every such transition; rating back to
+  // Defect clears it.
   if (level?.isDefect === true) {
   setLeavePrompt(null);
   } else if (checkLeaveDefect(itemId, sectionId, prevRating, rating)) {

@@ -72,6 +72,11 @@ export interface TemplateItem {
   /** Per-item rating override (rating-model scheme v11.6, §1). Present means
    *  the item is customised; absent means it follows the template standard. */
   ratingCustom?: RatingCustom;
+  /** Rich-item data stashed when the type switches away from rich (#481
+   *  preserve-only): the canned-comment tabs, and for a custom-marked item
+   *  its own words + marker. Restored when the type switches back to rich.
+   *  See `RichStash` in `@core/field-ui/shared/template-schema`. */
+  richStash?: RichStash;
   tabs?: {
     information: CannedComment[];
     limitations: CannedComment[];
@@ -133,6 +138,19 @@ interface RatingCustom {
   defectOptions?: string[];
   pendingDefectReview?: string[];
   orderDeviationConfirmed?: boolean;
+}
+
+/** Rich-item data parked on a non-rich item across a type switch (#481
+ *  preserve-only). `tabs` is the irreplaceable part; `ratingOptions` +
+ *  `ratingCustom` ride along only for a custom-marked item. */
+interface RichStash {
+  ratingOptions?: string[];
+  ratingCustom?: RatingCustom;
+  tabs?: {
+    information: CannedComment[];
+    limitations: CannedComment[];
+    defects: CannedComment[];
+  };
 }
 
 export interface TemplateSchema {

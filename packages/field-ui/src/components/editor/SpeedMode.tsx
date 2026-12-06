@@ -82,7 +82,8 @@ interface SpeedModeProps {
   onExpandForm?: () => void;
   /** Field-authored custom defects already on this item (defect area rows). */
   customDefects?: SpeedInlineDefect[];
-  defectCategories?: Array<{ id: string; name: string }>;
+  /** `drivesSummary` marks the categories the defect form badges "In summary". */
+  defectCategories?: Array<{ id: string; name: string; drivesSummary?: boolean }>;
   onAddCustomDefect?: (input: { title: string; comment: string; category: CustomDefectCategory; trade?: DefectTrade | null }) => void;
   onToggleCustomDefect?: (customId: string, included: boolean) => void;
   onAddDefectPhoto?: (target: { kind: "canned" | "custom"; id: string }) => void;

@@ -157,6 +157,22 @@ export interface RatingCustom {
     orderDeviationConfirmed?: boolean;
 }
 
+/**
+ * Rich-item data parked on a non-rich item across a type switch (#481
+ * preserve-only). See `TemplateItem.richStash`: `tabs` is the irreplaceable
+ * part; `ratingOptions` + `ratingCustom` ride along only for a custom-marked
+ * item, whose own words the standard cannot re-derive.
+ *
+ * Not exported: no file outside this one imports it (the app and server
+ * mirrors declare their own shape), and an unreferenced export trips the
+ * dead-code gate.
+ */
+interface RichStash {
+    ratingOptions?: string[];
+    ratingCustom?: RatingCustom;
+    tabs?: ItemTabs;
+}
+
 export interface TemplateItem {
     id: string;
     label: string;
@@ -169,6 +185,26 @@ export interface TemplateItem {
     ratingCustom?: RatingCustom;
     /** Three tabs of canned comments. Required for 'rich'. */
     tabs?: ItemTabs;
+    /**
+     * Rich-item data stashed when the item's type switches away from rich
+     * (#481 preserve-only).
+     *
+     * Switching rich → text kept the tabs in memory but `serializeItemForSave`
+     * dropped them (and the server's `.strict()` non-rich schemas rejected
+     * them), so saving silently deleted the canned comments. The stash is
+     * the server-accepted parking place for that data: the serializer writes
+     * it on a non-rich item that carries rich data, and switching back to
+     * rich restores the live fields from it and clears it.
+     *
+     * Only the irreplaceable is stashed. `tabs` always (a canned comment has
+     * no other home); `ratingOptions` + `ratingCustom` only for a
+     * custom-marked item — an unmarked item's words are derived from the
+     * template standard at save time, so stashing them would freeze words
+     * the standard has since moved past. Never read by the inspection
+     * editor or the report: a non-rich item renders from its own type, and
+     * the stash is invisible until the type switches back.
+     */
+    richStash?: RichStash;
     /** Sub-properties on non-rich types (min/max/choices/...). */
     options?: ItemOptions;
     /** Optional icon key + display number (used by some templates). */

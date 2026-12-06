@@ -43,7 +43,7 @@ export function ItemSubtreeDeleteModal({ pending, onCancel, onConfirm }: ItemSub
       }
     >
       <p className="text-[13px] text-ih-fg-2">
-        {m.editor_shared_delete_with_children({ label: pending.label, count: pending.count })}
+        {m.editor_shared_delete_with_children({ label: pending.label, count: pending.count, plural: pending.count !== 1 ? "s" : "" })}
       </p>
     </Modal>
   );

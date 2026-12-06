@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 export interface ToastEntry {
     id:           string;
@@ -13,30 +13,45 @@ export interface ToastEntry {
     durationMs:   number;
 }
 
-let toastListeners: Array<(t: ToastEntry) => void> = [];
+type ToastEvent =
+  | { type: 'add'; toast: ToastEntry }
+  | { type: 'dismiss'; id: string };
 
-export function pushToast(t: Omit<ToastEntry, 'id'>) {
+let toastListeners: Array<(e: ToastEvent) => void> = [];
+
+/** Shows a toast. Returns its id, so the caller can dismiss it early. */
+export function pushToast(t: Omit<ToastEntry, 'id'>): string {
     const full: ToastEntry = { ...t, id: crypto.randomUUID() };
-    toastListeners.forEach(fn => fn(full));
+    toastListeners.forEach(fn => fn({ type: 'add', toast: full }));
+    return full.id;
+}
+
+/**
+ * Removes a toast before its duration runs out — e.g. its action was taken,
+ * so the notice would otherwise keep stating something that is no longer
+ * true ("Section deleted" after Undo put it back).
+ */
+export function dismissToast(id: string) {
+    toastListeners.forEach(fn => fn({ type: 'dismiss', id }));
 }
 
 export function useToastQueue(): ToastEntry[] {
     const [queue, setQueue] = useState<ToastEntry[]>([]);
 
     useEffect(() => {
-        const fn = (t: ToastEntry) => {
-            setQueue(prev => [...prev, t]);
-            setTimeout(() => {
-                setQueue(prev => prev.filter(p => p.id !== t.id));
-            }, t.durationMs);
+        const fn = (e: ToastEvent) => {
+            if (e.type === 'add') {
+                const t = e.toast;
+                setQueue(prev => [...prev, t]);
+                setTimeout(() => {
+                    setQueue(prev => prev.filter(p => p.id !== t.id));
+                }, t.durationMs);
+            } else {
+                setQueue(prev => prev.filter(p => p.id !== e.id));
+            }
         };
         toastListeners.push(fn);
         return () => { toastListeners = toastListeners.filter(l => l !== fn); };
-    }, []);
-
-    // Unused helper kept for future use by callers that want to dismiss early.
-    void useCallback((id: string) => {
-        setQueue(prev => prev.filter(p => p.id !== id));
     }, []);
 
     return queue;

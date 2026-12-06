@@ -42,8 +42,8 @@ with the production dependencies. Those copies are now on the patched line, usin
 
 | Override | Effect |
 |---|---|
-| `"archiver-utils": { "glob": "^14.0.3" }` | `archiver-utils` uses `glob` 14, which uses minimatch 11 |
-| `"readdir-glob": { "minimatch": "^11.0.1" }` | `readdir-glob` uses minimatch 11 |
+| `"archiver-utils": { "glob": "^14.0.6" }` | `archiver-utils` uses `glob` 14, which uses minimatch 11 |
+| `"readdir-glob": { "minimatch": "^11.0.10" }` | `readdir-glob` uses minimatch 11 |
 | `"unzipper": "^0.12.5"` | `unzipper` 0.12 no longer depends on `fstream`, `rimraf` or `glob`, which removes the last `glob` 7 copy |
 
 These are keyed by package name rather than nested under `exceljs`: a nested form for the direct `archiver-utils` child was
@@ -64,7 +64,7 @@ back with the stream reader (unzipper) and the buffered reader, and builds a zip
 | `eslint-plugin-import-x` 4.18.1 | declares a range that admits 11 and no longer imports `makeRe` |
 | `@typescript-eslint/typescript-estree` 8.72.2 | still declares `^10.2.2`; moved with a package-scoped override |
 
-The override is keyed to that single package: `"@typescript-eslint/typescript-estree": { "minimatch": "^11.0.1" }`.
+The override is keyed to that single package: `"@typescript-eslint/typescript-estree": { "minimatch": "^11.0.10" }`.
 Its call site passes a filename and a pattern from the lint configuration through the callable export, and no
 configuration in this repository enables `projectService` / `allowDefaultProject`, so that path is not reached.
 `npx eslint --print-config` loads every plugin after the change.

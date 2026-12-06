@@ -22,7 +22,10 @@ export interface TemplateEditHeaderProps {
   onOpenRatingSystem: () => void;
   onSave: () => void;
   saving: boolean;
-  saveSuccess: boolean;
+  /** #480 — the editor holds changes the last save did not include. The
+   *  button shows the persistent dirty/saved state; a successful save clears
+   *  it by re-baselining (see template-edit.tsx), not by a timer. */
+  dirty: boolean;
   propertyType: PropertyType | undefined;
   commercialSubtype: string | undefined;
   onPropertyTypeChange: ComponentProps<typeof TemplatePropertyTypePanel>["onChange"];
@@ -35,7 +38,7 @@ export interface TemplateEditHeaderProps {
 export function TemplateEditHeader(props: TemplateEditHeaderProps) {
   const {
     statutoryFormId, templateName, onTemplateNameChange, initialVersion,
-    previewMode, onTogglePreview, onOpenRatingSystem, onSave, saving, saveSuccess,
+    previewMode, onTogglePreview, onOpenRatingSystem, onSave, saving, dirty,
     propertyType, commercialSubtype, onPropertyTypeChange,
     defaultProfileId, onDefaultProfileIdChange, saveError,
   } = props;
@@ -91,8 +94,21 @@ export function TemplateEditHeader(props: TemplateEditHeaderProps) {
           <Button variant="secondary" size="sm" onClick={() => onOpenRatingSystem()}>
             {m.templates_edit_rating_system()}
           </Button>
+          {/* #480 — persistent save state: an amber dot + "Save" while dirty,
+              "Saving..." in flight, "Saved" once the last save re-baselined.
+              The dot's title joins the button's accessible name (Chromium reads
+              "Unsaved changes Save"), so the dirty state is announced; the text —
+              "Save" vs "Saved" — carries the state visually. The button stays
+              clickable when clean (a deliberate re-save), so a dirty computation
+              that ever reads clean cannot strand the owner with no way to save. */}
           <Button variant="primary" size="sm" onClick={onSave} pending={saving} aria-busy={saving || undefined}>
-            {saving ? m.templates_edit_saving() : saveSuccess ? m.templates_edit_saved() : m.common_save()}
+            {dirty && !saving && (
+              <span
+                title={m.templates_edit_unsaved_changes()}
+                className="mr-1.5 inline-block h-2 w-2 rounded-full bg-ih-watch-fg"
+              />
+            )}
+            {saving ? m.templates_edit_saving() : dirty ? m.common_save() : m.templates_edit_saved()}
           </Button>
         </div>
       </header>

@@ -153,6 +153,20 @@ describe('SpeedMode pause', () => {
     expect(props.onContinue).toHaveBeenCalledTimes(1);
   });
 
+  it('a note added from the Defect pause defaults to Safety', () => {
+    // User decision 2026-12-06 — the inline form only exists for the
+    // Defect pause, i.e. the Defect-prompt flow, so its category defaults
+    // to Safety (only `safety` drives the summary among the seeds) and
+    // the note clears the item's pending state.
+    const props = pausedProps();
+    render(<SpeedMode {...props} />);
+    fireEvent.change(screen.getByLabelText(m.editor_customdefect_title_aria()), { target: { value: 'Loose flashing' } });
+    fireEvent.click(screen.getByRole('button', { name: m.editor_customdefect_add() }));
+    expect(props.onAddCustomDefect).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Loose flashing', category: 'safety' }),
+    );
+  });
+
   it('the inline area follows the current rating: Defect → Monitor swaps to notes', () => {
     const props = pausedProps();
     const { rerender } = render(<SpeedMode {...props} />);

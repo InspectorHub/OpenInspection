@@ -82,3 +82,89 @@ describe('serializeItemForSave rating derivation (scheme v11.6, §9)', () => {
         expect(out.ratingOptions).toEqual(['Inspected']);
     });
 });
+
+describe('serializeItemForSave rich stash (#481 preserve-only)', () => {
+    const tabs = {
+        information: [{ id: 'c1', title: 'Note', comment: 'All good', default: false }],
+        limitations: [],
+        defects: [{ id: 'c2', title: 'Cracked', category: 'safety', location: 'Roof', comment: 'Crack', photos: [], default: false }],
+    };
+    const wireTabs = {
+        information: [{ id: 'c1', title: 'Note', comment: 'All good', default: false }],
+        limitations: [],
+        defects: [{ id: 'c2', title: 'Cracked', category: 'safety', location: 'Roof', comment: 'Crack', photos: [], default: false }],
+    };
+
+    it('stashes the tabs of a non-rich item that still carries them live', () => {
+        // The bug: switching rich → text kept the tabs in memory but the save
+        // dropped them, and the server rejected them at the top level.
+        const out = serializeItemForSave({ id: 'a', label: 'Shingles', type: 'text', tabs });
+        expect('tabs' in out).toBe(false);
+        expect('ratingOptions' in out).toBe(false);
+        expect(out.richStash).toEqual({ tabs: wireTabs });
+    });
+
+    it('stashes a marked item’s own words and marker with the tabs', () => {
+        const out = serializeItemForSave({
+            id: 'a', label: 'Shingles', type: 'text', tabs,
+            ratingOptions: ['Good', 'Poor'],
+            ratingCustom: { defectOptions: ['Poor'] },
+        });
+        expect(out.richStash).toEqual({
+            tabs: wireTabs,
+            ratingCustom: { defectOptions: ['Poor'] },
+            ratingOptions: ['Good', 'Poor'],
+        });
+    });
+
+    it('does not stash an unmarked item’s words — the standard re-derives them', () => {
+        // Stashing them would freeze words the standard has since moved past;
+        // only the tabs are irreplaceable here.
+        const out = serializeItemForSave({
+            id: 'a', label: 'Shingles', type: 'text', tabs,
+            ratingOptions: ['Satisfactory', 'Monitor', 'Defect'],
+        });
+        expect(out.richStash).toEqual({ tabs: wireTabs });
+    });
+
+    it('carries a stored stash forward unchanged when the item has no live data', () => {
+        // The save+reload shape: a template loaded from storage as non-rich
+        // with a stash, saved again without ever switching type.
+        const out = serializeItemForSave({ id: 'a', label: 'Shingles', type: 'text', richStash: { tabs } });
+        expect(out.richStash).toEqual({ tabs: wireTabs });
+    });
+
+    it('live data wins over a carried stash', () => {
+        const staleTabs = {
+            information: [{ id: 'c0', title: 'Old', comment: 'Stale', default: false }],
+            limitations: [],
+            defects: [],
+        };
+        const out = serializeItemForSave({
+            id: 'a', label: 'Shingles', type: 'text', tabs, richStash: { tabs: staleTabs },
+        });
+        expect(out.richStash).toEqual({ tabs: wireTabs });
+    });
+
+    it('never writes a stash for a rich item, even when one is present in memory', () => {
+        const out = serializeItemForSave({
+            id: 'a', label: 'Shingles', type: 'rich',
+            ratingOptions: ['Good', 'Poor'],
+            ratingCustom: { defectOptions: ['Poor'] },
+            tabs, richStash: { tabs },
+        });
+        expect('richStash' in out).toBe(false);
+        expect(out.tabs).toEqual(wireTabs);
+    });
+
+    it('stashes for boolean and date too, not only for types with options', () => {
+        const out = serializeItemForSave({ id: 'a', label: 'Shingles', type: 'boolean', tabs });
+        expect(out.richStash).toEqual({ tabs: wireTabs });
+    });
+
+    it('writes no stash at all when there is nothing worth keeping', () => {
+        const out = serializeItemForSave({ id: 'a', label: 'Shingles', type: 'text' });
+        expect('richStash' in out).toBe(false);
+        expect('tabs' in out).toBe(false);
+    });
+});
