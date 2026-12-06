@@ -32,6 +32,9 @@ export interface TemplateEditHeaderProps {
   /** #479 — NC summary-page opt-in (G.S. 143-151.58(a1)). */
   ncSummary: boolean;
   onNcSummaryChange: (value: boolean) => void;
+  /** #556 — generic summary-page opt-in. */
+  summaryPage: boolean;
+  onSummaryPageChange: (value: boolean) => void;
   defaultProfileId: string;
   onDefaultProfileIdChange: (id: string) => void;
   /** The save error from the guarded submit, if any. */
@@ -44,6 +47,7 @@ export function TemplateEditHeader(props: TemplateEditHeaderProps) {
     previewMode, onTogglePreview, onOpenRatingSystem, onSave, saving, dirty,
     propertyType, commercialSubtype, onPropertyTypeChange,
     ncSummary, onNcSummaryChange,
+    summaryPage, onSummaryPageChange,
     defaultProfileId, onDefaultProfileIdChange, saveError,
   } = props;
   return (
@@ -135,6 +139,19 @@ export function TemplateEditHeader(props: TemplateEditHeaderProps) {
             data-testid="template-nc-summary"
           />
           {m.templates_edit_nc_summary_label()}
+        </label>
+        {/* #556 — generic summary-page opt-in: the same first-page defect
+            list without the NC citation and statement. Sits next to the NC
+            checkbox; when both are on, the NC variant wins. */}
+        <label className="flex items-center gap-2 text-[12px] text-ih-fg-3 whitespace-nowrap" title={m.templates_edit_summary_page_help()}>
+          <input
+            type="checkbox"
+            checked={summaryPage}
+            onChange={(e) => onSummaryPageChange(e.target.checked)}
+            className="accent-ih-primary"
+            data-testid="template-summary-page"
+          />
+          {m.templates_edit_summary_page_label()}
         </label>
         <label className="flex items-center gap-2 text-[12px] text-ih-fg-3 whitespace-nowrap" title={m.templates_edit_appearance_help()}>
           {m.templates_edit_appearance_label()}

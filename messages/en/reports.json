@@ -260,6 +260,8 @@
   "report_view_nc_heading": "Summary",
   "report_view_nc_citation": "North Carolina — G.S. 143-151.58(a1)",
   "report_view_nc_all_clear": "No defects to list in this summary.",
+  "report_view_summary_heading": "Summary",
+  "report_view_summary_all_clear": "No defects to list in this summary.",
   "report_view_disclaimer": "Disclaimer",
   "report_view_download_pdf": "Download PDF",
   "portal_payment_no_invoice_title": "No invoice yet",

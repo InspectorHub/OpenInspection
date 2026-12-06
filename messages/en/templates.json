@@ -77,6 +77,8 @@
   "templates_edit_appearance_help": "New inspections from this template use this look unless overridden.",
   "templates_edit_nc_summary_label": "NC summary page",
   "templates_edit_nc_summary_help": "Reports from this template start with the North Carolina summary page (G.S. 143-151.58(a1)).",
+  "templates_edit_summary_page_label": "Summary page",
+  "templates_edit_summary_page_help": "Reports from this template start with a summary page listing the driving defects.",
   "templates_edit_appearance_inherit": "Inherit company default",
   "templates_edit_new_section": "New Section",
   "templates_edit_new_item": "New Item",
