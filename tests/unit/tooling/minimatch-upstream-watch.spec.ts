@@ -140,8 +140,8 @@ describe('package.json facts the dependency policy relies on', () => {
     });
 
     it('moves only the exceljs chain: archiver-utils and readdir-glob by package name, and unzipper', () => {
-        expect(pkg.overrides['archiver-utils']).toEqual({ glob: '^14.0.3' });
-        expect(pkg.overrides['readdir-glob']).toEqual({ minimatch: '^11.0.1' });
+        expect(pkg.overrides['archiver-utils']).toEqual({ glob: '^14.0.6' });
+        expect(pkg.overrides['readdir-glob']).toEqual({ minimatch: '^11.0.10' });
         expect(pkg.overrides['unzipper']).toBe('^0.12.5');
     });
 });
