@@ -1,0 +1,19 @@
+# Accepted oasdiff findings for the native contract
+# (contracts/native-contract.openapi.json). Read by the CI step
+# "Native contract - no breaking changes against the base branch" via
+# `--err-ignore`; the rule stays active everywhere else.
+#
+# oasdiff pairs oneOf variants by exact content, so adding an optional property
+# inside a variant reads as the variant being removed, even though payloads
+# valid against the old contract still validate. Each entry below is one
+# finding copied verbatim from `oasdiff breaking` output: method, path, and
+# description. A new entry needs its own review — do not broaden these lines
+# into a blanket excuse.
+#
+# 2026-12-06, #481 preserve-only: the optional `richStash` property was added
+# to every template-item variant (all nine oneOf subschemas). `required` is
+# unchanged on every variant, so this is additive, not a removal.
+POST /api/inspections removed `subschema #1, subschema #2, subschema #3, subschema #4, subschema #5, subschema #6, subschema #7, subschema #8, subschema #9` from the `templateSnapshot/sections/items/items/items/` request property `oneOf` list
+POST /api/inspections/templates removed `subschema #1, subschema #2, subschema #3, subschema #4, subschema #5, subschema #6, subschema #7, subschema #8, subschema #9` from the `schema/anyOf[subschema #2]/sections/items/items/items/` request property `oneOf` list
+PUT /api/inspections/templates/{id} removed `subschema #1, subschema #2, subschema #3, subschema #4, subschema #5, subschema #6, subschema #7, subschema #8, subschema #9` from the `schema/anyOf[subschema #2]/sections/items/items/items/` request property `oneOf` list
+PATCH /api/inspections/{id}/template-snapshot removed `subschema #1, subschema #2, subschema #3, subschema #4, subschema #5, subschema #6, subschema #7, subschema #8, subschema #9` from the `snapshot/sections/items/items/items/` request property `oneOf` list
