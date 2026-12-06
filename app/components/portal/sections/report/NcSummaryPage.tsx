@@ -46,7 +46,7 @@ export function NcSummaryPage({
   const defects = ncSummaryDefects(sections);
   const groups: Array<{ sectionId: string; sectionTitle: string; defects: NcSummaryDefect[] }> = [];
   for (const d of defects) {
-    const last = groups[groups.length - 1];
+    const last = groups.at(-1);
     if (last && last.sectionId === d.sectionId) {
       last.defects.push(d);
     } else {

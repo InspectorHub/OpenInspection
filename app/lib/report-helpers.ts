@@ -87,7 +87,7 @@ export interface NcSummaryDefect {
 export function ncSummaryDefects(sections: Array<{
   id: string;
   title: string;
-  items: Array<{
+  items?: Array<{
     id: string;
     label: string;
     resolvedTabs?: {
@@ -100,7 +100,7 @@ export function ncSummaryDefects(sections: Array<{
       }>;
     };
   }>;
-}>): NcSummaryDefect[] {
+}> | null | undefined): NcSummaryDefect[] {
   const out: NcSummaryDefect[] = [];
   for (const section of sections ?? []) {
     for (const item of section.items ?? []) {
