@@ -127,8 +127,62 @@ test('the publish check', async ({ page }) => {
     // shipped — "Send report" does not exist before that — and publishing here
     // keeps the walk in the order the guides describe rather than reaching into
     // the database to fake the state.
+    //
+    // The shared docs inspection is deliberately NOT publishable as seeded:
+    // its "Damaged shingles" defect still carries an unfilled {{trade}}, so
+    // the gate above is a hard block with no "Publish report" button at all —
+    // the first version waited here for a dialog that could never close, and
+    // the send-report walk then found no "Send report" button either. The
+    // readiness picture NEEDS that blocker, so the fixture stays as it is;
+    // the walk clears it the way the gate itself offers, through its Jump
+    // button: into the editor, set the trade on the defect, wait for the
+    // server-confirmed save, then publish from the hub again.
+    const jump = page.getByRole('dialog').getByRole('button', { name: /^Jump/ });
+    if (await jump.count()) {
+        await jump.first().click();
+        // The gate lands on the editor for this inspection — the same entry
+        // the editor capture uses.
+        await expect(page.getByText('Exterior').first()).toBeVisible({ timeout: 30_000 });
+        // The section-list button, not the text: once an item is active the
+        // editor's breadcrumb reads "Exterior › Roof covering" and a
+        // getByText('Roof covering') resolves to that unclickable span first.
+        // (The editor test above can use the text because it opens the
+        // editor with no item active yet, so no breadcrumb exists.) The
+        // letter is the item's position in its section — Roof covering is A.
+        await page.getByRole('button', { name: 'A Roof covering' }).click();
+        await page.getByRole('button', { name: /Defects/ }).first().click();
+        const trade = page.locator('[data-defect-id="roof-def-1"] select').first();
+        await expect(trade).toBeVisible();
+        await trade.selectOption('licensed-roofer');
+        // The edit reached the local doc ("Saved on this device") — but that
+        // is NOT the server seeing it, and the save indicator only promotes
+        // to "Saved" on a (re)sync: a local edit sends its update one-way to
+        // the doc, so no promotion arrives while the socket stays open.
+        // What the walk actually needs is the server-side readiness check
+        // going clean, so wait on that instead: the same on-demand endpoint
+        // the Publish button calls. Leaving the editor closes its socket,
+        // which makes the doc flush immediately (and its debounced persist
+        // fires ~1s after the update anyway).
+        await expect(page.locator('[data-testid="save-status"][data-status="saved-local"]')).toBeVisible({ timeout: 30_000 });
+        await page.goto(`/inspections/${id}`);
+        await expect(publish).toBeVisible();
+        await expect.poll(async () => {
+            // An IN-PAGE fetch: the same call the hub's Publish button
+            // makes, carrying the browser's session. page.request does not
+            // carry it here — it answers {"readiness":null} on every attempt.
+            return page.evaluate(async (inspectionId) => {
+                const res = await fetch(`/resources/publish-readiness?id=${encodeURIComponent(inspectionId)}`, { credentials: 'include' });
+                if (!res.ok) return false;
+                const body = (await res.json()) as { readiness?: { ready?: boolean } | null };
+                return body.readiness?.ready === true;
+            }, id);
+        }, { timeout: 30_000 }).toBe(true);
+        await publish.click();
+        await expect(page.getByRole('dialog')).toBeVisible();
+    }
     const confirm = page.getByRole('dialog').getByRole('button', { name: /^Publish report$/i });
-    if (await confirm.count()) await confirm.click();
+    await expect(confirm).toBeVisible();
+    await confirm.click();
     await expect(page.getByRole('dialog')).toBeHidden({ timeout: 30_000 });
 });
 
