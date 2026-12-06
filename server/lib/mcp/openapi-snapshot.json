@@ -6656,6 +6656,10 @@
                     "type": "string",
                     "minLength": 1,
                     "description": "Commercial subtype id; only meaningful when propertyType = commercial"
+                  },
+                  "ncSummary": {
+                    "type": "boolean",
+                    "description": "True when reports from this template carry the NC summary page first (G.S. 143-151.58(a1)). Absent or false means no summary page."
                   }
                 },
                 "required": [
@@ -21234,6 +21238,10 @@
                 "type": "string",
                 "minLength": 1,
                 "description": "Commercial subtype id; only meaningful when propertyType = commercial"
+              },
+              "ncSummary": {
+                "type": "boolean",
+                "description": "True when reports from this template carry the NC summary page first (G.S. 143-151.58(a1)). Absent or false means no summary page."
               }
             },
             "required": [
@@ -30273,6 +30281,10 @@
                     "type": "string",
                     "minLength": 1,
                     "description": "Commercial subtype id; only meaningful when propertyType = commercial"
+                  },
+                  "ncSummary": {
+                    "type": "boolean",
+                    "description": "True when reports from this template carry the NC summary page first (G.S. 143-151.58(a1)). Absent or false means no summary page."
                   }
                 },
                 "required": [
