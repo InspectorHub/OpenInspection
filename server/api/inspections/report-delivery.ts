@@ -258,7 +258,7 @@ reportDeliveryRoutes.openapi(downloadPdfRoute, async (c) => {
     });
     const obj = await c.var.services.reportPdf.streamPdf(record);
     if (!obj) return c.json({ success: false, error: { message: 'PDF object missing in storage' } }, 404);
-    const filename = `report-${id}${type === 'summary' ? '-summary' : ''}.pdf`;
+    const filename = type === 'summary' ? `summary-${id}.pdf` : `report-${id}.pdf`;
     return new Response(obj.body, {
         status: 200,
         headers: {
