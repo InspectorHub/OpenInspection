@@ -384,6 +384,11 @@ export const TemplateSchemaV2Schema = z.object({
     // templates.property_type / commercial_subtype columns server-side on save.
     propertyType:      PropertyTypeEnum.optional().describe('single-family | multi-unit | commercial'),
     commercialSubtype: z.string().min(1).optional().describe('Commercial subtype id; only meaningful when propertyType = commercial'),
+    // #479 — NC summary-page opt-in (G.S. 143-151.58(a1)). Workspace-settable,
+    // unlike `statutoryForm` above: it declares no authority form, it only
+    // says reports from this template carry the summary page first. Absent
+    // (or false) is the ordinary case.
+    ncSummary:         z.boolean().optional().describe('True when reports from this template carry the NC summary page first (G.S. 143-151.58(a1)). Absent or false means no summary page.'),
 }).strict();
 
 /**

@@ -164,6 +164,9 @@ export interface TemplateSchema {
    *  clears only when both are resolved. The editor shows the §9 prompt
    *  while it is set. */
   ratingBackfillPendingConfirm?: boolean;
+  /** #479 — NC summary-page opt-in (G.S. 143-151.58(a1)): reports from this
+   *  template carry the summary page first. Absent (or false) is ordinary. */
+  ncSummary?: boolean;
 }
 
 /* ------------------------------------------------------------------ */

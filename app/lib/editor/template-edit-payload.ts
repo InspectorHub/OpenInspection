@@ -29,6 +29,9 @@ export function buildTemplatePayload(input: {
   commercialSubtype: string | undefined;
   sections: TemplateSection[];
   ratingSystem: RatingSystem;
+  /** #479 — NC summary-page opt-in (G.S. 143-151.58(a1)). Only written when
+   *  true: absent is the ordinary case and keeps older templates clean. */
+  ncSummary?: boolean;
   /** Rating-model scheme v11.6, §9 — the template-level "needs review"
    *  flag, derived at save time (see `computePendingConfirm`); included
    *  when provided so a resolved flag clears on disk. */
@@ -39,6 +42,7 @@ export function buildTemplatePayload(input: {
   return {
     schemaVersion: 2,
     ...serializeTemplateMeta(propertyType, commercialSubtype),
+    ...(input.ncSummary ? { ncSummary: true } : {}),
     ...(typeof input.ratingBackfillPendingConfirm === "boolean"
       ? { ratingBackfillPendingConfirm: input.ratingBackfillPendingConfirm }
       : {}),
