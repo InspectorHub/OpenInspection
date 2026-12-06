@@ -250,6 +250,11 @@ export const REPORT_SPAN_REGISTER: readonly ReportSpanRegisterEntry[] = [
         disposition: 'authoritative_english',
         reason: 'The reliance restrictions: who may rely on the report, that it fixes to the date of the site visit, and what the report is not. This is the clause that decides whether a third party has a claim at all. It is the reason this register enumerates rather than filters — it rode inside the report payload the whole time and appeared on no exclusion list anywhere.',
     },
+    {
+        key: 'ncSummary',
+        disposition: 'authoritative_english',
+        reason: 'The North Carolina summary page (G.S. 143-151.58(a1)): whether the template opts in, and the company-configured statement. The statement is legal text the company words itself (or the verbatim statute text by default); a translated statement would state a different legal notice than the one the company gave, so it stays English wherever it is rendered, including inside a translated deliverable.',
+    },
 ];
 
 /**

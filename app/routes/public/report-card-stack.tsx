@@ -183,6 +183,9 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
  units: (raw?.units as LoaderResult["units"] | undefined) ?? [],
  unitConditionMatrix: (raw?.unitConditionMatrix as LoaderResult["unitConditionMatrix"] | undefined) ?? [],
  defectCountsByUnit: (raw?.defectCountsByUnit as LoaderResult["defectCountsByUnit"] | undefined) ?? {},
+ // #479 — NC summary page (G.S. 143-151.58(a1)): template opt-in + company
+ // statement from the public report payload. Off when absent.
+ ncSummary: (raw?.ncSummary as LoaderResult["ncSummary"] | undefined) ?? { enabled: false, statement: null },
  } satisfies LoaderResult;
  } catch {
  return {
@@ -227,6 +230,7 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
  units: [],
  unitConditionMatrix: [],
  defectCountsByUnit: {},
+ ncSummary: { enabled: false, statement: null },
  } satisfies LoaderResult;
  }
 }

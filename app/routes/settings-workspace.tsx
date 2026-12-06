@@ -52,6 +52,8 @@ interface Branding {
   repairQuickPhrases?: string[] | null;
   enableCustomerRepairExport?: boolean | null;
   companyAddress?: string | null;
+  /** #479 — the company wording for the NC summary page (G.S. 143-151.58(a1)). */
+  ncSummaryStatement?: string | null;
   pdfShowFooter?: boolean | null;
   pdfShowPageNumbers?: boolean | null;
   pdfShowLicense?: boolean | null;
@@ -377,6 +379,8 @@ export default function SettingsWorkspacePage() {
         <ReportPdfPanel
           addressField={fields.companyAddress}
           companyAddress={branding.companyAddress}
+          statementField={fields.ncSummaryStatement}
+          ncSummaryStatement={branding.ncSummaryStatement}
           pdfShowFooter={branding.pdfShowFooter}
           pdfShowPageNumbers={branding.pdfShowPageNumbers}
           pdfShowLicense={branding.pdfShowLicense}

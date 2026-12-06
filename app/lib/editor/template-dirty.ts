@@ -20,6 +20,8 @@ export interface TemplateEditorSnapshot {
   commercialSubtype: string | undefined;
   ratingSystem: RatingSystem;
   sections: TemplateSection[];
+  /** #479 — NC summary-page opt-in (G.S. 143-151.58(a1)). */
+  ncSummary: boolean;
 }
 
 /**
@@ -34,6 +36,7 @@ export function snapshotTemplateEditor(input: {
   commercialSubtype: string | undefined;
   ratingSystem: RatingSystem;
   sections: TemplateSection[];
+  ncSummary?: boolean;
 }): TemplateEditorSnapshot {
   return {
     name: input.name,
@@ -42,6 +45,7 @@ export function snapshotTemplateEditor(input: {
     commercialSubtype: input.commercialSubtype,
     ratingSystem: input.ratingSystem,
     sections: input.sections,
+    ncSummary: input.ncSummary ?? false,
   };
 }
 

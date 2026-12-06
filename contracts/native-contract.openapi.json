@@ -5097,6 +5097,10 @@
                             "type": "string",
                             "minLength": 1,
                             "description": "Commercial subtype id; only meaningful when propertyType = commercial"
+                          },
+                          "ncSummary": {
+                            "type": "boolean",
+                            "description": "True when reports from this template carry the NC summary page first (G.S. 143-151.58(a1)). Absent or false means no summary page."
                           }
                         },
                         "required": [
@@ -9208,6 +9212,10 @@
                             "type": "string",
                             "minLength": 1,
                             "description": "Commercial subtype id; only meaningful when propertyType = commercial"
+                          },
+                          "ncSummary": {
+                            "type": "boolean",
+                            "description": "True when reports from this template carry the NC summary page first (G.S. 143-151.58(a1)). Absent or false means no summary page."
                           }
                         },
                         "required": [
@@ -18150,6 +18158,10 @@
                         "type": "string",
                         "minLength": 1,
                         "description": "Commercial subtype id; only meaningful when propertyType = commercial"
+                      },
+                      "ncSummary": {
+                        "type": "boolean",
+                        "description": "True when reports from this template carry the NC summary page first (G.S. 143-151.58(a1)). Absent or false means no summary page."
                       }
                     },
                     "required": [
@@ -23100,6 +23112,10 @@
                 "type": "string",
                 "minLength": 1,
                 "description": "Commercial subtype id; only meaningful when propertyType = commercial"
+              },
+              "ncSummary": {
+                "type": "boolean",
+                "description": "True when reports from this template carry the NC summary page first (G.S. 143-151.58(a1)). Absent or false means no summary page."
               }
             },
             "required": [
@@ -25871,6 +25887,25 @@
             },
             "description": "Per-item rating levels for custom items only, keyed by item id (rating-model scheme v11.6, §2). Follow items are absent — they use ratingLevels."
           },
+          "ncSummary": {
+            "type": "object",
+            "properties": {
+              "enabled": {
+                "type": "boolean",
+                "description": "True when the inspection template opts into the NC summary page."
+              },
+              "statement": {
+                "type": "string",
+                "nullable": true,
+                "description": "Company-configured NC summary statement, or null when not configured."
+              }
+            },
+            "required": [
+              "enabled",
+              "statement"
+            ],
+            "description": "North Carolina summary page: template opt-in and company statement."
+          },
           "amendmentTrail": {
             "nullable": true,
             "description": "Versions of the report published so far and whether it was amended. Its shape is not written down yet."
@@ -26031,7 +26066,8 @@
           "inspectorCredentials",
           "stats",
           "sections",
-          "ratingLevels"
+          "ratingLevels",
+          "ncSummary"
         ],
         "description": "Response payload"
       },

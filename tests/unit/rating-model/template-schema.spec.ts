@@ -80,4 +80,14 @@ describe('rating-model template schema fields', () => {
             expect(parsed.error.issues[0].message).toMatch(/Unrecognized key/);
         }
     });
+
+    // #479 — NC summary-page opt-in: accepted at the top level, absent by
+    // default, and still refused when it is not a boolean.
+    it('accepts ncSummary as a top-level opt-in', () => {
+        expect(TemplateSchemaV2Schema.safeParse({ ...baseTemplate, ncSummary: true }).success).toBe(true);
+        const absent = TemplateSchemaV2Schema.safeParse(baseTemplate);
+        expect(absent.success).toBe(true);
+        if (absent.success) expect(absent.data.ncSummary).toBeUndefined();
+        expect(TemplateSchemaV2Schema.safeParse({ ...baseTemplate, ncSummary: 'yes' }).success).toBe(false);
+    });
 });

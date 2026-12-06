@@ -99,6 +99,20 @@ describe('buildTemplatePayload rating derivation', () => {
         });
         expect('orderDeviationConfirmed' in (plain.ratingSystem as Record<string, unknown>)).toBe(false);
     });
+
+    // #479 — NC summary-page opt-in: only written when true, so absent stays
+    // the ordinary case and older templates keep a clean schema.
+    it('writes ncSummary only when the template opts in', () => {
+        const base = {
+            propertyType: undefined,
+            commercialSubtype: undefined,
+            sections: sectionsWith({ id: 'a', label: 'Shingles', type: 'rich' }),
+            ratingSystem: STANDARD,
+        };
+        expect(buildTemplatePayload({ ...base, ncSummary: true }).ncSummary).toBe(true);
+        expect('ncSummary' in buildTemplatePayload({ ...base, ncSummary: false })).toBe(false);
+        expect('ncSummary' in buildTemplatePayload(base)).toBe(false);
+    });
 });
 
 describe('newRichItemSeed', () => {

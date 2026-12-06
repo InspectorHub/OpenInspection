@@ -15,6 +15,13 @@
       "when": 1796136961400,
       "tag": "0001_married_nomad",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796554430937,
+      "tag": "0002_bored_puppet_master",
+      "breakpoints": true
     }
   ]
 }

@@ -140,6 +140,13 @@ export const ReportDataResponseSchema = z.object({
     isDefect: z.boolean().describe('True when items with this rating count as defects.'),
     pausesAdvance: z.boolean().optional().describe('True when rating this level pauses advance so the inspector can add a note; absent when the level does not pause.'),
   }))).optional().describe('Per-item rating levels for custom items only, keyed by item id (rating-model scheme v11.6, §2). Follow items are absent — they use ratingLevels.'),
+  // #479 — NC summary page (G.S. 143-151.58(a1)). `enabled` is the template
+  // snapshot opt-in alone; `statement` is the company-configured wording, or
+  // null when not configured (the report renders the verbatim statute text).
+  ncSummary: z.object({
+    enabled: z.boolean().describe('True when the inspection template opts into the NC summary page.'),
+    statement: z.string().nullable().describe('Company-configured NC summary statement, or null when not configured.'),
+  }).describe('North Carolina summary page: template opt-in and company statement.'),
 }).openapi('ReportData');
 
 

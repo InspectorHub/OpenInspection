@@ -404,5 +404,14 @@ export interface TemplateSchemaV2 {
      * the ordinary case.
      */
     statutoryForm?: StatutoryFormDeclaration;
+    /**
+     * #479 — the template opts its inspections into the NC summary page
+     * (G.S. 143-151.58(a1)). Unlike `statutoryForm` this IS workspace-settable:
+     * it declares no authority form, it only says reports from this template
+     * carry the summary page first. Absent (or false) is the ordinary case.
+     * Snapshotted onto the inspection at creation; the report reads the
+     * snapshot, never the live template.
+     */
+    ncSummary?: boolean;
 }
 

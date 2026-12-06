@@ -59,6 +59,11 @@ export function brandingUpdateBody(v: WorkspaceFormValues): Record<string, unkno
   // The three toggles are conform-native checkboxes — absent (unchecked) must
   // persist false, so coerce with `?? false` (the same pattern as the flags above).
   if (typeof v.companyAddress === "string") body.companyAddress = v.companyAddress.trim();
+  // #479 — the NC summary-page statement. Trimmed; a blank textarea clears it
+  // back to NULL ("not configured"), which is what makes the report render the
+  // verbatim statute text again — a stored empty string would say the same
+  // thing only by the renderer's blank check, and NULL says it in the data.
+  if (typeof v.ncSummaryStatement === "string") body.ncSummaryStatement = v.ncSummaryStatement.trim() || null;
   body.pdfShowFooter = v.pdfShowFooter ?? false;
   body.pdfShowPageNumbers = v.pdfShowPageNumbers ?? false;
   body.pdfShowLicense = v.pdfShowLicense ?? false;

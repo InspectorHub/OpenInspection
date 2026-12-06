@@ -72,6 +72,7 @@ export const TENANT_FAMILY: readonly ClassifiedTable[] = [
             cancellationClauseVersion: I, cancellationClauseAttestedAt: I, depositPolicy: I,
             bookingRoutingStrategy: I, bookingMinLeadHours: I, bookingSameDayCutoffTime: I,
             companyLat: I, companyLng: I, companyGeocodedAt: I, repairQuickPhrases: I, legalName: I,
+            ncSummaryStatement: I,
             invoiceSeq: { reset: 'Importer sets the target counter to max(existing, imported) so invoice numbers never repeat.' }, reportPdfRetentionYears: I, reportViewCountingEnabled: I, offlineMaxDays: I,
             newInspectorsViewAll: I,
         }),

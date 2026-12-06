@@ -29,6 +29,9 @@ export interface TemplateEditHeaderProps {
   propertyType: PropertyType | undefined;
   commercialSubtype: string | undefined;
   onPropertyTypeChange: ComponentProps<typeof TemplatePropertyTypePanel>["onChange"];
+  /** #479 — NC summary-page opt-in (G.S. 143-151.58(a1)). */
+  ncSummary: boolean;
+  onNcSummaryChange: (value: boolean) => void;
   defaultProfileId: string;
   onDefaultProfileIdChange: (id: string) => void;
   /** The save error from the guarded submit, if any. */
@@ -40,6 +43,7 @@ export function TemplateEditHeader(props: TemplateEditHeaderProps) {
     statutoryFormId, templateName, onTemplateNameChange, initialVersion,
     previewMode, onTogglePreview, onOpenRatingSystem, onSave, saving, dirty,
     propertyType, commercialSubtype, onPropertyTypeChange,
+    ncSummary, onNcSummaryChange,
     defaultProfileId, onDefaultProfileIdChange, saveError,
   } = props;
   return (
@@ -119,6 +123,19 @@ export function TemplateEditHeader(props: TemplateEditHeaderProps) {
           commercialSubtype={commercialSubtype}
           onChange={onPropertyTypeChange}
         />
+        {/* #479 — NC summary-page opt-in (G.S. 143-151.58(a1)): reports from
+            this template carry the summary page first. Sits with the other
+            template-level settings in this toolbar row. */}
+        <label className="flex items-center gap-2 text-[12px] text-ih-fg-3 whitespace-nowrap" title={m.templates_edit_nc_summary_help()}>
+          <input
+            type="checkbox"
+            checked={ncSummary}
+            onChange={(e) => onNcSummaryChange(e.target.checked)}
+            className="accent-ih-primary"
+            data-testid="template-nc-summary"
+          />
+          {m.templates_edit_nc_summary_label()}
+        </label>
         <label className="flex items-center gap-2 text-[12px] text-ih-fg-3 whitespace-nowrap" title={m.templates_edit_appearance_help()}>
           {m.templates_edit_appearance_label()}
           <select

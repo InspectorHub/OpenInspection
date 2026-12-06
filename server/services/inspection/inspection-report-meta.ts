@@ -64,8 +64,10 @@ export async function resolveReportInspector(args: {
 
 /**
  * Tenant report flags: style-profile default, repair-export switch, reserve
- * schedule opt-in + assumptions, and the tenant time zone. A pinned version
- * keeps the reserve assumptions and time zone it was published under.
+ * schedule opt-in + assumptions, the tenant time zone, and the NC summary
+ * statement. A pinned version keeps the reserve assumptions and time zone it
+ * was published under; the NC statement stays LIVE on purpose (it is company
+ * boilerplate, like the companyAddress footer, not inspection findings).
  */
 export async function resolveReportTenantFlags(args: {
     db: SnapshotDb;
@@ -79,6 +81,7 @@ export async function resolveReportTenantFlags(args: {
     inflationRateBps: number | null;
     reportTimeZone: string;
     tenantDefaultProfileId: string | null;
+    ncSummaryStatement: string | null;
 }> {
     const { db, tenantId, pinned, frozenLook } = args;
     // Report Style Presets — tenant's default appearance profile id (resolved below).
@@ -91,6 +94,10 @@ export async function resolveReportTenantFlags(args: {
     // "View Repair List" button pointing at a page route that never existed,
     // so the payload fed a renderer which never read the flag.
     let enableCustomerRepairExport = false;
+    // #479 — the NC summary-page statement (G.S. 143-151.58(a1)), as the
+    // company words it. Null (or blank) means "not configured" and the report
+    // renders the verbatim statute text as the default.
+    let ncSummaryStatement: string | null = null;
     // Commercial PCA Phase C — tenant-level Reserve Schedule (TABLE 2) opt-in
     // + its assumptions. Read alongside the other tenant report flags.
     let reserveScheduleEnabled = false;
@@ -107,6 +114,7 @@ export async function resolveReportTenantFlags(args: {
             reserveTermYears: tenantConfigs.reserveTermYears,
             inflationRateBps: tenantConfigs.inflationRateBps,
             defaultTimezone: tenantConfigs.defaultTimezone,
+            ncSummaryStatement: tenantConfigs.ncSummaryStatement,
         })
             .from(tenantConfigs)
             .where(eq(tenantConfigs.tenantId, tenantId))
@@ -118,6 +126,7 @@ export async function resolveReportTenantFlags(args: {
             inflationRateBps = cfg.inflationRateBps ?? null;
             reportTimeZone = resolveTenantTimeZone(cfg.defaultTimezone);
             tenantDefaultProfileId = cfg.defaultProfileId ?? null;
+            ncSummaryStatement = cfg.ncSummaryStatement?.trim() ? cfg.ncSummaryStatement : null;
         }
     } catch {
         // tenant_configs row missing — defaults apply.
@@ -128,7 +137,7 @@ export async function resolveReportTenantFlags(args: {
         ({ reserveScheduleEnabled, reserveTermYears, inflationRateBps } = pinned.reserve);
     }
     if (frozenLook) reportTimeZone = frozenLook.timeZone;
-    return { enableCustomerRepairExport, reserveScheduleEnabled, reserveTermYears, inflationRateBps, reportTimeZone, tenantDefaultProfileId };
+    return { enableCustomerRepairExport, reserveScheduleEnabled, reserveTermYears, inflationRateBps, reportTimeZone, tenantDefaultProfileId, ncSummaryStatement };
 }
 
 /**

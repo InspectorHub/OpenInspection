@@ -158,6 +158,10 @@ export function makeWorkspaceSchema() {
     // is a free-text field (empty string clears it); the three toggles are
     // conform-native checkboxes like the report-feature flags above.
     companyAddress: z.string().max(300, m.validation_workspace_company_address_too_long()).optional(),
+    // #479 — the NC summary-page statement (G.S. 143-151.58(a1)), as the
+    // company words it. Free text; blank clears it back to "not configured"
+    // (the report renders the verbatim statute text then).
+    ncSummaryStatement: z.string().max(2000, m.validation_workspace_nc_summary_statement_too_long()).optional(),
     pdfShowFooter: z.boolean().optional(),
     pdfShowPageNumbers: z.boolean().optional(),
     pdfShowLicense: z.boolean().optional(),

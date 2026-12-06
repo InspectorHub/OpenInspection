@@ -59,6 +59,11 @@ export const tenantConfigs = sqliteTable('tenant_configs', {
     // booleans gate footer / page-number / inspector-license rendering. Defaults
     // preserve the prior always-on behaviour.
     companyAddress: text('company_address'),
+    // #479 — the NC summary-page statement (G.S. 143-151.58(a1)), as the
+    // company words it. Tenant free text: stored verbatim, rendered verbatim,
+    // never translated. NULL = not configured, and the report renders the
+    // verbatim statute text as the default instead of hiding the page.
+    ncSummaryStatement: text('nc_summary_statement'),
     pdfShowFooter: integer('is_pdf_footer_shown', { mode: 'boolean' }).notNull().default(true),
     pdfShowPageNumbers: integer('is_pdf_page_numbers_shown', { mode: 'boolean' }).notNull().default(true),
     pdfShowLicense: integer('is_pdf_license_shown', { mode: 'boolean' }).notNull().default(true),

@@ -51,6 +51,17 @@ describe("brandingUpdateBody", () => {
     expect(cleared.companyAddress).toBe("");
   });
 
+  it("trims ncSummaryStatement and clears it to null so the statute default returns", () => {
+    expect(brandingUpdateBody(values({ companyName: "Acme", ncSummaryStatement: "  Custom wording.  " })).ncSummaryStatement).toBe("Custom wording.");
+    const cleared = brandingUpdateBody(values({ companyName: "Acme", ncSummaryStatement: "   " }));
+    expect(Object.hasOwn(cleared, "ncSummaryStatement")).toBe(true);
+    expect(cleared.ncSummaryStatement).toBeNull();
+  });
+
+  it("omits ncSummaryStatement entirely when the field was absent", () => {
+    expect(Object.hasOwn(brandingUpdateBody(values({ companyName: "Acme" })), "ncSummaryStatement")).toBe(false);
+  });
+
   it("splits custom referral sources one per line, dropping blanks", () => {
     const body = brandingUpdateBody(values({ companyName: "Acme", customReferralSources: "Zillow\n\n  Redfin  \n" }));
     expect(body.customReferralSources).toEqual(["Zillow", "Redfin"]);

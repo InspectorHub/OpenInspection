@@ -38,6 +38,12 @@ describe('ReportView extraction', () => {
     expect(p.unitInspectionMode).toBe('per_unit'); // Phase U mode carried through
   });
 
+  it('carries the NC summary payload through by value', () => {
+    const ncSummary = { enabled: true, statement: 'Company wording.' };
+    const p = reportViewProps({ ncSummary } as Partial<ReportLoaderResult> as ReportLoaderResult);
+    expect(p.ncSummary).toBe(ncSummary);
+  });
+
   it('falls back to safe defaults when fields are omitted (defensive against partial payloads)', () => {
     const empty: Partial<ReportLoaderResult> = {};
     const p = reportViewProps(empty as ReportLoaderResult);
@@ -48,6 +54,9 @@ describe('ReportView extraction', () => {
     expect(p.inspectorName).toBeNull();
     expect(p.isPublished).toBe(false);
     expect(p.initialFilter).toBe('all');
+    // #479 — the NC page is off with no statement when the payload predates
+    // the field.
+    expect(p.ncSummary).toEqual({ enabled: false, statement: null });
     expect(p.buildingProfile).toEqual([]);
     expect(p.pcaReport).toBeNull();
     // Phase U — default to 'tagged' so a non-per_unit report renders byte-identically

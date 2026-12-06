@@ -83,6 +83,12 @@ export const UpdateBrandingSchema = z.object({
     // in the PDF footer/header; the three booleans gate footer / page-number /
     // inspector-license rendering. All default ON when unset.
     companyAddress: z.string().max(300, 'Company address is too long').or(z.literal('')).nullable().optional().openapi({ example: '123 Main St, Springfield, IL' }).describe('Company mailing address rendered in the report PDF footer/header block.'),
+    // #479 — the NC summary-page statement (G.S. 143-151.58(a1)), as the company
+    // words it. Free text, stored verbatim and rendered verbatim, never
+    // translated. Null (or blank) means "not configured" and the report renders
+    // the verbatim statute text as the default. Max 2000: a statement paragraph,
+    // not a field for a whole page.
+    ncSummaryStatement: z.string().max(2000, 'NC summary statement is too long').or(z.literal('')).nullable().optional().openapi({ example: 'This summary page is not the entire report.' }).describe('Company wording for the North Carolina summary page (G.S. 143-151.58(a1)). Null or blank means not configured and the report renders the verbatim statute text.'),
     pdfShowFooter: z.boolean().optional().openapi({ example: true }).describe('When true, the report PDF renders the company footer block.'),
     pdfShowPageNumbers: z.boolean().optional().openapi({ example: true }).describe('When true, the report PDF renders page numbers.'),
     pdfShowLicense: z.boolean().optional().openapi({ example: true }).describe('When true, the report PDF renders the inspector license number.'),

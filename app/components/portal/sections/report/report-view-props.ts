@@ -100,6 +100,9 @@ export function reportViewProps(
     // Null when absent, never undefined: the report page branches on it and
     // "not sent" and "none" are the same answer to a reader.
     courtesyTranslation: data.courtesyTranslation ?? null,
+    // #479 — NC summary page. Off + no statement when the payload predates
+    // the field (or the loader errored): the page renders nothing.
+    ncSummary: data.ncSummary ?? { enabled: false, statement: null },
     tenant: data.tenant ?? "",
     reportId,
     token: data.token,

@@ -98,6 +98,12 @@ describe("isTemplateDirty", () => {
     expect(isTemplateDirty(snap({ defaultProfileId: "modern" }), baseline)).toBe(true);
   });
 
+  it("is dirty when the NC summary opt-in changes, and clean again when reverted", () => {
+    const baseline = snap();
+    expect(isTemplateDirty(snap({ ncSummary: true }), baseline)).toBe(true);
+    expect(isTemplateDirty(snap({ ncSummary: true }), snap({ ncSummary: true }))).toBe(false);
+  });
+
   it("does not mistake a rebuild with the same values for an edit", () => {
     // The rating modal rebuilds the standard (and the loader resolves it)
     // with the same values under a different key order. A key-order-
