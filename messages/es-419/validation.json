@@ -21,6 +21,7 @@
   "validation_workspace_name_too_long": "El nombre del espacio de trabajo es demasiado largo",
   "validation_workspace_color_invalid": "Color hexadecimal no válido",
   "validation_workspace_company_address_too_long": "La dirección de la empresa es demasiado larga",
+  "validation_workspace_nc_summary_statement_too_long": "La declaración de resumen de Carolina del Norte es demasiado larga",
   "validation_service_name_required": "El nombre del servicio es obligatorio",
   "validation_service_name_too_long": "El nombre del servicio es demasiado largo",
   "validation_service_description_too_long": "La descripción es demasiado larga",

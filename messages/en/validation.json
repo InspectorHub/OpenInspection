@@ -21,6 +21,7 @@
   "validation_workspace_name_too_long": "Workspace name is too long",
   "validation_workspace_color_invalid": "Invalid hex color",
   "validation_workspace_company_address_too_long": "Company address is too long",
+  "validation_workspace_nc_summary_statement_too_long": "NC summary statement is too long",
   "validation_service_name_required": "Service name is required",
   "validation_service_name_too_long": "Service name is too long",
   "validation_service_description_too_long": "Description is too long",
