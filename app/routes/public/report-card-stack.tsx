@@ -186,6 +186,9 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
  // #479 — NC summary page (G.S. 143-151.58(a1)): template opt-in + company
  // statement from the public report payload. Off when absent.
  ncSummary: (raw?.ncSummary as LoaderResult["ncSummary"] | undefined) ?? { enabled: false, statement: null },
+ // #556 — generic summary page: template opt-in from the public report
+ // payload. Off when absent.
+ summaryPage: (raw?.summaryPage as LoaderResult["summaryPage"] | undefined) ?? { enabled: false },
  } satisfies LoaderResult;
  } catch {
  return {
@@ -231,6 +234,7 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
  unitConditionMatrix: [],
  defectCountsByUnit: {},
  ncSummary: { enabled: false, statement: null },
+ summaryPage: { enabled: false },
  } satisfies LoaderResult;
  }
 }

@@ -32,7 +32,7 @@ import { itemDrivesSummary } from "~/lib/report-helpers";
 import { ReportMediaTile } from "./report/ReportMediaTile";
 import { mediaTileKey } from "./report/media-tile-key";
 import { ReportFilterChips } from "./report/ReportFilterChips";
-import { NcSummaryPage } from "./report/NcSummaryPage";
+import { SummaryPage } from "./report/SummaryPage";
 import { ReportHalfScope } from "./report/report-half-scope";
 import { PRINT_TRANSLATED_HALF_CLASS } from "./report/print-layout";
 import { ReportUnavailable } from "./report/ReportUnavailable";
@@ -248,14 +248,21 @@ function ReportHalf(props: ReportViewProps & { forcedHalf?: "en" | "translated" 
 
       <ReportFilterChips filter={filter} onChange={setFilter} />
 
-      {/* #479 — NC summary page (G.S. 143-151.58(a1)): the FIRST page of the
-          report, before `data-report-body` and with no TOC entry. Gated on
-          the template opt-in alone (`ncSummary.enabled`); renders regardless
-          of the filter state and in print mode. English half only — the
-          courtesy-translation half omits it, so the legal page stays on the
-          English record. */}
+      {/* #556 — summary page: the FIRST page of the report, before
+          `data-report-body` and with no TOC entry. Gated on the template
+          opt-in alone; renders regardless of the filter state and in print
+          mode. The variant is decided once: NC wins when both template
+          opt-ins are on (`ncSummary.enabled`), so the generic mount is
+          suppressed then. The NC variant (G.S. 143-151.58(a1)) renders
+          English half only — the courtesy-translation half omits it, so the
+          legal page stays on the English record. The generic variant carries
+          no legal text (no citation, no statement), so it renders in both
+          halves. */}
       {data.ncSummary?.enabled && !showingTranslation && (
-        <NcSummaryPage sections={data.sections} statement={data.ncSummary.statement} />
+        <SummaryPage sections={data.sections} variant="nc" statement={data.ncSummary.statement} />
+      )}
+      {!data.ncSummary?.enabled && data.summaryPage?.enabled && (
+        <SummaryPage sections={data.sections} variant="generic" />
       )}
 
       {/* Sections */}

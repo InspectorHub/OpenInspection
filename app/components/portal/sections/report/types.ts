@@ -373,4 +373,10 @@ export interface ReportLoaderResult {
    *  configured" and the page renders the verbatim statute text. Optional so
    *  older/error payloads still type-check; `reportViewProps()` defaults it. */
   ncSummary?: { enabled: boolean; statement: string | null };
+  /** #556 — generic summary page: whether the template opts in. No
+   *  statement: the generic page carries no citation and no statement.
+   *  When both opt-ins are on, the report renders the NC variant. Optional
+   *  so older/error payloads still type-check; `reportViewProps()` defaults
+   *  it. */
+  summaryPage?: { enabled: boolean };
 }
