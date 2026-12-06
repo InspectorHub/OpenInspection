@@ -1,15 +1,15 @@
 {
   "app/components/RatingSystemEditor.tsx": 662,
   "server/services/rating-system.service.ts": 615,
-  "app/routes/template-edit.tsx": 588,
+  "app/routes/template-edit.tsx": 597,
   "packages/field-ui/src/components/editor/ItemEditor.tsx": 553,
   "packages/field-ui/src/components/editor/SpeedMode.tsx": 490,
   "packages/field-ui/src/shared/rating-levels.ts": 486,
   "packages/field-ui/src/editor/FieldEditor.interaction.tsx": 456,
   "packages/field-ui/src/collab/collab-findings-api.ts": 451,
   "server/services/inspection/inspection-core.service.ts": 420,
-  "server/lib/validations/template.schema.ts": 420,
-  "packages/field-ui/src/shared/template-schema.ts": 418,
+  "server/lib/validations/template.schema.ts": 424,
+  "packages/field-ui/src/shared/template-schema.ts": 427,
   "server/services/template.service.ts": 409,
   "packages/field-ui/src/shared/structure-ops.ts": 404,
   "app/routes/settings-workspace.tsx": 401

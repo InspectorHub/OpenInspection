@@ -167,6 +167,10 @@ export interface TemplateSchema {
   /** #479 — NC summary-page opt-in (G.S. 143-151.58(a1)): reports from this
    *  template carry the summary page first. Absent (or false) is ordinary. */
   ncSummary?: boolean;
+  /** #556 — generic summary-page opt-in: reports from this template carry
+   *  the summary page first, without the NC citation and statement. When
+   *  both flags are on, the NC variant wins. Absent (or false) is ordinary. */
+  summaryPage?: boolean;
 }
 
 /* ------------------------------------------------------------------ */

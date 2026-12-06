@@ -413,5 +413,14 @@ export interface TemplateSchemaV2 {
      * snapshot, never the live template.
      */
     ncSummary?: boolean;
+    /**
+     * #556 — the template opts its inspections into the generic summary
+     * page: the same first-page defect list as the NC page, without the
+     * citation and the statement. Like `ncSummary` this IS workspace-settable
+     * and is snapshotted onto the inspection at creation; the report reads
+     * the snapshot, never the live template. When both flags are on, the NC
+     * variant wins. Absent (or false) is the ordinary case.
+     */
+    summaryPage?: boolean;
 }
 

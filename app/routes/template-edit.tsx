@@ -63,6 +63,10 @@ function TemplateEditPageBody() {
   // #479 — NC summary-page opt-in (G.S. 143-151.58(a1)): reports from this
   // template carry the summary page first.
   const [ncSummary, setNcSummary] = useState(initial.ncSummary === true);
+  // #556 — generic summary-page opt-in: the same first-page defect list
+  // without the NC citation and statement. When both flags are on, the NC
+  // variant wins.
+  const [summaryPage, setSummaryPage] = useState(initial.summaryPage === true);
   const [ratingSystem, setRatingSystem] = useState<RatingSystem>(
     initial.ratingSystem || { name: "Standard 5-Level", defaultLevelId: "S", levels: RATING_PRESETS[1].levels },
   );
@@ -133,6 +137,7 @@ function TemplateEditPageBody() {
       ratingSystem,
       sections: backfill.sections,
       ncSummary: initial.ncSummary === true,
+      summaryPage: initial.summaryPage === true,
     })),
   );
   const currentSnapshot = useMemo(() => snapshotTemplateEditor({
@@ -143,7 +148,8 @@ function TemplateEditPageBody() {
     ratingSystem,
     sections,
     ncSummary,
-  }), [templateName, defaultProfileId, propertyType, commercialSubtype, ratingSystem, sections, ncSummary]);
+    summaryPage,
+  }), [templateName, defaultProfileId, propertyType, commercialSubtype, ratingSystem, sections, ncSummary, summaryPage]);
   const dirty = isTemplateDirty(currentSnapshot, baseline);
   const currentKey = useMemo(() => stableStringify(currentSnapshot), [currentSnapshot]);
 
@@ -213,6 +219,7 @@ function TemplateEditPageBody() {
           sections: currentSections,
           ratingSystem,
           ncSummary,
+          summaryPage,
           // Rating-model scheme v11.6, §9 — the flag is derived at save time
           // from the sections as saved, never kept in editor state.
           ratingBackfillPendingConfirm: computePendingConfirm(currentSections, ratingSystem.levels),
@@ -429,6 +436,8 @@ function TemplateEditPageBody() {
         onPropertyTypeChange={(patch) => { setPropertyType(patch.propertyType); setCommercialSubtype(patch.commercialSubtype); }}
         ncSummary={ncSummary}
         onNcSummaryChange={setNcSummary}
+        summaryPage={summaryPage}
+        onSummaryPageChange={setSummaryPage}
         defaultProfileId={defaultProfileId}
         onDefaultProfileIdChange={setDefaultProfileId}
         saveError={fetcherData?.error}

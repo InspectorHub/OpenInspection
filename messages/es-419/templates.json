@@ -77,6 +77,8 @@
   "templates_edit_appearance_help": "Las inspecciones nuevas creadas con esta plantilla usan esta apariencia, a menos que se anule.",
   "templates_edit_nc_summary_label": "Página de resumen de Carolina del Norte",
   "templates_edit_nc_summary_help": "Los informes de esta plantilla comienzan con la página de resumen de Carolina del Norte (G.S. 143-151.58(a1)).",
+  "templates_edit_summary_page_label": "Página de resumen",
+  "templates_edit_summary_page_help": "Los informes de esta plantilla comienzan con una página de resumen con los defectos principales.",
   "templates_edit_appearance_inherit": "Heredar el valor predeterminado de la empresa",
   "templates_edit_new_section": "Nueva sección",
   "templates_edit_new_item": "Nuevo elemento",

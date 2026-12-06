@@ -90,4 +90,15 @@ describe('rating-model template schema fields', () => {
         if (absent.success) expect(absent.data.ncSummary).toBeUndefined();
         expect(TemplateSchemaV2Schema.safeParse({ ...baseTemplate, ncSummary: 'yes' }).success).toBe(false);
     });
+
+    // #556 — generic summary-page opt-in: same shape as ncSummary, and
+    // independent of it — both flags on at once must still parse.
+    it('accepts summaryPage as a top-level opt-in', () => {
+        expect(TemplateSchemaV2Schema.safeParse({ ...baseTemplate, summaryPage: true }).success).toBe(true);
+        const absent = TemplateSchemaV2Schema.safeParse(baseTemplate);
+        expect(absent.success).toBe(true);
+        if (absent.success) expect(absent.data.summaryPage).toBeUndefined();
+        expect(TemplateSchemaV2Schema.safeParse({ ...baseTemplate, summaryPage: 'yes' }).success).toBe(false);
+        expect(TemplateSchemaV2Schema.safeParse({ ...baseTemplate, ncSummary: true, summaryPage: true }).success).toBe(true);
+    });
 });

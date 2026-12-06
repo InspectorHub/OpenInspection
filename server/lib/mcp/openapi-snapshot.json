@@ -6660,6 +6660,10 @@
                   "ncSummary": {
                     "type": "boolean",
                     "description": "True when reports from this template carry the NC summary page first (G.S. 143-151.58(a1)). Absent or false means no summary page."
+                  },
+                  "summaryPage": {
+                    "type": "boolean",
+                    "description": "True when reports from this template carry the generic summary page first. Absent or false means no summary page."
                   }
                 },
                 "required": [
@@ -21242,6 +21246,10 @@
               "ncSummary": {
                 "type": "boolean",
                 "description": "True when reports from this template carry the NC summary page first (G.S. 143-151.58(a1)). Absent or false means no summary page."
+              },
+              "summaryPage": {
+                "type": "boolean",
+                "description": "True when reports from this template carry the generic summary page first. Absent or false means no summary page."
               }
             },
             "required": [
@@ -30285,6 +30293,10 @@
                   "ncSummary": {
                     "type": "boolean",
                     "description": "True when reports from this template carry the NC summary page first (G.S. 143-151.58(a1)). Absent or false means no summary page."
+                  },
+                  "summaryPage": {
+                    "type": "boolean",
+                    "description": "True when reports from this template carry the generic summary page first. Absent or false means no summary page."
                   }
                 },
                 "required": [

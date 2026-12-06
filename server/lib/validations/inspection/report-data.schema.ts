@@ -147,6 +147,12 @@ export const ReportDataResponseSchema = z.object({
     enabled: z.boolean().describe('True when the inspection template opts into the NC summary page.'),
     statement: z.string().nullable().describe('Company-configured NC summary statement, or null when not configured.'),
   }).describe('North Carolina summary page: template opt-in and company statement.'),
+  // #556 — generic summary page. `enabled` is the template snapshot opt-in
+  // alone; no statement: the generic page carries no citation and no
+  // statement. When both opt-ins are on, the report renders the NC variant.
+  summaryPage: z.object({
+    enabled: z.boolean().describe('True when the inspection template opts into the generic summary page.'),
+  }).describe('Generic summary page: template opt-in.'),
 }).openapi('ReportData');
 
 

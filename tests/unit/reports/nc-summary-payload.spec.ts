@@ -127,3 +127,30 @@ describe('ncSummary report payload', () => {
         expect(joined).toContain('Flashing is displaced.');
     });
 });
+
+describe('summaryPage report payload (#556)', () => {
+    it('is off when the template does not opt in', async () => {
+        const data = await service.getReportData(INSPECTION, TENANT, (k) => k);
+        expect(data.summaryPage).toEqual({ enabled: false });
+    });
+
+    it('enables when the snapshot opts in, and the hash changes with it', async () => {
+        const before = await service.getReportContentHash(INSPECTION, TENANT);
+        await db.update(schema.inspections)
+            .set({ templateSnapshot: baseSchema({ summaryPage: true }) })
+            .where(eq(schema.inspections.id, INSPECTION));
+        const data = await service.getReportData(INSPECTION, TENANT, (k) => k);
+        expect(data.summaryPage).toEqual({ enabled: true });
+        const after = await service.getReportContentHash(INSPECTION, TENANT);
+        expect(after).not.toBe(before);
+    });
+
+    it('carries both opt-ins independently — the payload does not pick a winner', async () => {
+        await db.update(schema.inspections)
+            .set({ templateSnapshot: baseSchema({ ncSummary: true, summaryPage: true }) })
+            .where(eq(schema.inspections.id, INSPECTION));
+        const data = await service.getReportData(INSPECTION, TENANT, (k) => k);
+        expect(data.ncSummary.enabled).toBe(true);
+        expect(data.summaryPage).toEqual({ enabled: true });
+    });
+});

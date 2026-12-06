@@ -103,6 +103,9 @@ export function reportViewProps(
     // #479 — NC summary page. Off + no statement when the payload predates
     // the field (or the loader errored): the page renders nothing.
     ncSummary: data.ncSummary ?? { enabled: false, statement: null },
+    // #556 — generic summary page. Off when the payload predates the field
+    // (or the loader errored): the page renders nothing.
+    summaryPage: data.summaryPage ?? { enabled: false },
     tenant: data.tenant ?? "",
     reportId,
     token: data.token,

@@ -255,6 +255,11 @@ export const REPORT_SPAN_REGISTER: readonly ReportSpanRegisterEntry[] = [
         disposition: 'authoritative_english',
         reason: 'The North Carolina summary page (G.S. 143-151.58(a1)): whether the template opts in, and the company-configured statement. The statement is legal text the company words itself (or the verbatim statute text by default); a translated statement would state a different legal notice than the one the company gave, so it stays English wherever it is rendered, including inside a translated deliverable.',
     },
+    {
+        key: 'summaryPage',
+        disposition: 'not_text',
+        reason: 'The generic summary page (#556): a single boolean template opt-in, nothing else. There is no prose in this key to translate — the page it gates renders its heading from an i18n key and its defect list from `sections`, which is already permitted — so the flag itself never reaches a translation span.',
+    },
 ];
 
 /**

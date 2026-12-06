@@ -49,6 +49,7 @@ const TOP_LEVEL: Record<keyof ReportData, 'whole' | 'projected'> = {
     isPublished: 'whole',
     itemRatingLevels: 'whole',
     ncSummary: 'whole',
+    summaryPage: 'whole',
     outline: 'whole',
     pcaReport: 'whole',
     photoAppendix: 'whole',

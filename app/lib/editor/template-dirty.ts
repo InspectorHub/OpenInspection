@@ -22,6 +22,8 @@ export interface TemplateEditorSnapshot {
   sections: TemplateSection[];
   /** #479 — NC summary-page opt-in (G.S. 143-151.58(a1)). */
   ncSummary: boolean;
+  /** #556 — generic summary-page opt-in. */
+  summaryPage: boolean;
 }
 
 /**
@@ -37,6 +39,7 @@ export function snapshotTemplateEditor(input: {
   ratingSystem: RatingSystem;
   sections: TemplateSection[];
   ncSummary?: boolean;
+  summaryPage?: boolean;
 }): TemplateEditorSnapshot {
   return {
     name: input.name,
@@ -46,6 +49,7 @@ export function snapshotTemplateEditor(input: {
     ratingSystem: input.ratingSystem,
     sections: input.sections,
     ncSummary: input.ncSummary ?? false,
+    summaryPage: input.summaryPage ?? false,
   };
 }
 

@@ -389,6 +389,10 @@ export const TemplateSchemaV2Schema = z.object({
     // says reports from this template carry the summary page first. Absent
     // (or false) is the ordinary case.
     ncSummary:         z.boolean().optional().describe('True when reports from this template carry the NC summary page first (G.S. 143-151.58(a1)). Absent or false means no summary page.'),
+    // #556 — generic summary-page opt-in: the same first-page defect list
+    // as the NC page, without the citation and the statement. When both
+    // flags are on, the NC variant wins. Absent (or false) is ordinary.
+    summaryPage:       z.boolean().optional().describe('True when reports from this template carry the generic summary page first. Absent or false means no summary page.'),
 }).strict();
 
 /**

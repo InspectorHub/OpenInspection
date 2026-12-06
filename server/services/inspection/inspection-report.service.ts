@@ -326,6 +326,12 @@ export class InspectionReportService extends InspectionSubService {
                 enabled: (rawSchema as { ncSummary?: unknown }).ncSummary === true,
                 statement: ncSummaryStatement,
             },
+            // #556 — generic summary page. Same gate as the NC page: the
+            // template snapshot opt-in ALONE (`summaryPage === true`).
+            // When both flags are on, the report renders the NC variant.
+            summaryPage: {
+                enabled: (rawSchema as { summaryPage?: unknown }).summaryPage === true,
+            },
             showEstimates,
             enableCustomerRepairExport,
             reportTimeZone,

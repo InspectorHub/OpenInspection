@@ -115,6 +115,9 @@ export async function loadReportSection(
       // #479 — NC summary page (G.S. 143-151.58(a1)): template opt-in + company
       // statement from the public report payload. Off when absent.
       ncSummary: (raw?.ncSummary as ReportLoaderResult["ncSummary"] | undefined) ?? { enabled: false, statement: null },
+      // #556 — generic summary page: template opt-in from the public report
+      // payload. Off when absent.
+      summaryPage: (raw?.summaryPage as ReportLoaderResult["summaryPage"] | undefined) ?? { enabled: false },
     } satisfies ReportLoaderResult;
   } catch {
     return {
@@ -161,6 +164,7 @@ export async function loadReportSection(
       unitConditionMatrix: [],
       defectCountsByUnit: {},
       ncSummary: { enabled: false, statement: null },
+      summaryPage: { enabled: false },
     } satisfies ReportLoaderResult;
   }
 }

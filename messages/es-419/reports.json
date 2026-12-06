@@ -260,6 +260,8 @@
   "report_view_nc_heading": "Resumen",
   "report_view_nc_citation": "Carolina del Norte — G.S. 143-151.58(a1)",
   "report_view_nc_all_clear": "No hay defectos que incluir en este resumen.",
+  "report_view_summary_heading": "Resumen",
+  "report_view_summary_all_clear": "No hay defectos que incluir en este resumen.",
   "report_view_disclaimer": "Aviso legal",
   "report_view_download_pdf": "Descargar el PDF",
   "portal_payment_no_invoice_title": "Aún no hay factura",
