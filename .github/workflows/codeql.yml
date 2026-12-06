@@ -17,6 +17,10 @@ on:
 jobs:
   analyze:
     name: Analyze (${{ matrix.language }})
+    # Release PRs only bump versions and the CHANGELOG; the code they ship
+    # already passed CodeQL on its feature PRs. Skipped on those branches;
+    # push and schedule runs are unaffected (head_ref is empty there).
+    if: ${{ !startsWith(github.head_ref, 'release-please--') }}
     runs-on: ubuntu-latest
     permissions:
       security-events: write
