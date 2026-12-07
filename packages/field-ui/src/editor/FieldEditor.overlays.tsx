@@ -93,6 +93,10 @@ export function EditorOverlays({ page }: { page: EditorPage }) {
    onJump={(b: PublishBlockingDefect) => {
     state.selectSectionById(b.sectionId);
     state.setActiveItemId(b.itemId);
+    // The defect's fields live in the item's Defects tab — open it, or the
+    // row the focus query looks for never renders (the tab defaults to
+    // Information). Same as the hub deep link (#496).
+    page.itemUi(b.itemId).patch({ activeTab: "defects" });
     setShowPublishGate(false);
     setTimeout(() => {
      const sel = b.missing[0] === 'trade' ? 'select' : 'input[type="text"]';

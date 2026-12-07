@@ -36,7 +36,7 @@ afterEach(cleanup);
 
 function renderModal(
     blockingCount: number,
-    opts: { isAmendment?: boolean; noticeChoice?: boolean; autoSign?: boolean; orderCompleted?: boolean; paymentRequired?: boolean; agreementRequired?: boolean; summaryCheck?: SummaryCheckResult | null; summaryNc?: boolean; onJumpToSummaryItem?: (row: SummaryCheckRow) => void } = {},
+    opts: { isAmendment?: boolean; noticeChoice?: boolean; autoSign?: boolean; orderCompleted?: boolean; paymentRequired?: boolean; agreementRequired?: boolean; summaryCheck?: SummaryCheckResult | null; summaryNc?: boolean; onJumpToSummaryItem?: (row: SummaryCheckRow) => void; onShowBlockers?: () => void } = {},
 ) {
     const Stub = createRoutesStub([
         {
@@ -65,6 +65,7 @@ function renderModal(
                         submitting={false}
                         error={undefined}
                         onClose={() => {}}
+                        onShowBlockers={opts.onShowBlockers}
                     />
                 );
             },
@@ -133,6 +134,25 @@ describe("PublishReportModal unresolved-items notice", () => {
         renderModal(2);
         const publish = screen.getByRole("button", { name: /publish/i });
         expect((publish as HTMLButtonElement).disabled).toBe(false);
+    });
+
+    // #496 — with a way back to the list, the count itself is the link: it
+    // re-runs the readiness check, which re-opens the gate modal with the
+    // tappable defect rows.
+    it("makes the count tappable when a show-blockers handler is given", () => {
+        const onShowBlockers = vi.fn();
+        renderModal(2, { onShowBlockers });
+        fireEvent.click(screen.getByRole("button", { name: /2\s+item/i }));
+        expect(onShowBlockers).toHaveBeenCalledTimes(1);
+    });
+
+    // NEGATIVE CONTROL: without the handler the count stays plain text —
+    // a modal that rendered a dead button everywhere would still pass the
+    // test above, so this pins the conditional.
+    it("keeps the count plain text when no show-blockers handler is given", () => {
+        renderModal(2);
+        expect(screen.queryByRole("button", { name: /2\s+item/i })).toBeNull();
+        expect(screen.getByText(/2\s+item/i)).toBeTruthy();
     });
 
     // POSITIVE CONTROL for the first assertion: with nothing unresolved the

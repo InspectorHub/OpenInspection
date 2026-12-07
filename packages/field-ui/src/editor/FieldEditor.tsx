@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import { useFieldDataSource, useFieldEnsureHuman, useFieldSlots } from "../context";
 import type { EditorData, FieldDataSource } from "../data-source";
 import { usePropertyFactsSave } from "../hooks/usePropertyFactsSave";
@@ -22,13 +22,14 @@ import { useEditorInteraction } from "./FieldEditor.interaction";
 import { OrphanNoticeBar } from "../components/editor/OrphanNoticeBar";
 import { useEditorKeyboard } from "./FieldEditor.keyboard";
 import { useEditorTags } from "./FieldEditor.tags";
+import { focusJumpDefect, type EditorJump } from "./editor-jump";
 import { useEditorPanels } from "./FieldEditor.panels";
 import { EditorItemPane } from "./FieldEditor.item-editor";
 import { EditorOverlays } from "./FieldEditor.overlays";
 import { PhoneLayout, TabletLayout, DesktopLayout } from "./FieldEditor.layouts";
 import type { EditorPage } from "./FieldEditor.page";
 
-function FieldEditorInner({ data, pageReadOnly, liveWhenReadOnly, onServerLocked }: { data: EditorData; pageReadOnly: boolean; liveWhenReadOnly: boolean; onServerLocked: (locked: boolean) => void }) {
+function FieldEditorInner({ data, pageReadOnly, liveWhenReadOnly, onServerLocked, initialJump }: { data: EditorData; pageReadOnly: boolean; liveWhenReadOnly: boolean; onServerLocked: (locked: boolean) => void; initialJump?: EditorJump | null }) {
 
  const dataSource = useFieldDataSource();
  const readOnly = useReadOnly();
@@ -77,6 +78,30 @@ function FieldEditorInner({ data, pageReadOnly, liveWhenReadOnly, onServerLocked
  });
 
  useScrollTopOnDetails(state.activeView);
+
+ // #496 — a deep link from the hub's publish gate: open at the defect's
+ // section/item and focus its missing field, the same landing the editor's
+ // own gate modal gives. Once only: the guard survives re-renders and
+ // revalidations, so the inspector is never yanked back after fixing the
+ // item and moving on. Unknown ids are inert (selectSectionById no-ops,
+ // the focus query finds nothing).
+ const jumpApplied = useRef(false);
+ useEffect(() => {
+  if (!initialJump || jumpApplied.current) return;
+  jumpApplied.current = true;
+  state.selectSectionById(initialJump.sectionId);
+  state.setActiveItemId(initialJump.itemId);
+  if (initialJump.defectId) {
+   // The defect's fields live in the item's Defects tab — open it, or the
+   // row the focus query looks for never renders (the tab defaults to
+   // Information). Same for the editor's own gate-modal Jump.
+   itemUi(initialJump.itemId).patch({ activeTab: "defects" });
+   const { defectId, field } = initialJump;
+   setTimeout(() => focusJumpDefect(defectId, field), 100);
+  }
+  // The jump is mount input, not live state: it applies once, on arrival.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+ }, [initialJump]);
 
   const {
     publishReadiness, showPublishGate, setShowPublishGate, autoSign,
@@ -270,11 +295,11 @@ function FieldEditorInner({ data, pageReadOnly, liveWhenReadOnly, onServerLocked
  );
 }
 
-/** The inspection editor page. `readOnly` shows it for reading only: nothing in it can write, and the write controls are not offered. */
-export function FieldEditor({ data, readOnly = false, liveWhenReadOnly = true }: { data: EditorData; readOnly?: boolean; liveWhenReadOnly?: boolean }) {
+/** The inspection editor page. `readOnly` shows it for reading only: nothing in it can write, and the write controls are not offered. `initialJump` (#496) opens the editor at one section/item — the hub's publish-gate Jump — and focuses the defect's missing field. */
+export function FieldEditor({ data, readOnly = false, liveWhenReadOnly = true, initialJump }: { data: EditorData; readOnly?: boolean; liveWhenReadOnly?: boolean; initialJump?: EditorJump | null }) {
  // The live document can close because the report was published from another tab or device: from then on the editor is read-only too.
  const [serverLocked, setServerLocked] = useState(false);
  // The latch describes a connection, and the page changing between read-only and editable replaces that connection.
  useEffect(() => { setServerLocked(false); }, [readOnly]);
- return <ReadOnlyScope readOnly={readOnly || serverLocked}><FieldEditorInner data={data} pageReadOnly={readOnly} liveWhenReadOnly={liveWhenReadOnly} onServerLocked={setServerLocked} /></ReadOnlyScope>;
+ return <ReadOnlyScope readOnly={readOnly || serverLocked}><FieldEditorInner data={data} pageReadOnly={readOnly} liveWhenReadOnly={liveWhenReadOnly} onServerLocked={setServerLocked} initialJump={initialJump} /></ReadOnlyScope>;
 }

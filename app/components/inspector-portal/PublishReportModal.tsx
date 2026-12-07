@@ -33,6 +33,7 @@ export function PublishReportModal({
   error,
   onClose,
   onPublishSubmit,
+  onShowBlockers,
 }: {
   open: boolean;
   /** IA-40 — this publish creates versionNumber > 1; ask what changed. */
@@ -149,6 +150,13 @@ export function PublishReportModal({
    * run is the real one.
    */
   onPublishSubmit?: (choice: { offered: boolean; notified: boolean }) => void;
+  /**
+   * #496 — where the unresolved count goes. Omitting it leaves the count a
+   * plain sentence; the hub passes a re-run of the readiness check, which
+   * re-opens the gate modal with the tappable defect list when anything
+   * still blocks.
+   */
+  onShowBlockers?: () => void;
 }) {
   const gatedSubmit = useHumanGatedSubmit();
   // #506 — which footer button submitted this form. React STATE, not the
@@ -211,11 +219,19 @@ export function PublishReportModal({
       >
         <input type="hidden" name="intent" value="publish" />
         <input type="hidden" name="markComplete" value={markComplete ? "true" : "false"} />
-        {blockingCount > 0 && (
+        {blockingCount > 0 && (onShowBlockers ? (
+          <button
+            type="button"
+            onClick={onShowBlockers}
+            className="w-full text-left rounded-md border border-ih-watch bg-ih-watch-bg px-3 py-2 text-[12px] text-ih-watch-fg hover:underline"
+          >
+            {m.hub_publish_unresolved({ count: blockingCount })}
+          </button>
+        ) : (
           <p className="rounded-md border border-ih-watch bg-ih-watch-bg px-3 py-2 text-[12px] text-ih-watch-fg">
             {m.hub_publish_unresolved({ count: blockingCount })}
           </p>
-        )}
+        ))}
         {/* Rating-model scheme v11.6, §4 — the summary check: the same
             shared checklist the editor's gate modal renders, so the two
             lists cannot drift. Pending rows first, ignored behind the
