@@ -7,7 +7,10 @@ import { FindATimeLauncher } from "./FindATimeLauncher";
 
 type ConflictFetcher = ReturnType<
     typeof useFetcher<{
-        conflicts: Array<{ inspectionId: string; propertyAddress: string; date: string }>;
+        // #511 — the conflict rows carry their wall-clock span so the
+        // warning can name the time and link the conflicting inspection.
+        // Same shape as the schedule fetcher in useWizardSchedule.
+        conflicts: Array<{ inspectionId: string; propertyAddress: string; date: string; startMs: number | null; endMs: number | null }>;
     }>
 >;
 

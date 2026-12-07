@@ -9,6 +9,9 @@ import {
   type WizardDraftState,
 } from "~/lib/wizard-draft";
 
+// Re-exported for the wizard: it types the draft the hook offers back.
+export type { WizardDraftState };
+
 /**
  * #510 — the wizard's local draft, split out of ../NewInspectionWizard.tsx
  * so that file stays under the large-file ceiling.
