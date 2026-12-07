@@ -195,6 +195,8 @@ export function useFindings(
       return Array.isArray(photos) ? photos.length : 0;
     },
     addCustomDefect: (sectionId, itemId, defect) => queueWrite((api) => api.addCustomDefect(sectionId, itemId, defect)),
+    // #514 — an edit queues like an add: the upsert is keyed by the same id.
+    updateCustomDefect: (sectionId, itemId, defect) => queueWrite((api) => api.updateCustomDefect(sectionId, itemId, defect)),
     toggleCustomDefect: (sectionId, itemId, customId, included) => queueWrite((api) => api.toggleCustomDefect(sectionId, itemId, customId, included)),
     setItemFlag: (sectionId, itemId, flag, value) => queueWrite((api) => api.setItemFlag(sectionId, itemId, flag, value)),
     attachRepairItem: (itemId, snap) => queueWrite((api) => api.attachRepairItem(itemId, snap)),

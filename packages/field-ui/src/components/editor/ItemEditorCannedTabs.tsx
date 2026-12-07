@@ -30,6 +30,10 @@ export interface ItemEditorCannedTabsProps {
   libraryMatches: TabsProps["libraryMatches"];
   customDefects: TabsProps["customDefects"];
   onToggleCustomDefect: TabsProps["onToggleCustomDefect"];
+  /** #514 — opens the form pre-filled from a saved custom defect. */
+  onEditCustomDefect?: TabsProps["onEditCustomDefect"];
+  editingCustomDefectId: TabsProps["editingCustomDefectId"];
+  setEditingCustomDefectId: TabsProps["setEditingCustomDefectId"];
   onAddCustomDefect: TabsProps["onAddCustomDefect"];
   customFormOpen: TabsProps["customFormOpen"];
   customTitle: TabsProps["customTitle"];
@@ -53,7 +57,7 @@ export interface ItemEditorCannedTabsProps {
 }
 
 export function ItemEditorCannedTabs(props: ItemEditorCannedTabsProps) {
-  const { hasTabs, tabs, getIncludedSet, activeTab, onChangeTab, defectQuery, onDefectQueryChange, resultAttributes, onToggleCanned, defectStates, locationSuggestions, onDefectFields, missingFields, requiredDefectFields, defectPhotoChip, cannedDefectPhotoCount, categoryColor, libraryMatches, customDefects, onToggleCustomDefect, onAddCustomDefect, customFormOpen, customTitle, customComment, customCategory, customTrade, customCategories, saveToLibrary, showSaveToLibrary, onCustomTitleChange, onCustomCommentChange, onCustomCategoryChange, onCustomTradeChange, onSaveToLibraryChange, setCustomFormOpen, onSubmitCustomDefect, attachedRepairItems, onAttachRepairItem, onDetachRepairItem, itemId } = props;
+  const { hasTabs, tabs, getIncludedSet, activeTab, onChangeTab, defectQuery, onDefectQueryChange, resultAttributes, onToggleCanned, defectStates, locationSuggestions, onDefectFields, missingFields, requiredDefectFields, defectPhotoChip, cannedDefectPhotoCount, categoryColor, libraryMatches, customDefects, onToggleCustomDefect, onEditCustomDefect, editingCustomDefectId, setEditingCustomDefectId, onAddCustomDefect, customFormOpen, customTitle, customComment, customCategory, customTrade, customCategories, saveToLibrary, showSaveToLibrary, onCustomTitleChange, onCustomCommentChange, onCustomCategoryChange, onCustomTradeChange, onSaveToLibraryChange, setCustomFormOpen, onSubmitCustomDefect, attachedRepairItems, onAttachRepairItem, onDetachRepairItem, itemId } = props;
 
   // Visible canned tabs (only tabs with entries). A plain derivation, NOT a
   // hook: it sits after the `if (!item) return null` early return, so a useMemo
@@ -99,10 +103,11 @@ export function ItemEditorCannedTabs(props: ItemEditorCannedTabsProps) {
  libraryMatches={libraryMatches}
  onInsertFromLibrary={(match) => {
   // #495 — one-tap insert instead of seed-then-submit: the library hit
-  // becomes a saved custom defect immediately. The category follows the
-  // hit's severity the way the seed did: a significant library comment is
-  // a Safety defect, anything else a Recommendation. No library back-flow:
-  // it came FROM the library.
+  // becomes a saved custom defect immediately, and the inspector edits it
+  // afterwards with the row's Edit button (#514) if the wording needs
+  // work. The category follows the hit's severity the way the seed did:
+  // a significant library comment is a Safety defect, anything else a
+  // Recommendation. No library back-flow: it came FROM the library.
   if (!onAddCustomDefect) return;
   onAddCustomDefect({
    title: deriveDefectTitle(match.text),
@@ -113,9 +118,13 @@ export function ItemEditorCannedTabs(props: ItemEditorCannedTabsProps) {
  }}
  customDefects={customDefects}
  onToggleCustomDefect={onToggleCustomDefect}
+ onEditCustomDefect={onEditCustomDefect}
+ editingCustomDefectId={editingCustomDefectId}
  onAddCustomDefect={onAddCustomDefect}
  customFormOpen={customFormOpen}
  onOpenCustomForm={() => {
+  // A fresh add, never an edit: a cancelled edit leaves no target behind.
+  setEditingCustomDefectId(null);
   if (defectQuery.trim() && currentTabEntries.length === 0) {
    onCustomTitleChange(defectQuery.trim());
   }
@@ -133,7 +142,7 @@ export function ItemEditorCannedTabs(props: ItemEditorCannedTabsProps) {
  onCustomCategoryChange={onCustomCategoryChange}
  onCustomTradeChange={onCustomTradeChange}
  onSaveToLibraryChange={onSaveToLibraryChange}
- onCancelCustomForm={() => setCustomFormOpen(false)}
+ onCancelCustomForm={() => { setEditingCustomDefectId(null); setCustomFormOpen(false); }}
  onSubmitCustomDefect={onSubmitCustomDefect}
  attachedRepairItems={attachedRepairItems}
  onAttachRepairItem={onAttachRepairItem ? (snap) => onAttachRepairItem(itemId, snap) : undefined}
@@ -152,13 +161,14 @@ export function ItemEditorCannedTabs(props: ItemEditorCannedTabsProps) {
   trade={customTrade}
   categories={customCategories}
   saveToLibrary={saveToLibrary}
-  showSaveToLibrary={showSaveToLibrary}
+  showSaveToLibrary={showSaveToLibrary && !editingCustomDefectId}
+  mode={editingCustomDefectId ? "edit" : "add"}
   onTitleChange={onCustomTitleChange}
   onCommentChange={onCustomCommentChange}
   onCategoryChange={onCustomCategoryChange}
   onTradeChange={onCustomTradeChange}
   onSaveToLibraryChange={onSaveToLibraryChange}
-  onCancel={() => setCustomFormOpen(false)}
+  onCancel={() => { setEditingCustomDefectId(null); setCustomFormOpen(false); }}
   onSubmit={onSubmitCustomDefect}
  />
  )}

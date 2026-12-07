@@ -143,6 +143,14 @@ export interface CollabFindingsApi {
     orderPhotoBatch: (itemId: string, selection: ReadonlyArray<BatchPhotoName>) => void;
     getPhotoCount: (itemId: string) => number;
     addCustomDefect: (sectionId: string, itemId: string, defect: CustomCommentEntry) => void;
+    /**
+     * #514 — edit a saved custom defect in place. An edit IS an add with the
+     * same id: `upsertCustomComment` merges by `id`, so the title, comment,
+     * category and trade are overwritten while the defect's photos and
+     * `included` flag survive. The caller passes `comment: ''` / `trade: null`
+     * explicitly to clear a value — an omitted key is left alone by the merge.
+     */
+    updateCustomDefect: (sectionId: string, itemId: string, defect: CustomCommentEntry) => void;
     toggleCustomDefect: (sectionId: string, itemId: string, customId: string, included: boolean) => void;
     /**
      * Rating-model scheme v11.6, §3/§4 — write one of the three per-item
@@ -382,6 +390,14 @@ export function buildCollabFindingsApi(doc: Y.Doc, deps: CollabFindingsDeps): Co
         setDirty(true);
     };
 
+    // #514 — the same upsert as an add, keyed by the existing id (see the
+    // interface comment): the merge overwrites the edited fields and keeps
+    // the rest. An edit can also change the category, so the same stale-ignore
+    // clearing applies as for an add.
+    const updateCustomDefect = (sectionId: string, itemId: string, defect: CustomCommentEntry): void => {
+        addCustomDefect(sectionId, itemId, defect);
+    };
+
     const toggleCustomDefect = (
         sectionId: string,
         itemId: string,
@@ -440,6 +456,7 @@ export function buildCollabFindingsApi(doc: Y.Doc, deps: CollabFindingsDeps): Co
         orderPhotoBatch,
         getPhotoCount,
         addCustomDefect,
+        updateCustomDefect,
         toggleCustomDefect,
         setItemFlag,
         attachRepairItem,

@@ -96,6 +96,24 @@ export function EditorItemPane({ page }: { page: EditorPage }) {
   }
   }
   }}
+  // #514 — an edit keeps the defect's id: the write upserts by id, so the
+  // title/comment/category/trade are overwritten and the photos survive.
+  // `comment: ''` / `trade: null` clear a value the inspector removed —
+  // an omitted key would leave the old value in place (merge semantics).
+  onUpdateCustomDefect={(input) => {
+  if (state.activeItemId && state.currentSection) {
+  findings.updateCustomDefect(state.currentSection.id, state.activeItemId, {
+  id: input.id,
+  title: input.title,
+  comment: input.comment,
+  // Carried through, never reset: an edit must not re-include a defect the
+  // inspector had excluded, nor exclude one they had included.
+  included: input.included,
+  category: input.category,
+  trade: input.trade ?? null,
+  });
+  }
+  }}
   onToggleCustomDefect={(customId, included) => {
   if (state.activeItemId && state.currentSection) {
   findings.toggleCustomDefect(

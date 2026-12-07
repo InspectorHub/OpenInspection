@@ -93,6 +93,12 @@ export interface CannedCommentTabsProps {
   /** Field-authored custom defects already persisted on this item. */
   customDefects: Array<CustomDefect & { photos?: Array<{ key: string }> }>;
   onToggleCustomDefect?: (customId: string, included: boolean) => void;
+  /** #514 — opens the form pre-filled from a saved custom defect. When
+   *  unset the rows show no Edit button (the write path is not wired). */
+  onEditCustomDefect?: (defect: CustomDefect & { photos?: Array<{ key: string }> }) => void;
+  /** #514 — the saved custom defect the open form is editing, or null for a
+   *  new one. Drives the form's submit label and hides the library checkbox. */
+  editingCustomDefectId?: string | null;
 
   /** B-20 — add a field-authored custom defect. When unset the form is hidden. */
   onAddCustomDefect?: (input: { title: string; comment: string; category: CustomDefectCategory; trade?: DefectTrade | null }) => void;
@@ -147,6 +153,8 @@ export function CannedCommentTabs({
   onInsertFromLibrary,
   customDefects,
   onToggleCustomDefect,
+  onEditCustomDefect,
+  editingCustomDefectId,
   onAddCustomDefect,
   customFormOpen,
   onOpenCustomForm,
@@ -322,6 +330,23 @@ export function CannedCommentTabs({
                     className="mt-0.5 w-4 h-4 rounded border-ih-border-strong text-ih-primary focus:ring-ih-primary/30"
                   />
                 }
+                // #514 — a saved custom defect can be fixed in place instead
+                // of deleted and re-typed. The row is a <label>, so the click
+                // must not reach the checkbox (same guard as the photo chip).
+                // The preventDefault runs on capture: the label's activation
+                // fires while the click bubbles through it, before React's
+                // bubble-phase handler would run.
+                trailing={onEditCustomDefect ? (
+                  <button
+                    type="button"
+                    aria-label={m.editor_customdefect_edit_aria({ title: cd.title })}
+                    onClickCapture={(e) => { e.preventDefault(); }}
+                    onClick={(e) => { e.preventDefault(); e.stopPropagation(); onEditCustomDefect(cd); }}
+                    className="shrink-0 text-[11px] font-bold text-ih-primary-text hover:text-ih-primary-600 px-1 py-0.5"
+                  >
+                    {m.editor_customdefect_edit()}
+                  </button>
+                ) : undefined}
                 bodySlot={
                   // IA-85 — the comment AND the trade. A canned defect shows its
                   // trade in a labelled control on the row; a custom one showed
@@ -363,7 +388,10 @@ export function CannedCommentTabs({
                   trade={customTrade}
                   categories={customCategories}
                   saveToLibrary={saveToLibrary}
-                  showSaveToLibrary={showSaveToLibrary}
+                  // #514 — an edit writes back to the same defect; the
+                  // library back-flow is add-only, so the checkbox hides.
+                  showSaveToLibrary={showSaveToLibrary && !editingCustomDefectId}
+                  mode={editingCustomDefectId ? "edit" : "add"}
                   onTitleChange={onCustomTitleChange}
                   onCommentChange={onCustomCommentChange}
                   onCategoryChange={onCustomCategoryChange}

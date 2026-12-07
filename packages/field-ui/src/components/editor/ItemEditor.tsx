@@ -45,6 +45,7 @@ export function ItemEditor({
  onAddDefectPhoto,
  photoUploading,
  onAddCustomDefect,
+ onUpdateCustomDefect,
  onToggleCustomDefect,
  defectStates,
  locationSuggestions,
@@ -85,7 +86,7 @@ export function ItemEditor({
  uiControl, notesFlushRef,
 }: ItemEditorProps) {
  const { urls } = useFieldDataSource();
- const { activeTab, setActiveTab, defectQuery, setDefectQuery, customFormOpen, setCustomFormOpen, customTitle, setCustomTitle, customComment, setCustomComment, customCategory, setCustomCategory, customTrade, setCustomTrade, saveToLibrary, setSaveToLibrary } = useItemEditorUi(uiControl);
+ const { activeTab, setActiveTab, defectQuery, setDefectQuery, customFormOpen, setCustomFormOpen, editingCustomDefectId, setEditingCustomDefectId, customTitle, setCustomTitle, customComment, setCustomComment, customCategory, setCustomCategory, customTrade, setCustomTrade, saveToLibrary, setSaveToLibrary } = useItemEditorUi(uiControl);
  const notesCommit = useNotesCommitOnLeave(item?.id, onNotesBlur, notesFlushRef);
  // Task 4 — inline comment typeahead on the notes textarea (Tier 1 item.tabs).
  const notesRef = useRef<HTMLTextAreaElement | null>(null);
@@ -279,7 +280,16 @@ export function ItemEditor({
 
  const submitCustomDefect = () => {
  const title = customTitle.trim();
- if (!title || !onAddCustomDefect) return;
+ if (!title) return;
+ // #514 — the form is the edit surface for a saved custom defect: when it
+ // was opened for one, the submit updates that defect (same id) instead of
+ // adding a second one. The save-to-library back-flow is add-only — the
+ // defect came from the field, not the library, and editing must not
+ // silently write a second library row.
+ if (editingCustomDefectId && onUpdateCustomDefect) {
+ const edited = customDefects.find((cd) => cd.id === editingCustomDefectId);
+ onUpdateCustomDefect({ id: editingCustomDefectId, title, comment: customComment.trim(), category: customCategory, trade: customTrade || null, included: edited?.included !== false });
+ } else if (onAddCustomDefect) {
  onAddCustomDefect({ title, comment: customComment.trim(), category: customCategory, trade: customTrade || null });
  // Track H (B-20 back-flow) — optionally flow the field-authored defect back into
  // the tenant library so the next inspection finds it in search. Best-effort:
@@ -287,12 +297,27 @@ export function ItemEditor({
  if (saveToLibrary && onSaveDefectToLibrary) {
  onSaveDefectToLibrary({ title, comment: customComment.trim(), category: customCategory });
  }
+ }
  setCustomTitle("");
  setCustomComment("");
  setCustomCategory("recommendation");
  setCustomTrade("");
  setSaveToLibrary(false);
+ setEditingCustomDefectId(null);
  setCustomFormOpen(false);
+ };
+
+ // #514 — open the form pre-filled from a saved custom defect. The trade
+ // falls back to '' (not picked) and the library back-flow is off: this
+ // defect already exists, so nothing about it is new to the library.
+ const openEditCustomDefect = (defect: CustomDefect & { photos?: Array<{ key: string }> }) => {
+ setCustomTitle(defect.title);
+ setCustomComment(defect.comment ?? "");
+ setCustomCategory(defect.category);
+ setCustomTrade(defect.trade ?? "");
+ setSaveToLibrary(false);
+ setEditingCustomDefectId(defect.id);
+ setCustomFormOpen(true);
  };
 
  // Visible canned tabs (only tabs with entries). A plain derivation, NOT a
@@ -507,6 +532,9 @@ export function ItemEditor({
   libraryMatches={libraryMatches}
   customDefects={customDefects}
   onToggleCustomDefect={onToggleCustomDefect}
+  onEditCustomDefect={onUpdateCustomDefect ? openEditCustomDefect : undefined}
+  editingCustomDefectId={editingCustomDefectId}
+  setEditingCustomDefectId={setEditingCustomDefectId}
   onAddCustomDefect={onAddCustomDefect}
   customFormOpen={customFormOpen}
   customTitle={customTitle}
