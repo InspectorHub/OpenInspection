@@ -8,6 +8,10 @@ import { RatingButtonRow } from "./RatingButtonRow";
 import type { CannedTabId, LibraryMatch } from "./CannedCommentTabs";
 import type { StripPhoto } from "../media-studio/ItemPhotoStrip";
 import { findRatingLevel, resolveItemLevels, hasRatingCustom, orphanIsDefect, isMonitorLevel } from "../../shared/rating-levels";
+import { createCustomLimitation, includedLimitationCount, requiresLimitation } from "../../shared/limitations";
+import type { CustomCommentEntry } from "../../shared/results-doc.types";
+import { LimitationsPanel } from "../editor-shared/LimitationsPanel";
+import { MobileBottomDrawer } from "../MobileBottomDrawer";
 import { assessItemSummary } from "../../shared/summary-check";
 import { findRatingContradictions } from "../../shared/contradiction-lint";
 import type { CustomDefect } from "../../shared/custom-defects";
@@ -47,6 +51,8 @@ export function ItemEditor({
  onAddCustomDefect,
  onUpdateCustomDefect,
  onToggleCustomDefect,
+ onAddCustomLimitation,
+ onToggleCustomLimitation,
  defectStates,
  locationSuggestions,
  onDefectFields,
@@ -166,6 +172,16 @@ export function ItemEditor({
   !summaryAssessment.hasAnyDefect &&
   summaryAssessment.defectIgnored;
 
+ // NI reason (phone-ni-reason, NCHILLC's fork): a Not Inspected rating
+ // needs a recorded limitation, or the report prints a bare "Not
+ // inspected" the inspector cannot defend later. Template limitations the
+ // inspector included count, as do custom ones; an absent `included`
+ // reads as included.
+ const customLimitations = ((result.customComments as { limitations?: CustomCommentEntry[] } | undefined)?.limitations ?? []);
+ const templateLimitationsIncluded = ((result.tabs as { limitations?: Array<{ included?: boolean }> } | undefined)?.limitations ?? []).filter((l) => l.included).length;
+ const needsNiReason = requiresLimitation(activeLevel) && includedLimitationCount(templateLimitationsIncluded, customLimitations) === 0;
+ const [niSheetOpen, setNiSheetOpen] = useState(false);
+
  // Rating-model scheme v11.6, §3 — the defect area follows the rating.
  // Rating Defect auto-expands the defects tab; a keyboard rating also
  // opens the custom-defect form (its title input auto-focuses). Rating
@@ -272,7 +288,7 @@ export function ItemEditor({
  onAddDefectPhoto ? (
  <Button variant="ghost" size="sm" aria-busy={photoUploading ? true : undefined} aria-label={m.editor_item_add_defect_photo_aria()} icon={photoUploading ? uploadingIcon : addPhotoIcon}
  onClick={(e) => { e.preventDefault(); e.stopPropagation(); onAddDefectPhoto(target); }}
- className="mt-1.5 h-auto px-2 py-1 border border-dashed border-ih-border-strong text-ih-fg-3 hover:bg-transparent hover:border-ih-primary hover:text-ih-primary-text"
+ className="mt-1.5 h-auto min-h-11 px-2 py-1 border border-dashed border-ih-border-strong text-ih-fg-3 hover:bg-transparent hover:border-ih-primary hover:text-ih-primary-text"
  >
  {count > 0 ? (count === 1 ? m.editor_item_defect_photo_count_one({ count }) : m.editor_item_defect_photo_count_other({ count })) : m.editor_item_add_photo()}
  </Button>
@@ -424,6 +440,32 @@ export function ItemEditor({
  {m.editor_defect_prompt_ignored_marker()}
  </Button>
  </div>
+ )}
+
+ {/* NI reason (phone-ni-reason, NCHILLC's fork): rated Not Inspected with
+ no limitation recorded. A skipped reason stays in sight here instead of
+ surfacing only at publish; tapping opens the reason sheet (standard
+ one-tap reasons + free text), and the Limitations tab remains the
+ template-limitation path. */}
+ {needsNiReason && !niSheetOpen && (
+ <div>
+ <Button data-testid="ni-reason-needed" variant="secondary" size="sm" onClick={() => setNiSheetOpen(true)} className="min-h-11 w-full justify-between h-auto px-3 py-2 text-[15px] font-bold border-ih-watch/40 bg-ih-watch-bg text-ih-watch-fg">
+ <span>{m.editor_ni_reason_needed()}</span>
+ <span>{m.editor_ni_reason_add()}</span>
+ </Button>
+ </div>
+ )}
+ {niSheetOpen && item && (
+ <MobileBottomDrawer open onClose={() => setNiSheetOpen(false)} title={m.editor_ni_reason_title({ label: item.label })} heightFraction={0.6}>
+ <div className="p-4">
+ <LimitationsPanel
+ entries={customLimitations}
+ onAdd={(title) => onAddCustomLimitation?.(createCustomLimitation(title))}
+ onToggle={(id, included) => onToggleCustomLimitation?.(id, included)}
+ required
+ />
+ </div>
+ </MobileBottomDrawer>
  )}
 
  {/* Rating-model scheme v11.6, §3 — a Monitor rating pauses the advance;

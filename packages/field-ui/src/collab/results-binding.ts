@@ -205,6 +205,8 @@ export {
 } from './results-binding-photos';
 export {
     addCustomDefect,
+    addCustomLimitation,
+    toggleCustomLimitation,
     attachRepairItem,
     detachRepairItem,
     toggleCustomDefect,

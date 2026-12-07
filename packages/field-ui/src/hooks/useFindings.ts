@@ -198,6 +198,8 @@ export function useFindings(
     // #514 — an edit queues like an add: the upsert is keyed by the same id.
     updateCustomDefect: (sectionId, itemId, defect) => queueWrite((api) => api.updateCustomDefect(sectionId, itemId, defect)),
     toggleCustomDefect: (sectionId, itemId, customId, included) => queueWrite((api) => api.toggleCustomDefect(sectionId, itemId, customId, included)),
+    addCustomLimitation: (sectionId, itemId, limitation) => queueWrite((api) => api.addCustomLimitation(sectionId, itemId, limitation)),
+    toggleCustomLimitation: (sectionId, itemId, customId, included) => queueWrite((api) => api.toggleCustomLimitation(sectionId, itemId, customId, included)),
     setItemFlag: (sectionId, itemId, flag, value) => queueWrite((api) => api.setItemFlag(sectionId, itemId, flag, value)),
     attachRepairItem: (itemId, snap) => queueWrite((api) => api.attachRepairItem(itemId, snap)),
     detachRepairItem: (itemId, recommendationId) => queueWrite((api) => api.detachRepairItem(itemId, recommendationId)),

@@ -76,6 +76,9 @@ export interface ItemEditorProps {
   *  (best-effort; failure must not block the defect itself). */
  onSaveDefectToLibrary?: (input: { title: string; comment: string; category: CustomDefectCategory }) => void;
  onToggleCustomDefect?: (customId: string, included: boolean) => void;
+ /** NI reason path (shared/limitations) — a tapped or typed custom limitation. */
+ onAddCustomLimitation?: (entry: { id: string; title: string; comment: string; included: boolean }) => void;
+ onToggleCustomLimitation?: (customId: string, included: boolean) => void;
  /** FE-3 — open the photo picker targeting a specific defect row. */
  onAddDefectPhoto?: (target: { kind: "canned" | "custom"; id: string }) => void;
  defectStates?: Map<string, DefectFieldsValue>;

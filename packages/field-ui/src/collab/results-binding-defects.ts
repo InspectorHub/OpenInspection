@@ -34,6 +34,38 @@ export function addCustomDefect(
 }
 
 /**
+ * Add (or merge) a custom limitation entry into `customComments.limitations`.
+ * Keyed by `entry.id`. The NI reason path (shared/limitations): a tapped
+ * standard reason or a typed one lands here, and the report reads it as the
+ * Not Inspected reason through `notInspectedReasonFor`.
+ */
+export function addCustomLimitation(
+    doc: Y.Doc,
+    sectionId: string,
+    itemId: string,
+    entry: { id: string } & Record<string, unknown>,
+    unitId: string | null = null,
+): void {
+    upsertCustomComment(doc, findingKey(unitId, sectionId, itemId), 'limitations', entry);
+}
+
+/**
+ * Include or exclude a custom limitation entry, mirroring `toggleCustomDefect`.
+ * The entry itself stays (an excluded reason is still recorded, just not
+ * printed), so the toggle only flips `included`.
+ */
+export function toggleCustomLimitation(
+    doc: Y.Doc,
+    sectionId: string,
+    itemId: string,
+    customId: string,
+    included: boolean,
+    unitId: string | null = null,
+): void {
+    upsertCustomComment(doc, findingKey(unitId, sectionId, itemId), 'limitations', { id: customId, included });
+}
+
+/**
  * Attach a repair-item snapshot to the finding's recommendations list.
  * Keyed by `rec.recommendationId`.
  */
