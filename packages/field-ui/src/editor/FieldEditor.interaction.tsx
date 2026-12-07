@@ -199,6 +199,8 @@ export function useEditorInteraction(ctx: {
   // user-initiated and its result is visible immediately, so a
   // wrong-scope clone announces itself in a way a stolen keystroke does not.
   mode: prefsLoaded ? inspectionPrefs.autoAdvance : 'off',
+  // #493 — the tenant opted into advancing after a tap rating too.
+  advanceOnPointer: prefsLoaded && inspectionPrefs.autoAdvanceTouch === true,
   // Rating-model scheme v11.6, §3 — before the collab doc syncs, a
   // rating queues invisibly and its button only checks once the flush
   // lands; advancing on the 200ms timer would move off the item before
@@ -224,7 +226,7 @@ export function useEditorInteraction(ctx: {
   inspectionPrefs.autoAdvanceDelayMs,
   );
   },
-  [state.activeItemId, state.currentSection, state.activeItem, state.getResult, commitRating, state.advanceToNextUnrated, state.ratingLevels, prefsLoaded, inspectionPrefs.autoAdvance, inspectionPrefs.autoAdvanceDelayMs, notify, checkLeaveDefect, findings.ready],
+  [state.activeItemId, state.currentSection, state.activeItem, state.getResult, commitRating, state.advanceToNextUnrated, state.ratingLevels, prefsLoaded, inspectionPrefs.autoAdvance, inspectionPrefs.autoAdvanceTouch, inspectionPrefs.autoAdvanceDelayMs, notify, checkLeaveDefect, findings.ready],
   );
 
   /* ---------------------------------------------------------------- */
@@ -385,6 +387,7 @@ export function useEditorInteraction(ctx: {
   state.setActiveItemId(itemId);
   state.setSpeedMode(false);
   }}
+  sectionId={state.sectionIdForItem(shownSpeedItem.id) ?? ""}
   advanceOnRate={false}
   onUndoRating={undoSpeedRating}
   touch={isMobile}

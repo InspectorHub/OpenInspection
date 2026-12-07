@@ -62,6 +62,14 @@ describe('ratingAdvanceDecision', () => {
     expect(ratingAdvanceDecision({ source: 'pointer', level: plain, mode: 'keyboard' }).advance).toBe(false);
   });
 
+  it("#493 — 'keyboard' mode + autoAdvanceTouch: a tap advances too, unless the level pauses", () => {
+    expect(ratingAdvanceDecision({ source: 'pointer', level: plain, mode: 'keyboard', advanceOnPointer: true }).advance).toBe(true);
+    expect(ratingAdvanceDecision({ source: 'keyboard', level: plain, mode: 'keyboard', advanceOnPointer: true }).advance).toBe(true);
+    // A pausing level still stays put for its note, even with the opt-in.
+    expect(ratingAdvanceDecision({ source: 'pointer', level: pausing, mode: 'keyboard', advanceOnPointer: true }))
+      .toEqual({ advance: false, focusNotes: false });
+  });
+
   it("'always' mode advances for both sources on non-pausing levels", () => {
     expect(ratingAdvanceDecision({ source: 'pointer', level: plain, mode: 'always' }).advance).toBe(true);
     expect(ratingAdvanceDecision({ source: 'keyboard', level: plain, mode: 'always' }).advance).toBe(true);

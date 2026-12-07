@@ -180,6 +180,23 @@ function SettingsInspectionPage() {
                     <span className="text-[13px] font-mono tabular-nums w-20 text-right">{m.settings_inspection_autoadvance_delay_value({ ms: prefs.autoAdvanceDelayMs })}</span>
                 </div>
                 <p className="text-[12px] text-ih-fg-3 mt-1">{m.settings_inspection_autoadvance_delay_help()}</p>
+                {/* #493 — opt-in: a tap rating advances like the number keys. */}
+                <label className="flex items-start gap-2.5 mt-3 cursor-pointer">
+                    <input
+                        type="checkbox"
+                        className="mt-0.5"
+                        checked={prefs.autoAdvanceTouch}
+                        onChange={(e) => patch({ autoAdvanceTouch: e.target.checked })}
+                    />
+                    <span>
+                        <span className="block text-[13px] font-medium text-ih-fg-1">
+                            {m.settings_inspection_autoadvance_touch_label()}
+                        </span>
+                        <span className="block text-[12px] text-ih-fg-3">
+                            {m.settings_inspection_autoadvance_touch_help()}
+                        </span>
+                    </span>
+                </label>
             </section>
 
             <section>

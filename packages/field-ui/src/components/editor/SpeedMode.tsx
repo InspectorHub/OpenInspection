@@ -34,6 +34,12 @@ interface SpeedModeProps {
   onNextItem?: () => void;
   onPrevItem?: () => void;
   onJumpTo?: (sectionId: string, itemId: string) => void;
+  /**
+   * #493 — the section the current item belongs to. With `onJumpTo`, the
+   * "Add note / photo" button drops out of Speed Mode into the item editor
+   * at this item (notes, defects and photos all live there).
+   */
+  sectionId?: string;
   ratingLevels?: Array<{ id: string; label?: string; name?: string; abbreviation?: string; severity?: string }>;
   sections?: JumpToSection[];
   /**
@@ -145,6 +151,7 @@ export function SpeedMode({
   onNextItem,
   onPrevItem,
   onJumpTo,
+  sectionId,
   ratingLevels,
   sections,
   touch = false,
@@ -372,6 +379,20 @@ export function SpeedMode({
           <Button variant="secondary" onClick={onPrev} disabled={currentIndex === 0} className={touch ? TOUCH_NAV : undefined} icon={<Icon name="chevL" size={16} />}>{m.editor_speedmode_prev()}</Button>
           <Button variant="secondary" onClick={onNext} disabled={currentIndex >= totalCount - 1} className={touch ? TOUCH_NAV : undefined}>{m.common_next()} <Icon name="chevR" size={16} /></Button>
         </div>}
+        {/* #493 — one tap out of Speed Mode into the item editor at this item,
+            where notes, canned defects and photos all live. Speed Mode's own
+            overlay only carries the pause form; anything else needs the item. */}
+        {!finished && onJumpTo && sectionId && (
+          <div className={touch ? "mt-3" : "mt-4"}>
+            <Button
+              variant="secondary"
+              onClick={() => onJumpTo(sectionId, item.id)}
+              className={touch ? TOUCH_NAV : undefined}
+            >
+              {m.editor_speedmode_add_note_photo()}
+            </Button>
+          </div>
+        )}
       </div>
 
       {/* Touch: the Undo toast takes its own row ABOVE the tiles, so a tap meant for a tile cannot land on Undo. */}

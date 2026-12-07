@@ -13,6 +13,7 @@ export const DEFAULT_INSPECTION_PREFS: InspectionPrefs = {
     cloneDefault:       'rating_notes',
     autoAdvance:        'keyboard',
     autoAdvanceDelayMs: 200,
+    autoAdvanceTouch:   false,
     pinnedTagIds:       [],
     requireDefectFields: 'none',
     // Same value the server enforces when a company never chose one (server/lib/people/agent-repair-access.ts); a

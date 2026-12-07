@@ -223,6 +223,8 @@ export interface InspectionPrefs {
   cloneDefault: 'rating' | 'rating_notes' | 'all';
   autoAdvance: AutoAdvanceMode;
   autoAdvanceDelayMs: number;
+  /** #493 — when true, a tap rating also advances in 'keyboard' mode (default off: taps stay deliberate). */
+  autoAdvanceTouch: boolean;
   pinnedTagIds: string[];
   /** Which defect fields the publish gate requires tenant-wide. */
   requireDefectFields: 'none' | 'location' | 'trade' | 'both';
