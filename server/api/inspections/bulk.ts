@@ -208,6 +208,12 @@ const scheduleConflictsRoute = createRoute(withMcpMetadata({
                                 inspectionId: z.string().describe('Colliding inspection id'),
                                 propertyAddress: z.string().describe('Colliding inspection address'),
                                 date: z.string().describe('Colliding inspection date'),
+                                // #511 — the stored instant, so the caller can
+                                // show the collision's time (and link the job)
+                                // instead of an address alone. Null when the
+                                // row carries no instant.
+                                startMs: z.number().nullable().describe('Colliding inspection start, epoch milliseconds; null when unknown'),
+                                endMs: z.number().nullable().describe('Colliding inspection end, epoch milliseconds; null when unknown'),
                             })).describe('Same-day-hour collisions for this inspector'),
                         }).describe('Conflict payload'),
                     }).describe('Conflict response'),
@@ -217,7 +223,7 @@ const scheduleConflictsRoute = createRoute(withMcpMetadata({
         },
     },
     operationId: 'getScheduleConflicts',
-    description: "IA-6 — advisory same-day-hour collision check counting lead and helper assignments, for the inspector named by inspectorId (default: the caller). Returns the colliding inspections' ids, property addresses and dates. Callers render a warning; scheduling is never blocked. Available to owner, manager and inspector roles; checking an inspector other than yourself requires owner or manager, or an inspector granted the scheduleOthers capability, and other inspectors get 403.",
+    description: "IA-6 — advisory same-day-hour collision check counting lead and helper assignments, for the inspector named by inspectorId (default: the caller). Returns the colliding inspections' ids, property addresses, dates and stored instants. Callers render a warning; scheduling is never blocked. Available to owner, manager and inspector roles; checking an inspector other than yourself requires owner or manager, or an inspector granted the scheduleOthers capability, and other inspectors get 403.",
 }, { scopes: ['read'], tier: 'extended' }));
 
 const app = createApiRouter();

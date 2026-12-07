@@ -68,6 +68,25 @@ describe('findScheduleConflicts', () => {
         expect(result[0].propertyAddress).toBe('123 Main St');
     });
 
+    it('#511 — a hit carries the stored instant, so the warning can show its time', async () => {
+        // i1 has no stored instant (legacy row), so its times are null; i2
+        // does, and the caller formats those in the viewer's zone.
+        await db.insert(inspections).values({
+            id: I2, tenantId: TENANT_ID, propertyAddress: '456 Oak Ave', date: '2026-06-08T14:00:00Z',
+            status: 'scheduled', createdAt: new Date(), price: 0,
+            scheduledStartMs: new Date('2026-06-08T14:00:00Z'),
+            scheduledEndMs: new Date('2026-06-08T17:00:00Z'),
+        } as any);
+        await db.insert(inspectionInspectors).values([
+            { inspectionId: I2, userId: U2, tenantId: TENANT_ID, role: 'lead', createdAt: new Date() },
+        ] as any);
+        const result = await findScheduleConflicts(db as any, TENANT_ID, U2, '2026-06-08T14:30:00Z');
+        expect(result).toHaveLength(1);
+        expect(result[0].inspectionId).toBe(I2);
+        expect(result[0].startMs).toBe(Date.parse('2026-06-08T14:00:00Z'));
+        expect(result[0].endMs).toBe(Date.parse('2026-06-08T17:00:00Z'));
+    });
+
     it('2. u2 + 10:00 on same day → different hour → empty (no conflict)', async () => {
         const result = await findScheduleConflicts(db as any, TENANT_ID, U2, '2026-06-08T10:00:00Z');
         expect(result).toHaveLength(0);

@@ -31,7 +31,7 @@ export async function findScheduleConflicts(
     date: string,
     excludeId?: string,
     candidate?: { startMs: number | null; endMs: number | null },
-): Promise<Array<{ inspectionId: string; propertyAddress: string; date: string }>> {
+): Promise<Array<{ inspectionId: string; propertyAddress: string; date: string; startMs: number | null; endMs: number | null }>> {
     const dayPart = date.slice(0, 10);
 
     const rows = await db.select({
@@ -72,7 +72,17 @@ export async function findScheduleConflicts(
             // Either side lacks an instant → legacy same-day-hour bucket.
             return sameDayHour(String(r.date), date);
         })
-        .map(r => ({ inspectionId: r.id, propertyAddress: r.propertyAddress, date: String(r.date) }));
+        // #511 — the warning names the collision, so it has to carry the
+        // collision's time: the stored instant, epoch ms, for the caller to
+        // format in the viewer's zone. A row with no instant reports nulls
+        // and the caller falls back to the date string.
+        .map(r => ({
+            inspectionId: r.id,
+            propertyAddress: r.propertyAddress,
+            date: String(r.date),
+            startMs: ms(r.startMs),
+            endMs: ms(r.endMs),
+        }));
 }
 
 /** A booked inspection that time off would cover. Deliberately an id, a civil date and a time window: no address, no names. */

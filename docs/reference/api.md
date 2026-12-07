@@ -557,7 +557,7 @@ Count the live report links, and apply an expiry to every existing one.
 **Roles:** `owner`, `manager`
 
 #### `GET /api/inspections/schedule-conflicts`
-Advisory same-day-hour collision check for one inspector. Returns the colliding inspections' ids, property addresses and dates. Query: `date` (required), `inspectorId` (defaults to the caller), `excludeId`.
+Advisory same-day-hour collision check for one inspector. Returns the colliding inspections' ids, property addresses, dates and stored start/end instants (`startMs`/`endMs`, null when the booking carries no time). Query: `date` (required), `inspectorId` (defaults to the caller), `excludeId`.
 
 **Roles:** `owner`, `manager` and `inspector`. Checking an inspector other than yourself requires `owner` or `manager`, or an inspector granted the `scheduleOthers` capability; otherwise the response is 403. An inspector may always check their own schedule.
 

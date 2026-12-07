@@ -233,6 +233,9 @@ export interface ScheduleConflict {
   propertyAddress: string;
   date: string;
   inspectorId: string;
+  /** #511 — the stored instant, epoch ms; null when the row carries none. */
+  startMs: number | null;
+  endMs: number | null;
 }
 
 /**

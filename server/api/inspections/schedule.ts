@@ -163,7 +163,7 @@ app.openapi(scheduleRoute, async (c) => {
     const durationMin = body.durationMin ?? spanMin ?? row.durationMin ?? null;
     const endMs = durationMin != null ? startMs + durationMin * 60_000 : null;
 
-    const conflicts: Array<{ inspectionId: string; propertyAddress: string; date: string; inspectorId: string }> = [];
+    const conflicts: Array<{ inspectionId: string; propertyAddress: string; date: string; inspectorId: string; startMs: number | null; endMs: number | null }> = [];
     const assignees = [leadId, ...helperIds].filter((v): v is string => Boolean(v));
     for (const inspectorId of assignees) {
         const found = await findScheduleConflicts(

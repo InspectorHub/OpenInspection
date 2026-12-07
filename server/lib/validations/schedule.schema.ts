@@ -27,6 +27,10 @@ const ScheduleConflictSchema = z.object({
     propertyAddress: z.string().describe('Colliding inspection address.'),
     date: z.string().describe('Colliding inspection date.'),
     inspectorId: z.string().describe('The assigned inspector the collision belongs to.'),
+    // #511 — the stored instant, so the caller can show the collision's time
+    // instead of an address alone. Null when the row carries no instant.
+    startMs: z.number().nullable().describe('Colliding inspection start, epoch milliseconds; null when unknown.'),
+    endMs: z.number().nullable().describe('Colliding inspection end, epoch milliseconds; null when unknown.'),
 }).openapi('ScheduleConflict');
 
 export const RescheduleResponseSchema = z.object({

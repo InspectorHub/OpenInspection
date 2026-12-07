@@ -1,10 +1,13 @@
 import type { useFetcher } from "react-router";
+import { Link } from "react-router";
 import { Banner } from "@core/shared-ui";
+import { useDisplayLocale } from "~/hooks/useSessionContext";
+import { conflictTimeRange } from "~/lib/conflict-time";
 import { m } from "~/paraglide/messages";
 
 type ConflictFetcher = ReturnType<
   typeof useFetcher<{
-    conflicts: Array<{ inspectionId: string; propertyAddress: string; date: string }>;
+    conflicts: Array<{ inspectionId: string; propertyAddress: string; date: string; startMs: number | null; endMs: number | null }>;
   }>
 >;
 
@@ -40,6 +43,8 @@ export function ScheduleStep({
 }) {
   const holidayEffect = holidayFetcher.data?.effect ?? "none";
   const holidayName = holidayFetcher.data?.name;
+  const locale = useDisplayLocale();
+  const conflicts = conflictFetcher.data?.conflicts ?? [];
 
   return (
     <div className="space-y-4">
@@ -66,16 +71,35 @@ export function ScheduleStep({
       )}
       {/* IA-6 — advisory conflict warning; non-blocking. With no team
           step (solo tenants) the inspection goes to the creator, and
-          the conflict check covers them by default. */}
-      {(conflictFetcher.data?.conflicts?.length ?? 0) > 0 && (
+          the conflict check covers them by default.
+          #511 — an address alone does not let the inspector judge whether
+          the overlap is real. Each collision shows its time, in the zone
+          the booking is read in, and links to the job itself. */}
+      {conflicts.length > 0 && (
         <div className="rounded-md border border-ih-watch/40 bg-ih-watch-bg px-3 py-2">
           <p className="text-[12px] font-bold text-ih-watch-fg">
             <strong>{m.newinsp_conflict_title()}</strong>{" "}
-            {conflictFetcher.data!.conflicts.length === 1
-              ? m.newinsp_conflict_one({ address: conflictFetcher.data!.conflicts[0].propertyAddress })
-              : m.newinsp_conflict_many({ count: conflictFetcher.data!.conflicts.length })}{" "}
+            {conflicts.length === 1
+              ? m.newinsp_conflict_one({ address: conflicts[0].propertyAddress })
+              : m.newinsp_conflict_many({ count: conflicts.length })}{" "}
             {m.newinsp_conflict_suffix()}
           </p>
+          <ul className="mt-1.5 space-y-1">
+            {conflicts.map((conflict) => {
+              const time = conflictTimeRange(conflict, { locale, timeZone });
+              return (
+                <li key={conflict.inspectionId} className="text-[12px] text-ih-watch-fg">
+                  <Link
+                    to={`/inspections/${conflict.inspectionId}`}
+                    className="font-bold underline"
+                  >
+                    {conflict.propertyAddress}
+                  </Link>
+                  {time && <span> — {time}</span>}
+                </li>
+              );
+            })}
+          </ul>
         </div>
       )}
     </div>

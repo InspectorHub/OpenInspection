@@ -12,7 +12,7 @@ export function useWizardSchedule(schedulingTz: string, initialDate?: string) {
   // IA-6 — advisory schedule conflict detection (separate fetcher to avoid
   // cancelling the submit fetcher; B-17 convention).
   const conflictFetcher = useFetcher<{
-    conflicts: Array<{ inspectionId: string; propertyAddress: string; date: string }>;
+    conflicts: Array<{ inspectionId: string; propertyAddress: string; date: string; startMs: number | null; endMs: number | null }>;
   }>();
   const holidayFetcher = useFetcher<{
     effect: "none" | "block" | "advisory";
