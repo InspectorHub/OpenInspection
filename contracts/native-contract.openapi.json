@@ -1418,6 +1418,14 @@
                                                   "orderDeviationConfirmed": {
                                                     "type": "boolean",
                                                     "description": "The owner explicitly confirmed the current order even though it deviates from good-to-bad; cleared when the order is edited again."
+                                                  },
+                                                  "abbreviations": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                      "type": "string",
+                                                      "minLength": 1
+                                                    },
+                                                    "description": "Owner-edited abbreviations, word to abbreviation. Only deviations from the derived default (same-label inheritance, else the first-3-letters default) are stored, so inheritance stays live when the standard changes."
                                                   }
                                                 },
                                                 "additionalProperties": false,
@@ -1619,6 +1627,14 @@
                                               "orderDeviationConfirmed": {
                                                 "type": "boolean",
                                                 "description": "The owner explicitly confirmed the current order even though it deviates from good-to-bad; cleared when the order is edited again."
+                                              },
+                                              "abbreviations": {
+                                                "type": "object",
+                                                "additionalProperties": {
+                                                  "type": "string",
+                                                  "minLength": 1
+                                                },
+                                                "description": "Owner-edited abbreviations, word to abbreviation. Only deviations from the derived default (same-label inheritance, else the first-3-letters default) are stored, so inheritance stays live when the standard changes."
                                               }
                                             },
                                             "additionalProperties": false,
@@ -1964,6 +1980,14 @@
                                                   "orderDeviationConfirmed": {
                                                     "type": "boolean",
                                                     "description": "The owner explicitly confirmed the current order even though it deviates from good-to-bad; cleared when the order is edited again."
+                                                  },
+                                                  "abbreviations": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                      "type": "string",
+                                                      "minLength": 1
+                                                    },
+                                                    "description": "Owner-edited abbreviations, word to abbreviation. Only deviations from the derived default (same-label inheritance, else the first-3-letters default) are stored, so inheritance stays live when the standard changes."
                                                   }
                                                 },
                                                 "additionalProperties": false,
@@ -2366,6 +2390,14 @@
                                                   "orderDeviationConfirmed": {
                                                     "type": "boolean",
                                                     "description": "The owner explicitly confirmed the current order even though it deviates from good-to-bad; cleared when the order is edited again."
+                                                  },
+                                                  "abbreviations": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                      "type": "string",
+                                                      "minLength": 1
+                                                    },
+                                                    "description": "Owner-edited abbreviations, word to abbreviation. Only deviations from the derived default (same-label inheritance, else the first-3-letters default) are stored, so inheritance stays live when the standard changes."
                                                   }
                                                 },
                                                 "additionalProperties": false,
@@ -2726,6 +2758,14 @@
                                                   "orderDeviationConfirmed": {
                                                     "type": "boolean",
                                                     "description": "The owner explicitly confirmed the current order even though it deviates from good-to-bad; cleared when the order is edited again."
+                                                  },
+                                                  "abbreviations": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                      "type": "string",
+                                                      "minLength": 1
+                                                    },
+                                                    "description": "Owner-edited abbreviations, word to abbreviation. Only deviations from the derived default (same-label inheritance, else the first-3-letters default) are stored, so inheritance stays live when the standard changes."
                                                   }
                                                 },
                                                 "additionalProperties": false,
@@ -3128,6 +3168,14 @@
                                                   "orderDeviationConfirmed": {
                                                     "type": "boolean",
                                                     "description": "The owner explicitly confirmed the current order even though it deviates from good-to-bad; cleared when the order is edited again."
+                                                  },
+                                                  "abbreviations": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                      "type": "string",
+                                                      "minLength": 1
+                                                    },
+                                                    "description": "Owner-edited abbreviations, word to abbreviation. Only deviations from the derived default (same-label inheritance, else the first-3-letters default) are stored, so inheritance stays live when the standard changes."
                                                   }
                                                 },
                                                 "additionalProperties": false,
@@ -3530,6 +3578,14 @@
                                                   "orderDeviationConfirmed": {
                                                     "type": "boolean",
                                                     "description": "The owner explicitly confirmed the current order even though it deviates from good-to-bad; cleared when the order is edited again."
+                                                  },
+                                                  "abbreviations": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                      "type": "string",
+                                                      "minLength": 1
+                                                    },
+                                                    "description": "Owner-edited abbreviations, word to abbreviation. Only deviations from the derived default (same-label inheritance, else the first-3-letters default) are stored, so inheritance stays live when the standard changes."
                                                   }
                                                 },
                                                 "additionalProperties": false,
@@ -3932,6 +3988,14 @@
                                                   "orderDeviationConfirmed": {
                                                     "type": "boolean",
                                                     "description": "The owner explicitly confirmed the current order even though it deviates from good-to-bad; cleared when the order is edited again."
+                                                  },
+                                                  "abbreviations": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                      "type": "string",
+                                                      "minLength": 1
+                                                    },
+                                                    "description": "Owner-edited abbreviations, word to abbreviation. Only deviations from the derived default (same-label inheritance, else the first-3-letters default) are stored, so inheritance stays live when the standard changes."
                                                   }
                                                 },
                                                 "additionalProperties": false,
@@ -4334,6 +4398,14 @@
                                                   "orderDeviationConfirmed": {
                                                     "type": "boolean",
                                                     "description": "The owner explicitly confirmed the current order even though it deviates from good-to-bad; cleared when the order is edited again."
+                                                  },
+                                                  "abbreviations": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                      "type": "string",
+                                                      "minLength": 1
+                                                    },
+                                                    "description": "Owner-edited abbreviations, word to abbreviation. Only deviations from the derived default (same-label inheritance, else the first-3-letters default) are stored, so inheritance stays live when the standard changes."
                                                   }
                                                 },
                                                 "additionalProperties": false,
@@ -4694,6 +4766,14 @@
                                                   "orderDeviationConfirmed": {
                                                     "type": "boolean",
                                                     "description": "The owner explicitly confirmed the current order even though it deviates from good-to-bad; cleared when the order is edited again."
+                                                  },
+                                                  "abbreviations": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                      "type": "string",
+                                                      "minLength": 1
+                                                    },
+                                                    "description": "Owner-edited abbreviations, word to abbreviation. Only deviations from the derived default (same-label inheritance, else the first-3-letters default) are stored, so inheritance stays live when the standard changes."
                                                   }
                                                 },
                                                 "additionalProperties": false,
@@ -5537,6 +5617,14 @@
                                                   "orderDeviationConfirmed": {
                                                     "type": "boolean",
                                                     "description": "The owner explicitly confirmed the current order even though it deviates from good-to-bad; cleared when the order is edited again."
+                                                  },
+                                                  "abbreviations": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                      "type": "string",
+                                                      "minLength": 1
+                                                    },
+                                                    "description": "Owner-edited abbreviations, word to abbreviation. Only deviations from the derived default (same-label inheritance, else the first-3-letters default) are stored, so inheritance stays live when the standard changes."
                                                   }
                                                 },
                                                 "additionalProperties": false,
@@ -5738,6 +5826,14 @@
                                               "orderDeviationConfirmed": {
                                                 "type": "boolean",
                                                 "description": "The owner explicitly confirmed the current order even though it deviates from good-to-bad; cleared when the order is edited again."
+                                              },
+                                              "abbreviations": {
+                                                "type": "object",
+                                                "additionalProperties": {
+                                                  "type": "string",
+                                                  "minLength": 1
+                                                },
+                                                "description": "Owner-edited abbreviations, word to abbreviation. Only deviations from the derived default (same-label inheritance, else the first-3-letters default) are stored, so inheritance stays live when the standard changes."
                                               }
                                             },
                                             "additionalProperties": false,
@@ -6083,6 +6179,14 @@
                                                   "orderDeviationConfirmed": {
                                                     "type": "boolean",
                                                     "description": "The owner explicitly confirmed the current order even though it deviates from good-to-bad; cleared when the order is edited again."
+                                                  },
+                                                  "abbreviations": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                      "type": "string",
+                                                      "minLength": 1
+                                                    },
+                                                    "description": "Owner-edited abbreviations, word to abbreviation. Only deviations from the derived default (same-label inheritance, else the first-3-letters default) are stored, so inheritance stays live when the standard changes."
                                                   }
                                                 },
                                                 "additionalProperties": false,
@@ -6485,6 +6589,14 @@
                                                   "orderDeviationConfirmed": {
                                                     "type": "boolean",
                                                     "description": "The owner explicitly confirmed the current order even though it deviates from good-to-bad; cleared when the order is edited again."
+                                                  },
+                                                  "abbreviations": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                      "type": "string",
+                                                      "minLength": 1
+                                                    },
+                                                    "description": "Owner-edited abbreviations, word to abbreviation. Only deviations from the derived default (same-label inheritance, else the first-3-letters default) are stored, so inheritance stays live when the standard changes."
                                                   }
                                                 },
                                                 "additionalProperties": false,
@@ -6845,6 +6957,14 @@
                                                   "orderDeviationConfirmed": {
                                                     "type": "boolean",
                                                     "description": "The owner explicitly confirmed the current order even though it deviates from good-to-bad; cleared when the order is edited again."
+                                                  },
+                                                  "abbreviations": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                      "type": "string",
+                                                      "minLength": 1
+                                                    },
+                                                    "description": "Owner-edited abbreviations, word to abbreviation. Only deviations from the derived default (same-label inheritance, else the first-3-letters default) are stored, so inheritance stays live when the standard changes."
                                                   }
                                                 },
                                                 "additionalProperties": false,
@@ -7247,6 +7367,14 @@
                                                   "orderDeviationConfirmed": {
                                                     "type": "boolean",
                                                     "description": "The owner explicitly confirmed the current order even though it deviates from good-to-bad; cleared when the order is edited again."
+                                                  },
+                                                  "abbreviations": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                      "type": "string",
+                                                      "minLength": 1
+                                                    },
+                                                    "description": "Owner-edited abbreviations, word to abbreviation. Only deviations from the derived default (same-label inheritance, else the first-3-letters default) are stored, so inheritance stays live when the standard changes."
                                                   }
                                                 },
                                                 "additionalProperties": false,
@@ -7649,6 +7777,14 @@
                                                   "orderDeviationConfirmed": {
                                                     "type": "boolean",
                                                     "description": "The owner explicitly confirmed the current order even though it deviates from good-to-bad; cleared when the order is edited again."
+                                                  },
+                                                  "abbreviations": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                      "type": "string",
+                                                      "minLength": 1
+                                                    },
+                                                    "description": "Owner-edited abbreviations, word to abbreviation. Only deviations from the derived default (same-label inheritance, else the first-3-letters default) are stored, so inheritance stays live when the standard changes."
                                                   }
                                                 },
                                                 "additionalProperties": false,
@@ -8051,6 +8187,14 @@
                                                   "orderDeviationConfirmed": {
                                                     "type": "boolean",
                                                     "description": "The owner explicitly confirmed the current order even though it deviates from good-to-bad; cleared when the order is edited again."
+                                                  },
+                                                  "abbreviations": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                      "type": "string",
+                                                      "minLength": 1
+                                                    },
+                                                    "description": "Owner-edited abbreviations, word to abbreviation. Only deviations from the derived default (same-label inheritance, else the first-3-letters default) are stored, so inheritance stays live when the standard changes."
                                                   }
                                                 },
                                                 "additionalProperties": false,
@@ -8453,6 +8597,14 @@
                                                   "orderDeviationConfirmed": {
                                                     "type": "boolean",
                                                     "description": "The owner explicitly confirmed the current order even though it deviates from good-to-bad; cleared when the order is edited again."
+                                                  },
+                                                  "abbreviations": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                      "type": "string",
+                                                      "minLength": 1
+                                                    },
+                                                    "description": "Owner-edited abbreviations, word to abbreviation. Only deviations from the derived default (same-label inheritance, else the first-3-letters default) are stored, so inheritance stays live when the standard changes."
                                                   }
                                                 },
                                                 "additionalProperties": false,
@@ -8813,6 +8965,14 @@
                                                   "orderDeviationConfirmed": {
                                                     "type": "boolean",
                                                     "description": "The owner explicitly confirmed the current order even though it deviates from good-to-bad; cleared when the order is edited again."
+                                                  },
+                                                  "abbreviations": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                      "type": "string",
+                                                      "minLength": 1
+                                                    },
+                                                    "description": "Owner-edited abbreviations, word to abbreviation. Only deviations from the derived default (same-label inheritance, else the first-3-letters default) are stored, so inheritance stays live when the standard changes."
                                                   }
                                                 },
                                                 "additionalProperties": false,
@@ -14487,6 +14647,14 @@
                                               "orderDeviationConfirmed": {
                                                 "type": "boolean",
                                                 "description": "The owner explicitly confirmed the current order even though it deviates from good-to-bad; cleared when the order is edited again."
+                                              },
+                                              "abbreviations": {
+                                                "type": "object",
+                                                "additionalProperties": {
+                                                  "type": "string",
+                                                  "minLength": 1
+                                                },
+                                                "description": "Owner-edited abbreviations, word to abbreviation. Only deviations from the derived default (same-label inheritance, else the first-3-letters default) are stored, so inheritance stays live when the standard changes."
                                               }
                                             },
                                             "additionalProperties": false,
@@ -14688,6 +14856,14 @@
                                           "orderDeviationConfirmed": {
                                             "type": "boolean",
                                             "description": "The owner explicitly confirmed the current order even though it deviates from good-to-bad; cleared when the order is edited again."
+                                          },
+                                          "abbreviations": {
+                                            "type": "object",
+                                            "additionalProperties": {
+                                              "type": "string",
+                                              "minLength": 1
+                                            },
+                                            "description": "Owner-edited abbreviations, word to abbreviation. Only deviations from the derived default (same-label inheritance, else the first-3-letters default) are stored, so inheritance stays live when the standard changes."
                                           }
                                         },
                                         "additionalProperties": false,
@@ -15033,6 +15209,14 @@
                                               "orderDeviationConfirmed": {
                                                 "type": "boolean",
                                                 "description": "The owner explicitly confirmed the current order even though it deviates from good-to-bad; cleared when the order is edited again."
+                                              },
+                                              "abbreviations": {
+                                                "type": "object",
+                                                "additionalProperties": {
+                                                  "type": "string",
+                                                  "minLength": 1
+                                                },
+                                                "description": "Owner-edited abbreviations, word to abbreviation. Only deviations from the derived default (same-label inheritance, else the first-3-letters default) are stored, so inheritance stays live when the standard changes."
                                               }
                                             },
                                             "additionalProperties": false,
@@ -15435,6 +15619,14 @@
                                               "orderDeviationConfirmed": {
                                                 "type": "boolean",
                                                 "description": "The owner explicitly confirmed the current order even though it deviates from good-to-bad; cleared when the order is edited again."
+                                              },
+                                              "abbreviations": {
+                                                "type": "object",
+                                                "additionalProperties": {
+                                                  "type": "string",
+                                                  "minLength": 1
+                                                },
+                                                "description": "Owner-edited abbreviations, word to abbreviation. Only deviations from the derived default (same-label inheritance, else the first-3-letters default) are stored, so inheritance stays live when the standard changes."
                                               }
                                             },
                                             "additionalProperties": false,
@@ -15795,6 +15987,14 @@
                                               "orderDeviationConfirmed": {
                                                 "type": "boolean",
                                                 "description": "The owner explicitly confirmed the current order even though it deviates from good-to-bad; cleared when the order is edited again."
+                                              },
+                                              "abbreviations": {
+                                                "type": "object",
+                                                "additionalProperties": {
+                                                  "type": "string",
+                                                  "minLength": 1
+                                                },
+                                                "description": "Owner-edited abbreviations, word to abbreviation. Only deviations from the derived default (same-label inheritance, else the first-3-letters default) are stored, so inheritance stays live when the standard changes."
                                               }
                                             },
                                             "additionalProperties": false,
@@ -16197,6 +16397,14 @@
                                               "orderDeviationConfirmed": {
                                                 "type": "boolean",
                                                 "description": "The owner explicitly confirmed the current order even though it deviates from good-to-bad; cleared when the order is edited again."
+                                              },
+                                              "abbreviations": {
+                                                "type": "object",
+                                                "additionalProperties": {
+                                                  "type": "string",
+                                                  "minLength": 1
+                                                },
+                                                "description": "Owner-edited abbreviations, word to abbreviation. Only deviations from the derived default (same-label inheritance, else the first-3-letters default) are stored, so inheritance stays live when the standard changes."
                                               }
                                             },
                                             "additionalProperties": false,
@@ -16599,6 +16807,14 @@
                                               "orderDeviationConfirmed": {
                                                 "type": "boolean",
                                                 "description": "The owner explicitly confirmed the current order even though it deviates from good-to-bad; cleared when the order is edited again."
+                                              },
+                                              "abbreviations": {
+                                                "type": "object",
+                                                "additionalProperties": {
+                                                  "type": "string",
+                                                  "minLength": 1
+                                                },
+                                                "description": "Owner-edited abbreviations, word to abbreviation. Only deviations from the derived default (same-label inheritance, else the first-3-letters default) are stored, so inheritance stays live when the standard changes."
                                               }
                                             },
                                             "additionalProperties": false,
@@ -17001,6 +17217,14 @@
                                               "orderDeviationConfirmed": {
                                                 "type": "boolean",
                                                 "description": "The owner explicitly confirmed the current order even though it deviates from good-to-bad; cleared when the order is edited again."
+                                              },
+                                              "abbreviations": {
+                                                "type": "object",
+                                                "additionalProperties": {
+                                                  "type": "string",
+                                                  "minLength": 1
+                                                },
+                                                "description": "Owner-edited abbreviations, word to abbreviation. Only deviations from the derived default (same-label inheritance, else the first-3-letters default) are stored, so inheritance stays live when the standard changes."
                                               }
                                             },
                                             "additionalProperties": false,
@@ -17403,6 +17627,14 @@
                                               "orderDeviationConfirmed": {
                                                 "type": "boolean",
                                                 "description": "The owner explicitly confirmed the current order even though it deviates from good-to-bad; cleared when the order is edited again."
+                                              },
+                                              "abbreviations": {
+                                                "type": "object",
+                                                "additionalProperties": {
+                                                  "type": "string",
+                                                  "minLength": 1
+                                                },
+                                                "description": "Owner-edited abbreviations, word to abbreviation. Only deviations from the derived default (same-label inheritance, else the first-3-letters default) are stored, so inheritance stays live when the standard changes."
                                               }
                                             },
                                             "additionalProperties": false,
@@ -17763,6 +17995,14 @@
                                               "orderDeviationConfirmed": {
                                                 "type": "boolean",
                                                 "description": "The owner explicitly confirmed the current order even though it deviates from good-to-bad; cleared when the order is edited again."
+                                              },
+                                              "abbreviations": {
+                                                "type": "object",
+                                                "additionalProperties": {
+                                                  "type": "string",
+                                                  "minLength": 1
+                                                },
+                                                "description": "Owner-edited abbreviations, word to abbreviation. Only deviations from the derived default (same-label inheritance, else the first-3-letters default) are stored, so inheritance stays live when the standard changes."
                                               }
                                             },
                                             "additionalProperties": false,
@@ -19445,6 +19685,14 @@
                                       "orderDeviationConfirmed": {
                                         "type": "boolean",
                                         "description": "The owner explicitly confirmed the current order even though it deviates from good-to-bad; cleared when the order is edited again."
+                                      },
+                                      "abbreviations": {
+                                        "type": "object",
+                                        "additionalProperties": {
+                                          "type": "string",
+                                          "minLength": 1
+                                        },
+                                        "description": "Owner-edited abbreviations, word to abbreviation. Only deviations from the derived default (same-label inheritance, else the first-3-letters default) are stored, so inheritance stays live when the standard changes."
                                       }
                                     },
                                     "additionalProperties": false,
@@ -19646,6 +19894,14 @@
                                   "orderDeviationConfirmed": {
                                     "type": "boolean",
                                     "description": "The owner explicitly confirmed the current order even though it deviates from good-to-bad; cleared when the order is edited again."
+                                  },
+                                  "abbreviations": {
+                                    "type": "object",
+                                    "additionalProperties": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "description": "Owner-edited abbreviations, word to abbreviation. Only deviations from the derived default (same-label inheritance, else the first-3-letters default) are stored, so inheritance stays live when the standard changes."
                                   }
                                 },
                                 "additionalProperties": false,
@@ -19991,6 +20247,14 @@
                                       "orderDeviationConfirmed": {
                                         "type": "boolean",
                                         "description": "The owner explicitly confirmed the current order even though it deviates from good-to-bad; cleared when the order is edited again."
+                                      },
+                                      "abbreviations": {
+                                        "type": "object",
+                                        "additionalProperties": {
+                                          "type": "string",
+                                          "minLength": 1
+                                        },
+                                        "description": "Owner-edited abbreviations, word to abbreviation. Only deviations from the derived default (same-label inheritance, else the first-3-letters default) are stored, so inheritance stays live when the standard changes."
                                       }
                                     },
                                     "additionalProperties": false,
@@ -20393,6 +20657,14 @@
                                       "orderDeviationConfirmed": {
                                         "type": "boolean",
                                         "description": "The owner explicitly confirmed the current order even though it deviates from good-to-bad; cleared when the order is edited again."
+                                      },
+                                      "abbreviations": {
+                                        "type": "object",
+                                        "additionalProperties": {
+                                          "type": "string",
+                                          "minLength": 1
+                                        },
+                                        "description": "Owner-edited abbreviations, word to abbreviation. Only deviations from the derived default (same-label inheritance, else the first-3-letters default) are stored, so inheritance stays live when the standard changes."
                                       }
                                     },
                                     "additionalProperties": false,
@@ -20753,6 +21025,14 @@
                                       "orderDeviationConfirmed": {
                                         "type": "boolean",
                                         "description": "The owner explicitly confirmed the current order even though it deviates from good-to-bad; cleared when the order is edited again."
+                                      },
+                                      "abbreviations": {
+                                        "type": "object",
+                                        "additionalProperties": {
+                                          "type": "string",
+                                          "minLength": 1
+                                        },
+                                        "description": "Owner-edited abbreviations, word to abbreviation. Only deviations from the derived default (same-label inheritance, else the first-3-letters default) are stored, so inheritance stays live when the standard changes."
                                       }
                                     },
                                     "additionalProperties": false,
@@ -21155,6 +21435,14 @@
                                       "orderDeviationConfirmed": {
                                         "type": "boolean",
                                         "description": "The owner explicitly confirmed the current order even though it deviates from good-to-bad; cleared when the order is edited again."
+                                      },
+                                      "abbreviations": {
+                                        "type": "object",
+                                        "additionalProperties": {
+                                          "type": "string",
+                                          "minLength": 1
+                                        },
+                                        "description": "Owner-edited abbreviations, word to abbreviation. Only deviations from the derived default (same-label inheritance, else the first-3-letters default) are stored, so inheritance stays live when the standard changes."
                                       }
                                     },
                                     "additionalProperties": false,
@@ -21557,6 +21845,14 @@
                                       "orderDeviationConfirmed": {
                                         "type": "boolean",
                                         "description": "The owner explicitly confirmed the current order even though it deviates from good-to-bad; cleared when the order is edited again."
+                                      },
+                                      "abbreviations": {
+                                        "type": "object",
+                                        "additionalProperties": {
+                                          "type": "string",
+                                          "minLength": 1
+                                        },
+                                        "description": "Owner-edited abbreviations, word to abbreviation. Only deviations from the derived default (same-label inheritance, else the first-3-letters default) are stored, so inheritance stays live when the standard changes."
                                       }
                                     },
                                     "additionalProperties": false,
@@ -21959,6 +22255,14 @@
                                       "orderDeviationConfirmed": {
                                         "type": "boolean",
                                         "description": "The owner explicitly confirmed the current order even though it deviates from good-to-bad; cleared when the order is edited again."
+                                      },
+                                      "abbreviations": {
+                                        "type": "object",
+                                        "additionalProperties": {
+                                          "type": "string",
+                                          "minLength": 1
+                                        },
+                                        "description": "Owner-edited abbreviations, word to abbreviation. Only deviations from the derived default (same-label inheritance, else the first-3-letters default) are stored, so inheritance stays live when the standard changes."
                                       }
                                     },
                                     "additionalProperties": false,
@@ -22361,6 +22665,14 @@
                                       "orderDeviationConfirmed": {
                                         "type": "boolean",
                                         "description": "The owner explicitly confirmed the current order even though it deviates from good-to-bad; cleared when the order is edited again."
+                                      },
+                                      "abbreviations": {
+                                        "type": "object",
+                                        "additionalProperties": {
+                                          "type": "string",
+                                          "minLength": 1
+                                        },
+                                        "description": "Owner-edited abbreviations, word to abbreviation. Only deviations from the derived default (same-label inheritance, else the first-3-letters default) are stored, so inheritance stays live when the standard changes."
                                       }
                                     },
                                     "additionalProperties": false,
@@ -22721,6 +23033,14 @@
                                       "orderDeviationConfirmed": {
                                         "type": "boolean",
                                         "description": "The owner explicitly confirmed the current order even though it deviates from good-to-bad; cleared when the order is edited again."
+                                      },
+                                      "abbreviations": {
+                                        "type": "object",
+                                        "additionalProperties": {
+                                          "type": "string",
+                                          "minLength": 1
+                                        },
+                                        "description": "Owner-edited abbreviations, word to abbreviation. Only deviations from the derived default (same-label inheritance, else the first-3-letters default) are stored, so inheritance stays live when the standard changes."
                                       }
                                     },
                                     "additionalProperties": false,
@@ -25626,6 +25946,14 @@
                           "orderDeviationConfirmed": {
                             "type": "boolean",
                             "description": "The owner explicitly confirmed the current order even though it deviates from good-to-bad; cleared when the order is edited again."
+                          },
+                          "abbreviations": {
+                            "type": "object",
+                            "additionalProperties": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "description": "Owner-edited abbreviations, word to abbreviation. Only deviations from the derived default (same-label inheritance, else the first-3-letters default) are stored, so inheritance stays live when the standard changes."
                           }
                         },
                         "additionalProperties": false,

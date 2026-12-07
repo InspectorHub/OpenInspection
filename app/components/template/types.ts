@@ -138,6 +138,11 @@ interface RatingCustom {
   defectOptions?: string[];
   pendingDefectReview?: string[];
   orderDeviationConfirmed?: boolean;
+  /** Owner-edited abbreviations, word → abbreviation. Only deviations from
+   *  the derived default (same-label inheritance, else the first-3-letters
+   *  default) are stored, so inheritance stays live when the standard
+   *  changes; absent or empty means "derive them all". */
+  abbreviations?: Record<string, string>;
 }
 
 /** Rich-item data parked on a non-rich item across a type switch (#481

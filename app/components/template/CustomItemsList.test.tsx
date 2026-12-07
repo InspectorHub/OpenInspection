@@ -121,4 +121,23 @@ describe("CustomItemsList", () => {
         expect(screen.getByText("Shingles")).toBeTruthy();
         expect(screen.queryByText("Flashing")).toBeNull();
     });
+
+    it("the per-row button opens the per-item editor for that row", () => {
+        const onCustomizeItem = vi.fn();
+        render(
+            <CustomItemsList
+                sections={makeSections()}
+                standardLevels={STANDARD}
+                updateSections={vi.fn()}
+                onJumpToItem={vi.fn()}
+                onCustomizeItem={onCustomizeItem}
+            />,
+        );
+        const buttons = screen.getAllByText("Customize rating options");
+        expect(buttons).toHaveLength(2);
+        fireEvent.click(buttons[0]!);
+        expect(onCustomizeItem).toHaveBeenCalledWith("i-custom");
+        fireEvent.click(buttons[1]!);
+        expect(onCustomizeItem).toHaveBeenCalledWith("i-follow");
+    });
 });

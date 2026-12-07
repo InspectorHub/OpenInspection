@@ -155,6 +155,11 @@ export interface RatingCustom {
     /** The owner explicitly confirmed the item's current order even though it
      *  deviates from good-to-bad; cleared when the order is edited again. */
     orderDeviationConfirmed?: boolean;
+    /** Owner-edited abbreviations, word → abbreviation. Only deviations
+     *  from the derived default (same-label inheritance, else
+     *  `defaultAbbreviation`) are stored, so inheritance stays live when
+     *  the standard changes; absent or empty means "derive them all". */
+    abbreviations?: Record<string, string>;
 }
 
 /**

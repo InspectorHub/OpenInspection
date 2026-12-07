@@ -51,6 +51,7 @@
   "editor_shared_edit_label": "Editar {label}",
   "editor_shared_menu_rename": "Cambiar nombre",
   "editor_shared_menu_duplicate": "Duplicar",
+  "editor_shared_menu_customize_rating": "Personalizar opciones de calificación",
   "editor_shared_menu_move_up": "Subir",
   "editor_shared_menu_move_down": "Bajar",
   "editor_shared_add_item": "+ Agregar elemento",

@@ -37,6 +37,9 @@ export interface TemplateEditRightRailProps {
   allSections: TemplateSection[];
   standardLevels: RatingLevel[];
   onJumpToCustomItem: (sectionId: string, itemId: string) => void;
+  /** Per-item rating editor (§8) — the list's per-row button opens the
+   *  editor for that row's item. */
+  onCustomizeItem: (itemId: string) => void;
 }
 
 export function TemplateEditRightRail(props: TemplateEditRightRailProps) {
@@ -44,7 +47,7 @@ export function TemplateEditRightRail(props: TemplateEditRightRailProps) {
     selectedItem, previewMode, rightRail, onRightRailChange, sectionItems,
     activeSection, editingItem, updateItem, choicesText, setChoicesText,
     updateSections, addCannedToItem, removeCannedFromItem, onOpenLibrary, categoryColor,
-    allSections, standardLevels, onJumpToCustomItem,
+    allSections, standardLevels, onJumpToCustomItem, onCustomizeItem,
   } = props;
   return (
     <>
@@ -72,6 +75,7 @@ export function TemplateEditRightRail(props: TemplateEditRightRailProps) {
                   standardLevels={standardLevels}
                   updateSections={updateSections}
                   onJumpToItem={onJumpToCustomItem}
+                  onCustomizeItem={onCustomizeItem}
                 />
               )}
 

@@ -6,9 +6,10 @@
 import type { ComponentProps } from "react";
 import { CommentLibraryDrawer } from "@core/field-ui/components/editor/CommentLibraryDrawer";
 import { RatingSystemEditor } from "~/components/RatingSystemEditor";
+import { PerItemRatingEditor } from "~/components/template/PerItemRatingEditor";
 import { useCannedComments } from "@core/field-ui/hooks/useCannedComments";
 import { TAB_SEVERITY, type CannedTab } from "~/lib/editor/canned-from-library";
-import type { TemplateItem, TemplateSection } from "~/components/template/types";
+import type { RatingLevel, TemplateItem, TemplateSection } from "~/components/template/types";
 
 export interface TemplateEditOverlaysProps {
   libraryTab: CannedTab | null;
@@ -29,6 +30,14 @@ export interface TemplateEditOverlaysProps {
   /** Rating-model scheme v11.6, §8 — the template's rich items' word lists,
    *  for the editor's live follow/custom counts. */
   itemWords?: ComponentProps<typeof RatingSystemEditor>["itemWords"];
+  /** Per-item rating editor (§8) — the item being customized (null when the
+   *  modal is closed) and the template standard it pre-fills from. The
+   *  save-back handler stays in the route file and arrives here as a prop,
+   *  like the rating-system one. */
+  customizingItem?: TemplateItem | null;
+  standardLevels?: RatingLevel[];
+  onSaveCustomRating?: ComponentProps<typeof PerItemRatingEditor>["onSave"];
+  onCloseCustomRating?: () => void;
 }
 
 export function TemplateEditOverlays(props: TemplateEditOverlaysProps) {
@@ -38,6 +47,7 @@ export function TemplateEditOverlays(props: TemplateEditOverlaysProps) {
     commentLibrarySelectedIdx, setCommentLibrarySelectedIdx,
     onCloseLibrary, onInsertFromLibrary,
     ratingModalOpen, onCloseRatingModal, editorSystem, onSaveRatingLevels, itemWords,
+    customizingItem, standardLevels, onSaveCustomRating, onCloseCustomRating,
   } = props;
   return (
     <>
@@ -81,6 +91,19 @@ export function TemplateEditOverlays(props: TemplateEditOverlaysProps) {
         onSaveLevels={onSaveRatingLevels}
         itemWords={itemWords}
       />
+
+      {/* Per-item rating editor (§8) — opened from an item card's ⋯ menu or
+          from a row of the "Custom items" list. `onSave` only patches the
+          editor state; the route's save persists it. */}
+      {customizingItem && standardLevels && onSaveCustomRating && onCloseCustomRating && (
+        <PerItemRatingEditor
+          open
+          item={customizingItem}
+          standardLevels={standardLevels}
+          onClose={onCloseCustomRating}
+          onSave={onSaveCustomRating}
+        />
+      )}
     </>
   );
 }

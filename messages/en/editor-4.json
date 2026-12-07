@@ -51,6 +51,7 @@
   "editor_shared_edit_label": "Edit {label}",
   "editor_shared_menu_rename": "Rename",
   "editor_shared_menu_duplicate": "Duplicate",
+  "editor_shared_menu_customize_rating": "Customize rating options",
   "editor_shared_menu_move_up": "Move up",
   "editor_shared_menu_move_down": "Move down",
   "editor_shared_add_item": "+ Add item",

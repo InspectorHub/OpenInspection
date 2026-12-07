@@ -31,11 +31,15 @@ export function CustomItemsList({
   standardLevels,
   updateSections,
   onJumpToItem,
+  onCustomizeItem,
 }: {
   sections: TemplateSection[];
   standardLevels: RatingLevel[];
   updateSections: (fn: (s: TemplateSection[]) => TemplateSection[]) => void;
   onJumpToItem: (sectionId: string, itemId: string) => void;
+  /** Per-item rating editor (§8) — a button beside the list opens the
+   *  editor for that row's item. */
+  onCustomizeItem?: (itemId: string) => void;
 }) {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
@@ -188,11 +192,18 @@ export function CustomItemsList({
                 <span className="block truncate text-[13px] font-bold text-ih-fg-1">{row.item.label}</span>
                 <span className="block truncate text-[11px] text-ih-fg-3">{row.sectionTitle}</span>
               </button>
-              {row.isCustom && (
-                <Button variant="ghost" size="sm" onClick={() => restoreFollow(row)}>
-                  {m.templates_edit_custom_restore_follow()}
-                </Button>
-              )}
+              <div className="flex shrink-0 gap-2">
+                {onCustomizeItem && (
+                  <Button variant="secondary" size="sm" onClick={() => onCustomizeItem(row.item.id)}>
+                    {m.templates_edit_custom_customize()}
+                  </Button>
+                )}
+                {row.isCustom && (
+                  <Button variant="ghost" size="sm" onClick={() => restoreFollow(row)}>
+                    {m.templates_edit_custom_restore_follow()}
+                  </Button>
+                )}
+              </div>
             </div>
             {!row.isCustom && (
               <p className="text-[12px] text-ih-fg-3">{m.templates_edit_custom_follow_hint()}</p>

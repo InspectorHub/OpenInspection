@@ -381,10 +381,14 @@ function classifyNewWord(
  * - Mapping priority: `defectOptions` (explicit owner mark) > same-label
  *   inherit > keyword groups. The explicit mark overrides defect-ness,
  *   severity, colour and `pausesAdvance`; the abbreviation still inherits
- *   from the same-label level when there is one.
+ *   from the same-label level when there is one, unless the owner edited it
+ *   (`ratingCustom.abbreviations` wins over inheritance).
  * - Same-label inherit takes severity, colour, `isDefect`, `pausesAdvance`
  *   and abbreviation from the system level. `isDefect` is also derived from
  *   severity, matching the report side (`significant` ⇒ defect).
+ * - Abbreviation priority: stored owner edit > same-label inheritance >
+ *   `defaultAbbreviation`. Only deviations from the derived default are
+ *   stored, so a standard change still moves an inherited abbreviation.
  */
 export function resolveItemLevels(
   standardLevels: readonly EditorRatingLevel[],
@@ -394,14 +398,22 @@ export function resolveItemLevels(
   const words = item.ratingOptions ?? [];
   if (!custom || words.length === 0) return [...standardLevels];
   const defectSet = new Set((custom.defectOptions ?? []).map((w) => w.trim().toLowerCase()));
+  // Owner-edited abbreviations (per-item rating editor, §8): stored per
+  // word, matched case-insensitively. Stored wins over same-label
+  // inheritance, which wins over the derived default.
+  const storedAbbr = new Map(
+    Object.entries(custom.abbreviations ?? {}).map(([w, a]) => [w.trim().toLowerCase(), a]),
+  );
   return words.map((word) => {
+    const key = word.trim().toLowerCase();
+    const stored = storedAbbr.get(key);
     const same = findSameLabelLevel(standardLevels, word);
-    const explicitDefect = defectSet.has(word.trim().toLowerCase());
+    const explicitDefect = defectSet.has(key);
     if (same) {
       const level: EditorRatingLevel = {
         id: word,
         label: word,
-        abbreviation: same.abbreviation ?? defaultAbbreviation(word),
+        abbreviation: stored ?? same.abbreviation ?? defaultAbbreviation(word),
         isDefect: same.isDefect === true || same.severity === 'significant',
       };
       if (same.color !== undefined) level.color = same.color;
@@ -415,7 +427,9 @@ export function resolveItemLevels(
       }
       return level;
     }
-    return classifyNewWord(word, standardLevels, explicitDefect);
+    const level = classifyNewWord(word, standardLevels, explicitDefect);
+    if (stored !== undefined) level.abbreviation = stored;
+    return level;
   });
 }
 
