@@ -106,5 +106,8 @@
   "calendar_block_conflict_item": "{date}, {start}–{end}",
   "calendar_block_conflict_item_untimed": "{date}, time not set",
   "calendar_block_conflict_keep": "Block anyway",
-  "calendar_block_conflict_back": "Go back"
+  "calendar_block_conflict_back": "Go back",
+  "calendar_reschedule_failed_generic": "The move could not be saved. Try again.",
+  "calendar_reschedule_failed": "Couldn't move to {date}. {reason}",
+  "calendar_reschedule_moved": "Moved to {date}"
 }

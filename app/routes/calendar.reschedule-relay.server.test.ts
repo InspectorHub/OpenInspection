@@ -93,6 +93,27 @@ describe("rescheduling from the calendar", () => {
         expect(await reschedule()).toMatchObject({ ok: false, revisionStatus: null });
     });
 
+    it("#498 — a refused patch relays the server's reason so the page can name it", async () => {
+        // The grid not moving used to be the whole signal. The toast names the
+        // date it did NOT move to, with this reason attached.
+        inspectionPatch.mockResolvedValue(json(
+            { success: false, error: { code: "SCHEDULE_CONFLICT", message: "That slot overlaps existing work." } },
+            409,
+        ));
+        expect(await reschedule()).toMatchObject({ ok: false, message: "That slot overlaps existing work." });
+    });
+
+    it("#498 — a refused patch with an unreadable error still says something", async () => {
+        inspectionPatch.mockResolvedValue(json({ success: false, error: "nope" }, 400));
+        const result = await reschedule() as { message: string | null };
+        expect(result.message).toBeTruthy();
+    });
+
+    it("a successful patch carries no message", async () => {
+        inspectionPatch.mockResolvedValue(json({ success: true }));
+        expect(await reschedule()).toMatchObject({ ok: true, message: null });
+    });
+
     it("survives a body that is not JSON, rather than failing the reschedule", async () => {
         // The date HAS been written by this point. Throwing here would report a
         // failed reschedule for a reschedule that succeeded.

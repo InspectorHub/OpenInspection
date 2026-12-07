@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { Link, useLoaderData, useNavigate, useNavigation, useSearchParams } from "react-router";
 import type { Route } from "./+types/calendar";
 import { requireToken } from "~/lib/session.server";
@@ -29,8 +29,19 @@ import { MonthView } from "~/components/calendar/MonthView";
 import { WeekView } from "~/components/calendar/WeekView";
 import { DayView } from "~/components/calendar/DayView";
 import { useGuardedSubmit } from "~/hooks/useGuardedSubmit";
+import { dismissToast, pushToast } from "~/hooks/useToast";
 import { m } from "~/paraglide/messages";
 import { LoadFailedNotice } from "~/components/LoadFailedNotice";
+
+/** A civil date (YYYY-MM-DD) as a short local date — "Tue, Apr 14". Read at
+ *  noon so the viewer's zone can never roll it to the day before. */
+function formatCivilDate(civil: string, locale: string): string {
+  return new Date(`${civil}T12:00:00`).toLocaleDateString(locale, {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  });
+}
 
 export function meta() {
   return [{ title: m.calendar_meta_title() }];
@@ -106,10 +117,60 @@ export default function CalendarPage() {
   // The drop target is the calendar grid itself: there is no button to disable,
   // and a second drag cannot be completed inside one request round trip.
   // submit-guard-allow-no-busy: the control is a drag target, not a button.
-  const { submit: submitReschedule, fetcher: rescheduleFetcher } = useGuardedSubmit<{ ok?: boolean; revisionStatus?: RevisionStatus | null; date?: string }>();
+  const { submit: submitReschedule, fetcher: rescheduleFetcher } = useGuardedSubmit<{ ok?: boolean; revisionStatus?: RevisionStatus | null; date?: string; message?: string | null }>();
   const navigation = useNavigation();
   const isLoading = navigation.state === "loading";
   const canManageTeam = isAdminRole(role);
+
+  // #498 — the move a toast reports on. Kept in a ref, not state: the effect
+  // below reads it when the fetcher settles, and a re-render between the drop
+  // and the answer must not lose which day the job came from.
+  const pendingMove = useRef<{ id: string; from: string; to: string } | null>(null);
+  // #498 — report each reschedule result once. `fetcher.data` survives across
+  // re-renders, so a plain effect on it would re-toast on every unrelated
+  // state change — the same handled-ref pattern as the dispatch board.
+  const rescheduleHandled = useRef<unknown>(null);
+  useEffect(() => {
+    const data = rescheduleFetcher.data;
+    if (!data || rescheduleFetcher.state !== "idle" || rescheduleHandled.current === data) return;
+    rescheduleHandled.current = data;
+    const move = pendingMove.current;
+    pendingMove.current = null;
+    if (!data.ok) {
+      // A refused move used to leave the grid unmoved and say nothing — the
+      // inspector could not tell a missed drop from a refused one. Name the
+      // date it did NOT move to, with the server's reason.
+      const target = move?.to ?? data.date ?? "";
+      pushToast({
+        message: m.calendar_reschedule_failed({
+          date: target ? formatCivilDate(target, locale) : m.calendar_event_na(),
+          reason: data.message ?? m.calendar_reschedule_failed_generic(),
+        }),
+        variant: "error",
+        durationMs: 8000,
+      });
+      return;
+    }
+    // A drop writes immediately with no confirm, and a fat-fingered drop is a
+    // wrong day. The toast is the confirmation ("Moved to …") and the Undo is
+    // one more PATCH back to the day it came from.
+    if (move && move.from) {
+      const toLabel = formatCivilDate(move.to, locale);
+      const toastId = pushToast({
+        message: m.calendar_reschedule_moved({ date: toLabel }),
+        variant: "success",
+        actionLabel: m.common_undo(),
+        onAction: () => {
+          dismissToast(toastId);
+          // The undo is itself a move, so it gets its own confirmation toast
+          // (with its own Undo back) rather than going silent.
+          pendingMove.current = { id: move.id, from: move.to, to: move.from };
+          submitReschedule({ intent: "reschedule", id: move.id, date: move.from }, { method: "post" });
+        },
+        durationMs: 8000,
+      });
+    }
+  }, [rescheduleFetcher.data, rescheduleFetcher.state, locale, submitReschedule]);
 
   // #499 — the viewed month lives in the URL (`?month=YYYY-MM`) so the
   // loader refetches when the viewer pages beyond the loaded window. A
@@ -230,6 +291,8 @@ export default function CalendarPage() {
   };
 
   const handleDrop = (eventId: string, newDate: string) => {
+    const ev = events.find((e) => e.id === eventId);
+    pendingMove.current = { id: eventId, from: ev?.civilDate ?? "", to: newDate };
     submitReschedule({ intent: "reschedule", id: eventId, date: newDate }, { method: "post" });
   };
 
