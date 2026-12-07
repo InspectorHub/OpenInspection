@@ -4,6 +4,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { editorJumpHref } from "./editor-jump-href";
+import { parseEditorJump } from "@core/field-ui/editor/editor-jump";
 
 describe("editorJumpHref", () => {
     it("carries section, item, defect and field", () => {
@@ -18,8 +19,7 @@ describe("editorJumpHref", () => {
         );
     });
 
-    it("round-trips through parseEditorJump", async () => {
-        const { parseEditorJump } = await import("@core/field-ui/editor/editor-jump");
+    it("round-trips through parseEditorJump", () => {
         const href = editorJumpHref("insp-1", { sectionId: "sec-1", itemId: "item-9", defectId: "c-1", field: "location" });
         expect(parseEditorJump(new URL(href, "http://x").searchParams)).toEqual({
             sectionId: "sec-1",

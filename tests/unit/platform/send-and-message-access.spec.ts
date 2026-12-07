@@ -108,16 +108,23 @@ describe('A. sending a report', () => {
         } finally { h.close(); }
     });
 
-    it('recipients must be people on the inspection, and at most ten', async () => {
+    it('recipients must be people on the inspection — or a confirmed ad-hoc email — and at most ten', async () => {
         const { h, call } = await setup();
         try {
+            // #512 — a free-typed email that matches nobody is ad-hoc-allowed:
+            // an attorney or coordinator not yet on the job. It is sent, not refused.
             const stranger = await call('owner', 'POST', `/api/inspections/${MINE}/send-report-pdf`, send([{ email: STRANGER_EMAIL, roleKey: 'client' }]));
-            expect(stranger.status).toBe(400);
+            expect(stranger.status).toBe(200);
+            expect(emailsTo(h)).toEqual([STRANGER_EMAIL]);
+            // A contact id with a different email is still a mismatch, and a
+            // contact id that matches nobody is still refused.
             const mismatch = await call('owner', 'POST', `/api/inspections/${MINE}/send-report-pdf`, send([{ ...toClient, email: STRANGER_EMAIL }]));
             expect(mismatch.status).toBe(400);
+            const badContact = await call('owner', 'POST', `/api/inspections/${MINE}/send-report-pdf`, send([{ contactId: 'no-such-contact', roleKey: 'client' }]));
+            expect(badContact.status).toBe(400);
             const many = await call('owner', 'POST', `/api/inspections/${MINE}/send-report-pdf`, send(Array.from({ length: 11 }, () => toClient)));
             expect(many.status).toBe(400);
-            expect(h.sent).toHaveLength(0);
+            expect(h.sent).toHaveLength(1);
             // control: the client by contact id, and by the client's own email
             expect((await call('owner', 'POST', `/api/inspections/${MINE}/send-report-pdf`, send([toClient]))).status).toBe(200);
             expect((await call('owner', 'POST', `/api/inspections/${MINE}/send-report-pdf`, send([{ email: CLIENT_EMAIL, roleKey: 'client' }]))).status).toBe(200);
