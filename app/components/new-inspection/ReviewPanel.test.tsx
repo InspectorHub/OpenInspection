@@ -126,3 +126,65 @@ describe("ReviewPanel — hidden prices", () => {
         expect(text).not.toContain("Full Home Inspection ·");
     });
 });
+
+/**
+ * #503 — the date defaults to today, so a rushed inspector could book the
+ * wrong day and only learn the date was a company holiday at Confirm, after
+ * every other step. The block (and the advisory overlap) is stated in this
+ * panel from step 1, and jumps to the step that can change the date.
+ */
+describe("ReviewPanel — schedule and holiday state from step 1 (#503)", () => {
+    function renderSchedulePanel(props: {
+        holidayEffect?: "none" | "block" | "advisory";
+        holidayName?: string | null;
+        conflictCount?: number;
+    }) {
+        const onJump = vi.fn();
+        render(
+            <ReviewPanel
+                summary={FULL}
+                scheduledIso="2026-07-25T09:00:00.000Z"
+                timeZone="UTC"
+                currentStep="property"
+                holidayEffect={props.holidayEffect}
+                holidayName={props.holidayName}
+                conflictCount={props.conflictCount}
+                onJump={onJump}
+            />,
+        );
+        return onJump;
+    }
+
+    it("states a holiday block and jumps to Confirm", () => {
+        const onJump = renderSchedulePanel({ holidayEffect: "block", holidayName: "Founders Day" });
+        const blocked = screen.getByText(/Founders Day.*bookings blocked/i);
+        expect(blocked).toBeTruthy();
+        fireEvent.click(blocked);
+        expect(onJump).toHaveBeenCalledWith("confirm");
+    });
+
+    it("states a block even when the holiday has no name", () => {
+        renderSchedulePanel({ holidayEffect: "block", holidayName: null });
+        expect(screen.getByText(/Company closed day.*bookings blocked/i)).toBeTruthy();
+    });
+
+    it("states an advisory holiday without the block wording", () => {
+        renderSchedulePanel({ holidayEffect: "advisory", holidayName: "Founders Day" });
+        expect(screen.getByText("Founders Day")).toBeTruthy();
+        expect(screen.queryByText(/bookings blocked/i)).toBeNull();
+    });
+
+    it("states an overlap count, singular and plural", () => {
+        renderSchedulePanel({ conflictCount: 1 });
+        expect(screen.getByText("1 overlapping inspection")).toBeTruthy();
+        cleanup();
+        renderSchedulePanel({ conflictCount: 3 });
+        expect(screen.getByText("3 overlapping inspections")).toBeTruthy();
+    });
+
+    it("says nothing about the schedule state when no check has run", () => {
+        renderSchedulePanel({});
+        expect(screen.queryByText(/blocked/i)).toBeNull();
+        expect(screen.queryByText(/overlapping/i)).toBeNull();
+    });
+});
