@@ -29,7 +29,7 @@
  */
 import { and, eq } from 'drizzle-orm';
 import type { DrizzleD1Database } from 'drizzle-orm/d1';
-import { z } from 'zod';
+import type { z } from 'zod';
 import { inspections, orderPayments, tenantConfigs } from '../../lib/db/schema';
 import { Errors } from '../../lib/errors';
 import { logger } from '../../lib/logger';
@@ -142,11 +142,9 @@ async function verifyDepositPreauth(
  * The pre-write deposit gate for a booking submission: resolve what the
  * booking owes and, when a deposit is due AND this company can take cards,
  * require a verified hold — or replay the booking the hold already paid
- * for. `not-required` covers every other case: no deposit configured, the
- * company cannot take cards (the booking proceeds as before, deposit owed
- * and collected afterwards), or the resolve itself failed (the deposit is
- * unknown, so enforcement cannot run and the booking falls back to today's
- * path — the snapshot below treats the same failure the same way).
+ * for. `not-required` covers no deposit configured, or the company cannot
+ * take cards (the booking proceeds as before, deposit owed and collected
+ * afterwards). A resolution failure is unavailable, not a zero deposit.
  *
  * Lives here rather than in fulfill-booking so the file that writes rows
  * stays under the size ratchet: the gate is the hold's concern, and the
@@ -168,13 +166,14 @@ export async function requireDepositPreauth(
 ): Promise<RequireDepositPreauthResult> {
     const { env, profile, db, tenantId, body } = args;
     const serviceIds = (body.services ?? []).map(s => s.serviceId);
-    let expectedDepositCents: number | null = null;
+    let expectedDepositCents: number;
     try {
         expectedDepositCents = await resolveBookingDepositCents(db, tenantId, serviceIds);
     } catch (e) {
         logger.error('booking.deposit.resolve.failed', { tenantId }, e instanceof Error ? e : undefined);
+        throw Errors.ServiceUnavailable('The booking deposit could not be calculated. Please try again.');
     }
-    if (expectedDepositCents == null || expectedDepositCents <= 0
+    if (expectedDepositCents <= 0
         || !(await companyStripeKeysComplete({ env, profile, tenantId }))) {
         return { status: 'not-required', expectedDepositCents };
     }

@@ -24,6 +24,7 @@ import {
 } from '../../../server/lib/db/schema';
 import { BookingService } from '../../../server/services/booking.service';
 import { AppError } from '../../../server/lib/errors';
+import { requireDepositPreauth } from '../../../server/services/booking/deposit-preauth';
 import type { HonoConfig } from '../../../server/types/hono';
 import { verifyDepositPreauthIntent, DepositPreauthMismatchError } from '../../../server/lib/stripe-helpers';
 
@@ -240,6 +241,31 @@ describe('verifyDepositPreauthIntent — the pure hold check', () => {
         for (const intent of cases) {
             expect(() => verifyDepositPreauthIntent(intent, expected)).toThrow(DepositPreauthMismatchError);
         }
+    });
+});
+
+describe('requireDepositPreauth — deposit resolution failures', () => {
+    it('fails closed when the deposit cannot be resolved', async () => {
+        const db = {
+            select: vi.fn(() => ({
+                from: () => ({
+                    where: () => ({
+                        get: vi.fn().mockRejectedValue(new Error('database unavailable')),
+                    }),
+                }),
+            })),
+        };
+
+        await expect(requireDepositPreauth({
+            env: PLAIN_ENV,
+            profile: {} as never,
+            db: db as never,
+            tenantId: TENANT_ID,
+            body: { services: [{ serviceId: SVC_MAIN }] } as never,
+        })).rejects.toMatchObject({
+            status: 503,
+            code: 'service_unavailable',
+        });
     });
 });
 
