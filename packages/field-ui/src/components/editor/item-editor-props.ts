@@ -66,6 +66,8 @@ export interface ItemEditorProps {
  onToggleCanned?: (tabName: string, cannedId: string, included: boolean) => void;
  /** FE-2 — opens the photo picker (the button was previously unwired). */
  onAddPhoto?: () => void;
+ /** #494 — the add tile's secondary action: open the source chooser instead of the remembered source. */
+ onAddPhotoChooser?: () => void;
  photoUploading?: boolean;
  /** B-20 — add a field-authored defect into result.customComments.defects. */
  onAddCustomDefect?: (input: { title: string; comment: string; category: CustomDefectCategory; trade?: DefectTrade | null }) => void;

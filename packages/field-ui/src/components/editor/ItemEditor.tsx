@@ -46,6 +46,7 @@ export function ItemEditor({
  onValue,
  onToggleCanned,
  onAddPhoto,
+ onAddPhotoChooser,
  onAddDefectPhoto,
  photoUploading,
  onAddCustomDefect,
@@ -608,6 +609,7 @@ export function ItemEditor({
   queuedPreviews={queuedPreviews}
   photoUploading={photoUploading}
   onAddPhoto={onAddPhoto}
+  onAddPhotoChooser={onAddPhotoChooser}
   onOpenPhoto={onOpenPhoto}
   onReorderPhotos={onReorderPhotos}
   onBulkDetachPhotos={onBulkDetachPhotos}

@@ -102,6 +102,7 @@
   "media_strip_cover": "Cover",
   "media_strip_videos_not_bulk": "Videos can't be moved or deleted in bulk",
   "media_strip_add_photo_aria": "Add photo",
+  "media_strip_add_photo_chooser_title": "Long-press to choose camera or library",
   "media_cropper_rotate_left": "Rotate left",
   "media_cropper_rotate_right": "Rotate right",
   "media_badge_crop_aria": "Crop badge",

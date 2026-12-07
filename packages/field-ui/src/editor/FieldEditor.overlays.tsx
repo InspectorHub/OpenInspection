@@ -35,7 +35,7 @@ export function EditorOverlays({ page }: { page: EditorPage }) {
     scopeSwitcherEl, speedUnrated, openSpeedFromDrawer, itemListEl, sideRailEl, handlePublishClick,
     readOnly, previewReportUrl, openPreview, fieldSession, setAddMediaChooser,
     setVideoCaptureTarget, photoInputsEl, addMediaOverlaysEl, speedModeEl, finishDialog,
-    unsavedGuardEl, mobileDrawer, handleFinishFieldwork, openSpeedMode,
+    unsavedGuardEl, mobileDrawer, handleFinishFieldwork, openSpeedMode, notify, libraryInputRef,
   } = page;
   /* ---------------------------------------------------------------- */
   /* Render */
@@ -135,6 +135,14 @@ export function EditorOverlays({ page }: { page: EditorPage }) {
   streamCustomerSubdomain={streamCustomerSubdomain}
   onReload={() => dataSource.reload()}
   handleBurstCommit={handleBurstCommit}
+  onBurstCameraError={() => {
+    // #494 — a denied camera in BurstCamera: say so, close the overlay,
+    // and fall back to the library picker instead of a silent close.
+    state.setBurstCameraOpen(false);
+    state.setBurstCameraItemId(null);
+    notify(m.editor_camera_unavailable(), "error", { durationMs: 8000 });
+    libraryInputRef.current?.click();
+  }}
   studio={{ open: photoStudioOpen, url: photoStudioUrl, key: photoStudioKey, index: photoStudioIndex, total: photoStudioTotal, item: photoStudioItem, setOpen: setPhotoStudioOpen }}
   photoOps={{ viewer, setViewer, itemGalleryPhotos, onViewerAction, posterTarget, setPosterTarget, photoCropTarget, setPhotoCropTarget, recropWarn, setRecropWarn, galleryCropSource, setGalleryCropSource, sessionCoverCrop, setSessionCoverCrop, performPhotoCropSave, performPhotoAnnotationSave, getItemPhotos }}
   addingToGroup={addingToGroup}

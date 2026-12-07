@@ -102,6 +102,7 @@
   "media_strip_cover": "Portada",
   "media_strip_videos_not_bulk": "Los videos no se pueden mover ni eliminar en lote",
   "media_strip_add_photo_aria": "Agregar foto",
+  "media_strip_add_photo_chooser_title": "Mantén presionado para elegir cámara o biblioteca",
   "media_cropper_rotate_left": "Girar a la izquierda",
   "media_cropper_rotate_right": "Girar a la derecha",
   "media_badge_crop_aria": "Recortar la insignia",

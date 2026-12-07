@@ -72,6 +72,13 @@ export function EditorItemPane({ page }: { page: EditorPage }) {
    if (isMobile) { openPhotoEntry(state.activeItemId); return; }
    setAddMediaChooser({ itemId: state.activeItemId });
   }}
+  // #494 — the add tile's secondary action (long-press / right-click): the
+  // way back to the chooser once a source is remembered. Mobile only — on
+  // desktop the tap already opens the chooser.
+  onAddPhotoChooser={isMobile ? () => {
+   pendingPhotoTargetRef.current = null;
+   if (state.activeItemId) setAddMediaChooser({ itemId: state.activeItemId });
+  } : undefined}
   onAddDefectPhoto={(target) => {
   // Not gated on an upload in flight: the batch queue is serial and takes further batches. The target is read
   // (and cleared) synchronously by handlePhotoUpload, so a batch already out cannot take this one.

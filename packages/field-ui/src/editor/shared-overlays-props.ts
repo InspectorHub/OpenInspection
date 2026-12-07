@@ -42,6 +42,8 @@ export interface SharedOverlaysProps {
 
   /* Burst camera */
   handleBurstCommit: ComponentProps<typeof BurstCamera>["onCommit"];
+  /** #494 — a denied camera in BurstCamera: the host says so and offers the library instead of a silent close. */
+  onBurstCameraError?: ComponentProps<typeof BurstCamera>["onCameraError"];
 
   /* Photo studio (annotator) */
   studio: {
