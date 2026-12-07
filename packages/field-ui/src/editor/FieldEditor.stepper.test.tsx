@@ -13,6 +13,9 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   Reflect.deleteProperty(navigator, "mediaDevices");
+  // #489 — the phone stack keeps its position in the URL; a test that pushed
+  // or replaced it must not hand its position to the next test's mount.
+  window.history.replaceState(null, "", "/");
 });
 
 const THREE = createEmptyEditorData({
@@ -46,9 +49,15 @@ describe("the editor opens on an item", () => {
     expect(layout.querySelector("main")?.className).toContain("flex-1");
   });
 
-  it("phone: Back leaves the editor, because there is no list level to fall back to", async () => {
+  it("phone: Back walks up the stack — item to section to inspection — and only then leaves the editor (#489)", async () => {
     const h = mountForRatings(390, { data: THREE });
     await title();
+    fireEvent.click(screen.getByRole("button", { name: m.common_back() }));
+    expect(h.fake.exitCount).toBe(0);
+    expect(screen.getByTestId("phone-stack")).toHaveAttribute("data-level", "section");
+    fireEvent.click(screen.getByRole("button", { name: m.common_back() }));
+    expect(h.fake.exitCount).toBe(0);
+    expect(screen.getByTestId("phone-stack")).toHaveAttribute("data-level", "inspection");
     fireEvent.click(screen.getByRole("button", { name: m.common_back() }));
     expect(h.fake.exitCount).toBe(1);
   });

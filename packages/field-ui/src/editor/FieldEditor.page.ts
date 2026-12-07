@@ -74,6 +74,9 @@ export interface EditorPage {
   lastRatingSource: ReturnType<typeof useEditorInteraction>["lastRatingSource"];
   leavePrompt: ReturnType<typeof useEditorInteraction>["leavePrompt"];
   libraryInputRef: ReturnType<typeof useEditorMedia>["libraryInputRef"];
+  cameraInputRef: ReturnType<typeof useEditorMedia>["cameraInputRef"];
+  /** #494 — the remembered-source fast path for the add tile. */
+  openPhotoEntry: ReturnType<typeof useEditorMedia>["openPhotoEntry"];
   locationSuggestions: ReturnType<typeof useEditorDerived>["locationSuggestions"];
   missingFields: ReturnType<typeof useEditorDerived>["missingFields"];
   mobileDrawer: ReturnType<typeof useEditorCore>["mobileDrawer"];
@@ -91,6 +94,10 @@ export interface EditorPage {
   openSnippets: ReturnType<typeof useEditorComments>["openSnippets"];
   openSpeedFromDrawer: () => void;
   openSpeedMode: ReturnType<typeof useEditorInteraction>["openSpeedMode"];
+  /** #489 — the phone stack's section level (null = the section list); the URL hook keeps it in sync. */
+  phoneGoBack: () => boolean;
+  phoneSectionId: string | null;
+  setPhoneSectionId: (id: string | null) => void;
   pendingPhotoTargetRef: ReturnType<typeof useEditorMedia>["pendingPhotoTargetRef"];
   pendingPhotoUrl: ReturnType<typeof useEditorMedia>["pendingPhotoUrl"];
   performPhotoAnnotationSave: ReturnType<typeof useEditorMedia>["performPhotoAnnotationSave"];

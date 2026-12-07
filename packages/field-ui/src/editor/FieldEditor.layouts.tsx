@@ -22,8 +22,7 @@ import { MobileDrawerTriggers } from "../components/editor/MobileDrawerTriggers"
 import { IconButton } from "@core/shared-ui";
 import { m } from "../i18n";
 import { UnitControls } from "../components/editor/UnitControls";
-import type { ReactNode } from "react";
-import type { EditorPage } from "./FieldEditor.page";
+import { PhoneStack } from "./PhoneStack";
 
 function buildBatchBar(page: EditorPage) {
   const { state, findings, notify, commitRating } = page;
@@ -122,14 +121,16 @@ export function PhoneLayout({ page, itemEditorEl }: { page: EditorPage; itemEdit
      "Inspection Details" leaves whichever item was open still open, so
      testing `activeItemId` first would keep showing that item and the
      overview would be unreachable from a phone — which is what it was.
-     The empty-template CTA still wins over both: an inspection with no
-     sections has no details to show either. */}
+     The empty-template CTA still wins over both. Below that the phone is
+     a stack (#489) — inspection → section → item, one screen at a time —
+     instead of the old "open [☰ Sections] to begin" blank page: with no
+     item open the section list (or that section's items) is on screen. */}
  {emptyTemplateEl ?? (state.activeView === "property" ? (
   propertyOverviewEl
  ) : state.activeItemId ? (
   itemEditorEl
  ) : (
-  <p className="text-center text-ih-fg-3 mt-12">{m.editor_route_mobile_begin()}</p>
+  <PhoneStack page={page} />
  ))}
  </main>
  {stepper.phone}

@@ -54,13 +54,15 @@ export function useEditorPanels(ctx: {
   savePropertyFacts: ReturnType<typeof usePropertyFactsSave>;
   activePropertyPreset: ReturnType<typeof useEditorCore>["activePropertyPreset"];
   formProgress: ReturnType<typeof useEditorDerived>["formProgress"];
+  /** #489 — the phone stack's section level, so the Sections drawer opens the section's items, not its first item. */
+  setPhoneSectionId: ReturnType<typeof useEditorCore>["setPhoneSectionId"];
 }) {
   const {
     state, data, structure, canEditStructure, statutoryGroups, readOnly, isMobile, isPhone, layout,
     activeUnitId, setMobileDrawer, setAddingToGroup, displayLocale, serverComments, comments,
     onInsert, setLibrarySideOpen, catColor, inspectionPhotoCount, getItemPhotos,
     onViewerAction, setGalleryCropSource,
-    commercialSave, savePropertyFacts, activePropertyPreset, formProgress,
+    commercialSave, savePropertyFacts, activePropertyPreset, formProgress, setPhoneSectionId,
   } = ctx;
   /* ---------------------------------------------------------------- */
   /* Visible items (filtered + searched) */
@@ -88,6 +90,18 @@ export function useEditorPanels(ctx: {
   sections={state.sections}
   activeSection={state.currentSection?.id || ""}
   onSelect={(id) => {
+  // #489 — on a phone a section tap opens the section's item list (the
+  // stack's section level), not the section's first item: the inspector
+  // chooses the item. Every other layout keeps opening the first item.
+  if (isPhone) {
+  const idx = state.sections.findIndex((s) => s.id === id);
+  if (idx >= 0) state.setCurrentSectionIdx(idx);
+  state.setActiveItemId(null);
+  state.setActiveView("items");
+  setPhoneSectionId(id);
+  setMobileDrawer(null);
+  return;
+  }
   state.selectSectionById(id);
   state.setActiveView("items");
   if (isMobile) setMobileDrawer(null);

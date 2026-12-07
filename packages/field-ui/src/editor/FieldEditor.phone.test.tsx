@@ -16,6 +16,9 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   Reflect.deleteProperty(navigator, "mediaDevices");
+  // #489 — the phone stack keeps its position in the URL; a test that pushed
+  // or replaced it must not hand its position to the next test's mount.
+  window.history.replaceState(null, "", "/");
 });
 
 const itemsTab = () => screen.findByRole("button", { name: new RegExp(`${m.editor_mobile_drawer_items()}$`) });
@@ -190,6 +193,83 @@ describe("phone user paths into the shared overlays", () => {
     fireEvent.click(screen.getByRole("button", { name: m.editor_shared_section_options({ title: "Roofing" }) }));
     fireEvent.click(await screen.findByText(m.common_delete()));
     expect(await screen.findAllByRole("dialog", { name: /Roofing/ })).toHaveLength(1);
+  });
+});
+
+describe("phone stack (#489): inspection → section → item, position in the URL", () => {
+  it("a reload lands where the inspector was: ?section=&item= opens that item", async () => {
+    window.history.pushState(null, "", "?section=s1&item=i1");
+    mount(null, true);
+    expect((await screen.findByTestId("app-bar-title")).textContent).toContain("Flashing condition");
+    expect(window.location.search).toContain("section=s1");
+    expect(window.location.search).toContain("item=i1");
+  });
+
+  it("an unknown position in the URL falls back to the first item, never a crash", async () => {
+    window.history.pushState(null, "", "?section=gone&item=gone");
+    mount(null, true);
+    expect((await screen.findByTestId("app-bar-title")).textContent).toContain("Flashing condition");
+  });
+
+  it("Back walks up the stack — item to section items to sections — and only then leaves", async () => {
+    const fake = mount(null, true);
+    await openItem();
+    fireEvent.click(screen.getByRole("button", { name: m.common_back() }));
+    expect(await screen.findByTestId("phone-stack")).toHaveAttribute("data-level", "section");
+    expect(fake.exitCount).toBe(0);
+    fireEvent.click(screen.getByRole("button", { name: m.common_back() }));
+    expect(await screen.findByTestId("phone-stack")).toHaveAttribute("data-level", "inspection");
+    expect(fake.exitCount).toBe(0);
+    fireEvent.click(screen.getByRole("button", { name: m.common_back() }));
+    expect(fake.exitCount).toBe(1);
+  });
+
+  it("the section list opens a section's items, and an item there opens the item — with the URL following", async () => {
+    const fake = mount(null, true);
+    await openItem();
+    // Back to the section level, then to the inspection level.
+    fireEvent.click(screen.getByRole("button", { name: m.common_back() }));
+    fireEvent.click(screen.getByRole("button", { name: m.common_back() }));
+    const stack = await screen.findByTestId("phone-stack");
+    expect(stack).toHaveAttribute("data-level", "inspection");
+    // The section row shows how much of it is rated.
+    expect(within(stack).getByText(m.editor_shared_section_rated({ rated: 0, total: 1 }))).toBeTruthy();
+    fireEvent.click(within(stack).getByRole("button", { name: /Roofing/ }));
+    const sectionStack = await screen.findByTestId("phone-stack");
+    expect(sectionStack).toHaveAttribute("data-level", "section");
+    expect(window.location.search).toContain("section=s1");
+    expect(window.location.search).not.toContain("item=");
+    fireEvent.click(within(sectionStack).getByText("Flashing condition"));
+    expect((await screen.findByTestId("app-bar-title")).textContent).toContain("Flashing condition");
+    expect(window.location.search).toContain("item=i1");
+    expect(fake.exitCount).toBe(0);
+    // The AppBar back moves the state directly (it never pops history: the
+    // entry below a resume-opened item is the plain editor URL, and popping
+    // to it would skip the section level).
+    fireEvent.click(screen.getByRole("button", { name: m.common_back() }));
+    await waitFor(() => expect(screen.getByTestId("phone-stack")).toHaveAttribute("data-level", "section"));
+    expect(window.location.search).not.toContain("item=");
+  });
+
+  it("the system back button pops a pushed entry and the stack follows it", async () => {
+    const fake = mount(null, true);
+    await openItem();
+    // Back to the inspection level, then tap down the stack: both taps
+    // push a history entry (inspection → section → item).
+    fireEvent.click(screen.getByRole("button", { name: m.common_back() }));
+    fireEvent.click(screen.getByRole("button", { name: m.common_back() }));
+    const stack = await screen.findByTestId("phone-stack");
+    fireEvent.click(within(stack).getByRole("button", { name: /Roofing/ }));
+    const sectionStack = await screen.findByTestId("phone-stack");
+    fireEvent.click(within(sectionStack).getByText("Flashing condition"));
+    expect((await screen.findByTestId("app-bar-title")).textContent).toContain("Flashing condition");
+    expect(window.location.search).toContain("item=i1");
+    expect(fake.exitCount).toBe(0);
+    // The browser back button pops the item entry; the popstate handler
+    // applies the section position it lands on.
+    window.history.back();
+    await waitFor(() => expect(screen.getByTestId("phone-stack")).toHaveAttribute("data-level", "section"));
+    expect(window.location.search).not.toContain("item=");
   });
 });
 

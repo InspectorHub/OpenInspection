@@ -102,13 +102,23 @@ describe("a note typed before a layout swap reaches the results document", () =>
     expect(docNotes(h)).toBeUndefined();
   });
 
-  it("phone: Back out of the open item commits the note and leaves the editor", async () => {
+  it("phone: Back out of the open item commits the note and walks up the stack — item → section → inspection → out", async () => {
     const h = mountForRatings(390);
     await openPhoneItem();
     fireEvent.change(notes()!, { target: { value: "left behind" } });
+    // #489 — Back walks up the stack instead of leaving the inspection:
+    // item → the section's items, and the note commits on the way.
+    fireEvent.click(screen.getByRole("button", { name: m.common_back() }));
+    await waitFor(() => expect(screen.getByTestId("phone-stack").getAttribute("data-level")).toBe("section"));
+    expect(h.fake.exitCount).toBe(0);
+    await waitFor(() => expect(docNotes(h)).toBe("left behind"));
+    // Section → inspection level, still inside the editor.
+    fireEvent.click(screen.getByRole("button", { name: m.common_back() }));
+    await waitFor(() => expect(screen.getByTestId("phone-stack").getAttribute("data-level")).toBe("inspection"));
+    expect(h.fake.exitCount).toBe(0);
+    // Inspection level → out through the host's exit.
     fireEvent.click(screen.getByRole("button", { name: m.common_back() }));
     await waitFor(() => expect(h.fake.exitCount).toBe(1));
-    expect(docNotes(h)).toBe("left behind");
   });
 
   it("a note never lands on another item: switching items first leaves the old text out of the new item", async () => {

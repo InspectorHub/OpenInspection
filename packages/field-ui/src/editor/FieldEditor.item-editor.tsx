@@ -15,7 +15,7 @@ export function EditorItemPane({ page }: { page: EditorPage }) {
   const {
     state, readOnly, findings, coverKey, onOpenPhoto, videoPosterUrl, pendingPhotoUrl, itemUi,
     notesFlushRef, data, handleRating, pendingPhotoTargetRef, setAddMediaChooser, libraryInputRef,
-    isMobile, photoUpload, defectStates, locationSuggestions, missingFields, requiredDefectFields,
+    openPhotoEntry, isMobile, photoUpload, defectStates, locationSuggestions, missingFields, requiredDefectFields,
     catColor, handleItemAttribute, handleCloneLast, inspectionPrefs, tagChipRow, caps, comments,
     notify, onReorderPhotos, onBulkDetachPhotos, moveTargets, onBulkMovePhotos, setMobileDrawer,
     openSnippets, lastRatingSource, leavePrompt, excludeLeaveDefects, dismissLeavePrompt,
@@ -66,18 +66,21 @@ export function EditorItemPane({ page }: { page: EditorPage }) {
   onRating={handleRating}
   onAddPhoto={() => {
    pendingPhotoTargetRef.current = null;
-   return state.activeItemId
-    ? setAddMediaChooser({ itemId: state.activeItemId })
-    : libraryInputRef.current?.click();
+   if (!state.activeItemId) { libraryInputRef.current?.click(); return; }
+   // #494 — on a phone the remembered source opens straight away (no
+   // chooser tap per shot); desktop keeps the chooser (it also offers video).
+   if (isMobile) { openPhotoEntry(state.activeItemId); return; }
+   setAddMediaChooser({ itemId: state.activeItemId });
   }}
   onAddDefectPhoto={(target) => {
   // Not gated on an upload in flight: the batch queue is serial and takes further batches. The target is read
   // (and cleared) synchronously by handlePhotoUpload, so a batch already out cannot take this one.
   pendingPhotoTargetRef.current = target;
   // Task 16 — same camera/library split as onPhoto above, scoped to a
-  // specific defect row instead of the item.
+  // specific defect row instead of the item. #494 — on a phone the
+  // remembered source opens straight away.
   if (isMobile) {
-  setAddMediaChooser({ itemId: state.activeItemId ?? "" });
+  openPhotoEntry(state.activeItemId ?? "");
   } else {
   libraryInputRef.current?.click();
   }
@@ -117,6 +120,24 @@ export function EditorItemPane({ page }: { page: EditorPage }) {
   onToggleCustomDefect={(customId, included) => {
   if (state.activeItemId && state.currentSection) {
   findings.toggleCustomDefect(
+  state.currentSection.id,
+  state.activeItemId,
+  customId,
+  included,
+  );
+  }
+  }}
+  onAddCustomLimitation={(entry) => {
+  if (state.activeItemId && state.currentSection) {
+  findings.addCustomLimitation(state.currentSection.id, state.activeItemId, {
+  ...entry,
+  comment: entry.comment ?? "",
+  });
+  }
+  }}
+  onToggleCustomLimitation={(customId, included) => {
+  if (state.activeItemId && state.currentSection) {
+  findings.toggleCustomLimitation(
   state.currentSection.id,
   state.activeItemId,
   customId,

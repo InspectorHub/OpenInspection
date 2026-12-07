@@ -32,6 +32,7 @@
   "editor_scope_common_hint": "Shared / common areas",
   "editor_scope_common_area_hint": "Common area",
   "editor_burst_camera_aria": "Burst camera",
+  "editor_camera_unavailable": "Camera unavailable — check permission, or use the library",
   "editor_burst_close_aria": "Close camera",
   "editor_burst_captured_count": "{count} captured",
   "editor_burst_switch_camera_aria": "Switch camera",

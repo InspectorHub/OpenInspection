@@ -179,6 +179,12 @@ export function useEditorCore(ctx: {
   const isPhone = layout === "phone";
   const isMobile = layout !== "desktop";
   const [mobileDrawer, setMobileDrawer] = useState<MobileDrawerId | null>(null);
+  // #489 — the phone stack's section level (inspection → section → item):
+  // null is the inspection level (the section list); set is the section
+  // whose items are on screen with no item open yet. The item level is
+  // `state.activeItemId`, as before. `usePhonePositionUrl` keeps this and
+  // the item in the URL, so back walks up a level and a reload restores it.
+  const [phoneSectionId, setPhoneSectionId] = useState<string | null>(null);
   // Owned here, above the layout, so a swap of the tree keeps what is half typed and what is half committed.
   const itemUi = useItemEditorUiStore();
   const notesFlushRef = useRef<(() => void) | null>(null);
@@ -187,6 +193,6 @@ export function useEditorCore(ctx: {
   return {
     state, activePropertyPreset, collab, collabSynced, discardedCopy, writeDoc, photoUpload,
     findings, inspectionPrefs, prefsLoaded, presence, structure, layout, isPhone, isMobile,
-    mobileDrawer, setMobileDrawer, itemUi, notesFlushRef, stepper,
+    mobileDrawer, setMobileDrawer, phoneSectionId, setPhoneSectionId, itemUi, notesFlushRef, stepper,
   };
 }

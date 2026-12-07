@@ -32,6 +32,7 @@
   "editor_scope_common_hint": "Áreas compartidas / comunes",
   "editor_scope_common_area_hint": "Área común",
   "editor_burst_camera_aria": "Cámara en ráfaga",
+  "editor_camera_unavailable": "Cámara no disponible: revisa el permiso o usa la biblioteca",
   "editor_burst_close_aria": "Cerrar cámara",
   "editor_burst_captured_count": "{count} capturadas",
   "editor_burst_switch_camera_aria": "Cambiar de cámara",

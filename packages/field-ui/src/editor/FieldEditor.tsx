@@ -11,6 +11,7 @@ import { BreadcrumbDropdown } from "../components/editor/BreadcrumbDropdown";
 import { m } from "../i18n";
 import { ReadOnlyScope, useReadOnly } from "../read-only";
 import { useScrollTopOnDetails } from "../hooks/useScrollTopOnDetails";
+import { usePhonePositionUrl } from "./usePhonePositionUrl";
 import { useEditorCore } from "./FieldEditor.core";
 import { useEditorDerived } from "./FieldEditor.derived";
 import { useEditorComments } from "./FieldEditor.comments";
@@ -72,9 +73,15 @@ function FieldEditorInner({ data, pageReadOnly, liveWhenReadOnly, onServerLocked
   const {
     state, activePropertyPreset, collab, collabSynced, discardedCopy, writeDoc, photoUpload,
     findings, inspectionPrefs, prefsLoaded, presence, structure, layout, isPhone, isMobile,
-    mobileDrawer, setMobileDrawer, itemUi, notesFlushRef, stepper,
+    mobileDrawer, setMobileDrawer, phoneSectionId, setPhoneSectionId, itemUi, notesFlushRef, stepper,
   } = useEditorCore({
   data, dataSource, displayLocale, activeUnitId, liveWhenReadOnly, pageReadOnly, readOnly, slots,
+ });
+
+ // #489 — the phone stack's position in the URL (inspection → section →
+ // item). Reads the position back on mount; back walks up a level.
+ const { phoneGoBack } = usePhonePositionUrl({
+  isPhone, inspectionId: String(data.inspection.id), state, phoneSectionId, setPhoneSectionId,
  });
 
  useScrollTopOnDetails(state.activeView);
@@ -169,7 +176,7 @@ function FieldEditorInner({ data, pageReadOnly, liveWhenReadOnly, onServerLocked
  const { openPreview, previewReportUrl } = useHostActions(String(state.inspection.id));
 
   const {
-    libraryInputRef, handleBurstCommit, pendingPhotoTargetRef, photoStudioOpen,
+    libraryInputRef, cameraInputRef, openPhotoEntry, handleBurstCommit, pendingPhotoTargetRef, photoStudioOpen,
     setPhotoStudioOpen, photoStudioUrl, photoStudioKey, photoStudioIndex, photoStudioTotal,
     photoStudioItem, openPhotoStudio, coverWrites, photoInputsEl, addMediaOverlaysEl, viewer,
     setViewer, photoCropTarget, setPhotoCropTarget, recropWarn, setRecropWarn, galleryCropSource,
@@ -192,9 +199,10 @@ function FieldEditorInner({ data, pageReadOnly, liveWhenReadOnly, onServerLocked
   onAddDefectPhoto: (itemId, target) => {
   // Same camera/library split as the ordinary editor's defect photo
   // entry, scoped to the Speed Mode item instead of the active item.
+  // #494 — on a phone the remembered source opens straight away.
   pendingPhotoTargetRef.current = target;
   if (isMobile) {
-  setAddMediaChooser({ itemId });
+  openPhotoEntry(itemId);
   } else {
   libraryInputRef.current?.click();
   }
@@ -219,7 +227,7 @@ function FieldEditorInner({ data, pageReadOnly, liveWhenReadOnly, onServerLocked
   activeUnitId, setMobileDrawer, setAddingToGroup, displayLocale, serverComments, comments,
   onInsert, setLibrarySideOpen, catColor, inspectionPhotoCount, getItemPhotos, coverKey,
   onOpenPhoto, videoPosterUrl, pendingPhotoUrl, onViewerAction, setGalleryCropSource,
-  commercialSave, savePropertyFacts, activePropertyPreset, formProgress,
+  commercialSave, savePropertyFacts, activePropertyPreset, formProgress, setPhoneSectionId,
  });
 
  // The per-unit scope switcher (commercial, per_unit mode only: the desktop header's `perUnitControls`), for the
@@ -227,15 +235,27 @@ function FieldEditorInner({ data, pageReadOnly, liveWhenReadOnly, onServerLocked
  const scopeSwitcherEl = showUnitsSurface && isPerUnit ? <BreadcrumbDropdown units={units} activeUnitId={activeUnitId} onSelect={requestScope} /> : null;
  const saveStatusEl = <WithHostStatus indicator={<SaveStatusIndicator status={state.saveStatus} held={collab?.lineageHold === true} />} renderStatus={slots.renderStatus} />;
 
- // Back: the overview to the items, then out through the host's exit (the unsaved-changes guard runs); an open item is no level.
+ // Back: the overview to the items, then — on a phone — up the stack
+ // (item → section → inspection, #489) and only then out through the
+ // host's exit (the unsaved-changes guard runs). An open item is no
+ // longer a dead end on a phone, and Android's back button does the same
+ // through the history entries the URL hook pushes.
  const goBack = () => {
   notesFlushRef.current?.();
-  if (state.activeView === "property") state.setActiveView("items"); else dataSource.exit();
+  if (state.activeView === "property") { state.setActiveView("items"); return; }
+  if (phoneGoBack()) return;
+  dataSource.exit();
  };
  const openSpeedFromDrawer = () => { setMobileDrawer(null); openSpeedMode(); };
  const appBarTitles = {
   sectionTitle: state.activeView === "property" ? "" : state.currentSection?.title ?? "",
-  itemLabel: state.activeView === "property" ? m.editor_shared_inspection_details() : ((state.activeItem?.label || state.activeItem?.name) as string | undefined) ?? m.editor_route_select_an_item(),
+  // On the phone's section level there is no open item: the bar names the
+  // list, not the "select an item" placeholder the item level uses.
+  itemLabel: state.activeView === "property"
+   ? m.editor_shared_inspection_details()
+   : isPhone && !state.activeItemId && phoneSectionId
+     ? m.editor_route_drawer_items()
+     : ((state.activeItem?.label || state.activeItem?.name) as string | undefined) ?? m.editor_route_select_an_item(),
  };
 
  const page: EditorPage = {
@@ -249,6 +269,7 @@ function FieldEditorInner({ data, pageReadOnly, liveWhenReadOnly, onServerLocked
   mobileDrawer, moveTargets, notesFlushRef, notify, onBulkDetachPhotos, onBulkMovePhotos, onInsert, onOpenPhoto,
   onReorderPhotos, onViewerAction, openPhotoStudio, openPreview, openSnippets, openSpeedFromDrawer, openSpeedMode,
   pendingPhotoTargetRef, pendingPhotoUrl, performPhotoAnnotationSave, performPhotoCropSave,
+  phoneGoBack, phoneSectionId, setPhoneSectionId,
   photoCropTarget, photoInputsEl, photoStudioIndex, photoStudioItem, photoStudioKey,
   photoStudioOpen, photoStudioTotal, photoStudioUrl, photoUpload, posterTarget, presence,
   previewReportUrl, propertyOverviewEl, publishFlow, publishReadiness, readOnly, recropWarn,
@@ -260,7 +281,7 @@ function FieldEditorInner({ data, pageReadOnly, liveWhenReadOnly, onServerLocked
   sideRailEl, signModalOpen, slots, speedModeEl, speedUnrated, state, statutoryGroups,
   statutoryInstance, stepper, streamCustomerSubdomain, structure, tagChipRow, tagPickerOpen,
   toggleSpeedMode, toggleTag, topBannersEl, unitInspectionMode, units, unitsManagerOpen,
-  unsavedGuardEl, versionHistoryOpen, videoPosterUrl, viewer, writeDoc,
+  unsavedGuardEl, versionHistoryOpen, videoPosterUrl, viewer, writeDoc, cameraInputRef, openPhotoEntry,
  };
 
  const itemEditorEl = <EditorItemPane page={page} />;

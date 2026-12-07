@@ -26,6 +26,8 @@
   "settings_inspection_autoadvance_always": "Siempre (los clics y el teclado avanzan)",
   "settings_inspection_autoadvance_off": "Nunca (permanecer siempre en el elemento)",
   "settings_inspection_autoadvance_note": "Las calificaciones de tipo Defecto o Vigilar siempre permanecen en el elemento y activan Notas para que usted pueda describir el hallazgo.",
+  "settings_inspection_autoadvance_touch_label": "También avanzar después de una calificación táctil",
+  "settings_inspection_autoadvance_touch_help": "Si está activado, al tocar una calificación se avanza al siguiente elemento, como con las teclas numéricas. Las calificaciones de tipo Defecto o Vigilar siguen permaneciendo en el elemento para las notas.",
   "settings_inspection_autoadvance_delay_value": "{ms} ms",
   "settings_inspection_autoadvance_delay_help": "Retraso antes de que el editor avance al siguiente elemento.",
   "settings_inspection_required_heading": "Campos obligatorios del defecto al publicar",

@@ -26,6 +26,8 @@
   "settings_inspection_autoadvance_always": "Always (clicks and keyboard both advance)",
   "settings_inspection_autoadvance_off": "Never (always stay on the item)",
   "settings_inspection_autoadvance_note": "Defect/Monitor-style ratings always stay put and focus Notes so you can describe the finding.",
+  "settings_inspection_autoadvance_touch_label": "Also advance after a tap rating",
+  "settings_inspection_autoadvance_touch_help": "When on, tapping a rating moves to the next item, like the number keys. Defect/Monitor ratings still stay put for notes.",
   "settings_inspection_autoadvance_delay_value": "{ms} ms",
   "settings_inspection_autoadvance_delay_help": "Delay before the editor advances to the next item.",
   "settings_inspection_required_heading": "Required defect fields at publish",
