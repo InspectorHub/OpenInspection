@@ -91,7 +91,51 @@ export interface ImportOptions {
     /** The clock the retry window is measured on. */
     now?: () => number;
     /** Called after each part is settled. */
-    onProgress?: (progress: { settled: number; imported: number; heldBack: number; pending: number }) => void;
+    onProgress?: (progress: ImportProgressEvent) => void;
+    /** #516 — called before each retry wait, so the UI can say a part is
+     *  being retried (and which attempt) instead of showing a stuck bar. */
+    onPartRetry?: (info: PartRetryInfo) => void;
+}
+
+/**
+ * #516 — one progress event per settled part. The counts are what the panel
+ * has always shown; the rest is what a resume needs (`importedIds`,
+ * `heldBackRows`) and what a person watching a slow import needs
+ * (`requests`, `elapsedMs`).
+ */
+export interface ImportProgressEvent {
+    /** Inspections settled so far (imported + held back). */
+    settled: number;
+    imported: number;
+    heldBack: number;
+    pending: number;
+    /** Requests sent, retries included. */
+    requests: number;
+    /** Wall time since the import started, in milliseconds. */
+    elapsedMs: number;
+    /** Ids imported so far, in manifest order. */
+    importedIds: string[];
+    /** Held-back entries so far, in manifest order. */
+    heldBackRows: HeldBack[];
+    /** Queued writes the server refused so far. */
+    needsAttention: NeedsAttention[];
+    /** Queued writes executed by this import so far. */
+    applied: number;
+    /** Queued writes the server had already applied so far. */
+    skipped: number;
+}
+
+/** #516 — one retry wait on one part. */
+export interface PartRetryInfo {
+    /** Which attempt of this part just failed (1-based). */
+    attempt: number;
+    /** Most attempts this part will get before it is held back. */
+    maxAttempts: number;
+    /** True when the part is waiting on a key another request holds (the wait
+     *  is by the clock, not the attempt count). */
+    waitingForKey: boolean;
+    /** Milliseconds before the next send. */
+    delayMs: number;
 }
 
 interface Unit {
@@ -127,6 +171,11 @@ export async function runImport(zip: Uint8Array, send: Send, options: ImportOpti
     const input = parsed.manifest.inspections.map((i) => i.id);
     const sleep = options.sleep ?? defaultSleep;
     const now = options.now ?? Date.now;
+    // #516 — the import's start for the progress event's elapsed time. It is
+    // taken from the first part's own start, not read up front: the retry
+    // window is per part (see sendPart), and a read here would consume the
+    // first tick of an injected clock before any part has started.
+    let startedAt: number | null = null;
 
     const imported: string[] = [];
     const heldBack: HeldBack[] = [];
@@ -143,6 +192,24 @@ export async function runImport(zip: Uint8Array, send: Send, options: ImportOpti
     let stopped: Answer | null = null;
 
     const queue: Unit[] = [{ ids: input, bytes: zip }];
+    const order = new Map(input.map((id, i) => [id, i] as const));
+    const byManifest = (a: string, b: string): number => (order.get(a) ?? 0) - (order.get(b) ?? 0);
+    // #516 — the progress event, built where drain can reach it: settled
+    // ids and held-back rows are what a reload-resume needs, and requests +
+    // elapsed time are what a person watching a slow import needs.
+    const progressEvent = (): ImportProgressEvent => ({
+        settled,
+        imported: imported.length,
+        heldBack: heldBack.length,
+        pending: queue.length,
+        requests,
+        elapsedMs: startedAt === null ? 0 : now() - startedAt,
+        importedIds: [...imported].sort(byManifest),
+        heldBackRows: [...heldBack].sort((a, b) => byManifest(a.id, b.id)),
+        needsAttention: [...needsAttention.values()],
+        applied,
+        skipped,
+    });
     const hold = (ids: readonly string[], reason: HeldBackReason, from: Answer, detail?: string): void => {
         for (const id of ids) heldBack.push({ id, reason, ...answerOf(from), ...(detail !== undefined ? { detail } : {}) });
     };
@@ -153,6 +220,7 @@ export async function runImport(zip: Uint8Array, send: Send, options: ImportOpti
      */
     const sendPart = async (bytes: Uint8Array, expectedInspections: number): Promise<Classified | GaveUp> => {
         const partStarted = now();
+        startedAt ??= partStarted;
         let waited = 0;
         let failures = 0;
         for (let attempt = 1; ; attempt++) {
@@ -173,6 +241,9 @@ export async function runImport(zip: Uint8Array, send: Send, options: ImportOpti
                 ? outOfTime || waited + delay > MAX_RETRY_WINDOW_MS
                 : outOfTime || ++failures >= MAX_ATTEMPTS_PER_PART;
             if (exhausted) return { ...classified, kind: 'gave_up' };
+            // #516 — the retry is visible while it waits, not just after the
+            // part settles: the panel shows which attempt this is.
+            options.onPartRetry?.({ attempt, maxAttempts: MAX_ATTEMPTS_PER_PART, waitingForKey: classified.inFlight === true, delayMs: delay });
             await sleep(delay);
             waited += delay;
         }
@@ -188,7 +259,7 @@ export async function runImport(zip: Uint8Array, send: Send, options: ImportOpti
                 await settle(unit);
             }
             settled++;
-            options.onProgress?.({ settled, imported: imported.length, heldBack: heldBack.length, pending: queue.length });
+            options.onProgress?.(progressEvent());
         }
     };
 
@@ -303,8 +374,6 @@ export async function runImport(zip: Uint8Array, send: Send, options: ImportOpti
         if (!accounted.has(id)) heldBack.push({ id, reason: 'gave_up', ...(failedLocally ? { detail: LOCAL_ERROR } : {}) });
     }
 
-    const order = new Map(input.map((id, i) => [id, i] as const));
-    const byManifest = (a: string, b: string): number => (order.get(a) ?? 0) - (order.get(b) ?? 0);
     return {
         imported: imported.sort(byManifest),
         heldBack: heldBack.sort((a, b) => byManifest(a.id, b.id)),

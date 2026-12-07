@@ -41,3 +41,14 @@ export const IMPORT_LIMIT_CEILINGS: ImportLimits = {
     outbox: 500,
     photos: 1500,
 };
+
+/**
+ * #516 — estimated subrequests for a package of this size, from the budget
+ * measured in `server/lib/native/import-limits.ts` (fixed overhead ~70, then
+ * ~22 per inspection, ~20 per queued write, ~3 per photo). The server keeps
+ * the authoritative copy of the budget; this is the same formula, published
+ * here so the pre-import estimate can quote it before anything is sent.
+ */
+export function estimateSubrequests(counts: Pick<ImportLimits, 'inspections' | 'outbox' | 'photos'>): number {
+    return 70 + counts.inspections * 22 + counts.outbox * 20 + counts.photos * 3;
+}

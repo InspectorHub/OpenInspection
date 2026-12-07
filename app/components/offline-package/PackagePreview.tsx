@@ -1,5 +1,5 @@
 import { Banner, Button, Card, formatFileSize } from "@core/shared-ui";
-import type { PackageSummary } from "@core/offline-package";
+import { estimateSubrequests, type PackageSummary } from "@core/offline-package";
 import { formatDateTime, formatNumber } from "@core/field-ui/shared/format";
 import { m } from "~/paraglide/messages";
 
@@ -35,7 +35,16 @@ export function PackagePreview({
         [m.offline_import_field_changes(), formatNumber(counts.writes, { locale })],
         [m.offline_import_field_photos(), formatNumber(counts.photos, { locale })],
         [m.offline_import_field_size(), formatFileSize(bytes)],
+        // #516 — unpacked size, read from the zip directory without inflating
+        // anything: a photo-heavy day is big unpacked even when the file is small.
+        [m.offline_import_field_unpacked(), formatFileSize(summary.uncompressedBytes)],
     ];
+    // #516 — pre-import estimate: photos × average size, and the server work
+    // the package is expected to cost (same budget the server sizes its
+    // limits from). The request count is an estimate, not a promise: a part
+    // the server refuses splits and is sent again.
+    const avgPhotoBytes = counts.photos > 0 ? Math.round(summary.photoBytes / counts.photos) : 0;
+    const estimatedRequests = estimateSubrequests({ inspections: counts.inspections, outbox: counts.writes, photos: counts.photos });
     return (
         <Card className="p-5 space-y-4" data-testid="offline-package-preview">
             <div>
@@ -55,6 +64,14 @@ export function PackagePreview({
             ) : (
                 <Banner tone="danger">{m.offline_import_match_bad()}</Banner>
             )}
+            <div className="rounded-ih-card border border-ih-border bg-ih-bg-app/50 p-4 space-y-1">
+                <h3 className="text-[14px] font-bold text-ih-fg-1">{m.offline_import_estimate_heading()}</h3>
+                {counts.photos > 0 && (
+                    <p className="text-[13px] text-ih-fg-2">{m.offline_import_estimate_avg_photo({ avg: formatFileSize(avgPhotoBytes) })}</p>
+                )}
+                <p className="text-[13px] text-ih-fg-2">{m.offline_import_estimate_work({ requests: formatNumber(estimatedRequests, { locale }) })}</p>
+                <p className="text-[13px] text-ih-fg-2">{m.offline_import_estimate_parts()}</p>
+            </div>
             {error && <Banner tone="danger">{error}</Banner>}
             <p className="text-[12px] text-ih-fg-3">{m.offline_import_preview_note()}</p>
             <div className="flex flex-wrap gap-2">

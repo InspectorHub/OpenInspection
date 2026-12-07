@@ -26,6 +26,7 @@ const VALUE_EXPORTS = [
   'PACKAGE_MAX_FUTURE_SKEW_DAYS',
   'PackageFormatError',
   'classifyResponse',
+  'estimateSubrequests',
   'extractHeldBackPackage',
   'parsePackage',
   'planParts',
@@ -41,6 +42,7 @@ const TYPE_EXPORTS = [
   'ImportLimitName',
   'ImportLimits',
   'ImportOptions',
+  'ImportProgressEvent',
   'ImportReport',
   'MediaIndex',
   'NeedsAttention',
@@ -52,6 +54,7 @@ const TYPE_EXPORTS = [
   'Part',
   'PartLimits',
   'PartPlan',
+  'PartRetryInfo',
   'Send',
   'SendResult',
   'SplitResult',
@@ -66,7 +69,7 @@ describe('@inspectorhub/offline-package public API', () => {
   it('exports exactly the listed values, and prints both numbers', () => {
     const actual = Object.keys(api).sort();
     // Both numbers: an empty module would read as a pass against an empty list, so the count is pinned too.
-    expect([actual.length, VALUE_EXPORTS.length]).toEqual([23, 23]);
+    expect([actual.length, VALUE_EXPORTS.length]).toEqual([24, 24]);
     expect(diff(VALUE_EXPORTS, actual)).toEqual({ missing: [], extra: [] });
     expect(actual).toEqual([...VALUE_EXPORTS].sort());
   });
@@ -101,7 +104,7 @@ describe('@inspectorhub/offline-package public API', () => {
       const src = readFileSync(join(root, file), 'utf8');
       for (const m of src.matchAll(/^export (?:interface|type) (\w+)/gm)) names.add(m[1]!);
     }
-    expect([names.size, TYPE_EXPORTS.length]).toEqual([20, 20]);
+    expect([names.size, TYPE_EXPORTS.length]).toEqual([22, 22]);
     expect(diff(TYPE_EXPORTS, [...names])).toEqual({ missing: [], extra: [] });
   });
 });

@@ -37,6 +37,12 @@ export interface PackageSummary {
     counts: { inspections: number; writes: number; photos: number };
     /** Size of the archive itself. */
     bytes: number;
+    /** #516 — what the entries declare unpacked, together (from the zip
+     *  directory; nothing is inflated to learn it). */
+    uncompressedBytes: number;
+    /** #516 — declared unpacked size of the photo entries alone, for the
+     *  pre-import estimate (photos × average size). */
+    photoBytes: number;
 }
 
 /** A package unpacked into memory, with everything keyed so it can be partitioned by inspection. */
@@ -71,14 +77,17 @@ export interface ParseOptions {
 }
 
 /**
- * The entry names in the archive's directory. Nothing is inflated, so the sizes the
- * directory declares are checked here, before any entry is.
+ * The entry names in the archive's directory, with the unpacked sizes the
+ * directory declares for them. Nothing is inflated, so the sizes are checked
+ * here, before any entry is — and the preview can estimate from them (#516)
+ * without unpacking a single photo.
  */
-function listEntryNames(zip: Uint8Array, options: ParseOptions): string[] {
+function readDirectory(zip: Uint8Array, options: ParseOptions): { names: string[]; uncompressedBytes: number; photoBytes: number } {
     const names: string[] = [];
     let declared = 0;
+    let photoBytes = 0;
     try {
-        unzipSync(zip, { filter: (file) => { names.push(file.name); declared += file.originalSize; return false; } });
+        unzipSync(zip, { filter: (file) => { names.push(file.name); declared += file.originalSize; if (file.name.startsWith('media/') && file.name !== MEDIA_INDEX_ENTRY) photoBytes += file.originalSize; return false; } });
     } catch {
         throw new PackageFormatError('not a valid zip archive');
     }
@@ -89,7 +98,11 @@ function listEntryNames(zip: Uint8Array, options: ParseOptions): string[] {
     for (const name of names) {
         if (!ALLOWED_ENTRY.test(name)) throw new PackageFormatError(`unexpected entry name: ${name}`);
     }
-    return names;
+    return { names, uncompressedBytes: declared, photoBytes };
+}
+
+function listEntryNames(zip: Uint8Array, options: ParseOptions): string[] {
+    return readDirectory(zip, options).names;
 }
 
 function inflateEntries(zip: Uint8Array, wanted: ReadonlySet<string>): Record<string, Uint8Array> {
@@ -129,12 +142,14 @@ function parseIndexes(files: Record<string, Uint8Array>): { manifestRaw: Record<
  * photo does not stop a preview.
  */
 export function readPackageSummary(zip: Uint8Array, options: ParseOptions = {}): PackageSummary {
-    listEntryNames(zip, options);
+    const { uncompressedBytes, photoBytes } = readDirectory(zip, options);
     const { manifest, outbox, media } = parseIndexes(inflateEntries(zip, new Set([MANIFEST_ENTRY, OUTBOX_ENTRY, MEDIA_INDEX_ENTRY])));
     return {
         manifest,
         counts: { inspections: manifest.inspections.length, writes: outbox.length, photos: media.length },
         bytes: zip.length,
+        uncompressedBytes,
+        photoBytes,
     };
 }
 

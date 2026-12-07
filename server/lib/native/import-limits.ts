@@ -55,8 +55,11 @@
  * limit off.
  */
 
-import { DEFAULT_IMPORT_LIMITS, IMPORT_LIMIT_CEILINGS, type ImportLimitName, type ImportLimits } from '@core/offline-package';
+import { DEFAULT_IMPORT_LIMITS, IMPORT_LIMIT_CEILINGS, estimateSubrequests, type ImportLimitName, type ImportLimits } from '@core/offline-package';
 import { AppError, ErrorCode } from '../errors';
+
+/** Estimated subrequests for a package of this size; see the budget in the header. */
+export { estimateSubrequests };
 
 /** The least an operator can lower each limit to: a package needs at least these to mean anything. */
 const IMPORT_LIMIT_FLOORS: ImportLimits = {
@@ -103,11 +106,6 @@ export function readImportLimits(env: NativeImportEnv): ImportLimits {
         outbox: readOne(env[ENV_KEYS.outbox], 'outbox'),
         photos: readOne(env[ENV_KEYS.photos], 'photos'),
     };
-}
-
-/** Estimated subrequests for a package of this size; see the budget in the header. */
-export function estimateSubrequests(counts: Pick<ImportLimits, 'inspections' | 'outbox' | 'photos'>): number {
-    return 70 + counts.inspections * 22 + counts.outbox * 20 + counts.photos * 3;
 }
 
 /** The part of the limits a client needs in order to split a package. */

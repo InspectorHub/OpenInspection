@@ -18,6 +18,7 @@
     "PACKAGE_MAX_FUTURE_SKEW_DAYS",
     "PackageFormatError",
     "classifyResponse",
+    "estimateSubrequests",
     "extractHeldBackPackage",
     "parsePackage",
     "planParts",
@@ -32,6 +33,7 @@
     "ImportLimitName",
     "ImportLimits",
     "ImportOptions",
+    "ImportProgressEvent",
     "ImportReport",
     "MediaIndex",
     "NeedsAttention",
@@ -43,6 +45,7 @@
     "Part",
     "PartLimits",
     "PartPlan",
+    "PartRetryInfo",
     "Send",
     "SendResult",
     "SplitResult"

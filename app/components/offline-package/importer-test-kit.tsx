@@ -5,11 +5,13 @@
  */
 import { vi } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { createRoutesStub } from "react-router";
 import type { ImportOptions } from "@core/offline-package";
 
 import { OfflinePackageImporter } from "~/components/offline-package/OfflinePackageImporter";
 import { makeCase } from "../../../tests/unit/helpers/offline-package-cases";
 import { confirmedFor } from "../../../tests/unit/helpers/offline-package-harness";
+import type { InProgressStore } from "~/lib/offline-package-in-progress";
 import type { LeftoverStore } from "~/lib/offline-package-leftovers";
 
 export type Answer = { status: number; body: unknown };
@@ -46,8 +48,21 @@ export function fileOf(bytes: Uint8Array | string, name = "export.zip"): File {
     return new File([bytes as BlobPart], name, { type: "application/zip" });
 }
 
-export function renderPage(tenantId = "tenant-1", leftoverStore?: LeftoverStore) {
-    return render(<OfflinePackageImporter tenantId={tenantId} locale="en" timeZone="UTC" importOptions={NO_WAIT} leftoverStore={leftoverStore} />);
+export function renderPage(tenantId = "tenant-1", leftoverStore?: LeftoverStore, inProgressStore?: InProgressStore) {
+    // A data router, not a bare render: the result panel resolves held-back
+    // names through `useFetcher`, which throws outside one (#515). The names
+    // route answers with no names here, so rows fall back to their ids; the
+    // names themselves are covered by `HeldBackList.names.test.tsx`.
+    const Stub = createRoutesStub([
+        {
+            path: "/",
+            Component: () => (
+                <OfflinePackageImporter tenantId={tenantId} locale="en" timeZone="UTC" importOptions={NO_WAIT} leftoverStore={leftoverStore} inProgressStore={inProgressStore} />
+            ),
+        },
+        { path: "/resources/inspection-names", loader: () => ({ names: [] }) },
+    ]);
+    return render(<Stub initialEntries={["/"]} />);
 }
 
 export async function choose(file: File) {
@@ -71,9 +86,9 @@ export async function confirmImport() {
     });
 }
 
-export async function runToResult(pack: { zip: Uint8Array }, respond: Respond, leftoverStore?: LeftoverStore) {
+export async function runToResult(pack: { zip: Uint8Array }, respond: Respond, leftoverStore?: LeftoverStore, inProgressStore?: InProgressStore) {
     const net = stubNetwork(respond);
-    renderPage("tenant-1", leftoverStore);
+    renderPage("tenant-1", leftoverStore, inProgressStore);
     await choose(fileOf(pack.zip));
     await confirmImport();
     await screen.findByTestId("offline-package-result");
