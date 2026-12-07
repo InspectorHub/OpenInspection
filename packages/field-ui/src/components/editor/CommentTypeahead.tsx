@@ -1,5 +1,6 @@
 // app/components/editor/CommentTypeahead.tsx
 import type { TypeaheadEntry } from "../../shared/comment-typeahead";
+import { stripHtml } from "../../shared/strip-html";
 import { m } from "../../i18n";
 
 interface CommentTypeaheadProps {
@@ -39,7 +40,9 @@ export function CommentTypeahead({
             e.preventDefault(); // keep textarea focus
           }}
           onClick={() => {
-            onPick(match.comment);
+            // #491 — pick the plain text, not the imported markup: the note
+            // is plain text, and <p> wrappers would land in it verbatim.
+            onPick(stripHtml(match.comment));
           }}
           className={`cursor-pointer px-3 py-2 border-b border-ih-border last:border-b-0 ${
             i === selectedIndex ? "bg-ih-primary-tint" : "hover:bg-ih-bg-muted"
@@ -58,7 +61,7 @@ export function CommentTypeahead({
               </span>
             )}
           </div>
-          <p className="text-[11px] text-ih-fg-3 mt-0.5 line-clamp-2">{match.comment}</p>
+          <p className="text-[11px] text-ih-fg-3 mt-0.5 line-clamp-2">{stripHtml(match.comment)}</p>
         </li>
       ))}
     </ul>

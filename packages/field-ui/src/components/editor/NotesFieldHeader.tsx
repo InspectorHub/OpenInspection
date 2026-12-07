@@ -1,4 +1,5 @@
 import { Button } from "@core/shared-ui";
+import { DictationButton } from "./DictationButton";
 import { m } from "../../i18n";
 
 /** Past this the meter turns bad-toned; the note is not blocked, only flagged. */
@@ -17,6 +18,9 @@ export interface NotesFieldHeaderProps {
   onOpenSuggestions: () => void;
   /** Opens the comment library as a sheet. Left out where the library has no other way in (no `/` key on a phone). */
   onOpenLibrary?: () => void;
+  /** Appends a dictated transcript to the note. Absent where dictation
+   *  has nowhere to write (the header renders no button then). */
+  onDictated?: (text: string) => void;
 }
 
 /**
@@ -49,6 +53,7 @@ export function NotesFieldHeader({
   suggestionsOpen,
   onOpenSuggestions,
   onOpenLibrary,
+  onDictated,
 }: NotesFieldHeaderProps) {
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-1">
@@ -81,6 +86,10 @@ export function NotesFieldHeader({
           {m.editor_item_open_library()}
         </Button>
       )}
+      {/* #491 — dictation sits beside the library trigger: both put text
+          into the field, and the button hides itself where the browser has
+          no speech recogniser. */}
+      {onDictated && <DictationButton onDictated={onDictated} />}
       <span
         className={`ml-auto text-[10px] font-mono tabular-nums ${
           charCount > NOTES_SOFT_LIMIT ? "text-ih-bad-fg" : "text-ih-fg-3"

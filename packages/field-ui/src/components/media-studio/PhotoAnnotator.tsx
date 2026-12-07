@@ -70,6 +70,7 @@ export function PhotoAnnotator({
     labelInputRef,
     commitLabel,
     cancelLabel,
+    commitBareMark,
     showCalibration,
     calibKnown,
     calibUnit,
@@ -287,6 +288,14 @@ export function PhotoAnnotator({
                         className="px-2 py-0.5 rounded text-[10px] font-bold text-white/50 hover:text-white/80"
                       >
                         {m.common_cancel()}
+                      </button>
+                      {/* #491 — a mark without a typed label: drops a bare
+                          circle at the tapped point instead of demanding text. */}
+                      <button
+                        onClick={commitBareMark}
+                        className="px-2 py-0.5 rounded text-[10px] font-bold text-white/70 hover:text-white bg-white/10"
+                      >
+                        {m.media_annotate_label_bare()}
                       </button>
                       <button
                         onClick={commitLabel}

@@ -1,6 +1,7 @@
 // Notes field of ItemEditor: header, textarea with comment typeahead, AI-assist
 // panel and the tag chip row. Split out of ./ItemEditor.tsx at the 400-line
 // ceiling. Behavior-preserving move: no logic changed, only the module boundary.
+import { useState } from "react";
 import type { ComponentProps, RefObject } from "react";
 import { CommentTypeahead } from "./CommentTypeahead";
 import { NotesFieldHeader } from "./NotesFieldHeader";
@@ -36,6 +37,11 @@ export interface ItemEditorNotesProps {
 
 export function ItemEditorNotes(props: ItemEditorNotesProps) {
   const { notes, itemId, itemLabel, sectionTitle, notesRef, notesCommit, taEntries, ta, taQuery, taOpen, setTaQuery, setTaOpen, insertPick, onNotes, onNotesBlur, onOpenSnippets, onOpenLibrary, resultId, tagChipRow } = props;
+  // #492 — the notes field is only 7rem tall and `resize-none`, so an
+  // inspector at arm's length types into a keyhole. While focused it grows
+  // to ~40% of the viewport so a paragraph is readable; on blur it shrinks
+  // back so the photos and tabs stay in reach.
+  const [notesFocused, setNotesFocused] = useState(false);
   return (
     <>
  {/* Notes field. The "Recommended comments" trigger lives in the header
@@ -46,6 +52,13 @@ export function ItemEditorNotes(props: ItemEditorNotesProps) {
   canInsertCanned={taEntries.length > 0}
   suggestionsOpen={taOpen} onOpenLibrary={onOpenLibrary}
   onOpenSuggestions={() => { setTaQuery(""); setTaOpen(true); notesRef.current?.focus(); }}
+  onDictated={(text) => {
+   // #491 — a dictated sentence joins the note (space-separated when the
+   // note already has words) and commits like typed text.
+   const next = notes.trim().length > 0 ? `${notes} ${text}` : text;
+   notesCommit.track(next);
+   onNotes(next);
+  }}
  />
  <div className="relative">
  <textarea
@@ -59,7 +72,8 @@ export function ItemEditorNotes(props: ItemEditorNotesProps) {
    setTaQuery(frag);
    setTaOpen(frag.trim().length >= 2);
   }}
-  onBlur={(e) => { notesCommit.settle(); onNotesBlur(e.target.value, itemId); setTaOpen(false); }}
+  onBlur={(e) => { setNotesFocused(false); notesCommit.settle(); onNotesBlur(e.target.value, itemId); setTaOpen(false); }}
+  onFocus={() => setNotesFocused(true)}
   onKeyDown={(e) => {
    if (taOpen && ta.matches.length > 0) {
     if (e.key === "ArrowDown") { e.preventDefault(); ta.move(1); return; }
@@ -79,7 +93,7 @@ export function ItemEditorNotes(props: ItemEditorNotesProps) {
    }
   }}
   placeholder={onOpenSnippets ? m.editor_item_notes_placeholder() : m.editor_item_notes_placeholder_no_library()}
-  className="w-full h-28 px-3 py-2 rounded-lg border border-ih-border bg-ih-bg-card text-[16px] resize-none focus:shadow-ih-focus focus:border-ih-primary outline-none"
+  className={`w-full px-3 py-2 rounded-lg border border-ih-border bg-ih-bg-card text-[16px] resize-none focus:shadow-ih-focus focus:border-ih-primary outline-none transition-[height] ${notesFocused ? "h-[40dvh]" : "h-28"}`}
  />
  <CommentTypeahead
   entries={taEntries}
