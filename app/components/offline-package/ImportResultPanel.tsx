@@ -1,6 +1,9 @@
+import { useEffect } from "react";
+import { useFetcher } from "react-router";
 import { Banner, Button, Card, StatCard } from "@core/shared-ui";
 import type { ImportReport } from "@core/offline-package";
 import { HeldBackList } from "~/components/offline-package/HeldBackList";
+import type { InspectionName } from "~/routes/resources/inspection-names";
 import { attentionOpText, attentionReasonText } from "~/lib/offline-package-copy";
 import { formatNumber } from "@core/field-ui/shared/format";
 import { m } from "~/paraglide/messages";
@@ -27,6 +30,18 @@ export function ImportResultPanel({
 }) {
     const refusedChanges = report.needsAttention.length;
     const leftBehind = report.heldBack.length;
+    // #515 — resolve the held-back ids to names (address + client) so the
+    // rows read as houses, not UUIDs. Best-effort: a lookup that fails or
+    // refuses an id leaves that row showing its id, exactly as before.
+    const namesFetcher = useFetcher<{ names: InspectionName[] }>();
+    useEffect(() => {
+        if (report.heldBack.length === 0) return;
+        const ids = report.heldBack.map((h) => h.id).join(",");
+        void namesFetcher.load(`/resources/inspection-names?ids=${encodeURIComponent(ids)}`);
+        // The report is the run's own result; re-fetching on its identity.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [report]);
+    const names = new Map((namesFetcher.data?.names ?? []).map((n) => [n.id, n.label] as const));
     const nothingChanged = report.imported.length > 0 && report.heldBack.length === 0 && report.applied === 0
         && report.skipped > 0 && report.needsAttention.length === 0;
     const banner = report.heldBack.length > 0
@@ -79,7 +94,7 @@ export function ImportResultPanel({
                 </Card>
             )}
 
-            {report.heldBack.length > 0 && <HeldBackList rows={report.heldBack} getOriginal={getOriginal} />}
+            {report.heldBack.length > 0 && <HeldBackList rows={report.heldBack} names={names} getOriginal={getOriginal} />}
         </div>
     );
 }

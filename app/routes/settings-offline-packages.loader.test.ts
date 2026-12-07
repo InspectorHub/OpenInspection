@@ -34,12 +34,12 @@ const run = () => loader({
 afterEach(() => { vi.unstubAllGlobals(); });
 
 describe("settings/offline-packages loader", () => {
-    it.each(["owner", "manager"])("lets a %s in and hands the page the company of the session", async (role) => {
+    it.each(["owner", "manager", "inspector", "staff"])("lets a %s in and hands the page the company of the session", async (role) => {
         stubSession(role);
         expect(await run()).toEqual({ forbidden: false, tenantId: "tenant-from-session" });
     });
 
-    it.each(["inspector", "agent", "staff"])("refuses a %s, and tells the page nothing about the company", async (role) => {
+    it.each(["agent"])("refuses a %s, and tells the page nothing about the company", async (role) => {
         stubSession(role);
         expect(await run()).toEqual({ forbidden: true, tenantId: null });
     });

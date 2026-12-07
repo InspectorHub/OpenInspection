@@ -16,10 +16,13 @@ import { m } from "~/paraglide/messages";
  * Nothing here is lost data: the original file is untouched, and a held-back
  * inspection is still in it.
  *
- * Inspection ids are shown as the opaque ids they are; the manifest holds no
- * names.
+ * #515 — a row shows the inspection's name (property address + client) when
+ * the caller resolved it; the opaque id stays underneath, because the id is
+ * what support needs and what the download is keyed by. A row with no name
+ * is an inspection the caller may not see (or a failed lookup), and reads
+ * exactly as it did before: the id alone.
  */
-export function HeldBackList({ rows, getOriginal }: { rows: readonly HeldBack[]; getOriginal: () => Uint8Array | null }) {
+export function HeldBackList({ rows, names, getOriginal }: { rows: readonly HeldBack[]; names?: ReadonlyMap<string, string>; getOriginal: () => Uint8Array | null }) {
     const [downloadError, setDownloadError] = useState(false);
 
     function download(ids: readonly string[]): void {
@@ -47,13 +50,19 @@ export function HeldBackList({ rows, getOriginal }: { rows: readonly HeldBack[];
                     <ul className="divide-y divide-ih-border rounded-ih-card border border-ih-border">
                         {groupRows.map((row) => {
                             const answer = answerText(row);
+                            const name = names?.get(row.id);
                             return (
                                 <li key={row.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5" data-testid="held-back-row">
                                     <div className="min-w-0 flex-1 basis-56">
                                         <div className="flex flex-wrap items-center gap-2">
-                                            <span className="text-[13px] font-semibold text-ih-fg-1 break-all">{m.offline_import_held_row({ id: row.id })}</span>
+                                            <span className="text-[13px] font-semibold text-ih-fg-1 break-all">{name ?? m.offline_import_held_row({ id: row.id })}</span>
                                             <Pill tone={row.reason === "gave_up" ? "warning" : "defect"}>{explanation.label}</Pill>
                                         </div>
+                                        {name && (
+                                            <p className="text-[12px] text-ih-fg-3 mt-0.5 break-all">
+                                                {m.offline_import_held_row({ id: row.id })}
+                                            </p>
+                                        )}
                                         <p className="text-[12px] text-ih-fg-3 mt-0.5">
                                             {answer ? m.offline_import_held_answer({ answer }) : m.offline_import_held_answer_none()}
                                             {row.detail && row.detail !== "local_error" ? ` - ${m.offline_import_held_detail({ detail: row.detail })}` : ""}

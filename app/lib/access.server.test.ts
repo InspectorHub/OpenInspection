@@ -17,7 +17,7 @@ vi.mock("~/lib/api-client.server", () => ({
   createApi: vi.fn(() => ({ sessionContext: { context: { $get: getContext } } })),
 }));
 
-import { requireCapabilityLoader, requireNotStaffLoader } from "~/lib/access.server";
+import { requireCapabilityLoader, requireNotStaffLoader, requireOfflineImportLoader } from "~/lib/access.server";
 
 const ctx = {} as never;
 const req = new Request("http://app.example.com/invoices");
@@ -68,5 +68,26 @@ describe("requireNotStaffLoader", () => {
   it("fails closed when the role cannot be resolved", async () => {
     session(undefined, false);
     expect((await requireNotStaffLoader(ctx, req)).forbidden).toBe(true);
+  });
+});
+
+describe("requireOfflineImportLoader (#515)", () => {
+  it("POSITIVE CONTROL — lets owner, manager, inspector and staff through (the import endpoint's own roles)", async () => {
+    for (const role of ["owner", "manager", "inspector", "staff"]) {
+      session({ role });
+      expect((await requireOfflineImportLoader(ctx, req)).forbidden).toBe(false);
+    }
+  });
+
+  it("forbids agents, who hold no inspections", async () => {
+    session({ role: "agent" });
+    expect((await requireOfflineImportLoader(ctx, req)).forbidden).toBe(true);
+  });
+
+  it("fails closed when the role cannot be resolved", async () => {
+    session(undefined, false);
+    expect((await requireOfflineImportLoader(ctx, req)).forbidden).toBe(true);
+    getContext.mockImplementation(() => { throw new Error("down"); });
+    expect((await requireOfflineImportLoader(ctx, req)).forbidden).toBe(true);
   });
 });
