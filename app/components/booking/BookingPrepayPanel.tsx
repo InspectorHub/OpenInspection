@@ -182,7 +182,7 @@ function PrepayForm({ amount, returnUrl, fullFee, onAuthorized }: {
     if (!stripe || !elements) return;
     setSubmitting(true);
     setError(null);
-    const { error: payErr, paymentIntent } = await stripe.confirmPayment({
+    const result = await stripe.confirmPayment({
       elements,
       confirmParams: { return_url: returnUrl || (typeof window !== "undefined" ? window.location.href : "") },
     });
@@ -192,15 +192,15 @@ function PrepayForm({ amount, returnUrl, fullFee, onAuthorized }: {
     // resolves as `requires_capture` — funds reserved, nothing moved — and
     // only that status authorizes the booking. Anything else is not a hold
     // to book on, and the visitor stays on the card form.
-    if (payErr) {
-      setError(payErr.message ?? m.booking_deposit_error_generic());
+    // The result is a union: error OR paymentIntent, never both. The error
+    // return above narrows it, so paymentIntent is present from here on.
+    if (result.error) {
+      setError(result.error.message ?? m.booking_deposit_error_generic());
       setSubmitting(false);
       return;
     }
-    // confirmPayment resolves paymentIntent with the error; after the
-    // error return above it is present, so a direct read is the honest one.
-    if (paymentIntent.status === "requires_capture") {
-      onAuthorized(paymentIntent.id);
+    if (result.paymentIntent.status === "requires_capture") {
+      onAuthorized(result.paymentIntent.id);
       return;
     }
     setError(m.booking_deposit_error_generic());

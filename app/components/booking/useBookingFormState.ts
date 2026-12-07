@@ -30,7 +30,8 @@ function newDraftToken(): string {
 interface UseBookingFormStateArgs {
   profile: CompanyProfile | null;
   preselected: { id: string; name: string } | null;
-  tenant: string | undefined;
+  /** The tenant slug from /book/:tenant — always present when the page renders. */
+  tenant: string;
   agentRefSlug: string | null;
   /** Set when a signed-in agent is booking on behalf of a client. */
   agentBooking?: { agentName: string; tenantId: string } | null;

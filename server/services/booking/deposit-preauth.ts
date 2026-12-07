@@ -29,13 +29,15 @@
  */
 import { and, eq } from 'drizzle-orm';
 import type { DrizzleD1Database } from 'drizzle-orm/d1';
+import { z } from 'zod';
 import { inspections, orderPayments, tenantConfigs } from '../../lib/db/schema';
 import { Errors } from '../../lib/errors';
 import { logger } from '../../lib/logger';
 import { tenantStripeKeys, companyStripeKeysComplete } from '../../lib/integrations/stripe-keys';
 import { verifyDepositPreauthIntent, DepositPreauthMismatchError } from '../../lib/stripe-helpers';
 import { resolveBookingDepositCents } from './deposit';
-import type { DeploymentProfile } from '../../deployment-profile';
+import type { DeploymentProfile } from '../../lib/deployment-profile';
+import type { PublicBookingSchema } from '../../lib/validations/booking.schema';
 import type { HonoConfig } from '../../types/hono';
 
 /** The booking a replayed submission already created. */
@@ -114,7 +116,7 @@ export async function verifyDepositPreauth(
         verifyDepositPreauthIntent(intent, { tenantId, draftToken, amountCents: expectedCents, currency });
     } catch (err) {
         if (err instanceof DepositPreauthMismatchError) {
-            logger.warn('booking.deposit-preauth.mismatch', { tenantId }, err);
+            logger.warn('booking.deposit-preauth.mismatch', { tenantId, error: err.message });
             throw Errors.BadRequest('The deposit payment could not be verified. Please pay the deposit again.');
         }
         throw err;
@@ -157,10 +159,11 @@ export type RequireDepositPreauthResult =
 
 export async function requireDepositPreauth(
     args: PreauthEnv & {
-        body: {
-            services?: Array<{ serviceId: string }> | null;
-            depositPreauth?: { paymentIntentId: string; draftToken: string } | null;
-        };
+        // The whole public-booking body: the gate reads services (what the
+        // deposit is computed from) and depositPreauth (the hold presented),
+        // and the caller passes the validated submission as-is. A narrow
+        // pick type would reject that body under exactOptionalPropertyTypes.
+        body: z.infer<typeof PublicBookingSchema>;
     },
 ): Promise<RequireDepositPreauthResult> {
     const { env, profile, db, tenantId, body } = args;

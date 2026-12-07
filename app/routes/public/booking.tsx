@@ -61,7 +61,9 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
       profile: (Object.keys(d).length > 0 ? d : null) as CompanyProfile | null,
       preselected,
       error: res.ok ? null : m.booking_error_company_not_found(),
-      tenant: params.tenant,
+      // The route is /book/:tenant, so the slug is present whenever this
+      // page renders; "" is the same fallback the error return below uses.
+      tenant: params.tenant ?? "",
       agentRefSlug,
       brand,
       privacyUrl: brand.privacyUrl,
