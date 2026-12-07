@@ -39,7 +39,7 @@ function renderTabs(over: Record<string, unknown> = {}) {
       defectPhotoChip={() => null}
       cannedDefectPhotoCount={() => 0}
       libraryMatches={[]}
-      onSeedFromLibrary={() => {}}
+      onInsertFromLibrary={() => {}}
       customDefects={[]}
       onToggleCustomDefect={() => {}}
       onAddCustomDefect={undefined}

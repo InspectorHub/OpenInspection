@@ -33,7 +33,10 @@ export interface ItemEditorCannedTabsProps {
   /** #514 — opens the form pre-filled from a saved custom defect. */
   onEditCustomDefect?: TabsProps["onEditCustomDefect"];
   editingCustomDefectId: TabsProps["editingCustomDefectId"];
-  setEditingCustomDefectId: TabsProps["setEditingCustomDefectId"];
+  /** The setter for the id above — ItemEditor's own state, not a
+   *  CannedCommentTabs prop (the tabs only read which defect is being
+   *  edited); declared directly instead of via TabsProps. */
+  setEditingCustomDefectId: (id: string | null) => void;
   onAddCustomDefect: TabsProps["onAddCustomDefect"];
   customFormOpen: TabsProps["customFormOpen"];
   customTitle: TabsProps["customTitle"];

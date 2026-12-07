@@ -11,6 +11,7 @@ import { describe, it, expect, vi } from "vitest";
 import * as Y from "yjs";
 import { buildCollabFindingsApi } from "./collab-findings-api";
 import { readResultMap } from "./results-binding";
+import type { CustomCommentEntry } from "../shared/findings-shared";
 
 function api(doc: Y.Doc, activeUnitId: string | null = null) {
     return buildCollabFindingsApi(doc, {
@@ -28,13 +29,13 @@ function defects(doc: Y.Doc) {
     return (entry?.customComments as { defects?: Array<Record<string, unknown>> } | undefined)?.defects ?? [];
 }
 
-const FIRST = {
+const FIRST: CustomCommentEntry = {
     id: "cd-1",
     title: "Water stain",
     comment: "Stain on sheathing.",
     included: true,
     category: "recommendation",
-    trade: "roofing",
+    trade: "licensed-roofer",
     photos: [{ key: "photo-1" }],
 };
 
@@ -57,7 +58,7 @@ describe("collab findings API — updateCustomDefect (#514)", () => {
             comment: "Large stain, active leak suspected.",
             included: true,
             category: "safety",
-            trade: "roofing",
+            trade: "licensed-roofer",
         });
         const rows = defects(doc);
         expect(rows).toHaveLength(1);
@@ -66,7 +67,7 @@ describe("collab findings API — updateCustomDefect (#514)", () => {
             title: "Water stain at sheathing",
             comment: "Large stain, active leak suspected.",
             category: "safety",
-            trade: "roofing",
+            trade: "licensed-roofer",
         });
         expect(rows[0]?.photos).toEqual([{ key: "photo-1" }]);
     });

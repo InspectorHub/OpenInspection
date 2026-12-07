@@ -25,7 +25,7 @@ function baseProps(overrides: Partial<CannedCommentTabsProps> = {}): CannedComme
         libraryMatches: [],
         onInsertFromLibrary: () => {},
         customDefects: [
-            { id: "cd-1", title: "Water stain", comment: "Stain on sheathing.", included: true, category: "recommendation", trade: "roofing" },
+            { id: "cd-1", title: "Water stain", comment: "Stain on sheathing.", included: true, category: "recommendation", trade: "licensed-roofer" },
         ],
         customFormOpen: false,
         onOpenCustomForm: () => {},
