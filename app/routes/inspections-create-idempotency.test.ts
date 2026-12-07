@@ -122,13 +122,15 @@ describe("POST /inspections (create) — idempotency key hand-off", () => {
         expect(created).toHaveLength(1);
         // Both callers must land on the SAME inspection. A replay that returned
         // a fresh id would mean a second row was written after all.
-        expect(first.headers.get("location")).toBe("/inspections/insp-1/edit");
-        expect(second.headers.get("location")).toBe("/inspections/insp-1/edit");
+        // #513 appends ?created=1 so the landing page can toast the creation.
+        expect(first.headers.get("location")).toBe("/inspections/insp-1/edit?created=1");
+        expect(second.headers.get("location")).toBe("/inspections/insp-1/edit?created=1");
     });
 
     it("sends a creator who cannot open the editor (office staff) to the inspection page instead", async () => {
         editReports = false;
-        expect((await submit("key-1")).headers.get("location")).toBe("/inspections/insp-1");
+        // #513 appends ?created=1 so the landing page can toast the creation.
+        expect((await submit("key-1")).headers.get("location")).toBe("/inspections/insp-1?created=1");
     });
 
     it("still creates when the wizard rotates to a fresh key", async () => {
