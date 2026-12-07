@@ -58,6 +58,15 @@ export function usePhonePositionUrl(ctx: {
   // The position the restore effect applied, until the state catches up
   // with it (the sync effect's first run still sees the pre-restore state).
   const appliedRef = useRef<PhonePosition | null>(null);
+  // The popstate handler reads the state through this ref and subscribes
+  // ONCE (below): the state object is a fresh identity on every render,
+  // and re-subscribing the listener on every render left it unregistered
+  // in the gap between the cleanup and the next setup — a system back
+  // press landing in that gap never reached the stack at all.
+  const stateRef = useRef(state);
+  useEffect(() => {
+    stateRef.current = state;
+  });
 
   // Restore once, when the phone band first appears: the URL is the
   // position the inspector was at before the reload / camera trip /
@@ -134,32 +143,36 @@ export function usePhonePositionUrl(ctx: {
     prevRef.current = desired;
   }, [isPhone, phoneSectionId, state.activeItemId, state.currentSection, setPhoneSectionId]);
 
-  // The system back button: apply the URL it landed on.
+  // The system back button: apply the URL it landed on. Subscribes once
+  // (the state arrives through stateRef): re-subscribing on every render
+  // left the listener unregistered in the cleanup/setup gap, and a back
+  // press landing there never reached the stack.
   useEffect(() => {
     if (!isPhone || typeof window === "undefined") return;
     const onPopState = () => {
+      const st = stateRef.current;
       const position = parsePhonePosition(window.location.search);
       const sectionIdx = position.sectionId
-        ? state.sections.findIndex((s) => s.id === position.sectionId)
+        ? st.sections.findIndex((s) => s.id === position.sectionId)
         : -1;
       if (sectionIdx >= 0) {
-        const section = state.sections[sectionIdx];
+        const section = st.sections[sectionIdx];
         const itemOk = position.itemId
           ? (section.items ?? []).some((it) => it.id === position.itemId)
           : false;
-        state.setCurrentSectionIdx(sectionIdx);
+        st.setCurrentSectionIdx(sectionIdx);
         setPhoneSectionId(section.id);
-        state.setActiveItemId(itemOk ? position.itemId : null);
+        st.setActiveItemId(itemOk ? position.itemId : null);
         prevRef.current = { sectionId: section.id, itemId: itemOk ? position.itemId : null };
       } else {
-        state.setActiveItemId(null);
+        st.setActiveItemId(null);
         setPhoneSectionId(null);
         prevRef.current = NO_POSITION;
       }
     };
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
-  }, [isPhone, state.sections, state, setPhoneSectionId]);
+  }, [isPhone, setPhoneSectionId]);
 
   /**
    * The AppBar back button on a phone. True when it handled the press
