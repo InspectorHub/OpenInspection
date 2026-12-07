@@ -185,6 +185,13 @@ function PrepayForm({ amount, returnUrl, fullFee, onAuthorized }: {
     const result = await stripe.confirmPayment({
       elements,
       confirmParams: { return_url: returnUrl || (typeof window !== "undefined" ? window.location.href : "") },
+      // 'if_required': a plain card resolves in place (the hold below), while
+      // a method that needs 3D Secure still redirects to return_url, where
+      // the draft restore hands the intent id back. Without this Stripe
+      // defaults to always redirecting, and the in-place hold below would
+      // never run — and the call's type would be error-only, with no
+      // paymentIntent to read at all.
+      redirect: 'if_required',
     });
     // On success Stripe either resolves in place (no 3D Secure) or
     // redirects to return_url, which restores the wizard and hands the
