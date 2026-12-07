@@ -40,6 +40,7 @@ export function NewInspectionWizard({
   teamMembers = [],
   quotaExceededAtOpen,
   quotaAllowance,
+  initialDate,
 }: {
   open: boolean;
   onClose: () => void;
@@ -57,6 +58,11 @@ export function NewInspectionWizard({
    */
   quotaExceededAtOpen?: string | null;
   quotaAllowance?: { cap: number; resetsAt: string | null }; // month cap + ISO renewal, for the cap panel
+  /**
+   * #500 — the civil date (YYYY-MM-DD) the wizard opens on, e.g. the day
+   * tapped on the calendar. Defaults to today when omitted or malformed.
+   */
+  initialDate?: string;
 }) {
   // portal #105 — the create submit is guarded, not bare: one in-flight submit
   // at a time, carrying an idempotency key the server dedupes on. A tenant
@@ -78,7 +84,7 @@ export function NewInspectionWizard({
   const {
     date, setDate, time, setTime, soloMode, setSoloMode, inspectorId,
     setInspectorId, conflictFetcher, holidayFetcher, resetSchedule,
-  } = useWizardSchedule(schedulingTz);
+  } = useWizardSchedule(schedulingTz, initialDate);
   const {
     services, priceOverrides, toggleService, handlePriceOverrideChange, resetServices,
   } = useWizardServices();

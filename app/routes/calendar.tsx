@@ -1,5 +1,5 @@
 import { useState, useMemo } from "react";
-import { useLoaderData, useNavigate, useNavigation, useSearchParams } from "react-router";
+import { Link, useLoaderData, useNavigate, useNavigation, useSearchParams } from "react-router";
 import type { Route } from "./+types/calendar";
 import { requireToken } from "~/lib/session.server";
 import { createApi } from "~/lib/api-client.server";
@@ -192,6 +192,13 @@ export default function CalendarPage() {
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const firstDay = new Date(year, month, 1).getDay();
   const today = new Date();
+  // #500 — the "New inspection" entry point deep-links the day being looked
+  // at: today when this is the current month, else the 1st of the viewed
+  // month (the wizard's date picker takes it from there).
+  const newInspectionDate =
+    year === today.getFullYear() && month === today.getMonth()
+      ? civilDateOf(today.getFullYear(), today.getMonth(), today.getDate())
+      : civilDateOf(year, month, 1);
   const isToday = (day: number) => today.getFullYear() === year && today.getMonth() === month && today.getDate() === day;
   const weekStart = startOfWeek(viewMode === "week" ? currentDate : today);
   const weekDays = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
@@ -257,6 +264,14 @@ export default function CalendarPage() {
             : drafts.length > 0
               ? m.calendar_meta_confirmed_drafts({ confirmed, drafts: drafts.length, plural: drafts.length === 1 ? "" : "s" })
               : m.calendar_meta_this_week({ count: thisWeekEvents.length })
+        }
+        actions={
+          <Link
+            to={`/inspections/new?date=${newInspectionDate}`}
+            className="h-9 px-3 rounded-md bg-ih-primary text-ih-fg-inverse font-bold text-[13px] hover:bg-ih-primary-600 inline-flex items-center"
+          >
+            {m.new_inspection_title()}
+          </Link>
         }
       />
 

@@ -159,6 +159,17 @@ export function BlockTimeDrawer({
                 {m.common_delete()}
               </button>
             )}
+            {/* #500 — tapping an empty day opens this drawer, not the wizard.
+                The day just tapped is the booking the inspector was looking
+                at, so offer it here with that date already seeded. */}
+            {!block && (
+              <Link
+                to={`/inspections/new?date=${date}`}
+                className="mr-auto h-9 px-3 rounded-md border border-ih-border text-[13px] font-medium text-ih-fg-3 hover:bg-ih-bg-muted inline-flex items-center"
+              >
+                {m.new_inspection_title()}
+              </Link>
+            )}
             <button
               type="button"
               onClick={onClose}

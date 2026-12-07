@@ -8,7 +8,7 @@ import { civilToInstantISO, todayInZone } from "~/lib/civil-time";
  * ../NewInspectionWizard.tsx so that file stays under the large-file ceiling.
  * State and effects are verbatim.
  */
-export function useWizardSchedule(schedulingTz: string) {
+export function useWizardSchedule(schedulingTz: string, initialDate?: string) {
   // IA-6 — advisory schedule conflict detection (separate fetcher to avoid
   // cancelling the submit fetcher; B-17 convention).
   const conflictFetcher = useFetcher<{
@@ -20,7 +20,12 @@ export function useWizardSchedule(schedulingTz: string) {
   }>();
 
   // B-21: on-site creation is overwhelmingly same-day — default to today.
-  const [date, setDate] = useState(() => todayInZone(schedulingTz));
+  // #500 — a deep link from the calendar may seed the date instead (the day
+  // just tapped); a malformed seed falls back to today, never to a blank.
+  const seededDate = initialDate && /^\d{4}-\d{2}-\d{2}$/.test(initialDate) && !Number.isNaN(Date.parse(`${initialDate}T12:00:00`))
+    ? initialDate
+    : null;
+  const [date, setDate] = useState(() => seededDate ?? todayInZone(schedulingTz));
   const [time, setTime] = useState("09:00");
   const [soloMode, setSoloMode] = useState(true);
   const [inspectorId, setInspectorId] = useState("");
@@ -52,7 +57,7 @@ export function useWizardSchedule(schedulingTz: string) {
 
   /** Reset the schedule fields, for the wizard’s close/reset effect. */
   function resetSchedule() {
-    setDate(todayInZone(schedulingTz));
+    setDate(seededDate ?? todayInZone(schedulingTz));
     setTime("09:00");
     setSoloMode(true);
     setInspectorId("");

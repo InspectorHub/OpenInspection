@@ -33,7 +33,7 @@ vi.mock("~/lib/api-client.server", () => {
 import { loader } from "~/routes/inspections.new";
 import { routeArgs } from "../../tests/helpers/route-args";
 
-const run = () => loader(routeArgs(new Request("https://x/inspections/new"), { params: {}, context: {} as never }) as never) as Promise<{ teamMembers: Array<{ id: string; name: string }> }>;
+const run = (url = "https://x/inspections/new") => loader(routeArgs(new Request(url), { params: {}, context: {} as never }) as never) as Promise<{ teamMembers: Array<{ id: string; name: string }>; initialDate: string | null }>;
 
 describe("/inspections/new loader", () => {
     it("lists the assignable inspectors from the assignee endpoint, naming by name or else email", async () => {
@@ -47,5 +47,14 @@ describe("/inspections/new loader", () => {
         calls.names = [];
         calls.inspectorsStatus = 403;
         expect((await run()).teamMembers).toEqual([]);
+    });
+
+    it("#500 — a ?date= deep link from the calendar seeds the wizard's date", async () => {
+        expect((await run("https://x/inspections/new?date=2026-09-15")).initialDate).toBe("2026-09-15");
+    });
+
+    it("#500 — a malformed ?date= is ignored, never trusted into the form", async () => {
+        expect((await run("https://x/inspections/new?date=15-09-2026")).initialDate).toBeNull();
+        expect((await run("https://x/inspections/new?date=not-a-date")).initialDate).toBeNull();
     });
 });

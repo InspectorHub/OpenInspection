@@ -28,6 +28,13 @@ type QuotaTriple = { inspections: number; sms: number; email: number };
 // route explicitly), so this route needs no action of its own.
 export async function loader({ request, context }: Route.LoaderArgs) {
   const token = await requireToken(context, request);
+  // #500 — a deep link from the calendar (`/inspections/new?date=YYYY-MM-DD`)
+  // seeds the wizard's schedule date with the day just tapped. A malformed
+  // value is ignored, never trusted into the form.
+  const dateParam = new URL(request.url).searchParams.get("date") ?? "";
+  const initialDate = /^\d{4}-\d{2}-\d{2}$/.test(dateParam) && !Number.isNaN(Date.parse(`${dateParam}T12:00:00`))
+    ? dateParam
+    : null;
   const empty = {
     templates: [] as TemplateOption[],
     services: [] as ServiceOption[],
@@ -35,6 +42,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     quotaCaps: null as QuotaTriple | null,
     quotaUsage: null as QuotaTriple | null,
     resetsAt: null as string | null,
+    initialDate,
   };
   try {
     const api = createApi(context, { token });
@@ -96,7 +104,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       }
     }
 
-    return { templates, services, teamMembers, quotaCaps, quotaUsage, resetsAt };
+    return { templates, services, teamMembers, quotaCaps, quotaUsage, resetsAt, initialDate };
   } catch {
     return empty;
   }
@@ -107,7 +115,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 /* ------------------------------------------------------------------ */
 
 export default function NewInspectionRoute() {
-  const { templates, services, teamMembers, quotaCaps, quotaUsage, resetsAt } = useLoaderData<typeof loader>();
+  const { templates, services, teamMembers, quotaCaps, quotaUsage, resetsAt, initialDate } = useLoaderData<typeof loader>();
   const sessionCtx = useSessionContext();
   const navigate = useNavigate();
 
@@ -139,6 +147,7 @@ export default function NewInspectionRoute() {
         teamMembers={teamMembers}
         quotaExceededAtOpen={quotaExceededAtOpen}
         quotaAllowance={quotaCaps ? { cap: quotaCaps.inspections, resetsAt } : undefined}
+        initialDate={initialDate ?? undefined}
       />
     </>
   );
