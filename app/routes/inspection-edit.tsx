@@ -5,6 +5,7 @@ import { parseEditorJump } from "@core/field-ui/editor/editor-jump";
 import { EditorHumanCheck } from "~/components/editor/EditorHumanCheck";
 import { InspectionFieldHost } from "~/components/field/WebFieldHost";
 import { RouteErrorNotice } from "~/components/RouteErrorNotice";
+import { useCreatedToast } from "~/hooks/useCreatedToast";
 import { m as appMessages } from "~/paraglide/messages";
 import { editorDataFromLoader } from "~/lib/field/web-editor-data";
 import type { loader } from "./inspection-edit/loader.server";
@@ -54,6 +55,8 @@ export { action } from "./inspection-edit/action.server";
 
 /** The editor sits outside the workspace layout, so it mounts the human check itself. */
 export default function InspectionEditRoute() {
+ // #513 — toast once when landing here straight after creating the booking.
+ useCreatedToast();
  const loaderData = useLoaderData<typeof loader>();
  // The page takes its data as a prop and follows every revalidation: units, publish state and the rest are
  // read from it, so a fresh payload re-renders the page.

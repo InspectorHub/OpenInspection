@@ -84,4 +84,17 @@ describe('ToastPortal', () => {
     expect(queryByText('First')).not.toBeInTheDocument();
     expect(getByText('Second')).toBeInTheDocument();
   });
+
+  it('#513 — a toast pushed before the portal mounts is held, not lost', () => {
+    // A landing page's effect runs before the portal's subscription effect
+    // on a cold load (the portal renders after the outlet). The push must
+    // still reach the user once the portal mounts.
+    let id = '';
+    act(() => {
+      id = pushToast({ message: 'Held until mounted', variant: 'success', durationMs: 10_000 });
+    });
+    const { getByText } = render(<ToastPortal />);
+    expect(getByText('Held until mounted')).toBeInTheDocument();
+    expect(id).toBeTruthy();
+  });
 });

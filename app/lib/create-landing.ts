@@ -5,6 +5,10 @@
  * cannot open it, so they land on the inspection's own page, where the booking is
  * managed. If the answer cannot be had (the profile call fails) the page is the
  * safe choice: everyone can open it.
+ *
+ * #513 — the landing carries `?created=1`, which the landing page reads once
+ * to toast "Inspection created". The redirect alone used to be the whole
+ * confirmation, and office staff landing on the hub got no explicit signal.
  */
 type MeCall = (args?: unknown) => Promise<Response>;
 
@@ -14,5 +18,6 @@ export async function createLandingPath(api: { auth?: { me?: { $get?: unknown } 
   const body = res && res.ok
     ? ((await res.json().catch(() => null)) as { data?: { capabilities?: { editReports?: boolean } } } | null)
     : null;
-  return body?.data?.capabilities?.editReports === true ? `/inspections/${id}/edit` : `/inspections/${id}`;
+  const path = body?.data?.capabilities?.editReports === true ? `/inspections/${id}/edit` : `/inspections/${id}`;
+  return `${path}?created=1`;
 }
