@@ -63,7 +63,7 @@ export function suggestDefect(word: string, standardLevels: readonly RatingLevel
 /** The abbreviation `resolveItemLevels` derives for one word (same-label
  *  inheritance, else the first-3-letters default) — the value the editor
  *  shows until the owner types their own. */
-export function derivedAbbreviation(
+function derivedAbbreviation(
   word: string,
   standardLevels: readonly RatingLevel[],
   defect: boolean,
@@ -87,7 +87,7 @@ export function effectiveAbbreviation(
 /** The marker the draft stands for, as `resolveItemLevels` reads it. Only
  *  deviations from the derived default are stored, so inheritance stays
  *  live when the standard changes. */
-export function draftMarker(
+function draftMarker(
   draft: PerItemRatingDraft,
   standardLevels: readonly RatingLevel[],
 ): RatingCustom {
