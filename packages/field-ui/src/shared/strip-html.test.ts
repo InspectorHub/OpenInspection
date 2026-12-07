@@ -18,4 +18,17 @@ describe('stripHtml', () => {
   it('leaves Mustache placeholders intact for the template step', () => {
     expect(stripHtml('<p>Near {{location}}.</p>')).toBe('Near {{location}}.');
   });
+  it('leaves no tag-shaped text behind (CodeQL: incomplete sanitization)', () => {
+    // A nested construct re-forms a tag out of the leftovers of one pass.
+    expect(stripHtml('<scr<script>ipt>alert(1)')).toBe('ipt>alert(1)');
+    expect(stripHtml('<<script>alert(1)</script>')).toBe('alert(1)');
+    // An entity that spells a tag once decoded is stripped after decoding.
+    expect(stripHtml('<p>&lt;script&gt;alert(1)</p>')).toBe('alert(1)');
+    // A double-encoded entity decodes once, never into a live `<`.
+    expect(stripHtml('<p>&amp;lt;script&amp;gt;alert(1)</p>')).toBe('&lt;script&gt;alert(1)');
+    // An unterminated `<script` (no closing `>`) loses its `<`.
+    expect(stripHtml('a <script b')).toBe('a script b');
+    // A plain `<` that opens nothing stays.
+    expect(stripHtml('gap < 3mm from the edge')).toBe('gap < 3mm from the edge');
+  });
 });
