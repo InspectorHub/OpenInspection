@@ -308,6 +308,13 @@ export interface ReportLoaderResult {
    * places, and only one of them is something the reader can act on.
    */
   reportHeld?: boolean;
+  /**
+   * #507 — the held report's way forward: the server's own gate payload
+   * (the exact CTA it computed for this gate — sign link, checkout, pay
+   * invoice, or the portal overview). Null when the gate could not be
+   * resolved; the held page then links to the portal overview instead.
+   */
+  reportGate?: { actionUrl: string; actionLabel: string } | null;
   /** IA-36 ⑨ — the link was real but has expired or been revoked (API 410). */
   linkInactive?: boolean;
   /**

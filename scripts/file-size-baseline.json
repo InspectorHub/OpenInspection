@@ -12,6 +12,7 @@
   "server/lib/validations/template.schema.ts": 425,
   "server/services/inspection/inspection-core.service.ts": 420,
   "server/services/template.service.ts": 409,
+  "app/components/portal/sections/ReportView.tsx": 404,
   "packages/field-ui/src/shared/structure-ops.ts": 404,
   "app/routes/settings-workspace.tsx": 401
 }

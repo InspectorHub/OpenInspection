@@ -159,6 +159,10 @@ function ReportHalf(props: ReportViewProps & { forcedHalf?: "en" | "translated" 
         error={data.error}
         notPublished={data.notPublished}
         reportHeld={data.reportHeld}
+        reportGate={data.reportGate}
+        tenant={props.tenant}
+        inspectionId={data.inspectionId}
+        token={props.token}
         linkInactive={data.linkInactive}
         brand={data.brand}
       />

@@ -12,6 +12,7 @@ import { useLoaderData, useParams, useSearchParams } from "react-router";
 import type { Route } from "./+types/report-card-stack";
 import { createApi } from "~/lib/api-client.server";
 import { getToken } from "~/lib/session.server";
+import { loadReportGateCta } from "~/lib/report-gate-cta";
 import { resolveTenantBrand } from "~/lib/tenant-brand.server";
 import { readViewTrackingObjected } from "~/lib/view-tracking.server";
 import { EMPTY_BRAND } from "~/lib/brand";
@@ -119,7 +120,7 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
  cookie: request.headers.get("cookie") ?? undefined,
  }),
  ]);
- const body = res.ok ? await res.json() : {};
+ const body = res.ok ? await res.json() : await res.json().catch(() => ({}));
  const d = ((body as Record<string, unknown>).data ?? {}) as unknown as LoaderResult | undefined;
  // getReportData nests property/inspector/date under `inspection` and names
  // the theme `theme`. Read those (falling back to any top-level aliases) so the
@@ -129,6 +130,18 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
    theme?: string;
  } | undefined;
  const raw = d as unknown as Record<string, unknown> | undefined;
+ // #507 — a 403 has TWO causes and they are different facts to a reader.
+ // The report is not published (nothing to show yet), or it IS published
+ // and the workspace is holding it for a signed agreement or a payment.
+ // The standalone route used to report the second as the first, telling a
+ // client who owes money that their inspector has not finished — and the
+ // held page then had no way forward. The refusal code tells them apart
+ // (mirrors loadReportSection); the gate payload below supplies the CTA.
+ const refusal = ((body as { error?: { code?: string } }).error?.code) ?? null;
+ const reportHeld = (res.status as number) === 403 && refusal === "REPORT_GATED";
+ const reportGate = reportHeld
+   ? await loadReportGateCta(api, params.tenant ?? "", params.id ?? "", token ?? "")
+   : null;
  return {
  inspectionId: d?.inspectionId ?? params.id ?? "",
  address: d?.address ?? meta?.inspection?.propertyAddress ?? "",
@@ -151,7 +164,9 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
    ?? null) as ReportLoaderResult["courtesyTranslation"],
  brand,
  error: res.ok ? null : "Report not found",
- notPublished: (res.status as number) === 403,
+ notPublished: (res.status as number) === 403 && refusal !== "REPORT_GATED",
+ reportHeld,
+ reportGate,
  // IA-36 ⑨ — the API answers 410 when a REAL link has expired or been
  // revoked. That is a different message from "not found": the recipient was
  // invited by us and the link died by our policy, so the page says what
@@ -208,6 +223,8 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
  coverPhotoUrl: null,
  error: "Service unavailable",
  notPublished: false,
+ reportHeld: false,
+ reportGate: null,
  linkInactive: false,
  initialFilter,
  printMode,

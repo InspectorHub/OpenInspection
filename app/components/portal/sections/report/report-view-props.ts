@@ -67,6 +67,7 @@ export function reportViewProps(
     error: data.error ?? null,
     notPublished: data.notPublished ?? false,
     reportHeld: data.reportHeld ?? false,
+    reportGate: data.reportGate ?? null,
     linkInactive: data.linkInactive ?? false,
     styleProfile: data.styleProfile,
     inspectorCredentials: data.inspectorCredentials,
