@@ -78,6 +78,9 @@ export interface EditorPage {
   /** #494 — the remembered-source fast path for the add tile. */
   openPhotoEntry: ReturnType<typeof useEditorMedia>["openPhotoEntry"];
   locationSuggestions: ReturnType<typeof useEditorDerived>["locationSuggestions"];
+  /** #490 — the offline photo drain: the phone connection line's Retry, and its progress. */
+  mediaDrain: ReturnType<typeof useEditorCore>["mediaDrain"];
+  mediaDrainStatus: ReturnType<typeof useEditorCore>["mediaDrainStatus"];
   missingFields: ReturnType<typeof useEditorDerived>["missingFields"];
   mobileDrawer: ReturnType<typeof useEditorCore>["mobileDrawer"];
   moveTargets: ReturnType<typeof useEditorMedia>["moveTargets"];

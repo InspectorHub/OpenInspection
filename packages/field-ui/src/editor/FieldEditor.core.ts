@@ -104,7 +104,8 @@ export function useEditorCore(ctx: {
   const writeDoc = readOnly ? null : collab?.doc ?? null;
 
   // #181 PR-G — build the media drain (uploader + doc swap) over the live doc.
-  const { drain: mediaDrain } = useMediaDrain(String(data.inspection.id), writeDoc);
+  // #490 — the drain's progress is the phone connection line's upload count.
+  const { drain: mediaDrain, status: mediaDrainStatus } = useMediaDrain(String(data.inspection.id), writeDoc);
   drainRef.current = mediaDrain;
 
   // Online photo upload, on its own channel so an autosave can never cancel an in-flight upload (and vice
@@ -194,5 +195,6 @@ export function useEditorCore(ctx: {
     state, activePropertyPreset, collab, collabSynced, discardedCopy, writeDoc, photoUpload,
     findings, inspectionPrefs, prefsLoaded, presence, structure, layout, isPhone, isMobile,
     mobileDrawer, setMobileDrawer, phoneSectionId, setPhoneSectionId, itemUi, notesFlushRef, stepper,
+    mediaDrain, mediaDrainStatus,
   };
 }

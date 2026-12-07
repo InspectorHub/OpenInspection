@@ -74,6 +74,7 @@ function FieldEditorInner({ data, pageReadOnly, liveWhenReadOnly, onServerLocked
     state, activePropertyPreset, collab, collabSynced, discardedCopy, writeDoc, photoUpload,
     findings, inspectionPrefs, prefsLoaded, presence, structure, layout, isPhone, isMobile,
     mobileDrawer, setMobileDrawer, phoneSectionId, setPhoneSectionId, itemUi, notesFlushRef, stepper,
+    mediaDrain, mediaDrainStatus,
   } = useEditorCore({
   data, dataSource, displayLocale, activeUnitId, liveWhenReadOnly, pageReadOnly, readOnly, slots,
  });
@@ -266,6 +267,7 @@ function FieldEditorInner({ data, pageReadOnly, liveWhenReadOnly, onServerLocked
   handleCloneLast, handleFinishFieldwork, handleItemAttribute, handlePublishClick, handleRating,
   inspectionPrefs, inspectorSignature, isMobile, isPerUnit, isPhone, itemFilterBarEl,
   itemGalleryPhotos, itemListEl, itemUi, lastRatingSource, leavePrompt, libraryInputRef, locationSuggestions, missingFields,
+  mediaDrain, mediaDrainStatus,
   mobileDrawer, moveTargets, notesFlushRef, notify, onBulkDetachPhotos, onBulkMovePhotos, onInsert, onOpenPhoto,
   onReorderPhotos, onViewerAction, openPhotoStudio, openPreview, openSnippets, openSpeedFromDrawer, openSpeedMode,
   pendingPhotoTargetRef, pendingPhotoUrl, performPhotoAnnotationSave, performPhotoCropSave,
