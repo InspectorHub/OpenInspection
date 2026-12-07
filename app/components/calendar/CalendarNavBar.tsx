@@ -20,6 +20,18 @@ interface CalendarNavBarProps {
   onToday: () => void;
   onJumpToMonth: (date: Date) => void;
   onViewModeChange: (mode: ViewMode) => void;
+  /**
+   * True while a loader navigation is pending (/calendar passes its
+   * `navigation.state === "loading"`). The prev/next handlers read the
+   * viewed month from the render closure, and a state update fired while
+   * the navigation is pending is held until the loader resolves — so a
+   * second click inside that window re-reads the OLD month and silently
+   * drops a step (four quick Next clicks landed two months out). The
+   * loading skeleton already covers the grid in that window, so disabling
+   * the step buttons until the month settles keeps every click honest:
+   * the button is either clickable and lands, or visibly not yet.
+   */
+  navDisabled?: boolean;
 }
 
 export function CalendarNavBar({
@@ -32,6 +44,7 @@ export function CalendarNavBar({
   onToday,
   onJumpToMonth,
   onViewModeChange,
+  navDisabled = false,
 }: CalendarNavBarProps) {
   const titleRef = useRef<HTMLButtonElement>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -63,6 +76,7 @@ export function CalendarNavBar({
         <button
           type="button"
           onClick={onPrev}
+          disabled={navDisabled}
           aria-label={m.calendar_nav_previous()}
           className="h-9 w-9 rounded-md border border-ih-border flex items-center justify-center text-ih-fg-3 hover:bg-ih-bg-muted"
         >
@@ -71,6 +85,7 @@ export function CalendarNavBar({
         <button
           type="button"
           onClick={onNext}
+          disabled={navDisabled}
           aria-label={m.common_next()}
           className="h-9 w-9 rounded-md border border-ih-border flex items-center justify-center text-ih-fg-3 hover:bg-ih-bg-muted"
         >
@@ -79,6 +94,7 @@ export function CalendarNavBar({
         <button
           type="button"
           onClick={onToday}
+          disabled={navDisabled}
           className="h-9 px-3 rounded-md border border-ih-border text-[13px] font-medium text-ih-fg-3 hover:bg-ih-bg-muted"
         >
           {m.calendar_nav_today()}

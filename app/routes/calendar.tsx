@@ -361,6 +361,7 @@ export default function CalendarPage() {
         onToday={() => goToDate(new Date())}
         onJumpToMonth={goToDate}
         onViewModeChange={setViewMode}
+        navDisabled={isLoading}
       />
 
       {isLoading && <CalendarLoadingSkeleton />}
