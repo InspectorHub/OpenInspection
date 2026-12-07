@@ -183,6 +183,12 @@ export function HubModals({ page }: { page: HubPageState }) {
             setSendReportOpen(false);
             setAddPersonSignal((n) => n + 1);
           }}
+          // #505 — the double-notify warning: the dialog loads the Outbox
+          // delivery rows and warns when the automation already reached (or
+          // queued) a ticked person for this version (publishedAt is
+          // seconds; the warning bounds on epoch-ms).
+          inspectionId={inspection.id}
+          publishedAtMs={page.publishedAt != null ? page.publishedAt * 1000 : null}
         />
       )}
 
