@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.14.0](https://github.com/InspectorHub/OpenInspection/compare/field-ui-v0.13.0...field-ui-v0.14.0) (2026-12-07)
+
+
+### Features
+
+* **field-ui:** mark summary-driving defect categories with an "In summary" badge ([eef6cb9](https://github.com/InspectorHub/OpenInspection/commit/eef6cb989f571daa1406759db1dfb7d2a6127703))
+* **report:** generic summary page alongside the NC summary page ([b16c6a5](https://github.com/InspectorHub/OpenInspection/commit/b16c6a5fa84382216bb35caa810df7d9d3992a9b))
+* **report:** generic summary page template opt-in ([60720b5](https://github.com/InspectorHub/OpenInspection/commit/60720b5589ead028c818a187b4a9d5e572ef876f))
+* **report:** NC summary page required by G.S. 143-151.58(a1) ([b32d157](https://github.com/InspectorHub/OpenInspection/commit/b32d157726861cda75532f4dc17949fc61378ad7))
+* **templates:** add ncSummary opt-in flag to TemplateSchemaV2 ([35528c4](https://github.com/InspectorHub/OpenInspection/commit/35528c4c4bb6097ed329ad99b583b0af2a81d8c1))
+* **templates:** per-item rating options editor ([13f21f7](https://github.com/InspectorHub/OpenInspection/commit/13f21f78edce2891720c3ea87c01ba560932a14a))
+* **templates:** per-item rating options editor ([2fc00bd](https://github.com/InspectorHub/OpenInspection/commit/2fc00bd34e03423b7def835d4049c91879aa62be))
+
+
+### Bug Fixes
+
+* **field-ui:** default Defect-prompt note category to Safety ([6cd8962](https://github.com/InspectorHub/OpenInspection/commit/6cd8962bc71a56a959f2ea133dfc9303fea51f11))
+* **lint:** bump file-size baseline for P0 growth; unexport unused RichStash ([13f1484](https://github.com/InspectorHub/OpenInspection/commit/13f1484b82d7b06ebb44add2c9f8aab3878f7c1c))
+* **template-edit:** pluralize delete-confirm item counts ([33ac841](https://github.com/InspectorHub/OpenInspection/commit/33ac84192ceb0e46f84e67af619cabf9505ec967))
+* **template-edit:** stash rich data across type switches so switching back restores it ([#481](https://github.com/InspectorHub/OpenInspection/issues/481)) ([c116ceb](https://github.com/InspectorHub/OpenInspection/commit/c116ceb45676487624adf829f0a321ed94c0ee5c))
+* **templates:** autosave, delete confirm + undo, and type-switch preserve ([4ce629f](https://github.com/InspectorHub/OpenInspection/commit/4ce629f0c862e755e58448307c7f04de0a22f683))
+
 ## [0.13.0](https://github.com/InspectorHub/OpenInspection/compare/field-ui-v0.12.1...field-ui-v0.13.0) (2026-12-02)
 
 
