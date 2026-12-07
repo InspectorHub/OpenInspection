@@ -383,3 +383,22 @@ export function shiftCivilDate(date: string, days: number): string {
   const d = String(at.getUTCDate()).padStart(2, "0");
   return `${y}-${m}-${d}`;
 }
+
+/**
+ * The seven civil dates of the week containing `date`, Monday-first — the
+ * strip the dispatch board jumps by. Same UTC-accessor arithmetic as
+ * `shiftCivilDate`: a week step must never drift across a DST change.
+ * Returns [] for a malformed date rather than a week of nonsense.
+ */
+export function weekDates(date: string): string[] {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  if (!match) return [];
+  const at = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+  // getUTCDay: 0 = Sunday. Monday-first steps back (day + 6) % 7 days.
+  const monday = shiftCivilDate(date, -((at.getUTCDay() + 6) % 7));
+  const out: string[] = [];
+  for (let i = 0; i < 7; i++) {
+    out.push(shiftCivilDate(monday, i));
+  }
+  return out;
+}

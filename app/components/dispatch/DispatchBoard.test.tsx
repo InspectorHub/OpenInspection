@@ -14,6 +14,14 @@ import { describe, it, expect, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createRoutesStub } from "react-router";
 
+/**
+ * #508 — the untimed-unassign and still-moving toasts are asserted on the
+ * call, not the pixels: no toast provider is mounted in this suite, and the
+ * copy is the behaviour (a generic failure after a drop is the bug).
+ */
+const mockPushToast = vi.fn();
+vi.mock("~/hooks/useToast", () => ({ pushToast: (...args: unknown[]) => mockPushToast(...args) }));
+
 import { DispatchBoard } from "./DispatchBoard";
 import {
   BOARD_START_HOUR,
@@ -25,6 +33,7 @@ import {
   minuteFromOffsetY,
   shiftCivilDate,
   snapMinute,
+  weekDates,
   type DispatchItem,
   type DispatchPayload,
 } from "./dispatch-helpers";
@@ -253,6 +262,43 @@ describe("DispatchBoard drag-drop", () => {
     expect(posted[0].leadInspectorId).toBe("u-ada");
   });
 
+  it("marks only the moved card pending while the write is in flight", async () => {
+    // #508 — the board used to freeze whole (pointer-events-none) while any
+    // move was in flight. Now only the moved card is pending and the rest of
+    // the board stays usable — including starting no second write, which the
+    // guard refuses with a toast instead of a silent no-op.
+    let resolveAction!: (value: unknown) => void;
+    const posted: Record<string, string>[] = [];
+    renderBoard(BOARD, async ({ request }) => {
+      posted.push(Object.fromEntries(await request.formData()) as Record<string, string>);
+      return new Promise((resolve) => { resolveAction = resolve; });
+    });
+
+    const ada = screen.getAllByTestId("dispatch-column")[0];
+    dragCardTo("Pine Rd", ada.querySelector("[data-dispatch-dropzone]")!, 112);
+
+    const pine = screen.getByText("Pine Rd").closest("[data-item-id]")!;
+    await waitFor(() => expect(pine.getAttribute("data-pending")).toBe("true"));
+    expect(pine.getAttribute("draggable")).toBe("false");
+    expect(screen.getByText(/Moving…/)).toBeTruthy();
+    // The rest of the board is not frozen: another card is still draggable.
+    const maple = screen.getByText("Maple St").closest("[data-item-id]")!;
+    expect(maple.getAttribute("data-pending")).toBeNull();
+    expect(maple.getAttribute("draggable")).toBe("true");
+    expect(screen.getByTestId("dispatch-board").className).not.toContain("pointer-events-none");
+
+    // A second drop while the first is in flight is refused, out loud.
+    mockPushToast.mockClear();
+    dragCardTo("Maple St", ada.querySelector("[data-dispatch-dropzone]")!, 112);
+    expect(mockPushToast).toHaveBeenCalledWith(
+      expect.objectContaining({ message: expect.stringMatching(/Still moving/) }),
+    );
+    expect(posted).toHaveLength(1);
+
+    resolveAction({ ok: true, conflicts: [] });
+    await waitFor(() => expect(pine.getAttribute("data-pending")).toBeNull());
+  });
+
   it("makes an all-day strip entry a real control, not a poster", () => {
     // The whole board read as read-only because EVERY card was in this strip and
     // the strip's entries had no link, no draggable and no handler anywhere up
@@ -299,6 +345,28 @@ describe("DispatchBoard drag-drop", () => {
     expect(closure.closest("[draggable=true]")).toBeNull();
     expect(isDraggableItem(item({ id: "h", kind: "company_holiday", allDay: true }))).toBe(false);
     expect(isDraggableItem(item({ id: "b", kind: "calendar_block", startTime: "09:00", userId: "u-ada" }))).toBe(false);
+  });
+
+  it("names the fix when an untimed job is dropped on the lane, instead of the generic failure", () => {
+    mockPushToast.mockClear();
+    const board: DispatchPayload = {
+      ...BOARD,
+      items: [item({ id: "u-1", title: "Untimed Job", allDay: true, inspectionId: "insp-u" })],
+      unassigned: [item({ id: "u-1", title: "Untimed Job", allDay: true, inspectionId: "insp-u" })],
+    };
+    const posted: Record<string, string>[] = [];
+    renderBoard(board, async ({ request }) => {
+      posted.push(Object.fromEntries(await request.formData()) as Record<string, string>);
+      return { ok: true, conflicts: [] };
+    });
+
+    // No start time: there is no instant to carry into the unassign write.
+    dragCardTo("Untimed Job", screen.getByTestId("dispatch-unassigned-lane"), 0);
+
+    expect(posted).toHaveLength(0);
+    expect(mockPushToast).toHaveBeenCalledWith(
+      expect.objectContaining({ message: expect.stringMatching(/can't be unassigned/) }),
+    );
   });
 });
 
@@ -362,5 +430,25 @@ describe("dispatch-helpers", () => {
     expect(shiftCivilDate("2027-01-01", -1)).toBe("2026-12-31");
     // US DST begins 2027-03-14; a day step must still be exactly one day.
     expect(shiftCivilDate("2027-03-14", 1)).toBe("2027-03-15");
+  });
+
+  it("returns the Monday-first week containing the date (#508)", () => {
+    // 2027-03-15 is a Monday; the week straddles the DST spring-forward (03-14).
+    const week = [
+      "2027-03-15", "2027-03-16", "2027-03-17", "2027-03-18",
+      "2027-03-19", "2027-03-20", "2027-03-21",
+    ];
+    expect(weekDates("2027-03-15")).toEqual(week);
+    expect(weekDates("2027-03-17")).toEqual(week);
+    expect(weekDates("2027-03-21")).toEqual(week);
+  });
+
+  it("steps the week strip across a month boundary", () => {
+    // 2027-02-28 is a Sunday: its week starts the previous Monday.
+    expect(weekDates("2027-02-28")).toEqual([
+      "2027-02-22", "2027-02-23", "2027-02-24", "2027-02-25",
+      "2027-02-26", "2027-02-27", "2027-02-28",
+    ]);
+    expect(weekDates("not-a-date")).toEqual([]);
   });
 });
