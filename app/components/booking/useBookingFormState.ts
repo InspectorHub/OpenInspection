@@ -19,11 +19,11 @@ const REMEMBERED_CONTACT_KEY = "oi.booking.contact";
 const BOOKING_DRAFT_KEY = "oi.booking.draft";
 
 function newDraftToken(): string {
-  // crypto.randomUUID is absent outside a secure context; typeof is the
-  // check that survives the type-aware lint (Crypto is typed non-null).
-  const randomUUID = typeof crypto !== "undefined" ? crypto.randomUUID : undefined;
-  return typeof randomUUID === "function"
-    ? randomUUID()
+  // crypto.randomUUID is absent outside a secure context, and it must be
+  // called on crypto itself — detached, it throws (its `this` must be a
+  // Crypto). The same guard lives in field-ui's context and photo upload.
+  return typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+    ? crypto.randomUUID()
     : `draft-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
