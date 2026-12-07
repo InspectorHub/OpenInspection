@@ -26,6 +26,10 @@ export interface StepGateState {
   serviceCount: number;
   date: string;
   holidayBlocked: boolean;
+  /** #502 — the templates fetch failed: no template can be picked, and the
+   *  reason must say the load failed (with its retry) rather than "pick a
+   *  template" as if the inspector had simply not chosen one. */
+  templatesFailed?: boolean;
 }
 
 /**
@@ -45,6 +49,7 @@ export function stepBlockedReason(step: WizardStepId, s: StepGateState): string 
       // propertyAddress has a min(5) server constraint — enforce it here so the
       // wizard cannot advance into an inevitable 400.
       if (s.address.trim().length < 5) return m.newinsp_gate_address();
+      if (s.templatesFailed && s.templateId.length === 0) return m.newinsp_gate_templates_failed();
       if (s.templateId.length === 0) return m.newinsp_gate_template();
       return null;
     case 'people':
