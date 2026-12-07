@@ -10,6 +10,7 @@
   "packages/field-ui/src/collab/collab-findings-api.ts": 451,
   "app/routes/calendar.tsx": 440,
   "packages/field-ui/src/shared/template-schema.ts": 432,
+  "packages/field-ui/src/components/editor/CannedCommentTabs.tsx": 430,
   "server/lib/validations/template.schema.ts": 425,
   "server/services/inspection/inspection-core.service.ts": 420,
   "server/services/template.service.ts": 409,

@@ -27,7 +27,7 @@ function html(includedIds: string[], extra: Record<string, unknown> = {}) {
       missingFields: new Map(), requiredDefectFields: { location: false, trade: false },
       defectPhotoChip: () => createElement("button", { "data-testid": "photo-chip" }, "Add photo"),
       cannedDefectPhotoCount: () => 0,
-      libraryMatches: [], onSeedFromLibrary: () => {},
+      libraryMatches: [], onInsertFromLibrary: () => {},
       customDefects: [customDefect], onToggleCustomDefect: () => {},
       onAddCustomDefect: undefined, customFormOpen: false, onOpenCustomForm: () => {},
       customTitle: "", customComment: "", customCategory: "recommendation", customTrade: "",

@@ -85,8 +85,10 @@ export interface CannedCommentTabsProps {
 
   /** Track H (IA-5 / migration step 3) — whole-library hits under the same search box. */
   libraryMatches: LibraryMatch[];
-  /** Seeds the custom-defect form from a tapped library match. */
-  onSeedFromLibrary: (match: LibraryMatch) => void;
+  /** #495 — inserts a tapped library hit as a saved custom defect at once
+   *  (one-tap insert, edit-after-insert via the row's Edit button) instead
+   *  of seeding the add form. */
+  onInsertFromLibrary: (match: LibraryMatch) => void;
 
   /** Field-authored custom defects already persisted on this item. */
   customDefects: Array<CustomDefect & { photos?: Array<{ key: string }> }>;
@@ -142,7 +144,7 @@ export function CannedCommentTabs({
   cannedDefectPhotoCount,
   categoryColor,
   libraryMatches,
-  onSeedFromLibrary,
+  onInsertFromLibrary,
   customDefects,
   onToggleCustomDefect,
   onAddCustomDefect,
@@ -177,13 +179,16 @@ export function CannedCommentTabs({
         />
       </div>
 
-      {/* B-20 — searchable defect library */}
-      {activeTab === "defects" && rawTabEntries.length > 0 && (
+      {/* B-20 — searchable canned comments, on every tab (#495): the
+          inspector hunts for wording with one thumb whatever the tab. The
+          whole-library search below still only runs on Defects. */}
+      {rawTabEntries.length > 0 && (
         <input
+          type="search"
           value={defectQuery} inputMode="search" enterKeyHint="search" autoComplete="off" autoCorrect="off"
           onChange={(e) => onDefectQueryChange(e.target.value)}
-          placeholder={m.editor_canned_search_placeholder()}
-          aria-label={m.editor_canned_search_aria()}
+          placeholder={activeTab === "defects" ? m.editor_canned_search_placeholder() : m.editor_canned_search_placeholder_all()}
+          aria-label={activeTab === "defects" ? m.editor_canned_search_aria() : m.editor_canned_search_aria_all()}
           className="w-full h-9 px-3 mb-2 rounded-lg border border-ih-border bg-ih-bg-card text-[16px] focus:shadow-ih-focus focus:border-ih-primary outline-none placeholder:text-ih-fg-4"
         />
       )}
@@ -192,8 +197,10 @@ export function CannedCommentTabs({
       <div className="space-y-1.5">
         {currentTabEntries.length === 0 ? (
           <p className="text-[13px] text-ih-fg-3 text-center py-8">
-            {activeTab === "defects" && defectQuery.trim()
-              ? m.editor_canned_no_match({ query: defectQuery.trim() })
+            {defectQuery.trim()
+              ? activeTab === "defects"
+                ? m.editor_canned_no_match({ query: defectQuery.trim() })
+                : m.editor_canned_no_match_tab({ query: defectQuery.trim() })
               : m.editor_canned_no_prebuilt()}
           </p>
         ) : (
@@ -260,10 +267,14 @@ export function CannedCommentTabs({
         )}
 
         {/* Track H (IA-5 / migration step 3) — whole-library hits under the same search box.
-            Tapping one SEEDS the custom-defect form (title from the first
-            sentence, narrative = full text) so the inspector can edit before
-            committing — a library comment is language, not a finished defect. */}
-        {activeTab === "defects" && libraryMatches.length > 0 && (
+            #495 — tapping one INSERTS it as a saved custom defect at once
+            (title from the first sentence, narrative = full text); the
+            inspector edits it afterwards with the row's Edit button if the
+            wording needs work. A library comment is language, not a finished
+            defect — but seed-then-submit cost a second pass on every hit, so
+            the edit moved to after the insert. Hidden when the add path is
+            not wired: without it the tap would do nothing. */}
+        {activeTab === "defects" && onAddCustomDefect && libraryMatches.length > 0 && (
           <div className="pt-1">
             <div className="text-[10px] font-bold uppercase tracking-[0.08em] text-ih-fg-3 px-1 pb-1">
               {m.editor_canned_from_library()}
@@ -273,13 +284,13 @@ export function CannedCommentTabs({
                 <button
                   key={match.id ?? `lib-${i}`}
                   type="button"
-                  onClick={() => onSeedFromLibrary(match)}
+                  onClick={() => onInsertFromLibrary(match)}
                   className="w-full text-left p-2.5 rounded-lg bg-ih-bg-app/50 hover:bg-ih-bg-muted border border-dashed border-ih-border transition-colors"
                 >
                   <p className="text-[12px] leading-relaxed text-ih-fg-2 line-clamp-2">{match.text}</p>
                   <span className="text-[10px] text-ih-fg-3">
                     {match.severity !== "all" ? match.severity : m.editor_canned_any_severity()}
-                    {match.section ? ` · ${match.section}` : ""} · {m.editor_canned_tap_to_use()}
+                    {match.section ? ` · ${match.section}` : ""} · {m.editor_canned_tap_to_add()}
                   </span>
                 </button>
               ))}

@@ -63,10 +63,12 @@ export function ItemEditorCannedTabs(props: ItemEditorCannedTabsProps) {
     .map((id) => ({ id, label: cannedTabLabel(id), count: getIncludedSet(id).size || undefined }));
 
   const rawTabEntries = (tabs[activeTab] || []) as Array<CannedInfoComment | CannedDefect>;
-  // B-20: the Defects tab is searchable — canned libraries grow long and the
-  // inspector is hunting for "water stain" with one thumb on a roof.
+  // #495 — the search box is one consistent search, not a Defects-tab
+  // extra: Information and Limitations filter by the same query, with the
+  // same substring match over title + comment. (The whole-library search
+  // below still only runs on the Defects tab: library hits are defects.)
   const currentTabEntries =
-    activeTab === "defects" && defectQuery.trim()
+    defectQuery.trim()
       ? filterCannedEntries(rawTabEntries, defectQuery)
       : rawTabEntries;
   const includedSet = getIncludedSet(activeTab);
@@ -95,12 +97,19 @@ export function ItemEditorCannedTabs(props: ItemEditorCannedTabsProps) {
  cannedDefectPhotoCount={cannedDefectPhotoCount}
  categoryColor={categoryColor}
  libraryMatches={libraryMatches}
- onSeedFromLibrary={(match) => {
-  onCustomTitleChange(deriveDefectTitle(match.text));
-  onCustomCommentChange(match.text);
-  onCustomCategoryChange("recommendation");
-  onCustomTradeChange("");
-  setCustomFormOpen(true);
+ onInsertFromLibrary={(match) => {
+  // #495 — one-tap insert instead of seed-then-submit: the library hit
+  // becomes a saved custom defect immediately. The category follows the
+  // hit's severity the way the seed did: a significant library comment is
+  // a Safety defect, anything else a Recommendation. No library back-flow:
+  // it came FROM the library.
+  if (!onAddCustomDefect) return;
+  onAddCustomDefect({
+   title: deriveDefectTitle(match.text),
+   comment: match.text,
+   category: match.severity === "significant" ? "safety" : "recommendation",
+   trade: null,
+  });
  }}
  customDefects={customDefects}
  onToggleCustomDefect={onToggleCustomDefect}

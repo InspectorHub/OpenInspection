@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { useLoaderData, useSearchParams } from "react-router";
+import { useEffect, useRef, useState } from "react";
+import { useLoaderData, useNavigate, useSearchParams } from "react-router";
 import type { Route } from "./+types/comments";
 import { useDisplayTimeZone } from "~/hooks/useSessionContext";
 import { requireToken } from "~/lib/session.server";
@@ -36,10 +36,15 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const page     = url.searchParams.get("page")     ?? "1";
   const pageSize = url.searchParams.get("pageSize") ?? "50";
   const severityParam = url.searchParams.get("severity") ?? "";
+  // #495 — text search over the library, the same ≥2-char substring search
+  // the editor's whole-library lookup uses (the API applies it only at ≥2
+  // chars, so a shorter value is forwarded and ignored there, not refused).
+  const q = url.searchParams.get("q") ?? "";
   const query: Record<string, string> = { page, pageSize };
   if (isSeverity(severityParam)) query.severity = severityParam;
+  if (q.trim()) query.search = q.trim();
   const api = createApi(context, { token });
-  const empty = { comments: [] as LibraryComment[], meta: { total: 0, page: 1, pageSize: 50, totalPages: 1 }, contractorTypes: [] as Array<{ id: string; name: string }>, loadFailed: true };
+  const empty = { comments: [] as LibraryComment[], meta: { total: 0, page: 1, pageSize: 50, totalPages: 1 }, contractorTypes: [] as Array<{ id: string; name: string }>, loadFailed: true, q };
   try {
     const [commentsRes, contractorTypesRes] = await Promise.all([
       api.admin.comments.$get({ query }),
@@ -55,6 +60,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       meta: body.meta ?? empty.meta,
       contractorTypes,
       loadFailed: false,
+      q,
     };
   } catch {
     return empty;
@@ -126,11 +132,30 @@ const SEVERITY_TONE: Record<Severity, "sat" | "monitor" | "defect" | "gen"> = {
 };
 
 export default function CommentsPage() {
-  const { comments, meta, contractorTypes, loadFailed } = useLoaderData<typeof loader>();
+  const { comments, meta, contractorTypes, loadFailed, q } = useLoaderData<typeof loader>();
   const displayTz = useDisplayTimeZone();
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
   const activeTab = isSeverity(searchParams.get("severity") ?? "") ? (searchParams.get("severity") as Severity) : "all";
   const { setPage, setPageSize } = usePagination();
+  // #495 — debounced URL-based search (?q=), mirroring the templates page:
+  // the loader re-runs server-side, so the search covers the whole library,
+  // not just the loaded page. `replace` keeps each keystroke out of history.
+  const [searchQuery, setSearchQuery] = useState(q);
+  const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+    searchDebounceRef.current = setTimeout(() => {
+      const params = new URLSearchParams(searchParams);
+      if (searchQuery.trim()) params.set("q", searchQuery.trim());
+      else params.delete("q");
+      params.delete("page"); // reset to page 1 on new search
+      navigate(`?${params}`, { replace: true });
+    }, 350);
+    return () => { if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current); };
+    // navigate/searchParams are stable refs; omitting avoids a re-trigger loop.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchQuery]);
   const [editorOpen, setEditorOpen] = useState(false);
   const [editing, setEditing] = useState<LibraryComment | null>(null);
   // #106 - both deletes are irreversible. One guard for both, because both
@@ -178,6 +203,22 @@ export default function CommentsPage() {
       />
 
       <TabStrip tabs={getTabs()} activeId={activeTab} onChange={setActiveTab} />
+
+      {/* #495 — the library management page had severity tabs + pagination
+          and no text search at all; finding a comment to fix it meant
+          paging through the whole library. */}
+      <input
+        type="search"
+        value={searchQuery}
+        inputMode="search"
+        enterKeyHint="search"
+        autoComplete="off"
+        autoCorrect="off"
+        onChange={(e) => setSearchQuery(e.target.value)}
+        placeholder={m.comments_search_placeholder()}
+        aria-label={m.comments_search_aria()}
+        className="w-full max-w-md h-9 px-3 rounded-lg border border-ih-border bg-ih-bg-card text-[16px] focus:shadow-ih-focus focus:border-ih-primary outline-none placeholder:text-ih-fg-4"
+      />
 
       {deleteFailed && (
         <p role="alert" className="text-[12px] font-semibold text-ih-bad-fg">{m.comments_delete_failed()}</p>
