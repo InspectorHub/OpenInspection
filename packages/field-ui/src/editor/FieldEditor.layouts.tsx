@@ -23,6 +23,8 @@ import { MobileDrawerTriggers } from "../components/editor/MobileDrawerTriggers"
 import { IconButton } from "@core/shared-ui";
 import { m } from "../i18n";
 import { UnitControls } from "../components/editor/UnitControls";
+import type { ReactNode } from "react";
+import type { EditorPage } from "./FieldEditor.page";
 import { PhoneStack } from "./PhoneStack";
 import { PhoneConnectionStatus } from "./PhoneConnectionStatus";
 import { countPendingPhotos } from "../shared/pending-photos";

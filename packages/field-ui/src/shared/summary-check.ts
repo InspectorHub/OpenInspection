@@ -113,7 +113,9 @@ function defectComments(
                     included: r.included,
                     // #488 — the per-defect category override, stored on the
                     // state row; the template's category is only the fallback.
-                    category: typeof r.category === 'string' ? r.category : undefined,
+                    // exactOptionalPropertyTypes: omit the key when unset
+                    // instead of storing an explicit undefined.
+                    ...(typeof r.category === 'string' ? { category: r.category } : {}),
                 });
             }
         }
