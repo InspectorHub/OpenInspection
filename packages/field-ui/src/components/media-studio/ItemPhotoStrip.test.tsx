@@ -49,6 +49,26 @@ describe('ItemPhotoStrip add tile', () => {
   });
 });
 
+describe('ItemPhotoStrip gesture hint (#492)', () => {
+  const photo = { key: 'a.jpg' };
+
+  it('says long-press selects / reorders when either gesture exists', () => {
+    strip({ photos: [photo], selectable: true });
+    expect(screen.getByTestId('photo-strip-gesture-hint')).toBeTruthy();
+    cleanup();
+    strip({ photos: [photo], onReorder: () => {} });
+    expect(screen.getByTestId('photo-strip-gesture-hint')).toBeTruthy();
+  });
+
+  it('says nothing with no photos, or when neither gesture exists', () => {
+    strip({ photos: [], selectable: true });
+    expect(screen.queryByTestId('photo-strip-gesture-hint')).toBeNull();
+    cleanup();
+    strip({ photos: [photo] });
+    expect(screen.queryByTestId('photo-strip-gesture-hint')).toBeNull();
+  });
+});
+
 describe('ItemPhotoStrip R2 video tile', () => {
   const r2Video = { key: '', mediaType: 'video' as const, provider: 'r2' as const, mediaId: 'pool-9', durationSec: 3 };
 

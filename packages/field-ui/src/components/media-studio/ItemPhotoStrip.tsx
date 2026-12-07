@@ -379,6 +379,14 @@ export function ItemPhotoStrip({
           )}
         </button>}
       </div>
+      {/* #492 — long-press to select / drag to reorder is invisible until
+          someone discovers it by accident. One line under the strip says
+          so, whenever either gesture exists on this strip. */}
+      {photos.length > 0 && (selectable || onReorder) && (
+        <p data-testid="photo-strip-gesture-hint" className="mt-1.5 text-[11px] text-ih-fg-3">
+          {m.media_strip_longpress_hint()}
+        </p>
+      )}
     </div>
   );
 }
