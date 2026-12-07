@@ -113,7 +113,7 @@ app.openapi(depositDraftIntentRoute, async (c) => {
         );
         return c.json({
             success: true as const,
-            data: { clientSecret, publishableKey: keys.publishableKey, amountCents: depositCents, currency, draftToken },
+            data: { clientSecret, publishableKey: keys.publishableKey, amountCents: depositCents, currency, draftToken }, // projection-allow: the hold's client secret, publishable key, amount, currency and draft token
         }, 200);
     } catch (err) {
         if (err instanceof DepositNotPayableError) return c.json(notFound, 404);

@@ -182,6 +182,10 @@
       "category": "public-by-design",
       "reason": "/api/public/ prefix: a client paying a booking deposit before any account; rate-limited, refuses once the visit is under way"
     },
+    "server/api/public/deposit-draft-intent.ts::POST /book/{tenant}/deposit-intent": {
+      "category": "public-by-design",
+      "reason": "/api/public/ prefix: a visitor holding a card for a booking deposit before any account or booking; rate-limited, mints a hold (manual capture) that moves no money and writes no row"
+    },
     "server/api/csp-report.ts::POST /csp-report": {
       "category": "public-by-design",
       "reason": "/api/public/csp-report: browser CSP violation reports are sent without credentials; the handler does no database, KV, R2, email or queue work, reads at most 16 KiB, logs a sampled line and always answers 204 (the middleware chain still runs; a non-204 just drops the report)"

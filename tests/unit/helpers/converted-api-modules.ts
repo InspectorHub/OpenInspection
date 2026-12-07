@@ -1065,6 +1065,14 @@ export const CONVERTED_API_MODULES: readonly ConvertedApiModule[] = [
         },
     },
     {
+        file: 'server/api/public/deposit-draft-intent.ts',
+        tuple: 'depositDraftIntentRouteConfigs',
+        load: async () => {
+            const m = await import('../../../server/api/public/deposit-draft-intent');
+            return { app: m.default, configs: m.depositDraftIntentRouteConfigs };
+        },
+    },
+    {
         file: 'server/api/public/deposit-intent.ts',
         tuple: 'depositIntentRouteConfigs',
         load: async () => {

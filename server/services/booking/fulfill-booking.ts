@@ -374,7 +374,7 @@ export async function fulfillBooking(
             // both to decide whether to ask for a card at all; 0 owed means
             // no payment step is rendered.
             depositRequiredCents, // projection-allow: the deposit owed in cents, a number the confirmation step reads to decide whether to ask for a card
-            ...(depositPrepaidCents > 0 ? { depositPrepaidCents } : {}),
+            ...(depositPrepaidCents > 0 ? { depositPrepaidCents } : {}), // projection-allow: the deposit already captured with this submission, in cents, read by the confirmation step
         }
     }, 200);
 }

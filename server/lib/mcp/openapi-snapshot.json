@@ -1964,6 +1964,65 @@
     "description": "Submit a public online booking for a company, identified by its slug in the body. Public and rate-limited: no sign-in is needed. Where the deployment enforces the bot challenge, a valid turnstileToken is required (403 otherwise), and a submission from an embedded widget (?embed=1) must come from an origin on the company's widget allowlist. The booking is refused with 409 when online booking is not set up or open, no inspector serves the area, or the requested date and window have no free slot; a named inspector who is unavailable is refused rather than replaced. On success it creates an inspection request holding one inspection per selected service (or a single inspection when no services are sent), in the requested state and unpaid, assigned to the chosen or auto-selected inspector, and consumes any new-inspection quota. It then records the client and any referring agent, snapshots the deposit owed, emails the client a confirmation, pushes the appointment to the inspector's connected calendar, and fires the booking-received automation; the last three happen after the response is sent. The response gives the inspection and request ids and depositRequiredCents (integer cents, 0 when none). Not idempotent: each call creates another booking."
   },
   {
+    "operationId": "createBookingDepositDraftIntent",
+    "method": "POST",
+    "pathTemplate": "/api/public/book/{tenant}/deposit-intent",
+    "scopes": [],
+    "tag": "bookings",
+    "tier": "extended",
+    "inputSchema": {
+      "parameters": [
+        {
+          "name": "tenant",
+          "in": "path",
+          "required": true,
+          "description": "Company slug from the booking page URL.",
+          "schema": {
+            "type": "string",
+            "description": "Company slug from the booking page URL."
+          }
+        }
+      ],
+      "body": {
+        "type": "object",
+        "properties": {
+          "services": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "serviceId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100,
+                  "description": "Id of a service offered by this company. 1-100 characters."
+                }
+              },
+              "required": [
+                "serviceId"
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 10,
+            "description": "The services the visitor picked; the deposit resolves against their catalogue prices. 1-10 items."
+          },
+          "draftToken": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "Client-generated booking draft token, echoed in the intent metadata and carried on the booking submission so the hold is bound to this draft. 1-100 characters."
+          }
+        },
+        "required": [
+          "services",
+          "draftToken"
+        ]
+      }
+    },
+    "summary": "Hold a card for a booking deposit, before the booking exists",
+    "description": "Mints a Stripe PaymentIntent with manual capture — a card hold, not a charge — for the deposit a booking draft owes, using the tenant's own Stripe keys. Public and unauthenticated: the company slug is public and minting moves no money. Records nothing — the booking submission verifies the hold and captures it once the booking exists."
+  },
+  {
     "operationId": "createBookingDepositIntent",
     "method": "POST",
     "pathTemplate": "/api/public/inspections/{id}/deposit-intent",
