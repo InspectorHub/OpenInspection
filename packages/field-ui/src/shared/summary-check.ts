@@ -104,12 +104,17 @@ function defectComments(
     const out: Array<{ category: string; included: boolean }> = [];
     const templateDefects = item.tabs?.defects ?? [];
     const stateRows = asRecord(result?.tabs)?.defects;
-    const stateMap = new Map<string, boolean>();
+    const stateMap = new Map<string, { included: boolean; category?: string }>();
     if (Array.isArray(stateRows)) {
         for (const row of stateRows) {
             const r = asRecord(row);
             if (r && typeof r.cannedId === 'string' && typeof r.included === 'boolean') {
-                stateMap.set(r.cannedId, r.included);
+                stateMap.set(r.cannedId, {
+                    included: r.included,
+                    // #488 — the per-defect category override, stored on the
+                    // state row; the template's category is only the fallback.
+                    category: typeof r.category === 'string' ? r.category : undefined,
+                });
             }
         }
     }
@@ -119,7 +124,8 @@ function defectComments(
         // by state. A never-touched default-off entry is not a comment
         // the inspector wrote — the item has no defect comment at all.
         if (stateMap.has(entry.id)) {
-            out.push({ category: entry.category ?? '', included: stateMap.get(entry.id)! });
+            const st = stateMap.get(entry.id)!;
+            out.push({ category: st.category ?? entry.category ?? '', included: st.included });
         } else if (entry.default === true) {
             out.push({ category: entry.category ?? '', included: true });
         }

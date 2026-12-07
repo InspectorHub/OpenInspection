@@ -95,6 +95,26 @@ describe('computeSummaryCheck (§4)', () => {
         expect(out.pending).toEqual([]);
     });
 
+    it('#488 — a state-row category override beats the template category', () => {
+        // Template says recommendation (non-driving) but the inspector
+        // re-graded this defect Safety at capture: the item is fine.
+        const out = run(
+            [item('a', { tabs: { defects: [{ id: 'd1', category: 'recommendation', default: true }] } })],
+            { a: { rating: 'Defect', tabs: { defects: [{ cannedId: 'd1', included: true, category: 'safety' }] } } },
+        );
+        expect(out.pending).toEqual([]);
+    });
+
+    it('#488 — an override away from a driving category makes the row pending', () => {
+        const out = run(
+            [item('a', { tabs: { defects: [{ id: 'd1', category: 'safety', default: true }] } })],
+            { a: { rating: 'Defect', tabs: { defects: [{ cannedId: 'd1', included: true, category: 'maintenance' }] } } },
+        );
+        expect(out.pending).toEqual([{
+            itemId: 'a', sectionId: 's1', label: 'Item a', kind: 'category', categoryName: 'maintenance',
+        }]);
+    });
+
     it('an ignored defect prompt moves the row to ignored', () => {
         const out = run([item('a')], { a: { rating: 'Defect', defectPromptDismissed: true } });
         expect(out.pending).toEqual([]);

@@ -123,3 +123,11 @@ describe("CannedCommentTabs custom-defect form", () => {
     expect(out).not.toContain("plumber-extraordinaire");
   });
 });
+
+describe("CannedCommentTabs checkbox hit area (#492)", () => {
+  it("wraps each 16px checkbox in a 44px hit area", () => {
+    const out = html(["d1"]);
+    // Both the canned row and the custom row carry the wrapper.
+    expect((out.match(/min-w-11 min-h-11/g) || []).length).toBe(2);
+  });
+});

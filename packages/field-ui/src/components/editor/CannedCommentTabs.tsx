@@ -5,6 +5,7 @@ import { RepairItemsPanel } from "./RepairItemsPanel";
 import { CustomDefectForm } from "./CustomDefectForm";
 import type { AttachedRepairItem } from "../../hooks/useFindings";
 import { renderTemplate } from "../../shared/mustache";
+import { stripHtml } from "../../shared/strip-html";
 import {
   DEFECT_TRADE_LABELS,
   DEFECT_DEADLINE_LABELS,
@@ -176,6 +177,22 @@ export function CannedCommentTabs({
   onAttachRepairItem,
   onDetachRepairItem,
 }: CannedCommentTabsProps) {
+  // #486 — cut the per-defect capture tax: when a defect is toggled ON
+  // with no location stored, prefill it from another included defect on
+  // this item (same roof, same attic — the location is usually shared).
+  // The inspector can still edit it; the prefill only saves the typing.
+  const toggleEntry = (entryId: string, next: boolean) => {
+    onToggleCanned?.(activeTab, entryId, next);
+    if (activeTab !== 'defects' || !next) return;
+    if (defectStates?.get(entryId)?.location?.trim()) return;
+    for (const [id, v] of defectStates?.entries() ?? []) {
+      if (id === entryId || !includedSet.has(id)) continue;
+      if (v.location?.trim()) {
+        onDefectFields?.(entryId, { location: v.location });
+        return;
+      }
+    }
+  };
   return (
     <div>
       {/* Tab strip (shared Design System component) */}
@@ -239,19 +256,30 @@ export function CannedCommentTabs({
                 as="label"
                 selected={isIncluded}
                 title={entry.title}
-                category={"category" in entry ? (entry as CannedDefect).category || undefined : undefined}
-                categoryColor={"category" in entry ? categoryColor?.get((entry as CannedDefect).category) : undefined}
+                // #488 — the chip shows the EFFECTIVE category: the
+                // per-defect override when one is set, else the template's.
+                category={"category" in entry ? (st?.category ?? (entry as CannedDefect).category) || undefined : undefined}
+                categoryColor={"category" in entry ? categoryColor?.get(st?.category ?? (entry as CannedDefect).category) : undefined}
                 leading={
-                  <input
-                    type="checkbox"
-                    checked={isIncluded}
-                    onChange={() => onToggleCanned?.(activeTab, entry.id, !isIncluded)}
-                    className="mt-0.5 w-4 h-4 rounded border-ih-border-strong text-ih-primary focus:ring-ih-primary/30"
-                  />
+                  // #492 — the 16px checkbox alone is a 16px target at arm's
+                  // length; the wrapper is the 44px hit area (the row is a
+                  // label, so the whole row already toggles — this just makes
+                  // the box itself tappable).
+                  <span className="min-w-11 min-h-11 flex items-center justify-center">
+                    <input
+                      type="checkbox"
+                      checked={isIncluded}
+                      onChange={() => toggleEntry(entry.id, !isIncluded)}
+                      className="w-4 h-4 rounded border-ih-border-strong text-ih-primary focus:ring-ih-primary/30"
+                    />
+                  </span>
                 }
                 bodySlot={
                   <p className={`text-[11px] mt-0.5 leading-relaxed ${isIncluded ? "text-ih-fg-3" : "text-ih-fg-3"}`}>
-                    {vars ? renderTemplate(entry.comment, vars) : entry.comment}
+                    {/* #491 — imported comments can carry <p> wrappers; the
+                        preview renders text, so strip them (before the
+                        Mustache step, so {{vars}} still resolve). */}
+                    {vars ? renderTemplate(stripHtml(entry.comment), vars) : stripHtml(entry.comment)}
                   </p>
                 }
               >
@@ -264,6 +292,8 @@ export function CannedCommentTabs({
                       onChange={onDefectFields ?? (() => {})}
                       locationRequired={(requiredDefectFields?.location ?? false) || missingFields?.get(entry.id)?.location}
                       tradeRequired={(requiredDefectFields?.trade ?? false) || missingFields?.get(entry.id)?.trade}
+                      categories={customCategories}
+                      defaultCategory={"category" in entry ? (entry as CannedDefect).category || undefined : undefined}
                     />
                     {/* FE-3 — photo pinned to THIS defect, not the item */}
                     {defectPhotoChip({ kind: "canned", id: entry.id }, cannedDefectPhotoCount(entry.id))}
@@ -295,7 +325,7 @@ export function CannedCommentTabs({
                   onClick={() => onInsertFromLibrary(match)}
                   className="w-full text-left p-2.5 rounded-lg bg-ih-bg-app/50 hover:bg-ih-bg-muted border border-dashed border-ih-border transition-colors"
                 >
-                  <p className="text-[12px] leading-relaxed text-ih-fg-2 line-clamp-2">{match.text}</p>
+                  <p className="text-[12px] leading-relaxed text-ih-fg-2 line-clamp-2">{stripHtml(match.text)}</p>
                   <span className="text-[10px] text-ih-fg-3">
                     {match.severity !== "all" ? match.severity : m.editor_canned_any_severity()}
                     {match.section ? ` · ${match.section}` : ""} · {m.editor_canned_tap_to_add()}
@@ -323,12 +353,14 @@ export function CannedCommentTabs({
                   </span>
                 }
                 leading={
-                  <input
-                    type="checkbox"
-                    checked={cd.included !== false}
-                    onChange={() => onToggleCustomDefect?.(cd.id, !(cd.included !== false))}
-                    className="mt-0.5 w-4 h-4 rounded border-ih-border-strong text-ih-primary focus:ring-ih-primary/30"
-                  />
+                  <span className="min-w-11 min-h-11 flex items-center justify-center">
+                    <input
+                      type="checkbox"
+                      checked={cd.included !== false}
+                      onChange={() => onToggleCustomDefect?.(cd.id, !(cd.included !== false))}
+                      className="w-4 h-4 rounded border-ih-border-strong text-ih-primary focus:ring-ih-primary/30"
+                    />
+                  </span>
                 }
                 // #514 — a saved custom defect can be fixed in place instead
                 // of deleted and re-typed. The row is a <label>, so the click
