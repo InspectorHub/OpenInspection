@@ -126,6 +126,11 @@ export default [
   route("resources/members-template", "routes/resources/members-template.ts"),
   route("resources/inspection-prefs", "routes/resources/inspection-prefs.tsx"),
   route("resources/inspection-item-tags", "routes/resources/inspection-item-tags.tsx"),
+  // #515 — resolves held-back inspection ids to names for the import result.
+  // The route module and its loader existed, but the route was never
+  // registered here, so the import page's lookup 404'd and no held-back row
+  // could ever resolve to a name.
+  route("resources/inspection-names", "routes/resources/inspection-names.tsx"),
   route("resources/marketplace-install", "routes/resources/marketplace-install.tsx"),
   route("resources/marketplace-uninstall", "routes/resources/marketplace-uninstall.tsx"),
   route("resources/statutory-update", "routes/resources/statutory-update.tsx"),
