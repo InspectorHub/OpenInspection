@@ -101,7 +101,9 @@ export interface ImportOptions {
  * #516 — one progress event per settled part. The counts are what the panel
  * has always shown; the rest is what a resume needs (`importedIds`,
  * `heldBackRows`) and what a person watching a slow import needs
- * (`requests`, `elapsedMs`).
+ * (`requests`). Elapsed time is not carried here: the panel already shows
+ * it from the import's own start, ticking live, so a second clock in the
+ * event would be a redundant source of truth.
  */
 export interface ImportProgressEvent {
     /** Inspections settled so far (imported + held back). */
@@ -111,8 +113,6 @@ export interface ImportProgressEvent {
     pending: number;
     /** Requests sent, retries included. */
     requests: number;
-    /** Wall time since the import started, in milliseconds. */
-    elapsedMs: number;
     /** Ids imported so far, in manifest order. */
     importedIds: string[];
     /** Held-back entries so far, in manifest order. */
@@ -125,7 +125,8 @@ export interface ImportProgressEvent {
     skipped: number;
 }
 
-/** #516 — one retry wait on one part. */
+/** #516 — one retry wait on one part. The panel shows which attempt this
+ *  is; the wait itself is not displayed, so the delay is not carried. */
 export interface PartRetryInfo {
     /** Which attempt of this part just failed (1-based). */
     attempt: number;
@@ -134,8 +135,6 @@ export interface PartRetryInfo {
     /** True when the part is waiting on a key another request holds (the wait
      *  is by the clock, not the attempt count). */
     waitingForKey: boolean;
-    /** Milliseconds before the next send. */
-    delayMs: number;
 }
 
 interface Unit {
@@ -171,11 +170,6 @@ export async function runImport(zip: Uint8Array, send: Send, options: ImportOpti
     const input = parsed.manifest.inspections.map((i) => i.id);
     const sleep = options.sleep ?? defaultSleep;
     const now = options.now ?? Date.now;
-    // #516 — the import's start for the progress event's elapsed time. It is
-    // taken from the first part's own start, not read up front: the retry
-    // window is per part (see sendPart), and a read here would consume the
-    // first tick of an injected clock before any part has started.
-    let startedAt: number | null = null;
 
     const imported: string[] = [];
     const heldBack: HeldBack[] = [];
@@ -195,15 +189,14 @@ export async function runImport(zip: Uint8Array, send: Send, options: ImportOpti
     const order = new Map(input.map((id, i) => [id, i] as const));
     const byManifest = (a: string, b: string): number => (order.get(a) ?? 0) - (order.get(b) ?? 0);
     // #516 — the progress event, built where drain can reach it: settled
-    // ids and held-back rows are what a reload-resume needs, and requests +
-    // elapsed time are what a person watching a slow import needs.
+    // ids and held-back rows are what a reload-resume needs, and requests
+    // are what a person watching a slow import needs.
     const progressEvent = (): ImportProgressEvent => ({
         settled,
         imported: imported.length,
         heldBack: heldBack.length,
         pending: queue.length,
         requests,
-        elapsedMs: startedAt === null ? 0 : now() - startedAt,
         importedIds: [...imported].sort(byManifest),
         heldBackRows: [...heldBack].sort((a, b) => byManifest(a.id, b.id)),
         needsAttention: [...needsAttention.values()],
@@ -220,7 +213,6 @@ export async function runImport(zip: Uint8Array, send: Send, options: ImportOpti
      */
     const sendPart = async (bytes: Uint8Array, expectedInspections: number): Promise<Classified | GaveUp> => {
         const partStarted = now();
-        startedAt ??= partStarted;
         let waited = 0;
         let failures = 0;
         for (let attempt = 1; ; attempt++) {
@@ -243,7 +235,7 @@ export async function runImport(zip: Uint8Array, send: Send, options: ImportOpti
             if (exhausted) return { ...classified, kind: 'gave_up' };
             // #516 — the retry is visible while it waits, not just after the
             // part settles: the panel shows which attempt this is.
-            options.onPartRetry?.({ attempt, maxAttempts: MAX_ATTEMPTS_PER_PART, waitingForKey: classified.inFlight === true, delayMs: delay });
+            options.onPartRetry?.({ attempt, maxAttempts: MAX_ATTEMPTS_PER_PART, waitingForKey: classified.inFlight === true });
             await sleep(delay);
             waited += delay;
         }

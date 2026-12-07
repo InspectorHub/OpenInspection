@@ -44,18 +44,15 @@ function asDrainUploader(uploader: MediaUploader): DrainUploader {
  * (#490): whether a drain is in flight, how many photos it set out to
  * upload, and how many made it or failed. `total` is the store's photo
  * count at drain start; `uploaded + failed` is the progress so far.
- * `lastFinishedAt` is null until the first drain ends — a queue that never
- * drained has no finish to report, only a count.
  */
 export interface MediaDrainStatus {
     draining: boolean;
     total: number;
     uploaded: number;
     failed: number;
-    lastFinishedAt: number | null;
 }
 
-const IDLE_DRAIN_STATUS: MediaDrainStatus = { draining: false, total: 0, uploaded: 0, failed: 0, lastFinishedAt: null };
+const IDLE_DRAIN_STATUS: MediaDrainStatus = { draining: false, total: 0, uploaded: 0, failed: 0 };
 
 /**
  * Returns a stable `drain()` callback and auto-triggers it when the host reports the
@@ -159,12 +156,12 @@ export function useMediaDrain(
             },
         }).then(() => {
             drainingRef.current = false;
-            setStatus((prev) => ({ ...prev, draining: false, lastFinishedAt: Date.now() }));
+            setStatus((prev) => ({ ...prev, draining: false }));
             for (const message of onlinePhotoRejectionMessages(outcomes)) dataSource.notify(message, 'error', { durationMs: 8000 });
         }).catch((error: unknown) => {
             // The queue could not even be read. Nothing was dropped; the next trigger drains again.
             drainingRef.current = false;
-            setStatus((prev) => ({ ...prev, draining: false, lastFinishedAt: Date.now() }));
+            setStatus((prev) => ({ ...prev, draining: false }));
             console.error('The offline photo queue could not be drained:', error);
         });
     }, [dataSource, inspectionId]);

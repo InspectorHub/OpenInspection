@@ -41,7 +41,7 @@ import type { PublicBookingSchema } from '../../lib/validations/booking.schema';
 import type { HonoConfig } from '../../types/hono';
 
 /** The booking a replayed submission already created. */
-export interface PreauthReplayBooking {
+interface PreauthReplayBooking {
     inspectionId: string;
     requestId: string;
     inspectionIds: string[];
@@ -49,7 +49,7 @@ export interface PreauthReplayBooking {
     depositPrepaidCents: number;
 }
 
-export type DepositPreauthResult =
+type DepositPreauthResult =
     | { status: 'verified'; paymentIntentId: string; amountCents: number }
     | { status: 'replay'; booking: PreauthReplayBooking };
 
@@ -74,7 +74,7 @@ async function stripeServiceFor(env: HonoConfig['Bindings'], profile: Deployment
  * second one being created. Throws (400/503) for anything that must not
  * create a booking.
  */
-export async function verifyDepositPreauth(
+async function verifyDepositPreauth(
     args: PreauthEnv & {
         paymentIntentId: string;
         draftToken: string;
@@ -234,7 +234,7 @@ export async function captureDepositPreauth(
  * Null when the inspection does not exist in this tenant — a succeeded
  * intent that names nothing is not a booking to return.
  */
-export async function findBookingForInspection(
+async function findBookingForInspection(
     db: DrizzleD1Database,
     tenantId: string,
     inspectionId: string,

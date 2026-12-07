@@ -40,7 +40,6 @@ describe('runImport progress events (#516)', () => {
         expect(last.applied).toBe(report.applied);
         expect(last.skipped).toBe(report.skipped);
         expect(last.needsAttention).toEqual([]);
-        expect(last.elapsedMs).toBeGreaterThanOrEqual(0);
         // Every event is monotone: nothing settles twice.
         for (let i = 1; i < events.length; i++) {
             expect(events[i]!.settled).toBeGreaterThanOrEqual(events[i - 1]!.settled);
@@ -65,7 +64,7 @@ describe('runImport progress events (#516)', () => {
         const retries: PartRetryInfo[] = [];
         await runImport(package5.zip, h.send, { ...h.options, onPartRetry: (info) => retries.push(info) });
         expect(retries).toHaveLength(1);
-        expect(retries[0]).toEqual({ attempt: 1, maxAttempts: 5, waitingForKey: false, delayMs: 1000 });
+        expect(retries[0]).toEqual({ attempt: 1, maxAttempts: 5, waitingForKey: false });
     });
 
     it('a 409 key conflict reports a retry that waits for the other import, not a plain backoff', async () => {
@@ -76,7 +75,6 @@ describe('runImport progress events (#516)', () => {
         await runImport(package5.zip, h.send, { ...h.options, onPartRetry: (info) => retries.push(info) });
         expect(retries).toHaveLength(1);
         expect(retries[0]!.waitingForKey).toBe(true);
-        expect(retries[0]!.delayMs).toBe(1000);
     });
 });
 

@@ -20,7 +20,7 @@ import type { AgentResult } from "~/components/new-inspection/wizard-types";
 
 /** One draft at a time; the id is the key. */
 export const WIZARD_DRAFT_KEY = "openinspection:new-inspection-draft:v1";
-export const WIZARD_DRAFT_VERSION = 1;
+const WIZARD_DRAFT_VERSION = 1;
 /**
  * A booking a week old is a stale booking: the date has usually passed and
  * the people may have changed. Older drafts are dropped on read, not offered.

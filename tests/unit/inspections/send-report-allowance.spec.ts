@@ -291,23 +291,23 @@ describe('send-report-pdf ad-hoc recipients', () => {
         }), env(), CTX);
 
     it('sends to a free-typed email that matches nobody on the inspection', async () => {
-        const res = await sendAny([{ email: 'counsel@example.com', roleKey: 'attorney' }]);
+        const res = await sendAny([{ email: 'attorney@example.com', roleKey: 'attorney' }]);
         expect(res.status).toBe(200);
         const body = await res.json() as { data?: { sentTo?: string[] } };
-        expect(body.data?.sentTo).toEqual(['counsel@example.com']);
+        expect(body.data?.sentTo).toEqual(['attorney@example.com']);
         expect(sendPdf).toHaveBeenCalledTimes(1);
-        expect(sendPdf.mock.calls[0]?.[0]).toBe('counsel@example.com');
-        expect(await counter('counsel@example.com')).toBe(1);
+        expect(sendPdf.mock.calls[0]?.[0]).toBe('attorney@example.com');
+        expect(await counter('attorney@example.com')).toBe(1);
     });
 
     it('sends a mixed batch — a person on the inspection plus an ad-hoc email', async () => {
         const res = await sendAny([
             { contactId: CLIENT, roleKey: 'client' },
-            { email: 'counsel@example.com', roleKey: 'attorney' },
+            { email: 'attorney@example.com', roleKey: 'attorney' },
         ]);
         expect(res.status).toBe(200);
         const body = await res.json() as { data?: { sentTo?: string[] } };
-        expect(body.data?.sentTo).toEqual(expect.arrayContaining(['jane@example.com', 'counsel@example.com']));
+        expect(body.data?.sentTo).toEqual(expect.arrayContaining(['jane@example.com', 'attorney@example.com']));
     });
 
     it('an ad-hoc email that matches a person on the inspection is that person, not a second seat', async () => {
@@ -319,18 +319,18 @@ describe('send-report-pdf ad-hoc recipients', () => {
 
     it('the same ad-hoc email twice in one request is refused', async () => {
         const res = await sendAny([
-            { email: 'counsel@example.com', roleKey: 'attorney' },
-            { email: 'Counsel@example.com', roleKey: 'attorney' },
+            { email: 'attorney@example.com', roleKey: 'attorney' },
+            { email: 'Attorney@example.com', roleKey: 'attorney' },
         ]);
         expect(res.status).toBe(400);
         expect(sendPdf).not.toHaveBeenCalled();
-        expect(await counter('counsel@example.com')).toBe(0);
+        expect(await counter('attorney@example.com')).toBe(0);
     });
 
     it('the hourly ceiling applies to the ad-hoc email too', async () => {
-        const adHoc = () => sendAny([{ email: 'counsel@example.com', roleKey: 'attorney' }]);
+        const adHoc = () => sendAny([{ email: 'attorney@example.com', roleKey: 'attorney' }]);
         for (let i = 0; i < 3; i++) expect((await adHoc()).status).toBe(200);
-        expect(await counter('counsel@example.com')).toBe(3);
+        expect(await counter('attorney@example.com')).toBe(3);
         expect((await adHoc()).status).toBe(429);
         expect(sendPdf).toHaveBeenCalledTimes(3);
     });

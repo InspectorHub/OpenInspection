@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { PhoneConnectionStatus } from "./PhoneConnectionStatus";
 import type { MediaDrainStatus } from "../hooks/useMediaDrain";
 
-const idle: MediaDrainStatus = { draining: false, total: 0, uploaded: 0, failed: 0, lastFinishedAt: null };
+const idle: MediaDrainStatus = { draining: false, total: 0, uploaded: 0, failed: 0 };
 
 function renderStatus(over: Partial<React.ComponentProps<typeof PhoneConnectionStatus>> = {}) {
   const onRetry = vi.fn();
@@ -38,7 +38,7 @@ describe("PhoneConnectionStatus (#490)", () => {
     expect(draining.getAttribute("data-state")).toBe("draining");
     expect(draining.textContent).toContain("Uploading 3 of 12 photos");
     cleanup();
-    const { onRetry } = renderStatus({ queued: 4, drain: { ...idle, lastFinishedAt: Date.now() } });
+    const { onRetry } = renderStatus({ queued: 4, drain: { ...idle, draining: false } });
     const waiting = screen.getByTestId("phone-connection-status");
     expect(waiting.getAttribute("data-state")).toBe("waiting");
     expect(waiting.textContent).toContain("4 photos waiting to upload");

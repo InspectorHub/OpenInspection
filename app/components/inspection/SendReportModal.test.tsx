@@ -220,16 +220,16 @@ describe("SendReportModal", () => {
     );
     clearPreselected(container);
 
-    fireEvent.change(screen.getByTestId("send-report-adhoc-email"), { target: { value: "counsel@example.com" } });
+    fireEvent.change(screen.getByTestId("send-report-adhoc-email"), { target: { value: "attorney@example.com" } });
     fireEvent.click(screen.getByText("Add recipient"));
 
     // The confirm step reads the address + role back before anything is sent.
-    expect(screen.getByText(/Send the report to counsel@example\.com as Attorney\?/)).toBeTruthy();
+    expect(screen.getByText(/Send the report to attorney@example\.com as Attorney\?/)).toBeTruthy();
     expect(recipientsField(container)).toEqual([]);
     fireEvent.click(screen.getByText("Yes, add"));
 
-    expect(screen.getByText("counsel@example.com")).toBeTruthy();
-    expect(recipientsField(container)).toEqual([{ email: "counsel@example.com", roleKey: "attorney" }]);
+    expect(screen.getByText("attorney@example.com")).toBeTruthy();
+    expect(recipientsField(container)).toEqual([{ email: "attorney@example.com", roleKey: "attorney" }]);
     expect(submitButton().disabled).toBe(false);
   });
 
@@ -254,14 +254,14 @@ describe("SendReportModal", () => {
     );
     clearPreselected(container);
 
-    fireEvent.change(screen.getByTestId("send-report-adhoc-email"), { target: { value: "counsel@example.com" } });
+    fireEvent.change(screen.getByTestId("send-report-adhoc-email"), { target: { value: "attorney@example.com" } });
     fireEvent.click(screen.getByText("Add recipient"));
     // The confirm step's Cancel — not the footer's: scope inside the box
     // that reads the address back.
-    const confirmBox = screen.getByText(/Send the report to counsel@example\.com/).closest("div") as HTMLElement;
+    const confirmBox = screen.getByText(/Send the report to attorney@example\.com/).closest("div") as HTMLElement;
     fireEvent.click(within(confirmBox).getByText("Cancel"));
 
-    expect(screen.queryByText("counsel@example.com")).toBeNull();
+    expect(screen.queryByText("attorney@example.com")).toBeNull();
     expect(recipientsField(container)).toEqual([]);
     expect(submitButton().disabled).toBe(true);
   });
@@ -294,12 +294,12 @@ describe("SendReportModal", () => {
     );
     clearPreselected(container);
 
-    fireEvent.change(screen.getByTestId("send-report-adhoc-email"), { target: { value: "counsel@example.com" } });
+    fireEvent.change(screen.getByTestId("send-report-adhoc-email"), { target: { value: "attorney@example.com" } });
     fireEvent.click(screen.getByText("Add recipient"));
     fireEvent.click(screen.getByText("Yes, add"));
     expect(recipientsField(container)).toHaveLength(1);
 
-    fireEvent.click(screen.getByRole("button", { name: /Remove counsel@example\.com/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Remove attorney@example\.com/ }));
     expect(recipientsField(container)).toEqual([]);
     expect(submitButton().disabled).toBe(true);
   });

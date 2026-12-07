@@ -292,7 +292,7 @@
   "inspections_hub_send_report_adhoc_add": "Agregar destinatario",
   "inspections_hub_send_report_adhoc_confirm": "¿Enviar el informe a {email} como {role}?",
   "inspections_hub_send_report_adhoc_confirm_yes": "Sí, agregar",
-  "inspections_hub_send_report_adhoc_invalid": "Ingrese un correo electrónico válido.",
+  "inspections_hub_send_report_adhoc_invalid": "Ingrese una dirección de correo electrónico válida.",
   "inspections_hub_send_report_adhoc_duplicate": "Esa dirección ya está en la lista.",
   "inspections_hub_send_report_adhoc_list_label": "También se enviará a",
   "inspections_hub_send_report_adhoc_remove": "Quitar {email}",

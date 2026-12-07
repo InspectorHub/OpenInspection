@@ -45,6 +45,7 @@ import {
  */
 export function DispatchBoard({ board }: { board: DispatchPayload }) {
   // #106 - a drop reschedules a real appointment.
+  // submit-guard-allow-no-busy: the submit fires on a drop, not a button, and the pending affordance is the moved card itself — pendingId dims it, marks it "· Moving…", and makes it undraggable, while the board carries aria-busy — so there is no control for `busy` to disable.
   const { fetcher, submit } = useGuardedSubmit<RescheduleResult>();
   // #508 — WHICH card is in flight, not whether the board is. The board used
   // to freeze whole (`busy` → `pointer-events-none opacity-60`) while any

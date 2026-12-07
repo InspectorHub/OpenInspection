@@ -17,8 +17,8 @@ export interface PhonePosition {
   itemId: string | null;
 }
 
-export const PHONE_SECTION_PARAM = "section";
-export const PHONE_ITEM_PARAM = "item";
+const PHONE_SECTION_PARAM = "section";
+const PHONE_ITEM_PARAM = "item";
 
 export function parsePhonePosition(search: string): PhonePosition {
   const params = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
