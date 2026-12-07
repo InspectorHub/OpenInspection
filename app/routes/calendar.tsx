@@ -1,5 +1,5 @@
 import { useState, useMemo } from "react";
-import { useLoaderData, useNavigate, useNavigation } from "react-router";
+import { useLoaderData, useNavigate, useNavigation, useSearchParams } from "react-router";
 import type { Route } from "./+types/calendar";
 import { requireToken } from "~/lib/session.server";
 import { createApi } from "~/lib/api-client.server";
@@ -97,10 +97,11 @@ export async function action({ request, context }: Route.ActionArgs) {
 }
 
 export default function CalendarPage() {
-  const { events, members, currentUserId, role, scope, selectedUserIds, loadFailed } = useLoaderData<typeof loader>();
+  const { events, members, currentUserId, role, scope, selectedUserIds, loadFailed, month: loadedMonth } = useLoaderData<typeof loader>();
   const displayTz = useDisplayTimeZone();
   const locale = useDisplayLocale();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   // #106 - a drag-and-drop reschedule moves a real appointment.
   // The drop target is the calendar grid itself: there is no button to disable,
   // and a second drag cannot be completed inside one request round trip.
@@ -110,8 +111,32 @@ export default function CalendarPage() {
   const isLoading = navigation.state === "loading";
   const canManageTeam = isAdminRole(role);
 
-  const [currentDate, setCurrentDate] = useState(new Date());
+  // #499 — the viewed month lives in the URL (`?month=YYYY-MM`) so the
+  // loader refetches when the viewer pages beyond the loaded window. A
+  // bookmarked or shared month link opens on that month, not today; with no
+  // param the anchor is today, as before.
+  const [currentDate, setCurrentDate] = useState(() => {
+    if (!searchParams.has("month")) return new Date();
+    const [y, mo] = loadedMonth.split("-").map(Number);
+    return new Date(y, mo - 1, 1);
+  });
   const [viewMode, setViewMode] = useState<ViewMode>("month");
+
+  /** Move the viewed date, refetching only when it leaves the loaded window.
+   *  The loader covers the URL month plus one month either side, so paging
+   *  within that window is a local state change (no skeleton flash); paging
+   *  past it updates `?month=` and the loader refetches for the new month
+   *  instead of rendering a false-empty grid. */
+  function goToDate(next: Date) {
+    setCurrentDate(next);
+    const [vy, vm] = loadedMonth.split("-").map(Number);
+    const loadedIndex = vy * 12 + (vm - 1);
+    const nextIndex = next.getFullYear() * 12 + next.getMonth();
+    if (Math.abs(nextIndex - loadedIndex) <= 1) return;
+    const params = new URLSearchParams(searchParams);
+    params.set("month", `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, "0")}`);
+    navigate(`/calendar?${params.toString()}`);
+  }
   const [eventModalOpen, setEventModalOpen] = useState(false);
   const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null);
   const [blockDrawerOpen, setBlockDrawerOpen] = useState(false);
@@ -123,14 +148,14 @@ export default function CalendarPage() {
   const month = currentDate.getMonth();
 
   const prev = () => {
-    if (viewMode === "month") setCurrentDate(new Date(year, month - 1, 1));
-    else if (viewMode === "week") setCurrentDate(addDays(currentDate, -7));
-    else setCurrentDate(addDays(currentDate, -1));
+    if (viewMode === "month") goToDate(new Date(year, month - 1, 1));
+    else if (viewMode === "week") goToDate(addDays(currentDate, -7));
+    else goToDate(addDays(currentDate, -1));
   };
   const next = () => {
-    if (viewMode === "month") setCurrentDate(new Date(year, month + 1, 1));
-    else if (viewMode === "week") setCurrentDate(addDays(currentDate, 7));
-    else setCurrentDate(addDays(currentDate, 1));
+    if (viewMode === "month") goToDate(new Date(year, month + 1, 1));
+    else if (viewMode === "week") goToDate(addDays(currentDate, 7));
+    else goToDate(addDays(currentDate, 1));
   };
 
   const headerTitle = useMemo(() => {
@@ -202,9 +227,10 @@ export default function CalendarPage() {
   };
 
   function setScope(nextScope: CalendarScope) {
-    const params = new URLSearchParams();
+    const params = new URLSearchParams(searchParams);
     params.set("scope", nextScope);
     if (nextScope === "team") params.set("userIds", members.map((member) => member.id).join(","));
+    else params.delete("userIds");
     navigate(`/calendar?${params.toString()}`);
   }
 
@@ -212,7 +238,7 @@ export default function CalendarPage() {
     const next = selectedUserIds.includes(memberId)
       ? selectedUserIds.filter((id) => id !== memberId)
       : [...selectedUserIds, memberId];
-    const params = new URLSearchParams();
+    const params = new URLSearchParams(searchParams);
     params.set("scope", "team");
     params.set("userIds", next.join(","));
     navigate(`/calendar?${params.toString()}`);
@@ -253,8 +279,8 @@ export default function CalendarPage() {
         locale={locale}
         onPrev={prev}
         onNext={next}
-        onToday={() => setCurrentDate(new Date())}
-        onJumpToMonth={setCurrentDate}
+        onToday={() => goToDate(new Date())}
+        onJumpToMonth={goToDate}
         onViewModeChange={setViewMode}
       />
 
