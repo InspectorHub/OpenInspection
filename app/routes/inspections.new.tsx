@@ -1,4 +1,4 @@
-import { useLoaderData, useNavigate } from "react-router";
+import { useLoaderData, useNavigate, useRevalidator } from "react-router";
 import type { Route } from "./+types/inspections.new";
 import { requireToken } from "~/lib/session.server";
 import { createApi } from "~/lib/api-client.server";
@@ -28,6 +28,13 @@ type QuotaTriple = { inspections: number; sms: number; email: number };
 // route explicitly), so this route needs no action of its own.
 export async function loader({ request, context }: Route.LoaderArgs) {
   const token = await requireToken(context, request);
+  // #500 — a deep link from the calendar (`/inspections/new?date=YYYY-MM-DD`)
+  // seeds the wizard's schedule date with the day just tapped. A malformed
+  // value is ignored, never trusted into the form.
+  const dateParam = new URL(request.url).searchParams.get("date") ?? "";
+  const initialDate = /^\d{4}-\d{2}-\d{2}$/.test(dateParam) && !Number.isNaN(Date.parse(`${dateParam}T12:00:00`))
+    ? dateParam
+    : null;
   const empty = {
     templates: [] as TemplateOption[],
     services: [] as ServiceOption[],
@@ -35,6 +42,13 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     quotaCaps: null as QuotaTriple | null,
     quotaUsage: null as QuotaTriple | null,
     resetsAt: null as string | null,
+    initialDate,
+    // #502 — a failed fetch used to arrive as an empty list, which the wizard
+    // read as "nothing exists" and stranded the inspector on step 1 with a
+    // disabled Next and no explanation. The flags keep the two apart so the
+    // wizard can say the load failed and offer a retry.
+    templatesFailed: false,
+    servicesFailed: false,
   };
   try {
     const api = createApi(context, { token });
@@ -44,6 +58,11 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       api.inspections.inspectors.$get().catch(() => null),
       api.usage.summary.$get().catch(() => null),
     ]);
+
+    // A null (fetch threw) or non-ok response is a FAILED load, not an empty
+    // workspace: an empty array is a real answer only when the call succeeded.
+    const templatesFailed = !templatesRes || !templatesRes.ok;
+    const servicesFailed = !servicesRes || !servicesRes.ok;
 
     let templates: TemplateOption[] = [];
     if (templatesRes && templatesRes.ok) {
@@ -96,9 +115,11 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       }
     }
 
-    return { templates, services, teamMembers, quotaCaps, quotaUsage, resetsAt };
+    return { templates, services, teamMembers, quotaCaps, quotaUsage, resetsAt, initialDate, templatesFailed, servicesFailed };
   } catch {
-    return empty;
+    // Nothing loaded at all — say so rather than presenting empty lists as a
+    // real answer. The flags travel with the empty payload, as above.
+    return { ...empty, templatesFailed: true, servicesFailed: true };
   }
 }
 
@@ -107,9 +128,13 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 /* ------------------------------------------------------------------ */
 
 export default function NewInspectionRoute() {
-  const { templates, services, teamMembers, quotaCaps, quotaUsage, resetsAt } = useLoaderData<typeof loader>();
+  const { templates, services, teamMembers, quotaCaps, quotaUsage, resetsAt, initialDate, templatesFailed, servicesFailed } = useLoaderData<typeof loader>();
   const sessionCtx = useSessionContext();
   const navigate = useNavigate();
+  // #502 — the retry for a failed templates/services load re-runs this loader
+  // (the wizard keeps its filled state: it owns that state, the loader owns
+  // the catalogs). The button disables while the revalidation is in flight.
+  const revalidator = useRevalidator();
 
   // Free-tier at-open quota gate — identical derivation to the former
   // /inspections mount. `caps` is null for standalone and paid-saas tenants,
@@ -137,8 +162,13 @@ export default function NewInspectionRoute() {
         templates={templates}
         services={services}
         teamMembers={teamMembers}
+        templatesFailed={templatesFailed}
+        servicesFailed={servicesFailed}
+        onRetryLoad={() => revalidator.revalidate()}
+        retryingLoad={revalidator.state !== "idle"}
         quotaExceededAtOpen={quotaExceededAtOpen}
         quotaAllowance={quotaCaps ? { cap: quotaCaps.inspections, resetsAt } : undefined}
+        initialDate={initialDate ?? undefined}
       />
     </>
   );

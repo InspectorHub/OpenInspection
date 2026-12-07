@@ -1,3 +1,5 @@
+import type { DefectTrade } from "./defect-fields";
+
 export interface CustomCommentEntry {
   id: string;
   title: string;
@@ -5,6 +7,10 @@ export interface CustomCommentEntry {
   included: boolean;
   category?: string;
   location?: string;
+  /** The trade the defect belongs to, when the inspector picked one. Null
+   *  clears a previously picked trade on edit — an omitted key would leave
+   *  the old value in place (merge semantics). */
+  trade?: DefectTrade | null;
   photos?: Array<{ key: string }>;
 }
 

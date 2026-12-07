@@ -3,6 +3,8 @@ import { TemplateCombobox } from "./TemplateCombobox";
 import { AddressAutocomplete } from "../address/AddressAutocomplete";
 import { GoogleMap } from "../address/GoogleMap";
 import type { AddressSelection } from "~/routes/resources/places";
+import { Button } from "@core/shared-ui";
+import { LoadFailedNotice } from "../LoadFailedNotice";
 import { m } from "~/paraglide/messages";
 import {
   INSPECTION_PROPERTY_TYPES,
@@ -40,6 +42,9 @@ export function PropertyStep({
   templates,
   templateId,
   setTemplateId,
+  templatesFailed = false,
+  onRetryLoad,
+  retryingLoad = false,
 }: {
   propertyType: string;
   setPropertyType: (v: string) => void;
@@ -52,6 +57,14 @@ export function PropertyStep({
   templates: WizardTemplate[];
   templateId: string;
   setTemplateId: (v: string) => void;
+  /**
+   * #502 — the templates fetch failed: an empty combobox would read as "no
+   * templates exist", so the step says the load failed and offers a retry
+   * instead of rendering the picker at all.
+   */
+  templatesFailed?: boolean;
+  onRetryLoad?: () => void;
+  retryingLoad?: boolean;
 }) {
   return (
     <div className="space-y-4">
@@ -82,7 +95,18 @@ export function PropertyStep({
       <div>
         <label htmlFor="newinsp-template" className="block text-[12px] font-bold text-ih-fg-3 mb-1.5">{m.newinsp_property_template_label()}</label>
         {/* One combobox, not a filter box + a select + an echo line. */}
-        <TemplateCombobox id="newinsp-template" templates={templates} templateId={templateId} setTemplateId={setTemplateId} />
+        {templatesFailed ? (
+          <div className="space-y-2">
+            <LoadFailedNotice what={m.newinsp_templates_load_failed_what()} />
+            {onRetryLoad && (
+              <Button variant="secondary" size="sm" onClick={onRetryLoad} disabled={retryingLoad}>
+                {m.common_retry()}
+              </Button>
+            )}
+          </div>
+        ) : (
+          <TemplateCombobox id="newinsp-template" templates={templates} templateId={templateId} setTemplateId={setTemplateId} />
+        )}
       </div>
     </div>
   );

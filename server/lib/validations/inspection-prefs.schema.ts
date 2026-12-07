@@ -16,6 +16,8 @@ export const InspectionPrefsSchema = z.object({
      *  without the field stay valid. */
     autoAdvance:        z.enum(['always', 'keyboard', 'off']).default('keyboard'),
     autoAdvanceDelayMs: z.number().int().min(0).max(2000),
+    /** #493 — opt-in: a tap rating advances in 'keyboard' mode too. Default off: taps stay deliberate. */
+    autoAdvanceTouch:   z.boolean().default(false),
     pinnedTagIds:       z.array(z.string().min(1)).max(5),
     /** Track H (IA-7 / P-6②) — which defect fields the publish gate REQUIRES.
      *  Rides this prefs endpoint but is STORED in its own
@@ -60,6 +62,7 @@ export const InspectionPrefsPatchSchema = z.object({
     cloneDefault:        S.cloneDefault.optional(),
     autoAdvance:         S.autoAdvance.unwrap().optional(),
     autoAdvanceDelayMs:  S.autoAdvanceDelayMs.optional(),
+    autoAdvanceTouch:    S.autoAdvanceTouch.unwrap().optional(),
     pinnedTagIds:        S.pinnedTagIds.optional(),
     requireDefectFields: S.requireDefectFields.unwrap().optional(),
     agentRepairAccess:   S.agentRepairAccess.unwrap().optional(),
@@ -70,6 +73,7 @@ export const DEFAULT_INSPECTION_PREFS: InspectionPrefs = {
     cloneDefault:       'rating_notes',
     autoAdvance:        'keyboard',
     autoAdvanceDelayMs: 200,
+    autoAdvanceTouch:   false,
     pinnedTagIds:       [],
     requireDefectFields: 'none',
     agentRepairAccess:  DEFAULT_AGENT_REPAIR_ACCESS,

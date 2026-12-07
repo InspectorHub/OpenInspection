@@ -11,9 +11,16 @@ interface BurstCameraProps {
   open: boolean;
   onClose: () => void;
   onCommit: (blobs: Blob[]) => void;
+  /**
+   * #494 — a denied camera used to fail silently (`catch { onClose(); }`):
+   * the overlay vanished and the inspector had no idea why. When given,
+   * a `getUserMedia` failure calls this instead of closing, so the host
+   * can say so and offer the library. Absent, the old silent close stands.
+   */
+  onCameraError?: (error: unknown) => void;
 }
 
-export function BurstCamera({ open, onClose, onCommit }: BurstCameraProps) {
+export function BurstCamera({ open, onClose, onCommit, onCameraError }: BurstCameraProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -31,10 +38,11 @@ export function BurstCamera({ open, onClose, onCommit }: BurstCameraProps) {
       const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode } });
       streamRef.current = stream;
       if (videoRef.current) videoRef.current.srcObject = stream;
-    } catch {
-      onClose();
+    } catch (error) {
+      if (onCameraError) onCameraError(error);
+      else onClose();
     }
-  }, [onClose]);
+  }, [onClose, onCameraError]);
 
   const stopCamera = useCallback(() => {
     streamRef.current?.getTracks().forEach((t) => t.stop());

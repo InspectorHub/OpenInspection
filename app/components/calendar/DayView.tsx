@@ -39,7 +39,7 @@ export function DayView({
                   onClick={(e) => { e.stopPropagation(); handleEventClick(ev); }}
                   draggable={isEventDraggable(ev)}
                   onDragStart={(e) => e.dataTransfer.setData("text/plain", ev.id)}
-                  className={`mb-1 w-full rounded-lg px-3 py-2 text-left text-[12px] font-bold text-white ${eventColor(ev)}`}
+                  className={`mb-1 w-full min-h-9 rounded-lg px-3 py-2 text-left text-[12px] font-bold text-white ${eventColor(ev)}`}
                 >
                   {ev.title}
                 </button>
@@ -72,7 +72,7 @@ export function DayView({
                         onClick={(e) => { e.stopPropagation(); handleEventClick(ev); }}
                         draggable={isEventDraggable(ev)}
                         onDragStart={(e) => e.dataTransfer.setData("text/plain", ev.id)}
-                        className={`w-full text-left px-3 py-2 rounded-lg text-[12px] font-bold text-white mb-1 ${eventColor(ev)}`}
+                        className={`w-full min-h-9 text-left px-3 py-2 rounded-lg text-[12px] font-bold text-white mb-1 ${eventColor(ev)}`}
                       >
                         {ev.title}
                         {ev.startTime && <span className="ml-2 opacity-80 text-[10px]">{ev.startTime}</span>}

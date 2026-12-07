@@ -6,8 +6,8 @@
   ],
   "globalMiddlewareUse": 12,
   "fanOutTotals": {
-    "files": 176,
-    "dollarMethods": 614,
+    "files": 178,
+    "dollarMethods": 616,
     "apiWorker": 11
   },
   "fanOut": {
@@ -90,6 +90,10 @@
     "app/lib/qbo-api.server.ts": {
       "dollarMethods": 0,
       "apiWorker": 2
+    },
+    "app/lib/report-gate-cta.ts": {
+      "dollarMethods": 1,
+      "apiWorker": 0
     },
     "app/lib/report-section-loader.ts": {
       "dollarMethods": 1,
@@ -480,6 +484,10 @@
       "apiWorker": 0
     },
     "app/routes/resources/inspection-media.tsx": {
+      "dollarMethods": 1,
+      "apiWorker": 0
+    },
+    "app/routes/resources/inspection-names.tsx": {
       "dollarMethods": 1,
       "apiWorker": 0
     },

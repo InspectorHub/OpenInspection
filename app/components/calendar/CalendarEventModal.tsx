@@ -1,6 +1,7 @@
+import { useState } from "react";
 import { Link } from "react-router";
 import { Modal } from "@core/shared-ui";
-import { calendarItemHref, type CalendarEvent } from "~/components/calendar/calendar-helpers";
+import { calendarItemHref, isEventDraggable, type CalendarEvent } from "~/components/calendar/calendar-helpers";
 import { formatDate, formatDateTime } from "@core/field-ui/shared/format";
 import { m } from "~/paraglide/messages";
 import { EVENT_STATUS } from "~/lib/status";
@@ -32,9 +33,15 @@ interface CalendarEventModalProps {
   displayTz: string;
   locale: string;
   onClose: () => void;
+  /**
+   * #501 — the touch/keyboard alternative to drag-and-drop: pick a date and
+   * move the inspection there. Only offered for draggable (inspection) events;
+   * the calendar page wires it to the same reschedule submit as a drop.
+   */
+  onMove?: (eventId: string, date: string) => void;
 }
 
-export function CalendarEventModal({ event, open, displayTz, locale, onClose }: CalendarEventModalProps) {
+export function CalendarEventModal({ event, open, displayTz, locale, onClose, onMove }: CalendarEventModalProps) {
   // ONE function decides the destination, and it is allowed to answer "nowhere"
   // — a company holiday used to render an "Open inspection" button pointing at
   // `/inspections/holiday:2026-08-04`. See `calendarItemHref`.
@@ -46,6 +53,12 @@ export function CalendarEventModal({ event, open, displayTz, locale, onClose }: 
   // deliberate and is not a display choice: `formatDate` anchors a civil string
   // at UTC midnight, so formatting it back in UTC returns the day as written.
   const allDay = event.extendedProps?.allDay === true;
+  const kind = event.extendedProps?.kind;
+  const movable = onMove !== undefined && isEventDraggable(event);
+  // Seeded from the opened event's day; the page keys the modal by event id,
+  // so opening another event remounts and re-seeds rather than carrying the
+  // last event's date over.
+  const [moveDate, setMoveDate] = useState(event.civilDate || "");
 
   return (
     <Modal
@@ -103,6 +116,42 @@ export function CalendarEventModal({ event, open, displayTz, locale, onClose }: 
             <span className="font-bold text-ih-fg-3 text-[11px] uppercase">{m.calendar_event_status_label()}</span>{" "}
             {statusLabel(event.status)}
           </p>
+        )}
+        {/* #501 — external busy time used to swallow the tap entirely: no
+            modal, no feedback. It opens now, and says what it is instead of
+            pretending to be a job with details behind it. */}
+        {kind === "external_busy" && (
+          <p className="text-ih-fg-3">{m.calendar_event_external_busy()}</p>
+        )}
+        {/* #501 — the touch/keyboard alternative to drag-and-drop. Same
+            reschedule as a drop; the toast on the calendar confirms it (and
+            offers Undo), so the modal just closes. */}
+        {movable && (
+          <div className="pt-2 border-t border-ih-border space-y-2">
+            <p className="font-bold text-ih-fg-3 text-[11px] uppercase">{m.calendar_event_move_title()}</p>
+            <div className="flex items-center gap-2">
+              <label className="sr-only" htmlFor="calendar-event-move-date">{m.calendar_event_move_date_label()}</label>
+              <input
+                id="calendar-event-move-date"
+                type="date"
+                value={moveDate}
+                onChange={(e) => setMoveDate(e.target.value)}
+                className="h-11 min-w-0 flex-1 rounded-md border border-ih-border bg-ih-bg-card px-3 text-[16px] text-ih-fg-1"
+              />
+              <button
+                type="button"
+                disabled={!moveDate || moveDate === event.civilDate}
+                onClick={() => {
+                  if (!moveDate || moveDate === event.civilDate) return;
+                  onMove(event.id, moveDate);
+                  onClose();
+                }}
+                className="h-11 shrink-0 px-4 rounded-md bg-ih-primary text-ih-fg-inverse font-bold text-[13px] hover:bg-ih-primary-600 disabled:opacity-40"
+              >
+                {m.calendar_event_move_button()}
+              </button>
+            </div>
+          </div>
         )}
       </div>
     </Modal>

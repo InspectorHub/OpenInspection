@@ -61,3 +61,42 @@ export async function companyStripeKeysComplete(args: {
     )).catch(() => null);
     return countStripeKeys(secrets ?? undefined, profile, env) === STRIPE_KEYS.length;
 }
+
+/** The three Stripe keys a route needs to START a card payment, as values. */
+export interface TenantStripeKeys {
+    secretKey: string;
+    publishableKey: string;
+    webhookSecret: string;
+}
+
+/**
+ * Loads the company's own Stripe keys for a request that did not establish
+ * its tenant through the secrets middleware (the public booking routes
+ * resolve their company from a slug in the handler). Same source and same
+ * precedence as `companyStripeKeysComplete` — the stored blob first, the
+ * deployment environment only where it IS the company's own — but returns
+ * the values instead of a count. Null when any of the three is missing: a
+ * payment started without the webhook secret could never be recorded, so a
+ * partial set is refused exactly as the completeness check refuses it.
+ */
+export async function tenantStripeKeys(args: {
+    env: StripeKeysEnv;
+    profile: DeploymentProfile;
+    tenantId: string;
+}): Promise<TenantStripeKeys | null> {
+    const { env, profile, tenantId } = args;
+    const secrets = await memoOnce(env, `secrets:${tenantId}`, () => loadTenantSecrets(
+        env.DB, env.TENANT_CACHE, tenantId, env.JWT_SECRET, env.JWT_SECRET_PREVIOUS,
+    )).catch(() => null);
+    const read = (key: (typeof STRIPE_KEYS)[number]): string | undefined => {
+        const stored = secrets?.[key];
+        if (present(stored)) return stored;
+        if (profile.envCredentialsAreCompanyOwn && present(env[key])) return env[key];
+        return undefined;
+    };
+    const secretKey = read('STRIPE_SECRET_KEY');
+    const publishableKey = read('STRIPE_PUBLISHABLE_KEY');
+    const webhookSecret = read('STRIPE_WEBHOOK_SECRET');
+    if (!secretKey || !publishableKey || !webhookSecret) return null;
+    return { secretKey, publishableKey, webhookSecret };
+}

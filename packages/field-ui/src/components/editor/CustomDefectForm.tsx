@@ -14,6 +14,10 @@ export interface CustomDefectFormProps {
   saveToLibrary: boolean;
   /** When set, renders the "Save to my library" checkbox (Track H B-20 back-flow). */
   showSaveToLibrary: boolean;
+  /** #514 — `edit` submits "Save changes" for a saved defect; `add` (default)
+   *  submits "Add" for a new one. The caller owns which defect is being
+   *  edited; the form only labels the submit. */
+  mode?: "add" | "edit";
   /**
    * Rating-model scheme v11.6, §3 — Speed Mode never moves focus: the
    * inline defect form must not focus its title on open (the default stays
@@ -65,6 +69,7 @@ export function CustomDefectForm({
   trade,
   saveToLibrary,
   showSaveToLibrary,
+  mode = "add",
   focusTitle = true,
   categories,
   onTitleChange,
@@ -164,7 +169,7 @@ export function CustomDefectForm({
           onClick={onSubmit}
           disabled={!title.trim()}
         >
-          {m.editor_customdefect_add()}
+          {mode === "edit" ? m.editor_customdefect_save() : m.editor_customdefect_add()}
         </Button>
       </div>
     </div>

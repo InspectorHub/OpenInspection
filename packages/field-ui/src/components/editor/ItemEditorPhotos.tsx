@@ -14,6 +14,7 @@ export interface ItemEditorPhotosProps {
   queuedPreviews?: ItemEditorProps["queuedPreviews"];
   photoUploading?: ItemEditorProps["photoUploading"];
   onAddPhoto?: ItemEditorProps["onAddPhoto"];
+  onAddPhotoChooser?: ItemEditorProps["onAddPhotoChooser"];
   onOpenPhoto?: ItemEditorProps["onOpenPhoto"];
   onReorderPhotos?: ItemEditorProps["onReorderPhotos"];
   onBulkDetachPhotos?: ItemEditorProps["onBulkDetachPhotos"];
@@ -25,7 +26,7 @@ export interface ItemEditorPhotosProps {
 }
 
 export function ItemEditorPhotos(props: ItemEditorPhotosProps) {
-  const { itemId, inspectionId, coverKey, photos, queuedPreviews, photoUploading, onAddPhoto, onOpenPhoto, onReorderPhotos, onBulkDetachPhotos, moveTargets, onBulkMovePhotos, videoPosterUrl, pendingPhotoUrl, photoUrl } = props;
+  const { itemId, inspectionId, coverKey, photos, queuedPreviews, photoUploading, onAddPhoto, onAddPhotoChooser, onOpenPhoto, onReorderPhotos, onBulkDetachPhotos, moveTargets, onBulkMovePhotos, videoPosterUrl, pendingPhotoUrl, photoUrl } = props;
 
   // Photo count is read in several places (badge, caption, empty-state copy).
   const photoCount = photos.length;
@@ -69,6 +70,7 @@ export function ItemEditorPhotos(props: ItemEditorPhotosProps) {
  coverKey={coverKey ?? null}
  photoUrl={photoUrl}
  onAddPhoto={onAddPhoto ? () => onAddPhoto() : undefined}
+ onAddPhotoChooser={onAddPhotoChooser}
  onOpen={(i) => onOpenPhoto?.(itemId, i)}
  onReorder={onReorderPhotos ? (order) => onReorderPhotos(itemId, order) : undefined}
  selectable={!!onBulkDetachPhotos || !!onBulkMovePhotos}

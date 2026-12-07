@@ -13,6 +13,7 @@
  */
 import { createApi } from "~/lib/api-client.server";
 import { m } from "~/paraglide/messages";
+import { loadReportGateCta } from "~/lib/report-gate-cta";
 import { resolveTenantBrand } from "~/lib/tenant-brand.server";
 import { readViewTrackingObjected } from "~/lib/view-tracking.server";
 import { EMPTY_BRAND } from "~/lib/brand";
@@ -66,6 +67,11 @@ export async function loadReportSection(
       theme?: string;
     } | undefined;
     const raw = d as unknown as Record<string, unknown> | undefined;
+    const reportHeld = (res.status as number) === 403 && refusal === "REPORT_GATED";
+    // #507 — the held page's way forward, from the server's own gate
+    // payload. Null when the gate cannot be resolved; the held page then
+    // links to the portal overview instead.
+    const reportGate = reportHeld ? await loadReportGateCta(api, tenant, inspectionId, token) : null;
     return {
       inspectionId: d?.inspectionId ?? inspectionId,
       address: d?.address ?? meta?.inspection?.propertyAddress ?? "",
@@ -84,7 +90,8 @@ export async function loadReportSection(
       brand,
       error: res.ok ? null : m.helper_section_report_not_found(),
       notPublished: (res.status as number) === 403 && refusal !== "REPORT_GATED",
-      reportHeld: (res.status as number) === 403 && refusal === "REPORT_GATED",
+      reportHeld,
+      reportGate,
       linkInactive: (res.status as number) === 410,
       styleProfile: raw?.styleProfile as ReportLoaderResult["styleProfile"],
       inspectorCredentials: raw?.inspectorCredentials as ReportLoaderResult["inspectorCredentials"],
@@ -138,6 +145,7 @@ export async function loadReportSection(
       error: m.helper_section_service_unavailable(),
       notPublished: false,
       reportHeld: false,
+      reportGate: null,
       linkInactive: false,
       initialFilter,
       printMode,

@@ -19,15 +19,21 @@ import { isDraggableItem, minutesOfDay, type DispatchItem } from "./dispatch-hel
 export function UnassignedLane({
   items,
   draggingId,
+  pendingId,
   onDragStartItem,
   onDragEndItem,
   onDropItem,
+  onMoveItem,
 }: {
   items: DispatchItem[];
   draggingId: string | null;
+  /** #508 — the item whose reschedule is in flight, or null. */
+  pendingId: string | null;
   onDragStartItem: (id: string) => void;
   onDragEndItem: () => void;
   onDropItem: (event: React.DragEvent<HTMLElement>) => void;
+  /** #501 — open the touch "Move" dialog for this card. */
+  onMoveItem: (item: DispatchItem) => void;
 }) {
   const sorted = [...items].sort((a, b) => {
     const am = minutesOfDay(a.startTime);
@@ -62,19 +68,23 @@ export function UnassignedLane({
             {m.dispatch_unassigned_empty()}
           </p>
         ) : (
-          sorted.map((item) => (
+          sorted.map((item) => {
+            const pending = pendingId === item.id;
+            return (
             <div
               key={item.id}
               data-item-id={item.id}
               data-inspection-id={item.inspectionId ?? item.id}
-              draggable={isDraggableItem(item)}
+              data-pending={pending || undefined}
+              aria-busy={pending || undefined}
+              draggable={isDraggableItem(item) && !pending}
               onDragStart={(event) => {
                 event.dataTransfer.setData("text/plain", item.id);
                 event.dataTransfer.effectAllowed = "move";
                 onDragStartItem(item.id);
               }}
               onDragEnd={onDragEndItem}
-              className={`rounded-lg border border-ih-border bg-ih-bg-card p-2 shadow-ih-card${draggingId === item.id ? " opacity-40" : ""}`}
+              className={`rounded-lg border border-ih-border bg-ih-bg-card p-2 shadow-ih-card${draggingId === item.id ? " opacity-40" : ""}${pending ? " opacity-60" : ""}`}
             >
               <div className="flex items-start gap-2">
                 <span
@@ -98,11 +108,24 @@ export function UnassignedLane({
                   )}
                   <p className="mt-0.5 text-[11px] text-ih-fg-3">
                     {item.startTime ?? m.dispatch_column_untimed()}
+                    {pending ? ` · ${m.dispatch_card_pending()}` : ""}
                   </p>
                 </div>
+                {/* #501 — the touch alternative to dragging out of the lane. */}
+                {isDraggableItem(item) && (
+                  <button
+                    type="button"
+                    onClick={() => onMoveItem(item)}
+                    aria-label={m.dispatch_move_title()}
+                    className="h-9 shrink-0 self-center rounded-md border border-ih-border px-2 text-[11px] font-bold text-ih-fg-2 hover:bg-ih-bg-muted"
+                  >
+                    {m.dispatch_move_button()}
+                  </button>
+                )}
               </div>
             </div>
-          ))
+            );
+          })
         )}
       </div>
     </aside>

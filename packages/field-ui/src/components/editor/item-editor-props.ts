@@ -66,13 +66,21 @@ export interface ItemEditorProps {
  onToggleCanned?: (tabName: string, cannedId: string, included: boolean) => void;
  /** FE-2 — opens the photo picker (the button was previously unwired). */
  onAddPhoto?: () => void;
+ /** #494 — the add tile's secondary action: open the source chooser instead of the remembered source. */
+ onAddPhotoChooser?: () => void;
  photoUploading?: boolean;
  /** B-20 — add a field-authored defect into result.customComments.defects. */
  onAddCustomDefect?: (input: { title: string; comment: string; category: CustomDefectCategory; trade?: DefectTrade | null }) => void;
+ /** #514 — edit a saved custom defect in place (same id, new field values).
+  *  The write is an upsert by id: photos and the included flag survive. */
+ onUpdateCustomDefect?: (input: { id: string; title: string; comment: string; category: CustomDefectCategory; trade?: DefectTrade | null; included: boolean }) => void;
  /** Track H (B-20 back-flow) — save the custom defect into the tenant library
   *  (best-effort; failure must not block the defect itself). */
  onSaveDefectToLibrary?: (input: { title: string; comment: string; category: CustomDefectCategory }) => void;
  onToggleCustomDefect?: (customId: string, included: boolean) => void;
+ /** NI reason path (shared/limitations) — a tapped or typed custom limitation. */
+ onAddCustomLimitation?: (entry: { id: string; title: string; comment: string; included: boolean }) => void;
+ onToggleCustomLimitation?: (customId: string, included: boolean) => void;
  /** FE-3 — open the photo picker targeting a specific defect row. */
  onAddDefectPhoto?: (target: { kind: "canned" | "custom"; id: string }) => void;
  defectStates?: Map<string, DefectFieldsValue>;

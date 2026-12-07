@@ -13,6 +13,9 @@ export interface ItemEditorUi {
   activeTab: CannedTabId;
   defectQuery: string;
   customFormOpen: boolean;
+  /** #514 — the saved custom defect being edited, or null for a new one.
+   *  Lives here (not in the form) so a rotation keeps the edit target. */
+  editingCustomDefectId: string | null;
   customTitle: string;
   customComment: string;
   customCategory: CustomDefectCategory;
@@ -25,6 +28,7 @@ const INITIAL_ITEM_EDITOR_UI: ItemEditorUi = {
   activeTab: 'information',
   defectQuery: '',
   customFormOpen: false,
+  editingCustomDefectId: null,
   customTitle: '',
   customComment: '',
   customCategory: 'recommendation',
@@ -59,6 +63,7 @@ export function useItemEditorUi(external?: ItemEditorUiControl) {
     setActiveTab: (activeTab: CannedTabId) => ctl.patch({ activeTab }),
     setDefectQuery: (defectQuery: string) => ctl.patch({ defectQuery }),
     setCustomFormOpen: (customFormOpen: boolean) => ctl.patch({ customFormOpen }),
+    setEditingCustomDefectId: (editingCustomDefectId: string | null) => ctl.patch({ editingCustomDefectId }),
     setCustomTitle: (customTitle: string) => ctl.patch({ customTitle }),
     setCustomComment: (customComment: string) => ctl.patch({ customComment }),
     setCustomCategory: (customCategory: CustomDefectCategory) => ctl.patch({ customCategory }),

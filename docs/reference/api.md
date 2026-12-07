@@ -84,24 +84,48 @@ Get an inspector's raw availability for a date range: base weekly windows, date 
 
 ---
 
-### `POST /api/public/book`
-Submit a booking request. Creates an inspection record with `status: 'draft'`.
+### `POST /api/public/book/:tenant/deposit-intent`
+Hold a card for a booking deposit **before** the booking exists. Mints a Stripe PaymentIntent with manual capture — a hold, not a charge — for the deposit the draft owes, resolved from the selected services' catalogue prices against the workspace deposit policy. The booking submission then verifies the hold and captures it once the booking exists; a declined card means no booking at all.
 
 **Request body:**
 ```json
 {
-  "propertyAddress": "123 Main St, Springfield",
-  "clientName": "Jane Smith",
-  "clientEmail": "jane@example.com",
-  "inspectorId": "user-id",
-  "date": "2025-06-15T09:00:00.000Z",
-  "templateId": "optional-template-id"
+  "services": [{ "serviceId": "svc-1" }],
+  "draftToken": "550e8400-e29b-41d4-a716-446655440000"
 }
 ```
 
 **Response:**
 ```json
-{ "success": true, "inspectionId": "abc12345" }
+{ "success": true, "data": { "clientSecret": "pi_..._secret", "publishableKey": "pk_...", "amountCents": 9000, "currency": "USD", "draftToken": "550e8400-..." } }
+```
+
+404 when no deposit is due for the draft (or the company is unknown); 503 `STRIPE_NOT_CONFIGURED` when the company cannot take cards. The intent's metadata carries `kind: 'deposit-pending'` and the draft token; the kind flips to `deposit` with the inspection id when the booking is created and the hold is captured, so the settlement reconciles through the Stripe webhook's existing deposit arm. Retrying the same draft returns the same intent (Stripe idempotency key carries the draft token and amount).
+
+---
+
+### `POST /api/public/book`
+Submit a booking request. Creates an inspection request holding one inspection per selected service (or a single inspection when no services are sent), in the requested state and unpaid, and returns the inspection and request ids with `depositRequiredCents` (integer cents, 0 when none).
+
+**Deposit before confirmation:** when a deposit is due **and** the company can take cards, the submission must carry `depositPreauth: { "paymentIntentId": "pi_...", "draftToken": "..." }` — the hold minted through `POST /api/public/book/:tenant/deposit-intent`. The server verifies the hold (status `requires_capture`, this draft, exactly the deposit owed) before creating any row, and captures it once the booking exists; the response then also carries `depositPrepaidCents`. Without the hold the booking is refused (400) and nothing is created. When the company cannot take cards the booking is created as before, the deposit stays owed, and the client pays it afterwards. A submission whose hold already settled (the first attempt captured but the response never arrived) returns the booking it already created instead of booking twice.
+
+**Request body:**
+```json
+{
+  "tenant": "acme-inspections",
+  "address": "123 Main St, Springfield",
+  "clientName": "Jane Smith",
+  "clientEmail": "jane@example.com",
+  "date": "2026-04-15",
+  "timeSlot": "morning",
+  "services": [{ "serviceId": "svc-1" }],
+  "depositPreauth": { "paymentIntentId": "pi_...", "draftToken": "550e8400-..." }
+}
+```
+
+**Response:**
+```json
+{ "success": true, "data": { "success": true, "inspectionId": "abc12345", "requestId": "req-abc12345", "inspectionIds": ["abc12345"], "depositRequiredCents": 9000, "depositPrepaidCents": 9000 } }
 ```
 
 ---
@@ -533,7 +557,7 @@ Count the live report links, and apply an expiry to every existing one.
 **Roles:** `owner`, `manager`
 
 #### `GET /api/inspections/schedule-conflicts`
-Advisory same-day-hour collision check for one inspector. Returns the colliding inspections' ids, property addresses and dates. Query: `date` (required), `inspectorId` (defaults to the caller), `excludeId`.
+Advisory same-day-hour collision check for one inspector. Returns the colliding inspections' ids, property addresses, dates and stored start/end instants (`startMs`/`endMs`, null when the booking carries no time). Query: `date` (required), `inspectorId` (defaults to the caller), `excludeId`.
 
 **Roles:** `owner`, `manager` and `inspector`. Checking an inspector other than yourself requires `owner` or `manager`, or an inspector granted the `scheduleOthers` capability; otherwise the response is 403. An inspector may always check their own schedule.
 

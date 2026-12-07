@@ -86,6 +86,7 @@ export const MONEY_SURFACE: Record<string, Disposition> = {
     'GET /api/public/book/{tenant}': exempt('client-facing-token-track'),
     'GET /api/public/book/{tenant}/{slug}': exempt('client-facing-token-track'),
     'POST /api/public/book': exempt('client-facing-token-track'),
+    'POST /api/public/book/{tenant}/deposit-intent': exempt('client-facing-token-track'),
     'GET /api/public/checkout/:token': exempt('client-facing-token-track'),
 
     // Company settings that hold amounts

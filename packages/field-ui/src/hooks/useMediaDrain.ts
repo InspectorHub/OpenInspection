@@ -11,7 +11,7 @@
  * The uploader resolves the photo index at DRAIN time from the doc it is given.
  */
 
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type * as Y from 'yjs';
 import { drainMediaQueue, PermanentUploadError } from '../collab/media-upload-queue';
 import type { MediaUploader as DrainUploader, UploadResult } from '../collab/media-upload-queue';
@@ -40,24 +40,53 @@ function asDrainUploader(uploader: MediaUploader): DrainUploader {
 }
 
 /**
+ * What the phone's connection line shows about the offline photo queue
+ * (#490): whether a drain is in flight, how many photos it set out to
+ * upload, and how many made it or failed. `total` is the store's photo
+ * count at drain start; `uploaded + failed` is the progress so far.
+ */
+export interface MediaDrainStatus {
+    draining: boolean;
+    total: number;
+    uploaded: number;
+    failed: number;
+}
+
+const IDLE_DRAIN_STATUS: MediaDrainStatus = { draining: false, total: 0, uploaded: 0, failed: 0 };
+
+/**
  * Returns a stable `drain()` callback and auto-triggers it when the host reports the
  * network is back. The caller ALSO passes `drain` as the collab `onSynced` so a
  * reconnect drains the queue. No-op (collab off) when `doc` is null.
+ * `status` is the drain's progress for the connection line (#490).
  */
 export function useMediaDrain(
     inspectionId: string,
     doc: Y.Doc | null,
     revokePendingUrl?: (pendingId: string) => void,
-): { drain: () => void } {
+): { drain: () => void; status: MediaDrainStatus } {
     const dataSource = useFieldDataSource();
     const docRef = useRef<Y.Doc | null>(doc);
     docRef.current = doc;
     const revokeRef = useRef(revokePendingUrl);
     revokeRef.current = revokePendingUrl;
+    const [status, setStatus] = useState<MediaDrainStatus>(IDLE_DRAIN_STATUS);
+    const drainingRef = useRef(false);
 
     const drain = useCallback(() => {
         const liveDoc = docRef.current;
         if (!liveDoc) return;
+        // #490 — a second trigger while a drain runs is a no-op (and must
+        // not reset the progress the first drain is reporting).
+        if (drainingRef.current) return;
+        drainingRef.current = true;
+        setStatus((prev) => ({ ...prev, draining: true, total: 0, uploaded: 0, failed: 0 }));
+        // The total is the store's photo count at drain start; it lands a
+        // tick after the drain does, so the line reads "Uploading…" until then.
+        void dataSource.media.store.list(inspectionId).then(
+            (records) => setStatus((prev) => (prev.draining ? { ...prev, total: records.filter((r) => r.kind === 'photo').length } : prev)),
+            () => {},
+        );
         // Photo outcomes of this drain, announced once afterwards with the fixed wording (never host text). Crops and
         // annotations are not photos: they never enter the tally, so they cannot change a photo count.
         const outcomes: MediaFileResult[] = [];
@@ -91,7 +120,10 @@ export function useMediaDrain(
                     );
                 }
                 revokeRef.current?.(rec.pendingId);
-                if (rec.kind === 'photo') outcomes.push({ index: outcomes.length, ok: true });
+                if (rec.kind === 'photo') {
+                    outcomes.push({ index: outcomes.length, ok: true });
+                    setStatus((prev) => ({ ...prev, uploaded: prev.uploaded + 1 }));
+                }
             },
             onRejected: (rec, reason) => {
                 // The host will never take these bytes: the tile goes, the local copy goes, and the person is told why.
@@ -101,6 +133,7 @@ export function useMediaDrain(
                 // below cannot hide it.
                 if (rec.kind === 'photo') {
                     outcomes.push({ index: outcomes.length, ok: false, error: reason });
+                    setStatus((prev) => ({ ...prev, failed: prev.failed + 1 }));
                     // #475 — drop the pending entry from the array it lives in.
                     if (rec.meta.targetType === 'defect') {
                         dropPendingDefectPhoto(
@@ -122,9 +155,13 @@ export function useMediaDrain(
                 console.error('Could not remove an uploaded photo from the local queue:', rec.pendingId, error);
             },
         }).then(() => {
+            drainingRef.current = false;
+            setStatus((prev) => ({ ...prev, draining: false }));
             for (const message of onlinePhotoRejectionMessages(outcomes)) dataSource.notify(message, 'error', { durationMs: 8000 });
         }).catch((error: unknown) => {
             // The queue could not even be read. Nothing was dropped; the next trigger drains again.
+            drainingRef.current = false;
+            setStatus((prev) => ({ ...prev, draining: false }));
             console.error('The offline photo queue could not be drained:', error);
         });
     }, [dataSource, inspectionId]);
@@ -138,5 +175,5 @@ export function useMediaDrain(
         [dataSource, drain],
     );
 
-    return { drain };
+    return { drain, status };
 }

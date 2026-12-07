@@ -12,12 +12,19 @@
  *   (owner and manager always), and the report must be published (409 NOT_PUBLISHED,
  *   the public side's own code);
  * - send-report-pdf additionally: at most MAX_RECIPIENTS recipients, each one a
- *   person already on the inspection (by contact id, or by that person's email),
- *   and the same recipient is sent the same inspection at most MAX_PER_HOUR times
- *   per hour. The allowance counts reports DELIVERED: it is reserved before the
- *   send (so simultaneous requests cannot all pass the check) and given back for
- *   every recipient the send did not reach, or all of them when the request was
- *   refused (cooling window, plan cap) or failed.
+ *   person already on the inspection (by contact id, or by that person's email)
+ *   — or an AD-HOC recipient (#512): a free-typed email with no contactId that
+ *   matches nobody on the inspection (an attorney or coordinator not yet on the
+ *   job). Ad-hoc recipients get the same per-recipient hourly ceiling, keyed by
+ *   their email, and the same dedupe; what they do NOT get is a contact to
+ *   resolve against, so the typed email is the address and the posted roleKey
+ *   is the portal role their link is minted under (validated downstream by
+ *   `issueToken` against the tenant's role profiles). The same recipient is
+ *   sent the same inspection at most MAX_PER_HOUR times per hour. The allowance
+ *   counts reports DELIVERED: it is reserved before the send (so simultaneous
+ *   requests cannot all pass the check) and given back for every recipient the
+ *   send did not reach, or all of them when the request was refused (cooling
+ *   window, plan cap) or failed.
  */
 import type { Context, Next } from 'hono';
 import { and, eq } from 'drizzle-orm';
@@ -184,7 +191,19 @@ export async function guardSendReport(c: Context<HonoConfig>, next: Next) {
     for (const r of recipients) {
         const person = people.find((p) => (r.contactId && p.contactId === r.contactId)
             || (!r.contactId && r.email && p.email?.toLowerCase() === r.email.toLowerCase()));
-        if (!person) throw Errors.BadRequest('Recipients must be people on this inspection (client, co-client or linked agents).');
+        // #512 — an ad-hoc recipient: a free-typed email with no contactId
+        // that matches nobody on the inspection. The inspector chose the
+        // address and the role in the dialog; the typed email IS the address
+        // (there is no contact to resolve or mismatch against), and the
+        // hourly ceiling + dedupe below key on it, exactly as for a person.
+        if (!person) {
+            if (r.contactId || !r.email) throw Errors.BadRequest('Recipients must be people on this inspection (client, co-client or linked agents).');
+            const adHocEmail = r.email.toLowerCase();
+            if (seen.has(`email:${adHocEmail}`)) throw Errors.BadRequest('Each recipient can be listed only once.');
+            seen.add(`email:${adHocEmail}`);
+            emails.push(adHocEmail);
+            continue;
+        }
         // A contact id with a different typed email is the contact's address, never the typed one.
         if (r.contactId && r.email && person.email?.toLowerCase() !== r.email.toLowerCase()) {
             throw Errors.BadRequest('Recipient email does not match the contact on this inspection.');

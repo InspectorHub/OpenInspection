@@ -106,6 +106,8 @@
   "comments_heading": "Comentarios predefinidos",
   "comments_meta": "{count} en la biblioteca",
   "comments_add": "+ Agregar comentario",
+  "comments_search_placeholder": "Buscar en la biblioteca…",
+  "comments_search_aria": "Buscar en la biblioteca de comentarios",
   "comments_tab_all": "Todo",
   "comments_empty_title": "Aún no hay comentarios",
   "comments_empty_desc": "Haga clic en \"+ Agregar comentario\" arriba para crear su primer fragmento de comentario.",

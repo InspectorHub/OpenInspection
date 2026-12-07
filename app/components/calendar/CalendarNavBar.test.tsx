@@ -25,7 +25,7 @@ import { m } from "~/paraglide/messages";
  *      so it reflows rather than holding its full width against the row.
  */
 
-function renderNavBar() {
+function renderNavBar(navDisabled = false) {
   return render(
     <CalendarNavBar
       title="September 2026"
@@ -37,6 +37,7 @@ function renderNavBar() {
       onToday={vi.fn()}
       onJumpToMonth={vi.fn()}
       onViewModeChange={vi.fn()}
+      navDisabled={navDisabled}
     />,
   );
 }
@@ -84,5 +85,31 @@ describe("CalendarNavBar layout", () => {
     expect(screen.getByRole("button", { name: m.calendar_nav_today() }).parentElement?.parentElement)
       .toBe(row);
     expect(titleColumn.parentElement).toBe(row);
+  });
+});
+
+describe("CalendarNavBar pending navigation", () => {
+  it("disables the step buttons while a loader navigation is pending", () => {
+    renderNavBar(true);
+    // Four quick Next clicks used to land two months out: the handlers read
+    // the viewed month from the render closure, and a state update fired
+    // while the loader refetch is pending is held until it resolves, so the
+    // next click re-reads the old month and drops a step. While the
+    // skeleton covers the grid the step buttons must not take a click they
+    // cannot land.
+    expect(screen.getByRole("button", { name: m.calendar_nav_previous() })).toBeDisabled();
+    expect(screen.getByRole("button", { name: m.common_next() })).toBeDisabled();
+    expect(screen.getByRole("button", { name: m.calendar_nav_today() })).toBeDisabled();
+    // The month title (date-picker jump) and the view-mode buttons are not
+    // step buttons: the jump takes an absolute date, so they stay live.
+    expect(screen.getByRole("button", { name: m.calendar_datepicker_open() })).toBeEnabled();
+    expect(screen.getByRole("button", { name: m.calendar_view_month() })).toBeEnabled();
+  });
+
+  it("keeps the step buttons live when no navigation is pending", () => {
+    renderNavBar(false);
+    expect(screen.getByRole("button", { name: m.calendar_nav_previous() })).toBeEnabled();
+    expect(screen.getByRole("button", { name: m.common_next() })).toBeEnabled();
+    expect(screen.getByRole("button", { name: m.calendar_nav_today() })).toBeEnabled();
   });
 });

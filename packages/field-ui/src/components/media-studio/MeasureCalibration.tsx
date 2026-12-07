@@ -29,10 +29,12 @@ export function MeasureCalibration({
         className="flex items-center gap-3 px-4 py-2.5 rounded-lg text-[12px] text-white/80"
         style={{ background: "rgba(15,23,42,0.95)", border: "1px solid rgba(255,255,255,0.1)" }}
       >
-        <svg className="w-4 h-4 text-amber-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-        </svg>
-        <span>{m.media_measure_reference_label()}</span>
+        {/* #491 — this reads as a working step now, not a warning: the
+            amber alert icon made a routine calibration look broken. A
+            numbered step badge + an instruction in place of "Reference
+            length:" says what to do next. */}
+        <span className="w-5 h-5 rounded-full bg-white/15 text-white text-[11px] font-bold flex items-center justify-center flex-shrink-0" aria-hidden="true">1</span>
+        <span>{m.media_measure_reference_step()}</span>
         <input
           type="number"
           min="0"

@@ -9,11 +9,16 @@ export interface AddMediaChooserProps {
  onAddFromLibrary: () => void;
  /** "Video" — opens video capture. Absent when the host has no video flow: the choice is left out. */
  onPickVideo?: () => void;
+ /** #494 — "Burst camera" — opens the burst overlay. Absent where burst
+  *  cannot run (no camera capability or no active item): the choice is
+  *  left out, so the chooser is also burst's phone entry point. */
+ onBurstCamera?: () => void;
 }
 
-export function AddMediaChooser({ onClose, onTakePhoto, onAddFromLibrary, onPickVideo }: AddMediaChooserProps) {
+export function AddMediaChooser({ onClose, onTakePhoto, onAddFromLibrary, onPickVideo, onBurstCamera }: AddMediaChooserProps) {
  // Full-screen overlay: it takes Escape (and the scroll lock) so a dialog under it stays put.
  useLayer(true, { onEscape: onClose, lockScroll: true });
+ const count = 2 + (onPickVideo ? 1 : 0) + (onBurstCamera ? 1 : 0);
  return (
  <div className="fixed inset-0 z-50 flex items-end justify-center" role="dialog" aria-modal="true" aria-label={m.editor_addmedia_title()}>
   <button
@@ -24,7 +29,7 @@ export function AddMediaChooser({ onClose, onTakePhoto, onAddFromLibrary, onPick
   />
   <div className="relative w-full max-w-md rounded-t-2xl bg-ih-bg-card p-4 shadow-ih-popover">
    <h2 className="mb-3 text-[15px] font-bold text-ih-fg-1">{m.editor_addmedia_title()}</h2>
-   <div className={`grid gap-3 ${onPickVideo ? "grid-cols-3" : "grid-cols-2"}`}>
+   <div className={`grid gap-3 ${count === 3 ? "grid-cols-3" : "grid-cols-2"}`}>
     <button
      type="button"
      onClick={onTakePhoto}
@@ -39,6 +44,15 @@ export function AddMediaChooser({ onClose, onTakePhoto, onAddFromLibrary, onPick
     >
      {m.editor_addmedia_add_from_library()}
     </button>
+    {onBurstCamera && (
+     <button
+      type="button"
+      onClick={onBurstCamera}
+      className="min-h-[44px] rounded-xl border border-ih-border bg-ih-bg-muted px-2 py-3 text-center text-[13px] font-bold leading-tight text-ih-fg-1 hover:border-ih-primary"
+     >
+      {m.editor_burst_camera_aria()}
+     </button>
+    )}
     {onPickVideo && (() => {
      const offline = typeof navigator !== "undefined" && navigator.onLine === false;
      return (

@@ -15,6 +15,18 @@ describe('client defaults match the server (authority: the schema default)', () 
     it('the server DEFAULT_INSPECTION_PREFS and the editor fallback agree on autoAdvance', () => {
         expect(FIELD_UI_DEFAULT_PREFS.autoAdvance).toBe(DEFAULT_INSPECTION_PREFS.autoAdvance);
     });
+    it('#493 — the editor hook fallback autoAdvanceTouch equals the value the schema applies when the field is missing', () => {
+        const r = InspectionPrefsSchema.safeParse(base);
+        expect(r.success).toBe(true);
+        if (r.success) expect(FIELD_UI_DEFAULT_PREFS.autoAdvanceTouch).toBe(r.data.autoAdvanceTouch);
+        expect(FIELD_UI_DEFAULT_PREFS.autoAdvanceTouch).toBe(false);
+    });
+    it('#493 — the server DEFAULT_INSPECTION_PREFS and the editor fallback agree on autoAdvanceTouch', () => {
+        expect(FIELD_UI_DEFAULT_PREFS.autoAdvanceTouch).toBe(DEFAULT_INSPECTION_PREFS.autoAdvanceTouch);
+    });
+    it('#493 — the fake prefs store used in editor tests starts from the same autoAdvanceTouch', async () => {
+        expect((await createFakePrefs().load()).autoAdvanceTouch).toBe(DEFAULT_INSPECTION_PREFS.autoAdvanceTouch);
+    });
     it('the fake prefs store used in editor tests starts from the same autoAdvance', async () => {
         expect((await createFakePrefs().load()).autoAdvance).toBe(DEFAULT_INSPECTION_PREFS.autoAdvance);
     });

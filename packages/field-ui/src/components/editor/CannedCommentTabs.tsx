@@ -5,6 +5,7 @@ import { RepairItemsPanel } from "./RepairItemsPanel";
 import { CustomDefectForm } from "./CustomDefectForm";
 import type { AttachedRepairItem } from "../../hooks/useFindings";
 import { renderTemplate } from "../../shared/mustache";
+import { stripHtml } from "../../shared/strip-html";
 import {
   DEFECT_TRADE_LABELS,
   DEFECT_DEADLINE_LABELS,
@@ -85,12 +86,20 @@ export interface CannedCommentTabsProps {
 
   /** Track H (IA-5 / migration step 3) — whole-library hits under the same search box. */
   libraryMatches: LibraryMatch[];
-  /** Seeds the custom-defect form from a tapped library match. */
-  onSeedFromLibrary: (match: LibraryMatch) => void;
+  /** #495 — inserts a tapped library hit as a saved custom defect at once
+   *  (one-tap insert, edit-after-insert via the row's Edit button) instead
+   *  of seeding the add form. */
+  onInsertFromLibrary: (match: LibraryMatch) => void;
 
   /** Field-authored custom defects already persisted on this item. */
   customDefects: Array<CustomDefect & { photos?: Array<{ key: string }> }>;
   onToggleCustomDefect?: (customId: string, included: boolean) => void;
+  /** #514 — opens the form pre-filled from a saved custom defect. When
+   *  unset the rows show no Edit button (the write path is not wired). */
+  onEditCustomDefect?: (defect: CustomDefect & { photos?: Array<{ key: string }> }) => void;
+  /** #514 — the saved custom defect the open form is editing, or null for a
+   *  new one. Drives the form's submit label and hides the library checkbox. */
+  editingCustomDefectId?: string | null;
 
   /** B-20 — add a field-authored custom defect. When unset the form is hidden. */
   onAddCustomDefect?: (input: { title: string; comment: string; category: CustomDefectCategory; trade?: DefectTrade | null }) => void;
@@ -142,9 +151,11 @@ export function CannedCommentTabs({
   cannedDefectPhotoCount,
   categoryColor,
   libraryMatches,
-  onSeedFromLibrary,
+  onInsertFromLibrary,
   customDefects,
   onToggleCustomDefect,
+  onEditCustomDefect,
+  editingCustomDefectId,
   onAddCustomDefect,
   customFormOpen,
   onOpenCustomForm,
@@ -166,6 +177,22 @@ export function CannedCommentTabs({
   onAttachRepairItem,
   onDetachRepairItem,
 }: CannedCommentTabsProps) {
+  // #486 — cut the per-defect capture tax: when a defect is toggled ON
+  // with no location stored, prefill it from another included defect on
+  // this item (same roof, same attic — the location is usually shared).
+  // The inspector can still edit it; the prefill only saves the typing.
+  const toggleEntry = (entryId: string, next: boolean) => {
+    onToggleCanned?.(activeTab, entryId, next);
+    if (activeTab !== 'defects' || !next) return;
+    if (defectStates?.get(entryId)?.location?.trim()) return;
+    for (const [id, v] of defectStates?.entries() ?? []) {
+      if (id === entryId || !includedSet.has(id)) continue;
+      if (v.location?.trim()) {
+        onDefectFields?.(entryId, { location: v.location });
+        return;
+      }
+    }
+  };
   return (
     <div>
       {/* Tab strip (shared Design System component) */}
@@ -177,13 +204,16 @@ export function CannedCommentTabs({
         />
       </div>
 
-      {/* B-20 — searchable defect library */}
-      {activeTab === "defects" && rawTabEntries.length > 0 && (
+      {/* B-20 — searchable canned comments, on every tab (#495): the
+          inspector hunts for wording with one thumb whatever the tab. The
+          whole-library search below still only runs on Defects. */}
+      {rawTabEntries.length > 0 && (
         <input
+          type="search"
           value={defectQuery} inputMode="search" enterKeyHint="search" autoComplete="off" autoCorrect="off"
           onChange={(e) => onDefectQueryChange(e.target.value)}
-          placeholder={m.editor_canned_search_placeholder()}
-          aria-label={m.editor_canned_search_aria()}
+          placeholder={activeTab === "defects" ? m.editor_canned_search_placeholder() : m.editor_canned_search_placeholder_all()}
+          aria-label={activeTab === "defects" ? m.editor_canned_search_aria() : m.editor_canned_search_aria_all()}
           className="w-full h-9 px-3 mb-2 rounded-lg border border-ih-border bg-ih-bg-card text-[16px] focus:shadow-ih-focus focus:border-ih-primary outline-none placeholder:text-ih-fg-4"
         />
       )}
@@ -192,8 +222,10 @@ export function CannedCommentTabs({
       <div className="space-y-1.5">
         {currentTabEntries.length === 0 ? (
           <p className="text-[13px] text-ih-fg-3 text-center py-8">
-            {activeTab === "defects" && defectQuery.trim()
-              ? m.editor_canned_no_match({ query: defectQuery.trim() })
+            {defectQuery.trim()
+              ? activeTab === "defects"
+                ? m.editor_canned_no_match({ query: defectQuery.trim() })
+                : m.editor_canned_no_match_tab({ query: defectQuery.trim() })
               : m.editor_canned_no_prebuilt()}
           </p>
         ) : (
@@ -224,19 +256,30 @@ export function CannedCommentTabs({
                 as="label"
                 selected={isIncluded}
                 title={entry.title}
-                category={"category" in entry ? (entry as CannedDefect).category || undefined : undefined}
-                categoryColor={"category" in entry ? categoryColor?.get((entry as CannedDefect).category) : undefined}
+                // #488 — the chip shows the EFFECTIVE category: the
+                // per-defect override when one is set, else the template's.
+                category={"category" in entry ? (st?.category ?? (entry as CannedDefect).category) || undefined : undefined}
+                categoryColor={"category" in entry ? categoryColor?.get(st?.category ?? (entry as CannedDefect).category) : undefined}
                 leading={
-                  <input
-                    type="checkbox"
-                    checked={isIncluded}
-                    onChange={() => onToggleCanned?.(activeTab, entry.id, !isIncluded)}
-                    className="mt-0.5 w-4 h-4 rounded border-ih-border-strong text-ih-primary focus:ring-ih-primary/30"
-                  />
+                  // #492 — the 16px checkbox alone is a 16px target at arm's
+                  // length; the wrapper is the 44px hit area (the row is a
+                  // label, so the whole row already toggles — this just makes
+                  // the box itself tappable).
+                  <span className="min-w-11 min-h-11 flex items-center justify-center">
+                    <input
+                      type="checkbox"
+                      checked={isIncluded}
+                      onChange={() => toggleEntry(entry.id, !isIncluded)}
+                      className="w-4 h-4 rounded border-ih-border-strong text-ih-primary focus:ring-ih-primary/30"
+                    />
+                  </span>
                 }
                 bodySlot={
                   <p className={`text-[11px] mt-0.5 leading-relaxed ${isIncluded ? "text-ih-fg-3" : "text-ih-fg-3"}`}>
-                    {vars ? renderTemplate(entry.comment, vars) : entry.comment}
+                    {/* #491 — imported comments can carry <p> wrappers; the
+                        preview renders text, so strip them (before the
+                        Mustache step, so {{vars}} still resolve). */}
+                    {vars ? renderTemplate(stripHtml(entry.comment), vars) : stripHtml(entry.comment)}
                   </p>
                 }
               >
@@ -249,6 +292,8 @@ export function CannedCommentTabs({
                       onChange={onDefectFields ?? (() => {})}
                       locationRequired={(requiredDefectFields?.location ?? false) || missingFields?.get(entry.id)?.location}
                       tradeRequired={(requiredDefectFields?.trade ?? false) || missingFields?.get(entry.id)?.trade}
+                      categories={customCategories}
+                      defaultCategory={"category" in entry ? (entry as CannedDefect).category || undefined : undefined}
                     />
                     {/* FE-3 — photo pinned to THIS defect, not the item */}
                     {defectPhotoChip({ kind: "canned", id: entry.id }, cannedDefectPhotoCount(entry.id))}
@@ -260,10 +305,14 @@ export function CannedCommentTabs({
         )}
 
         {/* Track H (IA-5 / migration step 3) — whole-library hits under the same search box.
-            Tapping one SEEDS the custom-defect form (title from the first
-            sentence, narrative = full text) so the inspector can edit before
-            committing — a library comment is language, not a finished defect. */}
-        {activeTab === "defects" && libraryMatches.length > 0 && (
+            #495 — tapping one INSERTS it as a saved custom defect at once
+            (title from the first sentence, narrative = full text); the
+            inspector edits it afterwards with the row's Edit button if the
+            wording needs work. A library comment is language, not a finished
+            defect — but seed-then-submit cost a second pass on every hit, so
+            the edit moved to after the insert. Hidden when the add path is
+            not wired: without it the tap would do nothing. */}
+        {activeTab === "defects" && onAddCustomDefect && libraryMatches.length > 0 && (
           <div className="pt-1">
             <div className="text-[10px] font-bold uppercase tracking-[0.08em] text-ih-fg-3 px-1 pb-1">
               {m.editor_canned_from_library()}
@@ -273,13 +322,13 @@ export function CannedCommentTabs({
                 <button
                   key={match.id ?? `lib-${i}`}
                   type="button"
-                  onClick={() => onSeedFromLibrary(match)}
+                  onClick={() => onInsertFromLibrary(match)}
                   className="w-full text-left p-2.5 rounded-lg bg-ih-bg-app/50 hover:bg-ih-bg-muted border border-dashed border-ih-border transition-colors"
                 >
-                  <p className="text-[12px] leading-relaxed text-ih-fg-2 line-clamp-2">{match.text}</p>
+                  <p className="text-[12px] leading-relaxed text-ih-fg-2 line-clamp-2">{stripHtml(match.text)}</p>
                   <span className="text-[10px] text-ih-fg-3">
                     {match.severity !== "all" ? match.severity : m.editor_canned_any_severity()}
-                    {match.section ? ` · ${match.section}` : ""} · {m.editor_canned_tap_to_use()}
+                    {match.section ? ` · ${match.section}` : ""} · {m.editor_canned_tap_to_add()}
                   </span>
                 </button>
               ))}
@@ -304,13 +353,32 @@ export function CannedCommentTabs({
                   </span>
                 }
                 leading={
-                  <input
-                    type="checkbox"
-                    checked={cd.included !== false}
-                    onChange={() => onToggleCustomDefect?.(cd.id, !(cd.included !== false))}
-                    className="mt-0.5 w-4 h-4 rounded border-ih-border-strong text-ih-primary focus:ring-ih-primary/30"
-                  />
+                  <span className="min-w-11 min-h-11 flex items-center justify-center">
+                    <input
+                      type="checkbox"
+                      checked={cd.included !== false}
+                      onChange={() => onToggleCustomDefect?.(cd.id, !(cd.included !== false))}
+                      className="w-4 h-4 rounded border-ih-border-strong text-ih-primary focus:ring-ih-primary/30"
+                    />
+                  </span>
                 }
+                // #514 — a saved custom defect can be fixed in place instead
+                // of deleted and re-typed. The row is a <label>, so the click
+                // must not reach the checkbox (same guard as the photo chip).
+                // The preventDefault runs on capture: the label's activation
+                // fires while the click bubbles through it, before React's
+                // bubble-phase handler would run.
+                trailing={onEditCustomDefect ? (
+                  <button
+                    type="button"
+                    aria-label={m.editor_customdefect_edit_aria({ title: cd.title })}
+                    onClickCapture={(e) => { e.preventDefault(); }}
+                    onClick={(e) => { e.preventDefault(); e.stopPropagation(); onEditCustomDefect(cd); }}
+                    className="shrink-0 text-[11px] font-bold text-ih-primary-text hover:text-ih-primary-600 px-1 py-0.5"
+                  >
+                    {m.editor_customdefect_edit()}
+                  </button>
+                ) : undefined}
                 bodySlot={
                   // IA-85 — the comment AND the trade. A canned defect shows its
                   // trade in a labelled control on the row; a custom one showed
@@ -352,7 +420,10 @@ export function CannedCommentTabs({
                   trade={customTrade}
                   categories={customCategories}
                   saveToLibrary={saveToLibrary}
-                  showSaveToLibrary={showSaveToLibrary}
+                  // #514 — an edit writes back to the same defect; the
+                  // library back-flow is add-only, so the checkbox hides.
+                  showSaveToLibrary={showSaveToLibrary && !editingCustomDefectId}
+                  mode={editingCustomDefectId ? "edit" : "add"}
                   onTitleChange={onCustomTitleChange}
                   onCommentChange={onCustomCommentChange}
                   onCategoryChange={onCustomCategoryChange}

@@ -12,7 +12,7 @@
  * rather than here, so the components that render them and the loader that
  * fetches them cannot drift into two shapes of the same response.
  */
-import { Link, useLoaderData } from "react-router";
+import { Link, useLoaderData, useNavigate } from "react-router";
 import { redirect } from "react-router";
 import { PageHeader, Button } from "@core/shared-ui";
 import type { Route } from "./+types/calendar-dispatch";
@@ -20,8 +20,10 @@ import { requireToken } from "~/lib/session.server";
 import { createApi } from "~/lib/api-client.server";
 import { LoadFailedNotice } from "~/components/LoadFailedNotice";
 import { DispatchBoard } from "~/components/dispatch/DispatchBoard";
+import { useDisplayLocale } from "~/hooks/useSessionContext";
 import {
   shiftCivilDate,
+  weekDates,
   type DispatchPayload,
   type RescheduleResult,
   type ScheduleConflict,
@@ -119,6 +121,14 @@ export async function action({ request, context }: Route.ActionArgs): Promise<Re
 
 export default function CalendarDispatchPage() {
   const { failed, board } = useLoaderData<typeof loader>();
+  const navigate = useNavigate();
+  const locale = useDisplayLocale();
+  // #508 — the week strip labels are wall-clock day labels in the viewer's
+  // locale. Local noon, never UTC midnight: a UTC-midnight Date rolls back a
+  // day in UTC-positive zones (the calendar off-by-one), and noon is on the
+  // same civil date in every zone the viewer can be in.
+  const weekLabel = (d: string) =>
+    new Date(`${d}T12:00:00`).toLocaleDateString(locale, { weekday: "short", day: "numeric" });
 
   return (
     <div className="space-y-ih-list">
@@ -144,16 +154,47 @@ export default function CalendarDispatchPage() {
       />
 
       {board && (
-        <div className="flex items-center gap-2">
-          <Link to={`/calendar/dispatch?date=${shiftCivilDate(board.date, -1)}`}>
-            <Button variant="secondary" size="sm">{m.dispatch_nav_prev_day()}</Button>
-          </Link>
-          <Link to="/calendar/dispatch">
-            <Button variant="secondary" size="sm">{m.calendar_nav_today()}</Button>
-          </Link>
-          <Link to={`/calendar/dispatch?date=${shiftCivilDate(board.date, 1)}`}>
-            <Button variant="secondary" size="sm">{m.dispatch_nav_next_day()}</Button>
-          </Link>
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Link to={`/calendar/dispatch?date=${shiftCivilDate(board.date, -1)}`}>
+              <Button variant="secondary" size="sm">{m.dispatch_nav_prev_day()}</Button>
+            </Link>
+            <Link to="/calendar/dispatch">
+              <Button variant="secondary" size="sm">{m.calendar_nav_today()}</Button>
+            </Link>
+            <Link to={`/calendar/dispatch?date=${shiftCivilDate(board.date, 1)}`}>
+              <Button variant="secondary" size="sm">{m.dispatch_nav_next_day()}</Button>
+            </Link>
+            {/* #508 — dispatch is a high-throughput office task and day-by-day
+                paging was the only way to move. A date input jumps anywhere;
+                the strip jumps within the week without typing. */}
+            <label className="ml-2 flex items-center gap-2 text-[12px] font-bold text-ih-fg-3">
+              {m.dispatch_date_jump_label()}
+              <input
+                type="date"
+                value={board.date}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  if (/^\d{4}-\d{2}-\d{2}$/.test(v) && v !== board.date) {
+                    navigate(`/calendar/dispatch?date=${v}`);
+                  }
+                }}
+                className="h-8 px-2 rounded-md border border-ih-border bg-ih-bg-card text-[13px] text-ih-fg-1 focus:shadow-ih-focus outline-none"
+              />
+            </label>
+          </div>
+          <div className="flex flex-wrap gap-1" role="group" aria-label={m.dispatch_week_strip_label()}>
+            {weekDates(board.date).map((d) => (
+              <Link key={d} to={`/calendar/dispatch?date=${d}`} aria-current={d === board.date ? "date" : undefined}>
+                <Button
+                  variant={d === board.date ? "primary" : "secondary"}
+                  size="sm"
+                >
+                  {weekLabel(d)}
+                </Button>
+              </Link>
+            ))}
+          </div>
         </div>
       )}
 

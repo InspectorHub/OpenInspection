@@ -74,6 +74,7 @@ export function InspectorColumn({
   axisPx,
   allDayPx,
   draggingId,
+  pendingId,
   hoverMinute,
   onDragStartItem,
   onDragEndItem,
@@ -81,6 +82,7 @@ export function InspectorColumn({
   onDragLeaveAxis,
   onDropAxis,
   slotIntervalMin,
+  onMoveItem,
 }: {
   inspector: DispatchInspector;
   items: DispatchItem[];
@@ -88,6 +90,9 @@ export function InspectorColumn({
   axisPx: number;
   allDayPx: number;
   draggingId: string | null;
+  /** #508 — the item whose reschedule is in flight, or null. Only that card
+   *  reads as pending; the board no longer freezes whole. */
+  pendingId: string | null;
   hoverMinute: number | null;
   onDragStartItem: (id: string) => void;
   onDragEndItem: () => void;
@@ -95,6 +100,8 @@ export function InspectorColumn({
   onDragLeaveAxis: () => void;
   onDropAxis: (event: React.DragEvent<HTMLDivElement>) => void;
   slotIntervalMin: number;
+  /** #501 — open the touch "Move" dialog for this card. */
+  onMoveItem: (item: DispatchItem) => void;
 }) {
   const { timed, untimed } = bucketColumn(items, inspector.id);
 
@@ -124,8 +131,10 @@ export function InspectorColumn({
             key={item.id}
             item={item}
             dragging={draggingId === item.id}
+            pending={pendingId === item.id}
             onDragStartItem={onDragStartItem}
             onDragEndItem={onDragEndItem}
+            onMoveItem={onMoveItem}
           />
         ))}
       </div>
@@ -135,7 +144,16 @@ export function InspectorColumn({
         style={{ height: `${axisPx}px` }}
         data-dispatch-dropzone={inspector.id}
         onDragOver={(event) => {
-          if (!draggingId) return;
+          // A fast drag can reach this handler before the dragstart re-render
+          // lands `draggingId`, and without preventDefault the browser refuses
+          // the drop outright. The drag carries its id in dataTransfer, which
+          // is synchronous, so a board drag is recognised either way — a
+          // foreign drag (no state, no text/plain type) is still ignored.
+          // Found by Chrome verification: Playwright's dragTo is fast enough
+          // to hit the race, and the drop silently never landed.
+          const isBoardDrag = draggingId !== null
+            || event.dataTransfer?.types?.includes("text/plain");
+          if (!isBoardDrag) return;
           // Without preventDefault the browser refuses the drop outright — this
           // is what makes the element a drop target, not just a hover surface.
           event.preventDefault();
@@ -177,8 +195,10 @@ export function InspectorColumn({
             key={item.id}
             item={item}
             dragging={draggingId === item.id}
+            pending={pendingId === item.id}
             onDragStartItem={onDragStartItem}
             onDragEndItem={onDragEndItem}
+            onMoveItem={onMoveItem}
           />
         ))}
       </div>
@@ -199,36 +219,61 @@ export function InspectorColumn({
 function AllDayEntry({
   item,
   dragging,
+  pending,
   onDragStartItem,
   onDragEndItem,
+  onMoveItem,
 }: {
   item: DispatchItem;
   dragging: boolean;
+  /** #508 — its reschedule is in flight: dimmed, not draggable again, and
+   *  saying so, while the rest of the board stays usable. */
+  pending: boolean;
   onDragStartItem: (id: string) => void;
   onDragEndItem: () => void;
+  onMoveItem: (item: DispatchItem) => void;
 }) {
-  const draggable = isDraggableItem(item);
+  const draggable = isDraggableItem(item) && !pending;
   return (
     <div
       data-item-id={item.id}
       data-inspection-id={item.inspectionId ?? item.id}
       data-testid="dispatch-all-day-entry"
+      data-pending={pending || undefined}
+      aria-busy={pending || undefined}
       draggable={draggable}
-      title={draggable ? m.dispatch_card_grip() : item.title}
+      title={pending ? m.dispatch_card_pending() : draggable ? m.dispatch_card_grip() : item.title}
       onDragStart={(event) => {
         event.dataTransfer.setData("text/plain", item.id);
         event.dataTransfer.effectAllowed = "move";
         onDragStartItem(item.id);
       }}
       onDragEnd={onDragEndItem}
-      className={`truncate rounded px-2 py-0.5 text-[11px] font-bold ${cardTone(item.kind)}${dragging ? " opacity-40" : ""}${draggable ? " cursor-grab" : ""}`}
+      // #501 — strip rows were 21px: untappable and, with no Move button, the
+      // only way to give an untimed job a time was a drag. Rows are 36px now
+      // with their own Move button (see ALL_DAY_ENTRY_PX).
+      className={`flex min-h-9 items-center gap-1 rounded px-2 py-0.5 text-[11px] font-bold ${cardTone(item.kind)}${dragging ? " opacity-40" : ""}${pending ? " opacity-60" : ""}${draggable ? " cursor-grab" : ""}`}
     >
       {item.inspectionId ? (
-        <Link to={`/inspections/${item.inspectionId}`} className="block truncate hover:underline">
+        <Link to={`/inspections/${item.inspectionId}`} className="min-w-0 flex-1 truncate hover:underline">
           {item.title}
+          {pending ? ` · ${m.dispatch_card_pending()}` : ""}
         </Link>
       ) : (
-        item.title
+        <span className="min-w-0 flex-1 truncate">
+          {item.title}
+          {pending ? ` · ${m.dispatch_card_pending()}` : ""}
+        </span>
+      )}
+      {draggable && (
+        <button
+          type="button"
+          onClick={(event) => { event.stopPropagation(); onMoveItem(item); }}
+          aria-label={m.dispatch_move_title()}
+          className="h-9 shrink-0 rounded bg-ih-fg-inverse/25 px-2 text-[11px] font-bold text-ih-fg-inverse hover:bg-ih-fg-inverse/40"
+        >
+          {m.dispatch_move_button()}
+        </button>
       )}
     </div>
   );
@@ -237,17 +282,23 @@ function AllDayEntry({
 function DispatchCard({
   item,
   dragging,
+  pending,
   onDragStartItem,
   onDragEndItem,
+  onMoveItem,
 }: {
   item: DispatchItem;
   dragging: boolean;
+  /** #508 — its reschedule is in flight: dimmed, not draggable again, and
+   *  saying so, while the rest of the board stays usable. */
+  pending: boolean;
   onDragStartItem: (id: string) => void;
   onDragEndItem: () => void;
+  onMoveItem: (item: DispatchItem) => void;
 }) {
   const geometry = cardGeometry(item);
   if (!geometry) return null;
-  const draggable = isDraggableItem(item);
+  const draggable = isDraggableItem(item) && !pending;
 
   const body = (
     <>
@@ -268,6 +319,7 @@ function DispatchCard({
         {item.endTime ? `-${item.endTime}` : ""}
         {geometry.clippedStart ? ` ${m.dispatch_card_before_axis()}` : ""}
         {geometry.clippedEnd ? ` ${m.dispatch_card_after_axis()}` : ""}
+        {pending ? ` · ${m.dispatch_card_pending()}` : ""}
       </span>
     </>
   );
@@ -277,6 +329,8 @@ function DispatchCard({
       data-item-id={item.id}
       data-inspection-id={item.inspectionId ?? ""}
       data-testid="dispatch-card"
+      data-pending={pending || undefined}
+      aria-busy={pending || undefined}
       draggable={draggable}
       onDragStart={(event) => {
         event.dataTransfer.setData("text/plain", item.id);
@@ -284,7 +338,7 @@ function DispatchCard({
         onDragStartItem(item.id);
       }}
       onDragEnd={onDragEndItem}
-      className={`absolute inset-x-1 overflow-hidden rounded-lg px-2 py-1 text-[11px] font-bold ${cardTone(item.kind)}${dragging ? " opacity-40" : ""}`}
+      className={`absolute inset-x-1 overflow-hidden rounded-lg px-2 py-1 text-[11px] font-bold ${cardTone(item.kind)}${dragging ? " opacity-40" : ""}${pending ? " opacity-60" : ""}`}
       style={{ top: `${geometry.topPx}px`, height: `${geometry.heightPx}px` }}
     >
       {item.inspectionId ? (
@@ -293,6 +347,20 @@ function DispatchCard({
         </Link>
       ) : (
         body
+      )}
+      {/* #501 — the touch alternative to dragging the card. A sibling of the
+          Link, not inside it: a button inside a link is not a control a
+          thumb can mean. Short cards clip it (overflow-hidden) but the
+          visible part stays tappable; the dialog it opens is full-size. */}
+      {draggable && (
+        <button
+          type="button"
+          onClick={(event) => { event.stopPropagation(); onMoveItem(item); }}
+          aria-label={m.dispatch_move_title()}
+          className="absolute right-1 top-1 h-6 rounded bg-ih-fg-inverse/25 px-2 text-[11px] font-bold text-ih-fg-inverse hover:bg-ih-fg-inverse/40"
+        >
+          {m.dispatch_move_button()}
+        </button>
       )}
     </div>
   );

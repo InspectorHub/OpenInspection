@@ -46,7 +46,7 @@ export type { SharedOverlaysProps } from "./shared-overlays-props";
  */
 export function SharedOverlays({
   state, caps, structure, coverWrites, comments, statutoryInstance, statutoryGroups, collabDoc, inspectionId,
-  phone, streamCustomerSubdomain, onReload, handleBurstCommit, studio, photoOps, addingToGroup, setAddingToGroup,
+  phone, streamCustomerSubdomain, onReload, handleBurstCommit, onBurstCameraError, studio, photoOps, addingToGroup, setAddingToGroup,
   versionHistoryOpen, setVersionHistoryOpen, discardedNotice, onDismissDiscardedNotice, serverComments, onInsert, tagPickerOpen, setTagPickerOpen,
   presetTags, toggleTag, showUnitsSurface, unitsManagerOpen, setUnitsManagerOpen, units, unitInspectionMode,
   costItemsOpen, setCostItemsOpen,
@@ -76,6 +76,7 @@ export function SharedOverlays({
  state.setBurstCameraItemId(null);
  }}
  onCommit={handleBurstCommit}
+ onCameraError={onBurstCameraError}
  />
 
  {/* Photo studio overlay */}

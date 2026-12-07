@@ -141,3 +141,18 @@ describe("ItemEditor — the moved control still inserts the comment", () => {
     expect(onNotes).toHaveBeenCalledWith(CANNED.comment);
   });
 });
+
+describe("ItemEditor — the notes field grows while focused (#492)", () => {
+  it("expands to ~40% of the viewport on focus and shrinks back on blur", () => {
+    renderItem();
+    const field = notes();
+    expect(field.className).toContain("h-28");
+    expect(field.className).not.toContain("h-[40dvh]");
+    fireEvent.focus(field);
+    expect(field.className).toContain("h-[40dvh]");
+    expect(field.className).not.toContain("h-28");
+    fireEvent.blur(field);
+    expect(field.className).toContain("h-28");
+    expect(field.className).not.toContain("h-[40dvh]");
+  });
+});

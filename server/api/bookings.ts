@@ -33,6 +33,7 @@ import bookingProfileRoutes, { bookingProfileRouteConfigs } from './bookings/pro
 // public booking surface, and `/api/public` is where this aggregator already
 // lands, so the external path is identical either way.
 import depositIntentRoutes, { depositIntentRouteConfigs } from './public/deposit-intent';
+import depositDraftIntentRoutes, { depositDraftIntentRouteConfigs } from './public/deposit-draft-intent';
 import agreementRoutes, { agreementRouteConfigs } from './bookings/agreement';
 import publicGeocodeRoutes, { publicGeocodeRouteConfigs } from './bookings/geocode';
 import { getDrizzle } from '../lib/route-helpers';
@@ -181,6 +182,7 @@ bookingsRoutes.use('/slots', async (c, next) => { c.header('Cache-Control', 'no-
 
 bookingsRoutes.route('/', bookingProfileRoutes);
 bookingsRoutes.route('/', depositIntentRoutes);
+bookingsRoutes.route('/', depositDraftIntentRoutes);
 bookingsRoutes.openapi(listInspectorsRoute, async (c) => {
     const tenantId = c.get('tenantId') || c.get('requestedTenantSlug');
     if (!tenantId) throw Errors.Forbidden('Tenant context missing.');
@@ -284,6 +286,7 @@ bookingsRoutes.openapi(getTenantSlotsRoute, async (c) => {
 export const bookingsRouteParts = [
     mounted('/', bookingProfileRoutes, bookingProfileRouteConfigs),
     mounted('/', depositIntentRoutes, depositIntentRouteConfigs),
+    mounted('/', depositDraftIntentRoutes, depositDraftIntentRouteConfigs),
     listInspectorsRoute,
     listPublicServicesRoute,
     getAvailabilityRoute,

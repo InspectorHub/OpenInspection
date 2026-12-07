@@ -36,6 +36,8 @@ import {
     appendNote as bindingAppendNote,
     addCustomDefect as bindingAddCustomDefect,
     toggleCustomDefect as bindingToggleCustomDefect,
+    addCustomLimitation as bindingAddCustomLimitation,
+    toggleCustomLimitation as bindingToggleCustomLimitation,
     attachRepairItem as bindingAttachRepairItem,
     detachRepairItem as bindingDetachRepairItem,
     addPhotoToCannedDefect as bindingAddPhotoToCannedDefect,
@@ -110,7 +112,7 @@ export interface CollabFindingsApi {
         sectionId: string,
         itemId: string,
         cannedId: string,
-        patch: { location?: string | null; trade?: string | null; deadline?: string | null; timeframe?: string | null },
+        patch: { location?: string | null; trade?: string | null; deadline?: string | null; timeframe?: string | null; category?: string | null },
     ) => void;
     insertComment: (
         sectionId: string,
@@ -143,7 +145,18 @@ export interface CollabFindingsApi {
     orderPhotoBatch: (itemId: string, selection: ReadonlyArray<BatchPhotoName>) => void;
     getPhotoCount: (itemId: string) => number;
     addCustomDefect: (sectionId: string, itemId: string, defect: CustomCommentEntry) => void;
+    /**
+     * #514 — edit a saved custom defect in place. An edit IS an add with the
+     * same id: `upsertCustomComment` merges by `id`, so the title, comment,
+     * category and trade are overwritten while the defect's photos and
+     * `included` flag survive. The caller passes `comment: ''` / `trade: null`
+     * explicitly to clear a value — an omitted key is left alone by the merge.
+     */
+    updateCustomDefect: (sectionId: string, itemId: string, defect: CustomCommentEntry) => void;
     toggleCustomDefect: (sectionId: string, itemId: string, customId: string, included: boolean) => void;
+    /** NI reason path (shared/limitations): a tapped or typed custom limitation. */
+    addCustomLimitation: (sectionId: string, itemId: string, limitation: CustomCommentEntry) => void;
+    toggleCustomLimitation: (sectionId: string, itemId: string, customId: string, included: boolean) => void;
     /**
      * Rating-model scheme v11.6, §3/§4 — write one of the three per-item
      * ignore flags (`defectPromptDismissed`, `monitorPauseDismissed`,
@@ -266,7 +279,7 @@ export function buildCollabFindingsApi(doc: Y.Doc, deps: CollabFindingsDeps): Co
         sectionId: string,
         itemId: string,
         cannedId: string,
-        patch: { location?: string | null; trade?: string | null; deadline?: string | null; timeframe?: string | null },
+        patch: { location?: string | null; trade?: string | null; deadline?: string | null; timeframe?: string | null; category?: string | null },
     ): void => {
         bindingSetDefectFields(doc, sectionId, itemId, cannedId, patch as Record<string, unknown>, unit);
         setDirty(true);
@@ -382,6 +395,14 @@ export function buildCollabFindingsApi(doc: Y.Doc, deps: CollabFindingsDeps): Co
         setDirty(true);
     };
 
+    // #514 — the same upsert as an add, keyed by the existing id (see the
+    // interface comment): the merge overwrites the edited fields and keeps
+    // the rest. An edit can also change the category, so the same stale-ignore
+    // clearing applies as for an add.
+    const updateCustomDefect = (sectionId: string, itemId: string, defect: CustomCommentEntry): void => {
+        addCustomDefect(sectionId, itemId, defect);
+    };
+
     const toggleCustomDefect = (
         sectionId: string,
         itemId: string,
@@ -390,6 +411,21 @@ export function buildCollabFindingsApi(doc: Y.Doc, deps: CollabFindingsDeps): Co
     ): void => {
         bindingToggleCustomDefect(doc, sectionId, itemId, customId, included, unit);
         voidStaleSummaryIgnores(sectionId, itemId, included);
+        setDirty(true);
+    };
+
+    const addCustomLimitation = (sectionId: string, itemId: string, limitation: CustomCommentEntry): void => {
+        bindingAddCustomLimitation(doc, sectionId, itemId, limitation as unknown as { id: string } & Record<string, unknown>, unit);
+        setDirty(true);
+    };
+
+    const toggleCustomLimitation = (
+        sectionId: string,
+        itemId: string,
+        customId: string,
+        included: boolean,
+    ): void => {
+        bindingToggleCustomLimitation(doc, sectionId, itemId, customId, included, unit);
         setDirty(true);
     };
 
@@ -440,7 +476,10 @@ export function buildCollabFindingsApi(doc: Y.Doc, deps: CollabFindingsDeps): Co
         orderPhotoBatch,
         getPhotoCount,
         addCustomDefect,
+        updateCustomDefect,
         toggleCustomDefect,
+        addCustomLimitation,
+        toggleCustomLimitation,
         setItemFlag,
         attachRepairItem,
         detachRepairItem,

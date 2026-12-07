@@ -30,6 +30,7 @@ type ChainPaths =
     | '/book'
     | '/book/:tenant'
     | '/book/:tenant/:slug'
+    | '/book/:tenant/deposit-intent'
     | '/checkout/:token'
     | '/geocode'
     | '/inspections/:id/deposit-intent'
@@ -70,6 +71,9 @@ describe('BookingsApi client', () => {
         expectTypeOf<Client['geocode']>().toHaveProperty('$get');
         expectTypeOf<Client['inspections'][':id']['deposit-intent']>().toHaveProperty('$post');
         expectTypeOf<keyof InferRequestType<Client['inspections'][':id']['deposit-intent']['$post']>['param']>().toEqualTypeOf<'id'>();
+        // #509 — the pre-booking hold is minted against the tenant slug, not an inspection.
+        expectTypeOf<Client['book'][':tenant']['deposit-intent']>().toHaveProperty('$post');
+        expectTypeOf<keyof InferRequestType<Client['book'][':tenant']['deposit-intent']['$post']>['param']>().toEqualTypeOf<'tenant'>();
     });
 
     it('types the booking profile reads from their declared schemas', () => {

@@ -119,4 +119,64 @@ describe("ItemEditor — Defect prompt defaults the note category to Safety", ()
       cleanup();
     }
   });
+
+  it("#493 — a tap (pointer) rating to Defect switches the canned-comments tab to Defects", () => {
+    const item = {
+      id: "i1",
+      label: "Roof Covering",
+      type: "rich",
+      tabs: {
+        information: [],
+        limitations: [],
+        defects: [{ id: "d1", title: "Loose flashing", category: "safety", location: "", comment: "Flashing is loose.", photos: [], default: false }],
+      },
+    };
+    const { rerender, unmount } = render(
+      <IE {...base} item={item} result={{ rating: "Satisfactory" }} onAddCustomDefect={vi.fn()} />,
+    );
+    try {
+      // The defects search box only renders on the Defects tab.
+      expect(screen.queryByLabelText(m.editor_canned_search_aria())).toBeNull();
+      rerender(
+        <IE {...base} item={item} result={{ rating: "Defect" }} lastRatingSource="pointer" onAddCustomDefect={vi.fn()} />,
+      );
+      expect(screen.getByLabelText(m.editor_canned_search_aria())).toBeTruthy();
+    } finally {
+      unmount();
+      cleanup();
+    }
+  });
+});
+
+describe("ItemEditor — per-defect photo chip (#492)", () => {
+  it("the chip is a 44px target", () => {
+    const item = {
+      id: "i1",
+      label: "Roof Covering",
+      type: "rich",
+      tabs: {
+        information: [],
+        limitations: [],
+        defects: [{ id: "d1", title: "Loose flashing", category: "safety", location: "", comment: "Flashing is loose.", photos: [], default: false }],
+      },
+    };
+    const props = {
+      ...base,
+      item,
+      result: { rating: "Satisfactory", tabs: { defects: [{ cannedId: "d1", included: true }] } },
+      onAddCustomDefect: vi.fn(),
+      onAddDefectPhoto: vi.fn(),
+    };
+    const { rerender, unmount } = render(<IE {...props} />);
+    try {
+      // Rating Defect auto-expands the Defects tab, which is where the
+      // per-defect photo chip lives.
+      rerender(<IE {...props} result={{ rating: "Defect", tabs: { defects: [{ cannedId: "d1", included: true }] } }} />);
+      const chip = screen.getByRole("button", { name: m.editor_item_add_defect_photo_aria() });
+      expect(chip.className).toContain("min-h-11");
+    } finally {
+      unmount();
+      cleanup();
+    }
+  });
 });

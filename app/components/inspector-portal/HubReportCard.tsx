@@ -141,7 +141,16 @@ export function HubReportCard({ page }: { page: HubPageState }) {
           )}
           {reportBlockersPending && (
             <p className="text-[12px] text-ih-fg-3 mb-3">
-              {m.inspections_hub_report_blockers({ count: hub.publishReadiness.blockingCount })}
+              {/* #496 — the count is a way into the list, not a dead number:
+                  Publish re-runs the readiness check and opens the gate
+                  modal with the tappable defect rows. */}
+              <button
+                type="button"
+                onClick={handlePublishClick}
+                className="font-bold text-ih-primary hover:underline"
+              >
+                {m.inspections_hub_report_blockers({ count: hub.publishReadiness.blockingCount })}
+              </button>
             </p>
           )}
           {(reportActionList.length > 0 || (reportBlockersPending && canEditReports)) && (

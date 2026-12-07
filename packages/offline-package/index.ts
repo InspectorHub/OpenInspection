@@ -15,4 +15,4 @@ export type { Classified } from './src/classify';
 export {
     BACKOFF_BASE_MS, BACKOFF_CAP_MS, MAX_ATTEMPTS_PER_PART, MAX_RETRY_WINDOW_MS, runImport,
 } from './src/run-import';
-export type { HeldBack, HeldBackReason, ImportOptions, ImportReport, NeedsAttention, Send, SendResult } from './src/run-import';
+export type { HeldBack, HeldBackReason, ImportOptions, ImportProgressEvent, ImportReport, NeedsAttention, PartRetryInfo, Send, SendResult } from './src/run-import';

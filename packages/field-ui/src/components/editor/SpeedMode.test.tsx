@@ -237,3 +237,20 @@ describe('SpeedMode pause', () => {
     expect(screen.getByRole('button', { name: '3 to fix · 0 ignored' })).toBeTruthy();
   });
 });
+
+/** #493 — Speed Mode takes notes, defects and photos: one tap drops into
+ * the item editor at the item, where all three live. */
+describe('SpeedMode add note / photo (#493)', () => {
+  it('the button calls onJumpTo with the item section and id', () => {
+    const onJumpTo = vi.fn();
+    render(<SpeedMode {...base} onExit={() => {}} onJumpTo={onJumpTo} sectionId="s1" />);
+    fireEvent.click(screen.getByRole('button', { name: m.editor_speedmode_add_note_photo() }));
+    expect(onJumpTo).toHaveBeenCalledTimes(1);
+    expect(onJumpTo).toHaveBeenCalledWith('s1', 'i1');
+  });
+
+  it('no button without a section to jump to', () => {
+    render(<SpeedMode {...base} onExit={() => {}} onJumpTo={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: m.editor_speedmode_add_note_photo() })).toBeNull();
+  });
+});

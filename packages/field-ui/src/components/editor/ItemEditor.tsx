@@ -8,6 +8,10 @@ import { RatingButtonRow } from "./RatingButtonRow";
 import type { CannedTabId, LibraryMatch } from "./CannedCommentTabs";
 import type { StripPhoto } from "../media-studio/ItemPhotoStrip";
 import { findRatingLevel, resolveItemLevels, hasRatingCustom, orphanIsDefect, isMonitorLevel } from "../../shared/rating-levels";
+import { createCustomLimitation, includedLimitationCount, requiresLimitation } from "../../shared/limitations";
+import type { CustomCommentEntry } from "../../shared/results-doc.types";
+import { LimitationsPanel } from "../editor-shared/LimitationsPanel";
+import { MobileBottomDrawer } from "../MobileBottomDrawer";
 import { assessItemSummary } from "../../shared/summary-check";
 import { findRatingContradictions } from "../../shared/contradiction-lint";
 import type { CustomDefect } from "../../shared/custom-defects";
@@ -42,10 +46,14 @@ export function ItemEditor({
  onValue,
  onToggleCanned,
  onAddPhoto,
+ onAddPhotoChooser,
  onAddDefectPhoto,
  photoUploading,
  onAddCustomDefect,
+ onUpdateCustomDefect,
  onToggleCustomDefect,
+ onAddCustomLimitation,
+ onToggleCustomLimitation,
  defectStates,
  locationSuggestions,
  onDefectFields,
@@ -85,7 +93,7 @@ export function ItemEditor({
  uiControl, notesFlushRef,
 }: ItemEditorProps) {
  const { urls } = useFieldDataSource();
- const { activeTab, setActiveTab, defectQuery, setDefectQuery, customFormOpen, setCustomFormOpen, customTitle, setCustomTitle, customComment, setCustomComment, customCategory, setCustomCategory, customTrade, setCustomTrade, saveToLibrary, setSaveToLibrary } = useItemEditorUi(uiControl);
+ const { activeTab, setActiveTab, defectQuery, setDefectQuery, customFormOpen, setCustomFormOpen, editingCustomDefectId, setEditingCustomDefectId, customTitle, setCustomTitle, customComment, setCustomComment, customCategory, setCustomCategory, customTrade, setCustomTrade, saveToLibrary, setSaveToLibrary } = useItemEditorUi(uiControl);
  const notesCommit = useNotesCommitOnLeave(item?.id, onNotesBlur, notesFlushRef);
  // Task 4 — inline comment typeahead on the notes textarea (Tier 1 item.tabs).
  const notesRef = useRef<HTMLTextAreaElement | null>(null);
@@ -164,6 +172,16 @@ export function ItemEditor({
   !summaryAssessment.hasDrivingDefect &&
   !summaryAssessment.hasAnyDefect &&
   summaryAssessment.defectIgnored;
+
+ // NI reason (phone-ni-reason, NCHILLC's fork): a Not Inspected rating
+ // needs a recorded limitation, or the report prints a bare "Not
+ // inspected" the inspector cannot defend later. Template limitations the
+ // inspector included count, as do custom ones; an absent `included`
+ // reads as included.
+ const customLimitations = ((result.customComments as { limitations?: CustomCommentEntry[] } | undefined)?.limitations ?? []);
+ const templateLimitationsIncluded = ((result.tabs as { limitations?: Array<{ included?: boolean }> } | undefined)?.limitations ?? []).filter((l) => l.included).length;
+ const needsNiReason = requiresLimitation(activeLevel) && includedLimitationCount(templateLimitationsIncluded, customLimitations) === 0;
+ const [niSheetOpen, setNiSheetOpen] = useState(false);
 
  // Rating-model scheme v11.6, §3 — the defect area follows the rating.
  // Rating Defect auto-expands the defects tab; a keyboard rating also
@@ -271,7 +289,7 @@ export function ItemEditor({
  onAddDefectPhoto ? (
  <Button variant="ghost" size="sm" aria-busy={photoUploading ? true : undefined} aria-label={m.editor_item_add_defect_photo_aria()} icon={photoUploading ? uploadingIcon : addPhotoIcon}
  onClick={(e) => { e.preventDefault(); e.stopPropagation(); onAddDefectPhoto(target); }}
- className="mt-1.5 h-auto px-2 py-1 border border-dashed border-ih-border-strong text-ih-fg-3 hover:bg-transparent hover:border-ih-primary hover:text-ih-primary-text"
+ className="mt-1.5 h-auto min-h-11 px-2 py-1 border border-dashed border-ih-border-strong text-ih-fg-3 hover:bg-transparent hover:border-ih-primary hover:text-ih-primary-text"
  >
  {count > 0 ? (count === 1 ? m.editor_item_defect_photo_count_one({ count }) : m.editor_item_defect_photo_count_other({ count })) : m.editor_item_add_photo()}
  </Button>
@@ -279,7 +297,16 @@ export function ItemEditor({
 
  const submitCustomDefect = () => {
  const title = customTitle.trim();
- if (!title || !onAddCustomDefect) return;
+ if (!title) return;
+ // #514 — the form is the edit surface for a saved custom defect: when it
+ // was opened for one, the submit updates that defect (same id) instead of
+ // adding a second one. The save-to-library back-flow is add-only — the
+ // defect came from the field, not the library, and editing must not
+ // silently write a second library row.
+ if (editingCustomDefectId && onUpdateCustomDefect) {
+ const edited = customDefects.find((cd) => cd.id === editingCustomDefectId);
+ onUpdateCustomDefect({ id: editingCustomDefectId, title, comment: customComment.trim(), category: customCategory, trade: customTrade || null, included: edited?.included !== false });
+ } else if (onAddCustomDefect) {
  onAddCustomDefect({ title, comment: customComment.trim(), category: customCategory, trade: customTrade || null });
  // Track H (B-20 back-flow) — optionally flow the field-authored defect back into
  // the tenant library so the next inspection finds it in search. Best-effort:
@@ -287,12 +314,27 @@ export function ItemEditor({
  if (saveToLibrary && onSaveDefectToLibrary) {
  onSaveDefectToLibrary({ title, comment: customComment.trim(), category: customCategory });
  }
+ }
  setCustomTitle("");
  setCustomComment("");
  setCustomCategory("recommendation");
  setCustomTrade("");
  setSaveToLibrary(false);
+ setEditingCustomDefectId(null);
  setCustomFormOpen(false);
+ };
+
+ // #514 — open the form pre-filled from a saved custom defect. The trade
+ // falls back to '' (not picked) and the library back-flow is off: this
+ // defect already exists, so nothing about it is new to the library.
+ const openEditCustomDefect = (defect: CustomDefect & { photos?: Array<{ key: string }> }) => {
+ setCustomTitle(defect.title);
+ setCustomComment(defect.comment ?? "");
+ setCustomCategory(defect.category);
+ setCustomTrade(defect.trade ?? "");
+ setSaveToLibrary(false);
+ setEditingCustomDefectId(defect.id);
+ setCustomFormOpen(true);
  };
 
  // Visible canned tabs (only tabs with entries). A plain derivation, NOT a
@@ -401,6 +443,32 @@ export function ItemEditor({
  </div>
  )}
 
+ {/* NI reason (phone-ni-reason, NCHILLC's fork): rated Not Inspected with
+ no limitation recorded. A skipped reason stays in sight here instead of
+ surfacing only at publish; tapping opens the reason sheet (standard
+ one-tap reasons + free text), and the Limitations tab remains the
+ template-limitation path. */}
+ {needsNiReason && !niSheetOpen && (
+ <div>
+ <Button data-testid="ni-reason-needed" variant="secondary" size="sm" onClick={() => setNiSheetOpen(true)} className="min-h-11 w-full justify-between h-auto px-3 py-2 text-[15px] font-bold border-ih-watch/40 bg-ih-watch-bg text-ih-watch-fg">
+ <span>{m.editor_ni_reason_needed()}</span>
+ <span>{m.editor_ni_reason_add()}</span>
+ </Button>
+ </div>
+ )}
+ {niSheetOpen && item && (
+ <MobileBottomDrawer open onClose={() => setNiSheetOpen(false)} title={m.editor_ni_reason_title({ label: item.label })} heightFraction={0.6}>
+ <div className="p-4">
+ <LimitationsPanel
+ entries={customLimitations}
+ onAdd={(title) => onAddCustomLimitation?.(createCustomLimitation(title))}
+ onToggle={(id, included) => onToggleCustomLimitation?.(id, included)}
+ required
+ />
+ </div>
+ </MobileBottomDrawer>
+ )}
+
  {/* Rating-model scheme v11.6, §3 — a Monitor rating pauses the advance;
  the card offers "don't pause on this item" (per-item, per-inspection),
  and a paused-ignore leaves a marker that re-opens the pause. */}
@@ -507,6 +575,9 @@ export function ItemEditor({
   libraryMatches={libraryMatches}
   customDefects={customDefects}
   onToggleCustomDefect={onToggleCustomDefect}
+  onEditCustomDefect={onUpdateCustomDefect ? openEditCustomDefect : undefined}
+  editingCustomDefectId={editingCustomDefectId}
+  setEditingCustomDefectId={setEditingCustomDefectId}
   onAddCustomDefect={onAddCustomDefect}
   customFormOpen={customFormOpen}
   customTitle={customTitle}
@@ -538,6 +609,7 @@ export function ItemEditor({
   queuedPreviews={queuedPreviews}
   photoUploading={photoUploading}
   onAddPhoto={onAddPhoto}
+  onAddPhotoChooser={onAddPhotoChooser}
   onOpenPhoto={onOpenPhoto}
   onReorderPhotos={onReorderPhotos}
   onBulkDetachPhotos={onBulkDetachPhotos}

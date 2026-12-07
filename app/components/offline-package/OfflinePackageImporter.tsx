@@ -4,9 +4,11 @@ import { IMPORT_LIMIT_CEILINGS, type ImportOptions } from "@core/offline-package
 import { ConfirmImportDialog } from "~/components/offline-package/ConfirmImportDialog";
 import { ImportProgressPanel } from "~/components/offline-package/ImportProgressPanel";
 import { ImportResultPanel } from "~/components/offline-package/ImportResultPanel";
+import { InProgressImportCard } from "~/components/offline-package/InProgressImportCard";
 import { LeftoverPackageCard } from "~/components/offline-package/LeftoverPackageCard";
 import { PackagePreview } from "~/components/offline-package/PackagePreview";
 import { useOfflinePackageImport } from "~/hooks/useOfflinePackageImport";
+import type { InProgressStore } from "~/lib/offline-package-in-progress";
 import type { LeftoverStore } from "~/lib/offline-package-leftovers";
 import { m } from "~/paraglide/messages";
 
@@ -22,7 +24,7 @@ import { m } from "~/paraglide/messages";
  * package's own `tenantId` is compared to it and never used as an identity.
  */
 export function OfflinePackageImporter({
-    tenantId, locale, timeZone, importOptions, leftoverStore,
+    tenantId, locale, timeZone, importOptions, leftoverStore, inProgressStore,
 }: {
     tenantId: string;
     locale: string;
@@ -31,8 +33,10 @@ export function OfflinePackageImporter({
     importOptions?: ImportOptions;
     /** Test seam: the slot the leftovers are kept in. Defaults to IndexedDB. */
     leftoverStore?: LeftoverStore;
+    /** Test seam: the slot an interrupted import is kept in. Defaults to IndexedDB. */
+    inProgressStore?: InProgressStore;
 }) {
-    const { state, choose, reset, start, bytes, leftover, discardLeftover } = useOfflinePackageImport(importOptions, tenantId, leftoverStore);
+    const { state, choose, reset, start, bytes, leftover, discardLeftover, inProgress, resumeInProgress, discardInProgress } = useOfflinePackageImport(importOptions, tenantId, leftoverStore, inProgressStore);
     const [confirming, setConfirming] = useState(false);
     const latch = useActionLatch(state.kind === "running");
 
@@ -41,8 +45,16 @@ export function OfflinePackageImporter({
         void start();
     });
 
+    const resume = (): void => latch(() => {
+        if (!inProgress) return;
+        void resumeInProgress(inProgress);
+    });
+
     return (
         <div className="space-y-ih-list">
+            {state.kind === "idle" && inProgress && (
+                <InProgressImportCard inProgress={inProgress} onResume={resume} onDiscard={discardInProgress} />
+            )}
             {state.kind === "idle" && leftover && (
                 <LeftoverPackageCard leftover={leftover} onDiscard={discardLeftover} />
             )}

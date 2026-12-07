@@ -13,7 +13,8 @@ import { INSPECTION_STATUS } from '../../lib/status/inspection-status';
 import { admitBooking } from './booking-admission';
 import { resolveBookingAgentReferral, attachBookingPeople } from './booking-people';
 import { dispatchBookingConfirmation } from './booking-confirmation';
-import { resolveBookingDepositCents, snapshotOrderDeposit } from './deposit';
+import { snapshotOrderDeposit } from './deposit';
+import { requireDepositPreauth, captureDepositPreauth } from './deposit-preauth';
 import type { HonoConfig } from '../../types/hono';
 import type { PublicBookingSchema } from '../../lib/validations/booking.schema';
 import type { PlanQuotaGuard } from '../../features/plan-quota/guard';
@@ -74,6 +75,31 @@ export async function fulfillBooking(
 
     const { inspectorId, requestedTime, tenantTz, isWidgetSubmit, originHeader, place, routing } =
         await admitBooking(c, db, deps.d1, tenantId, body);
+
+    // Issue #509 — the deposit gate runs before any row exists, so the
+    // booking can be refused while the card is still only a hold. A replay
+    // returns the booking the first submission already created.
+    const preauthResult = await requireDepositPreauth({
+        env: c.env, profile: c.var.profile, db, tenantId, body,
+    });
+    const expectedDepositCents = preauthResult.expectedDepositCents;
+    if (preauthResult.status === 'replay') {
+        const b = preauthResult.booking;
+        return c.json({
+            success: true,
+            data: {
+                success: true,
+                inspectionId: b.inspectionId,
+                requestId: b.requestId,
+                inspectionIds: b.inspectionIds,
+                depositRequiredCents: b.depositRequiredCents,
+                depositPrepaidCents: b.depositPrepaidCents,
+            }
+        }, 200);
+    }
+    const verifiedPreauth = preauthResult.status === 'verified'
+        ? { paymentIntentId: preauthResult.paymentIntentId, amountCents: preauthResult.amountCents }
+        : null;
 
     const resolvedAgentContactId = await resolveBookingAgentReferral(db, tenantId, body.agentRefSlug);
 
@@ -266,26 +292,41 @@ export async function fulfillBooking(
     }
 
     // The deposit is resolved and FROZEN here, after the booking has survived
-    // arbitration and before anyone is asked for a card. Nothing is charged in
-    // this request: the amount comes back in the response, the client pays it
-    // on the confirmation step, and the ledger row is written by the Stripe
-    // webhook. A declined card therefore leaves a real appointment with an
-    // unpaid deposit the tenant can see and chase — which is the whole point,
-    // because a decline that also loses the booking is worse than no deposit
-    // feature at all.
+    // arbitration and before anyone is asked for a card. The amount is the
+    // one resolved before the first write (see above), so the figure the
+    // hold was verified against is the figure frozen on the order.
     //
     // Non-fatal, deliberately. The inspection rows are committed; a failure to
     // stamp a number must not 500 an anonymous booker.
     let depositRequiredCents = 0;
     try {
-        depositRequiredCents = await resolveBookingDepositCents(
-            db, tenantId, (body.services ?? []).map(s => s.serviceId),
-        );
+        depositRequiredCents = expectedDepositCents ?? 0;
         if (depositRequiredCents > 0) {
             await snapshotOrderDeposit(db, tenantId, inspectionId, allInspectionIds, depositRequiredCents);
         }
     } catch (e) {
         logger.error('booking.deposit.snapshot.failed', { inspectionId }, e instanceof Error ? e : undefined);
+    }
+
+    // Issue #509 — capture the verified hold now that the booking exists.
+    // The hold was verified against this exact deposit before the first
+    // write, so the only failure left is Stripe refusing the capture itself.
+    // A failed capture retracts the booking whole (rows + quota), before any
+    // confirmation or people write: the visitor is told no booking was made,
+    // and the hold — never captured — simply expires. The ledger row is
+    // written by the webhook on the settlement event, not here.
+    let depositPrepaidCents = 0;
+    if (verifiedPreauth) {
+        try {
+            depositPrepaidCents = await captureDepositPreauth({
+                env: c.env, profile: c.var.profile, db, tenantId,
+                paymentIntentId: verifiedPreauth.paymentIntentId,
+                inspectionId,
+            });
+        } catch (err) {
+            await retractLostBooking(deps, service, tenantId, createdRequestId, allInspectionIds.length);
+            throw err;
+        }
     }
 
     const bookingClientContactId = await attachBookingPeople(c, db, tenantId, body, {
@@ -327,10 +368,13 @@ export async function fulfillBooking(
             inspectionId, // projection-allow: the id of the inspection just created
             requestId: createdRequestId, // projection-allow: the id of the request just created, returned to the client who booked it
             inspectionIds: allInspectionIds, // projection-allow: the ids of the inspections just created, returned to the client who booked them
-            // What is OWED, not what has been collected — nothing has, at this
-            // point. The confirmation step reads this to decide whether to ask
-            // for a card at all; 0 means no payment step is rendered.
+            // What is OWED, not what has been collected — except when a
+            // pre-booking hold was captured with this submission, which
+            // `depositPrepaidCents` reports. The confirmation step reads
+            // both to decide whether to ask for a card at all; 0 owed means
+            // no payment step is rendered.
             depositRequiredCents, // projection-allow: the deposit owed in cents, a number the confirmation step reads to decide whether to ask for a card
+            ...(depositPrepaidCents > 0 ? { depositPrepaidCents } : {}), // projection-allow: the deposit already captured with this submission, in cents, read by the confirmation step
         }
     }, 200);
 }

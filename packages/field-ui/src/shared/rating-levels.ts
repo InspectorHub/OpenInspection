@@ -79,6 +79,13 @@ export function ratingAdvanceDecision(opts: {
    * advances deliberately. Defaults to `true` (callers that do not know).
    */
   ready?: boolean;
+  /**
+   * #493 — the tenant opted into advancing after a TAP rating too
+   * (`prefs.autoAdvanceTouch`). Only consulted in 'keyboard' mode: 'always'
+   * already advances on pointer, 'off' never advances. Pausing levels
+   * (Defect/Monitor) still never advance — a tap that needs a note stays put.
+   */
+  advanceOnPointer?: boolean;
 }): AdvanceDecision {
   // Rating-model scheme v11.6, §3: a pointer tap (touch/mouse) never moves
   // focus — a defect or monitor level only pauses the advance. Only a
@@ -90,7 +97,9 @@ export function ratingAdvanceDecision(opts: {
   } else if (opts.mode === 'off') {
     decision = { advance: false, focusNotes: false };
   } else if (opts.mode === 'keyboard') {
-    decision = { advance: opts.source === 'keyboard', focusNotes: false };
+    // #493 — a tap advances only when the tenant opted in; otherwise the
+    // keyboard stays the speed-scan path and taps stay deliberate.
+    decision = { advance: opts.source === 'keyboard' || opts.advanceOnPointer === true, focusNotes: false };
   } else {
     decision = { advance: true, focusNotes: false };
   }

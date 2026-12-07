@@ -39,7 +39,10 @@ for nothing is refused with a clear message instead of emailing the client.
 turns it on: **Charge the full fee when booking** stores a 100% deposit, and
 **Charge a deposit** takes a percent or a fixed amount. The section shows whether
 Stripe is connected (all three keys saved) beside whether payment at booking is
-on. Turning it on before Stripe is connected is allowed: the booking is still
+on. When Stripe is connected, the deposit is collected before the booking is
+confirmed: the booking page authorizes the card as a hold, and the booking is
+only created once the hold is verified — a declined card means no booking at
+all, and the hold is captured once the booking exists. Turning it on before Stripe is connected is allowed: the booking is still
 accepted and the amount shows as unpaid, but the client cannot pay until the keys
 are in, and until then the public booking page quotes no deposit and shows no Pay
 button; the confirmation says the company will contact the client about it. A
@@ -109,6 +112,8 @@ the report pay-gate still releases on that. Nothing is silently skipped.
 - `server/api/stripe-webhook.ts` — inbound verification and handling
 - `server/services/stripe.service.ts` — the outbound client
 - `server/api/public/deposit-intent.ts` — booking deposits
+- `server/api/public/deposit-draft-intent.ts` — pre-booking deposit holds
+- `server/services/booking/deposit-preauth.ts` — verifying and capturing a hold with the booking
 - `server/api/integrations.ts` — the connection test
 
 ## Related

@@ -20,9 +20,22 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const token = await requireToken(context, request);
   const api = createApi(context, { token });
   const url = new URL(request.url);
+  // #499 — the viewed month is a URL param the loader reads, so paging
+  // beyond the initially loaded window refetches instead of rendering a
+  // false-empty grid. The window covers the viewed month plus one month
+  // either side; an absent or malformed param means the current month.
+  const monthMatch = url.searchParams.get("month")?.match(/^(\d{4})-(\d{2})$/);
   const now = new Date();
-  const start = new Date(now.getFullYear(), now.getMonth() - 1, 1).toISOString();
-  const end = new Date(now.getFullYear(), now.getMonth() + 2, 0).toISOString();
+  const parsedMonth = monthMatch ? Number(monthMatch[2]) - 1 : NaN;
+  // An out-of-range month is malformed the same way a missing param is:
+  // fall back to the current month wholesale, not a mix of parsed year and
+  // current month.
+  const viewValid = Boolean(monthMatch) && parsedMonth >= 0 && parsedMonth <= 11;
+  const viewYear = viewValid ? Number(monthMatch![1]) : now.getFullYear();
+  const viewMonth = viewValid ? parsedMonth : now.getMonth();
+  const month = `${viewYear}-${String(viewMonth + 1).padStart(2, "0")}`;
+  const start = new Date(viewYear, viewMonth - 1, 1).toISOString();
+  const end = new Date(viewYear, viewMonth + 2, 0).toISOString();
 
   try {
     const meGet = api.auth.me.$get as unknown as (args?: unknown) => Promise<Response>;
@@ -78,7 +91,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       : [currentUserId];
 
     if (selectedUserIds.length === 0) {
-      return { events: [] as CalendarEvent[], members, currentUserId, role, scope, selectedUserIds };
+      return { events: [] as CalendarEvent[], members, currentUserId, role, scope, selectedUserIds, month };
     }
 
     const query = scope === "my"
@@ -92,7 +105,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     if (!itemsRes.ok) throw new Error(`calendar items ${itemsRes.status}`);
     const body = (await itemsRes.json()) as { data?: { items?: CalendarItem[] } };
     const events = (body.data?.items ?? []).map(calendarItemToEvent);
-    return { events, members, currentUserId, role, scope, selectedUserIds, loadFailed: false };
+    return { events, members, currentUserId, role, scope, selectedUserIds, month, loadFailed: false };
   } catch {
     return {
       loadFailed: true,
@@ -102,6 +115,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       role: "inspector",
       scope: "my" as const,
       selectedUserIds: [] as string[],
+      month,
     };
   }
 }

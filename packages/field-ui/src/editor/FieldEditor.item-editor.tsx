@@ -15,7 +15,7 @@ export function EditorItemPane({ page }: { page: EditorPage }) {
   const {
     state, readOnly, findings, coverKey, onOpenPhoto, videoPosterUrl, pendingPhotoUrl, itemUi,
     notesFlushRef, data, handleRating, pendingPhotoTargetRef, setAddMediaChooser, libraryInputRef,
-    isMobile, photoUpload, defectStates, locationSuggestions, missingFields, requiredDefectFields,
+    openPhotoEntry, isMobile, photoUpload, defectStates, locationSuggestions, missingFields, requiredDefectFields,
     catColor, handleItemAttribute, handleCloneLast, inspectionPrefs, tagChipRow, caps, comments,
     notify, onReorderPhotos, onBulkDetachPhotos, moveTargets, onBulkMovePhotos, setMobileDrawer,
     openSnippets, lastRatingSource, leavePrompt, excludeLeaveDefects, dismissLeavePrompt,
@@ -66,18 +66,28 @@ export function EditorItemPane({ page }: { page: EditorPage }) {
   onRating={handleRating}
   onAddPhoto={() => {
    pendingPhotoTargetRef.current = null;
-   return state.activeItemId
-    ? setAddMediaChooser({ itemId: state.activeItemId })
-    : libraryInputRef.current?.click();
+   if (!state.activeItemId) { libraryInputRef.current?.click(); return; }
+   // #494 — on a phone the remembered source opens straight away (no
+   // chooser tap per shot); desktop keeps the chooser (it also offers video).
+   if (isMobile) { openPhotoEntry(state.activeItemId); return; }
+   setAddMediaChooser({ itemId: state.activeItemId });
   }}
+  // #494 — the add tile's secondary action (long-press / right-click): the
+  // way back to the chooser once a source is remembered. Mobile only — on
+  // desktop the tap already opens the chooser.
+  onAddPhotoChooser={isMobile ? () => {
+   pendingPhotoTargetRef.current = null;
+   if (state.activeItemId) setAddMediaChooser({ itemId: state.activeItemId });
+  } : undefined}
   onAddDefectPhoto={(target) => {
   // Not gated on an upload in flight: the batch queue is serial and takes further batches. The target is read
   // (and cleared) synchronously by handlePhotoUpload, so a batch already out cannot take this one.
   pendingPhotoTargetRef.current = target;
   // Task 16 — same camera/library split as onPhoto above, scoped to a
-  // specific defect row instead of the item.
+  // specific defect row instead of the item. #494 — on a phone the
+  // remembered source opens straight away.
   if (isMobile) {
-  setAddMediaChooser({ itemId: state.activeItemId ?? "" });
+  openPhotoEntry(state.activeItemId ?? "");
   } else {
   libraryInputRef.current?.click();
   }
@@ -96,9 +106,45 @@ export function EditorItemPane({ page }: { page: EditorPage }) {
   }
   }
   }}
+  // #514 — an edit keeps the defect's id: the write upserts by id, so the
+  // title/comment/category/trade are overwritten and the photos survive.
+  // `comment: ''` / `trade: null` clear a value the inspector removed —
+  // an omitted key would leave the old value in place (merge semantics).
+  onUpdateCustomDefect={(input) => {
+  if (state.activeItemId && state.currentSection) {
+  findings.updateCustomDefect(state.currentSection.id, state.activeItemId, {
+  id: input.id,
+  title: input.title,
+  comment: input.comment,
+  // Carried through, never reset: an edit must not re-include a defect the
+  // inspector had excluded, nor exclude one they had included.
+  included: input.included,
+  category: input.category,
+  trade: input.trade ?? null,
+  });
+  }
+  }}
   onToggleCustomDefect={(customId, included) => {
   if (state.activeItemId && state.currentSection) {
   findings.toggleCustomDefect(
+  state.currentSection.id,
+  state.activeItemId,
+  customId,
+  included,
+  );
+  }
+  }}
+  onAddCustomLimitation={(entry) => {
+  if (state.activeItemId && state.currentSection) {
+  findings.addCustomLimitation(state.currentSection.id, state.activeItemId, {
+  ...entry,
+  comment: entry.comment ?? "",
+  });
+  }
+  }}
+  onToggleCustomLimitation={(customId, included) => {
+  if (state.activeItemId && state.currentSection) {
+  findings.toggleCustomLimitation(
   state.currentSection.id,
   state.activeItemId,
   customId,

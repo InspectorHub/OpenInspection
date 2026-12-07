@@ -9,10 +9,29 @@ import { m } from "~/paraglide/messages";
 /** Where a returning visitor's own contact details are remembered (this device only). */
 const REMEMBERED_CONTACT_KEY = "oi.booking.contact";
 
+/**
+ * Where an in-progress booking draft is kept while the visitor is away at
+ * Stripe (3D Secure redirects back to this page). The booking itself does
+ * not exist yet, so there is no id to resume from — the draft IS the resume.
+ * Read only when the URL carries Stripe's return params; a stale draft
+ * otherwise sits inert and is cleared on a successful booking.
+ */
+const BOOKING_DRAFT_KEY = "oi.booking.draft";
+
+function newDraftToken(): string {
+  // crypto.randomUUID is absent outside a secure context, and it must be
+  // called on crypto itself — detached, it throws (its `this` must be a
+  // Crypto). The same guard lives in field-ui's context and photo upload.
+  return typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+    ? crypto.randomUUID()
+    : `draft-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
 interface UseBookingFormStateArgs {
   profile: CompanyProfile | null;
   preselected: { id: string; name: string } | null;
-  tenant: string | undefined;
+  /** The tenant slug from /book/:tenant — always present when the page renders. */
+  tenant: string;
   agentRefSlug: string | null;
   /** Set when a signed-in agent is booking on behalf of a client. */
   agentBooking?: { agentName: string; tenantId: string } | null;
@@ -48,6 +67,132 @@ export function useBookingFormState({ profile, preselected, tenant, agentRefSlug
   /** Set once the booking exists — the capability the deposit-intent route keys on. */
   const [bookedInspectionId, setBookedInspectionId] = useState<string | null>(null);
   const turnstileRef = useRef<HTMLDivElement>(null);
+
+  // Issue #509 — the deposit is collected BEFORE the booking exists, as a
+  // card hold against this draft. The token is generated once per booking
+  // attempt and binds the hold to the draft: the mint stamps it in the
+  // intent's metadata and the submission carries it back, so a hold minted
+  // for one draft cannot pay for another booking.
+  const [draftToken, setDraftToken] = useState<string>(() => newDraftToken());
+  /** The authorized hold, once the visitor's card has been held. */
+  const [preauth, setPreauth] = useState<{ paymentIntentId: string } | null>(null);
+  // What the hold was authorized FOR. A hold is for an exact amount, so a
+  // changed selection after authorizing voids it: the hold stays on the
+  // card until it expires, but the booking must not be submitted on it.
+  // The effect below clears it, and the visitor mints a fresh hold for the
+  // new selection (same draft token, new amount, new intent).
+  const preauthBasis = useMemo(
+    () => JSON.stringify({ s: [...selectedServices].sort(), d: inspectionDate, w: timeWindow, c: customTime }),
+    [selectedServices, inspectionDate, timeWindow, customTime],
+  );
+  const [authorizedBasis, setAuthorizedBasis] = useState<string | null>(null);
+  useEffect(() => {
+    if (preauth && authorizedBasis && preauthBasis !== authorizedBasis) {
+      setPreauth(null);
+      setAuthorizedBasis(null);
+    }
+  }, [preauth, authorizedBasis, preauthBasis]);
+  /** What of the deposit this submission already collected, via the hold. */
+  const [depositPrepaidCents, setDepositPrepaidCents] = useState(0);
+
+  function authorizeDeposit(paymentIntentId: string) {
+    setPreauth({ paymentIntentId });
+    setAuthorizedBasis(preauthBasis);
+  }
+
+  /** "Use a different card": the old hold is abandoned (it expires unused)
+      and the next mint — same attempt, new token — is a fresh hold. */
+  function resetDepositDraft() {
+    setPreauth(null);
+    setAuthorizedBasis(null);
+    setDraftToken(newDraftToken());
+  }
+
+  function saveDraft() {
+    if (agentBooking) return;
+    try {
+      sessionStorage.setItem(BOOKING_DRAFT_KEY, JSON.stringify({
+        address, addressPick, services: [...selectedServices], date: inspectionDate,
+        timeWindow, customTime, clientName, clientEmail, smsOptin, locale,
+        inspectorId: chosenInspectorId, tenant, agentRefSlug, draftToken,
+      }));
+    } catch {
+      // Private mode / storage disabled — a 3D Secure redirect then lands
+      // on an empty form instead of a restored one. The booking is unaffected.
+    }
+  }
+
+  function clearDraft() {
+    try {
+      sessionStorage.removeItem(BOOKING_DRAFT_KEY);
+    } catch {
+      // Nothing to do: the value was never readable in the first place.
+    }
+  }
+
+  // A Stripe redirect (3D Secure) reloads this page mid-booking. The draft
+  // saved before the hold was minted restores the wizard to the confirm
+  // step; the return params say whether the card was authorized. Runs once,
+  // only when the URL carries Stripe's return params — a stale draft without
+  // them sits inert. The agent branch never starts a payment, so it never
+  // restores one either.
+  const restoredRef = useRef(false);
+  useEffect(() => {
+    if (restoredRef.current || agentBooking) return;
+    restoredRef.current = true;
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const paymentIntentId = params.get("payment_intent");
+    const redirectStatus = params.get("redirect_status");
+    if (!paymentIntentId || !redirectStatus) return;
+    let draft: Record<string, unknown> | null = null;
+    try {
+      const raw = sessionStorage.getItem(BOOKING_DRAFT_KEY);
+      draft = raw ? JSON.parse(raw) as Record<string, unknown> : null;
+    } catch {
+      // Corrupt draft — `draft` stays null and the restore is skipped.
+    }
+    if (!draft) return;
+    if (typeof draft.address === "string") setAddress(draft.address);
+    if (draft.addressPick && typeof draft.addressPick === "object") {
+      setAddressPick(draft.addressPick as PublicAddressSuggestion);
+    }
+    // Filtered once, used twice: the selection and the authorized-basis
+    // snapshot below must agree about which services the draft held.
+    const draftServices = Array.isArray(draft.services)
+      ? draft.services.filter((s): s is string => typeof s === "string")
+      : [];
+    if (Array.isArray(draft.services)) {
+      setSelectedServices(new Set(draftServices));
+    }
+    if (typeof draft.date === "string") setInspectionDate(draft.date);
+    if (typeof draft.timeWindow === "string") setTimeWindow(draft.timeWindow);
+    if (typeof draft.customTime === "string") setCustomTime(draft.customTime);
+    if (typeof draft.clientName === "string") setClientName(draft.clientName);
+    if (typeof draft.clientEmail === "string") setClientEmail(draft.clientEmail);
+    if (typeof draft.smsOptin === "boolean") setSmsOptin(draft.smsOptin);
+    if (typeof draft.locale === "string") setLocale(draft.locale);
+    if (typeof draft.inspectorId === "string") setChosenInspectorId(draft.inspectorId);
+    if (typeof draft.draftToken === "string") setDraftToken(draft.draftToken);
+    setAuthorizedBasis(JSON.stringify({
+      s: [...draftServices].sort(),
+      d: draft.date ?? "", w: draft.timeWindow ?? "", c: draft.customTime ?? "",
+    }));
+    setStep(3);
+    if (redirectStatus === "succeeded") {
+      setPreauth({ paymentIntentId });
+    } else {
+      setMessage({ text: m.booking_deposit_prepay_decline(), ok: false });
+    }
+    // The Stripe params have done their job; drop them so a reload does not
+    // restore twice. Anything else on the URL (?ref=, ?inspector=) stays.
+    const kept = new URLSearchParams(window.location.search);
+    kept.delete("payment_intent");
+    kept.delete("payment_intent_client_secret");
+    kept.delete("redirect_status");
+    const next = kept.toString();
+    window.history.replaceState(null, "", window.location.pathname + (next ? `?${next}` : ""));
+  }, [agentBooking]);
 
   // Repeat visitors re-typed their own name and email on every booking. Their
   // OWN contact details are remembered on this device only — never the address
@@ -126,6 +271,11 @@ export function useBookingFormState({ profile, preselected, tenant, agentRefSlug
   // What the SERVER froze, once the booking exists. Null until then; 0 means it
   // asked for nothing, and the payment step is not rendered at all.
   const [depositDueCents, setDepositDueCents] = useState<number | null>(null);
+
+  /** A deposit is due AND this company can take cards — and this visitor is
+      the one paying it (an agent booking on behalf of a client never is).
+      The booking cannot be confirmed until the hold is authorized. */
+  const depositDueBeforeConfirm = depositQuoteCents > 0 && paymentsAvailable && !agentBooking;
 
   // An authenticated agent is not an anonymous visitor, so the bot challenge
   // does not apply to them; every anonymous submit still faces it.
@@ -239,16 +389,22 @@ export function useBookingFormState({ profile, preselected, tenant, agentRefSlug
           ...(locale ? { locale } : {}),
           ...(turnstileToken ? { turnstileToken } : {}),
           ...(agentRefSlug ? { agentRefSlug } : {}),
+          // Issue #509 — the hold this booking is submitted with. Absent
+          // when no deposit is due or the company cannot take cards; the
+          // server refuses the booking without it when one is due.
+          ...(preauth ? { depositPreauth: { paymentIntentId: preauth.paymentIntentId, draftToken } } : {}),
         }),
       });
       if (res.ok) {
         succeeded = true;
         saveRememberedContact();
+        clearDraft();
         const created = (await res.json().catch(() => ({}))) as {
-          data?: { inspectionId?: string; depositRequiredCents?: number };
+          data?: { inspectionId?: string; depositRequiredCents?: number; depositPrepaidCents?: number };
         };
         setBookedInspectionId(created.data?.inspectionId ?? null);
         setDepositDueCents(created.data?.depositRequiredCents ?? 0);
+        setDepositPrepaidCents(created.data?.depositPrepaidCents ?? 0);
         setMessage({ text: m.helper_booking_submit_success(), ok: true });
         setStep(3);
       } else {
@@ -294,10 +450,20 @@ export function useBookingFormState({ profile, preselected, tenant, agentRefSlug
     totalPrice,
     depositQuoteCents,
     depositDueCents,
+    depositPrepaidCents,
     paymentsAvailable,
     bookedInspectionId,
     currency: profile?.currency ?? "USD",
     needsTurnstile,
+    /** A deposit is due AND this company can take cards — and this visitor
+        is the one paying it (an agent booking on behalf of a client never
+        is). The booking cannot be confirmed until the hold is authorized. */
+    depositDueBeforeConfirm,
+    draftToken,
+    preauth,
+    authorizeDeposit,
+    resetDepositDraft,
+    saveDraft,
     canNext,
     dateIssue,
     dateUnbookable, setDateUnbookable,

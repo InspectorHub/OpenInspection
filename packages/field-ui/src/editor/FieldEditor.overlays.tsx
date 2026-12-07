@@ -35,7 +35,7 @@ export function EditorOverlays({ page }: { page: EditorPage }) {
     scopeSwitcherEl, speedUnrated, openSpeedFromDrawer, itemListEl, sideRailEl, handlePublishClick,
     readOnly, previewReportUrl, openPreview, fieldSession, setAddMediaChooser,
     setVideoCaptureTarget, photoInputsEl, addMediaOverlaysEl, speedModeEl, finishDialog,
-    unsavedGuardEl, mobileDrawer, handleFinishFieldwork, openSpeedMode,
+    unsavedGuardEl, mobileDrawer, handleFinishFieldwork, openSpeedMode, notify, libraryInputRef,
   } = page;
   /* ---------------------------------------------------------------- */
   /* Render */
@@ -93,6 +93,10 @@ export function EditorOverlays({ page }: { page: EditorPage }) {
    onJump={(b: PublishBlockingDefect) => {
     state.selectSectionById(b.sectionId);
     state.setActiveItemId(b.itemId);
+    // The defect's fields live in the item's Defects tab — open it, or the
+    // row the focus query looks for never renders (the tab defaults to
+    // Information). Same as the hub deep link (#496).
+    page.itemUi(b.itemId).patch({ activeTab: "defects" });
     setShowPublishGate(false);
     setTimeout(() => {
      const sel = b.missing[0] === 'trade' ? 'select' : 'input[type="text"]';
@@ -131,6 +135,14 @@ export function EditorOverlays({ page }: { page: EditorPage }) {
   streamCustomerSubdomain={streamCustomerSubdomain}
   onReload={() => dataSource.reload()}
   handleBurstCommit={handleBurstCommit}
+  onBurstCameraError={() => {
+    // #494 — a denied camera in BurstCamera: say so, close the overlay,
+    // and fall back to the library picker instead of a silent close.
+    state.setBurstCameraOpen(false);
+    state.setBurstCameraItemId(null);
+    notify(m.editor_camera_unavailable(), "error", { durationMs: 8000 });
+    libraryInputRef.current?.click();
+  }}
   studio={{ open: photoStudioOpen, url: photoStudioUrl, key: photoStudioKey, index: photoStudioIndex, total: photoStudioTotal, item: photoStudioItem, setOpen: setPhotoStudioOpen }}
   photoOps={{ viewer, setViewer, itemGalleryPhotos, onViewerAction, posterTarget, setPosterTarget, photoCropTarget, setPhotoCropTarget, recropWarn, setRecropWarn, galleryCropSource, setGalleryCropSource, sessionCoverCrop, setSessionCoverCrop, performPhotoCropSave, performPhotoAnnotationSave, getItemPhotos }}
   addingToGroup={addingToGroup}

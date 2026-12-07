@@ -219,6 +219,23 @@ export function usePhotoAnnotator(args: {
     cancelLabel();
   }, [labelInput, labelText, cancelLabel]);
 
+  /**
+   * #491 — a mark without a typed label: the text tool's input used to be
+   * the only way to leave a mark, so every mark cost a typed caption.
+   * Dropping a bare circle at the tapped point keeps the mark and skips
+   * the typing; the inspector can still add a label afterwards with the
+   * text tool, or leave the circle to speak for itself.
+   */
+  const commitBareMark = useCallback(() => {
+    if (labelInput) {
+      setAnnotations((prev) => [
+        ...prev,
+        { kind: "circle", x: labelInput.x, y: labelInput.y, r: CIRCLE_R },
+      ]);
+    }
+    cancelLabel();
+  }, [labelInput, cancelLabel]);
+
   /* -------------------------------------------------------------- */
   /* Calibration commit                                              */
   /* -------------------------------------------------------------- */
@@ -316,6 +333,7 @@ export function usePhotoAnnotator(args: {
     labelInputRef,
     commitLabel,
     cancelLabel,
+    commitBareMark,
     showCalibration,
     calibKnown,
     calibUnit,

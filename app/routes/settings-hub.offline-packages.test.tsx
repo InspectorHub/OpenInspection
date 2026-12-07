@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 /**
- * The doors to the offline-package import page: a Settings hub tile for owners
- * and managers only, and a command palette entry that goes to the same address.
+ * The doors to the offline-package import page: a Settings hub tile for every
+ * signed-in member (the import page's own loader is the guard for agents),
+ * and a command palette entry that goes to the same address.
  */
 import { describe, it, expect } from "vitest";
 import { render, screen } from "@testing-library/react";
@@ -28,15 +29,15 @@ function renderHub(role: string) {
 }
 
 describe("Settings hub, Offline packages tile", () => {
-  it.each(["owner", "manager"])("is shown to a %s and goes to the import page", async (role) => {
+  it.each(["owner", "manager", "inspector"])("is shown to a %s and goes to the import page", async (role) => {
     renderHub(role);
     expect(await screen.findByRole("link", { name: /Offline packages/ })).toHaveProperty("pathname", "/settings/offline-packages");
   });
 
-  it("is not shown to an inspector, while the hub itself renders", async () => {
+  it("renders the hub for an inspector even when only this tile is visible", async () => {
     renderHub("inspector");
     expect(await screen.findAllByRole("link")).not.toHaveLength(0);
-    expect(screen.queryByRole("link", { name: /Offline packages/ })).toBeNull();
+    expect(screen.getByRole("link", { name: /Offline packages/ })).toBeTruthy();
   });
 });
 

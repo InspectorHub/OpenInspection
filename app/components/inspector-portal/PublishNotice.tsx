@@ -21,6 +21,12 @@
  * submitted choice went, in the editor receipt's own words. A first publish,
  * and a republish after a retract, keep the single sentence: no choice was
  * offered, so there is nothing to restate.
+ *
+ * #505 — the sentence says delivery follows the automation rules but never
+ * said where to check it, so the banner actively invited the inspector to
+ * stop checking. The link goes to the Communication section's Outbox —
+ * the per-recipient delivery record — which is the answer to "does my
+ * client have it yet".
  */
 import { useState } from "react";
 import { Banner } from "@core/shared-ui";
@@ -38,7 +44,16 @@ export function PublishNotice({ show, notice }: { show: boolean; notice?: Publis
     const [dismissed, setDismissed] = useState(false);
     if (!show || dismissed) return null;
     return (
-        <Banner tone="success" dismissible onDismiss={() => setDismissed(true)}>
+        <Banner
+            tone="success"
+            dismissible
+            onDismiss={() => setDismissed(true)}
+            actions={(
+                <a href="#hub-communication" className="font-bold text-ih-primary hover:underline whitespace-nowrap">
+                    {m.inspections_hub_publish_check_delivery()}
+                </a>
+            )}
+        >
             {m.inspections_hub_publish_ok()}
             {notice?.offered && (
                 <> {" "}{notice.notified ? m.report_publish_receipt_amendment_notified() : m.report_publish_receipt_amendment_not_notified()}</>

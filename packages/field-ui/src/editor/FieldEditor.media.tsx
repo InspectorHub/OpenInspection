@@ -26,6 +26,7 @@ import { bakePhoto } from "../components/media-studio/bakePhoto";
 import { bakeBatch } from "../components/media-studio/bakeBatch";
 import { type PhotoStudioItem } from "../components/media-studio/photo-studio-target";
 import { AddMediaChooser } from "../components/editor/AddMediaChooser";
+import { readPhotoSource, rememberPhotoSource } from "./photo-source-memory";
 import { m } from "../i18n";
 import { guardPhotoOps } from "../read-only-guards";
 import type * as Y from "yjs";
@@ -61,6 +62,19 @@ export function useEditorMedia(ctx: {
    * use the offline photo queue — clip sizes make IndexedDB replay impractical). */
   const [addMediaChooser, setAddMediaChooser] = useState<{ itemId: string } | null>(null);
   const [videoCaptureTarget, setVideoCaptureTarget] = useState<{ itemId: string } | null>(null);
+
+  /**
+   * #494 — the remembered-source fast path for the add tile: the last-used
+   * source (camera or library) opens directly, no chooser tap. No memory
+   * yet, or a remembered source whose input is gone: the chooser. Callers
+   * use this on mobile only — desktop keeps the chooser (it also offers video).
+   */
+  const openPhotoEntry = useCallback((itemId: string) => {
+    const remembered = readPhotoSource();
+    if (remembered === 'camera' && cameraInputRef.current) { cameraInputRef.current.click(); return; }
+    if (remembered === 'library' && libraryInputRef.current) { libraryInputRef.current.click(); return; }
+    setAddMediaChooser({ itemId });
+  }, []);
 
   /* Photo studio state */
   const [photoStudioOpen, setPhotoStudioOpen] = useState(false);
@@ -156,6 +170,10 @@ export function useEditorMedia(ctx: {
   const all = Array.from(e.target.files ?? []);
   // Read before any await: the camera input is the one with `capture`; the other is the library picker.
   const source: PhotoSource = e.target === cameraInputRef.current ? "camera" : "library";
+  // #494 — remember the source for the session: the next add tile goes
+  // straight to it instead of costing a chooser tap. (Burst never reaches
+  // this handler — it commits through handleBurstCommit.)
+  if (source === 'camera' || source === 'library') rememberPhotoSource(source);
   if (all.length === 0 || !state.activeItemId || readOnly) return;
   const itemId = state.activeItemId;
   const overflow = all.length > MAX_BATCH_PHOTOS;
@@ -367,5 +385,6 @@ export function useEditorMedia(ctx: {
     coverKey, videoPosterUrl, pendingPhotoUrl, itemGalleryPhotos, onOpenPhoto, onReorderPhotos,
     onBulkDetachPhotos, moveTargets, onBulkMovePhotos, onViewerAction, getItemPhotos,
     performPhotoCropSave, performPhotoAnnotationSave, setAddMediaChooser, setVideoCaptureTarget,
+    openPhotoEntry,
   };
 }

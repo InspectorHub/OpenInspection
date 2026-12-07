@@ -13,7 +13,7 @@
  * positive control — a segmenter returning nothing would pass the exclusion
  * alone).
  */
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { lazyD1 } from '../helpers/d1-binding';
 const testD1 = lazyD1();
@@ -92,6 +92,17 @@ beforeAll(async () => {
     service = new InspectionReportService(testD1.binding);
 });
 
+// The tests below mutate the shared fixture (the snapshot opt-ins, the
+// tenant-config statement), so each one sets up what it asserts about:
+// the shuffled CI step reorders tests inside a file, and a test that only
+// passes because an earlier test opted the snapshot in fails there.
+beforeEach(async () => {
+    await db.update(schema.inspections)
+        .set({ templateSnapshot: baseSchema() })
+        .where(eq(schema.inspections.id, INSPECTION));
+    await db.delete(schema.tenantConfigs).where(eq(schema.tenantConfigs.tenantId, TENANT));
+});
+
 describe('ncSummary report payload', () => {
     it('is off with no statement when the template does not opt in', async () => {
         const data = await service.getReportData(INSPECTION, TENANT, (k) => k);
@@ -110,6 +121,9 @@ describe('ncSummary report payload', () => {
     });
 
     it('reads the company statement live from tenant config, and the hash changes with it', async () => {
+        await db.update(schema.inspections)
+            .set({ templateSnapshot: baseSchema({ ncSummary: true }) })
+            .where(eq(schema.inspections.id, INSPECTION));
         const before = await service.getReportContentHash(INSPECTION, TENANT);
         await db.insert(schema.tenantConfigs).values({
             tenantId: TENANT, ncSummaryStatement: STATEMENT, updatedAt: new Date(),
@@ -121,6 +135,13 @@ describe('ncSummary report payload', () => {
     });
 
     it('never sends the statement to translation, while finding prose still goes', async () => {
+        await db.update(schema.inspections)
+            .set({ templateSnapshot: baseSchema({ ncSummary: true }) })
+            .where(eq(schema.inspections.id, INSPECTION));
+        await db.insert(schema.tenantConfigs).values({
+            tenantId: TENANT, ncSummaryStatement: STATEMENT, updatedAt: new Date(),
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        } as any);
         const data = await service.getReportData(INSPECTION, TENANT, (k) => k);
         const joined = segmentReport(data).map((s) => s.text).join('\n');
         expect(joined).not.toContain(STATEMENT);

@@ -4,6 +4,7 @@
  * FieldEditorInner renders <EditorOverlays> above the layout switch so
  * the overlays stay mounted when the layout flips on rotation.
  */
+import { useEffect, useMemo, useState } from "react";
 import { EditorHeader } from "../components/editor/EditorHeader";
 import { FullscreenToggle } from "../components/editor/FullscreenToggle";
 import { FooterBar } from "../components/editor/FooterBar";
@@ -24,6 +25,9 @@ import { m } from "../i18n";
 import { UnitControls } from "../components/editor/UnitControls";
 import type { ReactNode } from "react";
 import type { EditorPage } from "./FieldEditor.page";
+import { PhoneStack } from "./PhoneStack";
+import { PhoneConnectionStatus } from "./PhoneConnectionStatus";
+import { countPendingPhotos } from "../shared/pending-photos";
 
 function buildBatchBar(page: EditorPage) {
   const { state, findings, notify, commitRating } = page;
@@ -103,8 +107,14 @@ function buildToolsDock(page: EditorPage) {
 export function PhoneLayout({ page, itemEditorEl }: { page: EditorPage; itemEditorEl: ReactNode }) {
   const {
     collabSynced, dataSource, goBack, setMobileDrawer, saveStatusEl, topBannersEl, emptyTemplateEl,
-    state, propertyOverviewEl, stepper, caps, appBarTitles,
+    state, propertyOverviewEl, stepper, caps, appBarTitles, mediaDrain, mediaDrainStatus,
   } = page;
+  // #490 — the phone's connection line: the online subscription and the
+  // pending-photo count from the results. The component hides itself when
+  // online with an empty queue, so this costs nothing on a good day.
+  const [online, setOnline] = useState(() => dataSource.isOnline());
+  useEffect(() => dataSource.onOnlineChange(setOnline), [dataSource]);
+  const queuedPhotos = useMemo(() => countPendingPhotos(state.results), [state.results]);
  return (
  <>
  <div key="phone" data-layout="phone" data-collab-synced={collabSynced ? "true" : "false"} className="flex min-h-dvh flex-col pb-[var(--ih-mobile-nav-h)]">
@@ -115,6 +125,9 @@ export function PhoneLayout({ page, itemEditorEl }: { page: EditorPage; itemEdit
  onMore={() => setMobileDrawer('actions')}
  status={saveStatusEl}
  />
+ <div className="px-4 pt-3">
+ <PhoneConnectionStatus online={online} queued={queuedPhotos} drain={mediaDrainStatus} onRetry={mediaDrain} />
+ </div>
  <main className="flex-1 p-4">
  {topBannersEl}
  {/* `activeView === "property"` is checked FIRST, exactly as the desktop
@@ -122,14 +135,16 @@ export function PhoneLayout({ page, itemEditorEl }: { page: EditorPage; itemEdit
      "Inspection Details" leaves whichever item was open still open, so
      testing `activeItemId` first would keep showing that item and the
      overview would be unreachable from a phone — which is what it was.
-     The empty-template CTA still wins over both: an inspection with no
-     sections has no details to show either. */}
+     The empty-template CTA still wins over both. Below that the phone is
+     a stack (#489) — inspection → section → item, one screen at a time —
+     instead of the old "open [☰ Sections] to begin" blank page: with no
+     item open the section list (or that section's items) is on screen. */}
  {emptyTemplateEl ?? (state.activeView === "property" ? (
   propertyOverviewEl
  ) : state.activeItemId ? (
   itemEditorEl
  ) : (
-  <p className="text-center text-ih-fg-3 mt-12">{m.editor_route_mobile_begin()}</p>
+  <PhoneStack page={page} />
  ))}
  </main>
  {stepper.phone}

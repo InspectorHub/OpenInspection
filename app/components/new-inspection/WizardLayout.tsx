@@ -63,7 +63,7 @@ export function WizardLayout({
 
             <div className="mt-ih-list flex flex-col lg:flex-row gap-5 items-start">
                 <div className="w-full lg:flex-1 lg:max-w-[720px] min-w-0 bg-ih-bg-card rounded-xl border border-ih-border">
-                    <div className="flex items-center gap-1 px-6 pt-4">
+                    <div className="flex flex-wrap items-center gap-1 px-6 pt-4">
                         {steps.map((s, i) => (
                             <div key={s} className="flex items-center gap-1 flex-1">
                                 <div
@@ -73,8 +73,11 @@ export function WizardLayout({
                                 >
                                     {i + 1}
                                 </div>
+                                {/* #501 — the labels were `hidden sm:inline`, so on
+                                    a phone the wizard was four bare numbers. They
+                                    show at every width now. */}
                                 <span
-                                    className={`text-[11px] font-medium hidden sm:inline ${
+                                    className={`text-[10px] sm:text-[11px] font-medium ${
                                         i <= stepIdx ? "text-ih-primary-text" : "text-ih-fg-3"
                                     }`}
                                 >

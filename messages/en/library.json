@@ -106,6 +106,8 @@
   "comments_heading": "Canned Comments",
   "comments_meta": "{count} in library",
   "comments_add": "+ Add comment",
+  "comments_search_placeholder": "Search library…",
+  "comments_search_aria": "Search the comment library",
   "comments_tab_all": "All",
   "comments_empty_title": "No comments yet",
   "comments_empty_desc": "Click \"+ Add comment\" above to create your first comment snippet.",

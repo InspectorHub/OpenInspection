@@ -164,11 +164,14 @@ export function bucketColumn(items: DispatchItem[], inspectorId: string): Column
 /* ------------------------------------------------------------------ */
 
 /** One strip entry: `px-2 py-0.5 text-[11px]` measured at ~20.5px in Chrome. */
-const ALL_DAY_ENTRY_PX = 21;
+/** #501 — one strip row is 36px: the touch floor. It used to be 21px, a row
+ *  no thumb could mean, and an untimed job could only be given a time by
+ *  dragging it. The strip math below follows this constant. */
+const ALL_DAY_ENTRY_PX = 36;
 /** `space-y-1` between entries. */
 const ALL_DAY_GAP_PX = 4;
 /** The strip's own `p-1`, top and bottom. */
-const ALL_DAY_PADDING_PX = 8;
+export const ALL_DAY_PADDING_PX = 8;
 /** The original fixed `h-10`, kept as the FLOOR so an empty board looks the same. */
 export const ALL_DAY_MIN_PX = 40;
 /** Beyond this the strip scrolls instead of growing — a strip taller than the
@@ -230,6 +233,9 @@ export interface ScheduleConflict {
   propertyAddress: string;
   date: string;
   inspectorId: string;
+  /** #511 — the stored instant, epoch ms; null when the row carries none. */
+  startMs: number | null;
+  endMs: number | null;
 }
 
 /**
@@ -376,4 +382,23 @@ export function shiftCivilDate(date: string, days: number): string {
   const m = String(at.getUTCMonth() + 1).padStart(2, "0");
   const d = String(at.getUTCDate()).padStart(2, "0");
   return `${y}-${m}-${d}`;
+}
+
+/**
+ * The seven civil dates of the week containing `date`, Monday-first — the
+ * strip the dispatch board jumps by. Same UTC-accessor arithmetic as
+ * `shiftCivilDate`: a week step must never drift across a DST change.
+ * Returns [] for a malformed date rather than a week of nonsense.
+ */
+export function weekDates(date: string): string[] {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  if (!match) return [];
+  const at = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+  // getUTCDay: 0 = Sunday. Monday-first steps back (day + 6) % 7 days.
+  const monday = shiftCivilDate(date, -((at.getUTCDay() + 6) % 7));
+  const out: string[] = [];
+  for (let i = 0; i < 7; i++) {
+    out.push(shiftCivilDate(monday, i));
+  }
+  return out;
 }

@@ -40,6 +40,13 @@ export interface ItemPhotoStripProps {
   photoUrl: (key: string) => string;
   /** Absent: the strip only shows its photos (no add tile). */
   onAddPhoto?: () => void;
+  /**
+   * #494 — open the source chooser instead of the remembered source.
+   * The add tile goes straight to the last-used source; a long-press (or
+   * right-click) on the tile is the way back to the chooser. Absent, the
+   * tile has no secondary action.
+   */
+  onAddPhotoChooser?: () => void;
   onOpen: (index: number) => void;
   /**
    * Emit the new photo order. CONTRACT: the array is the ORIGINAL `key` order (a clip or pending photo, which has no key, is
@@ -92,6 +99,7 @@ export function ItemPhotoStrip({
   coverKey,
   photoUrl,
   onAddPhoto,
+  onAddPhotoChooser,
   onOpen,
   onReorder,
   photoUploading,
@@ -136,6 +144,22 @@ export function ItemPhotoStrip({
     }, 450);
   };
   const cancelLongPress = () => clearTimeout(lp.current);
+  // #494 — the add tile's long-press: same 450ms hold as the select
+  // long-press, opening the source chooser instead of the remembered
+  // source. `fired` swallows the click the pointer-up would otherwise
+  // deliver, so a hold never also takes a photo.
+  const addLp = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const addLpFired = useRef(false);
+  const startAddLongPress = () => {
+    if (!onAddPhotoChooser) return;
+    addLpFired.current = false;
+    clearTimeout(addLp.current);
+    addLp.current = setTimeout(() => {
+      addLpFired.current = true;
+      onAddPhotoChooser();
+    }, 450);
+  };
+  const cancelAddLongPress = () => clearTimeout(addLp.current);
   // Keep the latest photos/onReorder for the SortableJS onEnd closure without
   // re-creating the Sortable instance on every photos change (drag would break
   // mid-gesture). The instance reads these refs at drop time.
@@ -362,9 +386,24 @@ export function ItemPhotoStrip({
           type="button"
           // Never disabled while an upload runs: the upload queue takes further batches, and an inspector working through a
           // room has to be able to carry on shooting. The running upload is shown as a small badge instead.
-          onClick={onAddPhoto}
+          onClick={() => {
+            // #494 — a long-press already opened the chooser; the click
+            // that follows the pointer-up must not also fire the add.
+            if (addLpFired.current) { addLpFired.current = false; return; }
+            onAddPhoto();
+          }}
+          onPointerDown={startAddLongPress}
+          onPointerUp={cancelAddLongPress}
+          onPointerLeave={cancelAddLongPress}
+          onContextMenu={(e) => {
+            // #494 — right-click is the mouse form of the secondary action.
+            if (!onAddPhotoChooser) return;
+            e.preventDefault();
+            onAddPhotoChooser();
+          }}
           aria-busy={photoUploading ? true : undefined}
           aria-label={m.media_strip_add_photo_aria()}
+          title={onAddPhotoChooser ? m.media_strip_add_photo_chooser_title() : undefined}
           data-testid="photo-add"
           className="strip-add relative w-16 h-16 shrink-0 rounded-lg border-2 border-dashed border-ih-border flex items-center justify-center text-ih-fg-4 hover:border-ih-primary hover:text-ih-primary-text transition-colors"
         >
@@ -379,6 +418,14 @@ export function ItemPhotoStrip({
           )}
         </button>}
       </div>
+      {/* #492 — long-press to select / drag to reorder is invisible until
+          someone discovers it by accident. One line under the strip says
+          so, whenever either gesture exists on this strip. */}
+      {photos.length > 0 && (selectable || onReorder) && (
+        <p data-testid="photo-strip-gesture-hint" className="mt-1.5 text-[11px] text-ih-fg-3">
+          {m.media_strip_longpress_hint()}
+        </p>
+      )}
     </div>
   );
 }

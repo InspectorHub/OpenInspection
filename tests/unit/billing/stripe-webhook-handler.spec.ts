@@ -18,6 +18,7 @@ const applyHeldDepositsToInvoice = vi.hoisted(() => vi.fn());
 vi.mock('../../../server/services/invoice/deposit-application', () => ({ applyHeldDepositsToInvoice }));
 
 import stripeWebhookApi from '../../../server/api/stripe-webhook';
+import { logger } from '../../../server/lib/logger';
 import { makeExecutionContext } from '../helpers/exec-ctx';
 
 /** Settled at teardown by the helper -- `void p` used to detach the promise,
@@ -284,5 +285,48 @@ describe('stripe webhook handler', () => {
         const res = await makeApp({ tenantId: 'tA', env: KEYS, kvPut }).request('/', { method: 'POST', headers: SIG, body: '{}' });
         expect(res.status).toBe(200);
         expect(String(kvPut.mock.calls[0][1])).toContain('"processed"');
+    });
+
+    describe('a pre-booking hold (issue #509)', () => {
+        it('authorizing the hold is not money settled: ACKed as received, no ledger row, no error log', async () => {
+            // A manual-capture hold fires `payment_intent.amount_capturable_updated`
+            // when the card is authorized. There is no inspection yet and no
+            // money has moved, so the handler must not treat the unknown kind
+            // as unrecorded money — that error log is for settlements only.
+            verifyWebhook.mockResolvedValue({
+                type: 'payment_intent.amount_capturable_updated',
+                data: { object: { id: 'pi_draft_1', amount: 9000, metadata: { kind: 'deposit-pending', draftToken: 'draft-1', tenantId: 'tA' } } },
+            });
+            const errorSpy = vi.spyOn(logger, 'error').mockImplementation(() => undefined);
+            const kvPut = vi.fn();
+            try {
+                const res = await makeApp({ tenantId: 'tA', env: KEYS, kvPut }).request('/', { method: 'POST', headers: SIG, body: '{}' });
+                expect(res.status).toBe(200);
+                expect(recordPayment).not.toHaveBeenCalled();
+                expect(String(kvPut.mock.calls[0][1])).toContain('"received"');
+                expect(errorSpy).not.toHaveBeenCalled();
+            } finally {
+                errorSpy.mockRestore();
+            }
+        });
+
+        it('positive control: a SUCCEEDED event with an unknown kind still logs the unrecorded-money error', async () => {
+            verifyWebhook.mockResolvedValue({
+                type: 'payment_intent.succeeded',
+                data: { object: { id: 'pi_unknown_1', amount_received: 9000, metadata: { kind: 'deposit-pending', draftToken: 'draft-1', tenantId: 'tA' } } },
+            });
+            const errorSpy = vi.spyOn(logger, 'error').mockImplementation(() => undefined);
+            try {
+                const res = await makeApp({ tenantId: 'tA', env: KEYS }).request('/', { method: 'POST', headers: SIG, body: '{}' });
+                expect(res.status).toBe(200);
+                expect(recordPayment).not.toHaveBeenCalled();
+                expect(errorSpy).toHaveBeenCalledWith(
+                    expect.stringContaining('unrecognised payment kind'),
+                    expect.objectContaining({ kind: 'deposit-pending' }),
+                );
+            } finally {
+                errorSpy.mockRestore();
+            }
+        });
     });
 });

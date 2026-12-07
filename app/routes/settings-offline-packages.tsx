@@ -5,7 +5,7 @@ import { AccessDenied } from "~/components/AccessDenied";
 import { SettingsCrumb } from "~/components/SettingsCrumb";
 import { OfflinePackageImporter } from "~/components/offline-package/OfflinePackageImporter";
 import { useDisplayLocale, useDisplayTimeZone } from "~/hooks/useSessionContext";
-import { requireAdminLoader } from "~/lib/access.server";
+import { requireOfflineImportLoader } from "~/lib/access.server";
 import { tenantIdFromSessionToken } from "~/lib/session-claims.server";
 import { m } from "~/paraglide/messages";
 
@@ -14,13 +14,17 @@ export function meta() {
 }
 
 /**
- * Owners and managers only. `tenantId` is the company of the signed-in session,
+ * #515 — owners, managers, inspectors and staff (the import endpoint's own
+ * roles): a field inspector who returns with a package imports it
+ * themselves instead of handing the zip to an owner/manager. The endpoint
+ * still enforces per-inspection permissions, so opening the page grants
+ * nothing by itself. `tenantId` is the company of the signed-in session,
  * handed to the page so it can tell a person that a file belongs to another
  * company before anything is sent; the import endpoint decides that again from
  * the verified token.
  */
 export async function loader({ context, request }: Route.LoaderArgs) {
-    const { forbidden, token } = await requireAdminLoader(context, request);
+    const { forbidden, token } = await requireOfflineImportLoader(context, request);
     if (forbidden) return { forbidden: true as const, tenantId: null };
     return { forbidden: false as const, tenantId: tenantIdFromSessionToken(token) };
 }

@@ -49,6 +49,73 @@ describe('ItemPhotoStrip add tile', () => {
   });
 });
 
+describe('ItemPhotoStrip gesture hint (#492)', () => {
+  const photo = { key: 'a.jpg' };
+
+  it('says long-press selects / reorders when either gesture exists', () => {
+    strip({ photos: [photo], selectable: true });
+    expect(screen.getByTestId('photo-strip-gesture-hint')).toBeTruthy();
+    cleanup();
+    strip({ photos: [photo], onReorder: () => {} });
+    expect(screen.getByTestId('photo-strip-gesture-hint')).toBeTruthy();
+  });
+
+  it('says nothing with no photos, or when neither gesture exists', () => {
+    strip({ photos: [], selectable: true });
+    expect(screen.queryByTestId('photo-strip-gesture-hint')).toBeNull();
+    cleanup();
+    strip({ photos: [photo] });
+    expect(screen.queryByTestId('photo-strip-gesture-hint')).toBeNull();
+  });
+});
+
+describe('ItemPhotoStrip add tile long-press chooser (#494)', () => {
+  it('a long-press on the add tile opens the chooser instead of taking a photo', () => {
+    vi.useFakeTimers();
+    try {
+      const onAddPhotoChooser = vi.fn();
+      const { onAddPhoto } = strip({ onAddPhotoChooser });
+      const add = screen.getByTestId('photo-add');
+      fireEvent.pointerDown(add);
+      vi.advanceTimersByTime(500);
+      expect(onAddPhotoChooser).toHaveBeenCalledTimes(1);
+      // The click the pointer-up delivers must not also fire the add.
+      fireEvent.click(add);
+      expect(onAddPhoto).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a short press still takes a photo, and right-click opens the chooser', () => {
+    vi.useFakeTimers();
+    try {
+      const onAddPhotoChooser = vi.fn();
+      const { onAddPhoto } = strip({ onAddPhotoChooser });
+      const add = screen.getByTestId('photo-add');
+      fireEvent.pointerDown(add);
+      vi.advanceTimersByTime(100);
+      fireEvent.pointerUp(add);
+      fireEvent.click(add);
+      expect(onAddPhoto).toHaveBeenCalledTimes(1);
+      expect(onAddPhotoChooser).not.toHaveBeenCalled();
+      fireEvent.contextMenu(add);
+      expect(onAddPhotoChooser).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('control: with no chooser callback the tile has no secondary action', () => {
+    const { onAddPhoto } = strip();
+    const add = screen.getByTestId('photo-add');
+    expect(add.getAttribute('title')).toBeNull();
+    fireEvent.contextMenu(add);
+    fireEvent.click(add);
+    expect(onAddPhoto).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('ItemPhotoStrip R2 video tile', () => {
   const r2Video = { key: '', mediaType: 'video' as const, provider: 'r2' as const, mediaId: 'pool-9', durationSec: 3 };
 

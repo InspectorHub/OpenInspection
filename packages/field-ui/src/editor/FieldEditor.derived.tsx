@@ -84,6 +84,8 @@ export function useEditorDerived(ctx: {
   trade:     typeof d.trade     === "string" ? (d.trade     as DefectFieldsValue["trade"])     : null,
   deadline:  typeof d.deadline  === "string" ? (d.deadline  as DefectFieldsValue["deadline"])  : null,
   timeframe: typeof d.timeframe === "string" ? (d.timeframe as DefectFieldsValue["timeframe"]) : null,
+  // #488 — the per-defect category override, stored on the state row.
+  category:  typeof d.category  === "string" ? d.category  : null,
   });
   }
   return map;

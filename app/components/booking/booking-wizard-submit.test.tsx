@@ -139,3 +139,41 @@ describe("public booking submit", () => {
         expect(btn.hasAttribute("disabled")).toBe(false);
     });
 });
+
+describe("public booking submit — the deposit hold comes first (#509)", () => {
+    const withDepositDue = {
+        turnstileToken: "tok",
+        depositQuoteCents: 9000,
+        paymentsAvailable: true,
+        depositDueBeforeConfirm: true,
+        depositPrepaidCents: 0,
+        draftToken: "draft-1",
+        preauth: null,
+        authorizeDeposit: () => {},
+        resetDepositDraft: () => {},
+        saveDraft: () => {},
+    };
+
+    it("says why instead of submitting, when the deposit has not been held", () => {
+        const handleSubmit = vi.fn();
+        renderWizard({ handleSubmit, ...withDepositDue });
+        fireEvent.click(submitButton());
+        expect(handleSubmit).not.toHaveBeenCalled();
+        expect(screen.getByText(/deposit is due before this booking can be confirmed/i)).toBeTruthy();
+    });
+
+    // POSITIVE CONTROL: with the hold authorized the click must go through untouched.
+    it("submits normally once the card is held", () => {
+        const handleSubmit = vi.fn();
+        renderWizard({ handleSubmit, ...withDepositDue, preauth: { paymentIntentId: "pi_1" } });
+        fireEvent.click(submitButton());
+        expect(handleSubmit).toHaveBeenCalledTimes(1);
+    });
+
+    it("submits normally when no deposit is due", () => {
+        const handleSubmit = vi.fn();
+        renderWizard({ handleSubmit, ...withDepositDue, depositDueBeforeConfirm: false, depositQuoteCents: 0 });
+        fireEvent.click(submitButton());
+        expect(handleSubmit).toHaveBeenCalledTimes(1);
+    });
+});

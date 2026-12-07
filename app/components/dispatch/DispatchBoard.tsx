@@ -5,6 +5,7 @@ import { m } from "~/paraglide/messages";
 import { pushToast } from "~/hooks/useToast";
 import { UnassignedLane } from "./UnassignedLane";
 import { ConflictModal } from "./ConflictModal";
+import { DispatchMoveDialog } from "./DispatchMoveDialog";
 import { InspectorColumn, TimeGutter } from "./DispatchColumn";
 import {
   allDayStripPx,
@@ -16,6 +17,7 @@ import {
   maxUntimedCount,
   minuteFromOffsetY,
   minuteToEpochMs,
+  minutesOfDay,
   type DispatchItem,
   type DispatchPayload,
   type RescheduleResult,
@@ -43,7 +45,13 @@ import {
  */
 export function DispatchBoard({ board }: { board: DispatchPayload }) {
   // #106 - a drop reschedules a real appointment.
-  const { fetcher, submit, busy } = useGuardedSubmit<RescheduleResult>();
+  // submit-guard-allow-no-busy: the submit fires on a drop, not a button, and the pending affordance is the moved card itself — pendingId dims it, marks it "· Moving…", and makes it undraggable, while the board carries aria-busy — so there is no control for `busy` to disable.
+  const { fetcher, submit } = useGuardedSubmit<RescheduleResult>();
+  // #508 — WHICH card is in flight, not whether the board is. The board used
+  // to freeze whole (`busy` → `pointer-events-none opacity-60`) while any
+  // reschedule was in flight, so a slow write stopped the dispatcher doing
+  // anything else. Only the moved card is pending now; the rest stays usable.
+  const [pendingId, setPendingId] = useState<string | null>(null);
   const hours = boardHours();
   const closures = closureItems(board.items);
   const axisPx = axisHeightPx();
@@ -57,6 +65,9 @@ export function DispatchBoard({ board }: { board: DispatchPayload }) {
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [hover, setHover] = useState<{ inspectorId: string; minute: number } | null>(null);
   const [blocked, setBlocked] = useState<ScheduleConflict[] | null>(null);
+  // #501 — the card the touch "Move" dialog is open for, with the inspector
+  // whose column it came from (the dialog's assignee seed; "" for the lane).
+  const [moveTarget, setMoveTarget] = useState<{ item: DispatchItem; inspectorId: string } | null>(null);
 
   const byId = useMemo(
     () => new Map(board.items.map((item) => [item.id, item])),
@@ -72,6 +83,10 @@ export function DispatchBoard({ board }: { board: DispatchPayload }) {
     const data = fetcher.data;
     if (!data || fetcher.state !== "idle" || handled.current === data) return;
     handled.current = data;
+    // Whatever the outcome, the write has settled: the card is no longer
+    // pending. A revalidation follows the action, so the board re-renders
+    // from the new server state either way.
+    setPendingId(null);
     if (data.ok) {
       if (data.conflicts && data.conflicts.length > 0) {
         pushToast({ message: m.dispatch_toast_overlap(), variant: "warning", durationMs: 6000 });
@@ -107,7 +122,11 @@ export function DispatchBoard({ board }: { board: DispatchPayload }) {
 
   function move(item: DispatchItem, startMs: number, leadInspectorId: string) {
     if (!item.inspectionId) return;
-    submit(
+    // The guarded submit refuses a second write while one is in flight. That
+    // used to be unreachable behind the board-wide freeze; with the freeze
+    // gone a second drop CAN land mid-write, and a silent refusal would read
+    // as a move that worked. Say so, and mark only this card pending.
+    const sent = submit(
       {
         intent: "reschedule",
         inspectionId: item.inspectionId,
@@ -116,6 +135,11 @@ export function DispatchBoard({ board }: { board: DispatchPayload }) {
       },
       { method: "post" },
     );
+    if (!sent) {
+      pushToast({ message: m.dispatch_toast_still_moving(), variant: "warning", durationMs: 6000 });
+      return;
+    }
+    setPendingId(item.id);
   }
 
   function dropOnColumn(inspectorId: string, event: React.DragEvent<HTMLDivElement>) {
@@ -143,10 +167,17 @@ export function DispatchBoard({ board }: { board: DispatchPayload }) {
     if (!dragged || !isDraggableItem(dragged)) return;
     const startMs = currentStartMs(dragged, board);
     // An untimed job has no instant to carry, and the schedule write needs one.
-    // Say so: this used to return silently, so dropping an all-day card on the
-    // lane looked like a move that worked and left the card where it was.
+    // Say WHAT to do about it: this used to report the generic move failure,
+    // which reads as a network error and leaves the dispatcher unsure whether
+    // the job moved. (A timed job can also lack an instant — a pre-axis time on
+    // a clock-change day, where the wall-clock fallback refuses to guess an
+    // hour off — and for that one the generic failure still stands.)
     if (startMs == null) {
-      pushToast({ message: m.dispatch_toast_failed(), variant: "error", durationMs: 6000 });
+      if (minutesOfDay(dragged.startTime) == null) {
+        pushToast({ message: m.dispatch_toast_untimed_unassign(), variant: "error", durationMs: 6000 });
+      } else {
+        pushToast({ message: m.dispatch_toast_failed(), variant: "error", durationMs: 6000 });
+      }
       return;
     }
     move(dragged, startMs, "");
@@ -156,8 +187,9 @@ export function DispatchBoard({ board }: { board: DispatchPayload }) {
   return (
     <>
       <div
-        className={`overflow-hidden rounded-lg border border-ih-border bg-ih-bg-card${busy ? " pointer-events-none opacity-60" : ""}`}
-        aria-busy={busy}
+        className="overflow-hidden rounded-lg border border-ih-border bg-ih-bg-card"
+        aria-busy={pendingId !== null}
+        data-testid="dispatch-board"
       >
         {closures.length > 0 && (
           <div className="flex flex-wrap gap-2 border-b border-ih-border bg-ih-bg-muted px-3 py-2">
@@ -178,9 +210,11 @@ export function DispatchBoard({ board }: { board: DispatchPayload }) {
           <UnassignedLane
             items={board.unassigned}
             draggingId={draggingId}
+            pendingId={pendingId}
             onDragStartItem={setDraggingId}
             onDragEndItem={() => setDraggingId(null)}
             onDropItem={dropOnLane}
+            onMoveItem={(item) => setMoveTarget({ item, inspectorId: "" })}
           />
 
           {board.inspectors.length === 0 ? (
@@ -211,6 +245,7 @@ export function DispatchBoard({ board }: { board: DispatchPayload }) {
                     axisPx={axisPx}
                     allDayPx={allDayPx}
                     draggingId={draggingId}
+                    pendingId={pendingId}
                     hoverMinute={hover?.inspectorId === inspector.id ? hover.minute : null}
                     onDragStartItem={setDraggingId}
                     onDragEndItem={() => { setDraggingId(null); setHover(null); }}
@@ -218,6 +253,7 @@ export function DispatchBoard({ board }: { board: DispatchPayload }) {
                     onDragLeaveAxis={() => setHover(null)}
                     onDropAxis={(event) => dropOnColumn(inspector.id, event)}
                     slotIntervalMin={board.slotIntervalMin}
+                    onMoveItem={(item) => setMoveTarget({ item, inspectorId: inspector.id })}
                   />
                 ))}
               </div>
@@ -231,6 +267,19 @@ export function DispatchBoard({ board }: { board: DispatchPayload }) {
         conflicts={blocked ?? []}
         onClose={() => setBlocked(null)}
       />
+
+      {moveTarget && (
+        <DispatchMoveDialog
+          key={moveTarget.item.id}
+          item={moveTarget.item}
+          boardDate={board.date}
+          currentInspectorId={moveTarget.inspectorId}
+          inspectors={board.inspectors}
+          open
+          onClose={() => setMoveTarget(null)}
+          onMove={(item, startMs, leadInspectorId) => move(item, startMs, leadInspectorId)}
+        />
+      )}
     </>
   );
 }

@@ -36,6 +36,7 @@
   "editor_speedmode_undo_changed": "Changed to {rating}.",
   "editor_speedmode_undo_rated": "Rated as {rating}.",
   "editor_speedmode_jumpto_title": "Jump to",
+  "editor_speedmode_add_note_photo": "Add note / photo",
   "editor_speedmode_no_items": "No items",
   "editor_speedmode_sections_unavailable": "Sections list unavailable.",
   "editor_tagchiprow_title": "Tags",

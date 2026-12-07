@@ -50,6 +50,8 @@ export async function loader({
                 inspectionId: string;
                 propertyAddress: string;
                 date: string;
+                startMs: number | null;
+                endMs: number | null;
             }>;
         };
     };

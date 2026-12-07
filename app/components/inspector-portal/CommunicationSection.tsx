@@ -212,7 +212,10 @@ export function CommunicationSection({
             : m.comm_outbox_empty_nothing_yet();
 
     return (
-        <Card className="p-5">
+        // #505 — the anchor the post-publish banner links to: the Outbox
+        // below is the per-recipient delivery record, the answer to "does
+        // my client have it yet".
+        <Card className="p-5" id="hub-communication">
             <BlockHeading
                 title={m.comm_block_title()}
                 pill={counts.needsAttention > 0 ? { tone: "warning", label: m.comm_pill_attention({ count: counts.needsAttention }) } : undefined}

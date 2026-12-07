@@ -5,7 +5,7 @@
  * and its two small closures (`mapReportPhoto`, `resolveTab`). Pure assembly
  * over values the caller resolved — it reads no database of its own.
  */
-import { computeReportStats, getItemRatingBucket, getRatingColor, getNaKind, toReportItemValue, mapCustomDefectsForReport, type RatingLevel } from '../../lib/report-utils';
+import { computeReportStats, getItemRatingBucket, getRatingColor, getNaKind, notInspectedReasonFor, toReportItemValue, mapCustomDefectsForReport, type RatingLevel } from '../../lib/report-utils';
 import { mapRatingSystemLevels } from '../../lib/map-rating-levels';
 import { resolveItemLevels } from '@core/field-ui/shared/rating-levels';
 import { renderTemplate } from '../../lib/mustache';
@@ -299,7 +299,11 @@ export function buildReportSections(args: {
                 ratingLabel: level?.label ?? ratingId,
                 severityBucket: bucket,
                 naKind: getNaKind(ratingId, itemLevels),
-                notInspectedReason: (res as { notInspectedReason?: string | null }).notInspectedReason ?? null,
+                notInspectedReason: notInspectedReasonFor(
+                    (res as { notInspectedReason?: string | null }).notInspectedReason,
+                    limitations,
+                    (res as { customComments?: { limitations?: Array<{ title?: string; comment?: string; included?: boolean }> } }).customComments?.limitations,
+                ),
                 notes: res.notes ?? null,
                 photos,
                 recommendation: itemRecommendation,

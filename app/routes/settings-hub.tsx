@@ -16,6 +16,12 @@ interface Tile {
   title: () => string;
   desc: () => string;
   icon: string; // SVG path d
+  /**
+   * #515 — the tile is shown to every signed-in member even when its group
+   * is admin-only (the group itself then renders with just this tile).
+   * For a page whose loader admits a wider audience than its group.
+   */
+  visibleToAll?: boolean;
 }
 
 interface Group {
@@ -140,9 +146,12 @@ const GROUPS: Group[] = [
         icon: "M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4",
       },
       {
-        // Same audience as the page behind it: owners and managers (the whole
-        // group is admin-only). Inspectors import from the app.
+        // #515 — the import page admits inspectors (and staff), not just
+        // owners/managers, so the tile is visible to all: a field inspector
+        // who returns with a package reaches it from Settings instead of
+        // needing the URL from an owner. The page's own loader is the guard.
         to: "/settings/offline-packages",
+        visibleToAll: true,
         title: m.settings_hub_offline_packages_title,
         desc: m.settings_hub_offline_packages_desc,
         icon: "M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4",
@@ -209,13 +218,16 @@ export default function SettingsHub() {
 
   return (
     <div className="space-y-2">
-      {GROUPS.filter((g) => !g.requiresAdmin || admin).map((group) => (
+      {/* #515 — a group with a visibleToAll tile renders for non-admins too
+          (with just that tile); the tile filter below drops the rest. */}
+      {GROUPS.filter((g) => !g.requiresAdmin || admin || g.tiles.some((t) => t.visibleToAll)).map((group) => (
         <section key={group.section()}>
           <h2 className="text-[13px] font-semibold text-ih-fg-3 uppercase tracking-wide mt-6 mb-2">
             {group.section()}
           </h2>
           <div className={HUB_GRID_CLASS}>
             {group.tiles
+              .filter((t) => !group.requiresAdmin || admin || t.visibleToAll)
               .filter((t) => t.to !== "/settings/billing" || showBilling)
               .filter((t) => t.to !== "/settings/connected-apps" || showConnectedApps)
               .filter((t) => t.to !== "/settings/statutory-forms" || owner)

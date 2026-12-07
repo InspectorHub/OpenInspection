@@ -33,7 +33,7 @@ function html(includedIds: string[]) {
       defectPhotoChip: () => createElement("button", { "data-testid": "photo-chip" }, "Add photo"),
       cannedDefectPhotoCount: () => 0,
       libraryMatches: [],
-      onSeedFromLibrary: () => {},
+      onInsertFromLibrary: () => {},
       customDefects: [customDefect],
       onToggleCustomDefect: () => {},
       onAddCustomDefect: undefined,

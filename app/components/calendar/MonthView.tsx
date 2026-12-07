@@ -22,6 +22,7 @@ export function MonthView({
   setDragTarget,
   handleDrop,
   handleEventClick,
+  onShowDay,
 }: {
   firstDay: number;
   daysInMonth: number;
@@ -33,6 +34,8 @@ export function MonthView({
   setDragTarget: (target: string | null) => void;
   handleDrop: (eventId: string, newDate: string) => void;
   handleEventClick: (ev: CalendarEvent) => void;
+  /** #501 — jump to Day view for this date (the 4th+ jobs on a busy day). */
+  onShowDay: (civilDate: string) => void;
 }) {
   return (
     <div className="bg-ih-bg-card border border-ih-border rounded-lg overflow-hidden">
@@ -75,13 +78,24 @@ export function MonthView({
                         onClick={(e) => { e.stopPropagation(); handleEventClick(ev); }}
                         draggable={isEventDraggable(ev)}
                         onDragStart={(e) => e.dataTransfer.setData("text/plain", ev.id)}
-                        className={`w-full text-left px-1 py-0.5 rounded text-[10px] font-medium text-white truncate ${eventColor(ev)} ${ev.isDraft ? "border border-dashed border-white/40 opacity-80" : ""}`}
+                        // #501 — month event rows were ~18px tall, a mis-tap
+                        // away on a phone. 36px minimum, the touch floor.
+                        className={`w-full min-h-9 flex items-center text-left px-1 py-1 rounded text-[10px] font-medium text-white truncate ${eventColor(ev)} ${ev.isDraft ? "border border-dashed border-white/40 opacity-80" : ""}`}
                       >
                         {ev.title}
                       </button>
                     ))}
                     {dayEvents.length > 3 && (
-                      <span className="text-[10px] text-ih-fg-3 font-bold">+{dayEvents.length - 3} more</span>
+                      // #501 — "+N more" was a plain span: the 4th job on a
+                      // busy day could not be opened at all. It jumps to Day
+                      // view for this date now.
+                      <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); onShowDay(dateStr); }}
+                        className="min-h-9 px-1 text-[10px] text-ih-fg-3 font-bold underline"
+                      >
+                        {m.calendar_more_events({ count: dayEvents.length - 3 })}
+                      </button>
                     )}
                   </div>
                 </div>

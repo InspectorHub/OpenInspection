@@ -1,6 +1,6 @@
 {
-  "_comment": "Mutating routes with no principal guard (requireRole, requireCapability, ...). Each entry needs a category from CATEGORIES in scripts/lib/mutating-route-guards.mjs and a reason verified in the handler. The list may only shrink: lower maxEntries when you remove one. needs-owner-decision is temporary. maxEntries went 67 to 68 for one new entry, the public audit export request (POST /api/public/verify/:envelopeId/export): it is public by design, with its own knowledge check, attempt counters and bot challenge, so it has no principal to guard it with.",
-  "maxEntries": 68,
+  "_comment": "Mutating routes with no principal guard (requireRole, requireCapability, ...). Each entry needs a category from CATEGORIES in scripts/lib/mutating-route-guards.mjs and a reason verified in the handler. The list may only shrink: lower maxEntries when you remove one. needs-owner-decision is temporary. maxEntries went 67 to 68 for one new entry, the public audit export request (POST /api/public/verify/:envelopeId/export): it is public by design, with its own knowledge check, attempt counters and bot challenge, so it has no principal to guard it with. maxEntries went 68 to 69 for one new entry, the pre-confirm deposit hold (POST /api/public/book/{tenant}/deposit-intent): it is public by design, rate-limited, and mints a hold (manual capture) that moves no money and writes no row, so it has no principal to guard it with.",
+  "maxEntries": 69,
   "entries": {
     "server/api/public/verify-export.ts::POST /verify/:envelopeId/export": {
       "category": "public-by-design",
@@ -181,6 +181,10 @@
     "server/api/public/deposit-intent.ts::POST /inspections/{id}/deposit-intent": {
       "category": "public-by-design",
       "reason": "/api/public/ prefix: a client paying a booking deposit before any account; rate-limited, refuses once the visit is under way"
+    },
+    "server/api/public/deposit-draft-intent.ts::POST /book/{tenant}/deposit-intent": {
+      "category": "public-by-design",
+      "reason": "/api/public/ prefix: a visitor holding a card for a booking deposit before any account or booking; rate-limited, mints a hold (manual capture) that moves no money and writes no row"
     },
     "server/api/csp-report.ts::POST /csp-report": {
       "category": "public-by-design",

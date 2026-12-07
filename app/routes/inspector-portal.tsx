@@ -16,6 +16,7 @@ import { StatutoryDeliverable } from "~/components/statutory/StatutoryDeliverabl
 import { PublishNotice } from "~/components/inspector-portal/PublishNotice";
 import { PeopleEditor } from "~/components/inspection/PeopleEditor";
 import { RouteErrorNotice } from "~/components/RouteErrorNotice";
+import { useCreatedToast } from "~/hooks/useCreatedToast";
 import { InspectionSettingsCard } from "~/components/inspector-portal/InspectionSettingsCard";
 import { ScheduleCard } from "~/components/inspector-portal/ScheduleCard";
 import { ServicesCard } from "~/components/inspector-portal/ServicesCard";
@@ -56,6 +57,8 @@ export async function action({ request, params, context }: Route.ActionArgs) {
 export { reportActions, shouldShowPublishGate } from "~/lib/inspector-portal-report-actions";
 
 export default function InspectionHubPage() {
+  // #513 — toast once when landing here straight after creating the booking.
+  useCreatedToast();
   const data = useLoaderData<typeof loader>();
   const page = useInspectionHubPage(data);
   const {

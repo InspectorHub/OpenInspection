@@ -114,6 +114,17 @@ export const PublicBookingSchema = z.object({
     // Track L (D6, path A) — unchecked SMS opt-in. When true, the submit records a
     // `granted` SMS consent event (captured_via=booking_form) for the client contact.
     smsOptin: z.boolean().optional().openapi({ example: false }).describe('Client self-book SMS opt-in (TCPA consent). When true, records a granted consent event.'),
+    // Issue #509 — the card hold this booking is submitted with. When the
+    // workspace asks for a deposit and can take cards, the booking is only
+    // created once the server has verified this hold (status
+    // `requires_capture`, this draft, exactly the deposit owed) and captured
+    // it — a declined card must not leave a confirmed booking behind.
+    // Omitted when no deposit is due, or when the company cannot take cards
+    // (then the deposit stays owed and is collected afterwards, as before).
+    depositPreauth: z.object({
+        paymentIntentId: z.string().trim().min(1).max(100).openapi({ example: 'pi_3O...' }).describe('Stripe PaymentIntent id of the pre-booking deposit hold, minted through POST /api/public/book/:tenant/deposit-intent.'),
+        draftToken: z.string().trim().min(1).max(100).openapi({ example: '550e8400-e29b-41d4-a716-446655440000' }).describe('The booking draft token the hold was minted for; must match the intent metadata.'),
+    }).optional().openapi({ description: 'Pre-booking deposit hold, required when a deposit is due and the company can take cards.' }),
     // The language the client asked to be addressed in, stored on their
     // contact. Optional with NO default: an omitted choice must stay NULL,
     // because a stored value is a stated preference and only a stated
@@ -195,10 +206,16 @@ export const BookingResponseSchema = createApiResponseSchema(z.object({
     requestId: z.string().optional().openapi({ example: 'req-abc12345' }),
     inspectionIds: z.array(z.string().trim().min(1)).optional().openapi({ description: 'All inspection ids in the request' }),
     // What the booking OWES up front, frozen at this moment. 0 (the default for
-    // every workspace) means no payment step is shown. Never what was paid —
-    // nothing has been at this point, and only the Stripe webhook says otherwise.
+    // every workspace) means no payment step is shown.
     depositRequiredCents: z.number().int().optional().openapi({ example: 9000 })
         .describe('Deposit owed on this booking in integer cents; 0 when the workspace asks for none.'),
+    // What of that deposit was already collected with this submission — the
+    // pre-booking hold, captured once the booking existed. Present when a
+    // hold was verified and captured; the confirmation step reads it to show
+    // "deposit collected" instead of offering payment again. The ledger row
+    // itself is still written by the Stripe webhook.
+    depositPrepaidCents: z.number().int().optional().openapi({ example: 9000 })
+        .describe('Deposit collected with this booking in integer cents, via the pre-booking card hold. Absent when no hold was presented.'),
 })).openapi('BookingResponse');
 
 export const AvailabilityListResponseSchema = createApiResponseSchema(z.array(z.object({

@@ -305,12 +305,15 @@ describe('PATCH /api/inspections/:id/schedule', () => {
             scheduledStartMs: START_MS, durationMin: 60, leadInspectorId: LEAD_A,
         });
         expect(res.status).toBe(200);
-        const body = await res.json() as { data: { conflicts: Array<{ inspectionId: string; inspectorId: string }> } };
+        const body = await res.json() as { data: { conflicts: Array<{ inspectionId: string; inspectorId: string; startMs: number; endMs: number }> } };
         expect(body.data.conflicts).toEqual([{
             inspectionId: OTHER_INSP,
             propertyAddress: '2 Other St',
             date: '2026-06-01',
             inspectorId: LEAD_A,
+            // #511 — the conflict carries its window, so the warning can name the time.
+            startMs: START_MS,
+            endMs: START_MS + 60 * 60_000,
         }]);
         expect((await readRow(db))?.date).toBe('2026-06-01');
     });

@@ -61,11 +61,18 @@ export function useWizardServices() {
     setPriceOverrides(new Map());
   }
 
+  /** #510 — restore a saved draft's services + price overrides. */
+  function restoreServices(serviceIds: string[], priceOverrides: Array<[string, number]>) {
+    setServices(new Set(serviceIds));
+    setPriceOverrides(new Map(priceOverrides));
+  }
+
   return {
     services,
     priceOverrides,
     toggleService,
     handlePriceOverrideChange,
     resetServices,
+    restoreServices,
   };
 }

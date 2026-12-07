@@ -1,4 +1,7 @@
+import { Link } from "react-router";
 import { Button, Modal } from "@core/shared-ui";
+import { useDisplayLocale, useSchedulingTimeZone } from "~/hooks/useSessionContext";
+import { conflictTimeRange } from "~/lib/conflict-time";
 import { m } from "~/paraglide/messages";
 import type { ScheduleConflict } from "./dispatch-helpers";
 
@@ -24,6 +27,9 @@ export function ConflictModal({
   conflicts: ScheduleConflict[];
   onClose: () => void;
 }) {
+  const locale = useDisplayLocale();
+  const timeZone = useSchedulingTimeZone();
+
   return (
     <Modal
       open={open}
@@ -33,15 +39,24 @@ export function ConflictModal({
     >
       <p className="text-[13px] text-ih-fg-2">{m.dispatch_conflict_body()}</p>
       <ul className="mt-3 space-y-2">
-        {conflicts.map((conflict) => (
-          <li
-            key={`${conflict.inspectionId}-${conflict.inspectorId}`}
-            className="rounded-lg border border-ih-border bg-ih-bg-muted px-3 py-2 text-[12px] text-ih-fg-2"
-          >
-            <span className="font-bold">{conflict.propertyAddress}</span>
-            <span className="ml-2 text-ih-fg-3">{conflict.date}</span>
-          </li>
-        ))}
+        {conflicts.map((conflict) => {
+          // #511 — the same fix as the wizard warning: an address alone does
+          // not let the dispatcher judge the overlap. Each collision shows
+          // its time in the scheduling zone and links to the job.
+          const time = conflictTimeRange(conflict, { locale, timeZone });
+          return (
+            <li
+              key={`${conflict.inspectionId}-${conflict.inspectorId}`}
+              className="rounded-lg border border-ih-border bg-ih-bg-muted px-3 py-2 text-[12px] text-ih-fg-2"
+            >
+              <Link to={`/inspections/${conflict.inspectionId}`} className="font-bold underline">
+                {conflict.propertyAddress}
+              </Link>
+              {time && <span className="ml-2 text-ih-fg-3">{time}</span>}
+              {!time && <span className="ml-2 text-ih-fg-3">{conflict.date}</span>}
+            </li>
+          );
+        })}
       </ul>
     </Modal>
   );

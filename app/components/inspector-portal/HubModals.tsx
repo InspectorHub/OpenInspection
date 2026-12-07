@@ -6,6 +6,7 @@
  */
 import { PublishGateModal } from "@core/field-ui/components/editor/PublishGateModal";
 import { formatCents } from "~/lib/hub-blocks";
+import { editorJumpHref } from "~/lib/editor-jump-href";
 import { INSPECTION_STATUS } from "~/lib/status";
 import { Modal } from "@core/shared-ui";
 import { SendAgreementModal } from "~/components/agreements/SendAgreementModal";
@@ -30,6 +31,7 @@ export function HubModals({ page }: { page: HubPageState }) {
     agreementModal,
     paymentModal,
     publishModal,
+    handlePublishClick,
     gateReadiness,
     gateOpen,
     setGateOpen,
@@ -123,21 +125,27 @@ export function HubModals({ page }: { page: HubPageState }) {
         error={publishModal.error}
         onClose={() => publishModal.setOpen(false)}
         onPublishSubmit={setLastPublishNotice}
+        // #496 — the unresolved count is a way back to the list, not a dead
+        // number: re-running the readiness check re-opens the gate modal
+        // with the tappable rows when anything still blocks.
+        onShowBlockers={() => {
+          publishModal.setOpen(false);
+          void handlePublishClick();
+        }}
         // Rating-model scheme v11.6, §4 — the summary-check section, from
         // the same fresh readiness check the Publish button just ran. The
-        // jump leaves the Hub for the editor; the modal closes with the
-        // route, and re-entering publish re-runs the check, so a fixed item
-        // has dropped out of the list.
+        // jump leaves the Hub for the editor at that item; the modal closes
+        // with the route, and re-entering publish re-runs the check, so a
+        // fixed item has dropped out of the list.
         summaryCheck={gateReadiness?.summaryCheck ?? null}
         summaryNc={statutoryForm.available}
-        onJumpToSummaryItem={() => navigate(`/inspections/${inspection.id}/edit`)}
+        onJumpToSummaryItem={(row) => navigate(editorJumpHref(inspection.id, { sectionId: row.sectionId, itemId: row.itemId }))}
       />
 
       {/* Publish pre-flight gate — the defect list the hub used to show only
           as a count, in the editor's own PublishGateModal. onJump navigates
-          into the editor, where defects get fixed: the editor has no
-          per-defect deep link yet, so this lands on the editor for the
-          inspection and the list names section › item › defect. onProceed is
+          into the editor AT the defect (#496): its section/item, with the
+          missing field focused. onProceed is
           the IA-7 warning path ("Publish anyway") — it opens the publish
           dialog with the soft gaps acknowledged. */}
       <PublishGateModal
@@ -148,9 +156,18 @@ export function HubModals({ page }: { page: HubPageState }) {
           setGateOpen(false);
           publishModal.setOpen(true);
         }}
-        onJump={() => {
+        onJump={(b) => {
           setGateOpen(false);
-          navigate(`/inspections/${inspection.id}/edit`);
+          navigate(editorJumpHref(inspection.id, {
+            sectionId: b.sectionId,
+            itemId: b.itemId,
+            defectId: b.cannedId,
+            field: b.missing[0],
+          }));
+        }}
+        onJumpToSummaryItem={(row) => {
+          setGateOpen(false);
+          navigate(editorJumpHref(inspection.id, { sectionId: row.sectionId, itemId: row.itemId }));
         }}
       />
 
@@ -166,6 +183,12 @@ export function HubModals({ page }: { page: HubPageState }) {
             setSendReportOpen(false);
             setAddPersonSignal((n) => n + 1);
           }}
+          // #505 — the double-notify warning: the dialog loads the Outbox
+          // delivery rows and warns when the automation already reached (or
+          // queued) a ticked person for this version (publishedAt is
+          // seconds; the warning bounds on epoch-ms).
+          inspectionId={inspection.id}
+          publishedAtMs={page.publishedAt != null ? page.publishedAt * 1000 : null}
         />
       )}
 

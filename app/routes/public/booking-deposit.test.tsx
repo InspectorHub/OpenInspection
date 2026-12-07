@@ -100,7 +100,7 @@ describe("the deposit is quoted before the client commits", () => {
     renderBooking({ depositPolicy: { type: "percent", percent: 20 } });
     await walkTo("confirm");
     expect(await screen.findByText("Deposit due today")).toBeTruthy();
-    expect(screen.getByText(/asked for a \$90\.00 deposit to hold this slot/)).toBeTruthy();
+    expect(screen.getByText(/A \$90\.00 deposit is due to confirm this booking/)).toBeTruthy();
   });
 
   it("says nothing at all when the workspace asks for no deposit", async () => {
@@ -122,37 +122,56 @@ describe("the deposit is quoted before the client commits", () => {
   });
 });
 
-describe("the payment step appears only after the booking exists", () => {
+// #509 — the hold is collected BEFORE the booking exists, so there is no
+// pay-after-booking step any more: without an authorized hold the confirm
+// click is refused and nothing is submitted, and the appointment is not
+// booked yet, so no panel may say it is.
+describe("the hold is collected before the booking exists", () => {
   const submitBooking = async (response: unknown) => {
-    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response(JSON.stringify(response), { status: 200, headers: { "content-type": "application/json" } }),
     );
     renderBooking({ depositPolicy: { type: "percent", percent: 20 } });
     await walkTo("confirm");
-    fireEvent.click(await screen.findByText("Request Inspection"));
+    return fetchSpy;
   };
 
-  it("shows it when the server froze an amount, and says the appointment is already booked", async () => {
-    await submitBooking({ success: true, data: { success: true, inspectionId: "insp-a", depositRequiredCents: 9000 } });
-    expect(await screen.findByText("Deposit to hold your slot")).toBeTruthy();
-    expect(await screen.findByText("Pay $90.00 deposit")).toBeTruthy();
-    // The single most important sentence on this panel.
-    expect(screen.getByText(/Your appointment is already booked/)).toBeTruthy();
+  it("refuses to submit without the hold, and says the deposit comes first", async () => {
+    const fetchSpy = await submitBooking({ success: true, data: { success: true, inspectionId: "insp-a", depositRequiredCents: 9000 } });
+    // The hold panel is on the confirm step, before the booking exists.
+    expect(await screen.findByText("Deposit to confirm your booking")).toBeTruthy();
+    // Walking the wizard may fetch availability; only the submit click counts.
+    fetchSpy.mockClear();
+    fireEvent.click(await screen.findByText("Request Inspection"));
+    // The click is refused: the booking is not submitted without the hold.
+    expect(await screen.findByText(/A deposit is due before this booking can be confirmed/)).toBeTruthy();
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(screen.queryByText("Deposit to hold your slot")).toBeNull();
+    expect(screen.queryByText(/Your appointment is already booked/)).toBeNull();
   });
 
-  it("shows no payment step when the server froze nothing", async () => {
-    await submitBooking({ success: true, data: { success: true, inspectionId: "insp-a", depositRequiredCents: 0 } });
+  it("shows no hold panel and submits straight through when nothing is owed", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({ success: true, data: { success: true, inspectionId: "insp-a", depositRequiredCents: 0 } }), {
+        status: 200, headers: { "content-type": "application/json" },
+      }),
+    );
+    renderBooking({ depositPolicy: null });
+    await walkTo("confirm");
+    expect(screen.queryByText("Deposit to confirm your booking")).toBeNull();
+    fireEvent.click(await screen.findByText("Request Inspection"));
     await waitFor(() => expect(screen.getByText("Request Submitted")).toBeTruthy());
     expect(screen.queryByText("Deposit to hold your slot")).toBeNull();
   });
 
-  it("trusts the SERVER amount, not the client-side quote", async () => {
-    // An operator overrode the deposit to $50 between the page load and the
-    // submit. The panel must charge what the order says, not what the form
-    // guessed from the catalogue.
-    await submitBooking({ success: true, data: { success: true, inspectionId: "insp-a", depositRequiredCents: 5000 } });
-    expect(await screen.findByText("Pay $50.00 deposit")).toBeTruthy();
-    expect(screen.queryByText("Pay $90.00 deposit")).toBeNull();
+  it("quotes the client-side amount on the hold panel before submit", async () => {
+    // The server's frozen amount only matters at submit verification (the
+    // server refuses a hold that does not match what it computed); the panel
+    // the visitor sees first quotes the catalogue figure.
+    renderBooking({ depositPolicy: { type: "percent", percent: 20 } });
+    await walkTo("confirm");
+    expect(await screen.findByText("Deposit to confirm your booking")).toBeTruthy();
+    expect(screen.getByText("Pay $90.00 deposit")).toBeTruthy();
   });
 });
 
@@ -218,22 +237,31 @@ describe("when the up-front amount is the whole fee, the wording does not call i
     renderBooking({ depositPolicy: FULL });
     await walkTo("confirm");
     expect(await screen.findByText("Amount due today")).toBeTruthy();
-    expect(screen.getByText(/pay the full fee of \$450\.00 to hold this slot/)).toBeTruthy();
+    expect(screen.getByText(/The full fee of \$450\.00 is due to confirm this booking/)).toBeTruthy();
     expect(screen.queryByText("Deposit due today")).toBeNull();
     expect(screen.queryByText(/deducted from your total/)).toBeNull();
   });
 
-  it("offers a plain Pay button after booking", async () => {
-    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+  it("refuses to submit the full fee without the hold, like a deposit", async () => {
+    // #509 — the whole fee is held before the booking exists, same as a
+    // deposit: no hold, no submit, and no pay-after-booking panel.
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response(JSON.stringify({ success: true, data: { success: true, inspectionId: "insp-a", depositRequiredCents: 45000 } }), {
         status: 200, headers: { "content-type": "application/json" },
       }),
     );
     renderBooking({ depositPolicy: FULL });
     await walkTo("confirm");
+    expect(await screen.findByText("Full fee to confirm your booking")).toBeTruthy();
+    expect(screen.getByText("Pay $450.00")).toBeTruthy();
+    // Walking the wizard may fetch availability; only the submit click counts.
+    fetchSpy.mockClear();
     fireEvent.click(await screen.findByText("Request Inspection"));
-    expect(await screen.findByText("Pay the full fee to hold your slot")).toBeTruthy();
-    expect(await screen.findByText("Pay $450.00")).toBeTruthy();
-    expect(screen.queryByText(/deposit/i)).toBeNull();
+    expect(await screen.findByText(/A deposit is due before this booking can be confirmed/)).toBeTruthy();
+    expect(fetchSpy).not.toHaveBeenCalled();
+    // The hold panel and the summary row stay in full-fee wording: no
+    // "Deposit due today" row and no pay-after-booking panel.
+    expect(screen.queryByText("Deposit due today")).toBeNull();
+    expect(screen.queryByText("Deposit to hold your slot")).toBeNull();
   });
 });

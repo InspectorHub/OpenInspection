@@ -277,4 +277,68 @@ describe('send-report-pdf hourly allowance', () => {
             } finally { vi.useRealTimers(); }
         });
     });
+
+/**
+ * #512 — ad-hoc recipients: a free-typed email that matches nobody on the
+ * inspection is a legitimate recipient, not a 400. The guard still applies
+ * the per-recipient hourly ceiling (keyed by the typed email) and the
+ * dedupe, and a bad contactId is still refused.
+ */
+describe('send-report-pdf ad-hoc recipients', () => {
+    const sendAny = (recipients: Array<{ contactId?: string; email?: string; roleKey: string }>) =>
+        buildApp().fetch(new Request(`https://acme.example.com/api/inspections/${INSP_ID}/send-report-pdf`, {
+            method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ recipients }),
+        }), env(), CTX);
+
+    it('sends to a free-typed email that matches nobody on the inspection', async () => {
+        const res = await sendAny([{ email: 'attorney@example.com', roleKey: 'attorney' }]);
+        expect(res.status).toBe(200);
+        const body = await res.json() as { data?: { sentTo?: string[] } };
+        expect(body.data?.sentTo).toEqual(['attorney@example.com']);
+        expect(sendPdf).toHaveBeenCalledTimes(1);
+        expect(sendPdf.mock.calls[0]?.[0]).toBe('attorney@example.com');
+        expect(await counter('attorney@example.com')).toBe(1);
+    });
+
+    it('sends a mixed batch — a person on the inspection plus an ad-hoc email', async () => {
+        const res = await sendAny([
+            { contactId: CLIENT, roleKey: 'client' },
+            { email: 'attorney@example.com', roleKey: 'attorney' },
+        ]);
+        expect(res.status).toBe(200);
+        const body = await res.json() as { data?: { sentTo?: string[] } };
+        expect(body.data?.sentTo).toEqual(expect.arrayContaining(['jane@example.com', 'attorney@example.com']));
+    });
+
+    it('an ad-hoc email that matches a person on the inspection is that person, not a second seat', async () => {
+        const res = await sendAny([{ email: 'jane@example.com', roleKey: 'client' }]);
+        expect(res.status).toBe(200);
+        const body = await res.json() as { data?: { sentTo?: string[] } };
+        expect(body.data?.sentTo).toEqual(['jane@example.com']);
+    });
+
+    it('the same ad-hoc email twice in one request is refused', async () => {
+        const res = await sendAny([
+            { email: 'attorney@example.com', roleKey: 'attorney' },
+            { email: 'Attorney@example.com', roleKey: 'attorney' },
+        ]);
+        expect(res.status).toBe(400);
+        expect(sendPdf).not.toHaveBeenCalled();
+        expect(await counter('attorney@example.com')).toBe(0);
+    });
+
+    it('the hourly ceiling applies to the ad-hoc email too', async () => {
+        const adHoc = () => sendAny([{ email: 'attorney@example.com', roleKey: 'attorney' }]);
+        for (let i = 0; i < 3; i++) expect((await adHoc()).status).toBe(200);
+        expect(await counter('attorney@example.com')).toBe(3);
+        expect((await adHoc()).status).toBe(429);
+        expect(sendPdf).toHaveBeenCalledTimes(3);
+    });
+
+    it('a bad contactId is still refused', async () => {
+        const res = await sendAny([{ contactId: 'not-on-this-inspection', roleKey: 'client' }]);
+        expect(res.status).toBe(400);
+        expect(sendPdf).not.toHaveBeenCalled();
+    });
+});
 });

@@ -1,7 +1,7 @@
 import type { LoadContext } from "~/lib/load-context";
 import { requireToken } from "~/lib/session.server";
 import { createApi } from "~/lib/api-client.server";
-import { assertAdminOrForbidden, assertOwnerOrForbidden, isStaffRole } from "~/lib/access";
+import { assertAdminOrForbidden, assertOwnerOrForbidden, isAdminRole, isFieldRole, isStaffRole } from "~/lib/access";
 import type { Capability } from "../../server/lib/auth/capabilities";
 
 /**
@@ -102,4 +102,24 @@ export async function requireOwnerLoader(
 ): Promise<{ forbidden: boolean; token: string }> {
   const token = await requireToken(context, request);
   return { ...assertOwnerOrForbidden(await resolveRole(context, token)), token };
+}
+
+/**
+ * Loader-side guard for the offline-package import page (#515). Mirrors the
+ * import endpoint's `requireRole('owner', 'manager', 'inspector')`, which
+ * evaluates `staff` at the inspector tier — so an owner, manager, inspector
+ * or staff member may open the page and import their own inspections. The
+ * endpoint still checks every inspection in the package against the caller's
+ * own permissions (an inspector scoped to their assignments gets a 404 for
+ * one outside them), so opening the page grants nothing by itself. Agents —
+ * who hold no inspections — are forbidden, as is an unresolvable role.
+ */
+export async function requireOfflineImportLoader(
+  context: LoadContext,
+  request: Request,
+): Promise<{ forbidden: boolean; token: string }> {
+  const token = await requireToken(context, request);
+  const role = await resolveRole(context, token);
+  const forbidden = role === undefined || (!isAdminRole(role) && !isFieldRole(role) && !isStaffRole(role));
+  return { forbidden, token };
 }

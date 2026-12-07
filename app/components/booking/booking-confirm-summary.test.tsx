@@ -30,9 +30,18 @@ const BASE = {
     clientEmail: "dana@example.com",
     depositQuoteCents: 0,
     depositDueCents: null,
+    depositPrepaidCents: 0,
+    paymentsAvailable: false,
     bookedInspectionId: null,
     currency: "USD",
     companyName: "Acme Inspections",
+    tenant: "acme",
+    depositDueBeforeConfirm: false,
+    draftToken: "draft-1",
+    preauth: null,
+    authorizeDeposit: () => {},
+    resetDepositDraft: () => {},
+    saveDraft: () => {},
 };
 
 function renderConfirm(over: Record<string, unknown> = {}) {
@@ -96,5 +105,46 @@ describe("booking confirmation — after submitting", () => {
         renderConfirm(submitted);
         expect(document.body.textContent).not.toMatch(/\d{4}-\d{2}-\d{2}/);
         expect(document.body.textContent).not.toMatch(/T\d{2}:\d{2}/);
+    });
+});
+
+describe("booking confirm — the deposit is collected before the booking (#509)", () => {
+    it("asks for the deposit before confirming, not after booking", () => {
+        renderConfirm({ depositQuoteCents: 9000, depositDueBeforeConfirm: true });
+        expect(screen.getByText("Deposit to confirm your booking")).toBeTruthy();
+        expect(document.body.textContent).toMatch(/A \$90\.00 deposit is due to confirm this booking/);
+        // DISCRIMINATING: the old copy promised the deposit came after the booking.
+        expect(document.body.textContent).not.toMatch(/After you book/);
+    });
+
+    it("offers no prepay step when the company cannot take cards", () => {
+        renderConfirm({ depositQuoteCents: 9000, depositDueBeforeConfirm: false, paymentsAvailable: false });
+        expect(document.body.textContent).not.toMatch(/Deposit to confirm your booking/);
+        expect(document.body.textContent).toMatch(/A \$90\.00 deposit is due to confirm this booking/);
+    });
+
+    it("offers no prepay step when no deposit is due", () => {
+        renderConfirm({ depositQuoteCents: 0, depositDueBeforeConfirm: false });
+        expect(document.body.textContent).not.toMatch(/Deposit to confirm your booking/);
+    });
+});
+
+describe("booking confirmation — the deposit already collected", () => {
+    const submitted = {
+        message: { ok: true, text: "We'll confirm by email shortly." },
+        inspectionDate: "2026-09-16",
+        depositDueCents: 9000,
+    };
+
+    it("says the deposit was collected instead of offering to pay it again", () => {
+        renderConfirm({ ...submitted, depositPrepaidCents: 9000, paymentsAvailable: true });
+        expect(document.body.textContent).toMatch(/Your \$90\.00 deposit has been collected/);
+        expect(document.body.textContent).not.toMatch(/Pay \$90\.00 deposit/);
+    });
+
+    it("still offers the post-booking panel when the deposit was not prepaid", () => {
+        renderConfirm({ ...submitted, depositPrepaidCents: 0, paymentsAvailable: true, bookedInspectionId: "insp-1" });
+        expect(screen.getByRole("button", { name: /Pay \$90\.00 deposit/ })).toBeTruthy();
+        expect(document.body.textContent).not.toMatch(/has been collected/);
     });
 });

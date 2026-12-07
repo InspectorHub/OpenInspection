@@ -114,4 +114,15 @@ describe("stepBlockedReason", () => {
         expect(blocked).toBeTruthy();
         expect(blocked).not.toBe(stepBlockedReason("confirm", { ...ok, date: "" }));
     });
+
+    it("#502 — a failed templates load names the load, not the missing pick", () => {
+        const failed = stepBlockedReason("property", { ...ok, templateId: "", templatesFailed: true });
+        expect(failed).toBeTruthy();
+        expect(failed).toMatch(/couldn't load/i);
+        expect(failed).not.toBe(stepBlockedReason("property", { ...ok, templateId: "" }));
+    });
+
+    it("#502 — a loaded template still gates normally once the load succeeds", () => {
+        expect(stepBlockedReason("property", { ...ok, templateId: "", templatesFailed: false })).toMatch(/template/i);
+    });
 });
