@@ -15,6 +15,7 @@ import { describe, expect, it } from "vitest";
 import {
   ALL_DAY_MAX_ENTRIES,
   ALL_DAY_MIN_PX,
+  ALL_DAY_PADDING_PX,
   allDayStripPx,
   maxUntimedCount,
   type DispatchInspector,
@@ -41,7 +42,13 @@ const ROSTER: DispatchInspector[] = [
 describe("all-day strip height", () => {
   it("keeps the 40px minimum when the strip is empty", () => {
     expect(allDayStripPx(0)).toBe(ALL_DAY_MIN_PX);
-    expect(allDayStripPx(1)).toBe(ALL_DAY_MIN_PX);
+  });
+
+  it("#501 — one entry is padding plus one 36px row, not the 40px minimum", () => {
+    // Strip rows are the 36px touch floor now (they were 21px), so a single
+    // entry needs its own row height rather than fitting inside the empty
+    // strip's minimum.
+    expect(allDayStripPx(1)).toBe(ALL_DAY_PADDING_PX + 36);
   });
 
   it("grows past 40px at TWO entries — the measured clipping point", () => {

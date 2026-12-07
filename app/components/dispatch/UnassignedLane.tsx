@@ -22,12 +22,15 @@ export function UnassignedLane({
   onDragStartItem,
   onDragEndItem,
   onDropItem,
+  onMoveItem,
 }: {
   items: DispatchItem[];
   draggingId: string | null;
   onDragStartItem: (id: string) => void;
   onDragEndItem: () => void;
   onDropItem: (event: React.DragEvent<HTMLElement>) => void;
+  /** #501 — open the touch "Move" dialog for this card. */
+  onMoveItem: (item: DispatchItem) => void;
 }) {
   const sorted = [...items].sort((a, b) => {
     const am = minutesOfDay(a.startTime);
@@ -100,6 +103,17 @@ export function UnassignedLane({
                     {item.startTime ?? m.dispatch_column_untimed()}
                   </p>
                 </div>
+                {/* #501 — the touch alternative to dragging out of the lane. */}
+                {isDraggableItem(item) && (
+                  <button
+                    type="button"
+                    onClick={() => onMoveItem(item)}
+                    aria-label={m.dispatch_move_title()}
+                    className="h-9 shrink-0 self-center rounded-md border border-ih-border px-2 text-[11px] font-bold text-ih-fg-2 hover:bg-ih-bg-muted"
+                  >
+                    {m.dispatch_move_button()}
+                  </button>
+                )}
               </div>
             </div>
           ))

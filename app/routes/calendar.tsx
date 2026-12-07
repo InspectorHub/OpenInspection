@@ -279,7 +279,8 @@ export default function CalendarPage() {
       setBlockDrawerOpen(true);
       return;
     }
-    if (ev.extendedProps?.kind === "external_busy") return;
+    // #501 — external busy time used to swallow the tap entirely. It opens
+    // the modal now, which says "busy — no details" instead of nothing.
     setSelectedEvent(ev);
     setEventModalOpen(true);
   };
@@ -376,6 +377,11 @@ export default function CalendarPage() {
           setDragTarget={setDragTarget}
           handleDrop={handleDrop}
           handleEventClick={handleEventClick}
+          onShowDay={(dateStr) => {
+            const [y, mo, d] = dateStr.split("-").map(Number);
+            goToDate(new Date(y, mo - 1, d));
+            setViewMode("day");
+          }}
         />
       )}
 
@@ -409,11 +415,13 @@ export default function CalendarPage() {
 
       {selectedEvent && (
         <CalendarEventModal
+          key={selectedEvent.id}
           event={selectedEvent}
           open={eventModalOpen}
           displayTz={displayTz}
           locale={locale}
           onClose={() => setEventModalOpen(false)}
+          onMove={handleDrop}
         />
       )}
 

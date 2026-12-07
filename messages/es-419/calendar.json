@@ -109,5 +109,16 @@
   "calendar_block_conflict_back": "Volver",
   "calendar_reschedule_failed_generic": "No se pudo guardar el cambio. Inténtalo de nuevo.",
   "calendar_reschedule_failed": "No se pudo mover al {date}. {reason}",
-  "calendar_reschedule_moved": "Movido al {date}"
+  "calendar_reschedule_moved": "Movido al {date}",
+  "calendar_more_events": "+{count} más",
+  "calendar_event_external_busy": "Ocupado — sin detalles disponibles.",
+  "calendar_event_move_title": "Mover a…",
+  "calendar_event_move_date_label": "Nueva fecha",
+  "calendar_event_move_button": "Mover",
+  "dispatch_move_title": "Mover inspección",
+  "dispatch_move_date_label": "Fecha",
+  "dispatch_move_time_label": "Hora",
+  "dispatch_move_inspector_label": "Inspector",
+  "dispatch_move_unassigned": "Sin asignar",
+  "dispatch_move_button": "Mover"
 }

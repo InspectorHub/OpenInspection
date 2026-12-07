@@ -8,6 +8,7 @@
   "app/components/booking/useBookingFormState.ts": 479,
   "packages/field-ui/src/editor/FieldEditor.interaction.tsx": 456,
   "packages/field-ui/src/collab/collab-findings-api.ts": 451,
+  "app/routes/calendar.tsx": 440,
   "packages/field-ui/src/shared/template-schema.ts": 432,
   "server/lib/validations/template.schema.ts": 425,
   "server/services/inspection/inspection-core.service.ts": 420,

@@ -61,7 +61,7 @@ export function WeekView({
                       onClick={(e) => { e.stopPropagation(); handleEventClick(ev); }}
                       draggable={isEventDraggable(ev)}
                       onDragStart={(e) => e.dataTransfer.setData("text/plain", ev.id)}
-                      className={`w-full text-left px-1 py-0.5 rounded text-[10px] font-medium text-white truncate mb-0.5 ${eventColor(ev)}`}
+                      className={`w-full min-h-9 flex items-center text-left px-1 py-1 rounded text-[10px] font-medium text-white truncate mb-0.5 ${eventColor(ev)}`}
                     >
                       {ev.title}
                     </button>
@@ -100,7 +100,7 @@ export function WeekView({
                           onClick={(e) => { e.stopPropagation(); handleEventClick(ev); }}
                           draggable={isEventDraggable(ev)}
                           onDragStart={(e) => e.dataTransfer.setData("text/plain", ev.id)}
-                          className={`w-full text-left px-1 py-0.5 rounded text-[10px] font-medium text-white truncate mb-0.5 ${eventColor(ev)}`}
+                          className={`w-full min-h-9 flex items-center text-left px-1 py-1 rounded text-[10px] font-medium text-white truncate mb-0.5 ${eventColor(ev)}`}
                         >
                           {ev.title}
                         </button>

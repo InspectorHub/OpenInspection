@@ -164,11 +164,14 @@ export function bucketColumn(items: DispatchItem[], inspectorId: string): Column
 /* ------------------------------------------------------------------ */
 
 /** One strip entry: `px-2 py-0.5 text-[11px]` measured at ~20.5px in Chrome. */
-const ALL_DAY_ENTRY_PX = 21;
+/** #501 — one strip row is 36px: the touch floor. It used to be 21px, a row
+ *  no thumb could mean, and an untimed job could only be given a time by
+ *  dragging it. The strip math below follows this constant. */
+const ALL_DAY_ENTRY_PX = 36;
 /** `space-y-1` between entries. */
 const ALL_DAY_GAP_PX = 4;
 /** The strip's own `p-1`, top and bottom. */
-const ALL_DAY_PADDING_PX = 8;
+export const ALL_DAY_PADDING_PX = 8;
 /** The original fixed `h-10`, kept as the FLOOR so an empty board looks the same. */
 export const ALL_DAY_MIN_PX = 40;
 /** Beyond this the strip scrolls instead of growing — a strip taller than the

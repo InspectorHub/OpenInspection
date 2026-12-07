@@ -5,6 +5,7 @@ import { m } from "~/paraglide/messages";
 import { pushToast } from "~/hooks/useToast";
 import { UnassignedLane } from "./UnassignedLane";
 import { ConflictModal } from "./ConflictModal";
+import { DispatchMoveDialog } from "./DispatchMoveDialog";
 import { InspectorColumn, TimeGutter } from "./DispatchColumn";
 import {
   allDayStripPx,
@@ -57,6 +58,9 @@ export function DispatchBoard({ board }: { board: DispatchPayload }) {
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [hover, setHover] = useState<{ inspectorId: string; minute: number } | null>(null);
   const [blocked, setBlocked] = useState<ScheduleConflict[] | null>(null);
+  // #501 — the card the touch "Move" dialog is open for, with the inspector
+  // whose column it came from (the dialog's assignee seed; "" for the lane).
+  const [moveTarget, setMoveTarget] = useState<{ item: DispatchItem; inspectorId: string } | null>(null);
 
   const byId = useMemo(
     () => new Map(board.items.map((item) => [item.id, item])),
@@ -181,6 +185,7 @@ export function DispatchBoard({ board }: { board: DispatchPayload }) {
             onDragStartItem={setDraggingId}
             onDragEndItem={() => setDraggingId(null)}
             onDropItem={dropOnLane}
+            onMoveItem={(item) => setMoveTarget({ item, inspectorId: "" })}
           />
 
           {board.inspectors.length === 0 ? (
@@ -218,6 +223,7 @@ export function DispatchBoard({ board }: { board: DispatchPayload }) {
                     onDragLeaveAxis={() => setHover(null)}
                     onDropAxis={(event) => dropOnColumn(inspector.id, event)}
                     slotIntervalMin={board.slotIntervalMin}
+                    onMoveItem={(item) => setMoveTarget({ item, inspectorId: inspector.id })}
                   />
                 ))}
               </div>
@@ -231,6 +237,19 @@ export function DispatchBoard({ board }: { board: DispatchPayload }) {
         conflicts={blocked ?? []}
         onClose={() => setBlocked(null)}
       />
+
+      {moveTarget && (
+        <DispatchMoveDialog
+          key={moveTarget.item.id}
+          item={moveTarget.item}
+          boardDate={board.date}
+          currentInspectorId={moveTarget.inspectorId}
+          inspectors={board.inspectors}
+          open
+          onClose={() => setMoveTarget(null)}
+          onMove={(item, startMs, leadInspectorId) => move(item, startMs, leadInspectorId)}
+        />
+      )}
     </>
   );
 }
