@@ -121,10 +121,15 @@ export function usePhonePositionUrl(ctx: {
       return;
     }
     const url = buildPhonePositionSearch(window.location.search, desired);
+    // An empty search builds to "": passing "" to pushState/replaceState
+    // resolves against the document URL — query included — so the section
+    // param would survive a trip back to the inspection level. The
+    // pathname is the position-less URL.
+    const target = url || window.location.pathname;
     if (isForwardPhoneStep(prevRef.current, desired)) {
-      window.history.pushState(null, "", url);
+      window.history.pushState(null, "", target);
     } else {
-      window.history.replaceState(null, "", url);
+      window.history.replaceState(null, "", target);
     }
     prevRef.current = desired;
   }, [isPhone, phoneSectionId, state.activeItemId, state.currentSection, setPhoneSectionId]);

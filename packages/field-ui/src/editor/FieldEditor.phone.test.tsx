@@ -224,6 +224,18 @@ describe("phone stack (#489): inspection → section → item, position in the U
     expect(fake.exitCount).toBe(1);
   });
 
+  it("back to the inspection level drops the section from the URL", async () => {
+    const fake = mount(null, true);
+    await openItem();
+    fireEvent.click(screen.getByRole("button", { name: m.common_back() }));
+    fireEvent.click(screen.getByRole("button", { name: m.common_back() }));
+    expect(await screen.findByTestId("phone-stack")).toHaveAttribute("data-level", "inspection");
+    // replaceState with "" resolves against the document URL — query
+    // included — so a bare "" would have left ?section= behind.
+    await waitFor(() => expect(window.location.search).not.toContain("section="));
+    expect(fake.exitCount).toBe(0);
+  });
+
   it("the section list opens a section's items, and an item there opens the item — with the URL following", async () => {
     const fake = mount(null, true);
     await openItem();
