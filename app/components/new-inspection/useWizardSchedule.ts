@@ -63,6 +63,14 @@ export function useWizardSchedule(schedulingTz: string, initialDate?: string) {
     setInspectorId("");
   }
 
+  /** #510 — restore a saved draft's schedule + team fields. */
+  function restoreSchedule(d: { date: string; time: string; soloMode: boolean; inspectorId: string }) {
+    setDate(d.date);
+    setTime(d.time);
+    setSoloMode(d.soloMode);
+    setInspectorId(d.inspectorId);
+  }
+
   return {
     date,
     setDate,
@@ -75,5 +83,6 @@ export function useWizardSchedule(schedulingTz: string, initialDate?: string) {
     conflictFetcher,
     holidayFetcher,
     resetSchedule,
+    restoreSchedule,
   };
 }

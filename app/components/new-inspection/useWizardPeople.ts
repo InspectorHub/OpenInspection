@@ -95,6 +95,34 @@ export function useWizardPeople() {
     setNewAgentEmail("");
   }
 
+  /**
+   * #510 — restore a saved draft's people fields. Sets the raw state rather
+   * than going through the search controls: a draft is already-resolved
+   * answers, not a query to re-run.
+   */
+  function restorePeople(d: {
+    clientName: string;
+    clientEmail: string;
+    clientPhone: string;
+    pickedClientId: string | null;
+    selectedAgent: AgentResult | null;
+    newAgentMode: boolean;
+    newAgentName: string;
+    newAgentEmail: string;
+  }) {
+    setClientName(d.clientName);
+    setClientEmail(d.clientEmail);
+    setClientPhone(d.clientPhone);
+    setPickedClientId(d.pickedClientId);
+    setSelectedAgent(d.selectedAgent);
+    setNewAgentMode(d.newAgentMode);
+    setNewAgentName(d.newAgentName);
+    setNewAgentEmail(d.newAgentEmail);
+    setAgentSearch("");
+    clientSearchCtl.setDropdownOpen(false);
+    agentSearchCtl.setDropdownOpen(false);
+  }
+
   return {
     agentSearch,
     agentSearchCtl,
@@ -119,5 +147,6 @@ export function useWizardPeople() {
     enableNewAgentMode,
     clientNameMissing,
     resetPeople,
+    restorePeople,
   };
 }

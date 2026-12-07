@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { useGuardedSubmit } from "~/hooks/useGuardedSubmit";
 import { buildWizardSteps, stepBlockedReason, type WizardStepId } from "~/lib/wizard-steps";
-import { summariseNewInspection } from "~/lib/wizard-review";
+import { useWizardCreate } from "./new-inspection/useWizardCreate";
+import { useWizardDraft, type WizardDraftState } from "./new-inspection/useWizardDraft";
 import { orderTemplatesForPicker } from "~/lib/template-order";
 import { buildWizardCreatePayload, INSPECTION_PROPERTY_TYPES } from "~/lib/wizard-submit";
 import { PropertyStep } from "./new-inspection/PropertyStep";
@@ -15,6 +15,8 @@ import { stepLabel, type WizardTemplate, type WizardService, type WizardTeamMemb
 import { useWizardPeople } from "./new-inspection/useWizardPeople";
 import { useWizardSchedule } from "./new-inspection/useWizardSchedule";
 import { useWizardServices } from "./new-inspection/useWizardServices";
+import { useWizardSummary } from "./new-inspection/useWizardSummary";
+import { WizardNotices } from "./new-inspection/WizardNotices";
 
 import { PageHeader } from "@core/shared-ui";
 import { civilToInstantISO } from "~/lib/civil-time";
@@ -38,6 +40,10 @@ export function NewInspectionWizard({
   templates = [],
   services: serviceCatalog = [],
   teamMembers = [],
+  templatesFailed = false,
+  servicesFailed = false,
+  onRetryLoad,
+  retryingLoad = false,
   quotaExceededAtOpen,
   quotaAllowance,
   initialDate,
@@ -48,6 +54,15 @@ export function NewInspectionWizard({
   services?: WizardService[];
   /** B-21 — when empty (solo workspace) the Team step is skipped entirely. */
   teamMembers?: WizardTeamMember[];
+  /**
+   * #502 — the loader's templates/services fetches failed (as opposed to
+   * returning empty): the wizard shows a retry notice instead of an empty
+   * picker / a silently missing step. `onRetryLoad` re-runs the loader.
+   */
+  templatesFailed?: boolean;
+  servicesFailed?: boolean;
+  onRetryLoad?: () => void;
+  retryingLoad?: boolean;
   /**
    * Optional at-open free-tier quota gate: a tenant already at the monthly
    * inspection cap sees the panel the instant the wizard opens, instead of
@@ -64,11 +79,6 @@ export function NewInspectionWizard({
    */
   initialDate?: string;
 }) {
-  // portal #105 — the create submit is guarded, not bare: one in-flight submit
-  // at a time, carrying an idempotency key the server dedupes on. A tenant
-  // created three byte-identical inspections seconds apart because Create was a
-  // plain `fetcher.submit` behind a button that stayed live.
-  const { fetcher, submit: submitCreate, busy: creating } = useGuardedSubmit();
   // The zone the Schedule step names, the zone the typed time is read in, and
   // the zone "today" is counted in — one value, never UTC by default, which had
   // this step scheduling 9:00 AM UTC while the home checklist still asked for one.
@@ -79,14 +89,14 @@ export function NewInspectionWizard({
     clientSearchCtl, clientEmail, setClientEmail, clientPhone, setClientPhone,
     selectedAgent, newAgentMode, setNewAgentMode, newAgentName, setNewAgentName,
     newAgentEmail, setNewAgentEmail, selectClient, selectAgent, clearAgent,
-    enableNewAgentMode, clientNameMissing, resetPeople,
+    enableNewAgentMode, clientNameMissing, resetPeople, restorePeople,
   } = useWizardPeople();
   const {
     date, setDate, time, setTime, soloMode, setSoloMode, inspectorId,
-    setInspectorId, conflictFetcher, holidayFetcher, resetSchedule,
+    setInspectorId, conflictFetcher, holidayFetcher, resetSchedule, restoreSchedule,
   } = useWizardSchedule(schedulingTz, initialDate);
   const {
-    services, priceOverrides, toggleService, handlePriceOverrideChange, resetServices,
+    services, priceOverrides, toggleService, handlePriceOverrideChange, resetServices, restoreServices,
   } = useWizardServices();
   const [stepIdx, setStepIdx] = useState(0);
   const [propertyType, setPropertyType] = useState<string>(INSPECTION_PROPERTY_TYPES[0]);
@@ -96,16 +106,6 @@ export function NewInspectionWizard({
   // never persist stale coordinates against a hand-typed address.
   const [addressSel, setAddressSel] = useState<AddressSelection | null>(null);
   const [templateId, setTemplateId] = useState("");
-  // Free-tier usage quotas — when the create POST comes back 402
-  // QUOTA_EXHAUSTED, the wizard stays open and shows an upgrade panel instead
-  // of silently closing. `undefined` = not exceeded; `null` = exceeded with no
-  // configured billing portal (CTA hidden); a string is the billingPortalUrl.
-  const [quotaExceeded, setQuotaExceeded] = useState<string | null | undefined>(undefined);
-  const [quotaWindow, setQuotaWindow] = useState(quotaAllowance);
-  // #482 — a failed create (any non-quota rejection) keeps the wizard open
-  // and shows the server's message on the Confirm step instead of closing
-  // and discarding the filled form. `null` = no failure recorded.
-  const [createError, setCreateError] = useState<string | null>(null);
 
   const hasServiceCatalog = serviceCatalog.length > 0;
 
@@ -115,39 +115,50 @@ export function NewInspectionWizard({
   const steps = useMemo(() => buildWizardSteps({ hasServiceCatalog }), [hasServiceCatalog]);
   const step: WizardStepId = steps[Math.min(stepIdx, steps.length - 1)];
 
-  // The picker highlights its first row and Enter takes it, so `created_at DESC`
-  // was deciding which template an inspection gets built from — see
-  // `template-order`. Ordered here, not in the loader: the region arrives with
-  // the session context, which the loader does not hold.
-  const orderedTemplates = useMemo(
-    () => orderTemplatesForPicker(templates, sessionCtx?.branding?.holidayRegion ?? null),
-    [templates, sessionCtx],
-  );
-
   // What the final step states back before Create is pressed.
-  const summary = useMemo(
-    () =>
-      summariseNewInspection({
+  const summary = useWizardSummary({
+    address,
+    templates,
+    templateId,
+    clientName,
+    clientEmail,
+    clientPhone,
+    selectedAgent,
+    newAgentName,
+    serviceCatalog,
+    selectedServiceIds: [...services],
+    priceOverrides,
+    soloMode,
+    inspectorId,
+    teamMembers,
+    selfName: viewerCanInspect ? sessionCtx?.user.name ?? null : null,
+  });
+
+  // The Create submit: guarded submit, quota gate, failure reporting and
+  // close-on-success live in useWizardCreate; it needs the payload builder,
+  // which reads the form state above.
+  const { creating, quotaExceeded, quotaWindow, createError, handleSubmit, seedQuota, resetCreate } =
+    useWizardCreate(onClose, () =>
+      buildWizardCreatePayload({
+        propertyType,
         address,
-        templates,
+        addressSel,
         templateId,
+        serviceIds: [...services],
+        priceOverrides,
+        date,
+        time,
+        timeZone: schedulingTz,
+        soloMode,
+        inspectorId,
         clientName,
         clientEmail,
         clientPhone,
-        selectedAgent,
+        selectedAgentId: selectedAgent?.id ?? null,
         newAgentName,
-        serviceCatalog,
-        selectedServiceIds: [...services],
-        priceOverrides,
-        soloMode,
-        inspectorId,
-        teamMembers,
-        selfName: viewerCanInspect ? sessionCtx?.user.name ?? null : null,
+        newAgentEmail,
       }),
-    [address, templates, templateId, clientName, clientEmail, clientPhone, selectedAgent,
-      newAgentName, serviceCatalog, services, priceOverrides, soloMode, inspectorId, teamMembers,
-      sessionCtx],
-  );
+    );
 
   useEffect(() => {
     if (!open) {
@@ -159,8 +170,7 @@ export function NewInspectionWizard({
       resetServices();
       resetSchedule();
       resetPeople();
-      setQuotaExceeded(undefined);
-      setCreateError(null);
+      resetCreate();
       return;
     }
     // At-open quota gate — seed quotaExceeded from the caller-supplied prop
@@ -170,41 +180,31 @@ export function NewInspectionWizard({
     // every parent re-render while the modal is already open would let a
     // background loader revalidation stomp on a 402 that just set
     // quotaExceeded to a different value via the submit-fetcher effect below.
-    setQuotaExceeded(quotaExceededAtOpen);
-    setQuotaWindow(quotaAllowance);
+    seedQuota(quotaExceededAtOpen, quotaAllowance);
   }, [open]);
 
-  // Watch the create-submit fetcher for a QUOTA_EXHAUSTED (402) rejection.
-  // A successful create returns a redirect from the action, which React
-  // Router follows directly — fetcher.data never populates on that path, so
-  // this effect only ever fires for a completed (non-redirect) response:
-  // either the free-tier cap panel below, or a failed create (#482) that
-  // keeps the wizard open and shows the server's message on the Confirm
-  // step instead of closing and discarding the filled form.
-  useEffect(() => {
-    if (fetcher.state !== "idle" || !fetcher.data) return;
-    const data = fetcher.data as {
-      intent?: string;
-      ok?: boolean;
-      error?: { code?: string; message?: string; details?: { billingPortalUrl?: string | null; cap?: number; resetsAt?: string } };
-    };
-    if (data.intent !== "create") return;
-    if (data.ok === false && data.error?.code === "QUOTA_EXHAUSTED") {
-      setQuotaExceeded(data.error.details?.billingPortalUrl ?? null);
-      setQuotaWindow({ cap: data.error.details?.cap ?? 0, resetsAt: data.error.details?.resetsAt ?? null });
-      return;
-    }
-    if (data.ok === false) {
-      setCreateError(data.error?.message ?? m.new_inspection_create_failed());
-      return;
-    }
-    onClose();
-  // onClose is re-created every render (inline arrow at the call site) but is
-  // always functionally equivalent (`() => setWizardOpen(false)`, and setState
-  // setters are referentially stable) — intentionally omitted to avoid
-  // re-running this effect on every parent render, mirroring the
-  // conflictFetcher effect above.
-  }, [fetcher.state, fetcher.data]);
+  // #510 — the local draft: persist the in-progress booking while it is
+  // filled, offer it back on open. `applyDraft` writes a resumed draft into
+  // the form; the step list can be shorter than when the draft was saved (a
+  // service catalog that has since emptied drops the Services step).
+  const { draftOffer, resumeDraft, discardDraft } = useWizardDraft(
+    open,
+    {
+      stepIdx, propertyType, address, addressSel, templateId, clientName, clientEmail,
+      clientPhone, pickedClientId, selectedAgent, newAgentMode, newAgentName, newAgentEmail,
+      serviceIds: services, priceOverrides, date, time, soloMode, inspectorId,
+    },
+    (d: WizardDraftState) => {
+      setPropertyType(d.propertyType);
+      setAddress(d.address);
+      setAddressSel(d.addressSel);
+      setTemplateId(d.templateId);
+      restorePeople(d);
+      restoreServices(d.serviceIds, d.priceOverrides);
+      restoreSchedule(d);
+      setStepIdx(Math.min(d.stepIdx, steps.length - 1));
+    },
+  );
 
   function handleAddressChange(v: string) {
     setAddress(v);
@@ -226,41 +226,8 @@ export function NewInspectionWizard({
     serviceCount: services.size,
     date,
     holidayBlocked: holidayFetcher.data?.effect === "block",
+    templatesFailed,
   });
-
-  function handleSubmit() {
-    // A retry starts clean — a stale failure message must not linger while
-    // the new submit is in flight (#482).
-    setCreateError(null);
-    // Returns false and does nothing if a create is already in flight — the
-    // button below is disabled too, but that only takes effect on the NEXT
-    // render, which a double click beats.
-    submitCreate(
-      buildWizardCreatePayload({
-        propertyType,
-        address,
-        addressSel,
-        templateId,
-        serviceIds: [...services],
-        priceOverrides,
-        date,
-        time,
-        timeZone: schedulingTz,
-        soloMode,
-        inspectorId,
-        clientName,
-        clientEmail,
-        clientPhone,
-        selectedAgentId: selectedAgent?.id ?? null,
-        newAgentName,
-        newAgentEmail,
-      }),
-      { method: "post", action: "/inspections" },
-    );
-    // Closing happens once the fetcher settles (see the effect above) — a
-    // QUOTA_EXHAUSTED rejection keeps the wizard open to show the upgrade
-    // panel instead of closing immediately on submit.
-  }
 
   if (quotaExceeded !== undefined) {
     return (
@@ -290,6 +257,9 @@ export function NewInspectionWizard({
           scheduledIso={civilToInstantISO(date, time, schedulingTz)}
           timeZone={schedulingTz}
           currentStep={step} viewerCanInspect={viewerCanInspect}
+          holidayEffect={holidayFetcher.data?.effect ?? "none"}
+          holidayName={holidayFetcher.data?.name ?? null}
+          conflictCount={conflictFetcher.data?.conflicts?.length ?? 0}
           onJump={(target) => {
             const idx = steps.indexOf(target);
             if (idx >= 0) setStepIdx(idx);
@@ -298,6 +268,14 @@ export function NewInspectionWizard({
       }
     >
         <div>
+          <WizardNotices
+            draftOffer={draftOffer}
+            onResumeDraft={resumeDraft}
+            onDiscardDraft={discardDraft}
+            servicesFailed={servicesFailed}
+            onRetryLoad={onRetryLoad}
+            retryingLoad={retryingLoad}
+          />
           {step === "property" && (
             <PropertyStep
               propertyType={propertyType}
@@ -307,9 +285,17 @@ export function NewInspectionWizard({
               onAddressSelect={handleAddressSelect}
               addressLat={addressSel?.lat}
               addressLng={addressSel?.lng}
-              templates={orderedTemplates}
+              // The picker highlights its first row and Enter takes it, so
+              // `created_at DESC` was deciding which template an inspection
+              // gets built from — see `template-order`. Ordered here, not in
+              // the loader: the region arrives with the session context,
+              // which the loader does not hold.
+              templates={orderTemplatesForPicker(templates, sessionCtx?.branding?.holidayRegion ?? null)}
               templateId={templateId}
               setTemplateId={setTemplateId}
+              templatesFailed={templatesFailed}
+              onRetryLoad={onRetryLoad}
+              retryingLoad={retryingLoad}
             />
           )}
 

@@ -63,6 +63,7 @@ import { useFetcher } from 'react-router';
 import { NewInspectionWizard } from '~/components/NewInspectionWizard';
 import { ADDRESS_DROPDOWN_OBSTACLE_ATTR } from '~/components/address/AddressAutocomplete';
 import { anchoredDropdownPlacement } from '~/lib/dropdown-position';
+import { saveWizardDraft, WIZARD_DRAFT_KEY } from '~/lib/wizard-draft';
 
 describe('NewInspectionWizard — at-open quota gate', () => {
     beforeEach(() => {
@@ -482,5 +483,158 @@ describe('NewInspectionWizard — failed create keeps the form (#482)', () => {
         const { getByText } = walkToConfirm(onClose);
         expect(onClose).not.toHaveBeenCalled();
         expect(getByText(/Couldn't create the inspection/)).toBeTruthy();
+    });
+});
+
+/**
+ * #502 — a failed templates/services load used to arrive as an empty list,
+ * which the wizard read as "nothing exists": an empty combobox, a disabled
+ * Next, and no explanation. The flags keep the two apart: the wizard says
+ * the load failed and offers a retry, and the Next button names the load
+ * instead of the missing pick.
+ */
+describe('NewInspectionWizard — failed catalog loads (#502)', () => {
+    it('says the templates load failed and offers a retry instead of an empty picker', () => {
+        const onRetryLoad = vi.fn();
+        const { getByText, queryByText } = render(
+            <NewInspectionWizard
+                open
+                onClose={vi.fn()}
+                templates={[]}
+                templatesFailed
+                onRetryLoad={onRetryLoad}
+            />,
+        );
+        expect(getByText(/Report templates could not be loaded/)).toBeTruthy();
+        // An empty picker would read as "no templates exist".
+        expect(queryByText(/No templates yet/)).toBeNull();
+        const retry = getByText('Retry');
+        fireEvent.click(retry);
+        expect(onRetryLoad).toHaveBeenCalledTimes(1);
+    });
+
+    it('names the failed load in the Next button reason, not the missing pick', () => {
+        const { getByText, getByPlaceholderText } = render(
+            <NewInspectionWizard
+                open
+                onClose={vi.fn()}
+                templates={[]}
+                templatesFailed
+                onRetryLoad={vi.fn()}
+            />,
+        );
+        // Fill the address so the template is the first thing left to fix.
+        fireEvent.change(getByPlaceholderText(/123 Main|St.*City/i), {
+            target: { value: '123 Main Street' },
+        });
+        expect(getByText(/Templates couldn't load/)).toBeTruthy();
+    });
+
+    it('says the services load failed on every step — the Services step itself is gone', () => {
+        const onRetryLoad = vi.fn();
+        const { getByText } = render(
+            <NewInspectionWizard
+                open
+                onClose={vi.fn()}
+                templates={[{ id: 'tpl-1', name: 'Standard Inspection' }]}
+                services={[]}
+                servicesFailed
+                onRetryLoad={onRetryLoad}
+            />,
+        );
+        expect(getByText(/Services could not be loaded/)).toBeTruthy();
+        expect(getByText('Retry')).toBeTruthy();
+    });
+});
+
+/**
+ * #510 — an interrupted booking used to mean retyping: all wizard state was
+ * local and reset on close. The in-progress booking is persisted as a local
+ * draft and offered back on open.
+ */
+describe('NewInspectionWizard — draft and resume (#510)', () => {
+    const DRAFT_BASE = {
+        stepIdx: 1,
+        propertyType: 'single_family',
+        address: '123 Main Street',
+        addressSel: null,
+        templateId: 'tpl-1',
+        clientName: 'John Client',
+        clientEmail: 'john@example.com',
+        clientPhone: '555-0123',
+        pickedClientId: null,
+        selectedAgent: null,
+        newAgentMode: false,
+        newAgentName: '',
+        newAgentEmail: '',
+        serviceIds: ['svc-1'],
+        priceOverrides: [['svc-1', 30000]] as Array<[string, number]>,
+        date: '2026-07-25',
+        time: '09:00',
+        soloMode: true,
+        inspectorId: '',
+    };
+
+    beforeEach(() => {
+        localStorage.clear();
+        fetcherMocks.submit.mockClear();
+    });
+
+    function renderWizard() {
+        return render(
+            <NewInspectionWizard
+                open
+                onClose={vi.fn()}
+                templates={[{ id: 'tpl-1', name: 'Standard Inspection' }]}
+                services={[{ id: 'svc-1', name: 'General Inspection', price: 25000 }]}
+                teamMembers={[]}
+            />,
+        );
+    }
+
+    it('offers a saved draft on open and restores it where it was left', () => {
+        saveWizardDraft(DRAFT_BASE);
+        const { getByText, getByDisplayValue } = renderWizard();
+
+        expect(getByText('Resume your unfinished booking?')).toBeTruthy();
+        fireEvent.click(getByText('Resume draft'));
+
+        // Back on the People step (stepIdx 1), with the saved answers in place.
+        // "Agent" is the People step's own section heading; "Client" also
+        // names the review panel's client row, so it matches twice.
+        expect(getByText('Agent')).toBeTruthy();
+        expect(getByDisplayValue('John Client')).toBeTruthy();
+        expect(getByDisplayValue('john@example.com')).toBeTruthy();
+        // The review panel states the restored booking too.
+        expect(getByText('123 Main Street')).toBeTruthy();
+        expect(getByText('Standard Inspection')).toBeTruthy();
+        expect(getByText(/John Client · john@example.com · 555-0123/)).toBeTruthy();
+        // The offer is gone once taken.
+        expect(screen.queryByText('Resume your unfinished booking?')).toBeNull();
+    });
+
+    it('starts fresh on Discard and drops the draft', () => {
+        saveWizardDraft(DRAFT_BASE);
+        const { getByText, queryByText } = renderWizard();
+
+        fireEvent.click(getByText('Start fresh'));
+        expect(queryByText('Resume your unfinished booking?')).toBeNull();
+        expect(localStorage.getItem(WIZARD_DRAFT_KEY)).toBeNull();
+    });
+
+    it('offers nothing when no draft was saved', () => {
+        const { queryByText } = renderWizard();
+        expect(queryByText('Resume your unfinished booking?')).toBeNull();
+    });
+
+    it('persists the in-progress booking as a draft while typing', async () => {
+        const { getByPlaceholderText } = renderWizard();
+        fireEvent.change(getByPlaceholderText(/123 Main|St.*City/i), {
+            target: { value: '123 Main Street' },
+        });
+        await waitFor(
+            () => expect(localStorage.getItem(WIZARD_DRAFT_KEY)).toContain('123 Main Street'),
+            { timeout: 3000 },
+        );
     });
 });
