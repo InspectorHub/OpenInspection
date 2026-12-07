@@ -71,9 +71,14 @@ api.post('/', async (c) => {
         // DIFFERENT thing, and the difference matters: that is our own money
         // going unrecorded, not a stray event. It still ACKs — a retry cannot
         // teach this worker a kind it was not built with — but it says so
-        // where someone will see it.
+        // where someone will see it. Only for `payment_intent.succeeded`,
+        // though: a pre-booking hold (`deposit-pending`) legitimately fires
+        // `payment_intent.amount_capturable_updated` when the card is
+        // authorized, and no money has settled then — logging that as
+        // unrecorded money would be a false alarm on every deposit-first
+        // booking.
         const kind = (event.data?.object as { metadata?: Record<string, string> | null } | undefined)?.metadata?.kind;
-        if (kind && kind !== 'invoice' && kind !== 'deposit') {
+        if (event.type === 'payment_intent.succeeded' && kind && kind !== 'invoice' && kind !== 'deposit') {
             logger.error('Stripe webhook: unrecognised payment kind — money settled with no ledger row', { kind });
         }
         await appendWebhookLogEntry(c.env.TENANT_CACHE, tenantId, {

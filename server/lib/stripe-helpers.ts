@@ -141,6 +141,96 @@ export function buildDepositIntentParams(
 }
 
 /**
+ * Builds the PaymentIntent params for a booking deposit that is collected
+ * BEFORE the booking exists (issue #509).
+ *
+ * There is no inspection yet, so there is no `inspectionId` to stamp — the
+ * draft token is the binding instead. The booking submission carries the same
+ * token, and the server verifies it against the intent's metadata before it
+ * creates any row, so an intent minted for one draft cannot pay for another
+ * booking. `kind` is `deposit-pending`, not `deposit`: a `payment_intent.
+ * succeeded` event for this kind has no inspection to attach a ledger row to,
+ * and the webhook must not mistake it for one — the kind flips to `deposit`
+ * (with the inspection id) when the booking is created, before capture.
+ */
+export function buildDepositDraftIntentParams(
+    draft: { draftToken: string; amountCents: number },
+    ctx: { tenantId: string; currency?: string; descriptionPrefix?: string },
+): PaymentIntentParams {
+    if (!Number.isInteger(draft.amountCents) || draft.amountCents <= 0) {
+        throw new DepositNotPayableError('No deposit is outstanding on this booking');
+    }
+    if (!draft.draftToken || draft.draftToken.length > 100) {
+        throw new DepositNotPayableError('A booking draft token is required to hold a deposit');
+    }
+    return {
+        amount: draft.amountCents,
+        currency: (ctx.currency ?? 'usd').toLowerCase(),
+        metadata: {
+            kind: 'deposit-pending',
+            draftToken: draft.draftToken,
+            tenantId: ctx.tenantId,
+        },
+        description: `${ctx.descriptionPrefix ?? 'Booking deposit hold'} ${draft.draftToken}`,
+    };
+}
+
+/** Raised when a presented deposit hold is not the one this booking owes. */
+export class DepositPreauthMismatchError extends Error {
+    constructor(message: string) {
+        super(message);
+        this.name = 'DepositPreauthMismatchError';
+    }
+}
+
+/** The fields of a Stripe PaymentIntent the pre-booking verification reads. */
+export interface DepositPreauthIntentLike {
+    id: string;
+    status: string;
+    amount: number;
+    currency: string;
+    metadata: Record<string, string> | null;
+}
+
+/**
+ * Verifies a card hold presented with a booking submission, against the
+ * deposit the server just computed for that booking. Pure, so the money
+ * decision is unit-testable without Stripe.
+ *
+ * Checks the hold is a live authorization (`requires_capture` — a manual-
+ * capture intent whose funds are reserved, not moved), for exactly this
+ * tenant, this draft and this amount, in this currency. Anything else is a
+ * different booking's hold, a stale amount, or an intent that already ended,
+ * and the booking must not be created on it. A `succeeded` intent is NOT
+ * accepted here: that is the crash-window replay, handled by the caller
+ * (which looks the booking up from the intent's metadata instead).
+ */
+export function verifyDepositPreauthIntent(
+    intent: DepositPreauthIntentLike,
+    expected: { tenantId: string; draftToken: string; amountCents: number; currency: string },
+): void {
+    if (intent.status !== 'requires_capture') {
+        throw new DepositPreauthMismatchError(`Deposit hold is ${intent.status}, not authorized`);
+    }
+    const md = intent.metadata ?? {};
+    if (md.kind !== 'deposit-pending') {
+        throw new DepositPreauthMismatchError('Deposit hold is not a pre-booking hold');
+    }
+    if (md.tenantId !== expected.tenantId) {
+        throw new DepositPreauthMismatchError('Deposit hold belongs to another company');
+    }
+    if (md.draftToken !== expected.draftToken) {
+        throw new DepositPreauthMismatchError('Deposit hold belongs to another booking draft');
+    }
+    if (intent.amount !== expected.amountCents) {
+        throw new DepositPreauthMismatchError('Deposit hold amount does not match the deposit owed');
+    }
+    if (intent.currency.toLowerCase() !== expected.currency.toLowerCase()) {
+        throw new DepositPreauthMismatchError('Deposit hold currency does not match the deposit owed');
+    }
+}
+
+/**
  * The subset of a Stripe.Event we read in the webhook. `data.object` is typed
  * `unknown` because the real Stripe.Event is a wide discriminated union whose
  * object shape varies per event type — we narrow to the metadata bag inside.

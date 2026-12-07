@@ -12,7 +12,7 @@
  * that runs on the V8-isolate runtime.
  */
 import Stripe from 'stripe';
-import { buildPaymentIntentParams, buildDepositIntentParams, type PayableInvoice } from '../lib/stripe-helpers';
+import { buildPaymentIntentParams, buildDepositIntentParams, buildDepositDraftIntentParams, type PayableInvoice } from '../lib/stripe-helpers';
 
 /** PaymentIntent statuses a customer can still pay. Anything else (succeeded, canceled) is over. */
 const LIVE_INTENT_STATUSES: ReadonlySet<string> = new Set([
@@ -80,6 +80,49 @@ export class StripeService {
     }
 
     /**
+     * Creates a PaymentIntent for a booking deposit BEFORE the booking exists
+     * (issue #509) — a card HOLD, not a charge. `capture_method: 'manual'`
+     * authorizes the amount (status `requires_capture`) and moves no money:
+     * if the booking is then refused, or the visitor walks away, the hold
+     * simply expires and is released (7 days for most cards). The booking
+     * submission verifies the hold and captures it once the rows exist.
+     *
+     * The idempotency key carries the DRAFT token and the amount: retrying
+     * the same draft returns the same intent, while a changed selection
+     * (different amount) correctly mints a fresh one.
+     */
+    async createDepositDraftPaymentIntent(
+        draft: { draftToken: string; amountCents: number },
+        ctx: { tenantId: string; currency?: string; descriptionPrefix?: string },
+    ): Promise<{ id: string; clientSecret: string }> {
+        const params = buildDepositDraftIntentParams(draft, ctx);
+        return this.createLiveIntent(
+            { ...params, captureMethod: 'manual' as const },
+            `oi-deposit-draft:${ctx.tenantId}:${draft.draftToken}:${draft.amountCents}`,
+        );
+    }
+
+    /** Reads a PaymentIntent's current state from Stripe — the booking submission verifies the hold it is presented with. */
+    async retrievePaymentIntent(id: string): Promise<Stripe.PaymentIntent> {
+        return this.stripe.paymentIntents.retrieve(id);
+    }
+
+    /**
+     * Captures a verified pre-booking hold once the booking exists. The
+     * metadata is stamped FIRST — `kind: 'deposit'` with the inspection id —
+     * so the `payment_intent.succeeded` event the capture fires carries what
+     * the webhook needs to write the ledger row. A metadata failure therefore
+     * means no capture: money must never settle against an intent the webhook
+     * cannot reconcile.
+     */
+    async captureDepositPreauth(id: string, inspectionId: string): Promise<Stripe.PaymentIntent> {
+        await this.stripe.paymentIntents.update(id, {
+            metadata: { kind: 'deposit', inspectionId },
+        });
+        return this.stripe.paymentIntents.capture(id);
+    }
+
+    /**
      * Creates the intent under `baseKey`, which Stripe replays for 24 hours: a repeat call
      * for the same balance returns the same intent, so a double click is one charge path.
      *
@@ -91,13 +134,14 @@ export class StripeService {
      * The caller has already established that a positive amount is owed.
      */
     private async createLiveIntent(
-        params: { amount: number; currency: string; description: string; metadata: Record<string, string> },
+        params: { amount: number; currency: string; description: string; metadata: Record<string, string>; captureMethod?: 'automatic' | 'manual' },
         baseKey: string,
     ): Promise<{ id: string; clientSecret: string }> {
         const create = (idempotencyKey: string) => this.stripe.paymentIntents.create({
             amount: params.amount,
             currency: params.currency,
             automatic_payment_methods: { enabled: true },
+            ...(params.captureMethod === 'manual' ? { capture_method: 'manual' as const } : {}),
             description: params.description,
             metadata: params.metadata,
         }, { idempotencyKey });

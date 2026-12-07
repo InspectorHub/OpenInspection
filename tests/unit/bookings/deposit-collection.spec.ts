@@ -1,12 +1,18 @@
 /**
  * Collecting a deposit at booking, against a real database.
  *
- * The one that matters commercially is the FIRST one. A declined card that
- * also loses the appointment is worse than having no deposit feature at all,
- * so `POST /book` never charges anything: it creates the booking, freezes what
- * is owed, and hands the amount back. Everything about payment happens
- * afterwards, and the only thing that can write a deposit into the ledger is
- * the Stripe webhook.
+ * When the company CANNOT take cards, the load-bearing case is the FIRST
+ * one below. A declined card that also loses the appointment is worse than
+ * having no deposit feature at all, so `POST /book` never charges anything
+ * in that case: it creates the booking, freezes what is owed, and hands
+ * the amount back. Everything about payment happens afterwards, and the
+ * only thing that can write a deposit into the ledger is the Stripe
+ * webhook.
+ *
+ * When the company CAN take cards (issue #509), the rule inverts: the
+ * booking is only created once a pre-booking card hold has been verified
+ * and captured — see booking-deposit-preauth.spec.ts. A declined card then
+ * means no booking at all, and there is nothing to chase.
  *
  * The rest guard the numbers around it: nothing is owed when nothing is
  * configured, the frozen amount survives a later reprice, and a multi-service

@@ -5,6 +5,7 @@
   "packages/field-ui/src/components/editor/ItemEditor.tsx": 553,
   "packages/field-ui/src/shared/rating-levels.ts": 500,
   "packages/field-ui/src/components/editor/SpeedMode.tsx": 490,
+  "app/components/booking/useBookingFormState.ts": 479,
   "packages/field-ui/src/editor/FieldEditor.interaction.tsx": 456,
   "packages/field-ui/src/collab/collab-findings-api.ts": 451,
   "packages/field-ui/src/shared/template-schema.ts": 432,

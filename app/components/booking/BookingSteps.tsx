@@ -1,6 +1,7 @@
 import { isFullFeeDeposit, type CompanyProfile } from "./booking-constants";
 import { PublicAddressAutocomplete, type PublicAddressSuggestion } from "./PublicAddressAutocomplete";
 import { BookingDepositPanel } from "./BookingDepositPanel";
+import { BookingPrepayPanel } from "./BookingPrepayPanel";
 import { BookingSummaryCard } from "./BookingSummaryCard";
 import { formatCurrency } from "@core/field-ui/shared/format";
 import { useDisplayLocale } from "~/hooks/useSessionContext";
@@ -136,10 +137,18 @@ export function ConfirmStep({
   clientEmail,
   depositQuoteCents,
   depositDueCents,
+  depositPrepaidCents,
   paymentsAvailable,
   bookedInspectionId,
   currency,
   companyName,
+  tenant,
+  depositDueBeforeConfirm,
+  draftToken,
+  preauth,
+  authorizeDeposit,
+  resetDepositDraft,
+  saveDraft,
 }: {
   message: { text: string; ok: boolean } | null;
   address: string;
@@ -158,11 +167,24 @@ export function ConfirmStep({
   depositQuoteCents: number;
   /** What the SERVER froze, once the booking exists. Null before then. */
   depositDueCents: number | null;
+  /** What of the deposit this submission already collected, via the pre-booking hold. 0 when none. */
+  depositPrepaidCents: number;
   /** Whether a card can be taken. False: an owed deposit is stated, not offered for payment. */
   paymentsAvailable: boolean;
   bookedInspectionId: string | null;
   currency: string;
   companyName: string;
+  tenant: string;
+  /** A deposit is due and this company can take cards: the booking cannot be confirmed until the hold is authorized. False for an agent booking on behalf of a client — the agent has no card to hold. */
+  depositDueBeforeConfirm: boolean;
+  /** Client-generated draft token the hold is minted for and bound to. */
+  draftToken: string;
+  /** The authorized hold, once the visitor's card has been held. */
+  preauth: { paymentIntentId: string } | null;
+  authorizeDeposit: (paymentIntentId: string) => void;
+  resetDepositDraft: () => void;
+  /** Persists the draft before the hold is minted, so a Stripe redirect back can restore the wizard. */
+  saveDraft: () => void;
 }) {
   const locale = useDisplayLocale();
   // The amount frozen on the order is what is charged; whole-fee wording keys
@@ -209,23 +231,34 @@ export function ConfirmStep({
             </p>
             {summary}
           </div>
-          {/* Only once the server has said what it froze, and only if it froze
-              anything. A workspace with no deposit sees no payment step. */}
-          {bookedInspectionId && depositDueCents != null && depositDueCents > 0 && (
-            paymentsAvailable ? (
-              <BookingDepositPanel
-                inspectionId={bookedInspectionId}
-                depositCents={depositDueCents}
-                fullFee={fullFee}
-                currency={currency}
-                companyName={companyName}
-              />
-            ) : (
-              // The booking is saved and the amount is recorded as owed. There is
-              // nothing to press, so there is nothing to fail: the company follows up.
-              <p className="text-[13px] text-ih-fg-2 text-center" data-testid="booking-deposit-contact">
-                {(fullFee ? m.booking_deposit_contact_note_full : m.booking_deposit_contact_note)({ company: companyName })}
-              </p>
+          {/* The deposit was collected with the booking (pre-booking hold,
+              captured once the rows existed): say so, and do NOT offer to
+              pay it again. The panel below is only for a deposit that is
+              still owed — a booking made while the company could not take
+              cards, or one created before this change. */}
+          {depositPrepaidCents > 0 ? (
+            <p className="text-[13px] text-ih-fg-2 text-center" data-testid="booking-deposit-prepaid">
+              {(fullFee ? m.booking_deposit_prepaid_note_full : m.booking_deposit_prepaid_note)({
+                amount: formatCurrency(depositPrepaidCents, { locale, currency }),
+              })}
+            </p>
+          ) : (
+            bookedInspectionId && depositDueCents != null && depositDueCents > 0 && (
+              paymentsAvailable ? (
+                <BookingDepositPanel
+                  inspectionId={bookedInspectionId}
+                  depositCents={depositDueCents}
+                  fullFee={fullFee}
+                  currency={currency}
+                  companyName={companyName}
+                />
+              ) : (
+                // The booking is saved and the amount is recorded as owed. There is
+                // nothing to press, so there is nothing to fail: the company follows up.
+                <p className="text-[13px] text-ih-fg-2 text-center" data-testid="booking-deposit-contact">
+                  {(fullFee ? m.booking_deposit_contact_note_full : m.booking_deposit_contact_note)({ company: companyName })}
+                </p>
+              )
             )
           )}
         </div>
@@ -242,6 +275,25 @@ export function ConfirmStep({
                 amount: formatCurrency(depositQuoteCents, { locale, currency }),
               })}
             </p>
+          )}
+          {/* Issue #509 — the deposit is collected BEFORE the booking is
+              confirmed. An agent booking on behalf of a client has no card
+              to hold, so the panel (and the gate) never applies to it. */}
+          {depositDueBeforeConfirm && (
+            <BookingPrepayPanel
+              key={draftToken}
+              tenant={tenant}
+              serviceIds={[...selectedServices]}
+              depositCents={depositQuoteCents}
+              fullFee={isFullFeeDeposit(depositQuoteCents, totalPrice)}
+              currency={currency}
+              companyName={companyName}
+              draftToken={draftToken}
+              authorizedIntentId={preauth?.paymentIntentId ?? null}
+              onAuthorized={authorizeDeposit}
+              onBeginPayment={saveDraft}
+              onResetDraft={resetDepositDraft}
+            />
           )}
         </>
       )}

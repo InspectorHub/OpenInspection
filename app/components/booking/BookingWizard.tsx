@@ -44,10 +44,17 @@ export function BookingWizard({
     totalPrice,
     depositQuoteCents,
     depositDueCents,
+    depositPrepaidCents,
     paymentsAvailable,
     bookedInspectionId,
     currency,
     needsTurnstile,
+    depositDueBeforeConfirm,
+    draftToken,
+    preauth,
+    authorizeDeposit,
+    resetDepositDraft,
+    saveDraft,
     canNext,
     dateIssue,
     setDateUnbookable,
@@ -79,6 +86,10 @@ export function BookingWizard({
    */
   const [verifyError, setVerifyError] = useState<string | null>(null);
   const [verifyUnavailable, setVerifyUnavailable] = useState(false);
+  // Issue #509 — the deposit hold is a precondition of the same kind as
+  // the challenge above: the server refuses the booking without it, so the
+  // click says why instead of submitting into a refusal.
+  const [depositError, setDepositError] = useState<string | null>(null);
 
   // The widget is rendered again when the step changes (the host mounts on the confirm step) and after a refused submit spent its
   // token. The hook takes one number to depend on, so the two are folded: step * 1000 + round, which holds while there are fewer
@@ -208,10 +219,22 @@ export function BookingWizard({
           clientEmail={clientEmail}
           depositQuoteCents={depositQuoteCents}
           depositDueCents={depositDueCents}
+          depositPrepaidCents={depositPrepaidCents}
           paymentsAvailable={paymentsAvailable}
           bookedInspectionId={bookedInspectionId}
           currency={currency}
           companyName={profile.company}
+          tenant={tenant}
+          depositDueBeforeConfirm={depositDueBeforeConfirm}
+          draftToken={draftToken}
+          preauth={preauth}
+          authorizeDeposit={(paymentIntentId) => {
+            // Authorizing ends the "pay first" message, if one is showing.
+            setDepositError(null);
+            authorizeDeposit(paymentIntentId);
+          }}
+          resetDepositDraft={resetDepositDraft}
+          saveDraft={saveDraft}
         />
       )}
 
@@ -238,6 +261,17 @@ export function BookingWizard({
           className="mt-3 text-center text-[13px] font-semibold text-ih-bad-fg"
         >
           {verifyError ?? m.booking_verify_unavailable()}
+        </p>
+      )}
+
+      {/* Issue #509 — the deposit hold is a precondition of the submit, said
+          out loud like the challenge above, rather than a greyed-out button. */}
+      {step === 3 && depositError && (
+        <p
+          role="alert"
+          className="mt-3 text-center text-[13px] font-semibold text-ih-bad-fg"
+        >
+          {depositError}
         </p>
       )}
 
@@ -296,7 +330,12 @@ export function BookingWizard({
                     );
                     return;
                   }
+                  if (depositDueBeforeConfirm && !preauth) {
+                    setDepositError(m.booking_deposit_prepay_required());
+                    return;
+                  }
                   setVerifyError(null);
+                  setDepositError(null);
                   handleSubmit();
                 })}
                 className={`h-9 px-5 rounded-md bg-ih-primary text-ih-primary-fg font-bold text-[13px] hover:bg-ih-primary-600 transition-colors ${PENDING_CLASS}`}
