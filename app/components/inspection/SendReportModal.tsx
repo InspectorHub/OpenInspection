@@ -1,9 +1,12 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useFetcherResult, useResultSinceMount } from "~/hooks/useFetcherResult";
 import { keepNotReached } from "~/lib/send-delivery";
+import { automationWarningsForSelected, type AutomationDeliveryWarning } from "~/lib/automation-delivery-warning";
+import type { DeliveryRow } from "~/lib/communication-view";
 import { useDeliveryResult } from "~/hooks/useDeliveryResult";
 import { useSettledAfterShown } from "~/hooks/useSettledAfterShown";
 import { SendDeliveryResult, DeliveryAnnouncement } from "./SendDeliveryResult";
+import { SendReportAdHoc, type AdHocRecipient } from "./SendReportAdHoc";
 import { useHumanGatedSubmit } from "~/components/OutboundVerification";
 import type { useFetcher } from "react-router";
 import { Modal, Button, Checkbox } from "@core/shared-ui";
@@ -72,12 +75,23 @@ export function SendReportModal({
   fetcher,
   onClose,
   onAddPerson,
+  inspectionId,
+  publishedAtMs,
 }: {
   people: PersonRow[];
   fetcher: ReturnType<typeof useFetcher<typeof action>>;
   onClose: () => void;
   /** Close this dialog and open the page's add-person dialog. */
   onAddPerson?: () => void;
+  /**
+   * #505 — the inspection, for the double-notify warning: the dialog loads
+   * the Outbox delivery rows and warns when the automation already reached
+   * (or queued) a ticked person for this version. Omitted (e.g. in tests),
+   * the warning is off and the dialog behaves as before.
+   */
+  inspectionId?: string;
+  /** Latest publish time, epoch-ms — the "this version" bound for the warning. */
+  publishedAtMs?: number | null;
 }) {
   const gatedSubmit = useHumanGatedSubmit();
   // Computed in a lazy initializer, which holds only because this component is
@@ -90,6 +104,13 @@ export function SendReportModal({
   const [selectedIds, setSelectedIds] = useState<Set<string>>(
     () => new Set(people.filter((p) => p.email && PRECHECKED_KINDS.has(p.kind)).map((p) => p.id)),
   );
+
+  // #512 — ad-hoc recipients, in <SendReportAdHoc>: free-typed emails for
+  // someone not on the inspection (an attorney or coordinator). Confirmed
+  // rows join the posted recipients; nothing is added to the People card.
+  // The confirmed list lives here (the Back button drops reached ones, the
+  // result rows read it); the draft/confirmation live in the child.
+  const [adHoc, setAdHoc] = useState<AdHocRecipient[]>([]);
 
   function toggle(personId: string) {
     setSelectedIds((prev) => {
@@ -104,11 +125,43 @@ export function SendReportModal({
     .filter((p) => selectedIds.has(p.id) && p.email)
     .map((p) => ({ contactId: p.contactId, roleKey: p.roleKey }));
 
-  // Only people already on the inspection can be addressed: the API refuses any other
-  // address, so there is no free-typed recipient here. Someone missing is added first.
-  const recipients: Recipient[] = peopleRecipients;
+  // #512 — ad-hoc recipients ride the same `recipients` field, as
+  // `{ email, roleKey }` with no contactId. The server guard accepts a
+  // free-typed email that matches nobody on the inspection; the schema
+  // already allowed the shape, and deliverReportPdf already resolves an
+  // explicit email and mints its role-keyed link.
+  const recipients: Recipient[] = [
+    ...peopleRecipients,
+    ...adHoc.map((a) => ({ email: a.email, roleKey: a.roleKey })),
+  ];
 
   const submitting = fetcher.state !== "idle";
+  // #505 — the double-notify warning. The dialog loads the same Outbox
+  // payload the Communication section reads (a plain fetch of the BFF
+  // resource, which mints nothing and sends no mail) and warns for ticked
+  // people the automation already reached or queued for this version.
+  // A failed load warns about nothing: a missing warning is a missed
+  // warning, never a blocked send — the send itself stays the inspector's.
+  const [automationDeliveries, setAutomationDeliveries] = useState<DeliveryRow[]>([]);
+  useEffect(() => {
+    if (!inspectionId) return;
+    let cancelled = false;
+    fetch(`/resources/inspection-communication?inspectionId=${encodeURIComponent(inspectionId)}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload) => {
+        if (cancelled) return;
+        const deliveries = (payload as { deliveries?: DeliveryRow[] } | null)?.deliveries;
+        if (Array.isArray(deliveries)) setAutomationDeliveries(deliveries);
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [inspectionId]);
+  const automationWarnings: AutomationDeliveryWarning[] = automationWarningsForSelected(
+    automationDeliveries,
+    people,
+    selectedIds,
+    publishedAtMs,
+  );
   // Only an answer that arrived while this dialog is open: the fetcher outlives it (see useResultSinceMount).
   const result = useResultSinceMount(fetcher.data);
   const error =
@@ -140,8 +193,10 @@ export function SendReportModal({
       footer={
         delivery ? (
           <>
-            {/* Back drops the people the send reached, so a second Send does not repeat it to them. */}
-            <Button variant="secondary" type="button" aria-disabled={waiting || undefined} onClick={() => { if (!settled()) return; setSelectedIds((prev) => keepNotReached(prev, delivery, people, (p) => !!p.email)); back(); }}>
+            {/* Back drops the people the send reached, so a second Send does not repeat it to them.
+                Ad-hoc recipients drop the same way, keyed by their email — the route echoes the
+                address back for a skipped one, so a reached one is the one not among them. */}
+            <Button variant="secondary" type="button" aria-disabled={waiting || undefined} onClick={() => { if (!settled()) return; setSelectedIds((prev) => keepNotReached(prev, delivery, people, (p) => !!p.email)); setAdHoc((prev) => prev.filter((a) => delivery.skipped.some((s) => s.recipient === a.email))); back(); }}>
               {m.common_back()}
             </Button>
             <Button variant="primary" type="button" aria-disabled={waiting || undefined} onClick={() => { if (settled()) onClose(); }}>
@@ -167,7 +222,7 @@ export function SendReportModal({
       }
     >
       <DeliveryAnnouncement delivery={delivery} />
-      {delivery ? <SendDeliveryResult delivery={delivery} people={people} /> : (
+      {delivery ? <SendDeliveryResult delivery={delivery} people={people} adHoc={adHoc} /> : (
       <fetcher.Form
         id={FORM_ID}
         method="post"
@@ -239,6 +294,12 @@ export function SendReportModal({
           )}
         </div>
 
+        <SendReportAdHoc
+          adHoc={adHoc}
+          onChange={setAdHoc}
+          peopleEmails={new Set(people.flatMap((p) => (p.email ? [p.email.toLowerCase()] : [])))}
+        />
+
         <div className="pt-3 border-t border-ih-border flex items-center justify-between gap-3">
           <p className="text-[12px] text-ih-fg-3">
             {m.inspections_hub_send_report_add_person_hint()}
@@ -249,6 +310,23 @@ export function SendReportModal({
             </Button>
           )}
         </div>
+
+        {/* #505 — the double-notify warning: the automation already reached
+            (or queued) these people for this version. Warn, never block:
+            the inspector may still have a reason to send again. */}
+        {automationWarnings.length > 0 && (
+          <div data-testid="send-report-automation-warning" className="rounded-md border border-ih-watch bg-ih-watch-bg px-3 py-2 text-[12px] text-ih-watch-fg space-y-1">
+            <p className="font-bold">{m.inspections_hub_send_report_automation_warn_title()}</p>
+            {automationWarnings.map((w) => (
+              <p key={w.contactId}>
+                {w.state === "sent"
+                  ? m.inspections_hub_send_report_automation_warn_sent({ name: w.name })
+                  : m.inspections_hub_send_report_automation_warn_queued({ name: w.name })}
+              </p>
+            ))}
+            <p>{m.inspections_hub_send_report_automation_warn_double()}</p>
+          </div>
+        )}
 
         {/* Channel — email only for now; the backend endpoint accepts no
             other channel value yet (server/lib/validations/send-report.schema.ts). */}

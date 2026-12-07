@@ -1,16 +1,20 @@
 import type { PersonRow } from "./PeopleEditor";
+import type { AdHocRecipient } from "./SendReportAdHoc";
 import type { DeliveryOutcome } from "~/lib/inspector-portal-actions";
 import { deliveryReasonText } from "~/lib/communication-view";
 import { m } from "~/paraglide/messages";
 
 /**
  * What a send did, when it did not reach everyone: how many were reached and, for each person who was
- * not, who they are and why in words. A person is found by the contact id the route echoes back; one it
- * cannot place is shown as "A recipient" rather than by an id.
+ * not, who they are and why in words. A person is found by the contact id the route echoes back; an
+ * ad-hoc recipient by the email it echoes back. One it cannot place is shown as "A recipient" rather
+ * than by an id.
  */
-export function SendDeliveryResult({ delivery, people }: { delivery: DeliveryOutcome; people: PersonRow[] }) {
+export function SendDeliveryResult({ delivery, people, adHoc }: { delivery: DeliveryOutcome; people: PersonRow[]; adHoc?: AdHocRecipient[] }) {
   const nameOf = (recipient: string) =>
-    people.find((p) => p.contactId === recipient || p.email === recipient)?.name ?? m.inspections_hub_send_result_someone();
+    people.find((p) => p.contactId === recipient || p.email === recipient)?.name
+    ?? adHoc?.find((a) => a.email === recipient)?.email
+    ?? m.inspections_hub_send_result_someone();
   return (
     <div className="space-y-3" data-testid="send-delivery-result">
       <p className="text-[13px] font-semibold text-ih-fg-1">

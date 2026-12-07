@@ -6,14 +6,17 @@
  * component never calls that hook itself).
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, cleanup, fireEvent, screen } from "@testing-library/react";
+import { render, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { createElement } from "react";
 import type { useFetcher } from "react-router";
 import { SendReportModal } from "~/components/inspection/SendReportModal";
 import type { PersonRow } from "~/components/inspection/PeopleEditor";
 import type { action } from "~/routes/inspector-portal";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 type Fetcher = ReturnType<typeof useFetcher<typeof action>>;
 
@@ -208,15 +211,189 @@ describe("SendReportModal", () => {
     expect(submitButton().disabled).toBe(false);
   });
 
-  it("offers no free-typed recipient: only people on the inspection, with a hint to add anyone missing", () => {
+  // #512 — an ad-hoc recipient: a free-typed email for someone not on the
+  // inspection, confirmed in a second step that reads the address + role
+  // back, then serialized as {email, roleKey} alongside the people.
+  it("adds a free-typed recipient after a confirm step, serialized as {email, roleKey}", () => {
     const { container } = render(
       <SendReportModal people={people} fetcher={makeFetcher()} onClose={vi.fn()} />,
     );
-    expect(screen.queryByPlaceholderText("name@example.com")).toBeNull();
-    expect(screen.getByText(/add them to this inspection first/i)).toBeTruthy();
     clearPreselected(container);
+
+    fireEvent.change(screen.getByTestId("send-report-adhoc-email"), { target: { value: "counsel@example.com" } });
+    fireEvent.click(screen.getByText("Add recipient"));
+
+    // The confirm step reads the address + role back before anything is sent.
+    expect(screen.getByText(/Send the report to counsel@example\.com as Attorney\?/)).toBeTruthy();
+    expect(recipientsField(container)).toEqual([]);
+    fireEvent.click(screen.getByText("Yes, add"));
+
+    expect(screen.getByText("counsel@example.com")).toBeTruthy();
+    expect(recipientsField(container)).toEqual([{ email: "counsel@example.com", roleKey: "attorney" }]);
+    expect(submitButton().disabled).toBe(false);
+  });
+
+  it("lets the confirm step pick a different role for the ad-hoc recipient", () => {
+    const { container } = render(
+      <SendReportModal people={people} fetcher={makeFetcher()} onClose={vi.fn()} />,
+    );
+    clearPreselected(container);
+
+    fireEvent.change(screen.getByTestId("send-report-adhoc-email"), { target: { value: "coord@example.com" } });
+    fireEvent.change(screen.getByTestId("send-report-adhoc-role"), { target: { value: "transaction_coordinator" } });
+    fireEvent.click(screen.getByText("Add recipient"));
+    expect(screen.getByText(/as Transaction Coordinator\?/)).toBeTruthy();
+    fireEvent.click(screen.getByText("Yes, add"));
+
+    expect(recipientsField(container)).toEqual([{ email: "coord@example.com", roleKey: "transaction_coordinator" }]);
+  });
+
+  it("cancelling the confirm step adds nobody", () => {
+    const { container } = render(
+      <SendReportModal people={people} fetcher={makeFetcher()} onClose={vi.fn()} />,
+    );
+    clearPreselected(container);
+
+    fireEvent.change(screen.getByTestId("send-report-adhoc-email"), { target: { value: "counsel@example.com" } });
+    fireEvent.click(screen.getByText("Add recipient"));
+    // The confirm step's Cancel — not the footer's: scope inside the box
+    // that reads the address back.
+    const confirmBox = screen.getByText(/Send the report to counsel@example\.com/).closest("div") as HTMLElement;
+    fireEvent.click(within(confirmBox).getByText("Cancel"));
+
+    expect(screen.queryByText("counsel@example.com")).toBeNull();
     expect(recipientsField(container)).toEqual([]);
     expect(submitButton().disabled).toBe(true);
+  });
+
+  it("refuses an invalid ad-hoc email without reaching the confirm step", () => {
+    render(
+      <SendReportModal people={people} fetcher={makeFetcher()} onClose={vi.fn()} />,
+    );
+    fireEvent.change(screen.getByTestId("send-report-adhoc-email"), { target: { value: "not-an-email" } });
+    fireEvent.click(screen.getByText("Add recipient"));
+
+    expect(screen.getByText(/valid email address/i)).toBeTruthy();
+    expect(screen.queryByText(/Send the report to/)).toBeNull();
+  });
+
+  it("refuses an ad-hoc email that is already a person on the inspection", () => {
+    render(
+      <SendReportModal people={people} fetcher={makeFetcher()} onClose={vi.fn()} />,
+    );
+    fireEvent.change(screen.getByTestId("send-report-adhoc-email"), { target: { value: "alice@example.com" } });
+    fireEvent.click(screen.getByText("Add recipient"));
+
+    expect(screen.getByText(/already on the list/i)).toBeTruthy();
+    expect(screen.queryByText(/Send the report to/)).toBeNull();
+  });
+
+  it("removing a confirmed ad-hoc recipient drops it from the send", () => {
+    const { container } = render(
+      <SendReportModal people={people} fetcher={makeFetcher()} onClose={vi.fn()} />,
+    );
+    clearPreselected(container);
+
+    fireEvent.change(screen.getByTestId("send-report-adhoc-email"), { target: { value: "counsel@example.com" } });
+    fireEvent.click(screen.getByText("Add recipient"));
+    fireEvent.click(screen.getByText("Yes, add"));
+    expect(recipientsField(container)).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole("button", { name: /Remove counsel@example\.com/ }));
+    expect(recipientsField(container)).toEqual([]);
+    expect(submitButton().disabled).toBe(true);
+  });
+
+  // #505 — the double-notify warning: the dialog loads the Outbox delivery
+  // rows and warns when the automation already reached (or queued) a ticked
+  // person for this version. Warn, never block: the Send button stays live.
+  const automationPayload = (deliveries: Array<Record<string, unknown>>) => ({
+    messages: [],
+    deliveries,
+    reportLinks: [],
+  });
+
+  function automationRow(overrides: Record<string, unknown> = {}) {
+    return {
+      id: "d1",
+      channel: "email",
+      recipient: "alice@example.com",
+      recipientContactId: "c1",
+      roleKey: "client",
+      roleLabel: "Client",
+      status: "sent",
+      reasonCode: null,
+      source: "automation",
+      automationId: "auto-1",
+      automationName: "Report published",
+      noticeId: "n1",
+      sendAt: 1_700_000_000_000,
+      deliveredAt: 1_700_000_000_000,
+      ...overrides,
+    };
+  }
+
+  function stubCommunication(deliveries: Array<Record<string, unknown>>) {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: true, json: async () => automationPayload(deliveries) })),
+    );
+  }
+
+  it("warns when the automation already emailed a ticked person for this version", async () => {
+    stubCommunication([automationRow({})]);
+    render(
+      <SendReportModal
+        people={people}
+        fetcher={makeFetcher()}
+        onClose={vi.fn()}
+        inspectionId="insp-1"
+        publishedAtMs={1_700_000_000_000}
+      />,
+    );
+    const warning = await screen.findByTestId("send-report-automation-warning");
+    expect(warning.textContent).toMatch(/Alice Buyer was already emailed this report by automation/);
+    expect(warning.textContent).toMatch(/second copy/);
+    expect(submitButton().disabled).toBe(false);
+  });
+
+  it("warns as queued when the automation row is still pending", async () => {
+    stubCommunication([automationRow({ status: "pending", deliveredAt: null })]);
+    render(
+      <SendReportModal
+        people={people}
+        fetcher={makeFetcher()}
+        onClose={vi.fn()}
+        inspectionId="insp-1"
+        publishedAtMs={1_700_000_000_000}
+      />,
+    );
+    const warning = await screen.findByTestId("send-report-automation-warning");
+    expect(warning.textContent).toMatch(/Alice Buyer is queued to be emailed this report by automation/);
+  });
+
+  it("stays silent when the only automation row is from an earlier version", async () => {
+    stubCommunication([automationRow({ sendAt: 1_700_000_000_000 - 120_000 })]);
+    render(
+      <SendReportModal
+        people={people}
+        fetcher={makeFetcher()}
+        onClose={vi.fn()}
+        inspectionId="insp-1"
+        publishedAtMs={1_700_000_000_000}
+      />,
+    );
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByTestId("send-report-automation-warning")).toBeNull();
+  });
+
+  it("stays silent without an inspection id — the warning is off, the dialog works", async () => {
+    const fetchSpy = vi.fn(async () => ({ ok: true, json: async () => automationPayload([automationRow({})]) }));
+    vi.stubGlobal("fetch", fetchSpy);
+    render(<SendReportModal people={people} fetcher={makeFetcher()} onClose={vi.fn()} />);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("send-report-automation-warning")).toBeNull();
   });
 
   it("auto-closes once the fetcher settles idle with a successful send-report result", () => {
