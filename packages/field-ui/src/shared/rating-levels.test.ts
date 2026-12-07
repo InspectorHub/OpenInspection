@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
-import { findRatingLevel, isMonitorLevel, ratingAdvanceDecision, ratingIsDefect } from '@core/field-ui/shared/rating-levels';
+import { findRatingLevel, isMonitorLevel, ratingAdvanceDecision, ratingIsDefect, resolveItemLevels } from '@core/field-ui/shared/rating-levels';
 
 /**
  * B-18 — the editor looked ratings up via `levels.find(l => l.id === rating)`
@@ -126,5 +126,65 @@ describe('ratingIsDefect / isMonitorLevel', () => {
     expect(isMonitorLevel(defect)).toBe(false);
     expect(isMonitorLevel(satisfactory)).toBe(false);
     expect(isMonitorLevel(undefined)).toBe(false);
+  });
+});
+
+/**
+ * Per-item rating editor (§8) — a stored owner-edited abbreviation wins
+ * over same-label inheritance, which wins over the derived default; a word
+ * with no stored edit keeps deriving, so a standard change still moves it.
+ */
+describe('resolveItemLevels stored abbreviations', () => {
+  const standard = [
+    { id: 'Satisfactory', label: 'Satisfactory', abbreviation: 'Sat', severity: 'good' as const },
+    { id: 'Monitor', label: 'Monitor', abbreviation: 'Mon', severity: 'marginal' as const, pausesAdvance: true },
+    { id: 'Defect', label: 'Defect', abbreviation: 'D', severity: 'significant' as const, isDefect: true, pausesAdvance: true },
+  ];
+
+  it('a stored edit beats same-label inheritance', () => {
+    const levels = resolveItemLevels(standard, {
+      ratingOptions: ['Satisfactory', 'Monitor'],
+      ratingCustom: { abbreviations: { Satisfactory: 'OK' } },
+    });
+    expect(levels[0]?.abbreviation).toBe('OK');
+    // No stored edit: the same-label abbreviation is inherited, not re-derived.
+    expect(levels[1]?.abbreviation).toBe('Mon');
+  });
+
+  it('a stored edit beats the derived default for a new word', () => {
+    const levels = resolveItemLevels(standard, {
+      ratingOptions: ['Needs Work'],
+      ratingCustom: { abbreviations: { 'Needs Work': 'NW' } },
+    });
+    expect(levels[0]?.abbreviation).toBe('NW');
+  });
+
+  it('without a stored edit a new word derives its abbreviation', () => {
+    const levels = resolveItemLevels(standard, {
+      ratingOptions: ['Needs Work'],
+      ratingCustom: {},
+    });
+    expect(levels[0]?.abbreviation).toBe('NW');
+    const multi = resolveItemLevels(standard, {
+      ratingOptions: ['Safety Hazard'],
+      ratingCustom: {},
+    });
+    expect(multi[0]?.abbreviation).toBe('SH');
+  });
+
+  it('the stored lookup is case-insensitive on the word', () => {
+    const levels = resolveItemLevels(standard, {
+      ratingOptions: ['satisfactory'],
+      ratingCustom: { abbreviations: { Satisfactory: 'OK' } },
+    });
+    expect(levels[0]?.abbreviation).toBe('OK');
+  });
+
+  it('a stored edit does not change anything else about the level', () => {
+    const levels = resolveItemLevels(standard, {
+      ratingOptions: ['Defect'],
+      ratingCustom: { abbreviations: { Defect: 'BAD' } },
+    });
+    expect(levels[0]).toMatchObject({ abbreviation: 'BAD', severity: 'significant', isDefect: true });
   });
 });

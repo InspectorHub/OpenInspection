@@ -41,6 +41,10 @@ export interface SchemaItem {
         defectOptions?: string[];
         pendingDefectReview?: string[];
         orderDeviationConfirmed?: boolean;
+        /** Owner-edited abbreviations, word → abbreviation. Only deviations
+         *  from the derived default are stored (see `RatingCustom` in
+         *  `packages/field-ui/src/shared/template-schema.ts`). */
+        abbreviations?: Record<string, string>;
     };
     tabs?: ItemTabs;
     number?: string;

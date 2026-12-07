@@ -66,6 +66,8 @@ interface SharedItemListProps {
   confirmSubtreeDelete?: boolean;
   onDuplicateItem?: (itemId: string) => void;
   onDeleteItem?: (itemId: string) => void;
+  /** Per-item rating editor (§8): when provided, a rich item's ⋯ menu offers "Customize rating options". Only the template editor passes it. */
+  onCustomizeRating?: (itemId: string) => void;
   onMoveItem?: (itemId: string, dir: -1 | 1) => void;
   /** Reorder an item via drag-and-drop (drop `fromId` onto `toId`). */
   onReorderItem?: (fromId: string, toId: string) => void;
@@ -144,6 +146,7 @@ export function ItemList({
   confirmSubtreeDelete,
   onDuplicateItem,
   onDeleteItem,
+  onCustomizeRating,
   onMoveItem,
   onReorderItem,
   onRenameItem,
@@ -324,6 +327,9 @@ export function ItemList({
                         )}
                         {onDuplicateItem && (
                           <MenuItem onClick={(e) => { e.stopPropagation(); closeItemMenu(); onDuplicateItem(item.id); }}>{m.editor_shared_menu_duplicate()}</MenuItem>
+                        )}
+                        {onCustomizeRating && item.type === "rich" && (
+                          <MenuItem onClick={(e) => { e.stopPropagation(); closeItemMenu(); onCustomizeRating(item.id); }}>{m.editor_shared_menu_customize_rating()}</MenuItem>
                         )}
                         {/* At the cap: DISABLED and says why. Omitting it —
                             the previous behaviour — leaves the author

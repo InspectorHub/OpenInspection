@@ -668,6 +668,14 @@ Create a new template. **Roles:** `owner`, `manager`
 #### `PUT /api/inspections/templates/:id`
 Update a template name or schema. Bumps `version`. **Roles:** `owner`, `manager`
 
+A rich item in the schema may carry a `ratingCustom` marker saying the item
+uses its own rating words instead of following the template standard:
+`defectOptions` (words that count as defect), `pendingDefectReview` (guessed
+defect words not yet confirmed), `orderDeviationConfirmed` (the owner kept an
+order that runs opposite to good → bad), and `abbreviations` (owner-edited
+abbreviations, word → abbreviation, stored only where they differ from the
+derived default). Absent means the item follows the template standard.
+
 #### `DELETE /api/inspections/templates/:id`
 Delete a template. Returns `409` if any inspection references it. **Roles:** `owner`, `manager`
 

@@ -13,7 +13,7 @@ import { SectionAuthorHeader } from "~/components/template/SectionAuthorHeader";
 import { SectionPreview } from "~/components/template/SectionPreview";
 import { SectionRail } from "@core/field-ui/components/editor-shared/SectionRail";
 import { ItemList } from "@core/field-ui/components/editor-shared/ItemList";
-import type { PropertyType, TemplateSection } from "~/components/template/types";
+import type { PropertyType, TemplateItem, TemplateSection } from "~/components/template/types";
 import { useCannedComments } from "@core/field-ui/hooks/useCannedComments";
 import { buildCannedFromText, TAB_SEVERITY, type CannedTab } from "~/lib/editor/canned-from-library";
 import { useGuardedSubmit } from "~/hooks/useGuardedSubmit";
@@ -72,6 +72,10 @@ function TemplateEditPageBody() {
   );
   const [previewMode, setPreviewMode] = useState(false);
   const [ratingModalOpen, setRatingModalOpen] = useState(false);
+  // Per-item rating editor (rating-model scheme v11.6, §8) — the modal
+  // state lives here so both entries (item card ⋯ menu, "Custom items"
+  // list) can open it.
+  const [customizingItemId, setCustomizingItemId] = useState<string | null>(null);
   const [choicesText, setChoicesText] = useState("");
   // #480 — the state this submit carries, so the success effect below can
   // re-baseline dirty tracking on exactly what was saved (not on the state
@@ -300,6 +304,27 @@ function TemplateEditPageBody() {
     setRightRail("properties");
   }
 
+  // Per-item rating editor (§8) — the modal only patches editor state; the
+  // route's save (or autosave) persists the marker + words with it.
+  const customizingItem = useMemo(() => {
+    if (!customizingItemId) return null;
+    for (const s of sections) {
+      const it = s.items.find((i) => i.id === customizingItemId);
+      if (it) return it;
+    }
+    return null;
+  }, [sections, customizingItemId]);
+  function saveCustomRating(itemId: string, ratingOptions: string[], ratingCustom: NonNullable<TemplateItem["ratingCustom"]>) {
+    updateSections((s) => {
+      for (const sec of s) {
+        const it = sec.items.find((i) => i.id === itemId);
+        if (it) { it.ratingOptions = ratingOptions; it.ratingCustom = ratingCustom; break; }
+      }
+      return s;
+    });
+    setCustomizingItemId(null);
+  }
+
   /* ---- Currently selected item ---- */
   const selectedItem = section?.items.find((i) => i.id === editingItem) || null;
 
@@ -499,6 +524,7 @@ function TemplateEditPageBody() {
                 onAddSubItem={addSubItem}
                 onDuplicateItem={duplicateItem}
                 onDeleteItem={requestItemDelete}
+                onCustomizeRating={(id) => setCustomizingItemId(id)}
                 onMoveItem={moveItem}
                 onReorderItem={reorderItem}
               />
@@ -527,6 +553,7 @@ function TemplateEditPageBody() {
           allSections={sections}
           standardLevels={ratingSystem.levels}
           onJumpToCustomItem={jumpToCustomItem}
+          onCustomizeItem={(id) => setCustomizingItemId(id)}
         />
       </div>
 
@@ -570,6 +597,10 @@ function TemplateEditPageBody() {
         editorSystem={editorSystem}
         onSaveRatingLevels={handleSaveRatingLevels}
         itemWords={itemWords}
+        customizingItem={customizingItem}
+        standardLevels={ratingSystem.levels}
+        onSaveCustomRating={saveCustomRating}
+        onCloseCustomRating={() => setCustomizingItemId(null)}
       />
     </div>
   );
