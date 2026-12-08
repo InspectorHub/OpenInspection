@@ -81,7 +81,10 @@ describe('TeamService.updateMember', () => {
     expect(await roleOf(INSPECTOR)).toBe('manager');
     // Without this the demoted/promoted member keeps their OLD claims until
     // their token expires — up to 24h of the wrong permissions.
-    expect(puts).toContain(`pwchanged:${INSPECTOR}`);
+    const marker = await db.select().from(schema.sessionInvalidations)
+      .where(eq(schema.sessionInvalidations.subject, INSPECTOR)).get();
+    expect(marker).toBeDefined();
+    expect(marker?.reason).toBe('role_change');
   });
 
   it('does NOT sign anyone out for a capability-only change', async () => {
@@ -96,7 +99,9 @@ describe('TeamService.updateMember', () => {
 
     // Overrides are read from the row per request, so they already apply.
     // Logging someone out for a checkbox would be gratuitous.
-    expect(puts).toHaveLength(0);
+    const marker = await db.select().from(schema.sessionInvalidations)
+      .where(eq(schema.sessionInvalidations.subject, INSPECTOR)).get();
+    expect(marker).toBeUndefined();
     const row = await db.select({ o: schema.users.permissionOverrides }).from(schema.users).where(eq(schema.users.id, INSPECTOR)).get();
     expect(row?.o).toEqual({ companyFinance: true });
   });

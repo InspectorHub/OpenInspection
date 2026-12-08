@@ -76,34 +76,36 @@ describe('dashboard round-trip budget', () => {
         h = await createHarness('standalone');
         await seedDashboard(h);
         const m = await measure(h, OWNER_ID, 'owner');
-        report('owner', m, 3);
+        // +1 wave vs the old KV path: jwt-auth reads the invalidation marker
+        // from D1 (strongly consistent; KV had a 60s propagation window).
+        report('owner', m, 4);
         expect(m.statements, 'the recorder counted nothing - the instrument is broken').toBeGreaterThan(0);
-        expect(m.waves).toBeLessThanOrEqual(3);
+        expect(m.waves).toBeLessThanOrEqual(4);
     });
 
     it('a manager waits for at most three', async () => {
         h = await createHarness('standalone');
         await seedDashboard(h);
         const m = await measure(h, MANAGER_ID, 'manager');
-        report('manager', m, 3);
+        report('manager', m, 4);
         expect(m.statements).toBeGreaterThan(0);
-        expect(m.waves).toBeLessThanOrEqual(3);
+        expect(m.waves).toBeLessThanOrEqual(4);
     });
 
     it('an inspector limited to assigned inspections waits for at most four', async () => {
         h = await createHarness('standalone');
         await seedDashboard(h);
         const m = await measure(h, INSPECTOR_ID, 'inspector');
-        report('inspector', m, 4);
+        report('inspector', m, 5);
         expect(m.statements).toBeGreaterThan(0);
-        expect(m.waves).toBeLessThanOrEqual(4);
+        expect(m.waves).toBeLessThanOrEqual(5);
     });
 
     it('an empty company does not pay for work it has none of', async () => {
         h = await createHarness('standalone');
         const m = await measure(h, OWNER_ID, 'owner');
-        report('empty owner', m, 3);
+        report('empty owner', m, 4);
         expect(m.statements).toBeGreaterThan(0);
-        expect(m.waves).toBeLessThanOrEqual(3);
+        expect(m.waves).toBeLessThanOrEqual(4);
     });
 });

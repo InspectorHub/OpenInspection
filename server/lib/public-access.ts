@@ -17,6 +17,8 @@ import type { HonoConfig } from '../types/hono';
 import { portalLinkState, type PortalLinkState } from './portal-link-state';
 import { getCookie } from 'hono/cookie';
 import { AUTH_COOKIE_NAME, bearerToken } from './auth-helpers';
+import { drizzle } from 'drizzle-orm/d1';
+import { loadInvalidation, sessionPredatesInvalidation } from './db/session-invalidation';
 
 // A role-profile KEY (tenant.contact_role_profiles.key) — free-form, not a
 // fixed set. `client` remains the seeded default; validation against the
@@ -108,23 +110,22 @@ export async function classifyPortalAccess(
 export async function resolveOwnerPreviewToken(
     token: string | undefined,
     keyring: JwtKeyring | undefined,
-    kvGet?: (key: string) => Promise<string | null>,
+    loadAt?: (subject: string) => Promise<number | null>,
 ): Promise<string | null> {
     if (!token || !keyring) return null;
     try {
         const payload = await verifyJwt(token, keyring);
         const classification = classifyJwtPayload(payload);
         if (classification?.kind !== 'tenant') return null;
-        // Honor KV session invalidation (password change/reset/delete) — mirror
-        // the global jwtAuthMiddleware so a revoked owner token can't preview.
+        // Honor session invalidation (password change/reset/delete) — mirror the
+        // global jwtAuthMiddleware so a revoked owner token can't preview. The
+        // getter reads the strongly-consistent D1 marker; its absence or a read
+        // error fails closed (the getter throws -> caught -> null).
         const userId = payload.sub as string | undefined;
         const tokenIat = payload.iat as number | undefined;
-        if (userId && kvGet) {
-            const invalidatedAt = await kvGet(`pwchanged:${userId}`);
-            if (invalidatedAt) {
-                const invalidatedTs = parseInt(invalidatedAt, 10);
-                if (!tokenIat || tokenIat < invalidatedTs) return null;
-            }
+        if (userId && loadAt) {
+            const invalidatedAt = await loadAt(userId);
+            if (sessionPredatesInvalidation(tokenIat, invalidatedAt)) return null;
         }
         return classification.tenantId;
     } catch {
@@ -140,7 +141,7 @@ export async function resolveOwnerPreviewToken(
 async function resolveOwnerPreviewTokenFull(
     token: string | undefined,
     keyring: JwtKeyring | undefined,
-    kvGet?: (key: string) => Promise<string | null>,
+    loadAt?: (subject: string) => Promise<number | null>,
 ): Promise<{ tenantId: string; userId: string } | null> {
     if (!token || !keyring) return null;
     try {
@@ -150,12 +151,9 @@ async function resolveOwnerPreviewTokenFull(
         const userId = payload.sub as string | undefined;
         if (!userId) return null;
         const tokenIat = payload.iat as number | undefined;
-        if (kvGet) {
-            const invalidatedAt = await kvGet(`pwchanged:${userId}`);
-            if (invalidatedAt) {
-                const invalidatedTs = parseInt(invalidatedAt, 10);
-                if (!tokenIat || tokenIat < invalidatedTs) return null;
-            }
+        if (loadAt) {
+            const invalidatedAt = await loadAt(userId);
+            if (sessionPredatesInvalidation(tokenIat, invalidatedAt)) return null;
         }
         return { tenantId: classification.tenantId, userId };
     } catch {
@@ -177,7 +175,7 @@ async function resolveOwnerPreviewTokenFull(
 async function resolveAgentSessionToken(
     token: string | undefined,
     keyring: JwtKeyring | undefined,
-    kvGet?: (key: string) => Promise<string | null>,
+    loadAt?: (subject: string) => Promise<number | null>,
 ): Promise<{ userId: string } | null> {
     if (!token || !keyring) return null;
     try {
@@ -186,12 +184,9 @@ async function resolveAgentSessionToken(
         if (classification?.kind !== 'agent') return null;
         const userId = classification.userId;
         const tokenIat = payload.iat as number | undefined;
-        if (kvGet) {
-            const invalidatedAt = await kvGet(`pwchanged:${userId}`);
-            if (invalidatedAt) {
-                const invalidatedTs = parseInt(invalidatedAt, 10);
-                if (!tokenIat || tokenIat < invalidatedTs) return null;
-            }
+        if (loadAt) {
+            const invalidatedAt = await loadAt(userId);
+            if (sessionPredatesInvalidation(tokenIat, invalidatedAt)) return null;
         }
         return { userId };
     } catch {
@@ -211,8 +206,8 @@ export async function resolveAgentSession(
     const token = bearerToken(c);
     if (!token) return null;
     const keyring = await c.var.keyringPromise?.catch(() => undefined);
-    const kv = c.env?.TENANT_CACHE;
-    return resolveAgentSessionToken(token, keyring, kv ? (k) => kv.get(k) : undefined);
+    const orm = drizzle(c.env.DB as D1Database);
+    return resolveAgentSessionToken(token, keyring, (subject) => loadInvalidation(orm, subject));
 }
 
 /**
@@ -232,8 +227,8 @@ export async function resolveOwnerPreview(c: Context<HonoConfig>, token: string 
     // keyring or KV so the common (tokenless-public) path stays side-effect-free.
     if (!token) return null;
     const keyring = await c.var.keyringPromise?.catch(() => undefined);
-    const kv = c.env?.TENANT_CACHE;
-    return resolveOwnerPreviewToken(token, keyring, kv ? (k) => kv.get(k) : undefined);
+    const orm = drizzle(c.env.DB as D1Database);
+    return resolveOwnerPreviewToken(token, keyring, (subject) => loadInvalidation(orm, subject));
 }
 
 /**
@@ -246,8 +241,8 @@ export async function resolveOwnerPreviewFull(
     const token = bearerToken(c);
     if (!token) return null;
     const keyring = await c.var.keyringPromise?.catch(() => undefined);
-    const kv = c.env?.TENANT_CACHE;
-    return resolveOwnerPreviewTokenFull(token, keyring, kv ? (k) => kv.get(k) : undefined);
+    const orm = drizzle(c.env.DB as D1Database);
+    return resolveOwnerPreviewTokenFull(token, keyring, (subject) => loadInvalidation(orm, subject));
 }
 
 /**

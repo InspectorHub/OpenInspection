@@ -72,6 +72,9 @@ async function seedSchema(): Promise<void> {
         "CREATE TABLE IF NOT EXISTS sync_outbox (id TEXT PRIMARY KEY, event_type TEXT NOT NULL, payload TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', attempts INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, last_tried_at INTEGER, last_error TEXT);",
     );
     await b.DB.exec(USERS_TEST_DDL);
+    await b.DB.exec(
+        'CREATE TABLE IF NOT EXISTS session_invalidations (subject TEXT PRIMARY KEY NOT NULL, invalidated_at INTEGER NOT NULL, reason TEXT NOT NULL, created_at INTEGER NOT NULL);',
+    );
     // The acceptance rows ride the SAME batch as the users insert, so this
     // table is not optional scenery: without it the credential apply rolls
     // the account back too.
@@ -101,7 +104,7 @@ async function clearTables(): Promise<void> {
     // `account_acceptances` is cleared BEFORE `users`: the two are written in one
     // batch, so leaving acceptance rows behind would strand them at ids no user
     // row has any more — an orphan state production never reaches.
-    for (const t of ['processed_cmd_events', 'parked_cmd_events', 'account_acceptances', 'users', 'tenant_configs', 'sync_outbox', 'tenants']) {
+    for (const t of ['session_invalidations', 'processed_cmd_events', 'parked_cmd_events', 'account_acceptances', 'users', 'tenant_configs', 'sync_outbox', 'tenants']) {
         await b.DB.exec(`DELETE FROM ${t};`);
     }
 }
@@ -301,6 +304,22 @@ describe('core cmd consumer — batch 2: credseq guard, seed, replies (A-21)', (
         expect(u?.password_hash).toBe('h1');
         const t = await b.DB.prepare('SELECT applied_cred_seq FROM tenants WHERE id = ?').bind('ct1').first<{ applied_cred_seq: number }>();
         expect(t?.applied_cred_seq).toBe(1);
+    });
+
+    it('rotating an existing admin credential writes a session-invalidation marker for that user', async () => {
+        await applyCmdEnvelope(b.DB, undefined, envelope({
+            tenantseq: 1, credseq: 1,
+            data: { tenantId: 'ct1', slug: 'ws-1', status: 'active', adminEmail: 'boss@x.com', adminPasswordHash: 'h1', acceptance: ACCEPTANCE },
+        }));
+        const u = await b.DB.prepare('SELECT id FROM users WHERE email = ?').bind('boss@x.com').first<{ id: string }>();
+        expect(u?.id).toBeTruthy();
+        await applyCmdEnvelope(b.DB, undefined, envelope({
+            tenantseq: 1, credseq: 2,
+            data: { tenantId: 'ct1', slug: 'ws-1', status: 'active', adminEmail: 'boss@x.com', adminPasswordHash: 'h2', acceptance: ACCEPTANCE },
+        }));
+        const marker = await b.DB.prepare('SELECT reason, invalidated_at FROM session_invalidations WHERE subject = ?').bind(u!.id).first<{ reason: string; invalidated_at: number }>();
+        expect(marker?.reason).toBe('password_change');
+        expect(marker?.invalidated_at).toBeGreaterThan(0);
     });
 
     it('stale credential (lower credseq) can no longer overwrite a newer one — the batch-1 residual is closed', async () => {
