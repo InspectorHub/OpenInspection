@@ -60,6 +60,8 @@ import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { AppError, ErrorCode, Errors } from '../errors';
 import type { HonoConfig } from '../../types/hono';
 import { hashToken, mintToken } from '../token-hash';
+import { drizzle } from 'drizzle-orm/d1';
+import { loadInvalidation, sessionPredatesInvalidation } from '../db/session-invalidation';
 import { verifyPassword } from '../password';
 import { ERASED_SENTINEL } from '../compliance/anonymize-pii';
 import type { TotpService } from '../../services/totp.service';
@@ -122,7 +124,7 @@ export async function issueStepUpToken(kv: KVNamespace, binding: StepUpBinding):
  * before it is judged: a token presented for the wrong action or by the wrong
  * user is burned, not merely refused.
  */
-async function consumeStepUpToken(kv: KVNamespace, token: string | undefined, expected: StepUpBinding): Promise<void> {
+async function consumeStepUpToken(kv: KVNamespace, db: D1Database, token: string | undefined, expected: StepUpBinding): Promise<void> {
     const refuse = () => Errors.Forbidden('Re-enter your password to continue.', { stepUpRequired: true, action: expected.action });
     if (!token) throw refuse();
     const tokenHash = await hashToken(token);
@@ -144,12 +146,11 @@ async function consumeStepUpToken(kv: KVNamespace, token: string | undefined, ex
     if (!ok) throw refuse();
     // Superseded: a newer elevation for the same user and action exists (or the pointer is gone: fail closed).
     if (await kv.get(latestKey(expected)) !== tokenHash) throw refuse();
-    // Credential change after issue (same marker and unit, seconds, as the session check).
-    const changed = await kv.get(`pwchanged:${expected.userId}`);
-    if (changed) {
-        const changedAt = parseInt(changed, 10);
-        if (!Number.isFinite(changedAt) || Math.floor((record.issuedAt ?? 0) / 1000) <= changedAt) throw refuse();
-    }
+    // Credential change after issue — strongly-consistent D1 marker. Fail closed
+    // on a read error (throw refuse) rather than honouring a possibly-revoked token.
+    const orm = drizzle(db);
+    const invalidatedAt = await loadInvalidation(orm, expected.userId);
+    if (sessionPredatesInvalidation(Math.floor((record.issuedAt ?? 0) / 1000), invalidatedAt)) throw refuse();
 }
 
 /** Cookie attributes for the step-up token: the session cookie's four, with the elevation's own lifetime. */
@@ -192,7 +193,7 @@ export function requireStepUp(action: StepUpAction): MiddlewareHandler<HonoConfi
         // The browser path is unchanged. The token value is identical and single-use either way.
         const token = c.req.header(STEP_UP_HEADER_NAME) || getCookie(c, STEP_UP_COOKIE_NAME);
         deleteCookie(c, STEP_UP_COOKIE_NAME, { path: '/', secure: true });
-        await consumeStepUpToken(c.env.TENANT_CACHE, token, { userId: user.sub, tenantId, action });
+        await consumeStepUpToken(c.env.TENANT_CACHE, c.env.DB, token, { userId: user.sub, tenantId, action });
         await next();
     };
 }
