@@ -96,7 +96,7 @@ jobs:
       # minutes per CI run for identical output. Hashing the route file bodies
       # over-invalidates (editing a loader cannot change the generated types)
       # but never under-invalidates, which is the safe direction for a cache.
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: .react-router/types
           key: rr-typegen-${{ hashFiles('app/routes.ts', 'app/routes/**', 'react-router.config.ts', 'package-lock.json') }}
@@ -162,7 +162,7 @@ jobs:
       # minutes per CI run for identical output. Hashing the route file bodies
       # over-invalidates (editing a loader cannot change the generated types)
       # but never under-invalidates, which is the safe direction for a cache.
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: .react-router/types
           key: rr-typegen-${{ hashFiles('app/routes.ts', 'app/routes/**', 'react-router.config.ts', 'package-lock.json') }}
@@ -185,7 +185,7 @@ jobs:
       # fallback can only ever come from a run with identical rules — it cannot
       # under-invalidate. The commit sha suffix keeps a fresh copy saved each run
       # instead of freezing at the first one.
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: .eslintcache
           key: eslint-${{ hashFiles('eslint.config.js', 'package-lock.json') }}-${{ github.sha }}
@@ -219,7 +219,7 @@ jobs:
       # minutes per CI run for identical output. Hashing the route file bodies
       # over-invalidates (editing a loader cannot change the generated types)
       # but never under-invalidates, which is the safe direction for a cache.
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: .react-router/types
           key: rr-typegen-${{ hashFiles('app/routes.ts', 'app/routes/**', 'react-router.config.ts', 'package-lock.json') }}
@@ -412,7 +412,7 @@ jobs:
       # minutes per CI run for identical output. Hashing the route file bodies
       # over-invalidates (editing a loader cannot change the generated types)
       # but never under-invalidates, which is the safe direction for a cache.
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: .react-router/types
           key: rr-typegen-${{ hashFiles('app/routes.ts', 'app/routes/**', 'react-router.config.ts', 'package-lock.json') }}
@@ -487,6 +487,7 @@ jobs:
       # and it is the longest job), which is the price of it meaning what its
       # name says.
       - e2e
+      - actionlint
     steps:
       # Block scalar, not a plain one: a plain YAML scalar may not contain
       # ": " and `echo "results: …"` does, which is a parse error rather than
@@ -508,6 +509,22 @@ jobs:
         run: |
           echo "::error::One or more checks did not succeed."
           exit 1
+
+  actionlint:
+    name: actionlint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v7
+        with:
+          go-version: 1.26.x
+      - name: Install actionlint
+        run: |
+          mkdir -p "$RUNNER_TEMP/actionlint-bin"
+          GOBIN="$RUNNER_TEMP/actionlint-bin" go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+          echo "$RUNNER_TEMP/actionlint-bin" >> "$GITHUB_PATH"
+      - name: Lint GitHub Actions workflows
+        run: actionlint -color -shellcheck=
 
   # Seeded Playwright E2E against the real built worker. Independent of the
   # fan-out above. playwright.config.ts's `webServer` builds the worker and boots
@@ -578,7 +595,7 @@ jobs:
       # hit; it installs system libraries into /usr, which is outside the cached
       # path and cheap once the download is skipped.
       - name: Cache Playwright browser
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
@@ -600,7 +617,7 @@ jobs:
       # that was already failing, and the report you wanted is the thing you lose.
       - name: Upload Playwright report on failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-report-${{ matrix.suite.id }}
           path: playwright-report/

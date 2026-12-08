@@ -470,6 +470,9 @@ never cleared.
 other job, so branch protection has one stable name to require. Its `if:
 always()` plus an explicit result test is load-bearing: under the default
 `success()` behaviour a SKIPPED or cancelled dependency would let it pass.
+The separate `actionlint` job validates every workflow and is included in
+`verify`. Locally, the pre-commit hook runs actionlint when workflow/action YAML
+is staged; install it from <https://github.com/rhysd/actionlint#install>.
 
 The jobs it waits on run in parallel:
 
@@ -484,6 +487,7 @@ The jobs it waits on run in parallel:
 | `test-web` | `test:web`, sharded 4 ways |
 | `build` | `build` → `check:bundle` |
 | `e2e` | a 2-way matrix: `test:e2e` (seeded D1) and `test:e2e:seeded` (multi-user seed) |
+| `actionlint` | validate GitHub Actions workflow files |
 
 `e2e` was once absent from `verify`'s `needs`, which left a red E2E run reading
 green on the job branch protection keys off — the whole suite was advisory

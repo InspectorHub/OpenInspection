@@ -95,7 +95,7 @@ jobs:
           [ "$#" -eq 1 ] && [ -f "$1" ] || { echo "expected exactly one packed tarball, found $#" >&2; exit 1; }
           # The scan read the directory; check the packed bytes too.
           node scripts/check-package-tarball.mjs --tarball="$1"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: field-ui-tarball
           path: ${{ runner.temp }}/field-ui-pack/*.tgz
@@ -121,7 +121,7 @@ jobs:
       # Trusted publishing needs npm >= 11.5.1; the npm bundled with Node 22 is 10.x. Pinned to the
       # 11 line, not `latest`, so a new major cannot change how this job publishes unannounced.
       - run: npm install -g npm@11
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: field-ui-tarball
           path: ${{ runner.temp }}/field-ui-pack

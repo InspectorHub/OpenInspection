@@ -135,6 +135,29 @@ STAGED_TREE=$(git diff --cached --name-only --diff-filter=ADR)
 TS_STAGED=$(echo "$STAGED" | grep -E '\.(ts|tsx)$' || true)
 CONFIG_STAGED=$(echo "$STAGED" | grep -E '^(tsconfig|package\.json|package-lock\.json|vite\.config|react-router\.config|worker-configuration)' || true)
 
+STAGED_WORKFLOWS=$(git diff --cached --name-only --diff-filter=ACMR | grep -E '^\.github/workflows/.*\.ya?ml$' || true)
+if [ -n "$STAGED_WORKFLOWS" ]; then
+    step "GitHub Actions workflow lint"
+    if command -v actionlint >/dev/null 2>&1; then
+        LINT_OK=1
+        while IFS= read -r wf; do
+            [ -z "$wf" ] && continue
+            if ! git show ":$wf" | actionlint -stdin-filename "$wf" -shellcheck= -; then
+                LINT_OK=0
+            fi
+        done <<EOF
+$STAGED_WORKFLOWS
+EOF
+        if [ "$LINT_OK" -eq 1 ]; then
+            pass "GitHub Actions workflows are valid"
+        else
+            fail "GitHub Actions workflow lint failed  →  actionlint -stdin-filename <staged workflow> -shellcheck= -"
+        fi
+    else
+        fail "actionlint is required for workflow changes  →  https://github.com/rhysd/actionlint#install"
+    fi
+fi
+
 #    The full tier used to shell out to `npm run type-check`, which regenerates
 #    two type artifacts before compiling. Measured on this repo, warm:
 #      paraglide compile   ~27s   ← app/paraglide/, from messages/ + project.inlang/
