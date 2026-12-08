@@ -16,7 +16,8 @@ export interface TemplateEditHeaderProps {
   statutoryFormId: string | null;
   templateName: string;
   onTemplateNameChange: (name: string) => void;
-  initialVersion: number;
+  /** #524 — the version acknowledged by the last successful save. */
+  version: number;
   previewMode: boolean;
   onTogglePreview: () => void;
   onOpenRatingSystem: () => void;
@@ -43,7 +44,7 @@ export interface TemplateEditHeaderProps {
 
 export function TemplateEditHeader(props: TemplateEditHeaderProps) {
   const {
-    statutoryFormId, templateName, onTemplateNameChange, initialVersion,
+    statutoryFormId, templateName, onTemplateNameChange, version,
     previewMode, onTogglePreview, onOpenRatingSystem, onSave, saving, dirty,
     propertyType, commercialSubtype, onPropertyTypeChange,
     ncSummary, onNcSummaryChange,
@@ -87,7 +88,7 @@ export function TemplateEditHeader(props: TemplateEditHeaderProps) {
             aria-label={m.templates_name_label()}
             className="text-[16px] font-bold bg-transparent border-b border-transparent focus:border-ih-primary outline-none text-ih-fg-1 min-w-0 max-w-full"
           />
-          <span className="text-[10px] font-mono text-ih-fg-3">v{initialVersion}</span>
+          <span className="text-[10px] font-mono text-ih-fg-3">v{version}</span>
         </div>
         <div className="flex items-center gap-2">
           {/* Shared theme control (xl+; this bare route has no mobile drawer). */}
@@ -170,8 +171,10 @@ export function TemplateEditHeader(props: TemplateEditHeaderProps) {
       </div>
 
       {saveError && (
-        <div className="px-4 py-2 bg-ih-bad-bg text-ih-bad-fg text-[12px] font-medium">
-          {saveError}
+        // #524 — a failed save must offer a way back, not just a sentence.
+        <div className="px-4 py-2 bg-ih-bad-bg text-ih-bad-fg text-[12px] font-medium flex items-center justify-between gap-3">
+          <span>{saveError}</span>
+          <Button variant="ghost" size="sm" onClick={onSave} pending={saving}>{m.common_retry()}</Button>
         </div>
       )}
     </>

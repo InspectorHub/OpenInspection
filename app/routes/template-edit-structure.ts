@@ -5,6 +5,7 @@
 // Behavior-preserving move: no logic changed, only the module boundary.
 import { useRef, useState } from "react";
 import * as ops from "@core/field-ui/shared/structure-ops";
+import type { ItemType } from "@core/field-ui/shared/template-schema";
 import { m } from "~/paraglide/messages";
 import { newRichItemSeed } from "~/lib/editor/template-edit-payload";
 import type { CannedComment, TemplateItem, TemplateSection } from "~/components/template/types";
@@ -61,6 +62,18 @@ export function useTemplateEditStructure(
     setActiveSection(sections.length);
   }
 
+  // #517 — duplicate a whole section (with fresh ids and re-pointed parent
+  // links, owned by the shared ops). The clone lands directly after the
+  // source, so select it: copying a 20-item section and staying on the
+  // original looks exactly like the copy did nothing.
+  function duplicateSection(sectionId: string) {
+    const idx = findSectionIdx(sectionId);
+    if (idx < 0) return;
+    applyOps((snap) => ops.duplicateSection(snap, sectionId));
+    setActiveSection(idx + 1);
+    setEditingItem(null);
+  }
+
   function renameSection(idx: number, title: string) {
     updateSections((s) => { s[idx].title = title; return s; });
   }
@@ -115,8 +128,13 @@ export function useTemplateEditStructure(
     if (fresh) { setEditingItem(fresh.id); setRightRail("properties"); }
   }
 
-  const addItem = () => addAndSelect((snap) =>
-    ops.addItem(snap, activeSectionId, m.templates_edit_new_item(), "rich", newRichItemSeed(labelsRef.current)));
+  // #518 — the add-item modal supplies both label and type. Defaults keep
+  // every caller that has never heard of the modal on the old rich-item path.
+  function addItem(label: string = m.templates_edit_new_item(), type: ItemType = "rich") {
+    return addAndSelect((snap) =>
+      ops.addItem(snap, activeSectionId, label.trim() || m.templates_edit_new_item(), type,
+        type === "rich" ? newRichItemSeed(labelsRef.current) : {}));
+  }
 
   const addSubItem = (parentItemId: string) => addAndSelect((snap) =>
     ops.addSubItem(snap, activeSectionId, parentItemId, m.templates_edit_new_item(), "rich", newRichItemSeed(labelsRef.current)));
@@ -204,7 +222,7 @@ export function useTemplateEditStructure(
   return {
     sections, activeSection, setActiveSection, editingItem, setEditingItem, rightRail, setRightRail,
     section, activeSectionId, findSectionIdx, selectSectionById, updateSections,
-    addSection, renameSection, removeSection, moveSection, reorderSection,
+    addSection, duplicateSection, renameSection, removeSection, moveSection, reorderSection,
     addItem, addSubItem, removeItem, moveItem, reorderItem, updateItem, duplicateItem,
     addCannedToItem, removeCannedFromItem,
   };

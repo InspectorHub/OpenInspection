@@ -44,7 +44,7 @@ const A_TEMPLATE: TemplateFixture = {
     updatedAt: "2026-08-01T10:00:00.000Z",
 };
 
-function renderPage(opts: { templates?: TemplateFixture[]; url?: string } = {}) {
+function renderPage(opts: { templates?: TemplateFixture[]; url?: string; loadFailed?: boolean } = {}) {
     const templates = opts.templates ?? [];
     const context = {
         branding: { defaultLocale: "en-US", defaultTimezone: "UTC" },
@@ -78,6 +78,7 @@ function renderPage(opts: { templates?: TemplateFixture[]; url?: string } = {}) 
                         },
                         q: "",
                         token: "",
+                        loadFailed: opts.loadFailed ?? false,
                     }),
                 },
             ],
@@ -184,5 +185,35 @@ describe("/templates — one front door", () => {
         const create = await screen.findByRole("button", { name: /New Template/i });
         expect(create.tagName).toBe("BUTTON");
         expect(screen.queryByRole("link", { name: /New Template/i })).toBeNull();
+    });
+});
+
+describe("/templates — #524 load failure is not an empty workspace", () => {
+    it("says the list failed and WITHHOLDS the empty state over an outage", async () => {
+        renderPage({ templates: [], loadFailed: true });
+
+        // A positive control: the page rendered at all.
+        expect(await screen.findByRole("heading", { name: /Inspection Templates/i })).toBeTruthy();
+        expect(screen.getByText(/could not be loaded/i)).toBeTruthy();
+        // The old code asserted this conclusion over a failed API call.
+        expect(screen.queryByText(/Start with a template/i)).toBeNull();
+    });
+
+    it("still renders the empty state when the load actually succeeded", async () => {
+        renderPage({ templates: [], loadFailed: false });
+
+        expect(await screen.findByText(/Start with a template/i)).toBeTruthy();
+        expect(screen.queryByText(/could not be loaded/i)).toBeNull();
+    });
+});
+
+describe("/templates — #518 create from an existing template", () => {
+    it("offers a starter picker with a blank option when templates exist", async () => {
+        renderPage({ templates: [A_TEMPLATE], url: "/templates?new=1" });
+
+        const picker = await screen.findByTestId("create-template-start-from");
+        expect(picker.tagName).toBe("SELECT");
+        expect(within(picker).getByRole("option", { name: /Blank template/i })).toBeTruthy();
+        expect(within(picker).getByRole("option", { name: /Residential Full/i })).toBeTruthy();
     });
 });

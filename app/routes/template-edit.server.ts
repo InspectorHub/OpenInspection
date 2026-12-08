@@ -132,11 +132,10 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     json: { name, schema: JSON.parse(schemaStr), defaultProfileId: defaultProfileIdRaw ? (defaultProfileIdRaw as string) : null },
   });
   if (res.ok) {
-    const data = await res.json();
-    const newVersion = (data as Record<string, unknown>)?.data
-      ? ((data as Record<string, unknown>).data as Record<string, unknown>)?.version
-      : null;
-    return { ok: true, version: newVersion };
+    // #524 — the PUT answer is `{ data: { template } }`; reading
+    // `data.version` left the header showing the version from page load.
+    const data = (await res.json()) as { data?: { template?: { version?: number } } };
+    return { ok: true, version: data.data?.template?.version };
   }
   const err = await res.json().catch(() => ({}));
   return { error: (err as Record<string, unknown>)?.message || m.templates_edit_error_save_failed() };

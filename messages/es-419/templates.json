@@ -23,6 +23,8 @@
   "templates_create_submit": "Crear plantilla",
   "templates_name_label": "Nombre de la plantilla",
   "templates_create_name_placeholder": "p. ej. Residencial completa",
+  "templates_create_start_from": "Partir de",
+  "templates_create_blank": "Plantilla en blanco",
   "templates_delete_title": "Eliminar plantilla",
   "templates_delete_body": "¿Seguro que desea eliminar esta plantilla? Esta acción no se puede deshacer.",
   "templates_empty_search": "Ninguna plantilla coincide con su búsqueda.",

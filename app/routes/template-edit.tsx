@@ -27,6 +27,7 @@ import { buildTemplatePayload } from "~/lib/editor/template-edit-payload";
 import { useTemplateEditStructure } from "./template-edit-structure";
 import { deleteConfirmCopy, useTemplateDeletes } from "./template-edit-delete";
 import { ConfirmDialog } from "@core/field-ui/components/ConfirmDialog";
+import { AddItemTypeModal } from "@core/field-ui/components/editor/AddItemTypeModal";
 import { TemplateEditHeader } from "~/components/template/TemplateEditHeader";
 import { TemplateEditRightRail } from "~/components/template/TemplateEditRightRail";
 import { TemplateEditOverlays } from "~/components/template/TemplateEditOverlays";
@@ -56,6 +57,11 @@ function TemplateEditPageBody() {
     return map;
   }, [defectCategories]);
 
+  // #524 — the version badge must follow the last successful save, not the
+  // value baked into the loader response when the page opened.
+  const [version, setVersion] = useState(initialVersion);
+  // #524 — a different template id is a different document, not a save.
+  useEffect(() => { setVersion(initialVersion); }, [id]);
   const [templateName, setTemplateName] = useState(initialName);
   const [defaultProfileId, setDefaultProfileId] = useState<string>(initialDefaultProfileId ?? "");
   const [propertyType, setPropertyType] = useState<PropertyType | undefined>(initial.propertyType);
@@ -71,6 +77,9 @@ function TemplateEditPageBody() {
     initial.ratingSystem || { name: "Standard 5-Level", defaultLevelId: "S", levels: RATING_PRESETS[1].levels },
   );
   const [previewMode, setPreviewMode] = useState(false);
+  // #518 — adding an item asks for label and type in one gesture, using the
+  // same modal the inspection editor already ships.
+  const [addModalOpen, setAddModalOpen] = useState(false);
   const [ratingModalOpen, setRatingModalOpen] = useState(false);
   // Per-item rating editor (rating-model scheme v11.6, §8) — the modal
   // state lives here so both entries (item card ⋯ menu, "Custom items"
@@ -109,7 +118,7 @@ function TemplateEditPageBody() {
   const {
     sections, activeSection, setActiveSection, editingItem, setEditingItem, rightRail, setRightRail,
     section, activeSectionId, findSectionIdx, selectSectionById, updateSections,
-    addSection, renameSection, removeSection, moveSection, reorderSection,
+    addSection, duplicateSection, renameSection, removeSection, moveSection, reorderSection,
     addItem, addSubItem, removeItem, moveItem, reorderItem, updateItem, duplicateItem,
     addCannedToItem, removeCannedFromItem,
   } = useTemplateEditStructure(backfill.sections, ratingSystem.levels.map((l) => l.label), initialRightRail);
@@ -198,6 +207,9 @@ function TemplateEditPageBody() {
   const fetcherData = fetcher.data as { ok?: boolean; error?: string; version?: number } | undefined;
 
   useEffect(() => {
+    if (fetcherData?.ok && typeof fetcherData.version === "number") {
+      setVersion(fetcherData.version);
+    }
     if (fetcherData?.ok && submittedSnapshotRef.current) {
       setBaseline(submittedSnapshotRef.current);
       submittedSnapshotRef.current = null;
@@ -449,7 +461,7 @@ function TemplateEditPageBody() {
         statutoryFormId={statutoryFormId}
         templateName={templateName}
         onTemplateNameChange={setTemplateName}
-        initialVersion={initialVersion}
+        version={version}
         previewMode={previewMode}
         onTogglePreview={() => setPreviewMode(!previewMode)}
         onOpenRatingSystem={() => setRatingModalOpen(true)}
@@ -499,6 +511,11 @@ function TemplateEditPageBody() {
           activeSection={activeSectionId}
           onSelect={selectSectionById}
           onAddSection={addSection}
+          onDuplicateSection={duplicateSection}
+          onRenameSection={(id, title) => {
+            const idx = findSectionIdx(id);
+            if (idx >= 0) renameSection(idx, title);
+          }}
           onMoveSection={(id, dir) => {
             const idx = findSectionIdx(id);
             if (idx >= 0) moveSection(idx, dir);
@@ -520,9 +537,10 @@ function TemplateEditPageBody() {
                 sectionId={section.id}
                 activeItemId={editingItem}
                 onSelect={(id) => { setEditingItem(id); setRightRail("properties"); }}
-                onAddItem={addItem}
+                onAddItem={() => setAddModalOpen(true)}
                 onAddSubItem={addSubItem}
                 onDuplicateItem={duplicateItem}
+                onRenameItem={(id, label) => updateItem(id, { label })}
                 onDeleteItem={requestItemDelete}
                 onCustomizeRating={(id) => setCustomizingItemId(id)}
                 onMoveItem={moveItem}
@@ -556,6 +574,17 @@ function TemplateEditPageBody() {
           onCustomizeItem={(id) => setCustomizingItemId(id)}
         />
       </div>
+
+      {/* #518 — add with label and type in one gesture, reusing the modal the
+          inspection editor already ships. */}
+      <AddItemTypeModal
+        open={addModalOpen}
+        onCancel={() => setAddModalOpen(false)}
+        onConfirm={(label, type) => {
+          addItem(label, type);
+          setAddModalOpen(false);
+        }}
+      />
 
       {/* #483 — one confirm dialog for every delete on this route: section,
           item (leaf or subtree) and canned comment alike. */}

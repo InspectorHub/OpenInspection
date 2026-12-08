@@ -23,6 +23,8 @@
   "templates_create_submit": "Create Template",
   "templates_name_label": "Template name",
   "templates_create_name_placeholder": "e.g. Residential Full",
+  "templates_create_start_from": "Start from",
+  "templates_create_blank": "Blank template",
   "templates_delete_title": "Delete Template",
   "templates_delete_body": "Are you sure you want to delete this template? This cannot be undone.",
   "templates_empty_search": "No templates match your search.",
