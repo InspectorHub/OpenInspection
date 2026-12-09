@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.3.0](https://github.com/InspectorHub/OpenInspection/compare/offline-package-v0.2.1...offline-package-v0.3.0) (2026-12-09)
+
+
+### Features
+
+* **import:** pre-import estimate and resumable offline-day import ([#516](https://github.com/InspectorHub/OpenInspection/issues/516)) ([66524d6](https://github.com/InspectorHub/OpenInspection/commit/66524d6360392dac078f5619c986057465243f8e))
+* publish, booking, calendar, import and phone-capture improvements ([108c006](https://github.com/InspectorHub/OpenInspection/commit/108c00682e99cac87751403a4960ebeaf3d0556f))
+
+
+### Bug Fixes
+
+* satisfy the platform gates the CI run raised ([073483f](https://github.com/InspectorHub/OpenInspection/commit/073483f877d1d555e9af3127d8f8f1d72f0fc245))
+
 ## [0.2.1](https://github.com/InspectorHub/OpenInspection/compare/offline-package-v0.2.0...offline-package-v0.2.1) (2026-11-02)
 
 
