@@ -1,1 +1,0 @@
-ALTER TABLE `tenant_configs` ADD `nc_summary_statement` text;

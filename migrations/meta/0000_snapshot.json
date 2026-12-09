@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "19867a56-a3ac-4445-ae5a-fd8966d4443c",
+  "id": "3f3dab57-3849-4bc0-b69d-6ad091dc1378",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "agent_terms_acceptances": {
@@ -8145,6 +8145,14 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
+        },
+        "is_order_deviation_confirmed": {
+          "name": "is_order_deviation_confirmed",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
         }
       },
       "indexes": {
@@ -11179,6 +11187,13 @@
           "notNull": false,
           "autoincrement": false
         },
+        "nc_summary_statement": {
+          "name": "nc_summary_statement",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "is_pdf_footer_shown": {
           "name": "is_pdf_footer_shown",
           "type": "integer",
@@ -12174,6 +12189,44 @@
           "isUnique": false
         }
       },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "session_invalidations": {
+      "name": "session_invalidations",
+      "columns": {
+        "subject": {
+          "name": "subject",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "invalidated_at": {
+          "name": "invalidated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
