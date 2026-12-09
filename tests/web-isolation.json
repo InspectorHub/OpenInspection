@@ -35,6 +35,7 @@
       "app/components/sidebar.test.ts",
       "app/components/sidebar/user-identity.test.ts",
       "app/components/team/scope.test.ts",
+      "app/components/template/TemplateEditOverlays.test.ts",
       "app/components/template/item-comments-panel.test.ts",
       "app/components/template/preview-parity.test.ts",
       "app/components/template/template-property-type-panel.test.ts",

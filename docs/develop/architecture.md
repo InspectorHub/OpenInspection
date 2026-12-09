@@ -449,12 +449,9 @@ Five things were retired to get here, and none of them should come back:
   author declare which property types and commercial subtypes each section
   applied to. It drove a preview and nothing else — the resolver never acquired
   a production caller. Templates now identify by property type instead, which
-  picks the seed content and gates the commercial report block.
-  `server/lib/section-applicability.ts` is frozen dead code that says so at the
-  top: two unit specs still exercise it directly, and `applicableTo` stays in
-  the template JSON schema to avoid OpenAPI-snapshot churn, round-tripping
-  untouched through `app/lib/editor/template-meta.ts`. Do not re-wire it into
-  an editor.
+  picks the seed content and gates the commercial report block. The frozen
+  resolver, its schema fields and the stored values were removed in #523: an
+  unused field that cannot be authored is debt, not round-trip data.
 - **The second rating-system editor.** A modal in the template editor authored
   one level shape while the library page authored another, bridged one way, and
   `pausesAdvance` could not be edited from either. There is now one

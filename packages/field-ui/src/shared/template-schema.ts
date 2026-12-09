@@ -212,9 +212,6 @@ export interface TemplateItem {
     richStash?: RichStash;
     /** Sub-properties on non-rich types (min/max/choices/...). */
     options?: ItemOptions;
-    /** Optional icon key + display number (used by some templates). */
-    icon?: string;
-    number?: string;
     required?: boolean;
     isSafety?: boolean;
     /**
@@ -261,25 +258,13 @@ export interface TemplateItem {
     parentId?: string | null;
 }
 
-interface SectionApplicability {
-    propertyTypes?: ('single-family' | 'multi-unit' | 'commercial')[];
-    commercialSubtypes?: string[];
-}
-
 export interface TemplateSection {
     id: string;
     title: string;
-    icon?: string;
-    identifier?: string;
     items: TemplateItem[];
     disclaimerText?: string | null;
     alwaysPageBreak?: boolean;
     source?: ItemSource | null;
-    /** FROZEN (module A): authored applicability retired; kept for round-trip of
-     *  already-stored templates + OpenAPI-snapshot stability. Not authored in UI. */
-    defaultScope?: 'common' | 'unit';
-    /** FROZEN (module A): see `server/lib/section-applicability.ts`. Not authored in UI. */
-    applicableTo?: SectionApplicability;
     sharedComments?: {
         information?: CannedInfoComment[];
         defects?: CannedDefect[];

@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import { Modal } from "@core/shared-ui";
 import { m } from "~/paraglide/messages";
+import type { Template } from "~/components/templates/types";
 
 interface CreateTemplateModalProps {
   open: boolean;
@@ -9,6 +10,10 @@ interface CreateTemplateModalProps {
   setNewName: (name: string) => void;
   handleCreate: () => void;
   error?: unknown;
+  /** #518 — templates already in this workspace offered as a starting point. */
+  templates: Template[];
+  startFromId: string;
+  setStartFromId: (id: string) => void;
 }
 
 export function CreateTemplateModal({
@@ -18,6 +23,9 @@ export function CreateTemplateModal({
   setNewName,
   handleCreate,
   error,
+  templates,
+  startFromId,
+  setStartFromId,
 }: CreateTemplateModalProps) {
   const nameRef = useRef<HTMLInputElement>(null);
 
@@ -50,6 +58,24 @@ export function CreateTemplateModal({
           className="w-full h-9 px-3 rounded-md border border-ih-border bg-ih-bg-card text-[16px] outline-none focus:shadow-ih-focus"
         />
       </div>
+      {/* #518 — a real template always starts from another real template.
+          Offer the ones already loaded; "Blank" keeps the old behaviour. */}
+      {templates.length > 0 && (
+        <label className="block mt-3 text-[12px] font-bold text-ih-fg-3">
+          {m.templates_create_start_from()}
+          <select
+            value={startFromId}
+            onChange={(e) => setStartFromId(e.target.value)}
+            className="mt-1 w-full h-9 px-2 rounded-md border border-ih-border bg-ih-bg-card text-[16px] outline-none"
+            data-testid="create-template-start-from"
+          >
+            <option value="">{m.templates_create_blank()}</option>
+            {templates.map((t) => (
+              <option key={t.id} value={t.id}>{t.name}</option>
+            ))}
+          </select>
+        </label>
+      )}
       {typeof error === "string" && (
         <p className="mt-3 text-[12px] text-ih-bad-fg font-medium">{error}</p>
       )}

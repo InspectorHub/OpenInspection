@@ -289,6 +289,7 @@
   "outbound_verify_load_failed": "No se pudo cargar la verificación. Revise su conexión e inténtelo de nuevo.",
   "command_palette_settings_offline_packages": "Configuración - Importar paquete sin conexión",
   "audit_action_inspection_published": "Publicado",
+  "audit_action_inspection_report_created": "Informe creado desde plantilla",
   "audit_action_inspection_report_retracted": "Informe retirado",
   "audit_action_inspection_send_pdf": "Informe enviado (PDF)",
   "audit_action_inspection_send_sms": "Informe enviado (SMS)",

@@ -33,6 +33,7 @@ export const NOT_REPORT_CONTENT: Record<string, string> = {
     'POST /api/inspections/:id/people/:personId/reset-access': 'people on the job',
     'POST /api/inspections/:id/publish': 'publishing is its own capability',
     'POST /api/inspections/:id/reinspect': 'creates another inspection',
+    'POST /api/inspections/:id/reports': '#519 creates a new report shell; writes no report content and overwrites nothing',
     'POST /api/inspections/:id/relock-report': 'report lifecycle',
     'POST /api/inspections/:id/return': 'review workflow',
     'POST /api/inspections/:id/send-report-pdf': 'delivery',

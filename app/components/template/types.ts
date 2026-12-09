@@ -6,11 +6,6 @@ import type { ItemChoice } from '@core/field-ui/shared/template-schema';
 
 export type PropertyType = 'single-family' | 'multi-unit' | 'commercial';
 
-export interface SectionApplicability {
-  propertyTypes?: PropertyType[];
-  commercialSubtypes?: string[];
-}
-
 export const PROPERTY_TYPE_OPTIONS: { value: PropertyType; label: string }[] = [
   { value: 'single-family', label: 'Single-family' },
   { value: 'multi-unit',    label: 'Multi-unit' },
@@ -61,7 +56,6 @@ export interface TemplateItem {
   label: string;
   type: string;
   description?: string;
-  icon?: string;
   required?: boolean;
   isSafety?: boolean;
   /** Prose remedy. No defaultEstimateMin / defaultEstimateMax beside it — the
@@ -87,28 +81,15 @@ export interface TemplateItem {
   source?: { platform: string; externalId: string } | null;
   /** The item this one nests under, within the same section. Null = top level. */
   parentId?: string | null;
-  /** Author-written display number, printed beside the label. Distinct from the
-   *  outline number the item list derives from the tree.
-   *
-   *  It was absent here, and absent from the editor's save serializer, while
-   *  being present on the authority type, in the Zod base fields, in ITEM_KEYS
-   *  and in the report projection — so authoring one and saving lost it, with
-   *  nothing anywhere saying so. `lint:item-key-parity` exists because of this
-   *  key, not because of `parentId`. */
-  number?: string;
 }
 
 export interface TemplateSection {
   id: string;
   title: string;
-  identifier?: string;
-  icon?: string;
   disclaimerText?: string;
   alwaysPageBreak?: boolean;
   items: TemplateItem[];
   source?: { platform: string; externalId: string } | null;
-  defaultScope?: 'common' | 'unit';
-  applicableTo?: SectionApplicability;
 }
 
 export interface RatingLevel {

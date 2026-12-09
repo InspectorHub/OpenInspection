@@ -279,9 +279,8 @@ export function leadingOutlineToken(label: string | undefined): string | null {
 /**
  * The outline number to print beside each row: `A`, `A.1`, `A.1.a`.
  *
- * DERIVED, never stored. `TemplateItem.number` is a separate, author-written
- * field and the two must not compete: this one describes position in the tree,
- * that one is whatever the author typed.
+ * DERIVED, never stored. It describes position in the tree; there is no
+ * separately stored display number, so this is the only number printed.
  *
  * A number survives truncation, which is why it earns its place beside the
  * indent: the item column is 280px wide and the label is `truncate`d.

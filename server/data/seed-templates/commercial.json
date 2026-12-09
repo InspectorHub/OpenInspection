@@ -1161,10 +1161,6 @@
       {
         "id": "vertical-transportation",
         "title": "Vertical Transportation",
-        "applicableTo": {
-          "propertyTypes": ["commercial"],
-          "commercialSubtypes": ["office", "retail", "hospitality", "institutional"]
-        },
         "items": [
           {
             "id": "vt-elevators",
@@ -1212,10 +1208,6 @@
       {
         "id": "site-flatwork",
         "title": "Site, Flatwork, Parking & Stormwater",
-        "applicableTo": {
-          "propertyTypes": ["commercial"],
-          "commercialSubtypes": ["office", "retail", "hospitality", "industrial", "institutional", "mixed-use"]
-        },
         "items": [
           {
             "id": "sf-flatwork",
@@ -1272,10 +1264,6 @@
       {
         "id": "wood-decks-balconies",
         "title": "Wood Decks & Balconies",
-        "applicableTo": {
-          "propertyTypes": ["commercial"],
-          "commercialSubtypes": ["hospitality", "mixed-use"]
-        },
         "items": [
           {
             "id": "wd-structure",
@@ -1332,10 +1320,6 @@
       {
         "id": "cooking-areas",
         "title": "Cooking Areas",
-        "applicableTo": {
-          "propertyTypes": ["commercial"],
-          "commercialSubtypes": ["hospitality", "institutional", "mixed-use", "retail"]
-        },
         "items": [
           {
             "id": "ca-suppression",

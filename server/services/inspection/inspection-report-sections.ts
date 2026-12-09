@@ -5,7 +5,8 @@
  * and its two small closures (`mapReportPhoto`, `resolveTab`). Pure assembly
  * over values the caller resolved — it reads no database of its own.
  */
-import { computeReportStats, getItemRatingBucket, getRatingColor, getNaKind, notInspectedReasonFor, toReportItemValue, mapCustomDefectsForReport, type RatingLevel } from '../../lib/report-utils';
+import type { computeReportStats} from '../../lib/report-utils';
+import { getItemRatingBucket, getRatingColor, getNaKind, notInspectedReasonFor, toReportItemValue, mapCustomDefectsForReport, type RatingLevel } from '../../lib/report-utils';
 import { mapRatingSystemLevels } from '../../lib/map-rating-levels';
 import { resolveItemLevels } from '@core/field-ui/shared/rating-levels';
 import { renderTemplate } from '../../lib/mustache';
@@ -157,7 +158,6 @@ export function buildReportSections(args: {
     return schemaData.sections.map((sec: SchemaSection) => ({
         id: sec.id,
         title: sec.title || (sec as unknown as Record<string, string>).name || 'Untitled',
-        icon: sec.icon ?? null,
         defectCount: stats.sectionDefects[sec.id] ?? 0,
         // Track E2 — surface per-section flags so the report viewer can
         // render the disclaimer + apply the page-break attribute. Null

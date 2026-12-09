@@ -43,6 +43,7 @@ export type AuditAction =
     | 'inspection.report_relocked'
     // A published report reopened for editing (clients keep the last published version), and a
     // report withdrawn from clients. Both change who can see or edit client-facing content.
+    | 'inspection.report_created'
     | 'inspection.report_reopened'
     | 'inspection.report_retracted'
     // The courtesy translation of one report, replaced or taken down. Audited

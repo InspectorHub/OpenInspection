@@ -79,10 +79,6 @@
     "kind": "deferred",
     "reason": "Chooses a report appearance for a workspace arriving from another product. Part of the import path that has no step invoking it."
   },
-  "server/lib/section-applicability.ts": {
-    "kind": "frozen",
-    "reason": "Its own header says FROZEN / DEAD CODE: superseded by the authoring-surface unification, kept deliberately rather than deleted. Not work owed."
-  },
   "server/lib/subtype-specials.ts": {
     "kind": "deferred",
     "reason": "Commercial PCA subtype-special chains driven by Building Profile flags. The commercial PCA surface does not consult them."
