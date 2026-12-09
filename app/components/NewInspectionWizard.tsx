@@ -223,7 +223,6 @@ export function NewInspectionWizard({
     address,
     templateId,
     clientNameMissing,
-    serviceCount: services.size,
     date,
     holidayBlocked: holidayFetcher.data?.effect === "block",
     templatesFailed,

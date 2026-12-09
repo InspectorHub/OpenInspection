@@ -23,7 +23,6 @@ export interface StepGateState {
   address: string;
   templateId: string;
   clientNameMissing: boolean;
-  serviceCount: number;
   date: string;
   holidayBlocked: boolean;
   /** #502 — the templates fetch failed: no template can be picked, and the
@@ -36,10 +35,11 @@ export interface StepGateState {
  * Why the wizard will not move on — or null when it will.
  *
  * `Next` used to be disabled with nothing said. On Property it greys out until
- * BOTH an address and a template are set, and on Services until a service is
- * ticked, so the inspector is left comparing a dead button against a form that
- * looks filled in. A disabled control has to name its own condition; that is the
- * whole reason this returns a sentence instead of a boolean.
+ * BOTH an address and a template are set, so the inspector is left comparing a
+ * dead button against a form that looks filled in. A disabled control has to
+ * name its own condition; that is the whole reason this returns a sentence
+ * instead of a boolean. Services never blocks (#504): an empty selection is
+ * itself a valid answer.
  *
  * Order matters: the reason names the FIRST thing to fix, reading down the step.
  */
@@ -57,7 +57,9 @@ export function stepBlockedReason(step: WizardStepId, s: StepGateState): string 
       // a person.
       return s.clientNameMissing ? m.newinsp_gate_client_name() : null;
     case 'services':
-      return s.serviceCount === 0 ? m.newinsp_gate_service() : null;
+      // #504 — an empty selection is valid. The step stays visible when the
+      // tenant has a catalog, but nothing has to be ticked to move on.
+      return null;
     case 'confirm':
       if (s.date.length === 0) return m.newinsp_gate_date();
       if (s.holidayBlocked) return m.newinsp_gate_holiday();
