@@ -201,3 +201,22 @@ export const tenantInvites = sqliteTable('tenant_invites', {
     // Keyset paging within one tenant (export): leading (tenant_id, key).
     index('idx_tenant_invites_tenant_id').on(t.tenantId, t.id),
 ]);
+
+/**
+ * Session-invalidation markers — strongly-consistent replacement for the old
+ * `pwchanged:{userId}` Workers KV flag. KV writes can take up to 60s to reach
+ * every edge; D1 reads go to the primary, so a marker written here is visible
+ * to the very next request. One row per user id (overwritten on each credential
+ * change), so the table stays small. No TTL column: web JWTs expire within 24h
+ * and native grants are compared by `grantedAt`, so a permanent old marker can
+ * never wrongly invalidate a newer session. Rows are deleted with the user.
+ *
+ * Deliberately has no tenant_id: a user id is globally unique, and invalidation
+ * must be checked before any tenant is resolved (jwt-auth runs first).
+ */
+export const sessionInvalidations = sqliteTable('session_invalidations', {
+    subject:       text('subject').primaryKey(),
+    invalidatedAt: integer('invalidated_at').notNull(), // ts-lint-ok: seconds epoch — compared directly against JWT `iat` / native `grantedAt` (also seconds); timestamp_ms would force a conversion on every auth check.
+    reason:        text('reason').notNull(),
+    createdAt:     integer('created_at').notNull(),       // ts-lint-ok: seconds epoch — diagnostic only, same unit as invalidated_at.
+});

@@ -11,14 +11,14 @@ import type { OAuthHelpers } from '@cloudflare/workers-oauth-provider';
 import { users } from '../../lib/db/schema';
 import type { UserRole } from '../../types/auth';
 import { assertMayTouchOwner } from '../../lib/auth/owner-guard';
-import { type GrantActor } from '../../lib/auth/grant-ceiling';
+import type { GrantActor } from '../../lib/auth/grant-ceiling';
 import { planMemberUpdate, type MemberUpdatePlan, type RequestedOverrides } from './plan-member-update';
 import { Errors } from '../../lib/errors';
 import { logger } from '../../lib/logger';
 import type { UserSyncOutbox } from '../../lib/integration/user-sync';
 import { getCapabilities, type CapabilitySet, type PermissionOverrides } from '../../lib/auth/capabilities';
 import { revokeAllUserGrants } from '../../lib/mcp/grants';
-import { CREDENTIAL_MARKER_TTL_S } from '../../lib/auth/credential-marker';
+import { markSessionInvalidated, type InvalidationReason } from '../../lib/db/session-invalidation';
 import { planReassignment, runAtomically, type RemovalChoice } from './open-assignments';
 import { calendarCleanupWrites } from '../../lib/calendar/disconnect';
 
@@ -30,18 +30,13 @@ export interface MemberMutationContext {
     oauth?: OAuthHelpers | undefined;
 }
 
-/** Write a session-invalidation marker for a user. Same key format/semantics as AuthService.writeInvalidation. */
-async function writeSessionInvalidation(kv: KVNamespace | undefined, userId: string) {
-    if (!kv) return;
-    const ts = Math.floor(Date.now() / 1000).toString();
-    try {
-        await kv.put(`pwchanged:${userId}`, ts, { expirationTtl: CREDENTIAL_MARKER_TTL_S });
-    } catch (err) {
-        logger.warn('Failed to write session-invalidation key after member removal; outstanding tokens may remain valid until exp', {
-            userId,
-            error: err instanceof Error ? err.message : String(err),
-        });
-    }
+/**
+ * Write a strongly-consistent session-invalidation marker for a user. Fails
+ * closed: a DB write error propagates rather than leaving a role-changed or
+ * removed member with a still-valid token.
+ */
+async function writeSessionInvalidation(ctx: MemberMutationContext, userId: string, reason: InvalidationReason) {
+    await markSessionInvalidated(ctx.db, userId, reason);
 }
 
 /**
@@ -154,7 +149,7 @@ export async function updateMemberImpl(ctx: MemberMutationContext, params: {
         .where(and(eq(users.id, userId), eq(users.tenantId, tenantId)));
 
     if (roleChanged) {
-        await writeSessionInvalidation(ctx.kv, userId);
+        await writeSessionInvalidation(ctx, userId, 'role_change');
         if (ctx.oauth) {
             try {
                 await revokeAllUserGrants(ctx.oauth, userId);
@@ -226,18 +221,16 @@ export async function removeMemberImpl(ctx: MemberMutationContext, tenantId: str
     // it BEFORE the (unguarded) outbox append below. jwtAuthMiddleware
     // only checks this KV key per request — it never re-reads the user
     // row — so without this write a removed member's JWT would stay
-    // valid for up to its full 24h expiry. This write has its own
-    // fail-open try/catch; the outbox append does not, and a transient
-    // D1 failure there must not be able to skip this security-critical
-    // KV write.
-    await writeSessionInvalidation(ctx.kv, userId);
+    // valid for up to its full 24h expiry. Fail closed: a marker write
+    // error propagates so a removed member is never left with a live token.
+    await writeSessionInvalidation(ctx, userId, 'member_remove');
 
     // Revoke every outstanding MCP OAuth grant the removed member holds —
     // BEFORE the (unguarded) outbox append below, same security-first
-    // ordering as the KV write above. Without this, a removed member with
+    // ordering as the marker write above. Without this, a removed member with
     // a live MCP grant keeps full tenant API access indefinitely: MCP
     // mints a fresh internal JWT (iat = now) on every call, so the
-    // pwchanged marker never trips for that path (see identity-bridge.ts).
+    // invalidation marker never trips for that path (see identity-bridge.ts).
     // Fail-open like writeSessionInvalidation — an OAuth-storage hiccup
     // must not abort the removal itself; isGrantUserActive in
     // identity-bridge.ts is the defense-in-depth backstop for this window.

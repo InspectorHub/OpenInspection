@@ -24,7 +24,6 @@ import {
   resolveNativeToken, looksLikeOpaqueOAuthToken, isNativeProps, claimsNative, NATIVE_SCOPE, type NativeProps,
   nativeGrantCredentialState, nativeGrantPredatesCredentialChange,
 } from '../../../server/lib/auth/native-token';
-import { MockKV } from '../mocks';
 import { createHarness, INSPECTOR_ID, TENANT_ID, type Harness } from '../helpers/tenant-email-harness';
 
 const TENANT = '00000000-0000-4000-8000-0000000000aa';
@@ -44,7 +43,11 @@ function provider(map: GrantMap) {
   };
 }
 
-async function unitEnv(deleted = false, role: 'owner' | 'manager' | 'inspector' | 'agent' = 'inspector') {
+async function unitEnv(
+  deleted = false,
+  role: 'owner' | 'manager' | 'inspector' | 'agent' = 'inspector',
+  invalidatedAt?: number,
+) {
   const { sqlite } = createTestDb();
   await setupSchema(sqlite);
   const DB = toD1Binding(sqlite);
@@ -56,6 +59,11 @@ async function unitEnv(deleted = false, role: 'owner' | 'manager' | 'inspector' 
     id: USER, tenantId: TENANT, email: 'i@example.com', passwordHash: 'x', role,
     name: 'Native Inspector', createdAt: new Date(), deletedAt: deleted ? new Date() : null,
   });
+  if (invalidatedAt !== undefined) {
+    await db.insert(schema.sessionInvalidations).values({
+      subject: USER, invalidatedAt, reason: 'password_change', createdAt: Math.floor(Date.now() / 1000),
+    });
+  }
   return DB;
 }
 
@@ -99,47 +107,35 @@ describe('claimsNative', () => {
   });
 });
 
-describe('resolveNativeToken and the pwchanged marker', () => {
+describe('resolveNativeToken and the session-invalidation marker', () => {
   const NOW = Math.floor(Date.now() / 1000);
-  async function resolveWith(marker: string | null, grantedAt: number, kvThrows = false) {
-    const DB = await unitEnv();
-    const kv = new MockKV();
-    if (marker !== null) await kv.put(`pwchanged:${USER}`, marker);
-    if (kvThrows) kv.get.mockRejectedValue(new Error('kv down'));
+  async function resolveWith(invalidatedAt: number | null, grantedAt: number) {
+    const DB = await unitEnv(false, 'inspector', invalidatedAt ?? undefined);
     const OAUTH_PROVIDER = provider({ 'u:g:s': { scope: [NATIVE_SCOPE], props: { ...props, grantedAt } } });
-    return resolveNativeToken({ DB, OAUTH_PROVIDER, TENANT_CACHE: kv as unknown as KVNamespace, ...ON }, 'u:g:s');
+    return resolveNativeToken({ DB, OAUTH_PROVIDER, ...ON }, 'u:g:s');
   }
   it('refuses a grant made before the credential change', async () => {
-    expect(await resolveWith(String(NOW), NOW - 600)).toBeNull();
+    expect(await resolveWith(NOW, NOW - 600)).toBeNull();
+  });
+  it('refuses a grant made in the same second as the change (<=, not <)', async () => {
+    expect(await resolveWith(NOW, NOW)).toBeNull();
   });
   it('accepts a grant made after the credential change (the member signed in again)', async () => {
-    expect((await resolveWith(String(NOW - 600), NOW))?.userId).toBe(USER);
+    expect((await resolveWith(NOW - 600, NOW))?.userId).toBe(USER);
   });
   it('accepts any grant when no marker exists', async () => {
     expect((await resolveWith(null, NOW - 600))?.userId).toBe(USER);
   });
-  it('fails closed when the marker cannot be read, like the session path', async () => {
-    expect(await resolveWith(null, NOW, true)).toBeNull();
-  });
   it('nativeGrantCredentialState tells a changed credential apart from an unreadable marker', async () => {
-    const throwing = new MockKV();
-    throwing.get.mockRejectedValue(new Error('kv down'));
-    const changed = new MockKV();
-    await changed.put(`pwchanged:${USER}`, String(NOW));
-    const healthy = new MockKV();
+    const changedDB = await unitEnv(false, 'inspector', NOW);
+    const healthyDB = await unitEnv();
     const p = { userId: USER, grantedAt: NOW - 600 };
-    expect(await nativeGrantCredentialState({ TENANT_CACHE: changed as unknown as KVNamespace }, p)).toBe('changed');
-    expect(await nativeGrantCredentialState({ TENANT_CACHE: throwing as unknown as KVNamespace }, p)).toBe('unreadable');
-    expect(await nativeGrantCredentialState({ TENANT_CACHE: healthy as unknown as KVNamespace }, p)).toBe('ok');
-    expect(await nativeGrantCredentialState({}, p)).toBe('ok');
-    // The boolean form keeps fail-closed for the bearer path.
-    expect(await nativeGrantPredatesCredentialChange({ TENANT_CACHE: throwing as unknown as KVNamespace }, p)).toBe(true);
-    expect(await nativeGrantPredatesCredentialChange({ TENANT_CACHE: healthy as unknown as KVNamespace }, p)).toBe(false);
-  });
-  it('skips the check when no KV is bound, like the session path', async () => {
-    const DB = await unitEnv();
-    const OAUTH_PROVIDER = provider({ 'u:g:s': { scope: [NATIVE_SCOPE], props } });
-    expect((await resolveNativeToken({ DB, OAUTH_PROVIDER, ...ON }, 'u:g:s'))?.userId).toBe(USER);
+    expect(await nativeGrantCredentialState({ DB: changedDB }, p)).toBe('changed');
+    expect(await nativeGrantCredentialState({ DB: healthyDB }, p)).toBe('ok');
+    // No DB binding is a storage fault -> unreadable -> fail closed (changed).
+    expect(await nativeGrantCredentialState({} as { DB: D1Database }, p)).toBe('unreadable');
+    expect(await nativeGrantPredatesCredentialChange({ DB: changedDB }, p)).toBe(true);
+    expect(await nativeGrantPredatesCredentialChange({ DB: healthyDB }, p)).toBe(false);
   });
 });
 

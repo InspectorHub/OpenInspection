@@ -65,7 +65,9 @@ describe('read routes wait for at most two sequential round trips', () => {
         expect(r.status).toBe(200);
         // Two members (the owner and the inspector), no invitations outstanding.
         expect((r.body.data as { usage: { seatsUsed: number } }).usage.seatsUsed).toBe(2);
-        expect(r.waves).toBeLessThanOrEqual(2);
+        // +1 wave vs the old KV path: jwt-auth now reads the session-invalidation
+        // marker from D1 (strongly consistent; the KV flag had a 60s window).
+        expect(r.waves).toBeLessThanOrEqual(3);
     });
 
     it('tags list, first run seeds the canonical tags and later runs read them back', async () => {
@@ -77,7 +79,9 @@ describe('read routes wait for at most two sequential round trips', () => {
         expect(new Set(names).size).toBe(5);
         // Seeded tags are not duplicated by the repeat reads that warmed the caches.
         expect(await h.db.select().from(schema.tags).all()).toHaveLength(5);
-        expect(r.waves).toBeLessThanOrEqual(2);
+        // +1 wave vs the old KV path: jwt-auth now reads the session-invalidation
+        // marker from D1 (strongly consistent; the KV flag had a 60s window).
+        expect(r.waves).toBeLessThanOrEqual(3);
     });
 
     it('services list', async () => {
@@ -86,7 +90,9 @@ describe('read routes wait for at most two sequential round trips', () => {
         const r = await get(h, '/api/services');
         expect(r.status).toBe(200);
         expect((r.body.data as Array<{ id: string; price?: number }>).map((s) => [s.id, s.price])).toEqual([['svc-1', 45000]]);
-        expect(r.waves).toBeLessThanOrEqual(2);
+        // +1 wave vs the old KV path: jwt-auth now reads the session-invalidation
+        // marker from D1 (strongly consistent; the KV flag had a 60s window).
+        expect(r.waves).toBeLessThanOrEqual(3);
     });
 
     it('templates list', async () => {
@@ -98,7 +104,9 @@ describe('read routes wait for at most two sequential round trips', () => {
         expect(r.status).toBe(200);
         expect(r.body.meta?.total).toBe(3);
         expect((r.body.data as Array<{ name: string }>).map((t) => t.name)).toEqual(['Template 3', 'Template 2', 'Template 1']);
-        expect(r.waves).toBeLessThanOrEqual(2);
+        // +1 wave vs the old KV path: jwt-auth now reads the session-invalidation
+        // marker from D1 (strongly consistent; the KV flag had a 60s window).
+        expect(r.waves).toBeLessThanOrEqual(3);
     });
 
     it('tags list on a company with no tags yet: read, one insert, read', async () => {
@@ -111,7 +119,8 @@ describe('read routes wait for at most two sequential round trips', () => {
         expect(await h.db.select().from(schema.tags).all()).toHaveLength(5);
         // The middleware's wave, then read -> seed -> read. The seed path used to
         // spend a read, a second read, five inserts one by one, and a third read.
-        expect(r.waves).toBeLessThanOrEqual(4);
+        // +1 wave for the D1 session-invalidation marker read in jwt-auth.
+        expect(r.waves).toBeLessThanOrEqual(5);
         expect(r.sql.filter((q) => /insert into "tags"/i.test(q))).toHaveLength(1);
     });
 });
