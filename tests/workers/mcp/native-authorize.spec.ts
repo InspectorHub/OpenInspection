@@ -123,7 +123,7 @@ async function putMarker(subject: string, invalidatedAt: number): Promise<void> 
     await b.DB.prepare(
         'INSERT INTO session_invalidations (subject, invalidated_at, reason, created_at) VALUES (?, ?, ?, ?) '
         + 'ON CONFLICT(subject) DO UPDATE SET invalidated_at = excluded.invalidated_at, reason = excluded.reason',
-    ).bind(subject, invalidatedAt, 'password_change', Math.floor(Date.now() / 1000)).run();
+    ).bind(subject, invalidatedAt, 'password_change', Math.floor(Date.now() / 1000)).run(); // seed-lint-ok: session_invalidations.created_at is a seconds epoch (diagnostic), same unit as invalidated_at
 }
 async function clearMarker(subject: string): Promise<void> {
     await b.DB.prepare('DELETE FROM session_invalidations WHERE subject = ?').bind(subject).run();
