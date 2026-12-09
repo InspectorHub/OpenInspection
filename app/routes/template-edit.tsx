@@ -398,7 +398,7 @@ function TemplateEditPageBody() {
   }
 
   function openCommentLibrary(tab: CannedTab) {
-    comments.setFilterMode("auto"); // ensure item context rides fetchFiltered
+    // #521 — keep the owner's auto/all choice; the drawer's control is live.
     setCommentLibrarySearch("");
     setCommentLibrarySelectedIdx(0);
     setLibraryTab(tab);
