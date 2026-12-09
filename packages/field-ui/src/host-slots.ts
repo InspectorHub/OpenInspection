@@ -58,4 +58,11 @@ export interface FieldHostSlots {
   renderPublishBanner?: (props: { openPublish: () => void; locked: boolean }) => ReactNode;
   /** Told which layout band the browser really shows (after mount, and on change); a host that remembers it returns it as `EditorData.initialLayout`. */
   onLayoutObserved?: (layout: 'phone' | 'tablet' | 'desktop') => void;
+  /**
+   * #51 — open the work list at "Needs attention" so an inspector can retry or discard the
+   * uploads that refused a publish. Called from the publish-refused dialog after it closes.
+   * Absent hides the shortcut (a host with no such work list). It must never offer a
+   * "publish anyway" path: the refusal exists precisely to prevent silent photo omission.
+   */
+  viewWaitingUploads?: () => void;
 }

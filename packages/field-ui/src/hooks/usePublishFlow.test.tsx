@@ -34,7 +34,7 @@ function setup(confirmHuman: () => Promise<boolean> = () => Promise.resolve(true
     cmds.push(cmd);
     return new Promise<CommandResult<unknown>>((resolve) => pending.push(resolve));
   }) as FakeDataSource['execute']);
-  const calls = { markedComplete: 0, published: 0, finished: 0 };
+  const calls = { markedComplete: 0, markedCompleteReverted: 0, published: 0, finished: 0 };
   const wrapper = ({ children }: { children: ReactNode }) => (
     <FieldDataSourceProvider dataSource={fake}>{children}</FieldDataSourceProvider>
   );
@@ -43,6 +43,7 @@ function setup(confirmHuman: () => Promise<boolean> = () => Promise.resolve(true
       usePublishFlow('insp-1', {
         confirmHuman,
         onMarkedComplete: () => { calls.markedComplete += 1; },
+        onMarkedCompleteReverted: () => { calls.markedCompleteReverted += 1; },
         onPublished: () => { calls.published += 1; },
         onFieldworkFinished: () => { calls.finished += 1; },
       }),
@@ -103,6 +104,33 @@ describe('usePublishFlow.publish', () => {
     await flush();
     expect(cmds[0]).toEqual({ type: 'publish', autoSignOnPublish: false, notifyClient: true });
     expect('notifyClient' in cmds[1]).toBe(false);
+  });
+
+  it('#49 — a refused mark-complete publish undoes the local Completed patch', async () => {
+    const { hook, calls, answer } = setup();
+    act(() => { void hook.result.current.publish(true, {}, false); });
+    await flush();
+    expect(calls.markedComplete).toBe(1);
+    expect(calls.markedCompleteReverted).toBe(0);
+    answer(0, { ok: false, error: 'Offline' });
+    await flush();
+    expect(calls.markedCompleteReverted).toBe(1);
+    expect(hook.result.current.publishError).toBe('Offline');
+    expect(calls.published).toBe(0);
+  });
+
+  it('#49 — a succeeded mark-complete publish keeps the patch; a plain publish never reverts', async () => {
+    const { hook, calls, answer } = setup();
+    act(() => { void hook.result.current.publish(true, {}, false); });
+    await flush();
+    answer(0, { ok: true });
+    await flush();
+    expect(calls.markedCompleteReverted).toBe(0);
+    act(() => { void hook.result.current.publish(false, {}, false); });
+    await flush();
+    answer(1, { ok: false, error: 'No' });
+    await flush();
+    expect(calls.markedCompleteReverted).toBe(0);
   });
 
   it('reports the version a publish found unchanged, and clears it when the next publish starts', async () => {
