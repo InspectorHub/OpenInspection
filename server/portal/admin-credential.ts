@@ -1,7 +1,7 @@
 import { drizzle } from 'drizzle-orm/d1';
 import { eq, and, lt } from 'drizzle-orm';
 import type { BatchItem } from 'drizzle-orm/batch';
-import { users, tenants } from '../lib/db/schema';
+import { users, tenants, sessionInvalidations } from '../lib/db/schema';
 import { deriveAuthorityBasis } from '../lib/auth/authority-basis';
 import { initReplyToFromOwner } from '../lib/integration/owner-reply-to';
 import { buildAcceptanceStatement, type CapturedAcceptance } from '../services/legal/account-acceptance';
@@ -117,12 +117,27 @@ export async function applyAdminCredential(
         // account+acceptance write is untouched by a config failure.
         await initReplyToFromOwner(db, p.tenantId, p.adminEmail);
     } else {
-        await db.update(users)
-            .set({
-                passwordHash: p.adminPasswordHash,
-                tenantId: p.tenantId, // Ensure it's correctly linked
-            })
-            .where(eq(users.id, existingUser.id));
+        // Portal changed/reset this admin's password and pushed the new hash
+        // here. The engine's own sessions (JWTs and native grants) are keyed by
+        // THIS user id, so the hash update and the invalidation marker must be
+        // ONE atomic write: a hash-only commit would leave the admin's old
+        // engine tokens valid until exp — the exact cross-device scenario the
+        // report called out. D1's batch is the only atomic primitive here.
+        const now = Math.floor(Date.now() / 1000);
+        await db.batch([
+            db.update(users)
+                .set({
+                    passwordHash: p.adminPasswordHash,
+                    tenantId: p.tenantId, // Ensure it's correctly linked
+                })
+                .where(eq(users.id, existingUser.id)),
+            db.insert(sessionInvalidations).values({
+                subject: existingUser.id, invalidatedAt: now, reason: 'password_change', createdAt: now,
+            }).onConflictDoUpdate({
+                target: sessionInvalidations.subject,
+                set: { invalidatedAt: now, reason: 'password_change' },
+            }),
+        ] as unknown as [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]]);
     }
 }
 

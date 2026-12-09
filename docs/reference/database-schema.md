@@ -9,19 +9,19 @@ from the Drizzle definitions in `server/lib/db/schema/` — the two that
 
 | | |
 |---|---|
-| Tables | 119 |
-| Columns | 1351 |
+| Tables | 120 |
+| Columns | 1355 |
 | Indexes (excluding primary keys) | 265 |
 | Database foreign keys (all legacy, frozen) | 51 |
-| Columns carrying a source comment | 624 (46%) |
+| Columns carrying a source comment | 626 (46%) |
 
 **Tables without `tenant_id`.** Every table holding tenant data must carry it —
 `npm run lint:tenant-scope` is the gate. These are the tables that are not *about*
 a tenant, which is the only reason to be missing it:
 
-`agent_terms_acceptances` · `deployment_legal_versions` · `discovery_objections` · `marketplace_libraries` · `parked_cmd_events` · `processed_cmd_events` · `processed_webhook_events` · `slug_reservations` · `sms_disclosure_versions` · `statutory_form_sightings` · `statutory_form_versions` · `sync_outbox` · `tenants` · `verify_export_attempts`
+`agent_terms_acceptances` · `deployment_legal_versions` · `discovery_objections` · `marketplace_libraries` · `parked_cmd_events` · `processed_cmd_events` · `processed_webhook_events` · `session_invalidations` · `slug_reservations` · `sms_disclosure_versions` · `statutory_form_sightings` · `statutory_form_versions` · `sync_outbox` · `tenants` · `verify_export_attempts`
 
-That is 14 of 119. If a table you just added appears here,
+That is 15 of 120. If a table you just added appears here,
 that is the bug, not the list.
 
 **Timestamps.** 226 column(s) use `integer(..., { mode: 'timestamp_ms' })` —
@@ -2423,6 +2423,21 @@ neither is left blank. `[more]` marks a column whose source comment runs past
 **Indexes**
 
 - `idx_services_tenant_id` (tenant_id, id)
+
+---
+
+## `session_invalidations`
+
+<sub>server/lib/db/schema/tenant/user.ts · 4 columns · primary key `subject`</sub>
+
+> Session-invalidation markers — strongly-consistent replacement for the old `pwchanged:{userId}` Workers KV flag.
+
+| Column | Type | Flags | Default | Values | Description |
+|---|---|---|---|---|---|
+| `subject` | text | PK NN |  |  |  |
+| `invalidated_at` | integer | NN |  |  | ts-lint-ok: seconds epoch — compared directly against JWT `iat` / native `grantedAt` (also seconds); timestamp_ms would force a conversion on every auth check. |
+| `reason` | text | NN |  |  |  |
+| `created_at` | integer | NN |  |  | ts-lint-ok: seconds epoch — diagnostic only, same unit as invalidated_at. |
 
 ---
 

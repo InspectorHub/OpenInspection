@@ -5,6 +5,7 @@ import { tenants, tenantDestructionRecords, users, reports, videoUploads } from 
 import { abortStorage } from './video/chunked-upload.service';
 import { collabDocName } from '../lib/collab/doc-name';
 import { agentViewTokenPrefix } from '../lib/agent-view-token';
+import { clearInvalidations } from '../lib/db/session-invalidation';
 import { DESTRUCTION_STATUS } from '../lib/status/destruction-status';
 import { DESTRUCTION_RECORD_GENERATION, STORES_MEASURED } from '../lib/compliance/destruction-scope';
 // The tenant-scoped table set is DERIVED from the schema (every table with a
@@ -122,7 +123,8 @@ export class TenantPurgeService {
             kvKeys.push(`tenant:${t.slug}`);
             kvKeys.push(`setup_code:${t.slug}`);
         }
-        userIds.forEach(uid => kvKeys.push(`pwchanged:${uid}`));
+        // Session-invalidation markers now live in D1 (strongly consistent),
+        // not KV; they are deleted below via clearInvalidations.
 
         //    Report ids, collected HERE and not later, because `INSPECTION_DOC`
         //    is addressed by `${tenantId}:${reportId}` — the report, not the
@@ -257,6 +259,12 @@ export class TenantPurgeService {
         for (const k of kvKeys) {
             try { await this.kv.delete(k); kvCount++; } catch { /* ignore */ }
         }
+        // Remove the D1 session-invalidation markers for the purged users. The
+        // rows are inert once the users are gone, but deleting keeps the table
+        // bounded. Best effort — a purge must not fail on marker cleanup.
+        try {
+            await clearInvalidations(d, userIds);
+        } catch { /* ignore */ }
         try {
             let cursor: string | undefined;
             do {

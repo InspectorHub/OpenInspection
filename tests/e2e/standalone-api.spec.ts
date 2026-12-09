@@ -260,8 +260,16 @@ test.describe.serial('Standalone API Tests', () => {
     });
 
     test('API-14: Can re-login after logout', async ({ request }) => {
+        // Logout writes a session-invalidation marker whose comparison is `<=`
+        // (a token minted in the SAME second as the change is also revoked).
+        // A real user takes longer than one second to sign back in; cross the
+        // second boundary so the new token is strictly newer than the marker.
+        const untilNextSecond = 1000 - (Date.now() % 1000) + 50;
+        await new Promise((resolve) => setTimeout(resolve, untilNextSecond));
         adminToken = await loginApi(request, ADMIN_EMAIL, ADMIN_PASSWORD);
         expect(adminToken).toBeTruthy();
+        const me = await apiGet(request, '/api/session/context', adminToken);
+        expect(me.status(), 'The freshly re-signed-in token must work').toBe(200);
     });
 
     // ── RBAC Guards (API level) ───────────────────────────────────────────────
