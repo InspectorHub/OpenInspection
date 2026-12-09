@@ -1,8 +1,8 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "c00d6df1-7c19-497f-9bcf-d5cae1a7c496",
-  "prevId": "3f3dab57-3849-4bc0-b69d-6ad091dc1378",
+  "id": "3f3dab57-3849-4bc0-b69d-6ad091dc1378",
+  "prevId": "c00d6df1-7c19-497f-9bcf-d5cae1a7c496",
   "tables": {
     "agent_terms_acceptances": {
       "name": "agent_terms_acceptances",
