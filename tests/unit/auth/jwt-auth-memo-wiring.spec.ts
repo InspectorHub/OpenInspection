@@ -22,22 +22,22 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { createRequestScope, REQUEST_SCOPE } from '../../../server/lib/request-scope';
 
 const verifyJwt = vi.fn(async () => ({ sub: 'u1', iat: 2_000_000_000, 'custom:tenantId': 't1', role: 'admin' }));
+const loadInvalidation = vi.fn(async () => null as number | null);
 vi.mock('../../../server/lib/jwt-keyring', () => ({
     verifyJwt: (...a: unknown[]) => verifyJwt(...(a as [])),
     buildKeyring: async () => ({ currentKid: 'v1', keys: new Map() }),
 }));
+vi.mock('../../../server/lib/db/session-invalidation', () => ({
+    loadInvalidation: (...a: unknown[]) => loadInvalidation(...(a as [])),
+    sessionPredatesInvalidation: () => false,
+}));
+// drizzle is only used to build a handle passed to loadInvalidation; the mock
+// above ignores it, so a minimal prepare stub suffices.
+const DB = { prepare: () => ({ bind: () => ({ raw: async () => [] }) }) } as unknown as D1Database;
 
 const { jwtAuthMiddleware } = await import('../../../server/lib/middleware/jwt-auth');
 
 const TOKEN = 'header.payload.signature';
-
-/** Counts KV reads of the revocation marker; returns null so nothing is revoked. */
-function countingCache(counts: { pwchanged: number }) {
-    return {
-        get: async (k: string) => { if (k.startsWith('pwchanged:')) counts.pwchanged += 1; return null; },
-        put: async () => {},
-    } as unknown as KVNamespace;
-}
 
 /**
  * One pass of the middleware over an authenticated API request. Swallows any
@@ -57,25 +57,23 @@ async function pass(env: Record<string, unknown>) {
 }
 
 describe('jwt-auth memo wiring', () => {
-    beforeEach(() => verifyJwt.mockClear());
+    beforeEach(() => { verifyJwt.mockClear(); loadInvalidation.mockClear(); });
 
     it('verifies the token once and reads the marker once across a shared scope', async () => {
-        const counts = { pwchanged: 0 };
-        const env = { TENANT_CACHE: countingCache(counts), [REQUEST_SCOPE]: createRequestScope() };
+        const env = { DB, [REQUEST_SCOPE]: createRequestScope() };
         await pass(env);
         await pass(env);
         expect(verifyJwt, 'the same token verified twice in one request').toHaveBeenCalledTimes(1);
-        expect(counts.pwchanged, 'the revocation marker read twice in one request').toBe(1);
+        expect(loadInvalidation, 'the revocation marker read twice in one request').toHaveBeenCalledTimes(1);
     });
 
     // POSITIVE CONTROL. Without it, a middleware that had stopped reaching
     // either of these at all would satisfy the assertions above.
     it('verifies and reads every time when there is no scope', async () => {
-        const counts = { pwchanged: 0 };
-        const env = { TENANT_CACHE: countingCache(counts) };
+        const env = { DB };
         await pass(env);
         await pass(env);
         expect(verifyJwt).toHaveBeenCalledTimes(2);
-        expect(counts.pwchanged).toBe(2);
+        expect(loadInvalidation).toHaveBeenCalledTimes(2);
     });
 });

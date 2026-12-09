@@ -36,7 +36,6 @@ import { lazyD1 } from '../helpers/d1-binding';
 const testD1 = lazyD1();
 import { withBatch } from '../helpers/d1-binding';
 import { LegalVersionService } from '../../../server/services/legal-version.service';
-import { CREDENTIAL_MARKER_TTL_S } from '../../../server/lib/auth/credential-marker';
 
 const TENANT = '00000000-0000-0000-0000-0000000000d1';
 const ADMIN = '11111111-1111-1111-1111-1111111111d1';
@@ -134,16 +133,15 @@ describe('TeamService.removeMember — soft-delete (Task 8a)', () => {
         expect(activeUsers.map(u => u.id)).toEqual([ADMIN]);
     });
 
-    it('writes a pwchanged:{userId} KV invalidation marker (mandatory addendum)', async () => {
+    it('writes a strongly-consistent D1 invalidation marker (mandatory addendum)', async () => {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const team = new TeamService(testD1.binding, undefined, kv as any);
         await team.removeMember(TENANT, MEMBER, ADMIN, 'owner');
 
-        expect(kv.put).toHaveBeenCalledWith(
-            `pwchanged:${MEMBER}`,
-            expect.any(String),
-            expect.objectContaining({ expirationTtl: CREDENTIAL_MARKER_TTL_S }),
-        );
+        const marker = await testDb.select().from(schema.sessionInvalidations)
+            .where(eq(schema.sessionInvalidations.subject, MEMBER)).get();
+        expect(marker).toBeDefined();
+        expect(marker?.reason).toBe('member_remove');
     });
 
     it('login/credential validation rejects a soft-deleted user', async () => {
@@ -328,11 +326,10 @@ describe('TeamService.removeMember — soft-delete (Task 8a)', () => {
         // already landed by the time it throws, since it now runs first.
         await expect(team.removeMember(TENANT, MEMBER, ADMIN, 'owner')).rejects.toThrow('D1 outbox insert failed');
 
-        expect(kv.put).toHaveBeenCalledWith(
-            `pwchanged:${MEMBER}`,
-            expect.any(String),
-            expect.objectContaining({ expirationTtl: CREDENTIAL_MARKER_TTL_S }),
-        );
+        const marker = await testDb.select().from(schema.sessionInvalidations)
+            .where(eq(schema.sessionInvalidations.subject, MEMBER)).get();
+        expect(marker).toBeDefined();
+        expect(marker?.reason).toBe('member_remove');
         const row = await testDb.select().from(schema.users).where(eq(schema.users.id, MEMBER)).get();
         expect(row!.deletedAt).not.toBeNull(); // the soft-delete itself still committed
     });

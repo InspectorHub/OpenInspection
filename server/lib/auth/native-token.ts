@@ -3,6 +3,7 @@ import { and, eq, isNull } from 'drizzle-orm';
 import { users } from '../db/schema';
 import { nativeClientEnabled } from '../mcp/flag';
 import { memoOnce } from '../request-scope';
+import { loadInvalidation, sessionPredatesInvalidation } from '../db/session-invalidation';
 import { NATIVE_APP_ROLES } from './roles';
 
 /** The scope a native client requests and the consent page grants. */
@@ -108,18 +109,19 @@ export async function currentNativeRole(db: D1Database, userId: string, tenantId
 export type NativeCredentialState = 'ok' | 'changed' | 'unreadable';
 
 export async function nativeGrantCredentialState(
-  env: { TENANT_CACHE?: KVNamespace },
+  env: { DB?: D1Database },
   props: Pick<NativeProps, 'userId' | 'grantedAt'>,
 ): Promise<NativeCredentialState> {
-  const kv = env.TENANT_CACHE;
-  if (!kv) return 'ok';
   try {
     // The same memo key the session check uses, so one in-process fan-out (an
     // import replaying its queued writes) reads the marker once, not per call.
-    const raw = await memoOnce(env, `pwchanged:${props.userId}`, () => kv.get(`pwchanged:${props.userId}`));
-    if (!raw) return 'ok';
-    const changedAt = parseInt(raw, 10);
-    return !Number.isFinite(changedAt) || props.grantedAt < changedAt ? 'changed' : 'ok';
+    // D1 is strongly consistent: no 60s KV propagation window. A missing DB
+    // binding or a read error throws below -> 'unreadable' -> fail closed.
+    if (!env.DB) return 'unreadable';
+    const db = drizzle(env.DB);
+    const invalidatedAt = await memoOnce(env, `pwchanged:${props.userId}`,
+      () => loadInvalidation(db, props.userId));
+    return sessionPredatesInvalidation(props.grantedAt, invalidatedAt) ? 'changed' : 'ok';
   } catch {
     return 'unreadable';
   }
@@ -127,7 +129,7 @@ export async function nativeGrantCredentialState(
 
 /** Fail-closed boolean form: an unreadable marker counts as a change. */
 export async function nativeGrantPredatesCredentialChange(
-  env: { TENANT_CACHE?: KVNamespace },
+  env: { DB?: D1Database },
   props: Pick<NativeProps, 'userId' | 'grantedAt'>,
 ): Promise<boolean> {
   return (await nativeGrantCredentialState(env, props)) !== 'ok';

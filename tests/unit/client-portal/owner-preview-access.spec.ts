@@ -99,9 +99,9 @@ describe('resolveOwnerPreviewToken', () => {
             { sub: 'user-1', iat, 'custom:userRole': 'admin', 'custom:tenantId': 'tenant-A' },
             keyring,
         );
-        // pwchanged timestamp (epoch seconds) is AFTER the token's iat → revoked.
-        const kvGet = async (k: string) => (k === 'pwchanged:user-1' ? String(iat + 50) : null);
-        expect(await resolveOwnerPreviewToken(token, keyring, kvGet)).toBeNull();
+        // D1 invalidation marker (epoch seconds) is AFTER the token's iat → revoked.
+        const loadAt = async (subject: string) => (subject === 'user-1' ? iat + 50 : null);
+        expect(await resolveOwnerPreviewToken(token, keyring, loadAt)).toBeNull();
     });
 
     it('still resolves when the invalidation predates the token', async () => {
@@ -110,8 +110,8 @@ describe('resolveOwnerPreviewToken', () => {
             { sub: 'user-1', iat, 'custom:userRole': 'admin', 'custom:tenantId': 'tenant-A' },
             keyring,
         );
-        // pwchanged BEFORE the token's iat → token is still valid.
-        const kvGet = async (k: string) => (k === 'pwchanged:user-1' ? String(iat - 100) : null);
-        expect(await resolveOwnerPreviewToken(token, keyring, kvGet)).toBe('tenant-A');
+        // invalidation BEFORE the token's iat → token is still valid.
+        const loadAt = async (subject: string) => (subject === 'user-1' ? iat - 100 : null);
+        expect(await resolveOwnerPreviewToken(token, keyring, loadAt)).toBe('tenant-A');
     });
 });

@@ -32,6 +32,7 @@ import { readPlatformActorClaim } from '../platform-actor-claims';
 import { isUnauthenticatedPath } from '../auth/public-paths';
 import { enforceApiAccess } from '../auth/api-access-policy';
 import { memoOnce } from '../request-scope';
+import { loadInvalidation, sessionPredatesInvalidation } from '../db/session-invalidation';
 import { looksLikeOpaqueOAuthToken, resolveNativeToken } from '../auth/native-token';
 import { enforceClientVersion } from '../native/client-version';
 import { applyWsTicketIdentity } from '../native/ws-ticket';
@@ -91,28 +92,17 @@ async function applyJwtIdentity(c: Context<HonoConfig>, token: string): Promise<
         const tokenIat = payload.iat as number | undefined;
 
         // Reject tokens issued before the user's last password change / reset.
-        //
-        // TENANT_CACHE is declared as a required binding, so the type says this
-        // guard can never fail; it is annotated as optional here because a
-        // misconfigured deploy is exactly the case it exists for. Note what that
-        // means: with no KV bound, session invalidation is SKIPPED rather than
-        // enforced, so a token issued before a password reset keeps working.
-        // Making it fail closed instead is a deliberate change, not a cleanup.
-        const cache = c.env.TENANT_CACHE as KVNamespace | undefined;
-        if (userId && cache) {
-            // Workers KV is eventually consistent -- a write can take up to 60
-            // seconds to propagate -- so re-reading this marker 16 times inside
-            // one ~350ms render cannot observe anything a single read would
-            // miss. The freshness those 15 extra reads appear to buy does not
-            // exist. Only the read is shared; the comparison below still runs
-            // on every pass.
+        // The marker lives in D1 (strongly consistent) — the old KV flag could
+        // take up to 60s to reach other edges. Fail closed: a missing DB binding
+        // or a read error throws (caught below -> 401) rather than letting a
+        // possibly-revoked token through. The memo key keeps the in-process
+        // fan-out to one read; the comparison still runs on every pass.
+        if (userId) {
+            const db = drizzle(c.env.DB as D1Database);
             const invalidatedAt = await memoOnce(c.env, `pwchanged:${userId}`,
-                () => cache.get(`pwchanged:${userId}`));
-            if (invalidatedAt) {
-                const invalidatedTs = parseInt(invalidatedAt, 10);
-                if (!tokenIat || tokenIat < invalidatedTs) {
-                    throw Errors.Unauthorized('Token has been invalidated');
-                }
+                () => loadInvalidation(db, userId));
+            if (sessionPredatesInvalidation(tokenIat, invalidatedAt)) {
+                throw Errors.Unauthorized('Token has been invalidated');
             }
         }
 

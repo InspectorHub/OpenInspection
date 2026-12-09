@@ -1144,7 +1144,7 @@ CREATE TABLE `rating_systems` (
 	`is_default` integer DEFAULT false NOT NULL,
 	`is_seed` integer DEFAULT false NOT NULL,
 	`created_at` integer NOT NULL,
-	`updated_at` integer NOT NULL,
+	`updated_at` integer NOT NULL, `is_order_deviation_confirmed` integer DEFAULT false NOT NULL,
 	FOREIGN KEY (`tenant_id`) REFERENCES `tenants`(`id`) ON UPDATE no action ON DELETE no action
 );
 --> statement-breakpoint
@@ -1318,6 +1318,13 @@ CREATE TABLE `services` (
 	FOREIGN KEY (`tenant_id`) REFERENCES `tenants`(`id`) ON UPDATE no action ON DELETE no action,
 	FOREIGN KEY (`template_id`) REFERENCES `templates`(`id`) ON UPDATE no action ON DELETE no action,
 	FOREIGN KEY (`agreement_id`) REFERENCES `agreements`(`id`) ON UPDATE no action ON DELETE no action
+);
+--> statement-breakpoint
+CREATE TABLE `session_invalidations` (
+	`subject` text PRIMARY KEY NOT NULL,
+	`invalidated_at` integer NOT NULL,
+	`reason` text NOT NULL,
+	`created_at` integer NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE `signing_keys` (
@@ -1567,7 +1574,7 @@ CREATE TABLE `tenant_configs` (
 	`legal_name` text,
 	`invoice_seq` integer DEFAULT 1000 NOT NULL,
 	`report_pdf_retention_years` integer DEFAULT 7 NOT NULL,
-	`is_report_view_counting_enabled` integer DEFAULT false NOT NULL, `offline_max_days` integer DEFAULT 30 NOT NULL, `is_new_inspectors_view_all` integer DEFAULT true NOT NULL,
+	`is_report_view_counting_enabled` integer DEFAULT false NOT NULL, `offline_max_days` integer DEFAULT 30 NOT NULL, `is_new_inspectors_view_all` integer DEFAULT true NOT NULL, `nc_summary_statement` text,
 	FOREIGN KEY (`tenant_id`) REFERENCES `tenants`(`id`) ON UPDATE no action ON DELETE no action
 );
 --> statement-breakpoint

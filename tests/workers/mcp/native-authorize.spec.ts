@@ -118,6 +118,17 @@ const callIn = (e: Record<string, unknown>) => (req: Request) =>
 const call = callIn(env);
 type Call = typeof call;
 
+/** Session-invalidation markers live in D1 (not KV) — write them through the real binding. */
+async function putMarker(subject: string, invalidatedAt: number): Promise<void> {
+    await b.DB.prepare(
+        'INSERT INTO session_invalidations (subject, invalidated_at, reason, created_at) VALUES (?, ?, ?, ?) '
+        + 'ON CONFLICT(subject) DO UPDATE SET invalidated_at = excluded.invalidated_at, reason = excluded.reason',
+    ).bind(subject, invalidatedAt, 'password_change', Math.floor(Date.now() / 1000)).run(); // seed-lint-ok: session_invalidations.created_at is a seconds epoch (diagnostic), same unit as invalidated_at
+}
+async function clearMarker(subject: string): Promise<void> {
+    await b.DB.prepare('DELETE FROM session_invalidations WHERE subject = ?').bind(subject).run();
+}
+
 function b64url(bytes: Uint8Array): string {
     return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
@@ -442,15 +453,14 @@ describe('native client OAuth lifecycle (real provider)', () => {
         });
 
         it('a credential change after the grant (revocation failed) ends the access token and the refresh; an older marker changes nothing', async () => {
-            const kv = testEnv.TENANT_CACHE as KVNamespace;
             const clientId = await registerClient();
             const t = (await (await authorizeAndExchange(clientId, 'native', PW_USER)).json()) as Tokens;
-            const now = Math.floor(Date.now() / 1000); // seed-lint-ok: the pwchanged KV marker is epoch seconds, not a timestamp_ms column
+            const now = Math.floor(Date.now() / 1000); // seed-lint-ok: invalidated_at is epoch seconds
             // Control: a marker from BEFORE the grant (the member signed in again afterwards) changes nothing.
-            await kv.put(`pwchanged:${PW_USER}`, String(now - 600));
+            await putMarker(PW_USER, now - 600);
             expect((await sessionContext(t.access_token)).status).toBe(200);
             // A marker after the grant: both the access token and the refresh are refused.
-            await kv.put(`pwchanged:${PW_USER}`, String(now + 600));
+            await putMarker(PW_USER, now + 600);
             try {
                 expect((await sessionContext(t.access_token)).status).toBe(401);
                 const refused = await refreshWith(call, clientId, t);
@@ -458,30 +468,34 @@ describe('native client OAuth lifecycle (real provider)', () => {
                 expect(((await refused.json()) as { error: string }).error).toBe('invalid_grant');
                 expect(await grantCount(PW_USER)).toBe(0);
             } finally {
-                await kv.delete(`pwchanged:${PW_USER}`);
+                await clearMarker(PW_USER);
             }
         });
     });
 
     describe('refresh when the credential marker cannot be read', () => {
-        /** The same deployment with a TENANT_CACHE whose reads fail; the provider's own OAUTH_KV is untouched. */
-        const kvDownEnv = {
+        /** Same deployment, but reads of the marker table fail; the member row and OAUTH_KV stay healthy. */
+        const dbDownEnv = {
             ...env,
-            TENANT_CACHE: { get: () => Promise.reject(new Error('kv unavailable')) },
+            DB: {
+                prepare(sql: string) {
+                    if (sql.includes('session_invalidations')) throw new Error('db unavailable');
+                    return b.DB.prepare(sql);
+                },
+            },
         } as Record<string, unknown>;
 
         it('a marker that shows a credential change ends the grant (positive control for the case below)', async () => {
-            const kv = testEnv.TENANT_CACHE as KVNamespace;
             const clientId = await registerClient();
             const t = (await (await authorizeAndExchange(clientId, 'native', PW_USER)).json()) as Tokens;
-            await kv.put(`pwchanged:${PW_USER}`, String(Math.floor(Date.now() / 1000) + 600)); // seed-lint-ok: epoch-seconds KV marker
+            await putMarker(PW_USER, Math.floor(Date.now() / 1000) + 600); // seed-lint-ok: epoch-seconds D1 marker
             try {
                 const refused = await refreshWith(call, clientId, t);
                 expect(refused.status).toBe(400);
                 expect(((await refused.json()) as { error: string }).error).toBe('invalid_grant');
                 expect(await grantCount(PW_USER)).toBe(0);
             } finally {
-                await kv.delete(`pwchanged:${PW_USER}`);
+                await clearMarker(PW_USER);
             }
         });
 
@@ -490,7 +504,7 @@ describe('native client OAuth lifecycle (real provider)', () => {
             const t = (await (await authorizeAndExchange(clientId, 'native', PW_USER)).json()) as Tokens;
             expect(await grantCount(PW_USER)).toBe(1);
 
-            const transient = await refreshWith(callIn(kvDownEnv), clientId, t);
+            const transient = await refreshWith(callIn(dbDownEnv), clientId, t);
             expect(transient.status).toBe(503);
             expect(transient.headers.get('Retry-After')).toBeTruthy();
             expect(((await transient.json()) as { error: string }).error).toBe('temporarily_unavailable');

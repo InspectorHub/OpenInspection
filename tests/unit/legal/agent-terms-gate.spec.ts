@@ -655,8 +655,19 @@ describe('the agent-terms gate', () => {
 
             // Break the read AFTER the session exists, so the only thing that
             // changed is the registry's availability.
+            // Only break the agent-terms registry read. jwt-auth now also reads
+            // session_invalidations through drizzle; breaking that too would
+            // produce a 401 before the gate is even reached.
+            // The first select in this request is jwt-auth reading the
+            // session-invalidation marker; the second is the terms gate's
+            // registry read. Break only the latter so the 401 path stays intact.
+            let selects = 0;
             const broken = {
-                select: () => { throw new Error('D1_ERROR: no such table'); },
+                select: (...args: unknown[]) => {
+                    selects += 1;
+                    if (selects === 2) throw new Error('D1_ERROR: no such table');
+                    return (db as unknown as { select: (...a: unknown[]) => unknown }).select(...args);
+                },
             };
             (mockDrizzle as unknown as ReturnType<typeof vi.fn>).mockReturnValue(broken);
 

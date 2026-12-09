@@ -49,7 +49,11 @@
       "0012_tenant_data_jobs.sql",
       "0013_curious_grey_gargoyle.sql",
       "0014_rapid_makkari.sql",
-      "0015_glorious_wildside.sql"
+      "0015_glorious_wildside.sql",
+      "0001_married_nomad.sql",
+      "0002_bored_puppet_master.sql",
+      "0003_drop_unused_template_fields.sql",
+      "0004_left_otto_octavius.sql"
     ]
   },
   "local-d1": {

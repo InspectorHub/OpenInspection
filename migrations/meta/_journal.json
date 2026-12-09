@@ -8,27 +8,6 @@
       "when": 1791872808039,
       "tag": "0000_baseline",
       "breakpoints": true
-    },
-    {
-      "idx": 1,
-      "version": "6",
-      "when": 1796136961400,
-      "tag": "0001_married_nomad",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "6",
-      "when": 1796554430937,
-      "tag": "0002_bored_puppet_master",
-      "breakpoints": true
-    },
-    {
-      "idx": 3,
-      "version": "6",
-      "when": 1796778870201,
-      "tag": "0003_drop_unused_template_fields",
-      "breakpoints": true
     }
   ]
 }

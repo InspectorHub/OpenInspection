@@ -17,7 +17,6 @@ vi.mock('drizzle-orm/d1', () => ({
 import { drizzle as mockDrizzle } from 'drizzle-orm/d1';
 import { withBatch } from '../helpers/d1-binding';
 import { LegalVersionService } from '../../../server/services/legal-version.service';
-import { CREDENTIAL_MARKER_TTL_S } from '../../../server/lib/auth/credential-marker';
 
 describe('AuthService', () => {
     let authService: AuthService;
@@ -306,12 +305,11 @@ describe('AuthService', () => {
         expect(updatedUser).toBeDefined();
         const [valid] = await verifyPassword('new-pass', updatedUser!.passwordHash);
         expect(valid).toBe(true);
-        // Reset should also write a pwchanged invalidation marker with the shared marker TTL.
-        expect(mockKV.put).toHaveBeenCalledWith(
-            'pwchanged:u-reset',
-            expect.any(String),
-            expect.objectContaining({ expirationTtl: CREDENTIAL_MARKER_TTL_S })
-        );
+        // Reset should also write a strongly-consistent D1 invalidation marker.
+        const marker = await testDb.select().from(schema.sessionInvalidations)
+            .where(eq(schema.sessionInvalidations.subject, 'u-reset')).get();
+        expect(marker).toBeDefined();
+        expect(marker?.reason).toBe('reset');
     });
 
     it('should reject a reset token that predates the last password change', async () => {
@@ -326,7 +324,9 @@ describe('AuthService', () => {
 
         // Reset token issued at t=1000, but password was changed at t=2000.
         await mockKV.put('pw_reset:stale-token', 'u-stale:1000');
-        await mockKV.put('pwchanged:u-stale', '2000');
+        await testDb.insert(schema.sessionInvalidations).values({
+            subject: 'u-stale', invalidatedAt: 2000, reason: 'password_change', createdAt: 2000,
+        });
 
         await expect(authService.resetPassword('stale-token', 'new-pass'))
             .rejects.toThrow('Invalid or expired reset token');
