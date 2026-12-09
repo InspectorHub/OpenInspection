@@ -141,6 +141,7 @@ export const API_FILE_CLASSIFICATION: Record<string, Entry> = {
     'server/api/inspections/publish.ts': E('guarded-by-path', '/{id}/publish routes'),
     'server/api/inspections/repair-requests.ts': E('guarded-by-path', '/{id}/repair-requests'),
     'server/api/inspections/report-delivery.ts': E('guarded-by-path', '/{id}/hub and /{id}/recipients'),
+    'server/api/inspections/reports.ts': E('guarded-by-path', 'POST /{id}/reports calls requireVisibleInspection; DELETE /{id}/reports/:reportId and PATCH /{id}/reports/:reportId/narrative are behind the path guard'),
     'server/api/inspections/report-send-guards.ts': E('guarded-by-path', 'helper for the send routes under /{id}'),
     'server/api/inspections/results.ts': E('guarded-by-path', '/{id}/results routes'),
     'server/api/inspections/schedule.ts': E('guarded-by-path', '/{id}/schedule; the board is capability-gated'),
