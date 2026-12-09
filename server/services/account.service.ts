@@ -12,12 +12,11 @@
  *    because auth checks the column.
  */
 import { eq } from 'drizzle-orm';
-import { CREDENTIAL_MARKER_TTL_S } from '../lib/auth/credential-marker';
 import type { DrizzleD1Database } from 'drizzle-orm/d1';
 import { users, contacts, inspections } from '../lib/db/schema';
 import { redactIdentityForExport, type WithheldField } from '../lib/compliance/account-export-manifest';
-import { logger } from '../lib/logger';
 import { revokeUserGrantsBestEffort } from '../lib/mcp/grants';
+import { markSessionInvalidated } from '../lib/db/session-invalidation';
 import type { OAuthHelpers } from '@cloudflare/workers-oauth-provider';
 
 export interface AccountExport {
@@ -83,23 +82,13 @@ export async function softDeleteAccount(
     const deletedAt = new Date();
     await db.update(users).set({ deletedAt }).where(eq(users.id, userId));
 
-    // Same `pwchanged:{userId}` session-invalidation marker AuthService /
-    // TeamService write on any account-disabling mutation — without it a
-    // self-deleted user's live JWT stays valid up to its full 24h expiry
-    // (jwtAuthMiddleware checks this key per request but never re-reads the
-    // user row). Fail-open: a KV outage must not block the delete the caller
-    // just confirmed by retyping their email.
-    if (kv) {
-        const ts = Math.floor(Date.now() / 1000).toString();
-        try {
-            await kv.put(`pwchanged:${userId}`, ts, { expirationTtl: CREDENTIAL_MARKER_TTL_S });
-        } catch (err) {
-            logger.warn('Failed to write session-invalidation key after self-delete; outstanding tokens may remain valid until exp', {
-                userId,
-                error: err instanceof Error ? err.message : String(err),
-            });
-        }
-    }
+    // Same session-invalidation marker AuthService / TeamService write on any
+    // account-disabling mutation — without it a self-deleted user's live JWT
+    // stays valid up to its full 24h expiry (jwtAuthMiddleware checks the
+    // marker per request but never re-reads the user row). Strongly-consistent
+    // D1 marker; a write failure throws (fail closed) rather than leaving a
+    // deleted account with a live token.
+    await markSessionInvalidated(db, userId, 'account_delete');
 
     // Grants never read the marker above; revoke them so a refresh token cannot
     // outlive the account.

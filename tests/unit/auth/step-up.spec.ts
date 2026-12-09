@@ -531,7 +531,9 @@ describe('step-up re-authentication', () => {
             vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
             const token = await mint();
             const changedAt = Math.floor(Date.now() / 1000) + 30;
-            await kv.put(`pwchanged:${OWNER}`, String(changedAt));
+            await testDb.insert(schema.sessionInvalidations).values({
+                subject: OWNER, invalidatedAt: changedAt, reason: 'password_change', createdAt: changedAt,
+            });
             vi.setSystemTime(new Date('2026-01-01T00:01:00Z'));
             expect((await useToken(token)).status).toBe(403);
             expect(protectedHits).toBe(0);

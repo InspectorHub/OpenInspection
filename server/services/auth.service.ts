@@ -6,7 +6,8 @@ import { Errors } from '../lib/errors';
 import { hashPassword, verifyPassword } from '../lib/password';
 import { logger } from '../lib/logger';
 import { revokeUserGrantsBestEffort } from '../lib/mcp/grants';
-import { CREDENTIAL_MARKER_TTL_S } from '../lib/auth/credential-marker';
+import { markSessionInvalidated, loadInvalidation } from '../lib/db/session-invalidation';
+import type { InvalidationReason } from '../lib/db/session-invalidation';
 import type { OAuthHelpers } from '@cloudflare/workers-oauth-provider';
 import { joinTeam as joinTeamImpl, type JoinTeamOptions } from './auth/join-team';
 import type { UserSyncOutbox } from '../lib/integration/user-sync';
@@ -42,21 +43,14 @@ export class AuthService {
         return drizzle(this.db);
     }
 
-    /** Write a session-invalidation marker for a user. Safe to call during DB mutations. */
-    private async writeInvalidation(userId: string) {
+    /** Write a strongly-consistent session-invalidation marker for a user. */
+    private async writeInvalidation(userId: string, reason: InvalidationReason = 'password_change') {
         // OAuth grants (native client, MCP) never read the marker below, so they are
-        // cut off here instead; the revocation does not depend on KV being bound.
+        // cut off here instead; the revocation does not depend on the marker store.
         await revokeUserGrantsBestEffort(this.oauth, userId, 'a credential change');
-        if (!this.kv) return;
-        const ts = Math.floor(Date.now() / 1000).toString();
-        try {
-            await this.kv.put(`pwchanged:${userId}`, ts, { expirationTtl: CREDENTIAL_MARKER_TTL_S });
-        } catch (err) {
-            logger.warn('Failed to write session-invalidation key; outstanding tokens may remain valid until exp', {
-                userId,
-                error: err instanceof Error ? err.message : String(err),
-            });
-        }
+        // Fail closed: a DB write error propagates rather than being swallowed.
+        // The old KV flag could silently fail and leave sessions valid.
+        await markSessionInvalidated(this.getDrizzle(), userId, reason);
     }
 
     /**
@@ -235,8 +229,9 @@ export class AuthService {
         const issuedAt = sepIdx === -1 ? 0 : parseInt(raw.slice(sepIdx + 1), 10) || 0;
 
         // Reject reset tokens issued before the user's last password change.
-        const invalidatedAt = await this.kv.get(`pwchanged:${userId}`);
-        if (invalidatedAt && issuedAt <= parseInt(invalidatedAt, 10)) {
+        // Strongly-consistent D1 marker; a read failure throws (fail closed).
+        const invalidatedAt = await loadInvalidation(this.getDrizzle(), userId);
+        if (invalidatedAt !== null && issuedAt <= invalidatedAt) {
             await this.kv.delete(kvKey);
             throw Errors.BadRequest('Invalid or expired reset token');
         }
@@ -245,7 +240,7 @@ export class AuthService {
         const newHash = await hashPassword(newPassword);
         await db.update(users).set({ passwordHash: newHash }).where(eq(users.id, userId));
         await this.kv.delete(kvKey);
-        await this.writeInvalidation(userId);
+        await this.writeInvalidation(userId, 'reset');
 
         // Mirror the new hash to portal for the matching identity.
         if (this.outbox) {
