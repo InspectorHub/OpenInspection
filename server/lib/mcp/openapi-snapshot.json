@@ -2630,6 +2630,53 @@
     "description": "Mint a signed, 24-hour photo upload URL for a native client. The URL needs no Authorization header, so a background upload survives an expired access token. The same pendingId always maps to the same storage key."
   },
   {
+    "operationId": "createInspectionReportFromTemplate",
+    "method": "POST",
+    "pathTemplate": "/api/inspections/{id}/reports",
+    "scopes": [
+      "write"
+    ],
+    "tag": "inspections",
+    "tier": "extended",
+    "inputSchema": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "description": "Inspection to add the report to.",
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Inspection to add the report to."
+          }
+        }
+      ],
+      "body": {
+        "type": "object",
+        "properties": {
+          "templateId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Template whose schema the new report starts from."
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "description": "Report title; defaults to a generic template report title. 1-120 characters."
+          }
+        },
+        "required": [
+          "templateId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "summary": "Apply a template to an existing inspection as a new report",
+    "description": "Creates an additional (ancillary) report on an existing inspection from a template. Nothing is overwritten: one inspection can carry several reports. The new report starts in progress with the template id recorded; findings are not copied."
+  },
+  {
     "operationId": "createInspectionRequest",
     "method": "POST",
     "pathTemplate": "/api/inspection-requests",

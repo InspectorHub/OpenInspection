@@ -26,6 +26,7 @@ function renderHeader(overrides: Partial<TemplateEditHeaderProps> = {}) {
     onTogglePreview: () => {},
     onOpenRatingSystem: () => {},
     onSave: () => {},
+    onApplyToInspection: () => {},
     saving: false,
     dirty: false,
     propertyType: undefined,

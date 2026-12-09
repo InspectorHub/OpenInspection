@@ -130,6 +130,17 @@ Submit a booking request. Creates an inspection request holding one inspection p
 
 ---
 
+### `POST /api/inspections/:id/reports`
+Applies a template to an existing inspection as a new **ancillary** report — the
+inspection is not overwritten, and one inspection can carry several reports.
+Body: `{ "templateId": "...", "title"?: "..." }`. The template must belong to
+the caller's workspace and the inspection must be in their visible set.
+Returns `{ "success": true, "data": { "reportId": "..." } }`. Available to
+owner, manager and inspector; a restricted inspector cannot reach an
+inspection outside their scope.
+
+---
+
 ### `GET /api/inspections/:id/report`
 Returns the rendered HTML report page. Publicly accessible — no auth required. Supports `id=demo` for a demo report.
 

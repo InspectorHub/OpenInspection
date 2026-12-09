@@ -22,6 +22,8 @@ export interface TemplateEditHeaderProps {
   onTogglePreview: () => void;
   onOpenRatingSystem: () => void;
   onSave: () => void;
+  /** #519 — apply this template to an existing inspection as a new report. */
+  onApplyToInspection: () => void;
   saving: boolean;
   /** #480 — the editor holds changes the last save did not include. The
    *  button shows the persistent dirty/saved state; a successful save clears
@@ -45,7 +47,7 @@ export interface TemplateEditHeaderProps {
 export function TemplateEditHeader(props: TemplateEditHeaderProps) {
   const {
     statutoryFormId, templateName, onTemplateNameChange, version,
-    previewMode, onTogglePreview, onOpenRatingSystem, onSave, saving, dirty,
+    previewMode, onTogglePreview, onOpenRatingSystem, onSave, onApplyToInspection, saving, dirty,
     propertyType, commercialSubtype, onPropertyTypeChange,
     ncSummary, onNcSummaryChange,
     summaryPage, onSummaryPageChange,
@@ -102,6 +104,9 @@ export function TemplateEditHeader(props: TemplateEditHeaderProps) {
           </button>
           <Button variant="secondary" size="sm" onClick={() => onOpenRatingSystem()}>
             {m.templates_edit_rating_system()}
+          </Button>
+          <Button variant="secondary" size="sm" onClick={onApplyToInspection}>
+            {m.templates_apply_title()}
           </Button>
           {/* #480 — persistent save state: an amber dot + "Save" while dirty,
               "Saving..." in flight, "Saved" once the last save re-baselined.
