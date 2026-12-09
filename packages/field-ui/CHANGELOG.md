@@ -1,5 +1,46 @@
 # Changelog
 
+## [0.14.0](https://github.com/InspectorHub/OpenInspection/compare/field-ui-v0.13.0...field-ui-v0.14.0) (2026-12-09)
+
+
+### Features
+
+* **editor:** let a saved custom defect be edited ([#514](https://github.com/InspectorHub/OpenInspection/issues/514)) ([8fb1f7a](https://github.com/InspectorHub/OpenInspection/commit/8fb1f7ab532349c61f97cde5e11b7e542116ffac))
+* **editor:** one consistent search for canned comments ([#495](https://github.com/InspectorHub/OpenInspection/issues/495)) ([523be3d](https://github.com/InspectorHub/OpenInspection/commit/523be3deb988eeb72957ef448ce3508a36be63e3))
+* **field-ui:** mark summary-driving defect categories with an "In summary" badge ([eef6cb9](https://github.com/InspectorHub/OpenInspection/commit/eef6cb989f571daa1406759db1dfb7d2a6127703))
+* **field:** let touch rating advance, and let Speed Mode take notes, defects, and photos ([#493](https://github.com/InspectorHub/OpenInspection/issues/493)) ([69538c2](https://github.com/InspectorHub/OpenInspection/commit/69538c2ce67b5f5d3ff5870a6fd0a707550866c4))
+* **field:** per-defect severity chips, and lower the per-defect capture tax ([#488](https://github.com/InspectorHub/OpenInspection/issues/488), [#486](https://github.com/InspectorHub/OpenInspection/issues/486)) ([716faf8](https://github.com/InspectorHub/OpenInspection/commit/716faf8521eea6d559d21004685e16d051280d38))
+* **field:** phone capture polish — dictation, caption-free annotation, clean previews ([#491](https://github.com/InspectorHub/OpenInspection/issues/491)) ([46f9be6](https://github.com/InspectorHub/OpenInspection/commit/46f9be6ffb25d95561c8bec722252e93bdf7abfd))
+* **field:** rebuild phone layout as a stack with position in the URL ([#489](https://github.com/InspectorHub/OpenInspection/issues/489)) ([274c725](https://github.com/InspectorHub/OpenInspection/commit/274c725e97292bf4ce53d40e1c038c4a57003880))
+* **field:** record why an item was Not Inspected, with one-tap reason chips ([0fa7aa7](https://github.com/InspectorHub/OpenInspection/commit/0fa7aa7e72a421583915b5eb3bc3d7baaa2ef325))
+* **field:** remember the photo source, and say so when the camera is denied ([#494](https://github.com/InspectorHub/OpenInspection/issues/494)) ([e62e065](https://github.com/InspectorHub/OpenInspection/commit/e62e065d7939325e09d586cf1c1bac089b59966d))
+* **field:** say the photo-strip gestures out loud ([#492](https://github.com/InspectorHub/OpenInspection/issues/492)) ([4b9c307](https://github.com/InspectorHub/OpenInspection/commit/4b9c3077f0b5b440fb9eecf6d6d106a00c153b50))
+* **field:** show connection state and offline-photo progress on the phone ([#490](https://github.com/InspectorHub/OpenInspection/issues/490)) ([94c1ea1](https://github.com/InspectorHub/OpenInspection/commit/94c1ea13f7577f69227f637eb539d4046d5ce01e))
+* publish, booking, calendar, import and phone-capture improvements ([108c006](https://github.com/InspectorHub/OpenInspection/commit/108c00682e99cac87751403a4960ebeaf3d0556f))
+* **report:** generic summary page alongside the NC summary page ([b16c6a5](https://github.com/InspectorHub/OpenInspection/commit/b16c6a5fa84382216bb35caa810df7d9d3992a9b))
+* **report:** generic summary page template opt-in ([60720b5](https://github.com/InspectorHub/OpenInspection/commit/60720b5589ead028c818a187b4a9d5e572ef876f))
+* **report:** NC summary page required by G.S. 143-151.58(a1) ([b32d157](https://github.com/InspectorHub/OpenInspection/commit/b32d157726861cda75532f4dc17949fc61378ad7))
+* **templates:** add ncSummary opt-in flag to TemplateSchemaV2 ([35528c4](https://github.com/InspectorHub/OpenInspection/commit/35528c4c4bb6097ed329ad99b583b0af2a81d8c1))
+* **templates:** per-item rating options editor ([13f21f7](https://github.com/InspectorHub/OpenInspection/commit/13f21f78edce2891720c3ea87c01ba560932a14a))
+* **templates:** per-item rating options editor ([2fc00bd](https://github.com/InspectorHub/OpenInspection/commit/2fc00bd34e03423b7def835d4049c91879aa62be))
+
+
+### Bug Fixes
+
+* **field-ui:** default Defect-prompt note category to Safety ([6cd8962](https://github.com/InspectorHub/OpenInspection/commit/6cd8962bc71a56a959f2ea133dfc9303fea51f11))
+* **field:** clear the position from the URL when backing out to the inspection level ([#489](https://github.com/InspectorHub/OpenInspection/issues/489)) ([3a1ef7d](https://github.com/InspectorHub/OpenInspection/commit/3a1ef7df70716a5f50df751291d1df5cace6bcac))
+* **field:** keep the phone stack's system-back listener attached ([#489](https://github.com/InspectorHub/OpenInspection/issues/489)) ([41cff34](https://github.com/InspectorHub/OpenInspection/commit/41cff346d5faf2442c3ec91e9b0e02385316e538))
+* **field:** make the comment HTML stripper leave no tag-shaped text ([#491](https://github.com/InspectorHub/OpenInspection/issues/491)) ([09050de](https://github.com/InspectorHub/OpenInspection/commit/09050de3fa2f2bc915e6437718c714b19e9464fc))
+* **field:** restore the trade field on custom-defect entries and align the canned-comment tabs props ([71eb62c](https://github.com/InspectorHub/OpenInspection/commit/71eb62c00979785f537443131fcf09534a918f16))
+* **field:** restore the type imports the phone layout lost, and satisfy exactOptionalPropertyTypes in the summary check ([#489](https://github.com/InspectorHub/OpenInspection/issues/489), [#488](https://github.com/InspectorHub/OpenInspection/issues/488)) ([e2d3bb0](https://github.com/InspectorHub/OpenInspection/commit/e2d3bb03c10cf6665f315530be7dfdf7c3916535))
+* **lint:** bump file-size baseline for P0 growth; unexport unused RichStash ([13f1484](https://github.com/InspectorHub/OpenInspection/commit/13f1484b82d7b06ebb44add2c9f8aab3878f7c1c))
+* **publish:** make readiness failures tappable, jump straight to the problem ([#496](https://github.com/InspectorHub/OpenInspection/issues/496)) ([242e420](https://github.com/InspectorHub/OpenInspection/commit/242e42055f26e7aa1a85616572872bc552c85ddd))
+* satisfy the platform gates the CI run raised ([073483f](https://github.com/InspectorHub/OpenInspection/commit/073483f877d1d555e9af3127d8f8f1d72f0fc245))
+* **template-edit:** pluralize delete-confirm item counts ([33ac841](https://github.com/InspectorHub/OpenInspection/commit/33ac84192ceb0e46f84e67af619cabf9505ec967))
+* **template-edit:** stash rich data across type switches so switching back restores it ([#481](https://github.com/InspectorHub/OpenInspection/issues/481)) ([c116ceb](https://github.com/InspectorHub/OpenInspection/commit/c116ceb45676487624adf829f0a321ed94c0ee5c))
+* **templates:** autosave, delete confirm + undo, and type-switch preserve ([4ce629f](https://github.com/InspectorHub/OpenInspection/commit/4ce629f0c862e755e58448307c7f04de0a22f683))
+* **templates:** honest load-failure state, editor shortcuts, starter choices ([607b4ec](https://github.com/InspectorHub/OpenInspection/commit/607b4ecc19a434fe7e438d987c35eea7b1591d57))
+
 ## [0.13.0](https://github.com/InspectorHub/OpenInspection/compare/field-ui-v0.12.1...field-ui-v0.13.0) (2026-12-02)
 
 
