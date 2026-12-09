@@ -186,7 +186,7 @@ Read the pair like this:
 
 A baseline rebuild replaces the *contents* of `migrations/0000_baseline.sql` with one regenerated file and deletes the forward files it now covers — keeping the same filename that was already there. `wrangler d1 migrations apply` compares filenames against the `d1_migrations` table in your database and applies whatever names are missing. After a rebuild both sides say `0000_baseline.sql`, so there is nothing missing, so nothing runs. Your schema stays where it was and the new Worker code is written against where it should have gone.
 
-**This has now happened four times, and which steps below apply to you depends on where you are coming from:**
+**This has now happened five times, and which steps below apply to you depends on where you are coming from:**
 
 | rebuild | what it folded into `0000_baseline.sql` | columns it retired |
 |---|---|---|
@@ -194,12 +194,15 @@ A baseline rebuild replaces the *contents* of `migrations/0000_baseline.sql` wit
 | **2026-09-09** | the forty-eight file chain that grew after it | **none** |
 | **2026-10-13** | the two forward files that grew after it (`0001_integration_test_step.sql`, `0002_automation_log_human_verified.sql`) | **none** |
 | **2026-11-22** | the fifteen forward files that grew after it (`0001`–`0015`) | **none** |
+| **2026-12-09** | the four forward files that grew after it (`0001_married_nomad.sql`, `0002_bored_puppet_master.sql`, `0003_drop_unused_template_fields.sql`, `0004_left_otto_octavius.sql`) | **none** — JSON field removal is a data migration, not a column retirement |
 
 The 2026-09-09 rebuild changes no schema whatsoever, and that was measured rather than assumed: built independently into two throwaway databases, the forty-eight file chain and the single regenerated baseline produce the same **1263 columns** and the same **183 indexes**, with nothing on either side that the other lacks.
 
 The 2026-10-13 rebuild changes no schema either: the three-file chain and the single regenerated baseline were built into two throwaway databases and compared object by object — the same 292 schema objects with the same columns in the same order. The only difference is how SQLite stored the DDL text of two tables whose columns used to be added by `ALTER TABLE`. A database that applied those two forward files is case **B** below: its ledger names them, this checkout no longer does, and step 4 removes the rows.
 
 The 2026-11-22 rebuild also changes no schema: the complete sixteen-file chain and the new baseline were applied to separate in-memory SQLite databases and their 384 `sqlite_master` objects matched exactly. The folded migrations add tables and indexes but retire no columns. Databases that have applied those files are already at the target schema; databases that have not must first apply the removed migrations from the last checkout that contains them, as described in step 3.
+
+The 2026-12-09 rebuild adds no schema either: the five-file chain and the regenerated baseline were applied to separate in-memory SQLite databases and their 385 `sqlite_master` objects matched exactly. Of the four folded migrations, three add columns/tables and one rewrites stored template JSON in place. That JSON rewrite is a **data migration**, not a schema change — a fresh database has no rows to rewrite, so the baseline does not carry it. Any live database crossing this rebuild must have applied `0003_drop_unused_template_fields.sql` **before** moving to the new baseline, or its stored templates will still carry the retired fields. As with earlier rebuilds, the `d1_migrations` ledger keeps the folded filenames; step 3 below checks for exactly that case.
 
 So if you already reconciled across the 2026-08-13 rebuild, **step 5 does not apply to you** — there is nothing to retire. Step 3 still does, unless your ledger already names every file the pre-rebuild tree carried; that is exactly what step 3 checks, and running it when there is nothing to apply is a no-op. If you are crossing both rebuilds, do the whole thing.
 

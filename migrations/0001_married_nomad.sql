@@ -1,1 +1,0 @@
-ALTER TABLE `rating_systems` ADD `is_order_deviation_confirmed` integer DEFAULT false NOT NULL;
