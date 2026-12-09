@@ -1,5 +1,5 @@
-// Template editor overlays: the shared comment-library drawer (hard-filtered by
-// item + rating) and the rating-system editor modal. Split out of
+// Template editor overlays: the shared comment-library drawer (auto/all via
+// the shared hook, severity pinned by tab) and the rating-system editor modal. Split out of
 // ./template-edit.tsx (app/routes) at the 400-line ceiling. The rating-level
 // save-back handler stays in the route file and arrives here as a prop.
 // Behavior-preserving move: no logic changed, only the module boundary.
@@ -7,7 +7,7 @@ import type { ComponentProps } from "react";
 import { CommentLibraryDrawer } from "@core/field-ui/components/editor/CommentLibraryDrawer";
 import { RatingSystemEditor } from "~/components/RatingSystemEditor";
 import { PerItemRatingEditor } from "~/components/template/PerItemRatingEditor";
-import { useCannedComments } from "@core/field-ui/hooks/useCannedComments";
+import type { useCannedComments } from "@core/field-ui/hooks/useCannedComments";
 import { TAB_SEVERITY, type CannedTab } from "~/lib/editor/canned-from-library";
 import type { RatingLevel, TemplateItem, TemplateSection } from "~/components/template/types";
 
@@ -51,13 +51,15 @@ export function TemplateEditOverlays(props: TemplateEditOverlaysProps) {
   } = props;
   return (
     <>
-      {/* Comment library drawer (shared with inspection editor; hard-filtered) */}
+      {/* Comment library drawer (shared with inspection editor; auto/all) */}
       {libraryTab && selectedItem && section && (
         <CommentLibraryDrawer
           open              // required prop (CommentLibraryDrawer.tsx: `open: boolean`); host mounts only while open
           comments={{
-            filterMode: "auto",            // locked: item context always rides
-            setFilterMode: () => {},       // template hard-filters — no auto/all toggle
+            // #521 — the drawer's own auto/all control stays live; the
+            // inspection editor uses the same hook and the same primitive.
+            filterMode: comments.filterMode,
+            setFilterMode: comments.setFilterMode,
             sort: comments.sort,
             setSort: comments.setSort,
             touchSnippet: comments.touchSnippet,

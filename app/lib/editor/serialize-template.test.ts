@@ -28,22 +28,6 @@ describe('serializeItemForSave', () => {
         expect('parentId' in serializeItemForSave({ id: 'a', label: 'A', type: 'boolean' }))
             .toBe(false);
     });
-
-    it('sends the author-written number, which used to be dropped', () => {
-        // Not new work -- it is the bug the parity gate found. Fixing it here
-        // is what turns lint:item-key-parity green for this mirror.
-        expect(serializeItemForSave({ id: 'a', label: 'A', type: 'boolean', number: '3.2' }).number)
-            .toBe('3.2');
-    });
-
-    it('still omits a key the item does not carry', () => {
-        // Positive control for the two "sends it" tests: a serializer that
-        // emitted every key unconditionally would pass them and would send
-        // `number: undefined` on every item in every template.
-        const out = serializeItemForSave({ id: 'a', label: 'A', type: 'boolean' });
-        expect('number' in out).toBe(false);
-        expect('icon' in out).toBe(false);
-    });
 });
 
 describe('serializeItemForSave rating derivation (scheme v11.6, §9)', () => {

@@ -155,7 +155,6 @@
   "newinsp_gate_template": "Elija una plantilla para continuar",
   "newinsp_gate_templates_failed": "No se pudieron cargar las plantillas; reinténtelo antes de elegir una",
   "newinsp_gate_client_name": "Agregue el nombre del cliente o borre su correo electrónico y su teléfono",
-  "newinsp_gate_service": "Seleccione al menos un servicio",
   "newinsp_gate_date": "Elija una fecha para continuar",
   "newinsp_gate_holiday": "Elija otra fecha — esta está bloqueada",
   "newinsp_people_client_linked": "Contacto existente — esta inspección se suma a su historial.",

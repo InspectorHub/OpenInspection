@@ -1427,7 +1427,7 @@ neither is left blank. `[more]` marks a column whose source comment runs past
 | `cover_image_key` | text |  |  |  | Media Studio (cover crop) — R2 key of the baked cropped derivative (JPEG, 2048px long edge). |
 | `unit` | text |  |  |  | Suite / unit designation of the ONE subject property ("Suite 200"). Not a link to `inspection_units` and nothing to do with per-unit mode. |
 | `property_type` | text |  |  | `single_family, multi_unit, commercial` | Decides what the report becomes: resolveReportTier() reads it to tell commercial from residential, section applicability filters on it, and the editor's Property Info preset resolves only when it is 'commercial'. **[more]** |
-| `commercial_subtype` | text |  |  |  | Plain text because org-custom subtypes live alongside the platform ids. Meaningful only when property_type = 'commercial': it selects the editor's metadata preset (`commercial:<id>`) and gates template sections through applicableTo.commercialSubtypes (org ids match via their platform parent). |
+| `commercial_subtype` | text |  |  |  | Plain text because org-custom subtypes live alongside the platform ids. Meaningful only when property_type = 'commercial': it selects the editor's metadata preset (`commercial:<id>`). |
 | `report_tier` | text |  |  | `light_commercial, full_pca` | Commercial PCA Phase T — report tier. Meaningful only for commercial inspections (NULL on residential/multi-unit). |
 | `county` | text |  |  |  | The county as the Property Facts strip edits it — written ONLY by updatePropertyFacts, never at intake. |
 | `is_automations_disabled` | integer | NN | `false` |  | Selling Agent — see inspection_people (sellingAgentId column DROPPED, superseded). |

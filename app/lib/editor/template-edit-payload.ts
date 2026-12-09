@@ -2,7 +2,7 @@
 // at the 400-line ceiling: the v2 payload builder (and the rich-item default it
 // seeds new items with) live here as a pure function of the editor state.
 // Behavior-preserving move: no logic changed, only the module boundary.
-import { serializeTemplateMeta, serializeSectionMeta } from "~/lib/editor/template-meta";
+import { serializeTemplateMeta } from "~/lib/editor/template-meta";
 import { serializeItemForSave } from "~/lib/editor/serialize-template";
 import type { PropertyType, RatingLevel, RatingSystem, TemplateSection } from "~/components/template/types";
 
@@ -54,12 +54,9 @@ export function buildTemplatePayload(input: {
     sections: sections.map((s) => ({
       id: s.id,
       title: s.title,
-      ...(s.icon ? { icon: s.icon } : {}),
-      ...(s.identifier ? { identifier: s.identifier } : {}),
       ...(s.disclaimerText ? { disclaimerText: s.disclaimerText } : {}),
       ...(s.alwaysPageBreak ? { alwaysPageBreak: true } : {}),
       ...(s.source?.platform ? { source: s.source } : {}),
-      ...serializeSectionMeta(s),
       items: s.items.map((it) => serializeItemForSave(it, standardLabels)),
     })),
     ratingSystem: ratingSystem.levels.length ? {

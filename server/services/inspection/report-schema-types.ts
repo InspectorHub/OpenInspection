@@ -31,7 +31,6 @@ export interface ItemTabs          { information: CannedInfoComment[]; limitatio
 export interface SchemaItem {
     id: string;
     label: string;
-    icon?: string;
     type?: string;
     ratingOptions?: string[];
     /** Per-item rating override (rating-model scheme v11.6, §1). Present
@@ -47,7 +46,6 @@ export interface SchemaItem {
         abbreviations?: Record<string, string>;
     };
     tabs?: ItemTabs;
-    number?: string;
     /**
      * The item this one nests under. Absent on every snapshot frozen before the
      * field existed -- which is why the renderer fails open to a top-level card
@@ -65,7 +63,6 @@ export interface SchemaItem {
 export interface SchemaSection {
     id: string;
     title: string;
-    icon?: string;
     items: SchemaItem[];
     disclaimerText?: string | null;
     alwaysPageBreak?: boolean;

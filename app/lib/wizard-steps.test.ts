@@ -77,7 +77,6 @@ describe("stepBlockedReason", () => {
         address: "412 Alder Court, Springfield, IL",
         templateId: "tpl-1",
         clientNameMissing: false,
-        serviceCount: 1,
         date: "2026-07-25",
         holidayBlocked: false,
     };
@@ -104,8 +103,8 @@ describe("stepBlockedReason", () => {
         expect(stepBlockedReason("people", { ...ok, clientNameMissing: true })).toMatch(/name/i);
     });
 
-    it("asks for a service, and for a date", () => {
-        expect(stepBlockedReason("services", { ...ok, serviceCount: 0 })).toMatch(/service/i);
+    it("#504 — allows zero services, and still asks for a date", () => {
+        expect(stepBlockedReason("services", ok)).toBeNull();
         expect(stepBlockedReason("confirm", { ...ok, date: "" })).toMatch(/date/i);
     });
 

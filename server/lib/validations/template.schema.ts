@@ -26,12 +26,6 @@ const DefectCategorySchema = z.string().min(1);
  *  wizard's five-value underscore enum, which is NOT interchangeable. */
 export const PropertyTypeEnum = z.enum(['single-family', 'multi-unit', 'commercial']);
 
-/** Section applicability — gates a section by property type and (for commercial)
- *  by subtype. Empty/absent arrays mean "applies to all" (see sectionApplies). */
-const SectionApplicabilitySchema = z.object({
-    propertyTypes:      z.array(PropertyTypeEnum).optional().describe('Property types this section applies to; empty = all'),
-    commercialSubtypes: z.array(z.string().min(1)).optional().describe('Commercial subtype ids this section applies to; empty = all commercial'),
-}).strict();
 
 const CannedInfoCommentSchema = z.object({
     id:      z.string().min(1).describe('Stable id of the canned information or limitation entry within the template; an inspection records which entries are included by this id.'),
@@ -150,8 +144,6 @@ const BaseItemFields = {
     id:                    z.string().min(1).describe('Stable id of the item within its section; inspection results are recorded against it, so it should not change once inspections use the template.'),
     label:                 z.string().min(1).max(100).describe('Name of the item, shown as its heading in the template editor, the inspection editor and the report.'),
     description:           z.string().optional().describe('Optional longer text saying what the item covers.'),
-    icon:                  z.string().optional().describe('Optional icon key stored with the item.'),
-    number:                z.string().optional().describe('Optional display number shown before the item label, such as 01.'),
     required:              z.boolean().optional().describe('Shows a Required badge on the item to mark it as one the inspector must complete.'),
     isSafety:              z.boolean().optional().describe('Shows a Safety badge on the item to mark it as a safety concern.'),
     defaultRecommendation: z.string().optional().describe('Prose remedy this item usually calls for, offered as the starting recommendation. Describes scope, not a cost.'),
@@ -262,8 +254,6 @@ export const TemplateItemSchema = z.discriminatedUnion('type', [
 const TemplateSectionSchema = z.object({
     id:         z.string().min(1).describe('Stable id of the section within the template; items and report anchors are addressed through it.'),
     title:      z.string().min(1).max(120).describe('Section heading shown in the editor navigation and as the section title in the report; a heading, not a paragraph.'),
-    icon:       z.string().optional().describe('Optional icon key stored with the section.'),
-    identifier: z.string().optional().describe('Optional short code or numeral identifying the section, kept with the section when the template is saved.'),
     items:      z.array(TemplateItemSchema).describe('Ordered checklist items of the section; an item with a parentId nests under another item of the same section, and array order is the display order.'),
     // Track E2 — per-section legal disclaimer rendered at
     // the bottom of the section in the published report. Null/empty when
@@ -276,16 +266,6 @@ const TemplateSectionSchema = z.object({
     // surfaces this as a small colored dot next to the section title so
     // imported sections are visually distinguishable.
     source:          ItemSourceSchema.nullable().optional().describe('Where the section was imported from; the editor marks imported sections with a coloured dot.'),
-    // PCA / multi-unit — gates a section by (propertyType, commercialSubtype)
-    // via server/lib/section-applicability.ts sectionApplies(). Absent = applies
-    // to every property type.
-    // FROZEN (module A): retired from authoring UI; field retained so the OpenAPI
-    // snapshot does not churn and already-stored templates still validate.
-    applicableTo: SectionApplicabilitySchema.optional().describe('Property-type / commercial-subtype gating for this section'),
-    // PCA / multi-unit — 'unit' sections repeat per unit in per-unit inspections
-    // (Phase U). Absent defaults to 'common'.
-    // FROZEN (module A): Phase-U per-unit scope placeholder; not authored in UI yet.
-    defaultScope: z.enum(['common', 'unit']).optional().describe('common (once) or unit (repeats per unit)'),
 }).strict().superRefine((section, ctx) => {
     // Item nesting is a property of the ITEMS ARRAY, not of any one item: a
     // single item's schema cannot see its own parent. So it is checked here,

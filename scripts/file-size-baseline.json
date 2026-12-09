@@ -1,6 +1,6 @@
 {
   "app/components/RatingSystemEditor.tsx": 662,
-  "app/routes/template-edit.tsx": 628,
+  "app/routes/template-edit.tsx": 665,
   "packages/field-ui/src/components/editor/ItemEditor.tsx": 625,
   "server/services/rating-system.service.ts": 615,
   "packages/field-ui/src/components/editor/SpeedMode.tsx": 511,

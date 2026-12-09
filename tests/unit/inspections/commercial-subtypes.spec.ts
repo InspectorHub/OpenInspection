@@ -1,7 +1,5 @@
 import { describe, it, expect } from 'vitest';
 import { PLATFORM_SUBTYPES, METADATA_PRESETS, getSubtypeDef, getMetadataPreset, normalizePropertyType } from '@core/field-ui/shared/commercial-subtypes';
-import { sectionApplies, getApplicableSections } from '../../../server/lib/section-applicability';
-import type { TemplateSection } from '@core/field-ui/shared/template-schema';
 
 describe('PLATFORM_SUBTYPES', () => {
     it('has 6 entries', () => {
@@ -120,85 +118,5 @@ describe('normalizePropertyType', () => {
 
     it('passes an unrecognized value through unchanged', () => {
         expect(normalizePropertyType('townhouse')).toBe('townhouse');
-    });
-});
-
-describe('sectionApplies', () => {
-    const makeSection = (applicableTo?: TemplateSection['applicableTo']): TemplateSection => ({
-        id: 'test', title: 'Test', items: [],
-        ...(applicableTo ? { applicableTo } : {}),
-    });
-
-    it('applies when no applicableTo filter', () => {
-        expect(sectionApplies(makeSection(), 'single-family')).toBe(true);
-    });
-
-    it('applies when propertyType matches', () => {
-        expect(sectionApplies(
-            makeSection({ propertyTypes: ['single-family', 'multi-unit'] }),
-            'single-family',
-        )).toBe(true);
-    });
-
-    it('does not apply when propertyType excluded', () => {
-        expect(sectionApplies(
-            makeSection({ propertyTypes: ['commercial'] }),
-            'single-family',
-        )).toBe(false);
-    });
-
-    it('applies to all commercial when no subtypes filter', () => {
-        expect(sectionApplies(
-            makeSection({ propertyTypes: ['commercial'] }),
-            'commercial', 'retail',
-        )).toBe(true);
-    });
-
-    it('applies when commercial subtype matches', () => {
-        expect(sectionApplies(
-            makeSection({ propertyTypes: ['commercial'], commercialSubtypes: ['retail', 'hospitality'] }),
-            'commercial', 'retail',
-        )).toBe(true);
-    });
-
-    it('does not apply when commercial subtype excluded', () => {
-        expect(sectionApplies(
-            makeSection({ propertyTypes: ['commercial'], commercialSubtypes: ['retail'] }),
-            'commercial', 'office',
-        )).toBe(false);
-    });
-
-    it('applies when org subtype basedOn matches a listed platform subtype', () => {
-        // An org subtype "custom-retail" is based on platform subtype "retail".
-        // The section allows "retail" — so it should apply via basedOn inheritance.
-        expect(sectionApplies(
-            makeSection({ propertyTypes: ['commercial'], commercialSubtypes: ['retail', 'hospitality'] }),
-            'commercial', 'custom-retail', 'retail',
-        )).toBe(true);
-    });
-
-    it('does not apply when neither subtypeId nor basedOn matches', () => {
-        expect(sectionApplies(
-            makeSection({ propertyTypes: ['commercial'], commercialSubtypes: ['retail'] }),
-            'commercial', 'custom-office', 'office',
-        )).toBe(false);
-    });
-});
-
-describe('getApplicableSections', () => {
-    const sections: TemplateSection[] = [
-        { id: 'roof', title: 'Roof', items: [], applicableTo: { propertyTypes: ['single-family', 'multi-unit', 'commercial'] } },
-        { id: 'garage', title: 'Garage', items: [], applicableTo: { propertyTypes: ['single-family'] } },
-        { id: 'loading', title: 'Loading', items: [], applicableTo: { propertyTypes: ['commercial'], commercialSubtypes: ['industrial', 'retail'] } },
-    ];
-
-    it('filters for single-family', () => {
-        const result = getApplicableSections(sections, 'single-family');
-        expect(result.map(s => s.id)).toEqual(['roof', 'garage']);
-    });
-
-    it('filters for commercial:retail', () => {
-        const result = getApplicableSections(sections, 'commercial', 'retail');
-        expect(result.map(s => s.id)).toEqual(['roof', 'loading']);
     });
 });

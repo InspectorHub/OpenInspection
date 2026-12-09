@@ -152,8 +152,7 @@ export const inspections = sqliteTable('inspections', {
     propertyType:        text('property_type', { enum: [...INSPECTION_PROPERTY_TYPES] }),
     // Plain text because org-custom subtypes live alongside the platform ids.
     // Meaningful only when property_type = 'commercial': it selects the editor's
-    // metadata preset (`commercial:<id>`) and gates template sections through
-    // applicableTo.commercialSubtypes (org ids match via their platform parent).
+    // metadata preset (`commercial:<id>`). Template sections are not gated by it.
     commercialSubtype:   text('commercial_subtype'),
     // Commercial PCA Phase T — report tier. Meaningful only for commercial
     // inspections (NULL on residential/multi-unit). Drives which report

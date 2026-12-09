@@ -7,6 +7,7 @@ import { createApi } from "~/lib/api-client.server";
 import { Button, Pagination, PageHeader, Icon } from "@core/shared-ui";
 import { Breadcrumb } from "~/components/Breadcrumb";
 import { ActionFailureAlert } from "~/components/ActionFailureAlert";
+import { LoadFailedNotice } from "~/components/LoadFailedNotice";
 import { usePagination } from "~/hooks/usePagination";
 import type { SortKey, Template } from "~/components/templates/types";
 import { TemplatesListView } from "~/components/templates/TemplatesListView";
@@ -34,18 +35,30 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     const q        = url.searchParams.get("q")        ?? "";
     const api = createApi(context, { token });
     const res = await api.inspections.templates.$get({ query: { page, pageSize, ...(q ? { q } : {}) } });
-    const body = res.ok
-      ? ((await res.json()) as { data?: unknown[]; meta?: { total: number; page: number; pageSize: number; totalPages: number } })
-      : { data: [], meta: { total: 0, page: 1, pageSize: 50, totalPages: 1 } };
+    // #524 — a failed list call is NOT an empty workspace.
+    if (!res.ok) {
+      return {
+        templates: [] as Template[],
+        meta: { total: 0, page: 1, pageSize: 50, totalPages: 1 },
+        q,
+        token,
+        loadFailed: true,
+      };
+    }
+    const body = (await res.json()) as {
+      data?: unknown[];
+      meta?: { total: number; page: number; pageSize: number; totalPages: number };
+    };
     const templates = (body.data ?? []) as Template[];
     const meta = body.meta ?? { total: 0, page: 1, pageSize: 50, totalPages: 1 };
-    return { templates, meta, q, token };
+    return { templates, meta, q, token, loadFailed: false };
   } catch {
     return {
       templates: [] as Template[],
       meta: { total: 0, page: 1, pageSize: 50, totalPages: 1 },
       q: "",
       token: "",
+      loadFailed: true,
     };
   }
 }
@@ -92,9 +105,12 @@ export async function action({ request, context }: Route.ActionArgs) {
   if (intent === "duplicate") {
     const name = formData.get("name") as string;
     const schema = formData.get("schema") as string;
+    // #518 — starting from a chosen template supplies the name the author
+    // typed; a plain list duplicate keeps the historical "(Copy)" suffix.
+    const newName = (formData.get("newName") as string | null)?.trim();
     const res = await api.inspections.templates.$post({
       json: {
-        name: m.templates_duplicate_copy_suffix({ name }),
+        name: newName || m.templates_duplicate_copy_suffix({ name }),
         schema: schema ? JSON.parse(schema) : { schemaVersion: 2, sections: [] },
       },
     });
@@ -112,7 +128,7 @@ export async function action({ request, context }: Route.ActionArgs) {
 /* ------------------------------------------------------------------ */
 
 export default function TemplatesPage() {
-  const { templates, meta, q: loaderQ } = useLoaderData<typeof loader>();
+  const { templates, meta, q: loaderQ, loadFailed } = useLoaderData<typeof loader>();
   // #106 - create, duplicate and delete all write a template. One guard:
   // they are three separate user paths and only one can be open at a time,
   // so a refused call is not reachable. Import is no longer among them --
@@ -146,6 +162,7 @@ export default function TemplatesPage() {
   const [createOpen, setCreateOpen] = useState(canCreate && searchParams.get("new") === "1");
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
   const [newName, setNewName] = useState("");
+  const [startFromId, setStartFromId] = useState(""); // #518 — cleared on close
 
   // Debounced URL-based search: triggers loader re-run for server-side filtering
   useEffect(() => {
@@ -189,9 +206,22 @@ export default function TemplatesPage() {
   /* ---- Actions ---- */
   const handleCreate = () => {
     if (!newName.trim()) return;
-    if (!submit({ intent: "create", name: newName.trim() }, { method: "post" })) return;
+    // #518 — copy a chosen starter, or create blank.
+    const source = startFromId ? templates.find((t) => t.id === startFromId) : undefined;
+    if (source) {
+      if (!submit({
+        intent: "duplicate",
+        id: source.id,
+        name: source.name,
+        newName: newName.trim(),
+        schema: JSON.stringify(source.schema || { schemaVersion: 2, sections: [] }),
+      }, { method: "post" })) return;
+    } else if (!submit({ intent: "create", name: newName.trim() }, { method: "post" })) {
+      return;
+    }
     setCreateOpen(false);
     setNewName("");
+    setStartFromId("");
   };
 
   const handleDuplicate = (t: Template) => {
@@ -219,10 +249,12 @@ export default function TemplatesPage() {
   return (
     <div className="space-y-ih-list">
       <Breadcrumb items={[{ label: m.templates_breadcrumb_library(), href: "/library" }, { label: m.templates_breadcrumb_current() }]} />
+      {/* #524 — a failed load is not an empty workspace. */}
+      {loadFailed && <LoadFailedNotice what={m.templates_list_heading()} />}
       <ActionFailureAlert result={fetcher.data as { ok?: boolean; intent?: string } | undefined} intents={["delete"]} busy={writing}>{m.common_delete_failed()}</ActionFailureAlert>
       <PageHeader
         title={m.templates_list_heading()}
-        meta={metaParts.join(" · ")}
+        meta={loadFailed ? "" : metaParts.join(" · ")}
         actions={
           <>
             {canImport && (
@@ -250,6 +282,7 @@ export default function TemplatesPage() {
       {/* Filter bar — search / sort / view. Kept out of the header so a wide
           toolbar can never squeeze the title into a wrap (DS PageHeader owns the
           title/actions split; controls that scale with content live here). */}
+      {!loadFailed && (
       <div className="flex items-center gap-2 flex-wrap">
         <div className="relative">
           <input
@@ -287,9 +320,10 @@ export default function TemplatesPage() {
           </button>
         </div>
       </div>
+      )}
 
       {/* List view */}
-      {view === "list" && (
+      {!loadFailed && view === "list" && (
         <TemplatesListView
           filtered={filtered}
           searchQuery={searchQuery}
@@ -304,7 +338,7 @@ export default function TemplatesPage() {
       )}
 
       {/* Card view */}
-      {view === "card" && (
+      {!loadFailed && view === "card" && (
         <TemplatesCardView
           filtered={filtered}
           searchQuery={searchQuery}
@@ -317,6 +351,7 @@ export default function TemplatesPage() {
         />
       )}
 
+      {!loadFailed && (
       <Pagination
         page={meta.page}
         pageSize={meta.pageSize}
@@ -325,6 +360,7 @@ export default function TemplatesPage() {
         onPageChange={setPage}
         onPageSizeChange={setPageSize}
       />
+      )}
 
       {/* Create modal. Closing drops `?new=1`: the parameter is an instruction
           that has been carried out, and left in the address it reopens the
@@ -333,16 +369,22 @@ export default function TemplatesPage() {
         open={createOpen}
         setCreateOpen={(open) => {
           setCreateOpen(open);
-          if (!open && searchParams.get("new")) {
-            const next = new URLSearchParams(searchParams);
-            next.delete("new");
-            setSearchParams(next, { replace: true, preventScrollReset: true });
+          if (!open) {
+            setStartFromId("");
+            if (searchParams.get("new")) {
+              const next = new URLSearchParams(searchParams);
+              next.delete("new");
+              setSearchParams(next, { replace: true, preventScrollReset: true });
+            }
           }
         }}
         newName={newName}
         setNewName={setNewName}
         handleCreate={handleCreate}
         error={fetcherData?.error}
+        templates={templates}
+        startFromId={startFromId}
+        setStartFromId={setStartFromId}
       />
 
       {/* Delete confirmation modal */}
