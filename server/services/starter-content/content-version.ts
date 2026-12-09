@@ -38,7 +38,7 @@
  *      section with no role to assign, on a deployment where nothing had
  *      failed.
  */
-export const STARTER_CONTENT_VERSION = 'c2';
+export const STARTER_CONTENT_VERSION = 'c3';
 
 /**
  * The stamp of a workspace created without the bundled content, at the operator's

@@ -42,14 +42,10 @@ export type Item     = { id: string; label: string; type: ItemType; parentId?: s
 const SECTION_KEYS = new Set<string>([
     'id',
     'title',
-    'icon',
-    'identifier',
     'items',
     'disclaimerText',
     'alwaysPageBreak',
     'source',
-    'defaultScope',
-    'applicableTo',
     'sharedComments',
 ]);
 
@@ -69,8 +65,6 @@ const ITEM_KEYS = new Set<string>([
     // scripts/check-item-key-parity.mjs).
     'richStash',
     'options',
-    'icon',
-    'number',
     'required',
     'isSafety',
     'defaultRecommendation',

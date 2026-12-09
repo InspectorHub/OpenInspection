@@ -75,8 +75,6 @@ function buildRichStash(it: TemplateItem): Record<string, unknown> | undefined {
 export function serializeItemForSave(it: TemplateItem, standardLabels?: readonly string[]): Record<string, unknown> {
   const base: Record<string, unknown> = { id: it.id, label: it.label, type: it.type };
   if (it.description) base.description = it.description;
-  if (it.icon) base.icon = it.icon;
-  if (it.number) base.number = it.number;
   // Present-and-null and absent mean different things: null un-nests an item
   // that was nested, absent leaves a flat template byte-identical.
   if (it.parentId !== undefined) base.parentId = it.parentId;

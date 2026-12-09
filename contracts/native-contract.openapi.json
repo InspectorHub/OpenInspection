@@ -1224,14 +1224,6 @@
                                   "maxLength": 120,
                                   "description": "Section heading shown in the editor navigation and as the section title in the report; a heading, not a paragraph. 1-120 characters."
                                 },
-                                "icon": {
-                                  "type": "string",
-                                  "description": "Optional icon key stored with the section."
-                                },
-                                "identifier": {
-                                  "type": "string",
-                                  "description": "Optional short code or numeral identifying the section, kept with the section when the template is saved."
-                                },
                                 "items": {
                                   "type": "array",
                                   "items": {
@@ -1253,14 +1245,6 @@
                                           "description": {
                                             "type": "string",
                                             "description": "Optional longer text saying what the item covers."
-                                          },
-                                          "icon": {
-                                            "type": "string",
-                                            "description": "Optional icon key stored with the item."
-                                          },
-                                          "number": {
-                                            "type": "string",
-                                            "description": "Optional display number shown before the item label, such as 01."
                                           },
                                           "required": {
                                             "type": "boolean",
@@ -1816,14 +1800,6 @@
                                             "type": "string",
                                             "description": "Optional longer text saying what the item covers."
                                           },
-                                          "icon": {
-                                            "type": "string",
-                                            "description": "Optional icon key stored with the item."
-                                          },
-                                          "number": {
-                                            "type": "string",
-                                            "description": "Optional display number shown before the item label, such as 01."
-                                          },
                                           "required": {
                                             "type": "boolean",
                                             "description": "Shows a Required badge on the item to mark it as one the inspector must complete."
@@ -2226,14 +2202,6 @@
                                             "type": "string",
                                             "description": "Optional longer text saying what the item covers."
                                           },
-                                          "icon": {
-                                            "type": "string",
-                                            "description": "Optional icon key stored with the item."
-                                          },
-                                          "number": {
-                                            "type": "string",
-                                            "description": "Optional display number shown before the item label, such as 01."
-                                          },
                                           "required": {
                                             "type": "boolean",
                                             "description": "Shows a Required badge on the item to mark it as one the inspector must complete."
@@ -2593,14 +2561,6 @@
                                           "description": {
                                             "type": "string",
                                             "description": "Optional longer text saying what the item covers."
-                                          },
-                                          "icon": {
-                                            "type": "string",
-                                            "description": "Optional icon key stored with the item."
-                                          },
-                                          "number": {
-                                            "type": "string",
-                                            "description": "Optional display number shown before the item label, such as 01."
                                           },
                                           "required": {
                                             "type": "boolean",
@@ -3004,14 +2964,6 @@
                                             "type": "string",
                                             "description": "Optional longer text saying what the item covers."
                                           },
-                                          "icon": {
-                                            "type": "string",
-                                            "description": "Optional icon key stored with the item."
-                                          },
-                                          "number": {
-                                            "type": "string",
-                                            "description": "Optional display number shown before the item label, such as 01."
-                                          },
                                           "required": {
                                             "type": "boolean",
                                             "description": "Shows a Required badge on the item to mark it as one the inspector must complete."
@@ -3413,14 +3365,6 @@
                                           "description": {
                                             "type": "string",
                                             "description": "Optional longer text saying what the item covers."
-                                          },
-                                          "icon": {
-                                            "type": "string",
-                                            "description": "Optional icon key stored with the item."
-                                          },
-                                          "number": {
-                                            "type": "string",
-                                            "description": "Optional display number shown before the item label, such as 01."
                                           },
                                           "required": {
                                             "type": "boolean",
@@ -3824,14 +3768,6 @@
                                             "type": "string",
                                             "description": "Optional longer text saying what the item covers."
                                           },
-                                          "icon": {
-                                            "type": "string",
-                                            "description": "Optional icon key stored with the item."
-                                          },
-                                          "number": {
-                                            "type": "string",
-                                            "description": "Optional display number shown before the item label, such as 01."
-                                          },
                                           "required": {
                                             "type": "boolean",
                                             "description": "Shows a Required badge on the item to mark it as one the inspector must complete."
@@ -4234,14 +4170,6 @@
                                             "type": "string",
                                             "description": "Optional longer text saying what the item covers."
                                           },
-                                          "icon": {
-                                            "type": "string",
-                                            "description": "Optional icon key stored with the item."
-                                          },
-                                          "number": {
-                                            "type": "string",
-                                            "description": "Optional display number shown before the item label, such as 01."
-                                          },
                                           "required": {
                                             "type": "boolean",
                                             "description": "Shows a Required badge on the item to mark it as one the inspector must complete."
@@ -4601,14 +4529,6 @@
                                           "description": {
                                             "type": "string",
                                             "description": "Optional longer text saying what the item covers."
-                                          },
-                                          "icon": {
-                                            "type": "string",
-                                            "description": "Optional icon key stored with the item."
-                                          },
-                                          "number": {
-                                            "type": "string",
-                                            "description": "Optional display number shown before the item label, such as 01."
                                           },
                                           "required": {
                                             "type": "boolean",
@@ -5029,41 +4949,6 @@
                                   ],
                                   "additionalProperties": false,
                                   "description": "Where the section was imported from; the editor marks imported sections with a coloured dot."
-                                },
-                                "applicableTo": {
-                                  "type": "object",
-                                  "properties": {
-                                    "propertyTypes": {
-                                      "type": "array",
-                                      "items": {
-                                        "type": "string",
-                                        "enum": [
-                                          "single-family",
-                                          "multi-unit",
-                                          "commercial"
-                                        ]
-                                      },
-                                      "description": "Property types this section applies to; empty = all"
-                                    },
-                                    "commercialSubtypes": {
-                                      "type": "array",
-                                      "items": {
-                                        "type": "string",
-                                        "minLength": 1
-                                      },
-                                      "description": "Commercial subtype ids this section applies to; empty = all commercial"
-                                    }
-                                  },
-                                  "additionalProperties": false,
-                                  "description": "Property-type / commercial-subtype gating for this section"
-                                },
-                                "defaultScope": {
-                                  "type": "string",
-                                  "enum": [
-                                    "common",
-                                    "unit"
-                                  ],
-                                  "description": "common (once) or unit (repeats per unit)"
                                 }
                               },
                               "required": [
@@ -5423,14 +5308,6 @@
                                   "maxLength": 120,
                                   "description": "Section heading shown in the editor navigation and as the section title in the report; a heading, not a paragraph. 1-120 characters."
                                 },
-                                "icon": {
-                                  "type": "string",
-                                  "description": "Optional icon key stored with the section."
-                                },
-                                "identifier": {
-                                  "type": "string",
-                                  "description": "Optional short code or numeral identifying the section, kept with the section when the template is saved."
-                                },
                                 "items": {
                                   "type": "array",
                                   "items": {
@@ -5452,14 +5329,6 @@
                                           "description": {
                                             "type": "string",
                                             "description": "Optional longer text saying what the item covers."
-                                          },
-                                          "icon": {
-                                            "type": "string",
-                                            "description": "Optional icon key stored with the item."
-                                          },
-                                          "number": {
-                                            "type": "string",
-                                            "description": "Optional display number shown before the item label, such as 01."
                                           },
                                           "required": {
                                             "type": "boolean",
@@ -6015,14 +5884,6 @@
                                             "type": "string",
                                             "description": "Optional longer text saying what the item covers."
                                           },
-                                          "icon": {
-                                            "type": "string",
-                                            "description": "Optional icon key stored with the item."
-                                          },
-                                          "number": {
-                                            "type": "string",
-                                            "description": "Optional display number shown before the item label, such as 01."
-                                          },
                                           "required": {
                                             "type": "boolean",
                                             "description": "Shows a Required badge on the item to mark it as one the inspector must complete."
@@ -6425,14 +6286,6 @@
                                             "type": "string",
                                             "description": "Optional longer text saying what the item covers."
                                           },
-                                          "icon": {
-                                            "type": "string",
-                                            "description": "Optional icon key stored with the item."
-                                          },
-                                          "number": {
-                                            "type": "string",
-                                            "description": "Optional display number shown before the item label, such as 01."
-                                          },
                                           "required": {
                                             "type": "boolean",
                                             "description": "Shows a Required badge on the item to mark it as one the inspector must complete."
@@ -6792,14 +6645,6 @@
                                           "description": {
                                             "type": "string",
                                             "description": "Optional longer text saying what the item covers."
-                                          },
-                                          "icon": {
-                                            "type": "string",
-                                            "description": "Optional icon key stored with the item."
-                                          },
-                                          "number": {
-                                            "type": "string",
-                                            "description": "Optional display number shown before the item label, such as 01."
                                           },
                                           "required": {
                                             "type": "boolean",
@@ -7203,14 +7048,6 @@
                                             "type": "string",
                                             "description": "Optional longer text saying what the item covers."
                                           },
-                                          "icon": {
-                                            "type": "string",
-                                            "description": "Optional icon key stored with the item."
-                                          },
-                                          "number": {
-                                            "type": "string",
-                                            "description": "Optional display number shown before the item label, such as 01."
-                                          },
                                           "required": {
                                             "type": "boolean",
                                             "description": "Shows a Required badge on the item to mark it as one the inspector must complete."
@@ -7612,14 +7449,6 @@
                                           "description": {
                                             "type": "string",
                                             "description": "Optional longer text saying what the item covers."
-                                          },
-                                          "icon": {
-                                            "type": "string",
-                                            "description": "Optional icon key stored with the item."
-                                          },
-                                          "number": {
-                                            "type": "string",
-                                            "description": "Optional display number shown before the item label, such as 01."
                                           },
                                           "required": {
                                             "type": "boolean",
@@ -8023,14 +7852,6 @@
                                             "type": "string",
                                             "description": "Optional longer text saying what the item covers."
                                           },
-                                          "icon": {
-                                            "type": "string",
-                                            "description": "Optional icon key stored with the item."
-                                          },
-                                          "number": {
-                                            "type": "string",
-                                            "description": "Optional display number shown before the item label, such as 01."
-                                          },
                                           "required": {
                                             "type": "boolean",
                                             "description": "Shows a Required badge on the item to mark it as one the inspector must complete."
@@ -8433,14 +8254,6 @@
                                             "type": "string",
                                             "description": "Optional longer text saying what the item covers."
                                           },
-                                          "icon": {
-                                            "type": "string",
-                                            "description": "Optional icon key stored with the item."
-                                          },
-                                          "number": {
-                                            "type": "string",
-                                            "description": "Optional display number shown before the item label, such as 01."
-                                          },
                                           "required": {
                                             "type": "boolean",
                                             "description": "Shows a Required badge on the item to mark it as one the inspector must complete."
@@ -8800,14 +8613,6 @@
                                           "description": {
                                             "type": "string",
                                             "description": "Optional longer text saying what the item covers."
-                                          },
-                                          "icon": {
-                                            "type": "string",
-                                            "description": "Optional icon key stored with the item."
-                                          },
-                                          "number": {
-                                            "type": "string",
-                                            "description": "Optional display number shown before the item label, such as 01."
                                           },
                                           "required": {
                                             "type": "boolean",
@@ -9228,41 +9033,6 @@
                                   ],
                                   "additionalProperties": false,
                                   "description": "Where the section was imported from; the editor marks imported sections with a coloured dot."
-                                },
-                                "applicableTo": {
-                                  "type": "object",
-                                  "properties": {
-                                    "propertyTypes": {
-                                      "type": "array",
-                                      "items": {
-                                        "type": "string",
-                                        "enum": [
-                                          "single-family",
-                                          "multi-unit",
-                                          "commercial"
-                                        ]
-                                      },
-                                      "description": "Property types this section applies to; empty = all"
-                                    },
-                                    "commercialSubtypes": {
-                                      "type": "array",
-                                      "items": {
-                                        "type": "string",
-                                        "minLength": 1
-                                      },
-                                      "description": "Commercial subtype ids this section applies to; empty = all commercial"
-                                    }
-                                  },
-                                  "additionalProperties": false,
-                                  "description": "Property-type / commercial-subtype gating for this section"
-                                },
-                                "defaultScope": {
-                                  "type": "string",
-                                  "enum": [
-                                    "common",
-                                    "unit"
-                                  ],
-                                  "description": "common (once) or unit (repeats per unit)"
                                 }
                               },
                               "required": [
@@ -14453,14 +14223,6 @@
                               "maxLength": 120,
                               "description": "Section heading shown in the editor navigation and as the section title in the report; a heading, not a paragraph. 1-120 characters."
                             },
-                            "icon": {
-                              "type": "string",
-                              "description": "Optional icon key stored with the section."
-                            },
-                            "identifier": {
-                              "type": "string",
-                              "description": "Optional short code or numeral identifying the section, kept with the section when the template is saved."
-                            },
                             "items": {
                               "type": "array",
                               "items": {
@@ -14482,14 +14244,6 @@
                                       "description": {
                                         "type": "string",
                                         "description": "Optional longer text saying what the item covers."
-                                      },
-                                      "icon": {
-                                        "type": "string",
-                                        "description": "Optional icon key stored with the item."
-                                      },
-                                      "number": {
-                                        "type": "string",
-                                        "description": "Optional display number shown before the item label, such as 01."
                                       },
                                       "required": {
                                         "type": "boolean",
@@ -15045,14 +14799,6 @@
                                         "type": "string",
                                         "description": "Optional longer text saying what the item covers."
                                       },
-                                      "icon": {
-                                        "type": "string",
-                                        "description": "Optional icon key stored with the item."
-                                      },
-                                      "number": {
-                                        "type": "string",
-                                        "description": "Optional display number shown before the item label, such as 01."
-                                      },
                                       "required": {
                                         "type": "boolean",
                                         "description": "Shows a Required badge on the item to mark it as one the inspector must complete."
@@ -15455,14 +15201,6 @@
                                         "type": "string",
                                         "description": "Optional longer text saying what the item covers."
                                       },
-                                      "icon": {
-                                        "type": "string",
-                                        "description": "Optional icon key stored with the item."
-                                      },
-                                      "number": {
-                                        "type": "string",
-                                        "description": "Optional display number shown before the item label, such as 01."
-                                      },
                                       "required": {
                                         "type": "boolean",
                                         "description": "Shows a Required badge on the item to mark it as one the inspector must complete."
@@ -15822,14 +15560,6 @@
                                       "description": {
                                         "type": "string",
                                         "description": "Optional longer text saying what the item covers."
-                                      },
-                                      "icon": {
-                                        "type": "string",
-                                        "description": "Optional icon key stored with the item."
-                                      },
-                                      "number": {
-                                        "type": "string",
-                                        "description": "Optional display number shown before the item label, such as 01."
                                       },
                                       "required": {
                                         "type": "boolean",
@@ -16233,14 +15963,6 @@
                                         "type": "string",
                                         "description": "Optional longer text saying what the item covers."
                                       },
-                                      "icon": {
-                                        "type": "string",
-                                        "description": "Optional icon key stored with the item."
-                                      },
-                                      "number": {
-                                        "type": "string",
-                                        "description": "Optional display number shown before the item label, such as 01."
-                                      },
                                       "required": {
                                         "type": "boolean",
                                         "description": "Shows a Required badge on the item to mark it as one the inspector must complete."
@@ -16642,14 +16364,6 @@
                                       "description": {
                                         "type": "string",
                                         "description": "Optional longer text saying what the item covers."
-                                      },
-                                      "icon": {
-                                        "type": "string",
-                                        "description": "Optional icon key stored with the item."
-                                      },
-                                      "number": {
-                                        "type": "string",
-                                        "description": "Optional display number shown before the item label, such as 01."
                                       },
                                       "required": {
                                         "type": "boolean",
@@ -17053,14 +16767,6 @@
                                         "type": "string",
                                         "description": "Optional longer text saying what the item covers."
                                       },
-                                      "icon": {
-                                        "type": "string",
-                                        "description": "Optional icon key stored with the item."
-                                      },
-                                      "number": {
-                                        "type": "string",
-                                        "description": "Optional display number shown before the item label, such as 01."
-                                      },
                                       "required": {
                                         "type": "boolean",
                                         "description": "Shows a Required badge on the item to mark it as one the inspector must complete."
@@ -17463,14 +17169,6 @@
                                         "type": "string",
                                         "description": "Optional longer text saying what the item covers."
                                       },
-                                      "icon": {
-                                        "type": "string",
-                                        "description": "Optional icon key stored with the item."
-                                      },
-                                      "number": {
-                                        "type": "string",
-                                        "description": "Optional display number shown before the item label, such as 01."
-                                      },
                                       "required": {
                                         "type": "boolean",
                                         "description": "Shows a Required badge on the item to mark it as one the inspector must complete."
@@ -17830,14 +17528,6 @@
                                       "description": {
                                         "type": "string",
                                         "description": "Optional longer text saying what the item covers."
-                                      },
-                                      "icon": {
-                                        "type": "string",
-                                        "description": "Optional icon key stored with the item."
-                                      },
-                                      "number": {
-                                        "type": "string",
-                                        "description": "Optional display number shown before the item label, such as 01."
                                       },
                                       "required": {
                                         "type": "boolean",
@@ -18258,41 +17948,6 @@
                               ],
                               "additionalProperties": false,
                               "description": "Where the section was imported from; the editor marks imported sections with a coloured dot."
-                            },
-                            "applicableTo": {
-                              "type": "object",
-                              "properties": {
-                                "propertyTypes": {
-                                  "type": "array",
-                                  "items": {
-                                    "type": "string",
-                                    "enum": [
-                                      "single-family",
-                                      "multi-unit",
-                                      "commercial"
-                                    ]
-                                  },
-                                  "description": "Property types this section applies to; empty = all"
-                                },
-                                "commercialSubtypes": {
-                                  "type": "array",
-                                  "items": {
-                                    "type": "string",
-                                    "minLength": 1
-                                  },
-                                  "description": "Commercial subtype ids this section applies to; empty = all commercial"
-                                }
-                              },
-                              "additionalProperties": false,
-                              "description": "Property-type / commercial-subtype gating for this section"
-                            },
-                            "defaultScope": {
-                              "type": "string",
-                              "enum": [
-                                "common",
-                                "unit"
-                              ],
-                              "description": "common (once) or unit (repeats per unit)"
                             }
                           },
                           "required": [
@@ -19491,14 +19146,6 @@
                       "maxLength": 120,
                       "description": "Section heading shown in the editor navigation and as the section title in the report; a heading, not a paragraph. 1-120 characters."
                     },
-                    "icon": {
-                      "type": "string",
-                      "description": "Optional icon key stored with the section."
-                    },
-                    "identifier": {
-                      "type": "string",
-                      "description": "Optional short code or numeral identifying the section, kept with the section when the template is saved."
-                    },
                     "items": {
                       "type": "array",
                       "items": {
@@ -19520,14 +19167,6 @@
                               "description": {
                                 "type": "string",
                                 "description": "Optional longer text saying what the item covers."
-                              },
-                              "icon": {
-                                "type": "string",
-                                "description": "Optional icon key stored with the item."
-                              },
-                              "number": {
-                                "type": "string",
-                                "description": "Optional display number shown before the item label, such as 01."
                               },
                               "required": {
                                 "type": "boolean",
@@ -20083,14 +19722,6 @@
                                 "type": "string",
                                 "description": "Optional longer text saying what the item covers."
                               },
-                              "icon": {
-                                "type": "string",
-                                "description": "Optional icon key stored with the item."
-                              },
-                              "number": {
-                                "type": "string",
-                                "description": "Optional display number shown before the item label, such as 01."
-                              },
                               "required": {
                                 "type": "boolean",
                                 "description": "Shows a Required badge on the item to mark it as one the inspector must complete."
@@ -20493,14 +20124,6 @@
                                 "type": "string",
                                 "description": "Optional longer text saying what the item covers."
                               },
-                              "icon": {
-                                "type": "string",
-                                "description": "Optional icon key stored with the item."
-                              },
-                              "number": {
-                                "type": "string",
-                                "description": "Optional display number shown before the item label, such as 01."
-                              },
                               "required": {
                                 "type": "boolean",
                                 "description": "Shows a Required badge on the item to mark it as one the inspector must complete."
@@ -20860,14 +20483,6 @@
                               "description": {
                                 "type": "string",
                                 "description": "Optional longer text saying what the item covers."
-                              },
-                              "icon": {
-                                "type": "string",
-                                "description": "Optional icon key stored with the item."
-                              },
-                              "number": {
-                                "type": "string",
-                                "description": "Optional display number shown before the item label, such as 01."
                               },
                               "required": {
                                 "type": "boolean",
@@ -21271,14 +20886,6 @@
                                 "type": "string",
                                 "description": "Optional longer text saying what the item covers."
                               },
-                              "icon": {
-                                "type": "string",
-                                "description": "Optional icon key stored with the item."
-                              },
-                              "number": {
-                                "type": "string",
-                                "description": "Optional display number shown before the item label, such as 01."
-                              },
                               "required": {
                                 "type": "boolean",
                                 "description": "Shows a Required badge on the item to mark it as one the inspector must complete."
@@ -21680,14 +21287,6 @@
                               "description": {
                                 "type": "string",
                                 "description": "Optional longer text saying what the item covers."
-                              },
-                              "icon": {
-                                "type": "string",
-                                "description": "Optional icon key stored with the item."
-                              },
-                              "number": {
-                                "type": "string",
-                                "description": "Optional display number shown before the item label, such as 01."
                               },
                               "required": {
                                 "type": "boolean",
@@ -22091,14 +21690,6 @@
                                 "type": "string",
                                 "description": "Optional longer text saying what the item covers."
                               },
-                              "icon": {
-                                "type": "string",
-                                "description": "Optional icon key stored with the item."
-                              },
-                              "number": {
-                                "type": "string",
-                                "description": "Optional display number shown before the item label, such as 01."
-                              },
                               "required": {
                                 "type": "boolean",
                                 "description": "Shows a Required badge on the item to mark it as one the inspector must complete."
@@ -22501,14 +22092,6 @@
                                 "type": "string",
                                 "description": "Optional longer text saying what the item covers."
                               },
-                              "icon": {
-                                "type": "string",
-                                "description": "Optional icon key stored with the item."
-                              },
-                              "number": {
-                                "type": "string",
-                                "description": "Optional display number shown before the item label, such as 01."
-                              },
                               "required": {
                                 "type": "boolean",
                                 "description": "Shows a Required badge on the item to mark it as one the inspector must complete."
@@ -22868,14 +22451,6 @@
                               "description": {
                                 "type": "string",
                                 "description": "Optional longer text saying what the item covers."
-                              },
-                              "icon": {
-                                "type": "string",
-                                "description": "Optional icon key stored with the item."
-                              },
-                              "number": {
-                                "type": "string",
-                                "description": "Optional display number shown before the item label, such as 01."
                               },
                               "required": {
                                 "type": "boolean",
@@ -23296,41 +22871,6 @@
                       ],
                       "additionalProperties": false,
                       "description": "Where the section was imported from; the editor marks imported sections with a coloured dot."
-                    },
-                    "applicableTo": {
-                      "type": "object",
-                      "properties": {
-                        "propertyTypes": {
-                          "type": "array",
-                          "items": {
-                            "type": "string",
-                            "enum": [
-                              "single-family",
-                              "multi-unit",
-                              "commercial"
-                            ]
-                          },
-                          "description": "Property types this section applies to; empty = all"
-                        },
-                        "commercialSubtypes": {
-                          "type": "array",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          "description": "Commercial subtype ids this section applies to; empty = all commercial"
-                        }
-                      },
-                      "additionalProperties": false,
-                      "description": "Property-type / commercial-subtype gating for this section"
-                    },
-                    "defaultScope": {
-                      "type": "string",
-                      "enum": [
-                        "common",
-                        "unit"
-                      ],
-                      "description": "common (once) or unit (repeats per unit)"
                     }
                   },
                   "required": [
