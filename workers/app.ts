@@ -208,7 +208,7 @@ app.get("/status", (c) =>
     status: "ok",
     app: "openinspection-core",
     version: BUILD.version,
-    commit: BUILD.shortCommit,
+    commit: BUILD.commit,
     branch: BUILD.branch,
     buildTime: BUILD.buildTime,
     timestamp: new Date().toISOString(),

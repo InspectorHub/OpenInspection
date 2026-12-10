@@ -84,7 +84,7 @@ app.get('/status', (c) => c.json({
     status: 'ok',
     app: 'openinspection-core',
     version: BUILD.version, // projection-allow: the build version, a constant
-    commit: BUILD.shortCommit, // projection-allow: the build commit, a constant
+    commit: BUILD.commit, // projection-allow: the full build commit, a constant
     branch: BUILD.branch, // projection-allow: the build branch, a constant
     buildTime: BUILD.buildTime, // projection-allow: the build time, a constant
     timestamp: new Date().toISOString(),

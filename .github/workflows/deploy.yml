@@ -46,6 +46,11 @@ jobs:
 
       - name: Check out
         uses: actions/checkout@v5
+        with:
+          # The guarded migration step resolves the commit that introduced each
+          # pending migration and checks it is an ancestor of the deployed
+          # worker. A shallow clone has no history for `git log`/`merge-base`.
+          fetch-depth: 0
 
       - name: Set up Node.js
         uses: actions/setup-node@v5
@@ -122,9 +127,25 @@ jobs:
           fi
 
       - name: Deploy
+        env:
+          # Only the SaaS deploy runs migrations in a guarded step below. The
+          # lag check inside deploy:saas is downgraded to a report here so a PR
+          # adding both code and its migration can still deploy the code first
+          # (SOP §2.1); the guarded step applies the migration afterwards.
+          MIGRATION_LAG_WARN_ONLY: ${{ inputs.target == 'saas' && '1' || '0' }}
         run: |
           if [ "${{ inputs.target }}" = "saas" ]; then
             npm run deploy:saas
           else
             npm run deploy
           fi
+      - name: Migrate (guarded, SaaS only)
+        if: ${{ inputs.target == 'saas' }}
+        # Applies pending D1 migrations only after two fail-closed preflight
+        # checks pass: lag (which committed migrations the DB has not applied)
+        # and ordering (SOP §3 — the commit that introduced each pending
+        # migration must already be in the deployed worker). The code was just
+        # deployed, so /status reports the new commit; --expect-deployed makes
+        # the script wait for it before judging, avoiding a stale worker read.
+        # No pending migrations is a no-op.
+        run: npm run db:migrate:saas:guarded -- --expect-deployed ${{ github.sha }}
