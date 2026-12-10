@@ -595,6 +595,79 @@
                           "type": "string",
                           "description": "Role of the signed-in user"
                         },
+                        "capabilities": {
+                          "type": "object",
+                          "properties": {
+                            "publish": {
+                              "type": "boolean",
+                              "description": "May publish and unpublish reports."
+                            },
+                            "scheduleOthers": {
+                              "type": "boolean",
+                              "description": "May book, reassign and act on other inspectors' inspections."
+                            },
+                            "inspectionFees": {
+                              "type": "boolean",
+                              "description": "May see and set the money on an individual inspection: its price, deposit, service lines and cancellation fee."
+                            },
+                            "companyFinance": {
+                              "type": "boolean",
+                              "description": "May see and manage company-wide money: invoices and payments, service prices and pay rules, pay splits, earnings, Stripe, QuickBooks and the fee policies."
+                            },
+                            "manageContacts": {
+                              "type": "boolean",
+                              "description": "May create, edit and archive contacts and role profiles."
+                            },
+                            "viewCommunication": {
+                              "type": "boolean",
+                              "description": "May read the per-inspection Outbox, including recipient addresses."
+                            },
+                            "templateCreate": {
+                              "type": "boolean",
+                              "description": "May create new inspection templates."
+                            },
+                            "templateEdit": {
+                              "type": "boolean",
+                              "description": "May change an existing inspection template, including through a template migration."
+                            },
+                            "templateDelete": {
+                              "type": "boolean",
+                              "description": "May delete an inspection template, directly or as part of a migration."
+                            },
+                            "templateImport": {
+                              "type": "boolean",
+                              "description": "May bring a template in from an export of another inspection product or the content marketplace."
+                            },
+                            "deleteInspection": {
+                              "type": "boolean",
+                              "description": "May permanently delete an inspection, its report data and its media."
+                            },
+                            "editReports": {
+                              "type": "boolean",
+                              "description": "May write report content: results, media, units, statutory and compliance inputs and cost items."
+                            },
+                            "viewAllInspections": {
+                              "type": "boolean",
+                              "description": "May see every inspection in the company. When off, only inspections assigned to this person are visible."
+                            }
+                          },
+                          "required": [
+                            "publish",
+                            "scheduleOthers",
+                            "inspectionFees",
+                            "companyFinance",
+                            "manageContacts",
+                            "viewCommunication",
+                            "templateCreate",
+                            "templateEdit",
+                            "templateDelete",
+                            "templateImport",
+                            "deleteInspection",
+                            "editReports",
+                            "viewAllInspections"
+                          ],
+                          "description": "Resolved capability set for this user: role defaults with their own overrides applied"
+                        },
                         "offlineMaxDays": {
                           "type": "integer",
                           "description": "Days the device may stay offline before locking"
@@ -613,6 +686,7 @@
                         "userId",
                         "tenantId",
                         "role",
+                        "capabilities",
                         "offlineMaxDays",
                         "tenantName",
                         "serverNowMs"
