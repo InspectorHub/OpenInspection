@@ -591,6 +591,7 @@
       "packages/field-ui/src/components/editor/property-type-control.test.tsx",
       "packages/field-ui/src/components/editor/publish-modal-cooling-notice.test.tsx",
       "packages/field-ui/src/components/editor/publish-modal-notify-client.test.tsx",
+      "packages/field-ui/src/components/editor/publish-modal-readiness-and-uploads.test.tsx",
       "packages/field-ui/src/components/editor/publish-modal-receipt.test.tsx",
       "packages/field-ui/src/components/editor/publish-modal-revision-reason.test.tsx",
       "packages/field-ui/src/components/editor/publish-modal-translation.test.tsx",

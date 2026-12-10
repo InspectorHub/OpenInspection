@@ -21,7 +21,7 @@ import type { EditorPage } from "./FieldEditor.page";
 export function EditorOverlays({ page }: { page: EditorPage }) {
   const {
     state, publishFlow, data, autoSign, handleAutoSignToggle, signModalOpen, inspectorSignature,
-    setSignModalOpen, showPublishGate, publishReadiness, setShowPublishGate, caps, structure,
+    setSignModalOpen, showPublishGate, publishReadiness, readinessUnavailable, setShowPublishGate, caps, structure,
     coverWrites, comments, statutoryInstance, statutoryGroups, writeDoc, isMobile,
     streamCustomerSubdomain, dataSource, handleBurstCommit, photoStudioOpen, photoStudioUrl,
     photoStudioKey, photoStudioIndex, photoStudioTotal, photoStudioItem, setPhotoStudioOpen, viewer,
@@ -61,6 +61,8 @@ export function EditorOverlays({ page }: { page: EditorPage }) {
   progress={{ rated: state.progress.rated, total: state.progress.total, pct: state.progress.pct }}
   status={state.inspection.status as string}
   publishError={publishFlow.publishError} isSubmitting={publishFlow.publishing}
+  readinessUnavailable={readinessUnavailable}
+  onViewWaitingUploads={slots.viewWaitingUploads}
   isAmendment={data.nextPublishIsAmendment}
   noticeChoice={data.reopenedForEditing === true} unchangedSinceVersion={publishFlow.unchangedSinceVersion}
   coolingUnlockAtMs={data.outboundCoolingWindow?.unlockAtMs ?? null}

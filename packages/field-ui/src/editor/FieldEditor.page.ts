@@ -120,6 +120,7 @@ export interface EditorPage {
   propertyOverviewEl: ReactNode;
   publishFlow: ReturnType<typeof useEditorPublish>["publishFlow"];
   publishReadiness: PublishReadiness | null;
+  readinessUnavailable: boolean;
   readOnly: boolean;
   recropWarn: ReturnType<typeof useEditorMedia>["recropWarn"];
   requestScope: ReturnType<typeof useEditorUnits>["requestScope"];

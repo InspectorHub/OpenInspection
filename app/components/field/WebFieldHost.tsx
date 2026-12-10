@@ -113,6 +113,9 @@ export function WebFieldHost({ editor, children }: WebFieldHostProps) {
             },
             // Remembered per device so the next load can render this band on the server (editor-layout-cookie.ts).
             onLayoutObserved: (layout) => rememberEditorLayout(layout),
+            // #51 — the publish-refused dialog's route to stuck uploads; same bucket the
+            // dashboard's "Needs attention" stat card points at.
+            viewWaitingUploads: () => { void navigateRef.current("/inspections?focus=needs_attention"); },
         }),
         [busy, error, generating, cooldown],
     );

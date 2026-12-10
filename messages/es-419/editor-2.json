@@ -254,6 +254,8 @@
   "editor_publish_mark_complete_and_publish": "Marcar como completo y publicar",
   "editor_publish_just_publish": "Solo publicar",
   "editor_publish_failed": "No se pudo publicar el informe. Inténtelo de nuevo.",
+  "editor_publish_readiness_unavailable": "No se pudieron comprobar los elementos faltantes: revíselos antes de publicar.",
+  "editor_publish_view_waiting_uploads": "Ver cargas pendientes",
   "editor_structure_save_failed": "No se pudo guardar el cambio de estructura. Inténtelo de nuevo.",
   "editor_property_type_save_failed": "No se pudo cambiar el tipo de propiedad. Inténtelo de nuevo.",
   "editor_rating_aria": "Calificación",

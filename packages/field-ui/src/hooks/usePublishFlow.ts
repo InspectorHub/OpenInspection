@@ -15,6 +15,13 @@ export interface PublishFlowOptions {
    * a publish that is about to be dropped (another publish is still in flight).
    */
   onMarkedComplete: () => void;
+  /**
+   * #49 — undo the local status patch made by `onMarkedComplete` when the publish is refused.
+   * The editor's inspection copy is frozen at mount, so without this the header keeps saying
+   * Completed while the report was never published. Optional: hosts that never mark complete
+   * have nothing to undo.
+   */
+  onMarkedCompleteReverted?: () => void;
   /** The publish succeeded: close the dialog. The flow itself reloads the editor data. */
   onPublished: () => void;
   /** Finish fieldwork succeeded: patch the status locally. The flow itself reloads the editor data. */
@@ -56,8 +63,9 @@ export interface PublishFlow {
  * (`isIgnored`) because the first request is still running and will land on its own.
  *
  * Both reload the editor data on success, as the route did when it revalidated. A refused publish keeps the
- * dialog open and shows the server's reason (or a generic sentence when it gave none); a refused
- * "Finish fieldwork" is reported through `finishError` for the host to show.
+ * dialog open, shows the server's reason (or a generic sentence when it gave none), and reverts the local
+ * Completed patch made before the request (#49); a refused "Finish fieldwork" is reported through
+ * `finishError` for the host to show.
  */
 export function usePublishFlow(inspectionId: string, options: PublishFlowOptions): PublishFlow {
   const dataSource = useFieldDataSource();
@@ -92,6 +100,9 @@ export function usePublishFlow(inspectionId: string, options: PublishFlowOptions
       options.onPublished();
       dataSource.reload();
     } else {
+      // #49 — the Completed patch was made before the request so the badge could move without a
+      // reload. A refusal has to undo it, or the header says Completed while nothing was published.
+      if (markComplete) options.onMarkedCompleteReverted?.();
       setPublishError(result.error ?? m.editor_publish_failed());
     }
   }

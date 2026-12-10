@@ -112,7 +112,7 @@ function FieldEditorInner({ data, pageReadOnly, liveWhenReadOnly, onServerLocked
  }, [initialJump]);
 
   const {
-    publishReadiness, showPublishGate, setShowPublishGate, autoSign,
+    publishReadiness, readinessUnavailable, showPublishGate, setShowPublishGate, autoSign,
     handleAutoSignToggle, signModalOpen, setSignModalOpen, inspectorSignature, versionHistoryOpen,
     setVersionHistoryOpen, publishFlow, handlePublishClick, handleFinishFieldwork, finishDialog,
     commercialSave,
@@ -274,7 +274,7 @@ function FieldEditorInner({ data, pageReadOnly, liveWhenReadOnly, onServerLocked
   phoneGoBack, phoneSectionId, setPhoneSectionId,
   photoCropTarget, photoInputsEl, photoStudioIndex, photoStudioItem, photoStudioKey,
   photoStudioOpen, photoStudioTotal, photoStudioUrl, photoUpload, posterTarget, presence,
-  previewReportUrl, propertyOverviewEl, publishFlow, publishReadiness, readOnly, recropWarn,
+  previewReportUrl, propertyOverviewEl, publishFlow, publishReadiness, readinessUnavailable, readOnly, recropWarn,
   requestScope, requiredDefectFields, saveStatusEl, scopeSwitcherEl, sectionRailEl, serverComments,
   sessionCoverCrop, setAddMediaChooser, setAddingToGroup, setCostItemsOpen, setGalleryCropSource,
   setMobileDrawer, setPhotoCropTarget, setPhotoStudioOpen, setPosterTarget, setRecropWarn,

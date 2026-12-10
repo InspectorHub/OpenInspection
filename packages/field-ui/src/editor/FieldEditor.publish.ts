@@ -3,11 +3,11 @@
  * and auto-sign state, the publish flow, the publish click, the finish
  * confirmation, and the commercial subtype/tier save.
  */
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import { INSPECTION_STATUS_COMPLETED } from "../shared/inspection-status";
-import { useFieldEnsureHuman } from "../context";
+import type { useFieldEnsureHuman } from "../context";
 import type { EditorData, FieldDataSource } from "../data-source";
-import { useInspectionState } from "../hooks/useInspection";
+import type { useInspectionState } from "../hooks/useInspection";
 import { usePublishFlow } from "../hooks/usePublishFlow";
 import { useCommercialReportSave } from "../hooks/useCommercialReportSave";
 import { useInspectorSignature } from "../hooks/useInspectorSignature";
@@ -29,6 +29,9 @@ export function useEditorPublish(ctx: {
 
   const [publishReadiness, setPublishReadiness] = useState<PublishReadiness | null>(null);
   const [showPublishGate, setShowPublishGate] = useState(false);
+  // #50 — the check may be unavailable (offline, blocked, host has none). Publishing still
+  // proceeds, but the dialog must say the check did not run rather than silently skipping it.
+  const [readinessUnavailable, setReadinessUnavailable] = useState(false);
 
   /* ---------------------------------------------------------------- */
   /* Auto-sign toggle + manual sign modal */
@@ -58,11 +61,22 @@ export function useEditorPublish(ctx: {
   const handleAutoSignToggle = useCallback((checked: boolean) => setAutoSign(checked), []);
 
   /* Lifecycle writes: publish and finish fieldwork. The flow reloads the editor data on success. */
+  // #49 — remember the status the local Completed patch replaced, so a refused publish can put it
+  // back. Read inside the state updater: a pending structural edit may have changed the status since mount.
+  const statusBeforeMarkComplete = useRef<string | null>(null);
   const publishFlow = usePublishFlow(String(state.inspection.id), {
    confirmHuman: ensureHuman,
    // The editor's inspection copy is frozen at mount (see useInspectionState), so revalidation alone
    // leaves the header badge and the toolbar button stale: patch the status locally as structural edits do.
-   onMarkedComplete: () => state.setInspection((prev) => ({ ...prev, status: INSPECTION_STATUS_COMPLETED })),
+   onMarkedComplete: () => state.setInspection((prev) => {
+    statusBeforeMarkComplete.current = prev.status as string;
+    return { ...prev, status: INSPECTION_STATUS_COMPLETED };
+   }),
+   onMarkedCompleteReverted: () => {
+    const prior = statusBeforeMarkComplete.current;
+    statusBeforeMarkComplete.current = null;
+    if (prior) state.setInspection((prev) => ({ ...prev, status: prior }));
+   },
    onFieldworkFinished: () => { state.setInspection((prev) => ({ ...prev, status: INSPECTION_STATUS_COMPLETED })); notify(m.editor_finish_fieldwork_done(), "success", { durationMs: 3000 }); },
    onPublished: () => state.setShowPublishModal(false),
   });
@@ -75,7 +89,9 @@ export function useEditorPublish(ctx: {
    publishFlow.clearPublishError();
    // Track H (C-12): a fresh on-demand check through the host. It never rejects: `null` (the check could not
    // be made, or the host has none) falls through to publish, so a flaky readiness check never blocks the UX.
+   // #50 — falling through is fine; HIDING the skip is not. Carry the null into the dialog as a notice.
    const readiness = await dataSource.resources.publishReadiness?.check(String(state.inspection.id)) ?? null;
+   setReadinessUnavailable(readiness === null);
    // IA-7: hard gaps block; soft gaps (below the tenant's required
    // threshold) surface as a yellow warning pass with "Publish anyway".
    // Rating-model scheme v11.6, §4 — pending summary items open the same
@@ -102,7 +118,7 @@ export function useEditorPublish(ctx: {
    state.setInspection((prev) => ({ ...prev, ...patch }));
   });
   return {
-    publishReadiness, setPublishReadiness, showPublishGate, setShowPublishGate, autoSign,
+    publishReadiness, setPublishReadiness, readinessUnavailable, showPublishGate, setShowPublishGate, autoSign,
     handleAutoSignToggle, signModalOpen, setSignModalOpen, inspectorSignature, versionHistoryOpen,
     setVersionHistoryOpen, publishFlow, handlePublishClick, handleFinishFieldwork, finishDialog,
     commercialSave,

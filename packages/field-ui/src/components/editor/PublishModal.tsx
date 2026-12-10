@@ -13,6 +13,16 @@ export interface PublishModalProps {
  progress: { rated: number; total: number; pct: number };
  status: string;
  publishError: string | null;
+ /**
+  * #50 — the pre-flight readiness check could not be made (offline, blocked, host has none).
+  * Publishing still proceeds, but the skip must be visible in the dialog rather than silent.
+  */
+ readinessUnavailable?: boolean;
+ /**
+  * #51 — host route to the work list's "Needs attention" bucket for stuck uploads, offered
+  * only when a publish was refused. Absent hides the shortcut.
+  */
+ onViewWaitingUploads?: () => void;
  isSubmitting: boolean;
  onClose: () => void;
  /**
@@ -74,7 +84,7 @@ export interface PublishModalProps {
  clientPrefersTranslation?: boolean;
 }
 
-export function PublishModal({ open, inspectionId, progress, status, publishError, isSubmitting, onClose, onPublish, autoSign, onAutoSignToggle, isAmendment, noticeChoice = false, unchangedSinceVersion = null, coolingUnlockAtMs, courtesyTranslationEnabled = false, courtesyTranslationLocale = "es-419", clientPrefersTranslation = false }: PublishModalProps) {
+export function PublishModal({ open, inspectionId, progress, status, publishError, readinessUnavailable = false, onViewWaitingUploads, isSubmitting, onClose, onPublish, autoSign, onAutoSignToggle, isAmendment, noticeChoice = false, unchangedSinceVersion = null, coolingUnlockAtMs, courtesyTranslationEnabled = false, courtesyTranslationLocale = "es-419", clientPrefersTranslation = false }: PublishModalProps) {
  // The order lifecycle does not gate publishing (report and order axes are
  // independent). When the on-site work is not yet marked complete, offer an
  // advisory choice — do both, or just publish — but never block.
@@ -237,6 +247,13 @@ export function PublishModal({ open, inspectionId, progress, status, publishErro
  })}
  </Banner>
  )}
+ {/* #50 — the readiness check was unavailable. Publishing is still allowed (a flaky
+     check must not block the UX), but hiding that the check never ran is the bug. */}
+ {readinessUnavailable && (
+ <Banner tone="warn" className="mt-3 text-[12px]">
+ {m.editor_publish_readiness_unavailable()}
+ </Banner>
+ )}
  <div className="mt-4 p-3 rounded-lg bg-ih-bg-muted text-[12px] space-y-1">
  <div className="flex justify-between"><span className="text-ih-fg-3">{m.editor_publish_stat_items_rated()}</span><span className="font-bold">{progress.rated}/{progress.total}</span></div>
  <div className="flex justify-between"><span className="text-ih-fg-3">{m.editor_publish_stat_completion()}</span><span className="font-bold">{progress.pct}%</span></div>
@@ -250,6 +267,13 @@ export function PublishModal({ open, inspectionId, progress, status, publishErro
  {publishError && (
  <div role="alert" className="mt-4 p-3 rounded-lg bg-ih-bad/10 border border-ih-bad/30 text-[12px] text-ih-bad font-medium">
  {publishError}
+ {/* #51 — the refusal says the work list is where stuck photos are retried, so offer
+     that route here. No "publish anyway": this guard exists to stop silent omission. */}
+ {onViewWaitingUploads && (
+ <button type="button" className="mt-2 underline underline-offset-2 hover:no-underline" onClick={() => { onClose(); onViewWaitingUploads(); }}>
+ {m.editor_publish_view_waiting_uploads()}
+ </button>
+ )}
  </div>
  )}
  {isAmendment && (
