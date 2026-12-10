@@ -133,6 +133,13 @@ jobs:
           # adding both code and its migration can still deploy the code first
           # (SOP §2.1); the guarded step applies the migration afterwards.
           MIGRATION_LAG_WARN_ONLY: ${{ inputs.target == 'saas' && '1' || '0' }}
+          # This repo is public, so every log line is world-readable. Wrangler's
+          # default `log` level prints the full binding table — D1/R2/KV names,
+          # queue/workflow names, resource IDs and cron schedules of the live
+          # SaaS deployment. Keep errors (and thus failures) but drop the
+          # topology enumeration. Deployment health is still checked by the
+          # CI gate above and the /status wait in the guarded step below.
+          WRANGLER_LOG: error
         run: |
           if [ "${{ inputs.target }}" = "saas" ]; then
             npm run deploy:saas
@@ -141,6 +148,9 @@ jobs:
           fi
       - name: Migrate (guarded, SaaS only)
         if: ${{ inputs.target == 'saas' }}
+        env:
+          # Public repo — keep wrangler from printing the live DB/binding table.
+          WRANGLER_LOG: error
         # Applies pending D1 migrations only after two fail-closed preflight
         # checks pass: lag (which committed migrations the DB has not applied)
         # and ordering (SOP §3 — the commit that introduced each pending

@@ -326,7 +326,7 @@ function main() {
     encoding: 'utf8',
     shell: true,
     timeout: opts.timeoutMs,
-    stdio: ['ignore', 'pipe', 'pipe'],
+    env: { ...process.env, WRANGLER_LOG: 'log' }, stdio: ['ignore', 'pipe', 'pipe'], // --json needs stdout (piped, not logged).
   });
 
   const stderr = r.stderr ?? '';
