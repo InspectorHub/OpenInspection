@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.14.1](https://github.com/InspectorHub/OpenInspection/compare/field-ui-v0.14.0...field-ui-v0.14.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* **publish:** make refusal states honest ([#49](https://github.com/InspectorHub/OpenInspection/issues/49), [#50](https://github.com/InspectorHub/OpenInspection/issues/50), [#51](https://github.com/InspectorHub/OpenInspection/issues/51)) ([33b8f76](https://github.com/InspectorHub/OpenInspection/commit/33b8f7658ae85be1d226f2895b45785e3b5c6969))
+* **publish:** make refusal states honest ([#49](https://github.com/InspectorHub/OpenInspection/issues/49), [#50](https://github.com/InspectorHub/OpenInspection/issues/50), [#51](https://github.com/InspectorHub/OpenInspection/issues/51)) ([e84a01c](https://github.com/InspectorHub/OpenInspection/commit/e84a01c5e333d3d05be9bc96c75aa2f12da91285))
+
 ## [0.14.0](https://github.com/InspectorHub/OpenInspection/compare/field-ui-v0.13.0...field-ui-v0.14.0) (2026-12-09)
 
 
