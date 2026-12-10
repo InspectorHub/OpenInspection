@@ -89,7 +89,7 @@ describe('native version handshake (real app)', () => {
     expect(res.headers.get('X-Client-Upgrade')).toBe('required');
     const body = await res.json() as { data: unknown };
     expect(body.data).toMatchObject({ userId: INSPECTOR_ID, tenantId: TENANT_ID, role: 'inspector', offlineMaxDays: 30 });
-    expect(Object.keys(body.data as object).sort()).toEqual(['offlineMaxDays', 'role', 'serverNowMs', 'tenantId', 'tenantName', 'userId']);
+    expect(Object.keys(body.data as object).sort()).toEqual(['capabilities', 'offlineMaxDays', 'role', 'serverNowMs', 'tenantId', 'tenantName', 'userId']);
   });
 
   it('reports the tenant offlineMaxDays', async () => {
@@ -98,6 +98,24 @@ describe('native version handshake (real app)', () => {
     const res = await call('/api/client/session', NEW);
     expect(res.status, await res.clone().text()).toBe(200);
     expect(((await res.json()) as { data: { offlineMaxDays: number } }).data.offlineMaxDays).toBe(7);
+  });
+
+  it('#52 — returns the resolved capability set, including a per-user override', async () => {
+    h = await createHarness('standalone');
+    const session = async () => {
+      const res = await call('/api/client/session', NEW);
+      expect(res.status, await res.clone().text()).toBe(200);
+      return ((await res.json()) as { data: { capabilities: Record<string, boolean> } }).data.capabilities;
+    };
+    // Inspector defaults allow templateEdit; a full set must be present, not a sparse one.
+    const defaults = await session();
+    expect(Object.keys(defaults).length).toBeGreaterThanOrEqual(10);
+    expect(defaults.templateEdit).toBe(true);
+    // A stored override must be reflected — the device gate must match the server's own decision.
+    await h.db.update(schema.users).set({ permissionOverrides: { templateEdit: false } }).where(eq(schema.users.id, INSPECTOR_ID));
+    const overridden = await session();
+    expect(overridden.templateEdit).toBe(false);
+    expect(overridden.templateCreate).toBe(true); // an unrelated bit still comes from the role default
   });
 
   describe('session serverNowMs and tenantName', () => {

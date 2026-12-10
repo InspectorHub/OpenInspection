@@ -6,6 +6,7 @@ import { tenantConfigs } from '../lib/db/schema';
 import { AppError, ErrorCode, Errors } from '../lib/errors';
 import { packageTooLarge, readImportLimits } from '../lib/native/import-limits';
 import { requireRole } from '../lib/middleware/rbac';
+import { capabilitiesFor } from '../lib/middleware/require-capability';
 import { readBoundedBody } from '../lib/bounded-body';
 import { importOfflinePackage } from '../services/offline-import.service';
 import { getDrizzle } from '../lib/route-helpers';
@@ -104,8 +105,11 @@ clientRoutes.openapi(getClientSessionRoute, async (c) => {
     // The app calls this on every start and refresh, which makes it the place to learn which
     // versions are still in use. Throttled and bounded inside; never fails the response.
     await recordNativeClientSeen(db, tenantId, c.req.header('X-Client-Platform'), c.req.header('X-Client-Version'));
+    // #52 — resolve once with the SAME helper the capability middleware uses, so the device's gate
+    // cannot disagree with the server's. Fresh overrides from the DB on every call; never cached here.
+    const capabilities = await capabilitiesFor(c);
     return c.json({ success: true as const, data: {
-        userId: user.sub, tenantId, role: user.role, offlineMaxDays: row?.days ?? DEFAULT_OFFLINE_MAX_DAYS, // projection-allow: the signed-in native session's own user id, company id and offline limit
+        userId: user.sub, tenantId, role: user.role, capabilities, offlineMaxDays: row?.days ?? DEFAULT_OFFLINE_MAX_DAYS, // projection-allow: the signed-in native session's own user id, company id and offline limit
         tenantName: displayName(row?.name), // projection-allow: the company's display name, a string
         // Read last, after every await, and from the server clock only: nothing the client sends reaches it.
         serverNowMs: Date.now(),
