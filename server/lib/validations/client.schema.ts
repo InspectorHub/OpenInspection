@@ -1,5 +1,6 @@
 import { z } from '@hono/zod-openapi';
 import { CLIENT_PLATFORMS } from '../native/client-version';
+import { resolvedCapabilitySchema } from './admin/compliance';
 import { createApiResponseSchema } from './shared.schema';
 
 export const ClientCompatQuerySchema = z.object({
@@ -25,6 +26,10 @@ export const ClientSessionResponseSchema = createApiResponseSchema(z.object({
     userId: z.string().describe('Signed-in user identifier'),
     tenantId: z.string().describe('Tenant the session belongs to'),
     role: z.string().describe('Role of the signed-in user'),
+    // #52 — the native client needs the resolved capability set locally so a UI can gate actions
+    // the server already refuses (e.g. save-structure-template back mode needs templateEdit). Same
+    // full set as /api/auth/me, from the same resolver, so the device and the server cannot disagree.
+    capabilities: resolvedCapabilitySchema().describe('Resolved capability set for this user: role defaults with their own overrides applied'),
     offlineMaxDays: z.number().int().describe('Days the device may stay offline before locking'),
     tenantName: z.string().nullable().describe('Display name the company set for itself, trimmed and cut to 200 characters, or null when it has none. Never replaced by a default name. A missing key means an older server'),
     serverNowMs: z.number().int().describe('The server clock when it answered this request, in whole milliseconds since the Unix epoch. Read on the server after all other work and never derived from anything the client sent. Treat it as the current time give or take network delay. The response is not cacheable. A missing key means an older server'),
