@@ -48,9 +48,17 @@ import {
 } from './check-migration-lag.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const SAAS_CONFIG = 'wrangler.saas.jsonc';
-const DB_NAME = 'openinspection-db-saas-us';
-const STATUS_URL = 'https://app.inspectorhub.io/status';
+
+// All deployment-specific values are configurable so a fork deploying its own
+// instance can use this workflow. Defaults are the InspectorHub SaaS values,
+// so the maintainer's dispatch and local runs keep working unchanged. CLI
+// flags win over env vars (workflow passes inputs as flags); env vars let a
+// fork set values once as repository variables.
+let wranglerConfig = process.env.DEPLOY_WRANGLER_CONFIG || 'wrangler.saas.jsonc';
+let dbName = process.env.DEPLOY_DB_NAME || 'openinspection-db-saas-us';
+let statusUrl = process.env.DEPLOY_STATUS_URL || 'https://app.inspectorhub.io/status';
+let baselineKey = process.env.DEPLOY_BASELINE_KEY || 'saas';
+let migrateCmd = process.env.DEPLOY_MIGRATE_CMD || 'db:migrate:saas:remote';
 
 // ---------------------------------------------------------------------------
 // Pure helpers (exported for unit tests)
@@ -156,11 +164,11 @@ function run(args, { allowFail = false, timeout = 120_000 } = {}) {
 
 /** Query applied migration names from the live SaaS D1 (same query as db:lag). */
 function queryApplied() {
-  if (!existsSync(join(ROOT, SAAS_CONFIG))) {
-    throw new Error(`${SAAS_CONFIG} is missing — write it from the secret first`);
+  if (!existsSync(join(ROOT, wranglerConfig))) {
+    throw new Error(`${wranglerConfig} is missing — write it from the secret first`);
   }
   const args = [
-    'wrangler', 'd1', 'execute', 'DB', '-c', SAAS_CONFIG,
+    'wrangler', 'd1', 'execute', 'DB', '-c', wranglerConfig,
     '--remote', '--json', '--command',
     '"SELECT name FROM d1_migrations ORDER BY name"',
   ];
@@ -172,9 +180,9 @@ function queryApplied() {
 async function fetchDeployedCommit() {
   // Cache-buster: Cloudflare may cache /status, and a stale commit here would
   // make --expect-deployed wait on an old worker version until timeout.
-  const url = `${STATUS_URL}?cb=${Date.now()}`;
+  const url = `${statusUrl}?cb=${Date.now()}`;
   const res = await fetch(url, { signal: AbortSignal.timeout(15_000), cache: 'no-store' });
-  if (!res.ok) throw new Error(`${STATUS_URL} returned HTTP ${res.status}`);
+  if (!res.ok) throw new Error(`${statusUrl} returned HTTP ${res.status}`);
   return parseDeployedCommit(await res.text());
 }
 
@@ -215,8 +223,19 @@ async function waitForDeployedCommit(expected) {
 function parseArgs(argv) {
   let expectDeployed = null;
   for (let i = 0; i < argv.length; i++) {
-    if (argv[i] === '--expect-deployed') expectDeployed = argv[++i];
-    else throw new Error(`unknown argument: ${argv[i]}`);
+    const a = argv[i];
+    if (a === '--expect-deployed') expectDeployed = argv[++i];
+    else if (a === '--db-name') dbName = argv[++i];
+    else if (a === '--status-url') statusUrl = argv[++i];
+    else if (a === '--baseline-key') baselineKey = argv[++i];
+    else if (a === '--wrangler-config') wranglerConfig = argv[++i];
+    else if (a === '--migrate-cmd') migrateCmd = argv[++i];
+    else throw new Error(`unknown argument: ${a}`);
+  }
+  // Fail closed on empty overrides — an empty DB name or status URL would
+  // otherwise silently target the wrong deployment.
+  if (!dbName || !statusUrl || !baselineKey || !wranglerConfig || !migrateCmd) {
+    throw new Error('deployment config (db-name/status-url/baseline-key/wrangler-config/migrate-cmd) must be non-empty');
   }
   return { expectDeployed };
 }
@@ -229,7 +248,7 @@ async function main() {
   try {
     applied = queryApplied();
   } catch (e) {
-    die(`could not read applied migrations from ${DB_NAME}: ${e.message}`);
+    die(`could not read applied migrations from ${dbName}: ${e.message}`);
   }
   const migDir = join(ROOT, 'migrations');
   if (!existsSync(migDir)) die(`migrations directory not found: ${migDir}`);
@@ -241,7 +260,7 @@ async function main() {
   let acceptedExtra = [];
   try {
     const baseline = JSON.parse(readFileSync(join(ROOT, 'scripts', 'migration-lag-baseline.json'), 'utf8'));
-    acceptedExtra = baseline['saas']?.acceptedExtra ?? [];
+    acceptedExtra = baseline[baselineKey]?.acceptedExtra ?? [];
   } catch (e) {
     die(`could not read migration baseline: ${e.message}`);
   }
@@ -264,7 +283,7 @@ async function main() {
   try {
     deployed = await waitForDeployedCommit(expectDeployed);
   } catch (e) {
-    die(`could not confirm the deployed commit from ${STATUS_URL}: ${e.message}`);
+    die(`could not confirm the deployed commit from ${statusUrl}: ${e.message}`);
   }
 
   const introducedBy = (file) => {
@@ -285,10 +304,10 @@ async function main() {
   try {
     // -c is required: without it wrangler reads the placeholder dev database
     // from wrangler.jsonc, and the bookmark would point at the wrong DB.
-    const r = run(['wrangler', 'd1', 'time-travel', 'info', DB_NAME, '-c', SAAS_CONFIG]);
+    const r = run(['wrangler', 'd1', 'time-travel', 'info', dbName, '-c', wranglerConfig]);
     bookmark = extractBookmark(`${r.out}\n${r.err}`);
   } catch (e) {
-    die(`could not record a Time Travel bookmark for ${DB_NAME}: ${e.message}`);
+    die(`could not record a Time Travel bookmark for ${dbName}: ${e.message}`);
   }
 
   console.log(renderPreflight({ pending, deployed, ordering, bookmark }));
@@ -298,13 +317,13 @@ async function main() {
   }
 
   // 4. Apply — only after both preflight checks passed.
-  console.log(`Applying ${pending.length} migration(s) to ${DB_NAME}...`);
+  console.log(`Applying ${pending.length} migration(s) to ${dbName}...`);
   try {
-    const r = spawnSync('npm', ['run', 'db:migrate:saas:remote'], {
+    const r = spawnSync('npm', ['run', migrateCmd], {
       cwd: ROOT, encoding: 'utf8', stdio: 'inherit',
     });
     if (r.status !== 0) {
-      die(`db:migrate:saas:remote exited ${r.status}. The code is already deployed (Expand phase) — re-run this workflow (or apply manually) once the migration is corrected; the deploy step will be a no-op.`);
+      die(`${migrateCmd} exited ${r.status}. The code is already deployed (Expand phase) — re-run this workflow (or apply manually) once the migration is corrected; the deploy step will be a no-op.`);
     }
   } catch (e) {
     die(`migration failed: ${e.message}`);

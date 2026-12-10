@@ -33,6 +33,7 @@
     "preview": "npm run build && wrangler dev -c build/server/wrangler.json --persist-to .wrangler/state",
     "deploy": "npm run build && npm run db:migrate:remote && npm run db:lag && wrangler deploy -c build/server/wrangler.json && npm run jwt:ensure && npm run setup-code:ensure",
     "deploy:saas": "cross-env WRANGLER_CONFIG=wrangler.saas.jsonc npm run build && npm run db:lag:saas && wrangler deploy -c build/server/wrangler.json && cross-env WRANGLER_CONFIG=wrangler.saas.jsonc npm run jwt:ensure",
+    "deploy:standalone:workflow": "npm run build && npm run db:lag && wrangler deploy -c build/server/wrangler.json && npm run jwt:ensure && npm run setup-code:ensure",
     "db:migrate:saas:guarded": "node scripts/deploy-migrations.mjs",
     "jwt:ensure": "node scripts/ensure-jwt-secrets.mjs",
     "setup-code:ensure": "node scripts/ensure-setup-code.mjs",

@@ -102,6 +102,33 @@ npm run deploy             # build + wrangler deploy (uses wrangler.local.jsonc)
 
 > **One-click**: the committed `wrangler.jsonc` carries placeholder IDs; the README's *Deploy to Cloudflare* button provisions resources and injects real IDs automatically — no manual `setup:cloudflare` needed for that path.
 
+### Deploy via GitHub Actions (fork-friendly)
+
+If installing the Cloudflare CLI locally is a barrier, you can deploy from your fork instead. The `Deploy` workflow (`.github/workflows/deploy.yml`) is `workflow_dispatch`-only — it never runs automatically — and applies the same safety gates as a maintainer deploy.
+
+**One-time setup in your fork:**
+
+1. Enable Actions (public forks default to read-only tokens; the workflow needs `contents: read`, `checks: read`, `pull-requests: read` which are declared in the file).
+2. Add repository secrets (**Settings → Secrets and variables → Actions → Secrets**):
+   - `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` — your own Cloudflare credentials (never the InspectorHub ones).
+   - `WRANGLER_LOCAL_JSONC` — the full contents of your `wrangler.local.jsonc` (the file `npm run setup:cloudflare` generates). Optional for the `saas` target; required for `standalone` unless you let Cloudflare provision placeholder resources.
+3. Commit your code changes to `main` through a pull request and let CI go green. The workflow refuses commits with no merged PR or with any failing check run.
+
+**Dispatch** (*Actions → Deploy → Run workflow*), choosing:
+
+| Input | What to put |
+|---|---|
+| `target` | `standalone` for your own instance (`saas` is for InspectorHub's own production) |
+| `db_name` | Your D1 database name bound as `DB` (e.g. `my-inspections-db`) |
+| `status_url` | Your deployed Worker's `/status`, e.g. `https://inspect.example.com/status` |
+| `baseline_key` | Key in `scripts/migration-lag-baseline.json` for your DB. Default `local-d1` (empty allowlist) suits a fresh fork with only `0000_baseline.sql`. InspectorHub's own production uses `saas` — do **not** use it for a fork: its allowlist lists pre-squash names your DB never had, which the gate rejects as stale. |
+| `wrangler_config` | `wrangler.local.jsonc` (standalone) or `wrangler.saas.jsonc` |
+| `migrate_cmd` | `db:migrate:remote` for standalone, `db:migrate:saas:remote` for saas |
+
+**How this differs from `npm run deploy`:** the workflow deploys the code **first**, then a guarded migration step checks lag and SOP §3 ordering (the commit introducing each migration must already be in the deployed worker) before applying migrations. This avoids running a contract migration against old code. Local `npm run deploy` keeps the simpler build → migrate → deploy order for single-operator use.
+
+**Migration baseline:** the default `local-d1` key has an empty allowlist, which is correct for a fresh fork whose `d1_migrations` contains only `0000_baseline.sql`. If your database has pre-squash names the repo no longer contains, add an entry under your own key in `scripts/migration-lag-baseline.json` with those names in `acceptedExtra` and pass that key as `baseline_key`, or the lag gate will treat them as out-of-band and refuse. The `saas` entry (21 names) is InspectorHub's own squashed chain — using it for a fork will fail the stale-allowlist check.
+
 ### First-run setup code
 
 First-run `/setup` is gated **solely** on the `SETUP_CODE` secret — the server reads `c.env.SETUP_CODE` and refuses to proceed when it is unset, so an unprotected Worker can't be claimed. It is any value >= 6 characters (compared for exact equality — no digit/charset constraint). You get one of two ways depending on how you deployed:

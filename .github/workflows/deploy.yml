@@ -13,10 +13,38 @@ on:
           - saas
           - standalone
         default: saas
+      # Forks deploying their own instance fill these in at dispatch time
+      # (db name, /status URL, baseline key, wrangler config, migrate script).
+      # Defaults are the InspectorHub SaaS values, so a maintainer dispatch
+      # needs no input changes. GitHub does not allow `vars` in input
+      # defaults, so forks must supply their values when dispatching.
+      db_name:
+        description: 'D1 database name bound as DB (your own instance)'
+        type: string
+        default: 'openinspection-db-saas-us'
+      status_url:
+        description: 'Worker /status URL, used to confirm the deployed commit'
+        type: string
+        default: 'https://app.inspectorhub.io/status'
+      baseline_key:
+        description: 'Key in scripts/migration-lag-baseline.json for this deployment (saas for InspectorHub production; local-d1 for a fresh fork)'
+        type: string
+        default: 'local-d1'
+      wrangler_config:
+        description: 'Wrangler config file written/used for this deploy'
+        type: string
+        default: 'wrangler.saas.jsonc'
+      migrate_cmd:
+        description: 'npm script that applies migrations for this target'
+        type: string
+        default: 'db:migrate:saas:remote'
 
 permissions:
   contents: read
   checks: read
+  # The CI-green gate resolves the merged PR for the dispatched SHA via
+  # GET /commits/:sha/pulls, which needs pull-requests: read.
+  pull-requests: read
 
 # Deploys touch the live database and the live Worker, so never run two
 # deploys to the same target at once; queueing is safer than cancelling a
@@ -128,11 +156,12 @@ jobs:
 
       - name: Deploy
         env:
-          # Only the SaaS deploy runs migrations in a guarded step below. The
-          # lag check inside deploy:saas is downgraded to a report here so a PR
-          # adding both code and its migration can still deploy the code first
-          # (SOP §2.1); the guarded step applies the migration afterwards.
-          MIGRATION_LAG_WARN_ONLY: ${{ inputs.target == 'saas' && '1' || '0' }}
+          # Migrations are applied by the guarded step below for BOTH targets
+          # (so forks deploying their own instance use the same safe order).
+          # The lag check inside the deploy script is downgraded to a report
+          # here so a PR adding both code and its migration can still deploy
+          # the code first (SOP §2.1); the guarded step applies it afterwards.
+          MIGRATION_LAG_WARN_ONLY: '1'
           # This repo is public, so every log line is world-readable. Wrangler's
           # default `log` level prints the full binding table — D1/R2/KV names,
           # queue/workflow names, resource IDs and cron schedules of the live
@@ -144,18 +173,28 @@ jobs:
           if [ "${{ inputs.target }}" = "saas" ]; then
             npm run deploy:saas
           else
-            npm run deploy
+            # Standalone via workflow must NOT migrate here (SOP §2.1): the
+            # guarded step below applies migrations after the code is live.
+            # Local CLI users still use `npm run deploy` (which migrates).
+            npm run deploy:standalone:workflow
           fi
-      - name: Migrate (guarded, SaaS only)
-        if: ${{ inputs.target == 'saas' }}
+      - name: Migrate (guarded)
         env:
           # Public repo — keep wrangler from printing the live DB/binding table.
           WRANGLER_LOG: error
+          # Deployment-specific values from workflow inputs, which a fork
+          # supplies when dispatching. The script reads these env vars.
+          DEPLOY_DB_NAME: ${{ inputs.db_name }}
+          DEPLOY_STATUS_URL: ${{ inputs.status_url }}
+          DEPLOY_BASELINE_KEY: ${{ inputs.baseline_key }}
+          DEPLOY_WRANGLER_CONFIG: ${{ inputs.wrangler_config }}
+          DEPLOY_MIGRATE_CMD: ${{ inputs.migrate_cmd }}
         # Applies pending D1 migrations only after two fail-closed preflight
         # checks pass: lag (which committed migrations the DB has not applied)
         # and ordering (SOP §3 — the commit that introduced each pending
         # migration must already be in the deployed worker). The code was just
         # deployed, so /status reports the new commit; --expect-deployed makes
         # the script wait for it before judging, avoiding a stale worker read.
-        # No pending migrations is a no-op.
+        # No pending migrations is a no-op. Works for both SaaS and a fork's
+        # standalone instance via the inputs above.
         run: npm run db:migrate:saas:guarded -- --expect-deployed ${{ github.sha }}
