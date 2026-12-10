@@ -140,6 +140,10 @@ function run(args, { allowFail = false, timeout = 120_000 } = {}) {
     encoding: 'utf8',
     shell: true,
     timeout,
+    // The workflow sets WRANGLER_LOG=error to keep the public log from
+    // enumerating live resources. But `--json` queries need their stdout
+    // payload, which that level suppresses — so force `log` here.
+    env: { ...process.env, WRANGLER_LOG: 'log' },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   if (r.error && r.error.code === 'ETIMEDOUT') throw new Error(`command timed out: npx ${args.join(' ')}`);
