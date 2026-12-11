@@ -26,6 +26,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * Unused API routes that no client called: `PUT /api/event-types/:id`, `DELETE /api/event-types/:id`, `POST /api/event-types/seed`, `GET /api/events/upcoming`, `GET /api/calendar/connections/:id/calendars`, `GET /api/inspections/{id}/full`, `GET /api/inspections/{id}/sign-status`, the `statusFlags` object on dashboard rows, `POST /api/auth/setup/skip` and `POST /api/auth/onboarding/flag`. Missing default event types are filled in by `POST /api/admin/data/install-bundled-content`; the signed state of an inspection is still returned as `signedByClient` by the inspection read.
 * The unreachable `feature-disabled` page and its translation strings.
 
+## [2.11.0](https://github.com/InspectorHub/OpenInspection/compare/openinspection-v2.10.0...openinspection-v2.11.0) (2026-12-11)
+
+
+### Features
+
+* **ci:** deploy code before applying guarded D1 migrations ([0b8e14f](https://github.com/InspectorHub/OpenInspection/commit/0b8e14fafc8ae50e0d7ed3a800c988182ef5a413))
+* **ci:** deploy code before applying guarded D1 migrations ([7e8885a](https://github.com/InspectorHub/OpenInspection/commit/7e8885afab60abc5a61ed10c56f5b48e479ee93c))
+* **ci:** make the deploy workflow usable by forks ([fba46c2](https://github.com/InspectorHub/OpenInspection/commit/fba46c2aa05ff06f17df91f877c08bf551f69a81))
+* **ci:** make the deploy workflow usable by forks ([2ec9327](https://github.com/InspectorHub/OpenInspection/commit/2ec9327a8ea43dfa0d9f777fd23a60e7e7bd643b))
+* **client:** include resolved capabilities in the native session ([#52](https://github.com/InspectorHub/OpenInspection/issues/52)) ([96e83d2](https://github.com/InspectorHub/OpenInspection/commit/96e83d266eeed24eca596981acbb83f0380df9fa))
+* **client:** include resolved capabilities in the native session ([#52](https://github.com/InspectorHub/OpenInspection/issues/52)) ([6faa545](https://github.com/InspectorHub/OpenInspection/commit/6faa545ea7a44b01523ae4f1a0d5a99b5035ce87))
+
+
+### Bug Fixes
+
+* **ci:** restore saas as the baseline_key default ([6ab4ec7](https://github.com/InspectorHub/OpenInspection/commit/6ab4ec70e9b4bce8572305d257ee05dd7329cf06))
+* **ci:** restore saas as the baseline_key default ([ffade9d](https://github.com/InspectorHub/OpenInspection/commit/ffade9dfde06d12ab7494fc83a00549b687b5c2e))
+* **publish:** make refusal states honest ([#49](https://github.com/InspectorHub/OpenInspection/issues/49), [#50](https://github.com/InspectorHub/OpenInspection/issues/50), [#51](https://github.com/InspectorHub/OpenInspection/issues/51)) ([33b8f76](https://github.com/InspectorHub/OpenInspection/commit/33b8f7658ae85be1d226f2895b45785e3b5c6969))
+* **publish:** make refusal states honest ([#49](https://github.com/InspectorHub/OpenInspection/issues/49), [#50](https://github.com/InspectorHub/OpenInspection/issues/50), [#51](https://github.com/InspectorHub/OpenInspection/issues/51)) ([e84a01c](https://github.com/InspectorHub/OpenInspection/commit/e84a01c5e333d3d05be9bc96c75aa2f12da91285))
+
 ## [2.10.0](https://github.com/InspectorHub/OpenInspection/compare/openinspection-v2.9.1...openinspection-v2.10.0) (2026-12-09)
 
 
