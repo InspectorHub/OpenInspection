@@ -47,19 +47,24 @@ For the manual flow, see the **Quick start** section in the [README](../../READM
 | Stream binding   | `STREAM` (optional) | Cloudflare Stream video backend. Absent → video stays on R2, which is the default. |
 
 ⚠️ **`npm run setup:cloudflare` does not provision all of them.** It creates the
-D1 database, **one** KV namespace (`TENANT_CACHE`) and the `PHOTOS` R2 bucket,
-and writes their real IDs into a gitignored `wrangler.local.jsonc` (bootstrapped
-from the committed placeholder `wrangler.jsonc`). The two queues and the second
-KV namespace are not created by it, and `wrangler.jsonc` carries a placeholder id
-for `OAUTH_KV`. Create them yourself before the first deploy:
+D1 database, **both** KV namespaces (`TENANT_CACHE` and `OAUTH_KV`) and the
+`PHOTOS` R2 bucket, and writes their real IDs **and names** into a gitignored
+`wrangler.local.jsonc` (bootstrapped from the committed placeholder
+`wrangler.jsonc`). The two queues are not created by it — create them yourself
+before the first deploy:
 
 ```bash
 npx wrangler queues create openinspection-cron
 npx wrangler queues create openinspection-word-export
-npx wrangler kv namespace create openinspection-oauth   # then paste the id over the
-                                                        # OAUTH_KV placeholder in
-                                                        # wrangler.local.jsonc
 ```
+
+The setup script patches the config by binding name, so custom resource names
+flow through: `npm run setup:cloudflare -- --name my-inspection` provisions
+`my-inspection-db`, `my-inspection-tenant-cache`, `my-inspection-oauth` and
+`my-inspection-photos`, and writes all four names/IDs into
+`wrangler.local.jsonc`. Override individually with `--db-name`, `--kv-name`,
+`--oauth-kv-name`. Queue names are deliberately account-shared and stay the
+same for every deployment.
 
 Durable Objects, the Workflow, `BROWSER`, `IMAGES` and `STREAM` are name-only
 bindings — declaring them in the config is all the provisioning they need.
@@ -104,30 +109,29 @@ npm run deploy             # build + wrangler deploy (uses wrangler.local.jsonc)
 
 ### Deploy via GitHub Actions (fork-friendly)
 
-If installing the Cloudflare CLI locally is a barrier, you can deploy from your fork instead. The `Deploy` workflow (`.github/workflows/deploy.yml`) is `workflow_dispatch`-only — it never runs automatically — and applies the same safety gates as a maintainer deploy.
+If installing the Cloudflare CLI locally is a barrier, you can deploy your own instance from your fork. The `Deploy` workflow (`.github/workflows/deploy.yml`) runs only when you trigger it by hand — never automatically.
 
 **One-time setup in your fork:**
 
-1. Enable Actions (public forks default to read-only tokens; the workflow needs `contents: read`, `checks: read`, `pull-requests: read` which are declared in the file).
+1. Enable Actions. The workflow declares the token permissions it needs in the file; public forks get read-only tokens by default, so check that Actions has write access if the CI gate complains.
 2. Add repository secrets (**Settings → Secrets and variables → Actions → Secrets**):
-   - `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` — your own Cloudflare credentials (never the InspectorHub ones).
-   - `WRANGLER_LOCAL_JSONC` — the full contents of your `wrangler.local.jsonc` (the file `npm run setup:cloudflare` generates). Optional for the `saas` target; required for `standalone` unless you let Cloudflare provision placeholder resources.
-3. Commit your code changes to `main` through a pull request and let CI go green. The workflow refuses commits with no merged PR or with any failing check run.
+   - `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` — your own Cloudflare credentials.
+   - `WRANGLER_LOCAL_JSONC` — the full contents of the `wrangler.local.jsonc` that `npm run setup:cloudflare` generates (see [Required Cloudflare resources](#required-cloudflare-resources) above).
+3. Commit your config to `main` through a pull request and let CI go green. The workflow refuses commits with no merged PR or with any failing check run.
 
-**Dispatch** (*Actions → Deploy → Run workflow*), choosing:
+**Dispatch** (*Actions → Deploy → Run workflow*) with `target=standalone` and these inputs:
 
 | Input | What to put |
 |---|---|
-| `target` | `standalone` for your own instance (`saas` is for InspectorHub's own production) |
 | `db_name` | Your D1 database name bound as `DB` (e.g. `my-inspections-db`) |
 | `status_url` | Your deployed Worker's `/status`, e.g. `https://inspect.example.com/status` |
-| `baseline_key` | Key in `scripts/migration-lag-baseline.json` for your DB. Default `saas` is for InspectorHub's own production — a fork **must override** it to `local-d1` (empty allowlist, correct for a fresh fork with only `0000_baseline.sql`). Using the `saas` default on a fork fails the stale-allowlist check because its 21 pre-squash names are not in your database. |
-| `wrangler_config` | `wrangler.local.jsonc` (standalone) or `wrangler.saas.jsonc` |
-| `migrate_cmd` | `db:migrate:remote` for standalone, `db:migrate:saas:remote` for saas |
+| `baseline_key` | `local-d1` — correct for a fresh database with only `0000_baseline.sql`. The workflow default is tuned for this project's own deployment; a fork must override it. |
+| `wrangler_config` | `wrangler.local.jsonc` |
+| `migrate_cmd` | `db:migrate:remote` |
 
 **How this differs from `npm run deploy`:** the workflow deploys the code **first**, then a guarded migration step checks lag and SOP §3 ordering (the commit introducing each migration must already be in the deployed worker) before applying migrations. This avoids running a contract migration against old code. Local `npm run deploy` keeps the simpler build → migrate → deploy order for single-operator use.
 
-**Migration baseline:** a fresh fork's `d1_migrations` contains only `0000_baseline.sql`, so override `baseline_key` to `local-d1` (empty allowlist). The workflow default is `saas` (InspectorHub's own 21 pre-squash names) — leaving it on a fork fails the stale-allowlist check. If your database has pre-squash names the repo no longer contains, add an entry under your own key in `scripts/migration-lag-baseline.json` with those names in `acceptedExtra` and pass that key as `baseline_key`.
+**Migration baseline:** a fresh database's `d1_migrations` contains only `0000_baseline.sql`, which `local-d1` covers. If your database has migration names the repo no longer contains, add an entry under your own key in `scripts/migration-lag-baseline.json` with those names in `acceptedExtra` and pass that key as `baseline_key`.
 
 ### First-run setup code
 

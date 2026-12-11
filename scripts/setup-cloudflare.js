@@ -25,6 +25,10 @@ const PROJECT_TITLE = getArg('--app-name') || getArg('--title') || 'OpenInspecti
 // Dynamic Resource Naming
 const DB_NAME = getArg('--db-name') || `${PROJECT_SLUG}-db`;
 const KV_NAME = getArg('--kv-name') || `${PROJECT_SLUG}-tenant-cache`;
+// OAUTH_KV is a separate binding (hardcoded name required by
+// @cloudflare/workers-oauth-provider) and needs its own namespace. It used to
+// be left as a placeholder id by setup — patch it like any other resource.
+const OAUTH_KV_NAME = getArg('--oauth-kv-name') || `${PROJECT_SLUG}-oauth`;
 // Single R2 bucket — PHOTOS holds photos + report/cert PDFs + e-sign evidence
 // (there is no separate REPORTS bucket; wrangler.jsonc binds only PHOTOS).
 const BUCKETS = [`${PROJECT_SLUG}-photos`];
@@ -45,7 +49,7 @@ const isAutoSeed = initialCompany && initialEmail && initialPassHash;
 const ctx = {
     args, getArg,
     TOML_PATH, TOML_EXAMPLE_PATH, PROJECT_SLUG, PROJECT_TITLE,
-    DB_NAME, KV_NAME, BUCKETS, WORKER_NAME,
+    DB_NAME, KV_NAME, OAUTH_KV_NAME, BUCKETS, WORKER_NAME,
     isForce, isLocal,
     initialCompany, initialSubdomain, initialEmail, initialPassHash, isAutoSeed,
 };
