@@ -17,13 +17,15 @@ One deployable; `npm run deploy` builds and ships it.
 
 ## Self-hosted production deploy
 
-The recommended path is the one-click button in the README:
+There are four ways to deploy your own instance, from zero effort to full
+control:
 
-```
-[Deploy to Cloudflare] → fork → run `npm run setup:cloudflare`
-```
-
-For the manual flow, see the **Quick start** section in the [README](../../README.md).
+| Method | Who it's for | Where it's documented |
+|---|---|---|
+| **Zero setup** — Deploy to Cloudflare button | Inspectors; no terminal, no code | [Quick start §2](../../README.md#2-deploy-to-cloudflare-one-click) |
+| **Automated setup** — `npm run setup:cloudflare` | Developers; one command provisions everything | [Quick start §3](../../README.md#3-deploy-with-the-cli-automated-setup) |
+| **Custom setup** — bring your own resources | Developers; custom names or an existing Cloudflare setup | [Required Cloudflare resources](#required-cloudflare-resources) below |
+| **GitHub Actions** — deploy from a fork | Developers; CI checks, no local CLI | [Deploy via GitHub Actions (fork-friendly)](#deploy-via-github-actions-fork-friendly) below |
 
 > **Already deployed?** To move an existing deployment to a newer release, see [`upgrade.md`](upgrade.md) — it covers backups, applying new migrations, and verifying the deployed version.
 
@@ -105,7 +107,7 @@ npm run deploy             # build + wrangler deploy (uses wrangler.local.jsonc)
 
 > **Migrations must be applied before the code that reads them.** Migration `0006` (inspection tombstones) and `0007` (the chunked video upload ledger) each add tables the new Worker reads on ordinary requests. `npm run deploy` applies them first. If you deploy the Worker by another route (a pipeline that only runs `wrangler deploy`), run `npm run db:migrate:remote` before it; a Worker started against a database that lacks them answers errors on those routes until the migration lands.
 
-> **One-click**: the committed `wrangler.jsonc` carries placeholder IDs; the README's *Deploy to Cloudflare* button provisions resources and injects real IDs automatically — no manual `setup:cloudflare` needed for that path.
+> **Zero setup**: the committed `wrangler.jsonc` carries placeholder IDs; the README's *Deploy to Cloudflare* button provisions resources and injects real IDs automatically — no `setup:cloudflare` needed for that path.
 
 ### Deploy via GitHub Actions (fork-friendly)
 
@@ -137,8 +139,8 @@ If installing the Cloudflare CLI locally is a barrier, you can deploy your own i
 
 First-run `/setup` is gated **solely** on the `SETUP_CODE` secret — the server reads `c.env.SETUP_CODE` and refuses to proceed when it is unset, so an unprotected Worker can't be claimed. It is any value >= 6 characters (compared for exact equality — no digit/charset constraint). You get one of two ways depending on how you deployed:
 
-- **CLI** (`npm run deploy`): the final `setup-code:ensure` step (`scripts/ensure-setup-code.mjs`) generates a random `SETUP_CODE` and **prints it in the deploy output** — but only when the secret is MISSING. It never overwrites an existing value, so re-deploys keep your code. Provide your own first with `wrangler secret put SETUP_CODE` if you prefer.
-- **One-click**: the wizard reads `.dev.vars.example` and surfaces `SETUP_CODE` as a secret field you fill in during deploy.
+- **Automated setup** (`npm run deploy`): the final `setup-code:ensure` step (`scripts/ensure-setup-code.mjs`) generates a random `SETUP_CODE` and **prints it in the deploy output** — but only when the secret is MISSING. It never overwrites an existing value, so re-deploys keep your code. Provide your own first with `wrangler secret put SETUP_CODE` if you prefer.
+- **Zero setup**: the wizard reads `.dev.vars.example` and surfaces `SETUP_CODE` as a secret field you fill in during deploy.
 
 Then visit `https://<your-worker>.workers.dev/setup` and enter that value to bootstrap your first admin account.
 

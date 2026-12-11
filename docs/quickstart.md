@@ -15,8 +15,8 @@ green deploy log.
 | Requirement | Why |
 |---|---|
 | A Cloudflare account | The whole stack runs on it — one Worker plus D1, KV and R2. The Free plan is enough to finish this guide. |
-| Node.js ≥ 22.22.0 | The version this repository builds against (`engines.node` in `package.json`). Only needed for the CLI path below. |
-| `wrangler login` | The CLI path provisions resources in your account and deploys with your credentials. Only needed for the CLI path. |
+| Node.js ≥ 22.22.0 | The version this repository builds against (`engines.node` in `package.json`). Only needed for the automated-setup path below. |
+| `wrangler login` | The automated-setup path provisions resources in your account and deploys with your credentials. Only needed for that path. |
 
 Nothing else. There is no separate database server, no container, no queue to
 stand up: the [architecture](develop/architecture.md) is a single Worker.
@@ -25,10 +25,12 @@ stand up: the [architecture](develop/architecture.md) is a single Worker.
 
 ## 2. Get it deployed
 
-Two paths. They produce the same deployment; pick by whether you want a local
-checkout.
+Two paths are shown here, and they produce the same deployment; pick by
+whether you want a local checkout. Two more — bringing your own Cloudflare
+resources, and deploying from a GitHub fork — are documented in
+[`operate/deploy.md`](operate/deploy.md).
 
-### One-click
+### Zero setup (one-click)
 
 Use the **Deploy to Cloudflare** button in the [README](../README.md). Cloudflare
 forks the repository, reads the committed `wrangler.jsonc` — which carries
@@ -40,7 +42,7 @@ The wizard reads [`.dev.vars.example`](../.dev.vars.example) and asks you for
 `SETUP_CODE` as a secret field during the deploy. Write down what you type —
 section 3 needs it.
 
-### CLI
+### Automated setup (CLI)
 
 ```bash
 git clone https://github.com/InspectorHub/OpenInspection
