@@ -27,9 +27,9 @@ on:
         type: string
         default: 'https://app.inspectorhub.io/status'
       baseline_key:
-        description: 'Key in scripts/migration-lag-baseline.json for this deployment (saas for InspectorHub production; local-d1 for a fresh fork)'
+        description: 'Key in scripts/migration-lag-baseline.json for this deployment. InspectorHub SaaS uses saas; a fresh fork must override to local-d1 (empty allowlist).'
         type: string
-        default: 'local-d1'
+        default: 'saas'
       wrangler_config:
         description: 'Wrangler config file written/used for this deploy'
         type: string

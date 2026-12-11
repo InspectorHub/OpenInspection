@@ -121,13 +121,13 @@ If installing the Cloudflare CLI locally is a barrier, you can deploy from your 
 | `target` | `standalone` for your own instance (`saas` is for InspectorHub's own production) |
 | `db_name` | Your D1 database name bound as `DB` (e.g. `my-inspections-db`) |
 | `status_url` | Your deployed Worker's `/status`, e.g. `https://inspect.example.com/status` |
-| `baseline_key` | Key in `scripts/migration-lag-baseline.json` for your DB. Default `local-d1` (empty allowlist) suits a fresh fork with only `0000_baseline.sql`. InspectorHub's own production uses `saas` — do **not** use it for a fork: its allowlist lists pre-squash names your DB never had, which the gate rejects as stale. |
+| `baseline_key` | Key in `scripts/migration-lag-baseline.json` for your DB. Default `saas` is for InspectorHub's own production — a fork **must override** it to `local-d1` (empty allowlist, correct for a fresh fork with only `0000_baseline.sql`). Using the `saas` default on a fork fails the stale-allowlist check because its 21 pre-squash names are not in your database. |
 | `wrangler_config` | `wrangler.local.jsonc` (standalone) or `wrangler.saas.jsonc` |
 | `migrate_cmd` | `db:migrate:remote` for standalone, `db:migrate:saas:remote` for saas |
 
 **How this differs from `npm run deploy`:** the workflow deploys the code **first**, then a guarded migration step checks lag and SOP §3 ordering (the commit introducing each migration must already be in the deployed worker) before applying migrations. This avoids running a contract migration against old code. Local `npm run deploy` keeps the simpler build → migrate → deploy order for single-operator use.
 
-**Migration baseline:** the default `local-d1` key has an empty allowlist, which is correct for a fresh fork whose `d1_migrations` contains only `0000_baseline.sql`. If your database has pre-squash names the repo no longer contains, add an entry under your own key in `scripts/migration-lag-baseline.json` with those names in `acceptedExtra` and pass that key as `baseline_key`, or the lag gate will treat them as out-of-band and refuse. The `saas` entry (21 names) is InspectorHub's own squashed chain — using it for a fork will fail the stale-allowlist check.
+**Migration baseline:** a fresh fork's `d1_migrations` contains only `0000_baseline.sql`, so override `baseline_key` to `local-d1` (empty allowlist). The workflow default is `saas` (InspectorHub's own 21 pre-squash names) — leaving it on a fork fails the stale-allowlist check. If your database has pre-squash names the repo no longer contains, add an entry under your own key in `scripts/migration-lag-baseline.json` with those names in `acceptedExtra` and pass that key as `baseline_key`.
 
 ### First-run setup code
 
