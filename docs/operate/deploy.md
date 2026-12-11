@@ -20,12 +20,12 @@ One deployable; `npm run deploy` builds and ships it.
 There are four ways to deploy your own instance, from zero effort to full
 control:
 
-| Method | Who it's for | Where it's documented |
-|---|---|---|
-| **Zero setup** — Deploy to Cloudflare button | Inspectors; no terminal, no code | [Quick start §2](../../README.md#2-deploy-to-cloudflare-one-click) |
-| **Automated setup** — `npm run setup:cloudflare` | Developers; one command provisions everything | [Quick start §3](../../README.md#3-deploy-with-the-cli-automated-setup) |
-| **Custom setup** — bring your own resources | Developers; custom names or an existing Cloudflare setup | [Required Cloudflare resources](#required-cloudflare-resources) below |
-| **GitHub Actions** — deploy from a fork | Developers; CI checks, no local CLI | [Deploy via GitHub Actions (fork-friendly)](#deploy-via-github-actions-fork-friendly) below |
+| Method | Who it's for | Resources provisioned by | Where it's documented |
+|---|---|---|---|
+| **Zero setup** — Deploy to Cloudflare button | Inspectors; no terminal, no code | the deploy wizard: D1, KV, R2, the queues, the Durable Objects and the Workflow | [README quick start §2](../../README.md#2-deploy-to-cloudflare-one-click) |
+| **Automated setup** — `npm run setup:cloudflare` | Developers; one command provisions everything | the script — everything except the two queues, which you create once yourself | [README quick start §3](../../README.md#3-deploy-with-the-cli-automated-setup) |
+| **Custom setup** — bring your own resources | Developers; custom names or an existing Cloudflare setup | you — reuse existing D1/KV/R2, or provision new ones under custom names | [Custom setup — bring your own resources](#custom-setup--bring-your-own-resources) below |
+| **GitHub Actions** — deploy from a fork | Developers; CI checks, build and deploy on GitHub's runners | nothing — the workflow only deploys; the resources must already exist | [Deploy via GitHub Actions (fork-friendly)](#deploy-via-github-actions-fork-friendly) below |
 
 > **Already deployed?** To move an existing deployment to a newer release, see [`upgrade.md`](upgrade.md) — it covers backups, applying new migrations, and verifying the deployed version.
 
@@ -68,6 +68,14 @@ flow through: `npm run setup:cloudflare -- --name my-inspection` provisions
 `--oauth-kv-name`. Queue names are deliberately account-shared and stay the
 same for every deployment.
 
+Who creates the queues, per path: the deploy wizard provisions them along
+with everything else — Cloudflare's Deploy to Cloudflare provisioning covers
+queues declared in the config, and the committed config declares both a
+producer and a consumer for each queue under those fixed default names.
+`setup:cloudflare` does not create them, and neither does the GitHub Actions
+workflow, so every CLI-based path creates the two queues itself, once per
+account.
+
 Durable Objects, the Workflow, `BROWSER`, `IMAGES` and `STREAM` are name-only
 bindings — declaring them in the config is all the provisioning they need.
 
@@ -78,6 +86,44 @@ bindings — declaring them in the config is all the provisioning they need.
 > still succeeds, `env.IMAGES` is simply unset, and the Word-export consumer
 > embeds originals up to a hard byte budget (photos beyond it are omitted) so a
 > large report never exceeds the isolate memory limit.
+
+### Custom setup — bring your own resources
+
+The automated path creates new resources under names of your choosing. This
+path is the other case: the D1 database, KV namespaces or R2 bucket already
+exist in this Cloudflare account and you want the Worker bound to them.
+Nothing provisions anything for you — you write the gitignored
+`wrangler.local.jsonc` by hand, and the build consumes it in preference to the
+committed `wrangler.jsonc`.
+
+1. Copy the committed [`wrangler.jsonc`](../../wrangler.jsonc) to
+   `wrangler.local.jsonc` (gitignored, like `.dev.vars`). Keep every binding
+   name exactly as committed: the code reads `DB`, `PHOTOS`, `TENANT_CACHE`,
+   `OAUTH_KV`, `CRON_QUEUE`, `WORD_EXPORT_QUEUE`, `BROWSER`, `STREAM`,
+   `IMAGES`, `SIGN_COMPLETION_WORKFLOW` and the Durable Objects by those names.
+2. Replace the account-scoped values with yours:
+   - `name` — the Worker's name;
+   - `d1_databases[].database_name` and `database_id` — your existing database;
+   - both `kv_namespaces[].id` entries (`TENANT_CACHE` and `OAUTH_KV`);
+   - `r2_buckets[].bucket_name` — your existing bucket.
+   Everything else copies through unchanged: the queues, browser, stream,
+   images and workflow blocks and the Durable Object migrations are name-only
+   or class-only declarations.
+3. Create the two queues unless this account already has them — they are
+   account-shared, so a second deployment of the same account reuses them.
+4. An existing D1 database must be empty or already carry this repository's
+   migration chain in its `d1_migrations` table; the deploy's lag check aborts
+   otherwise. A database holding names this repository no longer contains is
+   reconciled the same way an upgraded deployment is — see [`upgrade.md`](upgrade.md).
+5. Run `npm run deploy` as usual. The
+   [preflight script](#check-a-new-deployment-preflight) afterwards is the
+   cheapest confirmation that the bindings you wrote are the bindings the
+   deployed Worker actually got.
+
+If what you want is new resources under custom names rather than existing
+ones, skip this section: `npm run setup:cloudflare -- --name my-inspection`
+(and the per-resource flags above) provisions them and writes the same file
+for you.
 
 ### Minimum secrets
 
@@ -111,15 +157,18 @@ npm run deploy             # build + wrangler deploy (uses wrangler.local.jsonc)
 
 ### Deploy via GitHub Actions (fork-friendly)
 
-If installing the Cloudflare CLI locally is a barrier, you can deploy your own instance from your fork. The `Deploy` workflow (`.github/workflows/deploy.yml`) runs only when you trigger it by hand — never automatically.
+If installing the Cloudflare CLI locally is a barrier to every deploy, you can deploy your own instance from your fork. The `Deploy` workflow (`.github/workflows/deploy.yml`) runs only when you trigger it by hand — never automatically.
+
+**The workflow deploys; it provisions nothing.** The D1 database, both KV namespaces, the R2 bucket and the two queues must already exist in your Cloudflare account before the first dispatch. The documented way to get them is one local run of `npm run setup:cloudflare` plus the two `wrangler queues create` commands from [Required Cloudflare resources](#required-cloudflare-resources); reusing resources you already have is covered by [Custom setup — bring your own resources](#custom-setup--bring-your-own-resources).
 
 **One-time setup in your fork:**
 
 1. Enable Actions. The workflow declares the token permissions it needs in the file; public forks get read-only tokens by default, so check that Actions has write access if the CI gate complains.
 2. Add repository secrets (**Settings → Secrets and variables → Actions → Secrets**):
-   - `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` — your own Cloudflare credentials.
-   - `WRANGLER_LOCAL_JSONC` — the full contents of the `wrangler.local.jsonc` that `npm run setup:cloudflare` generates (see [Required Cloudflare resources](#required-cloudflare-resources) above).
-3. Commit your config to `main` through a pull request and let CI go green. The workflow refuses commits with no merged PR or with any failing check run.
+   - `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` — your own Cloudflare credentials. The token also needs to write Worker secrets, because the deploy chain's ensure steps put the JWT keyring (and, when missing, `SETUP_CODE`) through `wrangler secret put`.
+   - `WRANGLER_LOCAL_JSONC` — required for a standalone dispatch, not optional: the full contents of the `wrangler.local.jsonc` holding your real D1/KV/R2 ids (generate it with the one local `npm run setup:cloudflare` run above, or write it by hand as in [Custom setup](#custom-setup--bring-your-own-resources)). The committed placeholder ids are only provisioned at deploy time by the Deploy to Cloudflare button, not by the plain `wrangler deploy` this workflow runs — a dispatch without this secret fails on the placeholder D1 id.
+3. Set the first-run gate on the Worker itself: `wrangler secret put SETUP_CODE`. See [First-run setup code](#first-run-setup-code) below for why the workflow never generates or prints one.
+4. Commit your config to `main` through a pull request and let CI go green. The workflow refuses commits with no merged PR or with any failing check run.
 
 **Dispatch** (*Actions → Deploy → Run workflow*) with `target=standalone` and these inputs:
 
@@ -137,10 +186,11 @@ If installing the Cloudflare CLI locally is a barrier, you can deploy your own i
 
 ### First-run setup code
 
-First-run `/setup` is gated **solely** on the `SETUP_CODE` secret — the server reads `c.env.SETUP_CODE` and refuses to proceed when it is unset, so an unprotected Worker can't be claimed. It is any value >= 6 characters (compared for exact equality — no digit/charset constraint). You get one of two ways depending on how you deployed:
+First-run `/setup` is gated **solely** on the `SETUP_CODE` secret — the server reads `c.env.SETUP_CODE` and refuses to proceed when it is unset, so an unprotected Worker can't be claimed. It is any value >= 6 characters (compared for exact equality — no digit/charset constraint). Where the value comes from depends on how you deployed:
 
 - **Automated setup** (`npm run deploy`): the final `setup-code:ensure` step (`scripts/ensure-setup-code.mjs`) generates a random `SETUP_CODE` and **prints it in the deploy output** — but only when the secret is MISSING. It never overwrites an existing value, so re-deploys keep your code. Provide your own first with `wrangler secret put SETUP_CODE` if you prefer.
 - **Zero setup**: the wizard reads `.dev.vars.example` and surfaces `SETUP_CODE` as a secret field you fill in during deploy.
+- **GitHub Actions**: set the secret yourself with `wrangler secret put SETUP_CODE` before the first dispatch. The workflow's ensure step never generates or prints a code — a public fork's Actions logs are world-readable, so an auto-generated code would publish the gate — it only respects a value that already exists. Until you set one, `/setup` stays closed.
 
 Then visit `https://<your-worker>.workers.dev/setup` and enter that value to bootstrap your first admin account.
 
@@ -175,7 +225,7 @@ What it checks, and nothing more:
 | `base-url` | The URL is https and not a `workers.dev` host (a warning otherwise) |
 | `config` | The wrangler config file parses |
 | `binding-*` | `DB`, `PHOTOS`, `TENANT_CACHE` and `CRON_QUEUE` are declared (a missing one or a placeholder id fails); `OAUTH_KV`, `WORD_EXPORT_QUEUE`, `BROWSER`, `SIGN_COMPLETION_WORKFLOW` and `INSPECTION_DOC` are declared (a warning otherwise). It reads the config file, so it cannot tell that a declared queue or namespace really exists in your account |
-| `cron` | The `*/5 * * * *` trigger is declared, and the `CRON_QUEUE` queue has a producer and a consumer. It does not check that a tick has fired |
+| `cron` | The `*/5 * * * *` trigger is declared, and the `CRON_QUEUE` queue has a producer and a consumer. It does not check that a tick has fired, nor that the queues exist in your account — it reads declarations, and the deploy wizard is the only path that creates them for you |
 | `jwt-keyring` | By secret name only: `JWT_SECRET` and the private and public key for the `JWT_CURRENT_KID` in your config exist. The keys are not read or validated |
 | `photos-write` | Writes one small object under `preflight/` in the bucket named in **your local config** (not necessarily the bucket the live Worker is bound to) with `wrangler r2 object put --remote`, then deletes it. A bucket pinned to a jurisdiction is reported as not found by this command, so that probe fails even though the bucket exists. If the write or the delete fails (including a timeout), it tries a cleanup delete and names the key and the command to remove it by hand. The bucket name must be 3 to 63 lowercase letters, digits and hyphens |
 | `turnstile` | A Turnstile secret is set and the site key is not the public test key (a warning otherwise). It cannot tell whether the two belong together |

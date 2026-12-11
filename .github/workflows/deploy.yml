@@ -128,12 +128,16 @@ jobs:
           # wrangler.saas.jsonc; the committed wrangler.jsonc only carries
           # placeholders. The file's contents are stored as a repo/org
           # secret and written back here.
-          # standalone: a local config is optional. When
-          # WRANGLER_LOCAL_JSONC is set it is written to
-          # wrangler.local.jsonc; otherwise the committed wrangler.jsonc
-          # placeholders stand and Cloudflare provisions the resources at
-          # deploy time. R2, queues, Browser, Stream and Images are
-          # name-only bindings and need nothing from secrets.
+          # standalone: WRANGLER_LOCAL_JSONC is required for a fork
+          # dispatch. Its contents (the real D1/KV/R2 ids) are written to
+          # wrangler.local.jsonc. The committed wrangler.jsonc placeholders
+          # only work where Cloudflare provisions resources at deploy time
+          # (Workers Builds / the Deploy to Cloudflare button); a plain
+          # wrangler deploy from Actions against a placeholder D1 id fails,
+          # so standalone dispatches must carry the secret. R2, queues,
+          # Browser, Stream and Images are name-only bindings and need
+          # nothing from secrets — but the two queues must already exist in
+          # the account: nothing in this workflow creates them.
           #
           # The secrets must arrive through env:, not through expressions
           # in the script: GitHub substitutes expressions into the script
@@ -151,7 +155,8 @@ jobs:
           elif [ -n "$WRANGLER_LOCAL_JSONC" ]; then
             printf '%s' "$WRANGLER_LOCAL_JSONC" > wrangler.local.jsonc
           else
-            echo "No WRANGLER_LOCAL_JSONC secret set; deploying with the committed wrangler.jsonc (Cloudflare provisions the resources)."
+            echo "::error::WRANGLER_LOCAL_JSONC secret is not set. Standalone dispatches need it (entire contents of the local gitignored wrangler.local.jsonc holding your real D1/KV/R2 ids). The committed wrangler.jsonc placeholders are only provisioned at deploy time by the Deploy to Cloudflare button / Workers Builds, not by the plain wrangler deploy this workflow runs."
+            exit 1
           fi
 
       - name: Deploy

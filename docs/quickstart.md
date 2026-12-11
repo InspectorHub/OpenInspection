@@ -34,9 +34,11 @@ resources, and deploying from a GitHub fork — are documented in
 
 Use the **Deploy to Cloudflare** button in the [README](../README.md). Cloudflare
 forks the repository, reads the committed `wrangler.jsonc` — which carries
-placeholder resource IDs only — and provisions and binds D1 (`DB`), KV
-(`TENANT_CACHE`), R2 (`PHOTOS`), the `BROWSER` binding, the Durable Objects and
-the Workflow, injecting the real IDs for you. You never edit an ID by hand.
+placeholder resource IDs only — and provisions and binds D1 (`DB`), both KV
+namespaces (`TENANT_CACHE` and `OAUTH_KV`), R2 (`PHOTOS`), the `BROWSER`
+binding, the two queues the config declares (`CRON_QUEUE`,
+`WORD_EXPORT_QUEUE`), the Durable Objects and the Workflow, injecting the
+real IDs for you. You never edit an ID by hand.
 
 The wizard reads [`.dev.vars.example`](../.dev.vars.example) and asks you for
 `SETUP_CODE` as a secret field during the deploy. Write down what you type —
@@ -58,6 +60,14 @@ Worker), applies remote D1 migrations, and only then deploys. Its tail runs two
 idempotent ensure-steps that provision the JWT keypair and a `SETUP_CODE` if one
 is missing — and **prints that code in the deploy output**. It never overwrites a
 code you set yourself, so re-deploys keep it.
+
+`setup:cloudflare` does not create the two background queues
+(`openinspection-cron`, `openinspection-word-export`). Create them once before
+your first deploy — `npx wrangler queues create openinspection-cron` and `npx
+wrangler queues create openinspection-word-export` — or the scheduled tick logs
+`CRON_QUEUE is not bound` and every background job stops. The deploy-wizard path
+above is the only one that creates them for you; the commands and the reasoning
+live in [`operate/deploy.md`](operate/deploy.md).
 
 Confirm the Worker is up before going further:
 
