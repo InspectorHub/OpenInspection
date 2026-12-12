@@ -23,6 +23,12 @@
  * (sourced from .dev.vars.example). We skip entirely there so this step can
  * never race with — or print a value that contradicts — the wizard's value.
  *
+ * In GitHub Actions (GITHUB_ACTIONS=1) we skip generation AND printing: a fork
+ * is a public repository, its Actions logs are world-readable, and a printed
+ * code would publish the /setup gate. The operator sets the secret themselves
+ * before the first dispatch; until then /setup stays closed, which is the
+ * fail-closed behaviour the gate is meant to have.
+ *
  * Config resolution matches scripts/wrangler.mjs:
  *   WRANGLER_CONFIG env > wrangler.local.jsonc > wrangler.jsonc
  */
@@ -32,6 +38,10 @@ import { spawn, spawnSync } from "node:child_process";
 
 if (process.env.WORKERS_CI) {
   console.log("→  ensure-setup-code: Cloudflare Workers Build detected (WORKERS_CI) — SETUP_CODE is managed by the deploy wizard; skipping.");
+  process.exit(0);
+}
+if (process.env.GITHUB_ACTIONS === "true") {
+  console.log("→  ensure-setup-code: GitHub Actions run detected (GITHUB_ACTIONS) — SETUP_CODE is not generated or printed here: a public fork's Actions logs are world-readable. Set it yourself with `wrangler secret put SETUP_CODE`; /setup stays closed until you do.");
   process.exit(0);
 }
 
