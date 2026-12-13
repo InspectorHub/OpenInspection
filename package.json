@@ -250,7 +250,7 @@
     "react-dom": "^19.2.8",
     "react-router": "^8.5.3",
     "stripe": "^22.2.0",
-    "tailwind-merge": "^2.6.1",
+    "tailwind-merge": "^3.7.3",
     "write-excel-file": "^4.1.1",
     "y-indexeddb": "^9.0.12",
     "y-protocols": "^1.0.7",
