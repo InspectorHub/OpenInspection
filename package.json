@@ -294,7 +294,7 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "fake-indexeddb": "^6.0.0",
     "happy-dom": "^21.0.4",
-    "jscpd": "^5.0.11",
+    "jscpd": "^5.4.3",
     "knip": "^6.31.0",
     "lint-staged": "^16.4.0",
     "miniflare": "^4.20260405.0",
