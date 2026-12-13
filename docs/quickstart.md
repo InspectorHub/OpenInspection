@@ -61,13 +61,10 @@ idempotent ensure-steps that provision the JWT keypair and a `SETUP_CODE` if one
 is missing — and **prints that code in the deploy output**. It never overwrites a
 code you set yourself, so re-deploys keep it.
 
-`setup:cloudflare` does not create the two background queues
-(`openinspection-cron`, `openinspection-word-export`). Create them once before
-your first deploy — `npx wrangler queues create openinspection-cron` and `npx
-wrangler queues create openinspection-word-export` — or the scheduled tick logs
-`CRON_QUEUE is not bound` and every background job stops. The deploy-wizard path
-above is the only one that creates them for you; the commands and the reasoning
-live in [`operate/deploy.md`](operate/deploy.md).
+`setup:cloudflare` also creates the two background queues
+(`openinspection-cron`, `openinspection-word-export`) on first run and reuses
+them afterwards, so no manual `wrangler queues create` step is needed. They are
+account-shared; the reasoning lives in [`operate/deploy.md`](operate/deploy.md).
 
 Confirm the Worker is up before going further:
 

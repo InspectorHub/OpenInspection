@@ -1,5 +1,4 @@
 // @vitest-environment happy-dom
-import React from "react";
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { render, cleanup, act } from "@testing-library/react";
 import { Modal } from "./Modal";

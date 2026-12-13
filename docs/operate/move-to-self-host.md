@@ -41,8 +41,8 @@ record.
 ## 1. Stand up the destination
 
 1. Deploy a new instance. See [Quickstart](../quickstart.md) and
-   [Deploying OpenInspection](deploy.md). Create the two queues and the OAuth KV
-   namespace if you use the command-line route.
+   [Deploying OpenInspection](deploy.md). The command-line setup creates the two
+   queues and the OAuth KV namespace for you.
 2. Set `APP_BASE_URL` to your final address.
 3. Open `/setup` and choose **Start empty**. Otherwise the starter library will
    already be present.
