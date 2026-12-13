@@ -362,10 +362,14 @@ jobs:
       - run: npm run test:contract
 
   test-workers:
-    name: worker-runtime tests
+    name: worker-runtime tests (shard ${{ matrix.shard }}/4)
     if: ${{ !startsWith(github.head_ref, 'release-please--') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0 }
@@ -376,7 +380,10 @@ jobs:
       - uses: ./.github/actions/i18n-cache
       - run: npm ci --prefer-offline --no-audit --no-fund
       - run: npm run gen-version
-      - run: npm run test:workers
+      # Each workerd instance is expensive: running all 77 files on one runner
+      # exhausts it. Shard like the api suite; each shard keeps per-file storage
+      # isolation and only ~19 files at a time.
+      - run: npm run test:workers -- --shard=${{ matrix.shard }}/4
 
   # Sharded like the api suite, and for the same reason: import-bound, so a
   # subset costs far less than its share of the whole. Measured locally,

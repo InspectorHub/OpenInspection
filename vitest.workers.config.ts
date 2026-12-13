@@ -105,6 +105,11 @@ export default defineConfig({
         testTimeout: 30_000,
         hookTimeout: 60_000,
         include: ['tests/workers/**/*.spec.ts'],
+        // 77 test files each start a workerd instance. Unbounded parallelism
+        // exhausts CI runners and makes workers exit during startup; cap the
+        // number of concurrent workers while keeping per-file isolation.
+        maxWorkers: 2,
+        minWorkers: 1,
         // Registers the API app loader the production entry registers.
         setupFiles: ['tests/workers/setup-api-app.ts'],
     },
