@@ -38,7 +38,7 @@
     "references": [{ "path": "./tsconfig.api.json" }],
     "compilerOptions": {
         // The base config's array is `["vite/client", "@cloudflare/workers-types"]`
-        // and the api config's is `["@types/node", "@cloudflare/vitest-pool-workers"]`.
+        // and the api config's is `["@types/node", "@cloudflare/vitest-plugin"]`.
         // Neither side alone covers a spec tree: the specs are Node processes
         // (`node:fs`, `node:crypto`, `process.env`) that assert on Workers types
         // (`D1Database`, `R2Bucket`, `ExecutionContext`). Portal's
@@ -50,7 +50,7 @@
         // importing from 'vitest'. Without it those 8 are a wall of TS2304 and
         // the honest-looking fix is to edit specs — which Phase 0 does not do.
         //
-        // `@cloudflare/vitest-pool-workers/types` is the fourth, and the
+        // `@cloudflare/vitest-plugin/types` is the fourth, and the
         // SUBPATH matters. 18 specs under tests/workers/ import
         // `cloudflare:test`; that module is declared in this package's
         // `types/cloudflare-test.d.ts`, reachable only through its `./types`
@@ -67,7 +67,7 @@
         "types": [
             "@types/node",
             "@cloudflare/workers-types",
-            "@cloudflare/vitest-pool-workers/types",
+            "@cloudflare/vitest-plugin/types",
             "vitest/globals",
             "vite/client"
         ],
