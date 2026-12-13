@@ -63,7 +63,10 @@ OpenInspection is [open source home inspection software](https://inspectorhub.io
 
 ## Quick start
 
-There are three ways to run OpenInspection, from zero effort to full control. Pick one.
+Run it hosted, or deploy it yourself — four self-host routes, from zero effort to full control. Pick the one that fits you:
+
+- **Not a developer?** Use the hosted service (§1) or the zero-setup deploy (§2). Both work entirely in your browser — no terminal, no code.
+- **A developer?** Let `setup:cloudflare` provision the resources for you (§3), name and create them yourself for an existing Cloudflare setup (see the deploy guide), or deploy from a GitHub fork (§4) if you want CI checks without installing the Cloudflare CLI locally.
 
 ### 1. Try the hosted service (no deployment)
 
@@ -73,11 +76,11 @@ Want to evaluate the product without running any infrastructure? Register at [**
 
 1. Click the **Deploy to Cloudflare** button above and follow the wizard. The DEPLOY was verified end-to-end on the Cloudflare Workers **Free** plan (2026-05-31), and the wizard's "Workers Paid" notice banner is **non-blocking** — the deploy completes. ⚠️ That verified the install, not the running application: under real traffic the free plan's CPU ceiling returns HTTP 1102 on ordinary pages (observed 2026-09-05). Plan for a paid Workers plan before putting it in front of clients.
 2. Cloudflare reads the committed `wrangler.jsonc` (which carries **placeholder IDs only**) and **auto-provisions and binds** the required resources — D1 (`DB`), KV (`TENANT_CACHE`), R2 (`PHOTOS`), the `BROWSER` binding, the Durable Objects and the Workflow — injecting the real resource IDs for you. There is no manual ID editing.
-3. After the deploy finishes, visit `/setup` on your new Worker URL and enter your **`SETUP_CODE`** to create the first admin account. For the one-click path, the wizard reads [`.dev.vars.example`](.dev.vars.example) and surfaces `SETUP_CODE` as a secret field you fill in **during** the deploy — that is the value you type at `/setup`. It must be any value of at least 6 characters. `/setup` is gated solely on this secret: if `SETUP_CODE` is unset the endpoint refuses to proceed, so an unprovisioned Worker can't be claimed. You can change it later in the dashboard under **Settings → Variables and Secrets**.
+3. After the deploy finishes, visit `/setup` on your new Worker URL and enter your **`SETUP_CODE`** to create the first admin account. For the zero-setup path, the wizard reads [`.dev.vars.example`](.dev.vars.example) and surfaces `SETUP_CODE` as a secret field you fill in **during** the deploy — that is the value you type at `/setup`. It must be any value of at least 6 characters. `/setup` is gated solely on this secret: if `SETUP_CODE` is unset the endpoint refuses to proceed, so an unprovisioned Worker can't be claimed. You can change it later in the dashboard under **Settings → Variables and Secrets**.
 
 Deep dive: [`docs/operate/deploy.md`](docs/operate/deploy.md).
 
-### 3. Deploy with the CLI
+### 3. Deploy with the CLI (automated setup)
 
 ```bash
 git clone https://github.com/InspectorHub/OpenInspection
@@ -89,15 +92,31 @@ npm run deploy              # full react-router build, then wrangler deploy
 
 - `npm run setup:cloudflare` (`scripts/setup-cloudflare.js`) provisions the Cloudflare resources and writes their real IDs into a gitignored `wrangler.local.jsonc` (bootstrapped from the committed placeholder `wrangler.jsonc`).
 - Use `npm run deploy`, **not** raw `wrangler deploy` — the npm script runs the full `react-router build` (bundling `server/` API + `app/` SSR into one worker) before deploying. Its tail then runs idempotent ensure-steps that provision the JWT keypair and **print the `SETUP_CODE` in the deploy output** if one is not already set (it never overwrites an existing value). Visit `/setup` with that code for your first login.
+- `setup:cloudflare` does not create the two background queues (`openinspection-cron`, `openinspection-word-export`) — create them once with `npx wrangler queues create <name>` before your first deploy, or background jobs stop. The deploy-button path above is the only one that provisions them for you; details in the deploy guide.
 - For local development, use `npm run dev:hmr` (Vite dev server with hot module replacement, port 5173) for the fast iteration loop, or `npm run dev` (build-based — `react-router build` then `wrangler dev` on port 8787) to run the real bundled worker.
 
-Deep dive: [`docs/operate/deploy.md`](docs/operate/deploy.md). Architecture overview: [`docs/develop/architecture.md`](docs/develop/architecture.md).
+### 4. Deploy from a fork (GitHub Actions)
+
+If you would rather run the build and the deploy on GitHub's runners than on
+your own machine, fork this repository and use its `Deploy` workflow. It runs
+only when you trigger it by hand and deploys your own instance
+(`target=standalone`). One local command is still required: `npm run
+setup:cloudflare`, whose generated config you paste into the fork's
+`WRANGLER_LOCAL_JSONC` secret — the workflow deploys, it does not provision
+resources. CI is checked, the code is deployed first, and migrations are
+applied only after the workflow's safety gates pass.
+
+Full setup — secrets, dispatch inputs, and how the order differs from
+`npm run deploy` — is in
+[Deploy via GitHub Actions (fork-friendly)](docs/operate/deploy.md#deploy-via-github-actions-fork-friendly).
+
+Architecture overview: [`docs/develop/architecture.md`](docs/develop/architecture.md).
 
 ## Documentation
 
 **[`docs/README.md`](docs/README.md) is the map.** The most-used entries:
 
-- [Deploy](docs/operate/deploy.md) — first-time setup on Cloudflare
+- [Deploy](docs/operate/deploy.md) — first-time setup on Cloudflare: a browser-only zero-setup deploy for inspectors, or automated, custom, and GitHub-fork paths for developers
 - [Upgrading](docs/operate/upgrade.md) — upgrade an existing deployment to a newer release
 - [User guide](https://inspectorhub.io/docs) — the inspection workflow end to end, for hosted and self-hosted alike
 - [Architecture](docs/develop/architecture.md) — module map, request flow, cost model

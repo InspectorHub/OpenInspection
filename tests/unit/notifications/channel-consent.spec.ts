@@ -2,7 +2,7 @@
  * The consent ledger's subject, and the one row that must never be written.
  *
  * A staff member is a `users` row with no contact, so before the subject pair
- * existed their STOP had nowhere to land — the ISV strategy promised
+ * existed their STOP had nowhere to land — the managed-compliance design promised
  * "separate track + STOP" and the schema could not keep the second half.
  *
  * What did NOT change is the half that matters to a carrier: only consumers
@@ -92,7 +92,7 @@ describe('who may enter the consent ledger', () => {
     });
 
     it('NEVER labels a non-consumer resume as client consent', async () => {
-        // THE invariant the ISV filing rests on. A query counting consumer
+        // THE invariant the consent ledger rests on. A query counting consumer
         // opt-in evidence filters `recipient_type = 'client'`, so a staff or
         // agent row stamped 'client' is the one mistake that would corrupt it.
         const { rec, rows } = recorder();

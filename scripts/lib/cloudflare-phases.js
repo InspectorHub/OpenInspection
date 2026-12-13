@@ -3,6 +3,7 @@ import crypto from 'crypto';
 import { run, info, step, warn, die, extractJson } from './cloudflare-exec.js';
 import { getCloudflareState } from './cloudflare-resources.js';
 import { seedDatabase } from './cloudflare-db.js';
+import { patchWranglerConfig } from './cloudflare-patch.mjs';
 
 // =============================================================================
 // OpenInspection — Cloudflare Setup: phased orchestration steps
@@ -69,7 +70,7 @@ export function runLocalSetup(ctx) {
 export function runRemoteSetup(ctx) {
     const {
         isForce, isLocal, isAutoSeed,
-        DB_NAME, KV_NAME, BUCKETS, WORKER_NAME,
+        DB_NAME, KV_NAME, OAUTH_KV_NAME, BUCKETS, WORKER_NAME,
         PROJECT_TITLE, TOML_PATH,
         initialCompany, initialSubdomain, initialEmail, initialPassHash,
     } = ctx;
@@ -79,12 +80,14 @@ export function runRemoteSetup(ctx) {
     const initialState = getCloudflareState({ isLocal });
     const conflictD1 = initialState.d1.find(db => db.name === DB_NAME);
     const conflictKV = initialState.kv.find(ns => ns.title === KV_NAME);
+    const conflictOAuthKV = initialState.kv.find(ns => ns.title === OAUTH_KV_NAME);
     const conflictR2 = BUCKETS.filter(b => initialState.r2.includes(b));
 
-    if (conflictD1 || conflictKV || conflictR2.length > 0) {
+    if (conflictD1 || conflictKV || conflictOAuthKV || conflictR2.length > 0) {
         warn("Existing resources detected. This script will attempt to reuse or update them.");
         if (conflictD1) console.log(`  - Reusing D1 Database: ${DB_NAME} (${conflictD1.uuid})`);
         if (conflictKV) console.log(`  - Reusing KV Namespace: ${KV_NAME} (${conflictKV.id})`);
+        if (conflictOAuthKV) console.log(`  - Reusing OAuth KV Namespace: ${OAUTH_KV_NAME} (${conflictOAuthKV.id})`);
         if (conflictR2.length > 0) console.log(`  - Reusing R2 Buckets: ${conflictR2.join(', ')}`);
         info("Proceeding with idempotent setup...");
     } else {
@@ -165,6 +168,23 @@ export function runRemoteSetup(ctx) {
     if (!kvId) die(`Could not determine KV namespace ID. Status: ${initialState.kv.length > 0 ? 'Not found in list' : 'Empty list'}`);
     info(`KV namespace ID: ${kvId}`);
 
+    // 4b. OAUTH_KV namespace (separate binding, hardcoded name required by
+    // @cloudflare/workers-oauth-provider). Historically setup never created
+    // or patched this, leaving the placeholder id in wrangler.local.jsonc.
+    step(`Step 3b: Preparing OAuth KV namespace: ${OAUTH_KV_NAME}`);
+    let oauthKvId;
+    if (conflictOAuthKV) {
+        info(`Using existing OAuth KV namespace found in Step 0: ${conflictOAuthKV.id}`);
+        oauthKvId = conflictOAuthKV.id;
+    } else {
+        const oauthOut = run(`npx wrangler kv namespace create ${OAUTH_KV_NAME}`, { ignoreError: true, silent: true });
+        const oauthList = extractJson(run('npx wrangler kv namespace list', { silent: true, ignoreError: true, stdoutOnly: true }));
+        if (Array.isArray(oauthList)) oauthKvId = oauthList.find(ns => ns.title === OAUTH_KV_NAME)?.id;
+        if (!oauthKvId) oauthKvId = oauthOut.match(/id\s*=\s*"([^"]*)"/)?.[1] || oauthOut.match(/"id":\s*"([^"]*)"/)?.[1];
+    }
+    if (!oauthKvId) die(`Could not determine OAuth KV namespace ID for ${OAUTH_KV_NAME}.`);
+    info(`OAuth KV namespace ID: ${oauthKvId}`);
+
     // Clean up orphaned KV namespaces created automatically by Cloudflare Pages
     const orphanedKV = initialState.kv.find(ns => ns.title === WORKER_NAME && ns.id !== kvId);
     if (orphanedKV) {
@@ -181,16 +201,22 @@ export function runRemoteSetup(ctx) {
     info("R2 buckets ready");
 
     // 6. Patch wrangler.local.jsonc
-    step(`Step 5: Patching ${TOML_PATH} with resource IDs...`);
+    step(`Step 5: Patching ${TOML_PATH} with resource names and IDs...`);
     if (fs.existsSync(TOML_PATH)) {
-        let toml = fs.readFileSync(TOML_PATH, 'utf8');
-        // More robust regex for patching with word boundaries
-        toml = toml.replace(/"database_id":\s*"00000000-0000-0000-0000-000000000000"/, `"database_id": "${d1Id}"`);
-        toml = toml.replace(/"id":\s*"00000000000000000000000000000000"/, `"id": "${kvId}"`);
-        // Final generic fallback if placeholders were already changed
-        if (!toml.includes(d1Id)) toml = toml.replace(/"database_id":\s*"[^"]*"/, `"database_id": "${d1Id}"`);
-        if (!toml.includes(kvId)) toml = toml.replace(/"id":\s*"[^"]*"/, `"id": "${kvId}"`);
-        fs.writeFileSync(TOML_PATH, toml);
+        const toml = fs.readFileSync(TOML_PATH, 'utf8');
+        // Patch names AND ids. A custom --name must flow through to the config,
+        // otherwise `wrangler d1 migrations apply <custom-db>` cannot find a DB
+        // whose database_name is still the committed default. Patch bindings by
+        // name so TENANT_CACHE and OAUTH_KV never get swapped.
+        const patched = patchWranglerConfig(toml, {
+            dbName: DB_NAME,
+            d1Id,
+            kvId,
+            oauthKvId,
+            workerName: WORKER_NAME,
+            bucketName: BUCKETS[0],
+        });
+        fs.writeFileSync(TOML_PATH, patched);
         info(`${TOML_PATH} updated`);
     }
 

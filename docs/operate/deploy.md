@@ -17,13 +17,15 @@ One deployable; `npm run deploy` builds and ships it.
 
 ## Self-hosted production deploy
 
-The recommended path is the one-click button in the README:
+There are four ways to deploy your own instance, from zero effort to full
+control:
 
-```
-[Deploy to Cloudflare] → fork → run `npm run setup:cloudflare`
-```
-
-For the manual flow, see the **Quick start** section in the [README](../../README.md).
+| Method | Who it's for | Resources provisioned by | Where it's documented |
+|---|---|---|---|
+| **Zero setup** — Deploy to Cloudflare button | Inspectors; no terminal, no code | the deploy wizard: D1, KV, R2, the queues, the Durable Objects and the Workflow | [README quick start §2](../../README.md#2-deploy-to-cloudflare-one-click) |
+| **Automated setup** — `npm run setup:cloudflare` | Developers; one command provisions everything | the script — everything except the two queues, which you create once yourself | [README quick start §3](../../README.md#3-deploy-with-the-cli-automated-setup) |
+| **Custom setup** — bring your own resources | Developers; custom names or an existing Cloudflare setup | you — reuse existing D1/KV/R2, or provision new ones under custom names | [Custom setup — bring your own resources](#custom-setup--bring-your-own-resources) below |
+| **GitHub Actions** — deploy from a fork | Developers; CI checks, build and deploy on GitHub's runners | nothing — the workflow only deploys; the resources must already exist | [Deploy via GitHub Actions (fork-friendly)](#deploy-via-github-actions-fork-friendly) below |
 
 > **Already deployed?** To move an existing deployment to a newer release, see [`upgrade.md`](upgrade.md) — it covers backups, applying new migrations, and verifying the deployed version.
 
@@ -47,19 +49,32 @@ For the manual flow, see the **Quick start** section in the [README](../../READM
 | Stream binding   | `STREAM` (optional) | Cloudflare Stream video backend. Absent → video stays on R2, which is the default. |
 
 ⚠️ **`npm run setup:cloudflare` does not provision all of them.** It creates the
-D1 database, **one** KV namespace (`TENANT_CACHE`) and the `PHOTOS` R2 bucket,
-and writes their real IDs into a gitignored `wrangler.local.jsonc` (bootstrapped
-from the committed placeholder `wrangler.jsonc`). The two queues and the second
-KV namespace are not created by it, and `wrangler.jsonc` carries a placeholder id
-for `OAUTH_KV`. Create them yourself before the first deploy:
+D1 database, **both** KV namespaces (`TENANT_CACHE` and `OAUTH_KV`) and the
+`PHOTOS` R2 bucket, and writes their real IDs **and names** into a gitignored
+`wrangler.local.jsonc` (bootstrapped from the committed placeholder
+`wrangler.jsonc`). The two queues are not created by it — create them yourself
+before the first deploy:
 
 ```bash
 npx wrangler queues create openinspection-cron
 npx wrangler queues create openinspection-word-export
-npx wrangler kv namespace create openinspection-oauth   # then paste the id over the
-                                                        # OAUTH_KV placeholder in
-                                                        # wrangler.local.jsonc
 ```
+
+The setup script patches the config by binding name, so custom resource names
+flow through: `npm run setup:cloudflare -- --name my-inspection` provisions
+`my-inspection-db`, `my-inspection-tenant-cache`, `my-inspection-oauth` and
+`my-inspection-photos`, and writes all four names/IDs into
+`wrangler.local.jsonc`. Override individually with `--db-name`, `--kv-name`,
+`--oauth-kv-name`. Queue names are deliberately account-shared and stay the
+same for every deployment.
+
+Who creates the queues, per path: the deploy wizard provisions them along
+with everything else — Cloudflare's Deploy to Cloudflare provisioning covers
+queues declared in the config, and the committed config declares both a
+producer and a consumer for each queue under those fixed default names.
+`setup:cloudflare` does not create them, and neither does the GitHub Actions
+workflow, so every CLI-based path creates the two queues itself, once per
+account.
 
 Durable Objects, the Workflow, `BROWSER`, `IMAGES` and `STREAM` are name-only
 bindings — declaring them in the config is all the provisioning they need.
@@ -71,6 +86,44 @@ bindings — declaring them in the config is all the provisioning they need.
 > still succeeds, `env.IMAGES` is simply unset, and the Word-export consumer
 > embeds originals up to a hard byte budget (photos beyond it are omitted) so a
 > large report never exceeds the isolate memory limit.
+
+### Custom setup — bring your own resources
+
+The automated path creates new resources under names of your choosing. This
+path is the other case: the D1 database, KV namespaces or R2 bucket already
+exist in this Cloudflare account and you want the Worker bound to them.
+Nothing provisions anything for you — you write the gitignored
+`wrangler.local.jsonc` by hand, and the build consumes it in preference to the
+committed `wrangler.jsonc`.
+
+1. Copy the committed [`wrangler.jsonc`](../../wrangler.jsonc) to
+   `wrangler.local.jsonc` (gitignored, like `.dev.vars`). Keep every binding
+   name exactly as committed: the code reads `DB`, `PHOTOS`, `TENANT_CACHE`,
+   `OAUTH_KV`, `CRON_QUEUE`, `WORD_EXPORT_QUEUE`, `BROWSER`, `STREAM`,
+   `IMAGES`, `SIGN_COMPLETION_WORKFLOW` and the Durable Objects by those names.
+2. Replace the account-scoped values with yours:
+   - `name` — the Worker's name;
+   - `d1_databases[].database_name` and `database_id` — your existing database;
+   - both `kv_namespaces[].id` entries (`TENANT_CACHE` and `OAUTH_KV`);
+   - `r2_buckets[].bucket_name` — your existing bucket.
+   Everything else copies through unchanged: the queues, browser, stream,
+   images and workflow blocks and the Durable Object migrations are name-only
+   or class-only declarations.
+3. Create the two queues unless this account already has them — they are
+   account-shared, so a second deployment of the same account reuses them.
+4. An existing D1 database must be empty or already carry this repository's
+   migration chain in its `d1_migrations` table; the deploy's lag check aborts
+   otherwise. A database holding names this repository no longer contains is
+   reconciled the same way an upgraded deployment is — see [`upgrade.md`](upgrade.md).
+5. Run `npm run deploy` as usual. The
+   [preflight script](#check-a-new-deployment-preflight) afterwards is the
+   cheapest confirmation that the bindings you wrote are the bindings the
+   deployed Worker actually got.
+
+If what you want is new resources under custom names rather than existing
+ones, skip this section: `npm run setup:cloudflare -- --name my-inspection`
+(and the per-resource flags above) provisions them and writes the same file
+for you.
 
 ### Minimum secrets
 
@@ -100,41 +153,44 @@ npm run deploy             # build + wrangler deploy (uses wrangler.local.jsonc)
 
 > **Migrations must be applied before the code that reads them.** Migration `0006` (inspection tombstones) and `0007` (the chunked video upload ledger) each add tables the new Worker reads on ordinary requests. `npm run deploy` applies them first. If you deploy the Worker by another route (a pipeline that only runs `wrangler deploy`), run `npm run db:migrate:remote` before it; a Worker started against a database that lacks them answers errors on those routes until the migration lands.
 
-> **One-click**: the committed `wrangler.jsonc` carries placeholder IDs; the README's *Deploy to Cloudflare* button provisions resources and injects real IDs automatically — no manual `setup:cloudflare` needed for that path.
+> **Zero setup**: the committed `wrangler.jsonc` carries placeholder IDs; the README's *Deploy to Cloudflare* button provisions resources and injects real IDs automatically — no `setup:cloudflare` needed for that path.
 
 ### Deploy via GitHub Actions (fork-friendly)
 
-If installing the Cloudflare CLI locally is a barrier, you can deploy from your fork instead. The `Deploy` workflow (`.github/workflows/deploy.yml`) is `workflow_dispatch`-only — it never runs automatically — and applies the same safety gates as a maintainer deploy.
+If installing the Cloudflare CLI locally is a barrier to every deploy, you can deploy your own instance from your fork. The `Deploy` workflow (`.github/workflows/deploy.yml`) runs only when you trigger it by hand — never automatically.
+
+**The workflow deploys; it provisions nothing.** The D1 database, both KV namespaces, the R2 bucket and the two queues must already exist in your Cloudflare account before the first dispatch. The documented way to get them is one local run of `npm run setup:cloudflare` plus the two `wrangler queues create` commands from [Required Cloudflare resources](#required-cloudflare-resources); reusing resources you already have is covered by [Custom setup — bring your own resources](#custom-setup--bring-your-own-resources).
 
 **One-time setup in your fork:**
 
-1. Enable Actions (public forks default to read-only tokens; the workflow needs `contents: read`, `checks: read`, `pull-requests: read` which are declared in the file).
+1. Enable Actions. The workflow declares the token permissions it needs in the file; public forks get read-only tokens by default, so check that Actions has write access if the CI gate complains.
 2. Add repository secrets (**Settings → Secrets and variables → Actions → Secrets**):
-   - `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` — your own Cloudflare credentials (never the InspectorHub ones).
-   - `WRANGLER_LOCAL_JSONC` — the full contents of your `wrangler.local.jsonc` (the file `npm run setup:cloudflare` generates). Optional for the `saas` target; required for `standalone` unless you let Cloudflare provision placeholder resources.
-3. Commit your code changes to `main` through a pull request and let CI go green. The workflow refuses commits with no merged PR or with any failing check run.
+   - `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` — your own Cloudflare credentials. The token also needs to write Worker secrets, because the deploy chain's ensure steps put the JWT keyring (and, when missing, `SETUP_CODE`) through `wrangler secret put`.
+   - `WRANGLER_LOCAL_JSONC` — required for a standalone dispatch, not optional: the full contents of the `wrangler.local.jsonc` holding your real D1/KV/R2 ids (generate it with the one local `npm run setup:cloudflare` run above, or write it by hand as in [Custom setup](#custom-setup--bring-your-own-resources)). The committed placeholder ids are only provisioned at deploy time by the Deploy to Cloudflare button, not by the plain `wrangler deploy` this workflow runs — a dispatch without this secret fails on the placeholder D1 id.
+3. Set the first-run gate on the Worker itself: `wrangler secret put SETUP_CODE`. See [First-run setup code](#first-run-setup-code) below for why the workflow never generates or prints one.
+4. Commit your config to `main` through a pull request and let CI go green. The workflow refuses commits with no merged PR or with any failing check run.
 
-**Dispatch** (*Actions → Deploy → Run workflow*), choosing:
+**Dispatch** (*Actions → Deploy → Run workflow*) with `target=standalone` and these inputs:
 
 | Input | What to put |
 |---|---|
-| `target` | `standalone` for your own instance (`saas` is for InspectorHub's own production) |
 | `db_name` | Your D1 database name bound as `DB` (e.g. `my-inspections-db`) |
 | `status_url` | Your deployed Worker's `/status`, e.g. `https://inspect.example.com/status` |
-| `baseline_key` | Key in `scripts/migration-lag-baseline.json` for your DB. Default `saas` is for InspectorHub's own production — a fork **must override** it to `local-d1` (empty allowlist, correct for a fresh fork with only `0000_baseline.sql`). Using the `saas` default on a fork fails the stale-allowlist check because its 21 pre-squash names are not in your database. |
-| `wrangler_config` | `wrangler.local.jsonc` (standalone) or `wrangler.saas.jsonc` |
-| `migrate_cmd` | `db:migrate:remote` for standalone, `db:migrate:saas:remote` for saas |
+| `baseline_key` | `local-d1` — correct for a fresh database with only `0000_baseline.sql`. The workflow default is tuned for this project's own deployment; a fork must override it. |
+| `wrangler_config` | `wrangler.local.jsonc` |
+| `migrate_cmd` | `db:migrate:remote` |
 
 **How this differs from `npm run deploy`:** the workflow deploys the code **first**, then a guarded migration step checks lag and SOP §3 ordering (the commit introducing each migration must already be in the deployed worker) before applying migrations. This avoids running a contract migration against old code. Local `npm run deploy` keeps the simpler build → migrate → deploy order for single-operator use.
 
-**Migration baseline:** a fresh fork's `d1_migrations` contains only `0000_baseline.sql`, so override `baseline_key` to `local-d1` (empty allowlist). The workflow default is `saas` (InspectorHub's own 21 pre-squash names) — leaving it on a fork fails the stale-allowlist check. If your database has pre-squash names the repo no longer contains, add an entry under your own key in `scripts/migration-lag-baseline.json` with those names in `acceptedExtra` and pass that key as `baseline_key`.
+**Migration baseline:** a fresh database's `d1_migrations` contains only `0000_baseline.sql`, which `local-d1` covers. If your database has migration names the repo no longer contains, add an entry under your own key in `scripts/migration-lag-baseline.json` with those names in `acceptedExtra` and pass that key as `baseline_key`.
 
 ### First-run setup code
 
-First-run `/setup` is gated **solely** on the `SETUP_CODE` secret — the server reads `c.env.SETUP_CODE` and refuses to proceed when it is unset, so an unprotected Worker can't be claimed. It is any value >= 6 characters (compared for exact equality — no digit/charset constraint). You get one of two ways depending on how you deployed:
+First-run `/setup` is gated **solely** on the `SETUP_CODE` secret — the server reads `c.env.SETUP_CODE` and refuses to proceed when it is unset, so an unprotected Worker can't be claimed. It is any value >= 6 characters (compared for exact equality — no digit/charset constraint). Where the value comes from depends on how you deployed:
 
-- **CLI** (`npm run deploy`): the final `setup-code:ensure` step (`scripts/ensure-setup-code.mjs`) generates a random `SETUP_CODE` and **prints it in the deploy output** — but only when the secret is MISSING. It never overwrites an existing value, so re-deploys keep your code. Provide your own first with `wrangler secret put SETUP_CODE` if you prefer.
-- **One-click**: the wizard reads `.dev.vars.example` and surfaces `SETUP_CODE` as a secret field you fill in during deploy.
+- **Automated setup** (`npm run deploy`): the final `setup-code:ensure` step (`scripts/ensure-setup-code.mjs`) generates a random `SETUP_CODE` and **prints it in the deploy output** — but only when the secret is MISSING. It never overwrites an existing value, so re-deploys keep your code. Provide your own first with `wrangler secret put SETUP_CODE` if you prefer.
+- **Zero setup**: the wizard reads `.dev.vars.example` and surfaces `SETUP_CODE` as a secret field you fill in during deploy.
+- **GitHub Actions**: set the secret yourself with `wrangler secret put SETUP_CODE` before the first dispatch. The workflow's ensure step never generates or prints a code — a public fork's Actions logs are world-readable, so an auto-generated code would publish the gate — it only respects a value that already exists. Until you set one, `/setup` stays closed.
 
 Then visit `https://<your-worker>.workers.dev/setup` and enter that value to bootstrap your first admin account.
 
@@ -169,7 +225,7 @@ What it checks, and nothing more:
 | `base-url` | The URL is https and not a `workers.dev` host (a warning otherwise) |
 | `config` | The wrangler config file parses |
 | `binding-*` | `DB`, `PHOTOS`, `TENANT_CACHE` and `CRON_QUEUE` are declared (a missing one or a placeholder id fails); `OAUTH_KV`, `WORD_EXPORT_QUEUE`, `BROWSER`, `SIGN_COMPLETION_WORKFLOW` and `INSPECTION_DOC` are declared (a warning otherwise). It reads the config file, so it cannot tell that a declared queue or namespace really exists in your account |
-| `cron` | The `*/5 * * * *` trigger is declared, and the `CRON_QUEUE` queue has a producer and a consumer. It does not check that a tick has fired |
+| `cron` | The `*/5 * * * *` trigger is declared, and the `CRON_QUEUE` queue has a producer and a consumer. It does not check that a tick has fired, nor that the queues exist in your account — it reads declarations, and the deploy wizard is the only path that creates them for you |
 | `jwt-keyring` | By secret name only: `JWT_SECRET` and the private and public key for the `JWT_CURRENT_KID` in your config exist. The keys are not read or validated |
 | `photos-write` | Writes one small object under `preflight/` in the bucket named in **your local config** (not necessarily the bucket the live Worker is bound to) with `wrangler r2 object put --remote`, then deletes it. A bucket pinned to a jurisdiction is reported as not found by this command, so that probe fails even though the bucket exists. If the write or the delete fails (including a timeout), it tries a cleanup delete and names the key and the command to remove it by hand. The bucket name must be 3 to 63 lowercase letters, digits and hyphens |
 | `turnstile` | A Turnstile secret is set and the site key is not the public test key (a warning otherwise). It cannot tell whether the two belong together |

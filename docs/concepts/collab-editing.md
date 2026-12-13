@@ -368,7 +368,7 @@ a document built from the database (see `docs/operate/durable-object-jurisdictio
 
 The Durable Object must be bound in every deploy target.
 
-- `wrangler.jsonc` (committed; standalone + one-click): already declares the
+- `wrangler.jsonc` (committed; standalone + zero-setup): already declares the
   `INSPECTION_DOC` → `InspectionDocDO` binding and the `v2` SQLite-class migration.
 - `wrangler.saas.jsonc` (gitignored SaaS config): must include the same binding +
   migration tag:
