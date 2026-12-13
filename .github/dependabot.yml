@@ -5,6 +5,12 @@ updates:
     schedule:
       interval: weekly
     groups:
+      react-family:
+        patterns:
+          - react
+          - react-dom
+          - "@types/react"
+          - "@types/react-dom"
       minor-and-patch:
         update-types:
           - minor
