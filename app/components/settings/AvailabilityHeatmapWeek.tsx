@@ -1,7 +1,7 @@
 import { m } from "~/paraglide/messages";
 import { cachedDateTimeFormat } from "@core/field-ui/shared/intl-cache";
 
-export type HeatmapStatus = "open" | "full" | "closed" | "unconfigured";
+type HeatmapStatus = "open" | "full" | "closed" | "unconfigured";
 
 export interface HeatmapDay {
   date: string;

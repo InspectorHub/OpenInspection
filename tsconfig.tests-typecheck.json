@@ -35,7 +35,7 @@
     "allowSyntheticDefaultImports": true,
     "esModuleInterop": true,
     "forceConsistentCasingInFileNames": true,
-    "types": ["@types/node", "@cloudflare/vitest-pool-workers"],
+    "types": ["@types/node", "@cloudflare/vitest-plugin"],
     "skipLibCheck": true,
     "incremental": true,
     "tsBuildInfoFile": "./.tsbuildinfo.tests-typecheck",

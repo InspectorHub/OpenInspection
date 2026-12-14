@@ -91,7 +91,9 @@ describe('inspection entry extra keys', () => {
         expect(() => parsePackage(zip, { maxUncompressedBytes: 1024 })).toThrow('declares more unpacked data');
         const lying = declareEntrySize(zip, 'manifest.json', IMPORT_LIMIT_CEILINGS.uncompressedBytes + 1);
         expect(() => splitPackage(lying, ['insp-0'])).toThrow(PackageFormatError);
-        expect(() => splitPackage(lying, ['insp-0'])).toThrow('declares more unpacked data');
+        // fflate 0.8.4 rejects absurd declared-size/compressed-size ratios before
+        // our own budget check sees them; both paths fail closed.
+        expect(() => splitPackage(lying, ['insp-0'])).toThrow(/not a valid zip archive|declares more unpacked data/);
         // Positive control: the same entry inside the limits is accepted.
         expect(() => splitPackage(zip, ['insp-0'])).not.toThrow();
     });

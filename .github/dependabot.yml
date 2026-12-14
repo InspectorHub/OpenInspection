@@ -4,21 +4,40 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    open-pull-requests-limit: 3
     groups:
+      # First match wins: keep the React family together across both group types.
       react-family:
         patterns:
           - react
           - react-dom
           - "@types/react"
           - "@types/react-dom"
+      # Split dev from production so one bad lockfile run cannot block both.
+      dev-minor-and-patch:
+        update-types:
+          - minor
+          - patch
+        dependency-type: development
       minor-and-patch:
         update-types:
           - minor
           - patch
+    ignore:
+      # typescript-eslint does not yet support TypeScript 7.x (as of 2026-12).
+      # Remove this ignore once typescript-eslint releases TS 7 support.
+      - dependency-name: typescript
+        versions: ["7.x"]
+      # wrangler 4.172.x has a regression in wrangler-module-collector that
+      # re-bundles wasm payloads incorrectly and inflates the Worker bundle.
+      # Remove once Cloudflare fixes it.
+      - dependency-name: wrangler
+        versions: ["4.172.x", ">4.172.x"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    open-pull-requests-limit: 3
     groups:
       minor-and-patch:
         update-types:

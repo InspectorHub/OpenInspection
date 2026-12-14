@@ -4,6 +4,7 @@ import { run, info, step, warn, die, extractJson } from './cloudflare-exec.js';
 import { getCloudflareState } from './cloudflare-resources.js';
 import { seedDatabase } from './cloudflare-db.js';
 import { patchWranglerConfig } from './cloudflare-patch.mjs';
+import { QUEUE_NAMES, missingQueues } from './cloudflare-queues.js';
 
 // =============================================================================
 // OpenInspection — Cloudflare Setup: phased orchestration steps
@@ -200,6 +201,23 @@ export function runRemoteSetup(ctx) {
     }
     info("R2 buckets ready");
 
+    // 6. Ensure the two committed queues exist. They are account-shared, so a
+    // second deployment in the same account reuses them. Doing this here keeps
+    // the CLI path as complete as the Deploy button instead of requiring a
+    // separate manual command before the first deploy.
+    step("Step 4b: Preparing background queues...");
+    const missing = missingQueues(initialState.queues);
+    if (missing.length === 0) {
+        info("Both queues already exist; reusing them.");
+    } else {
+        for (const queue of missing) {
+            // No ignoreError: an auth/quota failure must stop setup instead of
+            // silently shipping a deployment whose background jobs cannot run.
+            run(`npx wrangler queues create ${queue}`, { silent: true });
+        }
+        info(`Queues ready: ${QUEUE_NAMES.join(', ')}`);
+    }
+
     // 6. Patch wrangler.local.jsonc
     step(`Step 5: Patching ${TOML_PATH} with resource names and IDs...`);
     if (fs.existsSync(TOML_PATH)) {
@@ -257,8 +275,9 @@ export function runRemoteSetup(ctx) {
     const verifiedD1 = finalState.d1.find(db => db.name === DB_NAME);
     const verifiedKV = finalState.kv.find(ns => ns.title === KV_NAME);
     const verifiedR2 = BUCKETS.filter(b => finalState.r2.includes(b));
+    const verifiedQueues = missingQueues(finalState.queues).length === 0;
 
-    if (verifiedD1 && verifiedKV && verifiedR2.length === BUCKETS.length) {
+    if (verifiedD1 && verifiedKV && verifiedR2.length === BUCKETS.length && verifiedQueues) {
         const urlMatch = deployOutput.match(/https?:\/\/[a-z0-9.-]+\.workers\.dev/);
         const workerUrl = urlMatch ? urlMatch[0] : `https://${WORKER_NAME}.workers.dev`;
 
@@ -271,6 +290,6 @@ export function runRemoteSetup(ctx) {
         console.log(`\n  Worker URL: ${workerUrl}`);
         console.log("  Setup code: printed by the deploy step above — enter it at /setup.");
     } else {
-        warn("Some resources could not be verified post-setup.");
+        warn(`Some resources could not be verified post-setup (D1=${!!verifiedD1}, KV=${!!verifiedKV}, R2=${verifiedR2.length}/${BUCKETS.length}, queues=${verifiedQueues}).`);
     }
 }

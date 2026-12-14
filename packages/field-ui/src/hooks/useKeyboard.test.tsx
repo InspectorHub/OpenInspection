@@ -1,5 +1,4 @@
 // @vitest-environment happy-dom
-import React from "react";
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, cleanup, fireEvent, screen } from "@testing-library/react";
 import { useLayer } from "@core/shared-ui";

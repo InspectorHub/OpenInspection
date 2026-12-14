@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import React, { useRef } from "react";
+import { useRef } from "react";
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, cleanup, fireEvent, screen } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";

@@ -1,4 +1,3 @@
-import React from "react";
 import { cn } from "./cn";
 
 interface Tab {

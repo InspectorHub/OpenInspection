@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { Button } from "@core/shared-ui";
 import { RatingSegment, type RatingOption, type RatingTone } from "../editor-shared/RatingSegment";
 import { ConfirmDialog } from "../ConfirmDialog";
