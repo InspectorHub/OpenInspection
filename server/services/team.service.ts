@@ -80,7 +80,7 @@ export class TeamService {
                 .from(tenants).where(eq(tenants.id, tenantId)).limit(1),
         ]);
 
-        const maxUsers = tenantRecord[0]?.maxUsers ?? 3;
+        const maxUsers = tenantRecord[0]?.maxUsers ?? 5;
         const readThrough = <T extends { permissionOverrides: unknown }>(rows: T[]) => rows.map(r => ({ ...r, permissionOverrides: coerceOverrides(r.permissionOverrides) })); // rows stored before `financial` was split are read through
         return { activeUsers: readThrough(activeUsers), pendingInvites: readThrough(pendingInvites), maxUsers };
     }

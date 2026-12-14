@@ -95,7 +95,7 @@ describe('getSeatUsage', () => {
     });
 
     it('returns remaining = Infinity when maxUsers is 0 (unlimited sentinel)', async () => {
-        // The schema column is NOT NULL with default 3, so unlimited is
+        // The schema column is NOT NULL with default 5, so unlimited is
         // expressed as 0 in DB. The helper treats 0/null as unlimited.
         await seedTenant('t1', 0);
         await seedUsers('t1', 3);

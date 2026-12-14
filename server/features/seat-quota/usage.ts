@@ -9,7 +9,7 @@ import { computeSeatsHeld, computeSeatsUsed } from '../../lib/middleware/seat-gu
  * `max` mirrors the tenant's seat cap: a positive integer for capped plans,
  * or `null` for "unlimited" deployments (e.g. self-hosted standalone or a
  * future enterprise tier). The DB column `tenants.max_users` is NOT NULL
- * with a default of 3, and unlimited is currently expressed as `0` — this
+ * with a default of 5, and unlimited is currently expressed as `0` — this
  * helper normalises both `0` and a literal `null` to `max: null` so callers
  * can branch on a single shape.
  *
@@ -95,7 +95,7 @@ export async function getSeatUsage(
             .from(tenants)
             .where(eq(tenants.id, tenantId))
             .limit(1),
-        // Every member counts as one seat. Defer to the shared pure helper so
+        // Only seat roles count. Defer to the shared pure helper so
         // settings-billing and the invite middleware all agree on "used".
         drizzleDb
             .select({ id: users.id, role: users.role })
@@ -107,7 +107,7 @@ export async function getSeatUsage(
             .where(and(...inviteConditions)),
     ]);
 
-    // Normalise: schema stores `max_users` NOT NULL with default 3, and uses
+    // Normalise: schema stores `max_users` NOT NULL with default 5, and uses
     // `0` to mean "unlimited". Surface both `0` and `null` as `max: null` so
     // callers see a single sentinel.
     const rawMax = tenantRow[0]?.maxUsers;

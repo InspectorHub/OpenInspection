@@ -2,7 +2,7 @@
  * Billing summary aggregator.
  *
  * Pure helper used by both `GET /api/billing/summary` (this repo) and
- * the SettingsTeam page's "billing pointer" card. Every member counts as
+ * the SettingsTeam page's "billing pointer" card. Only seat roles count as
  * one seat; the `permanent` / `guests` fields are retained for response
  * shape stability (guests are always 0 since the guest subsystem was
  * removed — `expires_at` is DEAD).
