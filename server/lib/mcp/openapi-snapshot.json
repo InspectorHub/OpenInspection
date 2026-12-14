@@ -13730,7 +13730,7 @@
       "body": null
     },
     "summary": "Get tenant seat-quota summary (permanent + guests + cap)",
-    "description": "Returns the company's seat summary: its tier, the user cap (maxUsers, 1 when unset), and seatsUsed, which counts current non-removed members and excludes invitations not yet accepted. permanent mirrors seatsUsed and guests is always 0, kept only for response shape. When the deployment has a billing portal configured, portalUrl points to its billing page; otherwise it is omitted. Read-only and never contacts a payment provider. Available to owner and manager roles; inspectors and staff get 403. Returns 404 if the company record is missing."
+    "description": "Returns the company's seat summary: its tier, the user cap (maxUsers, 1 when unset), and seatsUsed, which counts current non-removed members in seat roles (owner, manager, inspector) and excludes invitations not yet accepted. permanent mirrors seatsUsed and guests is always 0, kept only for response shape. When the deployment has a billing portal configured, portalUrl points to its billing page; otherwise it is omitted. Read-only and never contacts a payment provider. Available to owner and manager roles; inspectors and staff get 403. Returns 404 if the company record is missing."
   },
   {
     "operationId": "listBookingAgreements",
@@ -16315,7 +16315,7 @@
       "body": null
     },
     "summary": "List team members and pending invites",
-    "description": "Lists the company's team: members (non-removed users) with id, name, email, role, permission overrides, whether two-factor sign-in is enabled (the flag only, never secrets), creation time and last active time; the pending invitations, each with its accept link, returned only to owner and manager callers (an inspector gets an empty invites list, because the accept link is a bearer credential for the invited role); and maxUsers, the seat cap (3 when the company has none recorded). Accepted, expired or cancelled invitations are not listed. Not paginated. Read-only. Available to owner, manager and inspector roles; invitations are included for owner and manager only. Callers below owner and manager receive each member's id, name and role only (and email when they hold the scheduleOthers capability), without permission overrides, the two-factor flag, creation time or last active time."
+    "description": "Lists the company's team: members (non-removed users) with id, name, email, role, permission overrides, whether two-factor sign-in is enabled (the flag only, never secrets), creation time and last active time; the pending invitations, each with its accept link, returned only to owner and manager callers (an inspector gets an empty invites list, because the accept link is a bearer credential for the invited role); and maxUsers, the seat cap (5 when the company has none recorded). Accepted, expired or cancelled invitations are not listed. Not paginated. Read-only. Available to owner, manager and inspector roles; invitations are included for owner and manager only. Callers below owner and manager receive each member's id, name and role only (and email when they hold the scheduleOthers capability), without permission overrides, the two-factor flag, creation time or last active time."
   },
   {
     "operationId": "listTenantAgreements",
