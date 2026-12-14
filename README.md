@@ -13,7 +13,7 @@
 > 🧪 **Try it in 60 seconds — no install, no credit card.**
 > [**Start free on inspectorhub.io →**](https://inspectorhub.io/register)
 >
-> Activation-link signup; the hosted service has a free plan that needs no card. Your workspace ships pre-loaded with starter templates + canned comments so you can click through a real inspection immediately. The app is the same open-source codebase you can run yourself. The engine can export inspections, results, templates and agreement records as JSON, plus contacts, members and inspections as CSV. It does not yet export photos, report PDFs, settings or invoices, and the JSON export cannot be re-imported, so moving a workspace between deployments is not automatic today.
+> Activation-link signup; the hosted service has a free plan that needs no card. Your workspace ships pre-loaded with starter templates + canned comments so you can click through a real inspection immediately. The app is the same open-source codebase you can run yourself. The engine can export inspections, results, templates and agreement records as JSON, plus contacts, members and inspections as CSV. That JSON/CSV download does not include photos, report PDFs, settings or invoices and cannot itself be re-imported; moving a workspace between deployments uses the desktop app's full data package instead (see [Moving a company to your own deployment](docs/operate/move-to-self-host.md)).
 
 ---
 
@@ -33,14 +33,16 @@ OpenInspection is [open source home inspection software](https://inspectorhub.io
 - 3-pane editor; a new workspace starts with 250+ canned comments, 80 repair items, 4 rating systems and 7 inspection templates (residential, pre-listing, new construction ×2, sewer scope, radon, mold)
 - Keyboard-driven: `1`-`5` ratings, `/` canned-comment library, `;` snippets, `?` cheatsheet, `⌘K` palette in the workspace
 - Simultaneous editing — inspection results are a Yjs CRDT in a Durable Object
-- Installable PWA; field data is offline-capable (the results document buffers in IndexedDB and merges on reconnect). Item photos, crops and annotations taken offline are held in IndexedDB and upload when the connection returns. Photos attached to a defect and video upload in the web app need a connection (the add-video control is disabled while offline)
-- Migrate from Spectora through the import wizard, which shows what the conversion produced before anything is written
-- Native client: [OpenInspection-App](https://github.com/InspectorHub/OpenInspection-App) is the offline-first native client, built with Capacitor, in its own AGPL-3.0 repository; it talks to this engine through the generated API contract. Android builds are published as signed APKs on its Releases page; iOS and a Windows client (Electron) are in development and not yet publicly available
+- Installable PWA; field data is offline-capable (the results document buffers in IndexedDB and merges on reconnect). Item photos, crops and annotations taken offline are held in IndexedDB and upload when the connection returns. Photos attached to a defect queue the same way; only video upload in the web app needs a connection (the add-video control is disabled while offline)
+- Migrate through the import wizard — Spectora, Home Inspector Pro and generic CSV template importers, contacts/members spreadsheet import, and assisted conversion for other platforms' data — which shows what the conversion produced before anything is written
+- Native client: [OpenInspection-App](https://github.com/InspectorHub/OpenInspection-App) is the offline-first native client, built with Capacitor, in its own AGPL-3.0 repository; it talks to this engine through the generated API contract. Android (signed APK) and Windows (Electron installer) builds are published on its Releases page (v0.1.2); iOS is TestFlight/invite-only and not yet publicly available
 
 ### Customer experience
 - Company-level public booking widget (`/book/<slug>`) with auto-assignment, optional inspector choice, and Turnstile bot protection
 - E-sign agreements with Ed25519 audit chain — server-rendered signed PDF + Certificate of Completion via Browser Run, evidence-pack zip with email delivery, public verifier URL (`/v/<token>`) with QR code on PDFs + offline self-verify (`/verify`) that does not depend on the server, optional inspector pre-sign
-- Branded report viewer with print-as-PDF
+- Branded report viewer with print-as-PDF, an optional summary page (template opt-in) and a standalone summary PDF download
+- Per-item custom rating words, and public booking that can collect a deposit or card hold before confirming (when a deposit policy is set)
+- Full data package export/import through the desktop app for moving a workspace between deployments
 
 ### Agent / referral
 - Agent CRM with referral tracking
@@ -54,7 +56,7 @@ OpenInspection is [open source home inspection software](https://inspectorhub.io
 
 ## Why OpenInspection
 
-- **Open**: the whole stack is AGPL-3.0 source you can read, fork and run yourself, and the engine can export a company's inspections, results, templates and agreement records as JSON (`GET /api/admin/export`, see the API reference), plus contacts, members and inspections as CSV. Photos, report PDFs, settings and invoices are not part of the export, and the JSON cannot be re-imported.
+- **Open**: the whole stack is AGPL-3.0 source you can read, fork and run yourself, and the engine can export a company's inspections, results, templates and agreement records as JSON (`GET /api/admin/export`, see the API reference), plus contacts, members and inspections as CSV. Photos, report PDFs, settings and invoices are not part of that JSON/CSV download, and the JSON cannot itself be re-imported — the desktop app's full data package is the workspace-move path.
 - **Cheap to run**: a solo inspector's whole year fits in Cloudflare's smallest paid Workers plan, plus a domain (~$10/yr). The free plan is enough to try it and enough to deploy it, but ⚠️ **not enough to run it**: its CPU ceiling is in the low milliseconds and this application's p95 request is ~49ms (measured over seven days of live traffic, 2026-09-05). A statutory-form render alone is ~470ms.
 - **Yours**: fork it, change templates, add integrations.
 - **Fast**: runs at the Cloudflare edge; over seven days of live traffic a request used a median of 8 ms of CPU and 49 ms at p95 (2026-09-05); this excludes network distance and heavy renders such as statutory forms.
@@ -70,12 +72,12 @@ Run it hosted, or deploy it yourself — two ways to set up a new instance, then
 
 ### 1. Try the hosted service (no deployment)
 
-Want to evaluate the product without running any infrastructure? Register at [**inspectorhub.io/register**](https://inspectorhub.io/register) with your email, click the activation link, and a workspace is created for you — the app lives at `app.inspectorhub.io`. This is the managed edition of this exact codebase (there is a free plan, no card needed), pre-loaded with starter templates so you can click through a real inspection immediately. You can download your data from Settings, Data (JSON and CSV). A hosted workspace cannot yet be loaded into a self-hosted deployment automatically; see the export limits above.
+Want to evaluate the product without running any infrastructure? Register at [**inspectorhub.io/register**](https://inspectorhub.io/register) with your email, click the activation link, and a workspace is created for you — the app lives at `app.inspectorhub.io`. This is the managed edition of this exact codebase (there is a free plan, no card needed), pre-loaded with starter templates so you can click through a real inspection immediately. You can download your data from Settings, Data (JSON and CSV). A hosted workspace can be moved into a self-hosted deployment with the desktop app's full data package; the JSON/CSV download alone cannot do it.
 
 ### 2. Deploy to Cloudflare (one-click)
 
 1. Click the **Deploy to Cloudflare** button above and follow the wizard. The DEPLOY was verified end-to-end on the Cloudflare Workers **Free** plan (2026-05-31), and the wizard's "Workers Paid" notice banner is **non-blocking** — the deploy completes. ⚠️ That verified the install, not the running application: under real traffic the free plan's CPU ceiling returns HTTP 1102 on ordinary pages (observed 2026-09-05). Plan for a paid Workers plan before putting it in front of clients.
-2. Cloudflare reads the committed `wrangler.jsonc` (which carries **placeholder IDs only**) and **auto-provisions and binds** the required resources — D1 (`DB`), KV (`TENANT_CACHE`), R2 (`PHOTOS`), the `BROWSER` binding, the Durable Objects and the Workflow — injecting the real resource IDs for you. There is no manual ID editing.
+2. Cloudflare reads the committed `wrangler.jsonc` (which carries **placeholder IDs only**) and **auto-provisions and binds** the required resources — D1 (`DB`), KV (`TENANT_CACHE` and `OAUTH_KV`), R2 (`PHOTOS`), the two queues (`CRON_QUEUE`, `WORD_EXPORT_QUEUE`), the `BROWSER` binding, the Durable Objects and the Workflow — injecting the real resource IDs for you. There is no manual ID editing.
 3. After the deploy finishes, visit `/setup` on your new Worker URL and enter your **`SETUP_CODE`** to create the first admin account. For the zero-setup path, the wizard reads [`.dev.vars.example`](.dev.vars.example) and surfaces `SETUP_CODE` as a secret field you fill in **during** the deploy — that is the value you type at `/setup`. It must be any value of at least 6 characters. `/setup` is gated solely on this secret: if `SETUP_CODE` is unset the endpoint refuses to proceed, so an unprovisioned Worker can't be claimed. You can change it later in the dashboard under **Settings → Variables and Secrets**.
 
 Deep dive: [`docs/operate/deploy.md`](docs/operate/deploy.md).
@@ -86,7 +88,7 @@ Deep dive: [`docs/operate/deploy.md`](docs/operate/deploy.md).
 git clone https://github.com/InspectorHub/OpenInspection
 cd OpenInspection
 npm install
-npm run setup:cloudflare    # provisions D1/KV/R2 + writes real IDs to a gitignored wrangler.local.jsonc
+npm run setup:cloudflare    # provisions D1/KV (incl. OAUTH_KV)/R2/queues + writes real IDs to a gitignored wrangler.local.jsonc
 npm run deploy              # full react-router build, then wrangler deploy
 ```
 

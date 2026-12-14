@@ -73,7 +73,7 @@ When an inspection is published:
 1. `inspections.status` is set to `'published'`
 2. A report version snapshot is created (`report_versions` table)
 3. Email sent to client with report link
-4. Report rendered as HTML with print stylesheet — users invoke `window.print()` for PDF
+4. Report rendered as HTML with print stylesheet; PDF download (full report, and standalone summary PDF when the template enables the summary page) renders through the export bar
 
 Report viewer: `app/routes/public/report.tsx` (card-stack layout with section navigation).
 
@@ -98,9 +98,9 @@ See [AI](../integrations/ai.md).
 | Endpoint | Role | Purpose |
 |---|---|---|
 | `GET /api/inspections/templates` | Any | List templates |
-| `POST /api/inspections/templates` | admin/owner | Create (name + schema JSON) |
-| `PUT /api/inspections/templates/:id` | admin/owner | Update, bumps version |
-| `DELETE /api/inspections/templates/:id` | admin/owner | Delete (409 if in use) |
+| `POST /api/inspections/templates` | owner/manager | Create (name + schema JSON) |
+| `PUT /api/inspections/templates/:id` | owner/manager | Update, bumps version |
+| `DELETE /api/inspections/templates/:id` | owner/manager | Delete (409 if in use) |
 
 Bringing templates over from another product is not an endpoint on this router: it goes through the import wizard at `/settings/imports?intent=templates.create`, which asks which product the file came from, shows what the conversion produced before anything is written, and stages the run so it can be reviewed and repaired.
 
@@ -115,7 +115,7 @@ Public booking: the page is a React Router route at `/book/:tenant`, and its dat
 ## 8. Execution Flow
 
 ```
-1. Admin/inspector creates inspection
+1. Owner/manager/inspector creates inspection
    → selects template, assigns inspector, enters address + client info
 
 2. Inspector opens inspection in the editor (/inspections/:id/edit)
@@ -126,8 +126,8 @@ Public booking: the page is a React Router route at `/book/:tenant`, and its dat
 3. Inspector photographs defects
    → POST /api/inspections/:id/upload → R2
    → online: uploaded straight away. Offline, item photos, crops and annotations
-     queue in IndexedDB and upload when the connection returns; photos attached
-     to a defect and web video upload need a connection
+     queue in IndexedDB and upload when the connection returns, defect photos
+     included; only web video upload needs a connection
 
 4. The Durable Object merges and persists
    → edits sync over the collab WebSocket; the DO is the only writer of

@@ -35,6 +35,7 @@ deferred.
 | [`operate/rotate-jwt-keyring.md`](operate/rotate-jwt-keyring.md) | Rotating the ES256 JWT keyring without invalidating live sessions |
 | [`operate/security-headers.md`](operate/security-headers.md) | Response security headers on pages and the API, the report-only CSP, reading `csp_report` log lines, tightening to enforcement |
 | [`operate/durable-object-jurisdiction.md`](operate/durable-object-jurisdiction.md) | Pinning Durable Objects to a jurisdiction: the `DO_JURISDICTION` setting, what it does not move, copying existing documents in batches, conflicts, deletes, and what to verify |
+| [`operate/data-package.md`](operate/data-package.md) | Tenant data packages: desktop export, offline verification, restore |
 | [`operate/legacy-share-tokens.md`](operate/legacy-share-tokens.md) | The 30-day report link token: what it can do, its roles, and when the bridge will be removed |
 
 ## Using the product
@@ -109,6 +110,8 @@ auth, validation, logging, tenancy, schema).
 | [`reference/api.md`](reference/api.md) | REST endpoints and auth patterns. Live OpenAPI at `/doc`, Swagger UI at `/ui` |
 | [`reference/database.md`](reference/database.md) | D1 schema, drizzle-kit schema-first migration flow |
 | [`reference/database-schema.md`](reference/database-schema.md) | Every table and column, generated from the schema (`npm run docs:schema`) |
+| [`reference/environment-variables.md`](reference/environment-variables.md) | Worker environment variables and secrets |
+| [`reference/data-package-format.md`](reference/data-package-format.md) | Data package on-disk format and limits |
 | [`reference/roles.md`](reference/roles.md) | The four roles, the capability toggles, mapping from Spectora / ISN |
 | [`reference/deployment-modes.md`](reference/deployment-modes.md) | What differs between `standalone` and `saas`, capability by capability (generated) |
 
@@ -136,6 +139,7 @@ Written for auditors and reviewers, not for engineers.
 | [`compliance/ai-data-flow.md`](compliance/ai-data-flow.md) | Field by field, what leaves the process when an AI feature runs |
 | [`compliance/destruction-evidence.md`](compliance/destruction-evidence.md) | What proves a workspace was destroyed, how it is written, and the 3-year retention |
 | [`compliance/erasure-heuristic-limits.md`](compliance/erasure-heuristic-limits.md) | What the erasure PII gate can and cannot see |
+| [`compliance/retention-policy.md`](compliance/retention-policy.md) | Retention windows and actions |
 | [`compliance/report-view-lia.md`](compliance/report-view-lia.md) | Legitimate Interests Assessment for report delivery confirmation |
 
 ---
