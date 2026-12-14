@@ -233,7 +233,7 @@
     "@stripe/react-stripe-js": "^6.5.0",
     "@stripe/stripe-js": "^10.5.0",
     "@types/sortablejs": "^1.15.9",
-    "agents": "0.35.1",
+    "agents": "0.36.0",
     "docx": "^9.16.2",
     "dompurify": "^3.5.1",
     "drizzle-orm": "^0.45.4",
@@ -341,7 +341,7 @@
     "wrangler": "$wrangler"
   },
   "optionalDependencies": {
-    "@rolldown/binding-linux-x64-gnu": "1.4.0",
+    "@rolldown/binding-linux-x64-gnu": "1.5.0",
     "lightningcss-linux-x64-gnu": "1.33.0"
   },
   "engines": {
