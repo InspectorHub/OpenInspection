@@ -172,6 +172,7 @@ bookingProfileRoutes.openapi(companyProfileRoute, async (c) => {
             // from the company's STORED keys: this route resolves its company from
             // the slug, so `c.env` here does not carry them.
             paymentsAvailable: await companyStripeKeysComplete({ env: c.env, profile: c.var.profile, tenantId: tenantRow.id }), // projection-allow: a boolean only; never a key
+            // projection-allow: each service is rebuilt from id, name, price, duration and the projected deposit policy only
             services: visible.map(s => ({
                 id: s.id, name: s.name, price: Number(s.price || 0), duration: Number(s.durationMinutes || 60),
                 depositPolicy: projectDepositPolicy(s.depositPolicy),

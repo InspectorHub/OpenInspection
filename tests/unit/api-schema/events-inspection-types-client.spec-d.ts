@@ -1,4 +1,6 @@
 import { describe, it, expectTypeOf } from 'vitest';
+// Hono 5 types client responses as JSONParsed<...>: optional fields gain `| undefined`.
+import type { JSONParsed } from 'hono/utils/types';
 import { hc } from 'hono/client';
 import type { Hono } from 'hono';
 import type { InferRequestType, InferResponseType } from 'hono/client';
@@ -33,8 +35,8 @@ describe('EventsApi client', () => {
     });
 
     it('types the converted routes from their declared schemas', () => {
-        expectTypeOf<InferResponseType<EventsClient['event-types']['$get'], 200>>().toEqualTypeOf<z.output<typeof EventTypeListResponseSchema>>();
-        expectTypeOf<InferResponseType<EventsClient['inspections'][':inspectionId']['events']['$get'], 200>>().toEqualTypeOf<z.output<typeof InspectionEventListResponseSchema>>();
+        expectTypeOf<InferResponseType<EventsClient['event-types']['$get'], 200>>().toEqualTypeOf<JSONParsed<z.output<typeof EventTypeListResponseSchema>>>();
+        expectTypeOf<InferResponseType<EventsClient['inspections'][':inspectionId']['events']['$get'], 200>>().toEqualTypeOf<JSONParsed<z.output<typeof InspectionEventListResponseSchema>>>();
         expectTypeOf<keyof InferRequestType<EventsClient['inspections'][':inspectionId']['events']['$get']>['param']>().toEqualTypeOf<'inspectionId'>();
         expectTypeOf<keyof InferRequestType<EventsClient['events'][':id']['$delete']>['param']>().toEqualTypeOf<'id'>();
         expectTypeOf<InferResponseType<EventsClient['events'][':id']['$delete'], 200>>().toEqualTypeOf<{ success: true }>();
@@ -59,7 +61,7 @@ describe('InspectionTypesApi client', () => {
         type Listed = InferResponseType<TypesClient['inspection-types']['$get'], 200>;
         expectTypeOf<Listed['data']>().toEqualTypeOf<z.output<typeof InspectionTypeSchema>[]>();
         type Created = InferResponseType<TypesClient['inspection-types']['$post'], 201>;
-        expectTypeOf<Created['data']>().toEqualTypeOf<z.output<typeof CreatedInspectionTypeSchema>>();
+        expectTypeOf<Created['data']>().toEqualTypeOf<JSONParsed<z.output<typeof CreatedInspectionTypeSchema>>>();
         type Create = InferRequestType<TypesClient['inspection-types']['$post']>;
         expectTypeOf<Create['json']>().toEqualTypeOf<z.input<typeof CreateInspectionTypeSchema>>();
         type Update = InferRequestType<TypesClient['inspection-types'][':id']['$put']>;

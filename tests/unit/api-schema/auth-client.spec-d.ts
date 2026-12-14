@@ -1,4 +1,6 @@
 import { describe, it, expectTypeOf } from 'vitest';
+// Hono 5 types client responses as JSONParsed<...>: optional fields gain `| undefined`.
+import type { JSONParsed } from 'hono/utils/types';
 import { hc } from 'hono/client';
 import type { Hono } from 'hono';
 import type { InferRequestType, InferResponseType } from 'hono/client';
@@ -64,7 +66,7 @@ describe('CoreAuthApi client', () => {
         type Login = InferRequestType<Client['login']['$post']>;
         expectTypeOf<Login['json']>().toEqualTypeOf<z.input<typeof LoginSchema>>();
         type LoggedIn = InferResponseType<Client['login']['$post'], 200>;
-        expectTypeOf<LoggedIn>().toEqualTypeOf<z.output<typeof LoginResponseSchema>>();
+        expectTypeOf<LoggedIn>().toEqualTypeOf<JSONParsed<z.output<typeof LoginResponseSchema>>>();
         type Change = InferRequestType<Client['change-password']['$post']>;
         expectTypeOf<Change['json']>().toEqualTypeOf<z.input<typeof ChangePasswordSchema>>();
         expectTypeOf<Client['setup-status']>().toHaveProperty('$get');
@@ -75,13 +77,13 @@ describe('CoreAuthApi client', () => {
         type Verify = InferRequestType<Client['2fa']['verify']['$post']>;
         expectTypeOf<Verify['json']>().toEqualTypeOf<z.input<typeof TotpVerifySchema>>();
         type Setup = InferResponseType<Client['2fa']['setup']['$post'], 200>;
-        expectTypeOf<Setup>().toEqualTypeOf<z.output<typeof TotpSetupResponseSchema>>();
+        expectTypeOf<Setup>().toEqualTypeOf<JSONParsed<z.output<typeof TotpSetupResponseSchema>>>();
         type SecondFactor = InferRequestType<Client['login']['2fa']['$post']>;
         expectTypeOf<SecondFactor['json']>().toEqualTypeOf<z.input<typeof TotpLoginSchema>>();
         type SignedIn = InferResponseType<Client['login']['2fa']['$post'], 200>;
-        expectTypeOf<SignedIn>().toEqualTypeOf<z.output<typeof Login2faResponseSchema>>();
+        expectTypeOf<SignedIn>().toEqualTypeOf<JSONParsed<z.output<typeof Login2faResponseSchema>>>();
         type LoggedOut = InferResponseType<Client['logout']['$post'], 200>;
-        expectTypeOf<LoggedOut>().toEqualTypeOf<z.output<typeof SuccessResponseSchema>>();
+        expectTypeOf<LoggedOut>().toEqualTypeOf<JSONParsed<z.output<typeof SuccessResponseSchema>>>();
         expectTypeOf<Client['me']>().toHaveProperty('$get');
         expectTypeOf<Client['profile']>().toHaveProperty('$patch');
         expectTypeOf<Client['sso']>().toHaveProperty('$get');

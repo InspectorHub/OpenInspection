@@ -1,4 +1,6 @@
 import { describe, it, expectTypeOf } from 'vitest';
+// Hono 5 types client responses as JSONParsed<...>: optional fields gain `| undefined`.
+import type { JSONParsed } from 'hono/utils/types';
 import { hc } from 'hono/client';
 import type { Hono } from 'hono';
 import type { InferRequestType, InferResponseType } from 'hono/client';
@@ -181,7 +183,7 @@ describe('InspectionsApi client', () => {
         expectTypeOf<Add['json']>().toEqualTypeOf<z.input<typeof AddInspectionServiceSchema>>();
         expectTypeOf<keyof Add['param']>().toEqualTypeOf<'id'>();
         type Added = InferResponseType<Client[':id']['services']['$post'], 201>;
-        expectTypeOf<Added>().toEqualTypeOf<z.output<typeof InspectionServiceResponseSchema>>();
+        expectTypeOf<Added>().toEqualTypeOf<JSONParsed<z.output<typeof InspectionServiceResponseSchema>>>();
         type Batch = InferRequestType<Client[':id']['results']['batch']['$post']>;
         expectTypeOf<Batch['json']>().toEqualTypeOf<z.input<typeof ResultsBatchSchema>>();
         type Batched = InferResponseType<Client[':id']['results']['batch']['$post'], 200>;
@@ -192,7 +194,7 @@ describe('InspectionsApi client', () => {
         type Reinspect = InferRequestType<Client[':id']['reinspect']['$post']>;
         expectTypeOf<Reinspect['json']>().toEqualTypeOf<z.input<typeof CreateReinspectionSchema>>();
         type Completed = InferResponseType<Client[':id']['complete']['$post'], 200>;
-        expectTypeOf<Completed>().toEqualTypeOf<z.output<typeof SuccessResponseSchema>>();
+        expectTypeOf<Completed>().toEqualTypeOf<JSONParsed<z.output<typeof SuccessResponseSchema>>>();
         expectTypeOf<Client[':id']['publish']>().toHaveProperty('$post');
         // The confirm route is defined in publish-routes.ts and the agent routes in report-delivery-routes.ts.
         expectTypeOf<Client[':id']['confirm']>().toHaveProperty('$post');

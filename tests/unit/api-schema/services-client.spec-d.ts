@@ -1,4 +1,6 @@
 import { describe, it, expectTypeOf } from 'vitest';
+// Hono 5 types client responses as JSONParsed<...>: optional fields gain `| undefined`.
+import type { JSONParsed } from 'hono/utils/types';
 import { hc } from 'hono/client';
 import type { Hono } from 'hono';
 import type { InferRequestType, InferResponseType } from 'hono/client';
@@ -54,9 +56,9 @@ describe('ServicesApi client', () => {
         type Create = InferRequestType<Client['index']['$post']>;
         expectTypeOf<Create['json']>().toEqualTypeOf<z.input<typeof CreateServiceSchema>>();
         type Created = InferResponseType<Client['index']['$post'], 201>;
-        expectTypeOf<Created>().toEqualTypeOf<z.output<typeof ServiceResponseSchema>>();
+        expectTypeOf<Created>().toEqualTypeOf<JSONParsed<z.output<typeof ServiceResponseSchema>>>();
         type List = InferResponseType<Client['index']['$get'], 200>;
-        expectTypeOf<List>().toEqualTypeOf<z.output<typeof ServiceListResponseSchema>>();
+        expectTypeOf<List>().toEqualTypeOf<JSONParsed<z.output<typeof ServiceListResponseSchema>>>();
         type Update = InferRequestType<Client[':id']['$put']>;
         expectTypeOf<Update['json']>().toEqualTypeOf<z.input<typeof UpdateServiceSchema>>();
         expectTypeOf<keyof Update['param']>().toEqualTypeOf<'id'>();
