@@ -81,7 +81,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0 }
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version: 22.22.x, cache: npm }
+        with: { node-version-file: '.nvmrc', cache: npm }
       # Restore the generated i18n output BEFORE install: `npm ci` runs `prepare`, which
       # compiles it (via the stamped script), so a hit turns that into a skip.
       - uses: ./.github/actions/i18n-cache
@@ -149,7 +149,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0 }
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version: 22.22.x, cache: npm }
+        with: { node-version-file: '.nvmrc', cache: npm }
       # Restore the generated i18n output BEFORE install: `npm ci` runs `prepare`, which
       # compiles it (via the stamped script), so a hit turns that into a skip.
       - uses: ./.github/actions/i18n-cache
@@ -202,7 +202,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0 }
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version: 22.22.x, cache: npm }
+        with: { node-version-file: '.nvmrc', cache: npm }
       # Restore the generated i18n output BEFORE install: `npm ci` runs `prepare`, which
       # compiles it (via the stamped script), so a hit turns that into a skip.
       - uses: ./.github/actions/i18n-cache
@@ -317,7 +317,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0 }
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version: 22.22.x, cache: npm }
+        with: { node-version-file: '.nvmrc', cache: npm }
       # Restore the generated i18n output BEFORE install: `npm ci` runs `prepare`, which
       # compiles it (via the stamped script), so a hit turns that into a skip.
       - uses: ./.github/actions/i18n-cache
@@ -357,7 +357,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0 }
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version: 22.22.x, cache: npm }
+        with: { node-version-file: '.nvmrc', cache: npm }
       - run: npm ci --prefer-offline --no-audit --no-fund
       - run: npm run test:contract
 
@@ -374,7 +374,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0 }
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version: 22.22.x, cache: npm }
+        with: { node-version-file: '.nvmrc', cache: npm }
       # Restore the generated i18n output BEFORE install: `npm ci` runs `prepare`, which
       # compiles it (via the stamped script), so a hit turns that into a skip.
       - uses: ./.github/actions/i18n-cache
@@ -406,7 +406,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0 }
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version: 22.22.x, cache: npm }
+        with: { node-version-file: '.nvmrc', cache: npm }
       # Restore the generated i18n output BEFORE install: `npm ci` runs `prepare`, which
       # compiles it (via the stamped script), so a hit turns that into a skip.
       - uses: ./.github/actions/i18n-cache
@@ -447,7 +447,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0 }
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version: 22.22.x, cache: npm }
+        with: { node-version-file: '.nvmrc', cache: npm }
       - run: npm ci --prefer-offline --no-audit --no-fund
       - run: npm run gen-version
       - run: npm run build
@@ -581,7 +581,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22.22.x
+          node-version-file: '.nvmrc'
           cache: npm
 
       - name: Install dependencies
