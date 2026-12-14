@@ -577,7 +577,7 @@ Advisory same-day-hour collision check for one inspector. Returns the colliding 
 ### AI Assist
 
 #### `POST /api/ai/comment-assist`
-Rewrite a rough inspector note into a professional, objective comment using Gemini 1.5 Flash.
+Rewrite a rough inspector note into a professional, objective comment using the configured OpenAI-compatible endpoint (`AI_BASE_URL` / `AI_MODEL`, or the company's own).
 
 **Roles:** any authenticated user
 
@@ -604,7 +604,7 @@ Rewrite a rough inspector note into a professional, objective comment using Gemi
 ---
 
 #### `POST /api/ai/auto-summary`
-Generate a high-level defect summary from an inspection's collected results using Gemini 1.5 Flash.
+Generate a high-level defect summary from an inspection's collected results using the configured OpenAI-compatible endpoint (`AI_BASE_URL` / `AI_MODEL`, or the company's own).
 
 **Roles:** any authenticated user
 

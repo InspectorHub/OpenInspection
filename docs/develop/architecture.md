@@ -8,7 +8,7 @@ OpenInspection is a home inspection app deployed as a single Cloudflare Worker (
 
 | Layer | Tech |
 |---|---|
-| Edge runtime | Cloudflare Workers (Free tier sufficient for solo inspectors) |
+| Edge runtime | Cloudflare Workers (paid plan recommended for real traffic; Free tier CPU ceiling is too low — see Cost model) |
 | API routing | [Hono](https://hono.dev) + Zod OpenAPI (typed JSON API) |
 | Frontend | [React Router v8](https://reactrouter.com) + React 19 + Vite |
 | ORM + DB | [Drizzle](https://orm.drizzle.team) + Cloudflare D1 (SQLite) |
@@ -369,27 +369,19 @@ The DI proxy in `server/lib/middleware/di.ts` lazy-instantiates each service on 
 - **Shared UI**: `packages/shared-ui/` provides the design-system components (Button, Pill, Card, …) consumed by the frontend; its `src/index.ts` is the list.
 - **Dark mode**: `data-color-scheme` attribute on `<html>`, managed by `useTheme` hook (auto/light/dark).
 
-### Future app path
+### App surfaces
 
 1. **PWA** (current) — installable, and offline-capable for field data: the
    results document is a Yjs CRDT buffered in IndexedDB and merged on reconnect
-   (see [`../concepts/collab-editing.md`](../concepts/collab-editing.md)). The
-   `useOfflineQueue` hook this line used to name was retired with the rest of
-   the bespoke offline layer in #181. Item photos, crops and annotations
-   taken offline queue in IndexedDB and upload on reconnect
-   (`app/lib/field/web-media-store.ts`); photos attached to a defect and web
-   video upload still require a connection, because they write to R2 and are
-   not queued.
-2. **A native client** (direction, unspecified) — designed for the field rather
-   than inherited from the browser: capture, local storage, sync and conflict
-   resolution are the requirement, not follow-ups to a shell.
-
-**Capacitor was on this list and is not any more** (2026-08-18). It was a
-WebView wrapper with native camera and offline capture deferred to later work,
-and those deferred items are the actual requirement — an inspector works
-basements and crawlspaces with no usable connection. That is a judgement about
-what this product needs, not about the tool. Until a native client exists,
-responsive web is the field surface.
+   (see [`../concepts/collab-editing.md`](../concepts/collab-editing.md)).
+   Item photos, crops, annotations and defect photos taken offline queue in
+   IndexedDB and upload on reconnect (`app/lib/field/web-media-store.ts`);
+   only web video upload requires a connection, because clips are not queued.
+2. **Native client** — [OpenInspection-App](https://github.com/InspectorHub/OpenInspection-App),
+   a Capacitor client in its own repository, talks to this engine through the
+   generated API contract (see [`native-clients.md`](native-clients.md)).
+   Android (signed APK) and Windows (Electron installer) builds are published
+   on its Releases page; iOS is TestFlight/invite-only.
 
 ## Authoring surfaces
 
@@ -616,7 +608,7 @@ ones. Measure a real deployment and tune `maxBatch` down until every invocation 
 under **5 ms** — half the ceiling, so growth does not immediately re-break it — before treating
 the free-tier claim as re-established.
 
-## Cost model (Cloudflare Free tier)
+## Cost model (Cloudflare plans)
 
 | Resource | Free limit | Typical inspector usage |
 |---|---|---|
@@ -628,7 +620,7 @@ the free-tier claim as re-established.
 | KV reads | 100k/day | < 10/request avg |
 | Workflows | 100k/day | one per booking |
 
-A solo inspector doing 50 inspections/month uses approximately 1-2% of Free tier limits. Browser Run (server-side PDF generation) is included on the Free tier with 10 browser-minutes/day — sufficient for typical inspection volume. Wrangler `compatibility_date >= "2026-03-24"` is required to enable the `.quickAction()` API.
+Volume-wise a solo inspector doing 50 inspections/month uses approximately 1-2% of Free tier limits, but CPU is the binding constraint: measured p95 request CPU (~49ms, 2026-09-05) exceeds the Free plan ceiling, so real traffic needs the smallest paid Workers plan. The table below is the Free-tier volume picture, not a recommendation to run production on it. Browser Run (server-side PDF generation) is included on the Free tier with 10 browser-minutes/day — sufficient for typical inspection volume. Wrangler `compatibility_date >= "2026-03-24"` is required to enable the `.quickAction()` API.
 
 ## CF Workers constraints
 

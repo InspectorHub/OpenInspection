@@ -286,8 +286,8 @@ authoritative, and its next persist overwrites the blob.
   the document entry carries `pendingUpload` until then. All field data and photo
   array operations (reorder/detach/move/revert) also work offline.
 - **Network-only operations**: video upload in the web app needs a connection
-  (clips are not queued; the add-video control is disabled while offline), and
-  so do photos attached to a defect (the web queue stores item photos only).
+  (clips are not queued; the add-video control is disabled while offline).
+  Photos attached to a defect queue offline like item photos.
 
 ## Version history & restore
 
