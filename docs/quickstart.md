@@ -15,7 +15,7 @@ green deploy log.
 | Requirement | Why |
 |---|---|
 | A Cloudflare account | The whole stack runs on it — one Worker plus D1, KV and R2. The Free plan is enough to finish this guide. |
-| Node.js ≥ 22.22.0 | The version this repository builds against (`engines.node` in `package.json`). Only needed for the automated-setup path below. |
+| Node.js ≥ 24.15.0 | The version this repository builds against (`engines.node` in `package.json`). Only needed for the automated-setup path below. |
 | `wrangler login` | The automated-setup path provisions resources in your account and deploys with your credentials. Only needed for that path. |
 
 Nothing else. There is no separate database server, no container, no queue to

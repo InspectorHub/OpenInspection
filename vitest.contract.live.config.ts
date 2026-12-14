@@ -21,6 +21,9 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
     test: {
         globals: true,
+        // Vitest 5 flipped the `clearMocks` default to true; pinned false to keep
+        // the behaviour these suites were written against (see vitest.api.config.ts).
+        clearMocks: false,
         environment: 'node',
         include: ['tests/contract/**/*.live.spec.ts'],
         fileParallelism: false,

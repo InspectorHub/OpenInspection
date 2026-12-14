@@ -28,7 +28,13 @@ import { companyStripeKeysComplete } from '../../lib/integrations/stripe-keys';
 
 /** The quoted deposit as the booking page reads it: the three fields of the policy and nothing else a stored value might carry. */
 const projectDepositPolicy = (policy: DepositPolicy | null | undefined) =>
-    (policy ? { type: policy.type, percent: policy.percent, amountCents: policy.amountCents } : null);
+    (policy
+        ? {
+            type: policy.type,
+            ...(policy.percent !== undefined ? { percent: policy.percent } : {}),
+            ...(policy.amountCents !== undefined ? { amountCents: policy.amountCents } : {}),
+        }
+        : null);
 
 const tenantParam = z.string().describe('Tenant slug from the booking page URL; resolved server-side to the company.');
 
@@ -166,6 +172,7 @@ bookingProfileRoutes.openapi(companyProfileRoute, async (c) => {
             // from the company's STORED keys: this route resolves its company from
             // the slug, so `c.env` here does not carry them.
             paymentsAvailable: await companyStripeKeysComplete({ env: c.env, profile: c.var.profile, tenantId: tenantRow.id }), // projection-allow: a boolean only; never a key
+            // projection-allow: each service is rebuilt from id, name, price, duration and the projected deposit policy only
             services: visible.map(s => ({
                 id: s.id, name: s.name, price: Number(s.price || 0), duration: Number(s.durationMinutes || 60),
                 depositPolicy: projectDepositPolicy(s.depositPolicy),

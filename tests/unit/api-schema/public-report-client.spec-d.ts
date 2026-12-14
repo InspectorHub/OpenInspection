@@ -1,4 +1,6 @@
 import { describe, it, expectTypeOf } from 'vitest';
+// Hono 5 types client responses as JSONParsed<...>: optional fields gain `| undefined`.
+import type { JSONParsed } from 'hono/utils/types';
 import { hc } from 'hono/client';
 import type { InferRequestType, InferResponseType } from 'hono/client';
 import type { z } from '@hono/zod-openapi';
@@ -72,9 +74,9 @@ describe('PublicReportApi client (own routes interleaved with mounted children)'
 
     it('types the own routes from their declared schemas', () => {
         type Report = InferResponseType<Client['report'][':tenant'][':id']['$get'], 200>;
-        expectTypeOf<Report>().toEqualTypeOf<z.output<typeof PublicReportResponseSchema>>();
+        expectTypeOf<Report>().toEqualTypeOf<JSONParsed<z.output<typeof PublicReportResponseSchema>>>();
         type Invoice = InferResponseType<Client['inspections'][':id']['invoice']['$get'], 200>;
-        expectTypeOf<Invoice['data']>().toEqualTypeOf<z.output<typeof PublicInvoiceBodySchema> | null>();
+        expectTypeOf<Invoice['data']>().toEqualTypeOf<JSONParsed<z.output<typeof PublicInvoiceBodySchema> | null>>();
         type Pay = InferResponseType<Client['inspections'][':id']['pay-intent']['$post'], 200>;
         expectTypeOf<Pay['data']>().toEqualTypeOf<z.output<typeof PayIntentSchema>>();
         type Gate = InferResponseType<Client['report-gate'][':tenant'][':id']['$get'], 200>;

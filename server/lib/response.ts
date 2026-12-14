@@ -19,7 +19,7 @@ interface ApiResponse<T = unknown> {
 /**
  * Sends a successful JSON response.
  */
-export function sendSuccess<T>(c: Context, data: T, status: ContentfulStatusCode = 200, meta?: Record<string, unknown>) {
+export function sendSuccess<T>(c: Context, data: T, status: ContentfulStatusCode = 200, meta?: Record<string, unknown>): Response {
     const response: ApiResponse<T> = {
         success: true,
         data,
@@ -31,7 +31,7 @@ export function sendSuccess<T>(c: Context, data: T, status: ContentfulStatusCode
 /**
  * Sends an error JSON response.
  */
-export function sendError(c: Context, message: string, code: ErrorCode | string, status: ContentfulStatusCode = 400, details?: unknown) {
+export function sendError(c: Context, message: string, code: ErrorCode | string, status: ContentfulStatusCode = 400, details?: unknown): Response {
     const response: ApiResponse = {
         success: false,
         error: {

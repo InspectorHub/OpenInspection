@@ -1,4 +1,6 @@
 import { describe, it, expectTypeOf } from 'vitest';
+// Hono 5 types client responses as JSONParsed<...>: optional fields gain `| undefined`.
+import type { JSONParsed } from 'hono/utils/types';
 import { hc } from 'hono/client';
 import type { Hono } from 'hono';
 import type { InferRequestType, InferResponseType } from 'hono/client';
@@ -49,13 +51,13 @@ describe('TeamApi client', () => {
         type Invite = InferRequestType<Client['invite']['$post']>;
         expectTypeOf<Invite['json']>().toEqualTypeOf<z.input<typeof InviteMemberSchema>>();
         type Invited = InferResponseType<Client['invite']['$post'], 201>;
-        expectTypeOf<Invited>().toEqualTypeOf<z.output<typeof InviteResponseSchema>>();
+        expectTypeOf<Invited>().toEqualTypeOf<JSONParsed<z.output<typeof InviteResponseSchema>>>();
         type Members = InferResponseType<Client['members']['$get'], 200>;
-        expectTypeOf<Members>().toEqualTypeOf<z.output<typeof TeamMembersResponseSchema>>();
+        expectTypeOf<Members>().toEqualTypeOf<JSONParsed<z.output<typeof TeamMembersResponseSchema>>>();
         type Payroll = InferRequestType<Client['payroll-export']['$post']>;
         expectTypeOf<Payroll['json']>().toEqualTypeOf<z.input<typeof PayrollExportSchema>>();
         type Ran = InferResponseType<Client['payroll-export']['$post'], 200>;
-        expectTypeOf<Ran>().toEqualTypeOf<z.output<typeof PayrollRunResponseSchema>>();
+        expectTypeOf<Ran>().toEqualTypeOf<JSONParsed<z.output<typeof PayrollRunResponseSchema>>>();
     });
 
     it('types the mounted children', () => {

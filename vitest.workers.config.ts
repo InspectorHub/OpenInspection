@@ -100,6 +100,16 @@ export default defineConfig({
         }),
     ],
     test: {
+        // Vitest 5 flipped the `clearMocks` default to true; pinned false to keep
+        // the behaviour these suites were written against (see vitest.api.config.ts).
+        clearMocks: false,
+        // Vitest 5's filesystem module cache makes the pool send a bulk
+        // warm-module snapshot that exceeds workerd's 32 MiB WebSocket
+        // message limit for this module graph: later files die with close
+        // code 1009 (Message is too large) before running. Fetching
+        // transformed modules individually avoids it. Recheck on plugin
+        // upgrades (upstream cloudflare/workers-sdk#16349).
+        fsModuleCache: false,
         // Explicit ceilings instead of vitest's 5 s / 10 s defaults, which are tight when several heavy
         // processes share the machine (see vitest.api.config.ts). A hung promise still fails at the ceiling.
         testTimeout: 30_000,

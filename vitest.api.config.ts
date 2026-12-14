@@ -79,6 +79,9 @@ export default defineConfig({
       'default',
       ['json', { outputFile: '.vitest/api-report.json' }],
     ],
+    // Vitest 5 flipped the `clearMocks` default to true, so the false these
+    // suites were written against is now explicit. Measurement below.
+    clearMocks: false,
     // ⚠️ Do NOT turn on `clearMocks` / `mockReset` / `restoreMocks` here without
     // re-reading the measurement recorded below. It is the whole reason this
     // setting looks wrong and is not.

@@ -1,4 +1,6 @@
 import { describe, it, expectTypeOf } from 'vitest';
+// Hono 5 types client responses as JSONParsed<...>: optional fields gain `| undefined`.
+import type { JSONParsed } from 'hono/utils/types';
 import { hc } from 'hono/client';
 import type { InferRequestType, InferResponseType } from 'hono/client';
 import type { z } from '@hono/zod-openapi';
@@ -37,8 +39,8 @@ describe('ContactsApi client (derived from the route configs)', () => {
     it('types responses from the declared response schemas', () => {
         type List = InferResponseType<Client['index']['$get'], 200>;
         type Created = InferResponseType<Client['index']['$post'], 201>;
-        expectTypeOf<List['data']>().toEqualTypeOf<z.output<typeof ContactResponseSchema>[]>();
+        expectTypeOf<List['data']>().toEqualTypeOf<JSONParsed<z.output<typeof ContactResponseSchema>[]>>();
         expectTypeOf<List['meta']>().toEqualTypeOf<{ total: number }>();
-        expectTypeOf<Created['data']['contact']>().toEqualTypeOf<z.output<typeof ContactResponseSchema>>();
+        expectTypeOf<Created['data']['contact']>().toEqualTypeOf<JSONParsed<z.output<typeof ContactResponseSchema>>>();
     });
 });

@@ -49,6 +49,15 @@ export const PRIMARY_TIER_CAP = 45;
  * `x-tier` keys, which Phase 4's generator + the route-metadata vitest gate
  * both read.
  */
+// Hono 5's `RouteConfig` types `middleware` as a mutable `H[]`, so the
+// readonly tuple `const T` inference produces is no longer assignable to it
+// (it was under Hono 4). Strip readonly from `middleware` alone; every other
+// literal (path, method, tags) stays const-inferred as before.
+type MutableTuple<T> = { -readonly [K in keyof T]: T[K] };
+type WithMutableMiddleware<T> = T extends { middleware: infer M }
+    ? Omit<T, 'middleware'> & { middleware: MutableTuple<M> }
+    : T;
+
 // `const T`: a const type parameter (TS 5.0+) preserves the literal type of the
 // createRoute() config the caller passes — crucially the `path`/`method` string
 // LITERALS. Without `const`, the `extends Record<string, unknown>` constraint
@@ -64,11 +73,11 @@ export function withMcpMetadata<const T extends Record<string, unknown>>(
     // together by tests/unit/platform/authorization-surface.spec.ts (IA-98):
     // declaring without mounting fails, and mounting without declaring fails.
     meta: { scopes: readonly ValidScope[]; tier: ValidTier; capability?: Capability }
-): T & { 'x-scopes': readonly ValidScope[]; 'x-tier': ValidTier; 'x-capability'?: Capability } {
+): WithMutableMiddleware<T> & { 'x-scopes': readonly ValidScope[]; 'x-tier': ValidTier; 'x-capability'?: Capability } {
     return {
         ...route,
         'x-scopes': meta.scopes,
         'x-tier': meta.tier,
         ...(meta.capability ? { 'x-capability': meta.capability } : {}),
-    };
+    } as WithMutableMiddleware<T> & { 'x-scopes': readonly ValidScope[]; 'x-tier': ValidTier; 'x-capability'?: Capability };
 }

@@ -1,4 +1,6 @@
 import { describe, it, expectTypeOf } from 'vitest';
+// Hono 5 types client responses as JSONParsed<...>: optional fields gain `| undefined`.
+import type { JSONParsed } from 'hono/utils/types';
 import { hc } from 'hono/client';
 import type { Hono } from 'hono';
 import type { InferRequestType, InferResponseType } from 'hono/client';
@@ -87,9 +89,9 @@ describe('CalendarApi client', () => {
         type Disconnect = InferRequestType<Client['disconnect']['$delete']>;
         expectTypeOf<Disconnect['query']>().toEqualTypeOf<z.input<typeof DisconnectQuerySchema>>();
         type Disconnected = InferResponseType<Client['disconnect']['$delete'], 200>;
-        expectTypeOf<Disconnected>().toEqualTypeOf<z.output<typeof SuccessResponseSchema>>();
+        expectTypeOf<Disconnected>().toEqualTypeOf<JSONParsed<z.output<typeof SuccessResponseSchema>>>();
         type Synced = InferResponseType<Client['sync']['$post'], 200>;
-        expectTypeOf<Synced>().toEqualTypeOf<z.output<typeof CalendarSyncResponseSchema>>();
+        expectTypeOf<Synced>().toEqualTypeOf<JSONParsed<z.output<typeof CalendarSyncResponseSchema>>>();
     });
 
     it('types the status, read-set and ICS link reads from their declared schemas', () => {

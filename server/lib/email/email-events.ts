@@ -90,7 +90,10 @@ export function registerEmailEventsRoute(router: Hono<HonoConfig>): void {
         // Lower-cased headers + parsed query for the provider-agnostic context.
         const headers: Record<string, string> = {};
         c.req.raw.headers.forEach((v, k) => { headers[k.toLowerCase()] = v; });
-        const query = c.req.query();
+        // Hono 5 types query() values as possibly undefined; drop absent keys
+        // so the context keeps the Record<string, string> shape adapters expect.
+        const query: Record<string, string> = {};
+        for (const [k, v] of Object.entries(c.req.query())) if (v !== undefined) query[k] = v;
         // Optional test seam: pin the anti-replay clock (shared WEBHOOK_NOW_MS env
         // seam, identical to WH-2's delivery-status receiver).
         const nowMs = (c.env as { WEBHOOK_NOW_MS?: number }).WEBHOOK_NOW_MS;

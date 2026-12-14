@@ -1,4 +1,6 @@
 import { describe, it, expectTypeOf } from 'vitest';
+// Hono 5 types client responses as JSONParsed<...>: optional fields gain `| undefined`.
+import type { JSONParsed } from 'hono/utils/types';
 import { hc } from 'hono/client';
 import type { InferRequestType, InferResponseType } from 'hono/client';
 import type { z } from '@hono/zod-openapi';
@@ -67,7 +69,7 @@ describe('InvoicesApi client (payment ledger mounted at the root, plus own route
         type Request = InferRequestType<Client['request-payment']['$post']>;
         expectTypeOf<Request['json']>().toEqualTypeOf<z.input<typeof RequestPaymentSchema>>();
         type Requested = InferResponseType<Client['request-payment']['$post'], 200>;
-        expectTypeOf<Requested>().toEqualTypeOf<z.output<typeof RequestPaymentResponseSchema>>();
+        expectTypeOf<Requested>().toEqualTypeOf<JSONParsed<z.output<typeof RequestPaymentResponseSchema>>>();
     });
 
     it('types the mounted payment ledger from its own schemas', () => {

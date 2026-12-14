@@ -1,4 +1,6 @@
 import { describe, it, expectTypeOf } from 'vitest';
+// Hono 5 types client responses as JSONParsed<...>: optional fields gain `| undefined`.
+import type { JSONParsed } from 'hono/utils/types';
 import { hc } from 'hono/client';
 import type { Hono } from 'hono';
 import type { InferRequestType, InferResponseType } from 'hono/client';
@@ -23,7 +25,7 @@ describe('AuditApi client', () => {
 
     it('types the trail read from its declared schema', () => {
         type Trail = InferResponseType<Client['entity'][':entityId']['$get'], 200>;
-        expectTypeOf<Trail>().toEqualTypeOf<z.output<typeof EntityAuditResponseSchema>>();
+        expectTypeOf<Trail>().toEqualTypeOf<JSONParsed<z.output<typeof EntityAuditResponseSchema>>>();
         // @ts-expect-error the trail is read only
         type NoPost = Client['entity'][':entityId']['$post'];
         expectTypeOf<NoPost>().toBeAny();
@@ -41,7 +43,7 @@ describe('MetricsApi client', () => {
         type Query = InferRequestType<Client['index']['$get']>;
         expectTypeOf<Query['query']>().toEqualTypeOf<z.input<typeof MetricsQuerySchema>>();
         type Metrics = InferResponseType<Client['index']['$get'], 200>;
-        expectTypeOf<Metrics>().toEqualTypeOf<z.output<typeof MetricsApiResponseSchema>>();
+        expectTypeOf<Metrics>().toEqualTypeOf<JSONParsed<z.output<typeof MetricsApiResponseSchema>>>();
     });
 });
 

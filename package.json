@@ -227,6 +227,7 @@
     "@conform-to/react": "^1.21.4",
     "@conform-to/zod": "^1.21.4",
     "@googlemaps/js-api-loader": "^1.16.10",
+    "@hono/cloudflare-workers": "^1.0.1",
     "@inlang/paraglide-js": "2.22.0",
     "@modelcontextprotocol/client": "2.5.0",
     "@modelcontextprotocol/server": "2.5.0",
@@ -239,7 +240,7 @@
     "drizzle-orm": "^0.45.4",
     "exceljs": "^4.4.0",
     "fflate": "0.8.4",
-    "hono": "4.13.18",
+    "hono": "5.0.1",
     "isbot": "^5.2.5",
     "lib0": "0.2.121",
     "nanoid": "^6.0.2",
@@ -304,7 +305,7 @@
     "typescript": "6.0.3",
     "typescript-eslint": "8.75.0",
     "vite": "8.4.2",
-    "vitest": "4.1.12",
+    "vitest": "5.1.2",
     "wrangler": "4.172.1",
     "@cloudflare/vitest-plugin": "^1.11.3"
   },
@@ -345,7 +346,7 @@
     "lightningcss-linux-x64-gnu": "1.33.0"
   },
   "engines": {
-    "node": ">=22.22.0"
+    "node": "^24.15.0 || >=26.0.0"
   },
   "lint-staged": {
     "*.{ts,tsx,js,mjs}": []
