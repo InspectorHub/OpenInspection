@@ -100,6 +100,9 @@ export default defineConfig({
         }),
     ],
     test: {
+        // Vitest 5 flipped the `clearMocks` default to true; pinned false to keep
+        // the behaviour these suites were written against (see vitest.api.config.ts).
+        clearMocks: false,
         // Explicit ceilings instead of vitest's 5 s / 10 s defaults, which are tight when several heavy
         // processes share the machine (see vitest.api.config.ts). A hung promise still fails at the ceiling.
         testTimeout: 30_000,

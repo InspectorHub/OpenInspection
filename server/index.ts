@@ -1,7 +1,7 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import { apiCors } from './lib/native/cors-origins';
-import { serveStatic } from 'hono/cloudflare-workers';
+import { serveStatic } from '@hono/cloudflare-workers';
 
 import { brandingMiddleware } from './lib/middleware/branding';
 import { contextBootstrap } from './lib/middleware/context-bootstrap';

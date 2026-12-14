@@ -21,7 +21,7 @@ import {
     withDefaults,
 } from '../lib/validations/inspection-prefs.schema';
 
-const getRoute = withMcpMetadata(createRoute({
+const getRoute = createRoute(withMcpMetadata({
     method: 'get',
     path: '/',
     tags: ['inspections'],
@@ -35,9 +35,9 @@ const getRoute = withMcpMetadata(createRoute({
             content: { 'application/json': { schema: InspectionPrefsSchema } },
         },
     },
-}), { scopes: ['read'], tier: 'extended' });
+}, { scopes: ['read'], tier: 'extended' }));
 
-const patchRoute = withMcpMetadata(createRoute({
+const patchRoute = createRoute(withMcpMetadata({
     method: 'patch',
     path: '/',
     tags: ['inspections'],
@@ -54,7 +54,7 @@ const patchRoute = withMcpMetadata(createRoute({
             content: { 'application/json': { schema: InspectionPrefsSchema } },
         },
     },
-}), { scopes: ['write'], tier: 'extended' });
+}, { scopes: ['write'], tier: 'extended' }));
 
 /**
  * IA-36 ⑥ — act on the links that ALREADY exist.
