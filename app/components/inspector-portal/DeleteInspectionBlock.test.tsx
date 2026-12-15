@@ -91,9 +91,12 @@ describe("DeleteInspectionBlock", () => {
     expect(text).toMatch(/recycle bin/i);
     expect(text).toMatch(/restore it from the recycle bin for 30 days/i);
     expect(text).toMatch(/permanently erased/i);
-    for (const item of [/results/i, /photos and other files/i, /report version/i, /invoice/i, /agreements and their signer/i, /messages/i, /links stop working/i]) {
+    for (const item of [/results/i, /photos and other files/i, /report version/i, /invoice/i, /The agreements/, /messages/i, /links stop working/i]) {
       expect(text).toMatch(item);
     }
+    // Signer records survive the purge (only the agreement envelopes go), so
+    // the erase list must not claim them.
+    expect(text).not.toMatch(/agreements and their signer/i);
   });
 
   it("mentions signing audit entries only when there is an agreement", async () => {
@@ -103,7 +106,7 @@ describe("DeleteInspectionBlock", () => {
     first.unmount();
     mount({ facts: { agreementPresent: true } });
     const withAgreement = await openDialog();
-    expect(withAgreement.textContent ?? "").toMatch(/Signing audit entries are not deleted by this action/);
+    expect(withAgreement.textContent ?? "").toMatch(/Signer records and signing audit entries are kept/);
   });
 
   it("the Delete button does nothing until the person ticks that they understand", async () => {
