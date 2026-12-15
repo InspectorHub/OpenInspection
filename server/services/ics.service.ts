@@ -1,5 +1,5 @@
 import { drizzle } from 'drizzle-orm/d1';
-import { and, eq, gte, lt, ne } from 'drizzle-orm';
+import { and, eq, gte, isNull, lt, ne } from 'drizzle-orm';
 import { users, tenantConfigs } from '../lib/db/schema';
 import { inspections, inspectionInspectors } from '../lib/db/schema';
 import { resolveTenantTimeZone, wallClockToEpochMs } from '../lib/tz';
@@ -105,6 +105,7 @@ export class IcsService {
                 eq(inspectionInspectors.userId, userId),
                 eq(inspectionInspectors.role, 'lead'),
                 ne(inspections.status, 'cancelled'),
+                isNull(inspections.deletedAt),
                 // A feed covers a window, not the inspector's whole history: yesterday through 90 days ahead.
                 gte(inspections.date, span.from),
                 lt(inspections.date, span.until),

@@ -77,18 +77,30 @@ Thirteen, flippable per person on top of the role default
 | `templateEdit` | ✅ | ✅ | ✅ | ❌ | ❌ |
 | `templateDelete` | ✅ | ✅ | ❌ | ❌ | ❌ |
 | `templateImport` | ✅ | ✅ | ✅ | ❌ | ❌ |
-| `deleteInspection` — permanently delete an inspection (an inspector only one they lead) | ✅ | ✅ | ✅ | ❌ | ❌ |
+| `deleteInspection` — delete an inspection into the recycle bin, restore it, or permanently delete it from the bin (an inspector only one they lead) | ✅ | ✅ | ✅ | ❌ | ❌ |
 | `editReports` — write report content: results, media, units, compliance and statutory inputs, cost items | ✅ | ✅ | ✅ | ❌ (fixed) | ❌ |
 | `viewAllInspections` — see every inspection in the company, not only the ones assigned to you | ✅ (fixed) | ✅ (fixed) | ✅ | ✅ (fixed) | ❌ |
 
-Deleting an inspection is permanent: there is no recycle bin or restore. The
-delete records the inspection's id in `inspection_tombstones`, and a later
+Deleting an inspection moves it to the recycle bin for 30 days. While it is
+in the bin it is invisible on every ordinary surface — lists, calendar,
+analytics, invoices, messages — and its public links (client portal, report,
+signing) stop resolving, but everything stored with it, photos and signed
+agreement records included, is kept untouched, so restoring it brings it back
+exactly as it was and its links work again. After 30 days it is permanently
+purged with everything it owns; it can also be permanently deleted from the
+bin sooner. Restoring and permanently deleting take the same permission as
+deleting: the `deleteInspection` capability, and owner, manager, the
+inspection's lead, or `scheduleOthers`.
+
+The delete records the inspection's id in `inspection_tombstones`, and a later
 create that names that id — the late replay of an offline client's queued
 create — is refused with `409` and the code `INSPECTION_ID_DELETED` instead of
-recreating the inspection. The client keeps its data and stops retrying. While
-the inspection row still exists (a delete that failed after writing the
-tombstone), the same create is the ordinary idempotent replay and answers with
-the existing inspection.
+recreating the inspection, for as long as the inspection is in the bin and
+after it is purged. The client keeps its data and stops retrying. Restoring
+the inspection removes the tombstone, and the same create is then the
+ordinary idempotent replay. While the live inspection row still exists (a
+delete that failed after writing the tombstone), the same create is likewise
+the idempotent replay and answers with the existing inspection.
 
 `editReports` is enforced by one path-scoped guard (`server/lib/inspection/report-authoring-guard.ts`)
 that refuses every write to a report-authoring route, the live collaborative

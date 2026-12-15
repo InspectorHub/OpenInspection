@@ -179,6 +179,8 @@ export default function InspectionsPage() {
           );
         }}
         onNewInspection={() => navigate("/inspections/new")}
+        canDelete={canDelete}
+        onOpenTrash={() => navigate("/inspections/trash")}
       />
 
       <InspectionsListSection

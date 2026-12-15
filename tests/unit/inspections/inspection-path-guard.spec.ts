@@ -1,4 +1,9 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+// The path guard reads the recycle-bin stamp for every caller now (#610); these harnesses
+// stub the services, so the one row it asks for answers "not binned".
+vi.mock('drizzle-orm/d1', () => ({
+    drizzle: () => ({ select: () => ({ from: () => ({ where: () => ({ get: async () => ({ deletedAt: null, visible: 1, id: 'stub' }) }) }) }) }),
+}));
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { registerInspectionScopeGuards } from '../../../server/lib/middleware/inspection-scope';
 import { AppError } from '../../../server/lib/errors';
@@ -29,18 +34,18 @@ function buildApp(persona: Persona) {
 describe('inspection path guard (role gate)', () => {
     for (const path of ['/api/inspections/i1/results', '/api/inspections/templates']) {
         it(`${path}: anonymous is 401, agent is 403`, async () => {
-            expect((await buildApp('anonymous').request(path)).status).toBe(401);
-            expect((await buildApp('agent').request(path)).status).toBe(403);
+            expect((await buildApp('anonymous').request(path, {}, {})).status).toBe(401);
+            expect((await buildApp('agent').request(path, {}, {})).status).toBe(403);
         });
         it(`${path}: staff roles reach the handler (positive control)`, async () => {
             for (const p of ['inspector', 'staff', 'manager', 'owner'] as const) {
-                const res = await buildApp(p).request(path);
+                const res = await buildApp(p).request(path, {}, {});
                 expect(res.status).toBe(200);
                 expect(await res.json()).toEqual({ reached: true });
             }
         });
     }
     it('does not claim the collection route, which carries its own gate', async () => {
-        expect((await buildApp('anonymous').request('/api/inspections')).status).toBe(200);
+        expect((await buildApp('anonymous').request('/api/inspections', {}, {})).status).toBe(200);
     });
 });

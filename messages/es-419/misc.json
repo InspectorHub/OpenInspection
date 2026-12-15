@@ -294,5 +294,6 @@
   "audit_action_inspection_send_pdf": "Informe enviado (PDF)",
   "audit_action_inspection_send_sms": "Informe enviado (SMS)",
   "audit_action_inspection_order_updated": "Pedido actualizado",
-  "audit_action_inspection_complete": "Inspección completada"
+  "audit_action_inspection_complete": "Inspección completada",
+  "audit_action_inspection_restore": "Restaurada desde la papelera"
 }

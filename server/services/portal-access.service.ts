@@ -1,7 +1,7 @@
 import { drizzle } from 'drizzle-orm/d1';
 import { eq, and } from 'drizzle-orm';
 import { inspectionAccessTokens } from '../lib/db/schema/portal-access';
-import { contactRoleProfiles, tenantConfigs } from '../lib/db/schema';
+import { contactRoleProfiles, inspections, tenantConfigs } from '../lib/db/schema';
 import { resolveReportLinkTtl, reportLinkExpiresAt } from '../lib/report-link-ttl';
 import type { RoleKind } from '../lib/people/capabilities';
 import type { PortalAccessRow, PortalRole } from '../lib/public-access';
@@ -31,6 +31,13 @@ export class PortalAccessService {
     ) {}
 
     private getDrizzle() { return drizzle(this.db); }
+
+    /** Is this inspection in the recycle bin (#610)? Its portal links do not resolve while it is. */
+    private async isBinned(tenantId: string, inspectionId: string): Promise<boolean> {
+        const row = await this.getDrizzle().select({ deletedAt: inspections.deletedAt }).from(inspections)
+            .where(and(eq(inspections.id, inspectionId), eq(inspections.tenantId, tenantId))).get();
+        return !!row?.deletedAt;
+    }
 
     private newToken(): string {
         return mintToken();
@@ -171,6 +178,9 @@ export class PortalAccessService {
         const row = (await db.select().from(inspectionAccessTokens)
             .where(eq(inspectionAccessTokens.tokenHash, hash)).get()) ?? null;
         if (!row) return null;
+        // A binned inspection's public links are dead while it is in the recycle bin (#610);
+        // the token row itself is untouched, so restoring revives the same link.
+        if (await this.isBinned(row.tenantId, row.inspectionId)) return null;
         return {
             id: row.id, inspectionId: row.inspectionId,
             tenantId: row.tenantId,
@@ -202,6 +212,7 @@ export class PortalAccessService {
             )).get();
         if (!row || row.revokedAt != null) return null;
         if (row.expiresAt != null && row.expiresAt.getTime() <= now) return null;
+        if (await this.isBinned(row.tenantId, row.inspectionId)) return null;
         return { id: row.id, tenantId: row.tenantId, role: row.role, recipientEmail: row.recipientEmail };
     }
 

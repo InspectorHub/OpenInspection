@@ -1,4 +1,4 @@
-import { eq, and } from 'drizzle-orm';
+import { eq, and, isNull } from 'drizzle-orm';
 import { inspections, tenants } from '../lib/db/schema';
 import { createApiRouter } from '../lib/openapi-router';
 import { mounted, type ApiOf } from '../lib/api-schema';
@@ -78,7 +78,7 @@ app.openapi(reportPdfDownloadRoute, async (c) => {
     const insp = await db
         .select({ status: inspections.status, reportStatus: inspections.reportStatus })
         .from(inspections)
-        .where(and(eq(inspections.id, id), eq(inspections.tenantId, tenantId)))
+        .where(and(eq(inspections.id, id), eq(inspections.tenantId, tenantId), isNull(inspections.deletedAt)))
         .get();
     if (!insp) return c.notFound();
     // Publish gate: this is a pure client-facing endpoint (no owner-preview, no

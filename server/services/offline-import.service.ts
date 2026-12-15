@@ -29,7 +29,7 @@
  */
 
 import type { Context } from 'hono';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { AppError, ErrorCode, Errors } from '../lib/errors';
 import type { ImportLimits } from '@core/offline-package';
 import { enforceLimit, packageTooLarge } from '../lib/native/import-limits';
@@ -215,13 +215,15 @@ async function validate(c: Context<HonoConfig>, zip: Uint8Array, limits: ImportL
     }
     if (mediaFiles.size > 0) throw Errors.BadRequest('Invalid offline package: a photo has no media index entry');
 
-    // Which of the named inspections exist in THIS workspace.
+    // Which of the named inspections exist live in THIS workspace. A binned one (#610) does
+    // not count as existing: a package that would create it is refused as deleted below, and
+    // one that would only update it answers as absent — the bin is not importable into.
     const ids = [...declared];
     const existing = new Set<string>();
     // D1 binds at most 100 parameters per statement and the inspection limit can be raised past that.
     for (let i = 0; i < ids.length; i += LOOKUP_CHUNK) {
         const found = await getDrizzle(c).select({ id: inspections.id }).from(inspections)
-            .where(and(eq(inspections.tenantId, tenantId), inArray(inspections.id, ids.slice(i, i + LOOKUP_CHUNK))));
+            .where(and(eq(inspections.tenantId, tenantId), isNull(inspections.deletedAt), inArray(inspections.id, ids.slice(i, i + LOOKUP_CHUNK))));
         for (const r of found) existing.add(r.id);
     }
 

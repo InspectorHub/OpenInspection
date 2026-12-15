@@ -223,6 +223,7 @@ export async function pushInspectionToGoogle(
         durationMin: inspections.durationMin,
         propertyAddress: inspections.propertyAddress,
         status: inspections.status,
+        deletedAt: inspections.deletedAt,
     })
         .from(inspections)
         .where(and(eq(inspections.id, inspectionId), eq(inspections.tenantId, tenantId)))
@@ -232,8 +233,8 @@ export async function pushInspectionToGoogle(
     const roster = await getInspectionRoster(db, tenantId, inspectionId);
     const lead = roster.lead;
 
-    // Cancelled or unassigned: the entry should not be on anyone's calendar.
-    const cancelled = row.status === INSPECTION_STATUS.CANCELLED;
+    // Cancelled, binned (#610) or unassigned: the entry should not be on anyone's calendar.
+    const cancelled = row.status === INSPECTION_STATUS.CANCELLED || row.deletedAt != null;
     if (cancelled || !lead) {
         await deleteExternalForEntity(env, tenantId, 'inspection', inspectionId);
         return { pushed: false, reason: cancelled ? 'CANCELLED' : 'NO_ASSIGNEE' };

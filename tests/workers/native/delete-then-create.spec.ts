@@ -2,8 +2,9 @@
  * A create that names the id of a deleted inspection is refused (409 INSPECTION_ID_DELETED).
  *
  * The id was minted by the client, so a queued create can be replayed long after the inspection was
- * deleted. The deletes here go through the real DELETE /api/inspections/:id route. Every refusal is
- * paired with a positive control; the tombstone is per company.
+ * deleted. The deletes here go through the real DELETE /api/inspections/:id route, which bins the
+ * inspection (#610): the row stays in the recycle bin, stamped, and the refusal holds for as long
+ * as it sits there. Every refusal is paired with a positive control; the tombstone is per company.
  */
 import { env as testEnv } from 'cloudflare:test';
 import { describe, it, expect, beforeAll } from 'vitest';
@@ -57,6 +58,7 @@ const del = (tenantId: string, id: string): Promise<Response> => call(`/api/insp
 const count = async (sql: string, ...args: unknown[]): Promise<number> =>
     (await b.DB.prepare(sql).bind(...args).first<{ n: number }>())?.n ?? 0;
 const inspectionRows = (id: string): Promise<number> => count('SELECT count(*) AS n FROM inspections WHERE id = ?', id);
+const liveRows = (id: string): Promise<number> => count('SELECT count(*) AS n FROM inspections WHERE id = ? AND deleted_at IS NULL', id);
 const tombstoneRows = (tenantId: string, id: string): Promise<number> =>
     count('SELECT count(*) AS n FROM inspection_tombstones WHERE tenant_id = ? AND inspection_id = ?', tenantId, id);
 const errorOf = async (res: Response): Promise<{ code?: string; details?: { inspectionId?: string } }> =>
@@ -84,9 +86,10 @@ describe('creating an inspection with the id of one that was deleted', () => {
         const err = await errorOf(again);
         expect(err.code).toBe('INSPECTION_ID_DELETED');
         expect(err.details?.inspectionId).toBe(id);
-        expect(await inspectionRows(id)).toBe(0);
-        expect(await count('SELECT count(*) AS n FROM inspection_results WHERE inspection_id = ?', id)).toBe(0);
-        expect(await count('SELECT count(*) AS n FROM reports WHERE inspection_id = ?', id)).toBe(0);
+        // Binned, not erased: the row and its children wait in the recycle bin.
+        expect(await liveRows(id)).toBe(0);
+        expect(await inspectionRows(id)).toBe(1);
+        expect(await count('SELECT count(*) AS n FROM inspection_results WHERE inspection_id = ?', id)).toBe(1);
 
         // The same refusal when the request names contacts.
         const withClient = await create(TENANT, id, { client: { name: 'Jane Client', email: 'jane@example.test' } });
@@ -97,13 +100,22 @@ describe('creating an inspection with the id of one that was deleted', () => {
         expect((await create(TENANT, fresh('insp-new'))).status).toBe(201);
     });
 
-    it("another company's deleted id does not block this company", async () => {
+    it("another company's binned id is in use until it is purged, and its tombstone does not block this company", async () => {
         const id = fresh('insp-shared-id');
         expect((await create(OTHER, id)).status).toBe(201);
         expect((await del(OTHER, id)).status).toBe(200);
         expect(await tombstoneRows(OTHER, id)).toBe(1);
         expect(await tombstoneRows(TENANT, id)).toBe(0);
 
+        // The binned row still holds the id, so this company gets the same ID_CONFLICT a
+        // live inspection in another company gives — the answer does not say which.
+        const blocked = await create(TENANT, id);
+        expect(blocked.status).toBe(409);
+        expect((await errorOf(blocked)).code).toBe('ID_CONFLICT');
+        // Once the other company deletes it permanently, the id is free here: their
+        // tombstone is theirs, not this company's.
+        const purge = await call(`/api/inspections/trash/${id}`, { method: 'DELETE', headers: auth(OTHER) });
+        expect(purge.status, await purge.clone().text()).toBe(200);
         const mine = await create(TENANT, id);
         expect(mine.status, await mine.clone().text()).toBe(201);
         // Control: the company that deleted it is refused.
@@ -123,7 +135,7 @@ describe('creating an inspection with the id of one that was deleted', () => {
         expect(replay.headers.get('idempotency-replayed')).toBe('true');
         // Control: without the key the refusal stands.
         expect((await create(TENANT, id)).status).toBe(409);
-        expect(await inspectionRows(id)).toBe(0);
+        expect(await liveRows(id)).toBe(0);
     });
 
     it('a PATCH to a deleted id is still the existing 404', async () => {
@@ -152,9 +164,9 @@ describe('creating an inspection with the id of one that was deleted', () => {
         await b.DB.prepare('INSERT INTO inspection_tombstones (tenant_id, inspection_id, deleted_at) VALUES (?, ?, ?)').bind(TENANT, gone, Date.now()).run();
         await expect(assertCanCreate(ctxStub, { id: gone })).rejects.toMatchObject({ status: 409 });
 
-        // The retried delete completes, and from then on the same create is refused.
+        // The retried delete completes (bins it), and from then on the same create is refused.
         expect((await del(TENANT, id)).status).toBe(200);
-        expect(await inspectionRows(id)).toBe(0);
+        expect(await liveRows(id)).toBe(0);
         const after = await create(TENANT, id);
         expect(after.status).toBe(409);
         expect((await errorOf(after)).code).toBe('INSPECTION_ID_DELETED');
@@ -173,6 +185,6 @@ describe('creating an inspection with the id of one that was deleted', () => {
         }
         // Control: with the table back the delete goes through.
         expect((await del(TENANT, id)).status).toBe(200);
-        expect(await inspectionRows(id)).toBe(0);
+        expect(await liveRows(id)).toBe(0);
     });
 });

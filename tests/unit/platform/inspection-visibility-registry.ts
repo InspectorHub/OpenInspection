@@ -40,6 +40,12 @@ export const SET_READS: Record<string, Entry> = {
     'GET /api/inspections/templates': E('company-open-staff', 'templates are company assets'),
     'GET /api/inspections/templates/duplicates': E('company-open-staff', 'templates are company assets'),
     'GET /api/inspections/templates/:id': E('company-open-staff', 'templates are company assets'),
+    // The recycle bin (#610): binned inspections are visible to nobody through the ordinary
+    // definition, so the bin has its own rule — the delete rule. deleteInspection capability,
+    // and the whole bin only with scheduleOthers (or as owner); otherwise the caller's own leads.
+    'GET /api/inspections/trash': E('capability-gated', 'deleteInspection; whole bin needs scheduleOthers, otherwise narrowed to inspections the caller leads'),
+    'POST /api/inspections/trash/:id/restore': E('capability-gated', 'the delete rule for that inspection: deleteInspection plus lead, scheduleOthers, owner or manager'),
+    'DELETE /api/inspections/trash/:id': E('capability-gated', 'the delete rule for that inspection: deleteInspection plus lead, scheduleOthers, owner or manager'),
 
     // Contacts and conversations.
     'GET /api/contacts': E('scoped-service', 'contacts of visible inspections, plus the ones the caller created'),
@@ -147,6 +153,7 @@ export const API_FILE_CLASSIFICATION: Record<string, Entry> = {
     'server/api/inspections/schedule.ts': E('guarded-by-path', '/{id}/schedule; the board is capability-gated'),
     'server/api/inspections/send-sms.ts': E('guarded-by-path', '/{id}/send-sms'),
     'server/api/inspections/core.ts': E('guarded-by-path', '/{id} routes, plus the create and wizard routes (creator rule)'),
+    'server/api/inspections/trash.ts': E('capability-gated', 'the recycle bin: deleteInspection capability, narrowed to the caller leads without scheduleOthers'),
     // The collection itself.
     'server/api/inspections/bulk.ts': E('scoped-service', 'list, counts and dashboard take the scope; bulk update and the inspector list are capability-gated'),
     // Staff-readable, outside the family.

@@ -410,16 +410,25 @@ Create a new inspection.
 ---
 
 #### `DELETE /api/inspections/:id`
-Delete an inspection and its associated results. The inspection must belong to the caller's tenant.
+Move an inspection to the recycle bin. It disappears from every ordinary surface and its public links stop resolving, but everything stored with it — results, photos, reports, invoice, agreement records — is kept untouched for 30 days, so it can be restored exactly as it was. After 30 days in the bin it is permanently purged with everything it owns. The inspection must belong to the caller's tenant.
 
-**Roles:** `owner`, `manager`, and `inspector` users who are the inspection's lead, or who have been granted the `scheduleOthers` capability. A helper on the inspection and any other inspector receive `403`.
+**Roles:** `owner`, `manager`, and `inspector` users who are the inspection's lead, or who have been granted the `scheduleOthers` capability, and who hold the `deleteInspection` capability. A helper on the inspection and any other inspector receive `403`. Staff always receive `403`.
 
 **Response:**
 ```json
 { "success": true }
 ```
 
-Returns `404` if the inspection is not found or belongs to a different tenant.
+Returns `404` if the inspection is not found, belongs to a different tenant, or is already in the recycle bin.
+
+#### `GET /api/inspections/trash`
+List the recycle bin: inspections deleted within the last 30 days, newest deletion first, each with who deleted it and when it will be permanently purged. `owner`, `manager` and anyone with `scheduleOthers` see the whole company's bin; an inspector sees only the inspections they lead. Everyone needs the `deleteInspection` capability; staff receive `403`.
+
+#### `POST /api/inspections/trash/:id/restore`
+Restore a binned inspection exactly as it was when it was deleted; its public links resolve again. The same permission as deleting it. Returns `404` if the inspection is not in the recycle bin.
+
+#### `DELETE /api/inspections/trash/:id`
+Permanently delete a binned inspection and everything stored with it now, instead of at the end of the 30 days. This cannot be undone. The same permission as deleting it. Returns `404` if the inspection is not in the recycle bin.
 
 ---
 

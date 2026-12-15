@@ -27,7 +27,7 @@ const INSPECTION_WITHHELD = [
     'addressCity', 'addressCounty', 'addressGeocodedAt', 'addressLat', 'addressLng', 'addressPlaceId', 'addressState', 'addressStreet', 'addressZip',
     'agreementRequired', 'autoSignOnPublish', 'badgeLayoutOverride', 'bathrooms', 'bedrooms', 'cancelNotes', 'cancelReason', 'closingDate',
     'commercialSubtype', 'conciergeStatus', 'confirmedAt', 'county', 'coverCrop', 'coverImageKey', 'coverPhotoId', 'createdAt', 'depositOverridden',
-    'depositRequiredCents', 'deviations', 'disableAutomations', 'discountAmount', 'discountCodeId', 'durationMin', 'foundationType', 'inspectorId',
+    'deletedAt', 'deletedBy', 'depositRequiredCents', 'deviations', 'disableAutomations', 'discountAmount', 'discountCodeId', 'durationMin', 'foundationType', 'inspectorId',
     'internalNotes', 'locationOptions', 'lotSize', 'paymentRequired', 'paymentStatus', 'pcaNarrative', 'price', 'profileOverride', 'propertyFacts',
     'propertyType', 'referenceNumber', 'referralSource', 'referredByContactId', 'reinspectionRound', 'reportPhotoColumns', 'reportPhotoMode',
     'reportStatus', 'reportTier', 'reportsGeneratedAt', 'requestId', 'requireDefectFieldsOverride', 'rootInspectionId', 'samplingDeclaration',

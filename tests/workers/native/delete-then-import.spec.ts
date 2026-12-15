@@ -75,7 +75,8 @@ const inspectionRows = (): Promise<number> => count('SELECT count(*) AS n FROM i
 const resultRows = (id: string): Promise<number> => count('SELECT count(*) AS n FROM inspection_results WHERE tenant_id = ? AND inspection_id = ?', TENANT, id);
 const recorded = (key: string): Promise<number> => count('SELECT count(*) AS n FROM offline_import_applied WHERE tenant_id = ? AND idempotency_key = ?', TENANT, key);
 const addressOf = async (id: string): Promise<string | null> =>
-    (await b.DB.prepare('SELECT property_address AS a FROM inspections WHERE id = ?').bind(id).first<{ a: string }>())?.a ?? null;
+    // Live inspections only: a deleted one sits in the recycle bin (#610), stamped.
+    (await b.DB.prepare('SELECT property_address AS a FROM inspections WHERE id = ? AND deleted_at IS NULL').bind(id).first<{ a: string }>())?.a ?? null;
 
 function deviceState(): Uint8Array {
     const doc = new Y.Doc();
@@ -219,7 +220,8 @@ describe('deleting inspections and the native client', () => {
         expect(replay.status, await replay.clone().text()).not.toBe(200);
         expect(await addressOf(id)).toBeNull();
         expect(await inspectionRows()).toBe(count0);
-        expect(await resultRows(id)).toBe(0);
+        // The binned inspection keeps its results in the bin; the replay added none.
+        expect(await resultRows(id)).toBe(1);
     });
 
     it('an imported create with no duration and an update onto an existing inspection are applied, and the conflict query copes with both', async () => {

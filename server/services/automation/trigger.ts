@@ -60,6 +60,8 @@ export function AutomationTrigger<TBase extends Constructor<AutomationBase & Has
                     { event: ctx.triggerEvent, inspectionId: ctx.inspectionId });
                 return;
             }
+            // An inspection in the recycle bin (#610) fires no automations.
+            if (insp.deletedAt) return;
             if (insp.disableAutomations) {
                 logger.info('AutomationService.trigger: disableAutomations set, skipping',
                     { inspectionId: ctx.inspectionId });

@@ -112,7 +112,7 @@ export class InspectionCoreService extends InspectionSubService {
         if (!this.sdb) throw new Error('ScopedDB session missing');
 
         const result = await this.sdb.getById(inspections, id);
-        if (!result) throw Errors.NotFound('Inspection not found');
+        if (!result || result.deletedAt) throw Errors.NotFound('Inspection not found'); // binned = deleted here (#610)
 
         const template = result.templateId
             ? await this.sdb.getById(templates, result.templateId as string)
@@ -157,11 +157,11 @@ export class InspectionCoreService extends InspectionSubService {
             template: template || null
         };
     }
-
-    /** The caller's own inspection with this id, or null: another tenant's id reads as absent. */
+    /** The caller's own live inspection with this id, or null (another tenant's, or binned #610). */
     async findInspectionById(tenantId: string, id: string): Promise<InspectionRecord | null> {
         if (!this.sdb) throw new Error('ScopedDB session missing');
-        return (await this.sdb.getById(inspections, id)) ? (await this.getInspection(id, tenantId)).inspection : null;
+        const row = await this.sdb.getById(inspections, id);
+        return row && !row.deletedAt ? (await this.getInspection(id, tenantId)).inspection : null;
     }
 
     /**

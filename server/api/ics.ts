@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { drizzle } from 'drizzle-orm/d1';
-import { and, eq, gte, lt } from 'drizzle-orm';
+import { and, eq, gte, lt, isNull } from 'drizzle-orm';
 import { inspections } from '../lib/db/schema/inspection';
 import { tenantConfigs, contactRoleProfiles, inspectionPeople } from '../lib/db/schema';
 import { contacts } from '../lib/db/schema/contact';
@@ -102,7 +102,7 @@ icsRoutes.get('/:token', async (c) => {
                 eq(contacts.tenantId, inspections.tenantId),
             ))
             // The window is applied in the query: a company's whole history is not read to publish the next 90 days.
-            .where(and(eq(inspections.tenantId, tenantId), gte(inspections.date, span.from), lt(inspections.date, span.until)));
+            .where(and(eq(inspections.tenantId, tenantId), isNull(inspections.deletedAt), gte(inspections.date, span.from), lt(inspections.date, span.until)));
         upcoming = allRows;
     } catch (e) {
         logger.error('[ics] Failed to load inspections', { tenantId }, e instanceof Error ? e : undefined);

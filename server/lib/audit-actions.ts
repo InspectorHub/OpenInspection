@@ -24,6 +24,8 @@ export type AuditAction =
     // never note text, file names or an address.
     | 'inspection.copy_report'
     | 'inspection.delete'
+    // A deleted inspection brought back from the recycle bin. Records the address, like the delete.
+    | 'inspection.restore'
     | 'inspection.status_change'
     | 'inspection.complete'
     // The report actually shipped. Declared in this vocabulary from the start

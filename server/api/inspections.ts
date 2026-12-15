@@ -58,6 +58,7 @@ import paySplitRoutes, { paySplitRouteConfigs } from './inspections/pay-splits';
 import cancellationRoutes, { cancellationRouteConfigs } from './inspections/cancellation';
 import inspectionRepairRequestRoutes, { inspectionRepairRequestRouteConfigs } from './inspections/repair-requests';
 import copyReportRoutes, { copyReportRouteConfigs } from './inspections/copy-report';
+import trashRoutes, { trashRouteConfigs } from './inspections/trash';
 
 export const inspectionsRoutes = createApiRouter();
 inspectionsRoutes.route('/', bulkRoutes);
@@ -65,6 +66,9 @@ inspectionsRoutes.route('/', bulkRoutes);
 // reschedule + reassign write behind requireCapability('scheduleOthers').
 inspectionsRoutes.route('/', scheduleRoutes);
 inspectionsRoutes.route('/', templatesRoutes);
+// The recycle bin (#610) mounts before core: its static `trash` segment must win over
+// core's `/{id}`, or the bin list reads as an inspection named "trash".
+inspectionsRoutes.route('/', trashRoutes);
 inspectionsRoutes.route('/', coreRoutes);
 inspectionsRoutes.route('/', resultsRoutes);
 inspectionsRoutes.route('/', mediaRoutes);
@@ -129,6 +133,7 @@ export const inspectionsRouteParts = [
     mounted('/', bulkRoutes, bulkRouteConfigs),
     mounted('/', scheduleRoutes, scheduleRouteConfigs),
     mounted('/', templatesRoutes, templatesRouteConfigs),
+    mounted('/', trashRoutes, trashRouteConfigs),
     legacyMounted('/', coreRoutes),
     mounted('/', resultsRoutes, resultsRouteConfigs),
     mounted('/', mediaRoutes, mediaRouteConfigs),

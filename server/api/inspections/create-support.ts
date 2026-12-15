@@ -110,12 +110,13 @@ export async function assertCanCreate(
         const db = getDrizzle(c);
         const tenantId = c.get('tenantId');
         const [tombstoned] = await findTombstonedIds(db, tenantId, [body.id]);
-        // A delete that failed after writing the tombstone leaves the inspection in place; while the row exists the
-        // create is the idempotent replay of it, never a refusal.
+        // A delete that failed after writing the tombstone leaves the inspection in place; while the LIVE row
+        // exists the create is the idempotent replay of it, never a refusal. A row in the recycle bin (#610)
+        // is deleted, not live: its replay is refused like a purged one's, until it is restored.
         const stillThere = tombstoned
-            ? await db.select({ id: inspections.id }).from(inspections).where(and(eq(inspections.id, body.id), eq(inspections.tenantId, tenantId))).get()
+            ? await db.select({ id: inspections.id, deletedAt: inspections.deletedAt }).from(inspections).where(and(eq(inspections.id, body.id), eq(inspections.tenantId, tenantId))).get()
             : undefined;
-        const deleted = stillThere ? undefined : tombstoned;
+        const deleted = stillThere && !stillThere.deletedAt ? undefined : tombstoned;
         if (deleted) {
             throw new AppError(409, ErrorCode.INSPECTION_ID_DELETED, 'That inspection id belongs to an inspection that was deleted.', { inspectionId: deleted });
         }
