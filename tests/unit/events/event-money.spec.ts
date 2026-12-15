@@ -72,11 +72,12 @@ beforeEach(async () => {
     } as never);
 });
 
-// Reading an event type's default price and a visit's price are both inspectionFees, so the
-// default inspector can price a visit. Writing the price list stays companyFinance.
+// An event type's default price is catalogue money: companyFinance governs reading it and
+// writing it alike, so nobody sees a price they cannot change or changes one they cannot
+// see. A visit's own price is inspectionFees, so the default inspector can price a visit.
 const READS: Array<[url: string, bucket: 'companyFinance' | 'inspectionFees', other: 'companyFinance' | 'inspectionFees']> = [
-    ['/api/admin/event-types', 'inspectionFees', 'companyFinance'],
-    ['/api/event-types', 'inspectionFees', 'companyFinance'],
+    ['/api/admin/event-types', 'companyFinance', 'inspectionFees'],
+    ['/api/event-types', 'companyFinance', 'inspectionFees'],
     ['/api/inspections/i1/events', 'inspectionFees', 'companyFinance'],
 ];
 
