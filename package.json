@@ -226,7 +226,7 @@
     "@cloudflare/workers-oauth-provider": "1.4.2",
     "@conform-to/react": "^1.21.4",
     "@conform-to/zod": "^1.21.4",
-    "@googlemaps/js-api-loader": "^1.16.10",
+    "@googlemaps/js-api-loader": "^2.1.3",
     "@hono/cloudflare-workers": "^1.0.1",
     "@inlang/paraglide-js": "2.22.0",
     "@modelcontextprotocol/client": "2.5.0",
