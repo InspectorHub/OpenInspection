@@ -4,5 +4,5 @@
  * A test compares this set with the static segments the route table actually carries.
  */
 export const RESERVED_INSPECTION_SEGMENTS: ReadonlySet<string> = new Set([
-    'bulk', 'counts', 'dashboard', 'inspectors', 'schedule-conflicts', 'templates', 'wizard',
+    'bulk', 'counts', 'dashboard', 'inspectors', 'schedule-conflicts', 'templates', 'trash', 'wizard',
 ]);

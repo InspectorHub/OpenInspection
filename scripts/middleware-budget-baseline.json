@@ -6,8 +6,8 @@
   ],
   "globalMiddlewareUse": 12,
   "fanOutTotals": {
-    "files": 178,
-    "dollarMethods": 616,
+    "files": 179,
+    "dollarMethods": 619,
     "apiWorker": 11
   },
   "fanOut": {
@@ -277,6 +277,10 @@
     },
     "app/routes/inspections-loader.server.ts": {
       "dollarMethods": 4,
+      "apiWorker": 0
+    },
+    "app/routes/inspections-trash.tsx": {
+      "dollarMethods": 3,
       "apiWorker": 0
     },
     "app/routes/inspections.new.tsx": {

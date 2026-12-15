@@ -313,6 +313,20 @@ export const inspections = sqliteTable('inspections', {
     // reason.
     // Appended at table end for D1 rebuild safety.
     depositOverridden:   integer('is_deposit_overridden', { mode: 'boolean' }).notNull().default(false),
+    // Recycle bin (#610). NULL = live. Set when the inspection is deleted:
+    // the row and everything it owns (results, photos, reports, invoices,
+    // agreement requests and their signing records) stay exactly as they
+    // were for the retention window, but the inspection is invisible to
+    // every ordinary read and its public links stop resolving, until it is
+    // restored (this column cleared) or permanently purged once the window
+    // passes. Nothing else about the row changes while it is binned, so a
+    // restore needs no reconstruction. Appended at table end for D1
+    // rebuild safety.
+    deletedAt:           integer('deleted_at', { mode: 'timestamp_ms' }),
+    // users.id of whoever deleted it, app-layer soft ref. Shown in the
+    // recycle bin so a restore decision can ask that person; cleared with
+    // deleted_at on restore.
+    deletedBy:           text('deleted_by'),
 }, (t) => [
     index('idx_inspections_request').on(t.requestId),
     index('idx_inspections_tenant_status').on(t.tenantId, t.status),
@@ -329,5 +343,8 @@ export const inspections = sqliteTable('inspections', {
     // planner still needs a temp B-tree for the right part of the sort.
     index('idx_inspections_tenant_created').on(t.tenantId, t.createdAt, t.id),
     index('idx_inspections_tenant_id').on(t.tenantId, t.id),
+    // The recycle bin list (one tenant's binned rows, newest first) and the
+    // purge sweep (every tenant's rows past the retention window).
+    index('idx_inspections_tenant_deleted').on(t.tenantId, t.deletedAt),
 ]);
 

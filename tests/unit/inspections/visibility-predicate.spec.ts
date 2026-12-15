@@ -34,9 +34,13 @@ describe('visibility predicate', () => {
     it('an inspector assigned to nothing sees nothing', async () => {
         expect(await idsFor({ kind: 'assigned', userId: USERS.inspC })).toEqual([]);
     });
-    it("the 'all' scope adds no condition and returns every inspection of the tenant", async () => {
-        expect(visibleInspectionsCondition(asD1Db(db), ALL_INSPECTIONS, TENANT)).toBeUndefined();
+    it("the 'all' scope returns every live inspection of the tenant, and never a binned one", async () => {
         expect(await idsFor(ALL_INSPECTIONS)).toEqual([...ALL_OF_TENANT].sort());
+        await db.update(schema.inspections).set({ deletedAt: new Date() }).where(eq(schema.inspections.id, INSP.own));
+        expect(await idsFor(ALL_INSPECTIONS)).toEqual(ALL_OF_TENANT.filter(id => id !== INSP.own).sort());
+        // The lead it was assigned to loses it too: the bin hides it from every scope.
+        expect(await idsFor(A)).not.toContain(INSP.own);
+        await expect(assertInspectionVisible(asD1Db(db), ALL_INSPECTIONS, TENANT, INSP.own)).rejects.toMatchObject({ status: 404 });
     });
     it('never crosses tenants: a roster row in another company does not make that inspection visible here', async () => {
         const rows = await db.select().from(schema.inspections).where(eq(schema.inspections.id, INSP.foreign)).all();
@@ -69,6 +73,8 @@ describe('visibility predicate', () => {
         const seen = [...new Set(rows.map(r => r.id))].sort();
         // link rows exist for own, other, team, stale (legacy and unassigned have none); of those A sees own and team
         expect(seen).toEqual([INSP.own, INSP.team].sort());
-        expect(visibleInspectionIds(asD1Db(db), ALL_INSPECTIONS, TENANT)).toBeUndefined();
+        // The 'all' scope still yields a sub-select: it is what keeps a binned inspection's
+        // children out of every keyed read.
+        expect(visibleInspectionIds(asD1Db(db), ALL_INSPECTIONS, TENANT)).toBeDefined();
     });
 });

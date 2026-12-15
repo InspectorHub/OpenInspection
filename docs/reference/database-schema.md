@@ -10,10 +10,10 @@ from the Drizzle definitions in `server/lib/db/schema/` — the two that
 | | |
 |---|---|
 | Tables | 120 |
-| Columns | 1355 |
-| Indexes (excluding primary keys) | 265 |
+| Columns | 1357 |
+| Indexes (excluding primary keys) | 266 |
 | Database foreign keys (all legacy, frozen) | 51 |
-| Columns carrying a source comment | 626 (46%) |
+| Columns carrying a source comment | 628 (46%) |
 
 **Tables without `tenant_id`.** Every table holding tenant data must carry it —
 `npm run lint:tenant-scope` is the gate. These are the tables that are not *about*
@@ -24,7 +24,7 @@ a tenant, which is the only reason to be missing it:
 That is 15 of 120. If a table you just added appears here,
 that is the bug, not the list.
 
-**Timestamps.** 226 column(s) use `integer(..., { mode: 'timestamp_ms' })` —
+**Timestamps.** 227 column(s) use `integer(..., { mode: 'timestamp_ms' })` —
 epoch MILLISECONDS, with no legacy `mode: 'timestamp'` columns left.
 Seconds and milliseconds are one multiplication apart and the mistake reads as a
 date tens of thousands of years out, so the Schema Rules allow only the former for
@@ -1379,7 +1379,7 @@ neither is left blank. `[more]` marks a column whose source comment runs past
 
 ## `inspections`
 
-<sub>server/lib/db/schema/inspection/core.ts · 76 columns · primary key `id`</sub>
+<sub>server/lib/db/schema/inspection/core.ts · 78 columns · primary key `id`</sub>
 
 | Column | Type | Flags | Default | Values | Description |
 |---|---|---|---|---|---|
@@ -1459,6 +1459,8 @@ neither is left blank. `[more]` marks a column whose source comment runs past
 | `reports_generated_at` | integer |  |  |  | When the sold service lines were turned into `reports` rows. Generation runs ONCE, at the point the work is scheduled to begin, and this column is what makes that true. **[more]** |
 | `deposit_required_cents` | integer |  |  |  | What this ORDER was asked for up front, frozen at booking. A SNAPSHOT, not a policy reference. **[more]** |
 | `is_deposit_overridden` | integer | NN | `false` |  | Tier 3 — a human set the number above, so nothing may recompute it. Without this flag one column has to mean two things, and a later re-resolve silently overwrites the figure an operator agreed with a client over the phone. |
+| `deleted_at` | integer | IX |  |  | Recycle bin (#610). NULL = live. **[more]** |
+| `deleted_by` | text |  |  |  | users.id of whoever deleted it, app-layer soft ref. Shown in the recycle bin so a restore decision can ask that person; cleared with deleted_at on restore. |
 
 **Indexes**
 
@@ -1469,6 +1471,7 @@ neither is left blank. `[more]` marks a column whose source comment runs past
 - `idx_inspections_tenant_date` (tenant_id, date)
 - `idx_inspections_tenant_id` (tenant_id, id)
 - `idx_inspections_tenant_status` (tenant_id, status)
+- `idx_inspections_tenant_deleted` (tenant_id, deleted_at)
 
 ---
 

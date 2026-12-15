@@ -1,6 +1,7 @@
 /**
- * Deleting an inspection empties the collaborative-document storage of its
- * reports (workerd).
+ * Permanently deleting an inspection from the recycle bin empties the
+ * collaborative-document storage of its reports (workerd). Binning it first
+ * keeps the documents, so a restore brings the prose back with everything else.
  *
  * What is real: the Hono app and its middleware chain, D1 with the real
  * migrations, and the collab Durable Objects, so "the storage is empty" is read
@@ -86,13 +87,13 @@ async function inspectionExists(id: string): Promise<boolean> {
 }
 
 async function deleteAuditMeta(id: string): Promise<Record<string, unknown>> {
-    const row = await b.DB.prepare("SELECT metadata FROM audit_logs WHERE tenant_id = ? AND action = 'inspection.delete' AND entity_id = ?")
+    const row = await b.DB.prepare("SELECT metadata FROM audit_logs WHERE tenant_id = ? AND action = 'inspection.delete' AND entity_id = ? ORDER BY rowid DESC")
         .bind(TENANT, id).first<{ metadata: string | null }>();
     expect(row, 'the delete must be audited').not.toBeNull();
     return JSON.parse(row!.metadata ?? '{}') as Record<string, unknown>;
 }
 
-describe('DELETE /api/inspections/:id and collaborative document storage', () => {
+describe('recycle bin purge and collaborative document storage', () => {
     beforeAll(async () => {
         await applyMigrations(b.DB, migrationSql);
         await b.DB.exec('CREATE TABLE IF NOT EXISTS test_queue_log (id TEXT PRIMARY KEY, type TEXT, body TEXT, received_at INTEGER);');
@@ -120,7 +121,14 @@ describe('DELETE /api/inspections/:id and collaborative document storage', () =>
         for (const name of [...targetNames, siblingName, otherTenantName]) await writeMarker(name);
         for (const name of [...targetNames, siblingName, otherTenantName]) expect(await storedKeys(name)).toContain('marker');
 
-        const res = await call(`/api/inspections/${target.id}`, { method: 'DELETE' });
+        // Binning keeps the documents: a restore must bring the prose back.
+        const binned = await call(`/api/inspections/${target.id}`, { method: 'DELETE' });
+        expect(binned.status, await binned.clone().text()).toBe(200);
+        expect(await inspectionExists(target.id)).toBe(true);
+        for (const name of targetNames) expect(await storedKeys(name), name).toContain('marker');
+        expect((await deleteAuditMeta(target.id)).permanent).toBe(false);
+
+        const res = await call(`/api/inspections/trash/${target.id}`, { method: 'DELETE' });
         expect(res.status, await res.clone().text()).toBe(200);
         expect(await inspectionExists(target.id)).toBe(false);
 
@@ -138,7 +146,8 @@ describe('DELETE /api/inspections/:id and collaborative document storage', () =>
             get: () => ({ fetch: async () => { throw new Error('storage unavailable'); } }),
         } as unknown as DurableObjectNamespace;
 
-        const res = await call(`/api/inspections/${insp.id}`, { method: 'DELETE', env: { INSPECTION_DOC: broken } });
+        expect((await call(`/api/inspections/${insp.id}`, { method: 'DELETE' })).status).toBe(200);
+        const res = await call(`/api/inspections/trash/${insp.id}`, { method: 'DELETE', env: { INSPECTION_DOC: broken } });
         expect(res.status, await res.clone().text()).toBe(200);
         expect(await inspectionExists(insp.id)).toBe(false);
         const calls = warn.mock.calls.filter(([message]) => /collab/i.test(String(message)));
@@ -150,7 +159,8 @@ describe('DELETE /api/inspections/:id and collaborative document storage', () =>
     it('a deployment without the collab binding deletes normally and records skipped', async () => {
         const warn = vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
         const insp = await createInspection();
-        const res = await call(`/api/inspections/${insp.id}`, { method: 'DELETE', env: { INSPECTION_DOC: undefined } });
+        expect((await call(`/api/inspections/${insp.id}`, { method: 'DELETE' })).status).toBe(200);
+        const res = await call(`/api/inspections/trash/${insp.id}`, { method: 'DELETE', env: { INSPECTION_DOC: undefined } });
         expect(res.status, await res.clone().text()).toBe(200);
         expect(await inspectionExists(insp.id)).toBe(false);
         expect(warn.mock.calls.filter(([message]) => /collab/i.test(String(message)))).toEqual([]);

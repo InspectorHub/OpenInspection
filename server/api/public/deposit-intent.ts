@@ -25,7 +25,7 @@
  * knows whether money actually moved.
  */
 import { createRoute, z } from '@hono/zod-openapi';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { createApiRouter } from '../../lib/openapi-router';
 import { createApiResponseSchema } from '../../lib/validations/shared.schema';
 import { withMcpMetadata } from '../../lib/route-metadata-standards';
@@ -77,7 +77,7 @@ app.openapi(depositIntentRoute, async (c) => {
     const db = getDrizzle(c);
     const order = await db.select({ status: inspections.status })
         .from(inspections)
-        .where(and(eq(inspections.id, id), eq(inspections.tenantId, tenantId)))
+        .where(and(eq(inspections.id, id), eq(inspections.tenantId, tenantId), isNull(inspections.deletedAt)))
         .get();
     if (!order) return c.json(notFound, 404);
     // A deposit holds a slot. Once the visit is under way or done it is not

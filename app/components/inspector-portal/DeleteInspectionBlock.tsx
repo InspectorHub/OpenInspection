@@ -23,14 +23,15 @@ export interface DeleteFacts {
 }
 
 /**
- * Permanently deleting an inspection, from its own page.
+ * Deleting an inspection from its own page, into the recycle bin (#610).
  *
  * Its own block at the bottom of the page, not part of the lifecycle card:
  * cancelling and deleting are different things (cancelling keeps the record and
  * is the one that has a way back). Offered only to someone who holds the
  * deleteInspection capability, the same rule as the list, and the API enforces it.
  *
- * The confirmation says what is erased and cannot be confirmed until the person
+ * The confirmation says the inspection can be restored for 30 days and what is
+ * permanently erased after that, and cannot be confirmed until the person
  * ticks that they understand. Deleting runs through the same server path as the
  * list's Delete (`deleteInspectionViaApi`), and clears the device's cached copy
  * of the inspection the same way (`useOfflinePurgeOnDelete`). On success, or

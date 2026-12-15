@@ -233,6 +233,7 @@ export async function sweepScheduledReportGeneration(
         .from(inspections)
         .where(and(
             isNull(inspections.reportsGeneratedAt),
+            isNull(inspections.deletedAt),
             lte(inspections.scheduledStartMs, new Date(nowMs)),
             ne(inspections.status, INSPECTION_STATUS.CANCELLED),
         ))

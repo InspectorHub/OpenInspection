@@ -31,7 +31,7 @@
  */
 import { Hono } from 'hono';
 import type { Context } from 'hono';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import type { HonoConfig } from '../../types/hono';
 import { verifyUploadToken, type UploadTokenClaims } from '../../lib/video-upload-token';
 import { inspections } from '../../lib/db/schema';
@@ -59,7 +59,7 @@ async function checkDestination(c: Context<HonoConfig>, claims: UploadTokenClaim
         return c.json(INVALID_TOKEN, 401);
     }
     const row = await getDrizzle(c).select({ id: inspections.id }).from(inspections)
-        .where(and(eq(inspections.id, claims.inspectionId), eq(inspections.tenantId, claims.tenantId))).get();
+        .where(and(eq(inspections.id, claims.inspectionId), eq(inspections.tenantId, claims.tenantId), isNull(inspections.deletedAt))).get();
     return row ? null : c.json({ error: 'Inspection not found.' }, 404);
 }
 

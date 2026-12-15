@@ -15,7 +15,8 @@ import { deniedNeedsPermission } from '../../lib/permission-denied';
 import { inspections } from '../../lib/db/schema';
 import { getDrizzle } from '../../lib/route-helpers';
 import { mayActOnInspection } from '../../lib/inspection/assignment-access';
-import { requireVisibleInspection, resolveInspectionScope } from '../../lib/inspection/visibility';
+import { inspectionBinStamp, requireVisibleInspection, resolveInspectionScope } from '../../lib/inspection/visibility';
+import { isOfflineImportReplay, memoOnce } from '../../lib/request-scope';
 import type { HonoConfig } from '../../types/hono';
 
 const NOT_ON_THIS_INSPECTION = 'You are not on this inspection, so you cannot cancel, confirm, complete, publish, return or bill it, or send its agreement';
@@ -28,7 +29,20 @@ export async function assertMayActOnJob(c: Context<HonoConfig>, inspectionId: st
     // Visibility first: for a caller who sees only their assignments, an inspection outside that set answers the
     // same 404 as one that does not exist, so the refusal below cannot be used to tell the two apart. Path routes
     // are already narrowed by the path guard; this is for an id that arrives in a body.
-    await requireVisibleInspection(getDrizzle(c), await resolveInspectionScope(c), c.get('tenantId'), inspectionId);
+    const scope = await resolveInspectionScope(c);
+    const tenantId = c.get('tenantId');
+    if (scope.kind === 'all') {
+        // The path guard already read the bin stamp on this request; share that read. An
+        // absent id answers the same 404 a binned one does. An offline import replay skips
+        // it for the path guard's reason: the importer already validated the bin state.
+        if (!isOfflineImportReplay(c.env)) {
+            const stamp = await inspectionBinStamp(c.env, getDrizzle(c), tenantId, inspectionId);
+            if (stamp !== null) throw Errors.NotFound('Inspection not found');
+        }
+    } else {
+        await memoOnce(c.env, `inspection-visible:${tenantId}:${scope.userId}:${inspectionId}`, () =>
+            requireVisibleInspection(getDrizzle(c), scope, tenantId, inspectionId));
+    }
     if (await mayActOnInspection(c, inspectionId)) return;
     const exists = await getDrizzle(c).select({ id: inspections.id }).from(inspections)
         .where(and(eq(inspections.id, inspectionId), eq(inspections.tenantId, c.get('tenantId')))).get();

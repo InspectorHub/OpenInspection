@@ -26,6 +26,11 @@ vi.mock('../../../server/lib/translation/on-publish', async (importActual) => ({
     translateOnPublishForRequest: () => Promise.resolve(),
 }));
 
+// The path guard reads the recycle-bin stamp for every caller now (#610); these harnesses
+// stub the services, so the one row it asks for answers "not binned".
+vi.mock('drizzle-orm/d1', () => ({
+    drizzle: () => ({ select: () => ({ from: () => ({ where: () => ({ get: async () => ({ deletedAt: null, visible: 1, id: 'stub' }) }) }) }) }),
+}));
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { inspectionsRoutes } from '../../../server/api/inspections';
 import { AUDIT_REGISTRY } from '../../../server/lib/audit-registry';

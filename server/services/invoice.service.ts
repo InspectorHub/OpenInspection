@@ -1,5 +1,5 @@
 import { drizzle } from 'drizzle-orm/d1';
-import { eq, and, desc, sql, inArray } from 'drizzle-orm';
+import { eq, and, desc, sql, inArray, isNull, or } from 'drizzle-orm';
 import { invoices } from '../lib/db/schema/invoice';
 import { contacts } from '../lib/db/schema/contact';
 import { tenantConfigs } from '../lib/db/schema';
@@ -51,10 +51,13 @@ export class InvoiceService {
     async listInvoices(tenantId: string, scope: InspectionScope) {
         const db = this.getDrizzle();
         // A restricted caller sees the invoices of the inspections they can see; an invoice attached to
-        // no inspection is the administrator tier's.
+        // no inspection is the administrator tier's. An invoice whose inspection is in the recycle
+        // bin is nobody's until the inspection is restored.
         const visibleIds = visibleInspectionIds(db, scope, tenantId);
         const rows = await db.select().from(invoices)
-            .where(and(eq(invoices.tenantId, tenantId), visibleIds ? inArray(invoices.inspectionId, visibleIds) : undefined))
+            .where(and(eq(invoices.tenantId, tenantId), scope.kind === 'all'
+                ? or(isNull(invoices.inspectionId), inArray(invoices.inspectionId, visibleIds))
+                : inArray(invoices.inspectionId, visibleIds)))
             .orderBy(desc(invoices.createdAt)).all();
         return rows.map(r => ({
             ...r,

@@ -294,5 +294,6 @@
   "audit_action_inspection_send_pdf": "Report sent (PDF)",
   "audit_action_inspection_send_sms": "Report sent (SMS)",
   "audit_action_inspection_order_updated": "Order updated",
-  "audit_action_inspection_complete": "Inspection completed"
+  "audit_action_inspection_complete": "Inspection completed",
+  "audit_action_inspection_restore": "Restored from recycle bin"
 }

@@ -43,7 +43,7 @@ function buildApp() {
     // assertInspectionOwned selects the inspection row — return one so the
     // route treats it as owned by this tenant.
     (mockDrizzle as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
-        select: () => ({ from: () => ({ where: () => ({ get: async () => ({ id: INSP }) }) }) }),
+        select: () => ({ from: () => ({ where: () => ({ get: async () => ({ id: INSP, deletedAt: null, visible: 1 }) }) }) }),
     });
 
     const app = new OpenAPIHono<HonoConfig>();

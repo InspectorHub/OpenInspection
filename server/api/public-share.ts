@@ -13,7 +13,7 @@ import { createApiRouter } from '../lib/openapi-router';
 import { legacyMounted, type ApiOf } from '../lib/api-schema';
 import cspReportRoutes from './csp-report';
 import { z } from '@hono/zod-openapi';
-import { eq, and } from 'drizzle-orm';
+import { eq, and, isNull } from 'drizzle-orm';
 import { inspections } from '../lib/db/schema';
 import { Errors } from '../lib/errors';
 import { resolvePortalAccess } from '../lib/public-access';
@@ -79,7 +79,7 @@ app.openapi(shareTokenRoute, async (c) => {
         status: inspections.status,
         reportStatus: inspections.reportStatus,
     }).from(inspections)
-        .where(and(eq(inspections.id, id), eq(inspections.tenantId, tenantId)))
+        .where(and(eq(inspections.id, id), eq(inspections.tenantId, tenantId), isNull(inspections.deletedAt)))
         .get();
     if (!insp) throw Errors.NotFound('Inspection not found');
     if (!isReportPublished(insp.reportStatus)) {

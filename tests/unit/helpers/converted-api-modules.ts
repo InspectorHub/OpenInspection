@@ -856,6 +856,14 @@ export const CONVERTED_API_MODULES: readonly ConvertedApiModule[] = [
         },
     },
     {
+        file: 'server/api/inspections/trash.ts',
+        tuple: 'trashRouteConfigs',
+        load: async () => {
+            const m = await import('../../../server/api/inspections/trash');
+            return { app: m.default, configs: m.trashRouteConfigs };
+        },
+    },
+    {
         file: 'server/api/integrations-ai.ts',
         tuple: 'integrationsAiRouteConfigs',
         load: async () => {

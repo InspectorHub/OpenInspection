@@ -49,6 +49,10 @@ export function toInspectionRecord<T extends object>(inspection: T): Omit<T, 'te
     const stored: unknown = 'templateSnapshot' in inspection ? inspection.templateSnapshot : undefined;
     const record: Record<string, unknown> = { ...inspection, templateSnapshot: parseSnapshot(stored) };
     delete record['tenantId'];
+    // The recycle-bin stamp (#610) is the bin's own fact, stated by the bin's endpoint; a live
+    // inspection's record does not carry it.
+    delete record['deletedAt'];
+    delete record['deletedBy'];
     return record as Omit<T, 'templateSnapshot' | 'tenantId'> & { templateSnapshot: { sections: unknown[] } | null };
 }
 
