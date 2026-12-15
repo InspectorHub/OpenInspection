@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { generatePdfFromUrl, generatePdfWithTocPages, TOC_PASS2_RETRY_BACKOFF_MS } from '../../../server/lib/pdf';
+import { generatePdfFromUrl, generatePdfWithTocPages, PDF_RENDER_TIMEOUT_MS, TOC_PASS2_RETRY_BACKOFF_MS } from '../../../server/lib/pdf';
 import type { BrowserRun } from '../../../server/types/hono';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -92,6 +92,19 @@ describe('generatePdfFromUrl', () => {
 
     it('throws when BROWSER binding is undefined', async () => {
         await expect(generatePdfFromUrl(undefined, 'https://example.com')).rejects.toThrow(/binding not configured/i);
+    });
+
+    it('times out instead of hanging when the Browser session never answers', async () => {
+        vi.useFakeTimers();
+        try {
+            const browser = { quickAction: vi.fn().mockReturnValue(new Promise(() => {})) };
+            const pending = generatePdfFromUrl(browser as unknown as BrowserRun, 'https://example.com');
+            const assertion = expect(pending).rejects.toThrow(/timed out/i);
+            await vi.advanceTimersByTimeAsync(PDF_RENDER_TIMEOUT_MS);
+            await assertion;
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     it('throws when BROWSER fetch returns non-ok response', async () => {
