@@ -132,7 +132,8 @@ describe("settings → event types: withheld default price", () => {
     // Without the company-finance capability the API omits defaultPriceCents.
     // Absent is not zero: rendering $0.00 invents a price, and seeding the
     // edit form with 0 would send that 0 back as a price change on save.
-    const { defaultPriceCents: _withheld, ...WITHHELD } = TYPE;
+    const WITHHELD: Record<string, unknown> = { ...TYPE };
+    delete WITHHELD.defaultPriceCents;
     let fetchMock: ReturnType<typeof vi.fn>;
 
     beforeEach(() => {
