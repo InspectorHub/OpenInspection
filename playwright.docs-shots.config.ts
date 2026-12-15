@@ -35,6 +35,12 @@ export default defineConfig({
     // The per-guide `beforeAll` reset it replaces ran a second time whenever a
     // failure restarted the worker, deleting the screenshots already taken.
     globalSetup: './tests/docs-shots/_global-setup.ts',
+    // Never reuse a server someone left on 8789: it may be a SaaS-mode dev
+    // worker without the E2E --var bindings (email sink, rate-limit off) or a
+    // stale build from before the last pull, and the captures then fail in
+    // ways that look like product bugs (send dialog never closes). A port
+    // clash fails loudly instead, which is the honest outcome.
+    webServer: { ...base.webServer, reuseExistingServer: false },
     testDir: './tests/docs-shots',
     testMatch: '**/*.shots.ts',
     // A capture run is a documentation build, not a test run: a retry would
