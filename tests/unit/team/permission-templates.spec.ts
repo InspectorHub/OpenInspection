@@ -25,6 +25,20 @@ describe('system templates', () => {
         }
     });
 
+    it('the read-only auditor template keeps its stable key and turns every write switch off', () => {
+        const auditor = SYSTEM_TEMPLATES.find((t) => t.key === 'office_auditor');
+        expect(auditor?.name).toBe('Read-only auditor');
+        expect(auditor?.baseRole).toBe('staff');
+        const caps = getCapabilities(auditor!.baseRole, auditor!.overrides);
+        // Review visibility stays on; every switch that changes records is off.
+        expect(caps).toMatchObject({
+            inspectionFees: true, companyFinance: true, viewCommunication: true, viewAllInspections: true,
+            publish: false, scheduleOthers: false, manageContacts: false,
+            templateCreate: false, templateEdit: false, templateDelete: false, templateImport: false,
+            deleteInspection: false, editReports: false,
+        });
+    });
+
     it('no two templates resolve to the same role and capabilities, so a match is unambiguous', () => {
         const seen = new Map<string, string>();
         for (const t of SYSTEM_TEMPLATES) {
