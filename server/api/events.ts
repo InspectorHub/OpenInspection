@@ -49,7 +49,7 @@ const listEventTypesRoute = createRoute(withMcpMetadata({
     middleware: [requireRole('owner', 'manager', 'inspector')] as const,
     responses: { 200: { content: { 'application/json': { schema: EventTypeListResponseSchema } }, description: 'Event types' } },
     operationId: 'listVisitEventTypes', summary: 'List the company visit event types',
-    description: 'Lists the event types the company schedules visits with, such as a radon drop-off, ordered by sort order. Price fields are left out for callers without the inspection-fees capability.',
+    description: 'Lists the event types the company schedules visits with, such as a radon drop-off, ordered by sort order. The default price is left out for callers without the company-finance capability, the same capability that governs changing it.',
 }, { scopes: ['read'], tier: 'extended' }));
 
 const listInspectionEventsRoute = createRoute(withMcpMetadata({
@@ -75,7 +75,7 @@ const createEventTypeRoute = createRoute(withMcpMetadata({
     middleware: [requireRole('owner', 'manager')] as const,
     responses: { 201: { content: { 'application/json': { schema: z.object({ success: z.literal(true).describe('Always true on success.'), data: CreatedEventTypeSchema.describe('The created event type.') }) } }, description: 'Created event type' } },
     operationId: 'createVisitEventType', summary: 'Create a visit event type',
-    description: 'Creates an event type the company schedules visits with. The JSON body is {name, slug, defaultDurationMin?, defaultPriceCents?, color?, sortOrder?, followUpDelayHours?}: name and slug are required, slug is lowercase letters, digits and underscores, color is a six-digit hex value, and the omitted fields take 30 minutes, a price of 0, #6366f1, sort order 0 and the stored follow-up default. A body that is not valid answers 400 with the field errors. Owner or manager only; a price is refused without the inspection-fees capability.',
+    description: 'Creates an event type the company schedules visits with. The JSON body is {name, slug, defaultDurationMin?, defaultPriceCents?, color?, sortOrder?, followUpDelayHours?}: name and slug are required, slug is lowercase letters, digits and underscores, color is a six-digit hex value, and the omitted fields take 30 minutes, a price of 0, #6366f1, sort order 0 and the stored follow-up default. A body that is not valid answers 400 with the field errors. Owner or manager only; a price is refused without the company-finance capability, and the price in the answer is left out without it.',
 }, { scopes: [], tier: 'excluded' }));
 
 const createInspectionEventRoute = createRoute(withMcpMetadata({
@@ -99,7 +99,8 @@ const updateEventStatusRoute = createRoute(withMcpMetadata({
 const eventsRoutes = createApiRouter()
     .openapi(listEventTypesRoute, async (c) => {
         const data = await c.var.services.event.listEventTypes(c.get('tenantId'));
-        return c.json({ success: true as const, data: (await moneyView(c, data, 'inspectionFees')).map((row) => withoutCompanyId(row)) }, 200);
+        // Catalogue money: the default price is read under the same capability that writes it.
+        return c.json({ success: true as const, data: (await moneyView(c, data, 'companyFinance')).map((row) => withoutCompanyId(row)) }, 200);
     })
     .openapi(listInspectionEventsRoute, async (c) => {
         const { inspectionId } = c.req.valid('param');
@@ -117,7 +118,7 @@ const eventsRoutes = createApiRouter()
         const parsed = TypeBody.safeParse(await guardMoneyWrite(c, await c.req.json(), null));
         if (!parsed.success) throw Errors.BadRequest('Invalid event type', parsed.error.flatten().fieldErrors);
         const row = await c.var.services.event.createEventType(c.get('tenantId'), parsed.data);
-        return c.json({ success: true as const, data: withoutCompanyId(await moneyView(c, row, 'inspectionFees')) }, 201);
+        return c.json({ success: true as const, data: withoutCompanyId(await moneyView(c, row, 'companyFinance')) }, 201);
     })
     // ---- Inspection events ----
     .openapi(createInspectionEventRoute, async (c) => {

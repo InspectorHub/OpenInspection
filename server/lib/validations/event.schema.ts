@@ -2,9 +2,10 @@ import { z } from '@hono/zod-openapi';
 import { EVENT_STATUSES } from '../status/event-status';
 
 /**
- * Event types and visits as the events routes answer them. The money fields (`defaultPriceCents`,
- * `priceCents`) are optional because the response is projected for the caller: someone without the
- * inspection-fees capability gets the row with those keys removed, not zeroed.
+ * Event types and visits as the events routes answer them. The money fields are optional because
+ * the response is projected for the caller: `defaultPriceCents` is catalogue money, removed without
+ * the company-finance capability (the same one that governs changing it), and a visit's `priceCents`
+ * is removed without the inspection-fees capability. Removed, never zeroed.
  */
 export const EventTypeSchema = z.object({
     id:                 z.string().describe('Event type id.'),

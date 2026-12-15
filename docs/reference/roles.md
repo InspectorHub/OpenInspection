@@ -277,8 +277,11 @@ ends in `Cents`. A response that mixes the two kinds is projected field by field
 the hub returns the inspection's price lines under `inspectionFees` and its
 invoice block under `companyFinance`, and a contact detail returns each
 inspection's price under `inspectionFees` and the revenue totals under
-`companyFinance`. The service catalogue is readable with `inspectionFees`, as are
-event types and their default prices, so a line or a visit can be priced; the
+`companyFinance`. The service catalogue is readable with `inspectionFees`, so a
+line can be priced. An event type's default price is catalogue money and is read
+under `companyFinance`, the same capability that governs changing it, so nobody
+is shown a default price they may not change or asked to change one they cannot
+see; a visit's own price stays `inspectionFees`. The
 company settings' cancellation and deposit policies, the full JSON export and the inspections CSV export (price column
 omitted from header and every row) need `companyFinance`. The unauthenticated
 company calendar feed carries no fee for anyone, because one URL cannot tell who
@@ -289,7 +292,8 @@ is reading it.
 refused and `details.capability` the capability it needs (`inspectionFees` or
 `companyFinance`). The code keeps its name so clients that match on it keep
 working. Prices, deposits and per-line overrides on an inspection need
-`inspectionFees`; the catalogue price (`defaultPriceCents`) and the cancellation
+`inspectionFees`; an event type's catalogue price (`defaultPriceCents`, read and
+written under the one capability) and the cancellation
 and deposit policies need `companyFinance`. A body touching both is refused for
 the capability the caller lacks. Only a change is refused: the settings form
 forwards every field it holds, so resending the stored price is accepted.
