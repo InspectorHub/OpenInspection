@@ -37,8 +37,7 @@ There is no business reason to rotate on a fixed cron — these aren't access to
 ### Procedure
 
 ```bash
-cd apps/openinspection
-
+# Run from the repository root.
 # 1. Mint a new keypair, push the secrets to the Worker, bump JWT_CURRENT_KID
 npm run rotate:jwt
 

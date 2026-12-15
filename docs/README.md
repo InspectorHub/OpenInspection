@@ -97,7 +97,10 @@ conventions common to all of them: [`integrations/README.md`](integrations/READM
 | [`develop/conventions/i18n-glossary.md`](develop/conventions/i18n-glossary.md) | One es-419 equivalent per term, enforced by `lint:i18n-glossary` |
 | [`develop/verification-copy-policy.md`](develop/verification-copy-policy.md) | What a verification surface may say about what it checked, enforced by `lint:verification-copy` |
 | [`develop/conventions/mcp-oauth-notes.md`](develop/conventions/mcp-oauth-notes.md) | MCP + OAuth server internals and pinned package symbols |
-| [`develop/spikes/`](develop/spikes/) | GO/FALLBACK decision records for questions answered by throwaway code — the code is gone, the write-up is the deliverable |
+| [`develop/conventions/qbo-customer-link-gating.md`](develop/conventions/qbo-customer-link-gating.md) | Which signal shows the QuickBooks customer link: a connected company, not merely configured credentials |
+| [`develop/imported-inspection-guard-design.md`](develop/imported-inspection-guard-design.md) | The central gate that keeps inspections restored from a data package read-only |
+| [`develop/spikes/data-package-free-tier-cpu-spike.md`](develop/spikes/data-package-free-tier-cpu-spike.md) | Why the data-package page ceilings stay conservative until production CPU telemetry exists |
+| [`develop/spikes/data-package-import-keep-ids.md`](develop/spikes/data-package-import-keep-ids.md) | When an import may keep source ids instead of rewriting them, and why that precondition matters |
 
 Also read [`CONTRIBUTING.md`](../CONTRIBUTING.md) (code conventions, PR process,
 versioning policy) and [`CLAUDE.md`](../CLAUDE.md) (the enforced house rules —
@@ -137,7 +140,7 @@ Written for auditors and reviewers, not for engineers.
 | Doc | Topic |
 |---|---|
 | [`compliance/ai-data-flow.md`](compliance/ai-data-flow.md) | Field by field, what leaves the process when an AI feature runs |
-| [`compliance/destruction-evidence.md`](compliance/destruction-evidence.md) | What proves a workspace was destroyed, how it is written, and the 3-year retention |
+| [`compliance/destruction-evidence.md`](compliance/destruction-evidence.md) | What proves a workspace was destroyed, how it is written, and how long it is kept |
 | [`compliance/erasure-heuristic-limits.md`](compliance/erasure-heuristic-limits.md) | What the erasure PII gate can and cannot see |
 | [`compliance/retention-policy.md`](compliance/retention-policy.md) | Retention windows and actions |
 | [`compliance/report-view-lia.md`](compliance/report-view-lia.md) | Legitimate Interests Assessment for report delivery confirmation |
@@ -175,3 +178,10 @@ cover.
 ## Community
 
 [`community.md`](community.md) — Discussions categories and where to ask what.
+
+## Archive
+
+[`archive/README.md`](archive/README.md) — decision records whose verdict has
+been implemented or superseded, kept for the reasoning. Each archived page
+points at what replaced it; current behaviour is described by the live pages
+above, not by the archive.

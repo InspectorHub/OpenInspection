@@ -1,5 +1,7 @@
 # Commercial PCA Phase W — Task 1 spike decision (`docx`-on-Workers GO/FALLBACK gate)
 
+> **Archived.** The verdict was implemented (`docx` is a dependency and Word
+> export runs through `WORD_EXPORT_QUEUE`); this page is the decision record.
 
 > ⚠️ The scratch artifact this spike names (a throwaway module under `server/lib/`) was **deleted after the
 > experiment** and was never committed — a spike's code is disposable, its verdict

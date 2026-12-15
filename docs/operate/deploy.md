@@ -400,12 +400,14 @@ per request; defaults and allowed ranges are in the table in
 [`../develop/native-clients.md`](../develop/native-clients.md), section 10). The page
 cuts a larger package into parts that fit and sends them one at a time, so you do
 not need to split a file by hand. A file larger than the most the request-size
-limit can ever be raised to (24 MiB) is refused in the browser before it is sent;
+limit can ever be raised to (the top of the `NATIVE_IMPORT_MAX_COMPRESSED_BYTES`
+range in that table) is refused in the browser before it is sent;
 a smaller one that is over your deployment's limit is cut into parts. Keep the defaults unless you have checked
 the platform's current CPU-time and subrequest limits for your plan.
 
-A package more than 400 days old, or dated more than a day ahead of the server
-clock, is refused whatever its size.
+A package older than `PACKAGE_MAX_AGE_DAYS` (stated in the same
+[`../develop/native-clients.md`](../develop/native-clients.md) table), or dated
+more than a day ahead of the server clock, is refused whatever its size.
 
 ### Tenant offboarding (export then purge)
 
