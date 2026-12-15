@@ -1,7 +1,10 @@
 name: Secret scanning
 
-# Gitleaks with the default rule set, on every pull request and every push
-# to main, plus a weekly sweep of the tree. Two scans run:
+# Gitleaks with the default rule set, on every pull request, every merge
+# queue build and every push to main, plus a weekly sweep of the tree.
+# The merge_group trigger is load-bearing: this check is required, and the
+# merge queue only merges once required checks report on the merge group
+# commit, so without it queued pull requests wait forever. Two scans run:
 #   1. the working tree as checked out, and
 #   2. the commits the event introduces (the pull request range, or the
 #      pushed range), so a secret added and removed again inside one pull
@@ -14,6 +17,7 @@ name: Secret scanning
 on:
   pull_request:
     branches: ["main"]
+  merge_group:
   push:
     branches: ["main"]
   schedule:
@@ -63,12 +67,17 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          MG_BASE_SHA: ${{ github.event.merge_group.base_sha }}
+          MG_HEAD_SHA: ${{ github.event.merge_group.head_sha }}
           PUSH_BEFORE_SHA: ${{ github.event.before }}
           PUSH_AFTER_SHA: ${{ github.event.after }}
         run: |
           case "$EVENT_NAME" in
             pull_request)
               RANGE="${PR_BASE_SHA}..${PR_HEAD_SHA}"
+              ;;
+            merge_group)
+              RANGE="${MG_BASE_SHA}..${MG_HEAD_SHA}"
               ;;
             push)
               if [ "$PUSH_BEFORE_SHA" != "0000000000000000000000000000000000000000" ] \
