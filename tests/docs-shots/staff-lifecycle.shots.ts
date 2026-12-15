@@ -154,16 +154,13 @@ test('the publish check', async ({ page }) => {
         const trade = page.locator('[data-defect-id="roof-def-1"] select').first();
         await expect(trade).toBeVisible();
         await trade.selectOption('licensed-roofer');
-        // The edit reached the local doc ("Saved on this device") — but that
-        // is NOT the server seeing it, and the save indicator only promotes
-        // to "Saved" on a (re)sync: a local edit sends its update one-way to
-        // the doc, so no promotion arrives while the socket stays open.
-        // What the walk actually needs is the server-side readiness check
-        // going clean, so wait on that instead: the same on-demand endpoint
-        // the Publish button calls. Leaving the editor closes its socket,
-        // which makes the doc flush immediately (and its debounced persist
-        // fires ~1s after the update anyway).
-        await expect(page.locator('[data-testid="save-status"][data-status="saved-local"]')).toBeVisible({ timeout: 30_000 });
+        // What the walk needs is the server-side readiness check going clean,
+        // not a particular save-indicator state: the indicator can pass through
+        // "saved-local" → "saved" → idle before an assertion polls it, so a
+        // missing indicator here is not evidence the edit was lost. Wait on the
+        // same on-demand endpoint the Publish button calls. Leaving the editor
+        // closes its socket, which makes the doc flush immediately (and its
+        // debounced persist fires ~1s after the update anyway).
         await page.goto(`/inspections/${id}`);
         await expect(publish).toBeVisible();
         await expect.poll(async () => {
