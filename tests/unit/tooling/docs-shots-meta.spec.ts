@@ -49,4 +49,11 @@ describe('docs shots metadata', () => {
             /^node scripts\/ensure-playwright-browsers\.mjs && node scripts\/gen-e2e-dev-vars\.mjs && playwright test -c playwright\.docs-shots\.config\.ts$/,
         );
     });
+
+    it('pins captures to the standalone config, never a local SaaS config', () => {
+        const config = readFileSync(path.resolve(process.cwd(), 'playwright.docs-shots.config.ts'), 'utf8');
+
+        expect(config).toContain("process.env.WRANGLER_CONFIG = 'wrangler.jsonc'");
+        expect(config).toContain('--var APP_MODE:standalone');
+    });
 });

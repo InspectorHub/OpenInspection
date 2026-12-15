@@ -52,6 +52,17 @@ export const RENDER_VERSION = 'r11';
  */
 export const TOC_PASS2_RETRY_BACKOFF_MS = 11_000;
 
+/**
+ * Hard ceiling on one quickAction call. gotoOptions.timeout bounds the
+ * page load, but not establishing the Browser Rendering session itself —
+ * a remote binding that cannot reach the render URL (e.g. wrangler dev
+ * with a SaaS config rendering a 127.0.0.1 URL) can hang far past it,
+ * and every caller is a user waiting on a dialog whose designed fallback
+ * is text-only delivery. 45s leaves the 30s goto budget plus session
+ * setup; past that the render is treated as failed.
+ */
+export const PDF_RENDER_TIMEOUT_MS = 45_000;
+
 export async function generatePdfFromUrl(
     browser: BrowserRun | undefined,
     url: string,
@@ -82,7 +93,9 @@ export async function generatePdfFromUrl(
     // report photos finish downloading — otherwise large images race the
     // capture and come out blank/broken in the PDF. gotoOptions is forwarded
     // to the headless page.goto(); a generous timeout guards slow R2/IMAGES.
-    const res = await browser.quickAction('pdf', {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const res = await Promise.race([
+        browser.quickAction('pdf', {
         url: renderUrl,
         gotoOptions: { waitUntil: 'networkidle0', timeout: 30000 },
         pdfOptions: {
@@ -92,8 +105,15 @@ export async function generatePdfFromUrl(
             headerTemplate: '<div></div>',
             footerTemplate: showFooter ? footerTemplate : '<div></div>',
             margin: { top: '0.5in', bottom: showFooter ? '0.7in' : '0.5in', left: '0.5in', right: '0.5in' },
-        },
-    });
+            },
+        }),
+        new Promise<never>((_, reject) => {
+            timer = setTimeout(
+                () => reject(new Error(`PDF rendering timed out after ${PDF_RENDER_TIMEOUT_MS}ms`)),
+                PDF_RENDER_TIMEOUT_MS,
+            );
+        }),
+    ]).finally(() => clearTimeout(timer));
     if (!res.ok) {
         const detail = await res.text().catch(() => '<no body>');
         throw new Error(`PDF rendering failed (${res.status}): ${detail.slice(0, 200)}`);

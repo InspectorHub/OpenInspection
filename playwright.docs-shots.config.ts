@@ -28,6 +28,17 @@ import base from './playwright.config';
 // `VAR=x cmd` prefix, which PowerShell does not parse).
 process.env.SEED_E2E = '1';
 
+// Captures must never inherit the developer's local deployment config.
+// vite.config.ts prefers wrangler.local.jsonc when present — on the
+// maintainer's machine that is the SaaS config (APP_MODE=saas, remote
+// Browser/R2 bindings), so the capture worker ran in SaaS mode and the
+// send-report capture hung in "Sending…": the pre-send PDF render went
+// through the remote Browser binding, which cannot reach the render URL
+// on 127.0.0.1 and never answered. Pin the committed standalone config
+// for the build the webServer runs; APP_MODE is additionally pinned via
+// --var below in case a real .dev.vars carries it.
+process.env.WRANGLER_CONFIG = 'wrangler.jsonc';
+
 export default defineConfig({
     ...base,
     reporter: [['list'], ['./tests/docs-shots/meta-reporter.ts']],
@@ -40,7 +51,11 @@ export default defineConfig({
     // stale build from before the last pull, and the captures then fail in
     // ways that look like product bugs (send dialog never closes). A port
     // clash fails loudly instead, which is the honest outcome.
-    webServer: { ...base.webServer, reuseExistingServer: false },
+    webServer: {
+        ...base.webServer,
+        reuseExistingServer: false,
+        command: `${base.webServer.command} --var APP_MODE:standalone`,
+    },
     testDir: './tests/docs-shots',
     testMatch: '**/*.shots.ts',
     // A capture run is a documentation build, not a test run: a retry would
