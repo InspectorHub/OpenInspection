@@ -519,6 +519,14 @@ export function seedFixtures(appDir: string): void {
     // Epoch-ms form for the timestamp_ms columns (the Schema Rules default for
     // every new table); the older tables above still hold ISO text.
     const nowMs = Date.now();
+    // Seed tenants are OLD companies, not signups from this minute: the SaaS
+    // outbound cooling window gates platform-funded client email for a
+    // company's first 24 hours behind a Turnstile challenge, and the capture
+    // walks (and seeded specs that send) assume no challenge appears. With
+    // created_at = now that held only where the deployment profile was
+    // self-hosted; on a SaaS-mode local config the send dialog hung on a
+    // verify dialog nobody clicks. Backdate past the window.
+    const tenantCreatedAt = new Date(nowMs - 48 * 60 * 60 * 1000).toISOString();
 
     // Two tenants — Tenant A is the default; Tenant B backs the branch-B fixture user below.
     //
@@ -527,9 +535,9 @@ export function seedFixtures(appDir: string): void {
     // column went away — the seed simply failed at run time, which is why
     // globalSetup treats a failed seed as fatal instead of a warning.
     d1(`INSERT OR REPLACE INTO tenants (id, slug, status, deployment_mode, tier, max_users, created_at)
-        VALUES ('${TENANT_A_ID}', 'seed-a', 'active', 'shared', 'free', 5, '${now}')`, cwd);
+        VALUES ('${TENANT_A_ID}', 'seed-a', 'active', 'shared', 'free', 5, '${tenantCreatedAt}')`, cwd);
     d1(`INSERT OR REPLACE INTO tenants (id, slug, status, deployment_mode, tier, max_users, created_at)
-        VALUES ('${TENANT_B_ID}', 'seed-b', 'active', 'shared', 'free', 5, '${now}')`, cwd);
+        VALUES ('${TENANT_B_ID}', 'seed-b', 'active', 'shared', 'free', 5, '${tenantCreatedAt}')`, cwd);
     // Tenant A's config row is written further down (it also carries a feature
     // flag); B and the at-cap tenant have no other reason for one, but without
     // it they would display as their slug.
@@ -571,7 +579,7 @@ export function seedFixtures(appDir: string): void {
     // Seat-quota / at-cap admin for the over-quota E2E.
     d1(`INSERT OR REPLACE INTO tenants (id, slug, status, deployment_mode, tier, max_users, created_at)
         VALUES ('00000000-0000-0000-0000-000000000cc1', 'seed-full',
-                'active', 'shared', 'free', 1, '${now}')`, cwd);
+                'active', 'shared', 'free', 1, '${tenantCreatedAt}')`, cwd);
     d1(`INSERT OR REPLACE INTO tenant_configs (tenant_id, company_name, updated_at)
         VALUES ('00000000-0000-0000-0000-000000000cc1', 'Seed Full Tenant', ${nowMs})`, cwd);
     d1(`INSERT OR REPLACE INTO users (id, tenant_id, email, password_hash, name, role, created_at)
