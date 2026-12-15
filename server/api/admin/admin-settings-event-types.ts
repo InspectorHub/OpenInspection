@@ -111,18 +111,23 @@ export const adminSettingsEventTypesRouteConfigs = [
     deleteEventTypeRoute,
 ] as const;
 
-/** Register these routes onto `router`. */
+/**
+ * Register these routes onto `router`. The default price is catalogue money, so
+ * `companyFinance` governs seeing it here exactly as it governs changing it
+ * (`guardMoneyWrite`): nobody is shown a price they may not change, or asked to
+ * change one they cannot see. A visit's own price stays `inspectionFees`.
+ */
 export function registerAdminSettingsEventTypesRoutes(router: OpenAPIHono<HonoConfig>): void {
 router.openapi(listEventTypesRoute, async (c) => {
     const tenantId = c.get('tenantId');
     const data = await c.var.services.event.listEventTypes(tenantId);
-    return c.json({ success: true as const, data: await moneyView(c, data, 'inspectionFees') }, 200);
+    return c.json({ success: true as const, data: await moneyView(c, data, 'companyFinance') }, 200);
 });
 router.openapi(createEventTypeRoute, async (c) => {
     const tenantId = c.get('tenantId');
     const body = await guardMoneyWrite(c, c.req.valid('json'), null);
     const data = await c.var.services.event.createEventType(tenantId, body);
-    return c.json({ success: true as const, data: await moneyView(c, data, 'inspectionFees') }, 200);
+    return c.json({ success: true as const, data: await moneyView(c, data, 'companyFinance') }, 200);
 });
 router.openapi(updateEventTypeRoute, async (c) => {
     const tenantId = c.get('tenantId');
@@ -132,7 +137,7 @@ router.openapi(updateEventTypeRoute, async (c) => {
     await c.var.services.event.updateEventType(tenantId, id, body);
     const fresh = (await c.var.services.event.listEventTypes(tenantId)).find((t: { id: string }) => t.id === id);
     if (!fresh) return c.json({ success: false as const, error: { code: 'NOT_FOUND', message: 'Event type not found' } }, 404);
-    return c.json({ success: true as const, data: await moneyView(c, fresh, 'inspectionFees') }, 200);
+    return c.json({ success: true as const, data: await moneyView(c, fresh, 'companyFinance') }, 200);
 });
 router.openapi(deleteEventTypeRoute, async (c) => {
     const tenantId = c.get('tenantId');
