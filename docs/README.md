@@ -181,7 +181,8 @@ cover.
 
 ## Archive
 
-[`archive/README.md`](archive/README.md) — decision records whose verdict has
-been implemented or superseded, kept for the reasoning. Each archived page
-points at what replaced it; current behaviour is described by the live pages
-above, not by the archive.
+[`archive/README.md`](archive/README.md) — index of decision records whose verdict has
+been implemented or superseded. The source pages were deleted after their
+still-true content moved into the live pages and code named in the index;
+the originals remain in git history. Current behaviour is described by the
+live pages above, not by the archive.

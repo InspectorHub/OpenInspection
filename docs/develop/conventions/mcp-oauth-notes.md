@@ -4,8 +4,9 @@
 
 > First written as a spike (2026-06-29) and rewritten for the stateless handler and
 > OAuth provider 1.x. Code depends on the exact symbol names recorded here; update
-> this file if a package version bump changes the API surface. The reasoning behind
-> the current design is in [`../../archive/mcp-migration-decisions.md`](../../archive/mcp-migration-decisions.md).
+> this file if a package version bump changes the API surface. The migration
+> record behind the current design was distilled into this file and deleted;
+> see the [archive index](../../archive/README.md) (original in git history).
 
 ---
 
@@ -256,8 +257,8 @@ path is reduced to `/mcp` before the handler's exact route match.
 MCP needs the `OAUTH_KV` namespace and the `nodejs_compat` flag (`agents/mcp/server` uses
 `node:async_hooks`). **No Durable Object is needed any more.** The committed `wrangler.jsonc`
 still declares the retired `InspectorMcp` class and its `v3` migration, kept only so the class
-already deployed keeps resolving until a dedicated deletion migration ships (see
-[`../../archive/mcp-migration-decisions.md`](../../archive/mcp-migration-decisions.md)):
+already deployed keeps resolving until a dedicated deletion migration ships (see the
+[archive index](../../archive/README.md); the migration record is in git history):
 
 ```jsonc
 {
