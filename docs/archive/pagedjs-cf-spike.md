@@ -1,5 +1,8 @@
 # Spike: Paged.js × Cloudflare Browser Run — TOC page numbers (Commercial PCA Phase O, Task 1)
 
+> **Archived.** Superseded: report TOC page numbers are produced by the pdf-lib
+> approach recorded in [`toc-pdflib-spike.md`](toc-pdflib-spike.md), without Paged.js.
+> Kept for the reasoning only; do not implement from this page.
 
 > ⚠️ The scratch artifact this spike names (a throwaway Playwright spec under `tests/e2e/`) was **deleted after the
 > experiment** — a spike's code is disposable, its verdict is not. It is cited

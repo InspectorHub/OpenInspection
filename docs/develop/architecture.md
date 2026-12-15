@@ -90,7 +90,7 @@ calls the API app directly: it does not exercise the browser request path.
 ## Module map
 
 ```
-apps/openinspection/
+(repository root)/
 ├── workers/
 │   └── app.ts                     # Single-worker entry: Hono mounts API in-process + delegates pages to RR SSR
 ├── server/                        # API (Hono + Drizzle + D1)

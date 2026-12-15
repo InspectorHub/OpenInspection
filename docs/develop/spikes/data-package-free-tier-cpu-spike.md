@@ -5,9 +5,10 @@
 > conclusion is reproducible without leaving a dead script in the tree.
 
 **Verdict: DEFERRED — not honestly measurable without production CPU telemetry.**
-Keep the conservative page ceilings in `pageCeilings`
+Keep the conservative page ceilings in `PAGE_BUDGETS`, applied by `pageCeilings`
 (`server/lib/data-package/read-metadata.ts`): 48 rows / 96 KiB on the Workers
-free tier, 1000 rows / 4 MiB on paid. Do not derive a local-to-Workers CPU
+free tier, 1000 rows / 4 MiB on paid. Those numbers are stated only here and
+in that constant; the rest of this page refers to "the ceiling above". Do not derive a local-to-Workers CPU
 factor from the numbers below.
 
 ## Question
@@ -41,20 +42,20 @@ should be set from a real measurement, not a guess.
 
 Once the API is deployed somewhere its per-request CPU time can be observed:
 
-1. Keep the current 48-row / 96 KiB ceiling and run a real export of a
+1. Keep the current free-tier ceiling above and run a real export of a
    representative tenant.
 2. From Workers observability, record CPU time and `meta.rows_read` per page —
    the widest `blobColumns` table is the worst case, plus one narrow table.
 3. Replay the identical page-read workload locally with the same row shapes and
    keyset query, and compare several samples rather than one.
-4. If the 48-row page fits the budget with margin (target ≤5 ms CPU), keep it.
+4. If a full free-tier page fits the budget with margin (target ≤5 ms CPU), keep it.
    Only if it does not, lower `maxPageRows` in `pageCeilings` and re-run the
    read-service tests. Apply the same method to import batch sizes when that
    path is added.
 
 ## Current decision
 
-Keep the conservative constants. A page read is one small keyset query (48 rows,
-≤96 KiB), and the paid tier has a 30 s default CPU budget, so deferring the
+Keep the conservative constants. A page read is one small keyset query bounded
+by the ceiling above, and the paid tier has a 30 s default CPU budget, so deferring the
 measurement does not block correctness. The verification debt is recorded here
 rather than hidden in an assumed CPU factor.

@@ -5,19 +5,22 @@
 > First written as a spike (2026-06-29) and rewritten for the stateless handler and
 > OAuth provider 1.x. Code depends on the exact symbol names recorded here; update
 > this file if a package version bump changes the API surface. The reasoning behind
-> the current design is in [`mcp-migration-decisions.md`](mcp-migration-decisions.md).
+> the current design is in [`../../archive/mcp-migration-decisions.md`](../../archive/mcp-migration-decisions.md).
 
 ---
 
 ## 1. Resolved package versions
 
-| Package | Version | Notes |
-|---|---|---|
-| `@cloudflare/workers-oauth-provider` | **1.2.3** | pinned exactly |
-| `agents` | **0.28.0** | pinned exactly; only `agents/mcp/server` is imported |
-| `@modelcontextprotocol/server` | **2.0.0** | pinned exactly; imported only through `server/lib/mcp/sdk.ts` |
-| `@modelcontextprotocol/client` | **2.0.0** | pinned exactly; used by tests |
-| `zod` (project) | **4.4.3** | a single copy is shared with the MCP packages |
+Versions live in `package.json` and are not repeated here — a copy in this
+table goes stale on the next bump. What matters is the pinning:
+
+| Package | Notes |
+|---|---|
+| `@cloudflare/workers-oauth-provider` | pinned exactly (no range) |
+| `agents` | pinned exactly; only `agents/mcp/server` is imported |
+| `@modelcontextprotocol/server` | pinned exactly; imported only through `server/lib/mcp/sdk.ts` |
+| `@modelcontextprotocol/client` | pinned exactly; used by tests |
+| `zod` (project) | pinned exactly; a single copy is shared with the MCP packages |
 
 The v1 `@modelcontextprotocol/sdk` package is no longer a dependency. `agents` still
 declares it as a peer for its other entry points, which this codebase does not
@@ -254,7 +257,7 @@ MCP needs the `OAUTH_KV` namespace and the `nodejs_compat` flag (`agents/mcp/ser
 `node:async_hooks`). **No Durable Object is needed any more.** The committed `wrangler.jsonc`
 still declares the retired `InspectorMcp` class and its `v3` migration, kept only so the class
 already deployed keeps resolving until a dedicated deletion migration ships (see
-[`mcp-migration-decisions.md`](mcp-migration-decisions.md)):
+[`../../archive/mcp-migration-decisions.md`](../../archive/mcp-migration-decisions.md)):
 
 ```jsonc
 {

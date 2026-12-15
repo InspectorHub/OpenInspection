@@ -1,9 +1,13 @@
 # MCP endpoint: stateless handler and OAuth provider 1.x
 
+> **Archived.** Historical record of the migration. For how the pieces work
+> today, read [`../develop/conventions/mcp-oauth-notes.md`](../develop/conventions/mcp-oauth-notes.md)
+> and [`../develop/native-clients.md`](../develop/native-clients.md).
+
 Engineering record of the change that moved the remote MCP endpoint from a
 session-hosting Durable Object to a stateless request handler, and the OAuth
 provider library from 0.8 to 1.x. It records mechanisms and decisions. For how
-the pieces work today, read [`mcp-oauth-notes.md`](mcp-oauth-notes.md).
+the pieces work today, read [`../develop/conventions/mcp-oauth-notes.md`](../develop/conventions/mcp-oauth-notes.md).
 
 ## Two protocol eras, one endpoint
 
@@ -73,8 +77,10 @@ action:
 ## Refresh token lifetime
 
 In 1.x a per-grant "never expires" can no longer be expressed. Native grants get
-a finite lifetime at code exchange (400 days) and a 90-day idle window re-armed
-on every refresh; MCP grants keep the library default (30 days). Because the
+a finite lifetime at code exchange and an idle window re-armed on every refresh
+(the current values live in [`../develop/native-clients.md`](../develop/native-clients.md),
+"Refresh lifetime"); MCP grants keep the library default recorded in
+[`../develop/conventions/mcp-oauth-notes.md`](../develop/conventions/mcp-oauth-notes.md). Because the
 provider enforces the idle window by expiring the grant, an unused native grant
 is refused by the provider and then dropped by the store's own expiry, rather
 than being revoked at the moment of the refused refresh.

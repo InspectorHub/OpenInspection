@@ -64,7 +64,7 @@ whatever else the client asked for.
 | Consent screen | Shows the app name, the scheme the code will be delivered to (or "this computer" for a loopback redirect), and an "unverified app" label. Client registration is open, so the name is whatever the client claimed. |
 | Roles | `owner`, `manager` and `inspector`. The `agent` role is refused before any grant exists, and before the consent page is shown. |
 | Access token | Opaque, **1 hour**. |
-| Refresh token | No fixed expiry, but a grant **unused for 90 days** is refused and revoked. The 90 days slide: each successful exchange moves the clock. |
+| Refresh token | Finite lifetime plus a sliding idle limit — see "Refresh lifetime" below, which is the one place the numbers are stated. |
 | Transport | The client sends the token as `Authorization: Bearer`. No cookie is involved. |
 | Scope | There is one scope, `native`, and it is not narrower than a web session. See "What a native token can do" below. |
 
@@ -95,8 +95,9 @@ schemes. Anything else outside https and loopback is refused.
 
 ### Refresh lifetime
 
-A native refresh token is issued with a finite lifetime (400 days) and a 90-day idle
-window that every refresh re-arms. The provider enforces the window by expiring the
+A native refresh token is issued with a finite lifetime (400 days,
+`NATIVE_REFRESH_MAX_TTL_S`) and a 90-day idle window (`NATIVE_IDLE_LIMIT_S`)
+that every refresh re-arms. The provider enforces the window by expiring the
 grant; a refresh after it answers `400 invalid_grant`, and the grant record is then
 dropped by the store's own expiry rather than revoked at that moment.
 
@@ -122,7 +123,7 @@ revoked on the events below. Either is enough to stop access.
 |---|---|
 | Member removed | Every OAuth grant the member holds is revoked; the token also fails the row check, and a refresh re-reads the row too. |
 | Member re-invited after removal | The reactivated account keeps its id, so every grant that id still holds is revoked when the invitation is accepted. |
-| Password change or reset | Grants are revoked. As a second line, the `pwchanged:{userId}` marker that cuts off web sessions is also read for a native token: a grant made before the marker is refused on use and on refresh (a grant made after it is unaffected). The marker is kept for 100 days, longer than the 90-day idle limit, so it covers every grant that could still refresh; a grant left unused past the idle limit is refused by that rule anyway. Revocation remains the primary control and the marker is the fallback for when it failed. Like the web session check, no bound KV skips the comparison and a KV read that fails refuses the token. |
+| Password change or reset | Grants are revoked. As a second line, the `pwchanged:{userId}` marker that cuts off web sessions is also read for a native token: a grant made before the marker is refused on use and on refresh (a grant made after it is unaffected). The marker is kept for `CREDENTIAL_MARKER_TTL_S` (see [`../concepts/kv-cache.md`](../concepts/kv-cache.md)), longer than the idle limit above, so it covers every grant that could still refresh; a grant left unused past the idle limit is refused by that rule anyway. Revocation remains the primary control and the marker is the fallback for when it failed. Like the web session check, no bound KV skips the comparison and a KV read that fails refuses the token. |
 | Role change | Grants are revoked, so no token keeps the old role. Between the change and the revocation the role used is the row's current role, never the one captured at consent. |
 | Role no longer native-capable (for example `agent`) | The token resolves to no identity. |
 | Account self-deletion | Grants are revoked. |

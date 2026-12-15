@@ -1,4 +1,4 @@
-# Testing — apps/openinspection
+# Testing
 
 The single Worker serves both the typed JSON API and the React Router v8 UI, so
 tests cover both surfaces. There are six suites — web unit, api/service unit,

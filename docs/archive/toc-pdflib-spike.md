@@ -1,5 +1,7 @@
 # Spike: TOC page numbers via Chrome link annotations + pdf-lib (Task 18)
 
+> **Archived.** The verdict was implemented; this page is the decision record.
+> Current behaviour is described by the report code and its tests, not by this page.
 
 > ⚠️ The scratch artifact this spike names (a throwaway script under `scripts/`) was **deleted after the
 > experiment** and was never committed — a spike's code is disposable, its verdict
