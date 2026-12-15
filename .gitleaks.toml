@@ -1,0 +1,53 @@
+# Gitleaks configuration for the secret-scanning workflow
+# (.github/workflows/gitleaks.yml). The default rule set stays fully on;
+# the only exemptions are the exact files listed below, each of which
+# holds a known false positive: a generated test key, a fake credential
+# in a test fixture, or a pattern that merely looks like a key. A new
+# file is never exempt by pattern -- if a scan flags one, review it and
+# add the exact path here with the reason, or remove the secret.
+title = "gitleaks config"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Known false positives in test fixtures and key-format patterns"
+paths = [
+    '''^app/lib/field/web-video[.]test[.]ts$''',
+    '''^app/lib/stripe-elements-options[.]test[.]ts$''',
+    '''^packages/field-ui/src/components/media-studio/VideoCapture[.]flow[.]test[.]tsx$''',
+    '''^tests/unit/ai/managed-credential[.]spec[.]ts$''',
+    '''^tests/unit/data/export-members[.]spec[.]ts$''',
+    '''^tests/unit/email/human-token-relay[.]spec[.]ts$''',
+    '''^tests/unit/esign/signing-key-rotation-batch[.]spec[.]ts$''',
+    '''^tests/unit/inspections/hub-pay-url[.]spec[.]ts$''',
+    '''^tests/unit/integrations/integration-ai-provisioning[.]spec[.]ts$''',
+    '''^tests/unit/integrations/integration-backfill[.]spec[.]ts$''',
+    '''^tests/unit/integrations/integration-destruction-records[.]spec[.]ts$''',
+    '''^tests/unit/integrations/integration-seat-usage[.]spec[.]ts$''',
+    '''^tests/unit/integrations/integration-seed-starter-content[.]spec[.]ts$''',
+    '''^tests/unit/integrations/integration-sync-quota[.]spec[.]ts$''',
+    '''^tests/unit/integrations/integration-tenants-by-email[.]spec[.]ts$''',
+    '''^tests/unit/integrations/integration-usage[.]spec[.]ts$''',
+    '''^tests/unit/messaging/telnyx-rest-client[.]spec[.]ts$''',
+    '''^tests/unit/migration-intake/staff-download[.]spec[.]ts$''',
+    '''^tests/unit/ops/preflight-self-host[.]spec[.]ts$''',
+    '''^tests/unit/platform/collab-admin-routes[.]spec[.]ts$''',
+    '''^tests/unit/portal/agent-sso-handoff[.]spec[.]ts$''',
+    '''^tests/unit/portal/discovery-objection[.]spec[.]ts$''',
+    '''^tests/unit/portal/self-retrieve-capability[.]spec[.]ts$''',
+    '''^tests/unit/privacy/account-export-delete[.]spec[.]ts$''',
+    '''^tests/unit/qbo/qbo-credential-check[.]spec[.]ts$''',
+    '''^tests/unit/repair/repair-builder-legacy-agent-ref[.]spec[.]ts$''',
+    '''^tests/unit/reports/report-correction-command[.]spec[.]ts$''',
+    '''^tests/unit/statutory-forms/admin-surface[.]spec[.]ts$''',
+    '''^tests/unit/tooling/package-tarball-scan[.]spec[.]ts$''',
+    '''^tests/workers/reinspections[.]spec[.]ts$''',
+    '''^tests/workers/report-amendments[.]spec[.]ts$''',
+]
+
+[[allowlists]]
+description = "Git internals are not source; commit history is scanned by the git-range step"
+paths = [
+    '''(^|/)[.]git/''',
+]

@@ -30,6 +30,15 @@ function clonePayload<T>(value: T): T {
 }
 
 /**
+ * Path segments that must never be written through, whatever the payload
+ * holds. The string-only replacement below already makes prototype
+ * pollution unreachable today (`__proto__` never resolves to a string),
+ * but that is an accident of the current payload shape, not a guard:
+ * refuse these keys outright so a future shape change cannot reopen it.
+ */
+const FORBIDDEN_PATH_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+/**
  * Write `value` at a dotted `path` inside `target`, if the path resolves.
  *
  * Silently does nothing when it does not. That is deliberate: a path that no
@@ -39,13 +48,16 @@ function clonePayload<T>(value: T): T {
  */
 function writeAtPath(target: unknown, path: string, value: string): boolean {
     const parts = path.split('.');
+    if (parts.some((part) => FORBIDDEN_PATH_KEYS.has(part))) return false;
     const last = parts.pop();
     if (last === undefined) return false;
 
     let node: unknown = target;
+    // Every path segment was checked against FORBIDDEN_PATH_KEYS above,
+    // and only an existing string value is replaced below.
     for (const part of parts) {
         if (node === null || typeof node !== 'object') return false;
-        node = (node as Record<string, unknown>)[part];
+        node = (node as Record<string, unknown>)[part]; // nosemgrep: javascript.lang.security.audit.prototype-pollution.prototype-pollution-loop.prototype-pollution-loop
     }
     if (node === null || typeof node !== 'object') return false;
     const holder = node as Record<string, unknown>;
