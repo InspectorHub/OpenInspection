@@ -35,6 +35,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * Event types no longer show a default price of $0.00 to a manager who may not see company finances. The price is withheld from them, so the list now shows no price, the edit dialog hides the price field, and saving other changes leaves the stored price untouched instead of sending back a zero.
 * The delete dialogs no longer say signer records are erased with an inspection. Permanently deleting an inspection removes its agreements, but signer records and signing audit entries are kept; both the delete dialog and the recycle bin's permanent-delete confirmation now say so.
 
+## [2.11.1](https://github.com/InspectorHub/OpenInspection/compare/openinspection-v2.11.0...openinspection-v2.11.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* run CodeQL on release pull requests and hide withheld event-type prices ([791d57a](https://github.com/InspectorHub/OpenInspection/commit/791d57a161c9e141eac74131c7ef7f3816656b49))
+* **settings:** hide withheld event-type default price instead of showing $0.00 ([936ad0a](https://github.com/InspectorHub/OpenInspection/commit/936ad0afc2399653bbe659f767945938fcb70127))
+
 ## [2.11.0](https://github.com/InspectorHub/OpenInspection/compare/openinspection-v2.10.0...openinspection-v2.11.0) (2026-12-15)
 
 
