@@ -27,6 +27,9 @@ type InspectionsPageHeaderProps = {
   checklistDismissed: boolean;
   onDismissChecklist: () => void;
   onNewInspection: () => void;
+  /** The recycle bin is offered to whoever may delete; the API enforces the same rule. */
+  canDelete: boolean;
+  onOpenTrash: () => void;
 };
 
 export function InspectionsPageHeader({
@@ -39,6 +42,8 @@ export function InspectionsPageHeader({
   checklistDismissed,
   onDismissChecklist,
   onNewInspection,
+  canDelete,
+  onOpenTrash,
 }: InspectionsPageHeaderProps) {
   return (
     <>
@@ -73,6 +78,11 @@ export function InspectionsPageHeader({
             {/* Page-level actions only. List controls (search / filters /
                 columns) live in the table toolbar strip below — DS two-layer
                 actions convention. */}
+            {canDelete && (
+              <Button variant="ghost" size="sm" onClick={onOpenTrash}>
+                {m.inspections_list_trash_link()}
+              </Button>
+            )}
             {!list.listTooShortToNarrow && (
               <Button variant="secondary" size="sm" onClick={list.exportCsv}>
                 {m.inspections_list_action_export()}

@@ -29,7 +29,13 @@ import { AppError, ErrorCode } from '../../../server/lib/errors';
  *   | delete a report       | owner/manager       |
  */
 
-vi.mock('drizzle-orm/d1', () => ({ drizzle: vi.fn(() => ({})) }));
+// The visit-visibility read (#610: a binned inspection's visits answer 404) asks for one
+// flag; the harness answers "visible" and lets the capability checks decide the rest.
+vi.mock('drizzle-orm/d1', () => ({
+    drizzle: vi.fn(() => ({
+        select: () => ({ from: () => ({ innerJoin: () => ({ where: () => ({ get: async () => ({ visible: 1 }) }) }) }) }),
+    })),
+}));
 const deleteReport = vi.fn(async () => undefined);
 vi.mock('../../../server/lib/inspection/reports', () => ({ deleteReport: (...a: unknown[]) => deleteReport(...(a as [])) }));
 

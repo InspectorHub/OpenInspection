@@ -34,7 +34,7 @@ import { agreementExpiryJob, retentionAgreementsJob } from './jobs/agreements';
 import { contentSeedSweepJob } from './jobs/content';
 import { automationFlushJob, reminderEnqueueJob } from './jobs/automation';
 import { r2UsageJob, retentionLogsJob } from './jobs/daily';
-import { reportGenerationJob } from './jobs/inspections';
+import { reportGenerationJob, trashPurgeJob } from './jobs/inspections';
 import {
     calendarOrphanSweepJob, calendarSyncJob, managedComplianceJob, portalOutboxJob, qboCdcJob,
 } from './jobs/integrations';
@@ -82,4 +82,6 @@ export const CRON_JOBS: CronJob[] = [
     // Added after the calendar sweep. It reaches only chunked video uploads past their own expiry, so an
     // idle tick is one indexed LIMIT-1 read.
     videoUploadSweepJob,
+    // Added last: it only reaches inspections deleted a retention window ago (#610).
+    trashPurgeJob,
 ];

@@ -21,7 +21,7 @@ import { isOfflineImportReplay } from '../../lib/request-scope';
 import { changedFrozenFields } from '../../lib/report-freeze';
 import { assertReportContentWritable } from '../../lib/inspection/report-lock';
 import { findPatchRefusal } from './patch-guards';
-import { deleteInspectionCascade } from '../../services/inspection/inspection-cascade';
+import { binInspection, TRASH_RETENTION_DAYS } from '../../services/inspection/inspection-trash';
 import { syncAssignmentsAndSplits } from '../../services/pay-split.service';
 import { eq, and } from 'drizzle-orm';
 import { withMcpMetadata } from '../../lib/route-metadata-standards';
@@ -37,7 +37,6 @@ import { isFieldRole } from '../../lib/auth/roles';
 import { resolveInspectionScope } from '../../lib/inspection/visibility';
 import { resolvePrimaryReportId } from '../../lib/inspection/reports';
 import { loadPublishedStateWithLock } from '../../lib/inspection/published-state';
-import { collabNamespaces } from '../../lib/collab/collab-namespaces';
 
 /**
  * GET /api/inspections/:id
@@ -77,7 +76,7 @@ const deleteInspectionRoute = createRoute(withMcpMetadata({
     path: '/{id}',
     tags: ["inspections"],
     summary: "Delete inspection for current tenant",
-    description: "Permanently remove an inspection record. Owner and manager can delete any inspection; an inspector only one they lead, unless granted the scheduleOthers capability; helpers and other inspectors get 403. Everyone also needs the deleteInspection capability (on by default; a company can turn it off per person). Staff always get 403.",
+    description: `Move an inspection to the recycle bin, where it stays restorable for ${TRASH_RETENTION_DAYS} days before it is permanently purged with everything stored with it. While it is in the bin it is invisible on every ordinary surface and its public links stop resolving; its results, photos, reports, invoice and agreement records are kept untouched so a restore brings it back exactly as it was. Owner and manager can delete any inspection; an inspector only one they lead, unless granted the scheduleOthers capability; helpers and other inspectors get 403. Everyone also needs the deleteInspection capability (on by default; a company can turn it off per person). Staff always get 403.`,
     request: {
         params: z.object({
             id: z.string().trim().min(1).openapi({ example: '550e8400-e29b-41d4-a716-446655440000' }).describe('Inspection id.'),
@@ -155,16 +154,21 @@ const coreRoutes = createApiRouter()
         const service = c.var.services.inspection;
         const { inspection } = await service.getInspection(id, tenantId);
 
-        // Read before the cascade: the audit record describes what was deleted.
+        // Read before the bin stamp: the audit record describes what was deleted.
         const facts = await deleteFacts(c, inspection, id);
 
-        // Cascade-delete every inspection-scoped row, R2 asset and collab object (D1 does not honor FK cascades). Ownership verified above.
-        const collabPurge = await deleteInspectionCascade(getDrizzle(c), c.env.PHOTOS, tenantId, id, collabNamespaces(c.env));
+        // Into the recycle bin (#610), not erased: everything the inspection owns stays
+        // untouched for the retention window, and the tombstone written with the stamp keeps
+        // a replayed create naming this id refused. Ownership verified above.
+        const user = c.get('user') as { sub?: string } | undefined;
+        await binInspection(getDrizzle(c), tenantId, id, user?.sub ?? null);
 
         auditFromContext(c, 'inspection.delete', 'inspection', {
             entityId: id,
-            metadata: { propertyAddress: inspection.propertyAddress, status: facts.status, reportPublished: facts.reportPublished, hadInvoice: facts.hadInvoice, collabPurge },
+            metadata: { propertyAddress: inspection.propertyAddress, status: facts.status, reportPublished: facts.reportPublished, hadInvoice: facts.hadInvoice, permanent: false },
         });
+        // Off the lead's calendar while it is in the bin; a restore puts it back.
+        pushInspectionAfterResponse(c, tenantId, id);
         return c.json({ success: true }, 200);
     })
     .openapi(updateInspectionRoute, async (c) => {

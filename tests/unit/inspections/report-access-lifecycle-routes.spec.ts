@@ -64,7 +64,7 @@ function buildApp(people = [CLIENT, CO_CLIENT]) {
     auditFromContext.mockClear();
 
     (mockDrizzle as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
-        select: () => ({ from: () => ({ where: () => ({ get: async () => ({ id: INSP }) }) }) }),
+        select: () => ({ from: () => ({ where: () => ({ get: async () => ({ id: INSP, deletedAt: null, visible: 1 }) }) }) }),
     });
 
     const app = new OpenAPIHono<HonoConfig>();

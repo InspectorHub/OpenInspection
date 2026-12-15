@@ -9,7 +9,7 @@
 
 import type { Context } from 'hono';
 import { drizzle } from 'drizzle-orm/d1';
-import { eq, and } from 'drizzle-orm';
+import { eq, and, isNull } from 'drizzle-orm';
 import { inspections, tenantConfigs, type repairRequestItems } from './db/schema';
 import { isReportPublished } from './status/report-status';
 import { mayAuthorRepairActionTag } from './repair-action-tag';
@@ -32,7 +32,7 @@ export async function runBuilderGate(
     const insp = await drizzle(c.env.DB)
         .select({ reportStatus: inspections.reportStatus })
         .from(inspections)
-        .where(and(eq(inspections.id, id), eq(inspections.tenantId, tenantId)))
+        .where(and(eq(inspections.id, id), eq(inspections.tenantId, tenantId), isNull(inspections.deletedAt)))
         .get();
     if (!insp || !isReportPublished(insp.reportStatus)) {
         return c.json(
@@ -191,7 +191,7 @@ export async function runShareGate(
     const insp = await drizzle(c.env.DB)
         .select({ reportStatus: inspections.reportStatus, propertyAddress: inspections.propertyAddress })
         .from(inspections)
-        .where(and(eq(inspections.id, request.inspectionId), eq(inspections.tenantId, request.tenantId)))
+        .where(and(eq(inspections.id, request.inspectionId), eq(inspections.tenantId, request.tenantId), isNull(inspections.deletedAt)))
         .get();
 
     if (!insp || !isReportPublished(insp.reportStatus)) {

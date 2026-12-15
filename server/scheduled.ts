@@ -51,6 +51,11 @@ export interface ScheduledEnv {
     // back to the generic template path (see reportDelivery construction below).
     BROWSER?: BrowserRun;
     KEY_ENCRYPTION_SECRET?: string;
+    /** Collab document namespace, for the recycle-bin purge reaching a purged inspection's
+     *  documents. Absent → the purge still erases rows and files, as a delete without the
+     *  binding always did. */
+    INSPECTION_DOC?: DurableObjectNamespace;
+    INSPECTION_DOC_UNPINNED?: DurableObjectNamespace;
 }
 
 /**

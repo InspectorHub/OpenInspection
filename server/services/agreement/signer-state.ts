@@ -1,5 +1,5 @@
 import { eq, and, inArray, isNull, sql } from 'drizzle-orm';
-import { agreementRequests, agreementSigners } from '../../lib/db/schema';
+import { agreementRequests, agreementSigners, inspections } from '../../lib/db/schema';
 import { Errors } from '../../lib/errors';
 import { hashToken } from '../../lib/token-hash';
 import { isTokenRevokedOrExpired } from '../../lib/token-ttl';
@@ -45,6 +45,13 @@ export function SignerStateMixin<TBase extends Constructor<AgreementServiceBase>
          * The column itself is gone now: nothing could present a value that
          * resolved, because `findOrCreate` never wrote the matching `token_hash`.
          */
+        /** Is the envelope's inspection in the recycle bin (#610)? Its signing links do not resolve while it is. */
+        async inspectionBinned(tenantId: string, inspectionId: string): Promise<boolean> {
+            const row = await this.getDrizzle().select({ deletedAt: inspections.deletedAt }).from(inspections)
+                .where(and(eq(inspections.id, inspectionId), eq(inspections.tenantId, tenantId))).get();
+            return !!row?.deletedAt;
+        }
+
         async getSignerByPresentedToken(presented: string): Promise<ResolvedSigner | null> {
             const db = this.getDrizzle();
             const hash = await hashToken(presented);
@@ -58,6 +65,10 @@ export function SignerStateMixin<TBase extends Constructor<AgreementServiceBase>
                 if (isTokenRevokedOrExpired(signer, Date.now())) return null;
                 const envRows = await db.select().from(agreementRequests).where(and(eq(agreementRequests.id, signer.requestId), eq(agreementRequests.tenantId, signer.tenantId))).limit(1);
                 if (envRows.length === 0) return null;
+                // A binned inspection's signing links are dead while it is in the recycle bin
+                // (#610). Nothing about the envelope or signer rows changes, so restoring the
+                // inspection revives the same link and a signed record stays exactly as signed.
+                if (await this.inspectionBinned(envRows[0].tenantId, envRows[0].inspectionId)) return null;
                 return { signer, envelope: envRows[0] };
             }
 
@@ -68,6 +79,7 @@ export function SignerStateMixin<TBase extends Constructor<AgreementServiceBase>
             const envelope = (await db.select().from(agreementRequests)
                 .where(eq(agreementRequests.tokenHash, hash)).limit(1))[0] ?? null;
             if (!envelope || envelope.status === 'expired') return null;
+            if (await this.inspectionBinned(envelope.tenantId, envelope.inspectionId)) return null;
 
             const signers = await this.loadSigners(envelope.id);
             if (signers.length === 0) {

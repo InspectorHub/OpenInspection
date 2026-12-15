@@ -39,12 +39,12 @@ import { assertStaffMayMove } from './staff-order-guard';
  * has no Date, so they are serialised here with `safeISODate` (byte-identical to `toISOString()`). `null` is passed through rather than
  * run through `safeISODate`, which would turn it into `''`. The row leaves without the company id, which the caller knows from its session.
  */
-const toWireDates = <T extends { createdAt: Date; confirmedAt: Date | null }>(rows: T[]) =>
-    rows.map((row) => ({
-        ...withoutCompanyId(row),
-        createdAt:   safeISODate(row.createdAt),
-        confirmedAt: row.confirmedAt === null ? null : safeISODate(row.confirmedAt),
-    }));
+const toWireDates = <T extends { createdAt: Date; confirmedAt: Date | null; deletedAt?: unknown; deletedBy?: unknown }>(rows: T[]) =>
+    rows.map((row) => {
+        const { deletedAt, deletedBy, ...live } = withoutCompanyId(row);
+        void deletedAt; void deletedBy;
+        return { ...live, createdAt: safeISODate(row.createdAt), confirmedAt: row.confirmedAt === null ? null : safeISODate(row.confirmedAt) };
+    });
 
 // --- GET /api/inspections/dashboard — Spec 3A ---
 const dashboardRoute = createRoute(withMcpMetadata({

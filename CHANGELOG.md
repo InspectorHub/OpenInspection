@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Added
+
+* A recycle bin for deleted inspections. Deleting an inspection now moves it to the recycle bin (Inspections → Recycle bin) for 30 days instead of erasing it at once: it disappears from every list and its report, client and signing links stop working, but its findings, photos, reports, invoice and agreement records are kept untouched, so restoring it brings it back exactly as it was and its links work again. After 30 days it is permanently erased with everything stored with it; it can also be permanently deleted from the bin sooner. Restoring and permanently deleting need the same permission as deleting.
+
 ### Changed
 
 * Calendar feeds no longer publish inspection ids. Each event UID is a keyed hash of the id, so subscribed calendars will show each event replaced once after the update. The company feed covers yesterday through 90 days ahead, and the inspector busy feed no longer lists inspections older than yesterday. A deployment with no `JWT_SECRET` answers `404` for every feed.

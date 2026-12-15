@@ -191,6 +191,8 @@ export default [
     // from /inspections). Static `new` outranks the dynamic `inspections/:id`
     // hub route, so this resolves first.
     route("inspections/new", "routes/inspections.new.tsx"),
+    // The recycle bin (#610). Static `trash` outranks the dynamic hub route below.
+    route("inspections/trash", "routes/inspections-trash.tsx"),
     // Issue #111 — the inspector portal ("where does this job stand?"). Inside the
     // auth layout: it is a management page, and sitting outside it meant walking
     // from the list into the hub dropped the entire workspace nav, leaving the

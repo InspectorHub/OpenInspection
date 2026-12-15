@@ -152,6 +152,9 @@ type ChainPaths =
     | '/templates/:id'
     | '/templates/count'
     | '/templates/duplicates'
+    | '/trash'
+    | '/trash/:id'
+    | '/trash/:id/restore'
     | '/wizard';
 
 // Compile-time only (run by `npm run test:types`). `InspectionsApi` is derived from `inspectionsRouteParts`: the
@@ -165,7 +168,7 @@ describe('InspectionsApi client', () => {
 
     it('has the same top-level segments, so a dropped sub-router shows up', () => {
         expectTypeOf<Keys<Client>>().toEqualTypeOf<
-            'index' | ':id' | 'bulk' | 'counts' | 'dashboard' | 'inspectors' | 'schedule-conflicts' | 'templates' | 'wizard'
+            'index' | ':id' | 'bulk' | 'counts' | 'dashboard' | 'inspectors' | 'schedule-conflicts' | 'templates' | 'trash' | 'wizard'
         >();
         expectTypeOf<Client[':id']>().toHaveProperty('$get');
         expectTypeOf<Client[':id']>().toHaveProperty('$patch');

@@ -13,7 +13,7 @@
  * that the row is still there.
  */
 import { describe, it, expect } from 'vitest';
-import { eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { app } from '../../../server/index';
 import { makeExecutionContext } from '../helpers/exec-ctx';
 import * as schema from '../../../server/lib/db/schema';
@@ -62,15 +62,18 @@ async function setup() {
         await exec.settle();
         return res;
     };
+    // Deleting bins the inspection (#610): "gone" here means no longer live, the row itself
+    // stays in the recycle bin until it is restored or purged.
     const exists = async (id: string) =>
-        !!(await h.db.select({ id: schema.inspections.id }).from(schema.inspections).where(eq(schema.inspections.id, id)).get());
+        !!(await h.db.select({ id: schema.inspections.id }).from(schema.inspections)
+            .where(and(eq(schema.inspections.id, id), isNull(schema.inspections.deletedAt))).get());
     const setOverrides = (userId: string, overrides: Record<string, boolean>) =>
         h.db.update(schema.users).set({ permissionOverrides: overrides } as never).where(eq(schema.users.id, userId));
     return { h, del, exists, setOverrides };
 }
 
 describe('deleting an inspection: the deleteInspection capability', () => {
-    it('an inspector deletes one they lead by default, and the row goes', async () => {
+    it('an inspector deletes one they lead by default, and it leaves the live set', async () => {
         const { h, del, exists } = await setup();
         try {
             expect((await del('inspector', MINE)).status).toBe(200);

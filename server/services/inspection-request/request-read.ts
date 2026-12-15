@@ -100,7 +100,10 @@ export async function listRequests(db: DrizzleD1Database, tenantId: string, scop
     // A request carries the client's name, address and phone, so a restricted caller sees only the
     // requests that have at least one inspection they can see.
     const visible = visibleInspectionsCondition(db, scope, tenantId);
-    if (visible) {
+    // Only a restricted caller is narrowed to requests with a visible inspection: a request
+    // with no inspection yet is ordinary pending work for the administrator tier, and a
+    // request whose inspections are all in the recycle bin still lists (with none shown).
+    if (scope.kind === 'assigned') {
         conds.push(inArray(inspectionRequests.id, db.select({ id: inspections.requestId }).from(inspections)
             .where(and(eq(inspections.tenantId, tenantId), isNotNull(inspections.requestId), visible))));
     }

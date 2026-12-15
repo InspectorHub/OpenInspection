@@ -6,7 +6,7 @@ import { and, isNull, lte, ne } from 'drizzle-orm';
 import { inspections } from '../../lib/db/schema/inspection/core';
 import { INSPECTION_STATUS } from '../../lib/status/inspection-status';
 import { logger } from '../../lib/logger';
-import { TICK, db, exists, type CronJob } from '../types';
+import { DAILY_03, TICK, db, exists, type CronJob } from '../types';
 
 /**
  * Orders turned into reports per invocation.
@@ -35,6 +35,7 @@ export const reportGenerationJob: CronJob = {
             .from(inspections)
             .where(and(
                 isNull(inspections.reportsGeneratedAt),
+                isNull(inspections.deletedAt),
                 lte(inspections.scheduledStartMs, new Date()),
                 ne(inspections.status, INSPECTION_STATUS.CANCELLED),
             ))
@@ -49,5 +50,36 @@ export const reportGenerationJob: CronJob = {
         // inspection so the next tick simply picks the rest up; there is no
         // position to resume from and nothing is lost by not carrying one.
         return { processed: generated, nextCursor: null };
+    },
+};
+
+/**
+ * Binned inspections purged per invocation. One purge is the full hard-delete
+ * cascade — every child table, the stored files, the collab documents — so
+ * this stays small; the next day's sweep takes the rest, and a day's delay on
+ * an inspection already past its retention window costs nothing.
+ */
+const TRASH_PURGE_BATCH = 5;
+
+// Permanently purge recycle-bin inspections past the retention window (#610).
+// Daily: the window is measured in days, so a finer trigger buys nothing.
+export const trashPurgeJob: CronJob = {
+    key: 'trash-purge',
+    label: 'Permanently purge deleted inspections past the recycle-bin retention window',
+    trigger: DAILY_03,
+    modes: ['standalone', 'saas'],
+    maxBatch: TRASH_PURGE_BATCH,
+    probe: async (env) => {
+        if (!env.PHOTOS) return 0;
+        const { hasDueTrashPurge } = await import('../../services/inspection/inspection-trash');
+        return (await hasDueTrashPurge(db(env))) ? 1 : 0;
+    },
+    run: async (env) => {
+        if (!env.PHOTOS) return { processed: 0, nextCursor: null };
+        const { purgeExpiredTrash } = await import('../../services/inspection/inspection-trash');
+        const { collabNamespaces } = await import('../../lib/collab/collab-namespaces');
+        const purged = await purgeExpiredTrash(db(env), env.PHOTOS, new Date(), TRASH_PURGE_BATCH, collabNamespaces(env));
+        if (purged > 0) logger.info('[cron] purged recycle-bin inspections past retention', { inspections: purged });
+        return { processed: purged, nextCursor: null };
     },
 };

@@ -2,7 +2,7 @@ import { createRoute, z } from '@hono/zod-openapi';
 import { createApiRouter } from '../lib/openapi-router';
 import { mounted, type ApiOf } from '../lib/api-schema';
 import { capabilitiesForProfile, type RoleKind } from '../lib/people/capabilities';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { requireRole } from '../lib/middleware/rbac';
 import { inspections } from '../lib/db/schema/inspection';
 import { contacts } from '../lib/db/schema/contact';
@@ -290,10 +290,7 @@ app.openapi(getReportsRoute, async (c) => {
     const rows = inspectionIds.length === 0 ? [] : await db
         .select()
         .from(inspections)
-        .where(and(
-            eq(inspections.tenantId, tenantId),
-            inArray(inspections.id, inspectionIds),
-        ));
+        .where(and(eq(inspections.tenantId, tenantId), inArray(inspections.id, inspectionIds), isNull(inspections.deletedAt)));
 
     return c.json({
         success: true,
@@ -328,7 +325,7 @@ app.openapi(getLeaderboardRoute, async (c) => {
             eq(contacts.id, inspections.referredByContactId),
             eq(contacts.tenantId, inspections.tenantId),
         ))
-        .where(eq(inspections.tenantId, tenantId))
+        .where(and(eq(inspections.tenantId, tenantId), isNull(inspections.deletedAt)))
         .groupBy(inspections.referredByContactId, contacts.name, contacts.agency, contacts.email)
         .orderBy(sql`count(*) DESC`);
 

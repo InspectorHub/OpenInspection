@@ -55,7 +55,7 @@ const openDialog = async () => {
   return await screen.findByRole("dialog");
 };
 const confirmButton = () => screen.getByRole("button", { name: "Delete inspection" });
-const tick = () => fireEvent.click(screen.getByRole("checkbox", { name: /I understand this permanently deletes this inspection and its files/ }));
+const tick = () => fireEvent.click(screen.getByRole("checkbox", { name: /I understand this inspection is permanently erased after 30 days in the recycle bin/ }));
 
 beforeEach(() => {
   posted.length = 0;
@@ -83,22 +83,23 @@ describe("DeleteInspectionBlock", () => {
     expect(await screen.findByRole("button", { name: /Delete this inspection/ })).toBeTruthy();
   });
 
-  it("the dialog is labelled and lists what is erased and that it cannot be undone", async () => {
+  it("the dialog is labelled and lists what is erased after the recycle-bin window", async () => {
     mount();
     const dialog = await openDialog();
     const text = dialog.textContent ?? "";
     expect(dialog.getAttribute("aria-labelledby") || dialog.getAttribute("aria-label")).toBeTruthy();
-    expect(text).toMatch(/cannot be undone/i);
+    expect(text).toMatch(/recycle bin/i);
+    expect(text).toMatch(/restore it from the recycle bin for 30 days/i);
+    expect(text).toMatch(/permanently erased/i);
     for (const item of [/results/i, /photos and other files/i, /report version/i, /invoice/i, /agreements and their signer/i, /messages/i, /links stop working/i]) {
       expect(text).toMatch(item);
     }
   });
 
-  it("does not claim a retention rule, and mentions signing audit entries only when there is an agreement", async () => {
+  it("mentions signing audit entries only when there is an agreement", async () => {
     const first = mount();
     const plain = await openDialog();
     expect(plain.textContent ?? "").not.toMatch(/audit/i);
-    expect(plain.textContent ?? "").not.toMatch(/retain|retention|kept for/i);
     first.unmount();
     mount({ facts: { agreementPresent: true } });
     const withAgreement = await openDialog();
@@ -128,7 +129,7 @@ describe("DeleteInspectionBlock", () => {
     const dialog = await openDialog();
     expect(dialog.textContent ?? "").toMatch(fact);
     if (facts.reportPublished || facts.paymentReceived || facts.agreementSigned) {
-      expect(dialog.textContent ?? "").toMatch(/Deleting removes that record for good/);
+      expect(dialog.textContent ?? "").toMatch(/that record is removed for good/);
       expect(within(dialog).getByRole("button", { name: "Cancel the inspection instead" })).toBeTruthy();
     }
   });
@@ -136,7 +137,7 @@ describe("DeleteInspectionBlock", () => {
   it("an inspection with nothing weighty shows no extra warning and no cancel link", async () => {
     mount({ facts: { invoicePresent: true } });
     const dialog = await openDialog();
-    expect(dialog.textContent ?? "").not.toMatch(/Deleting removes that record for good/);
+    expect(dialog.textContent ?? "").not.toMatch(/that record is removed for good/);
     expect(within(dialog).queryByRole("button", { name: "Cancel the inspection instead" })).toBeNull();
   });
 
@@ -151,7 +152,7 @@ describe("DeleteInspectionBlock", () => {
   it("without the right to cancel the warning stays but the cancel link does not", async () => {
     mount({ facts: { reportPublished: true }, canCancelInstead: false });
     const dialog = await openDialog();
-    expect(dialog.textContent ?? "").toMatch(/Deleting removes that record for good/);
+    expect(dialog.textContent ?? "").toMatch(/that record is removed for good/);
     expect(within(dialog).queryByRole("button", { name: "Cancel the inspection instead" })).toBeNull();
   });
 

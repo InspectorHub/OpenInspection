@@ -1,19 +1,22 @@
 /**
- * The list's batch delete, run against the REAL route and cascade (in-memory
- * SQLite, real middleware and JWT, no mock of the API seam). Only the client
- * object is an adapter: its `$delete` / `$get` issue the same request the typed
- * client would, straight into the application.
+ * The list's batch delete, run against the REAL route (in-memory SQLite, real
+ * middleware and JWT, no mock of the API seam). Only the client object is an
+ * adapter: its `$delete` / `$get` issue the same request the typed client
+ * would, straight into the application.
+ *
+ * Deleting moves an inspection to the recycle bin (#610): the row and its
+ * children stay, stamped deleted, until the retention window purges them.
  *
  * Pinned here:
- *   - several inspections (with children) go in ONE call, rows and children,
- *   - the batch is capped (a single request may not run an unbounded number of
- *     cascades in one Worker invocation),
+ *   - several inspections (with children) are binned in ONE call,
+ *   - the batch is capped (a single request may not carry an unbounded number
+ *     of deletes in one Worker invocation),
  *   - repeating a delete is a success for every role, including a lead
- *     inspector, for whom the route answers 403 (not 404) for an id that no
- *     longer exists.
+ *     inspector: a binned inspection answers 404, which the client counts as
+ *     deleted.
  */
 import { describe, it, expect } from 'vitest';
-import { eq } from 'drizzle-orm';
+import { eq, isNotNull, isNull } from 'drizzle-orm';
 import { app } from '../../../server/index';
 import { makeExecutionContext } from '../helpers/exec-ctx';
 import * as schema from '../../../server/lib/db/schema';
@@ -47,19 +50,27 @@ async function setup(count: number, lead: string) {
         const c = call(token);
         return { inspections: { ':id': { $delete: ({ param }: { param: { id: string } }) => c('DELETE', param.id), $get: ({ param }: { param: { id: string } }) => c('GET', param.id) } } } as never;
     };
-    const remaining = async () => (await h.db.select({ id: schema.inspections.id }).from(schema.inspections).all()).length;
+    const remaining = async () => (await h.db.select({ id: schema.inspections.id }).from(schema.inspections).where(isNull(schema.inspections.deletedAt)).all()).length;
+    const binned = async () => (await h.db.select({ id: schema.inspections.id }).from(schema.inspections).where(isNotNull(schema.inspections.deletedAt)).all()).length;
     const results = async () => (await h.db.select({ id: schema.inspectionResults.id }).from(schema.inspectionResults).all()).length;
-    return { h, tokenFor, apiFor, all, remaining, results, db: h.db };
+    const raw = async (token: string, method: string, path: string) => {
+        const exec = makeExecutionContext({ label: method });
+        const res = await app.request(path, { method, headers: { authorization: `Bearer ${token}` } }, h.env, exec.ctx);
+        await exec.settle();
+        return res;
+    };
+    return { h, tokenFor, apiFor, raw, all, remaining, binned, results, db: h.db };
 }
 
-describe('batch delete through the real route and cascade', () => {
-    it('deletes four inspections and their children in one call', async () => {
-        const { h, tokenFor, apiFor, all, remaining, results } = await setup(4, OWNER_ID);
+describe('batch delete through the real route', () => {
+    it('bins four inspections in one call and keeps their children for a restore', async () => {
+        const { h, tokenFor, apiFor, all, remaining, binned, results } = await setup(4, OWNER_ID);
         try {
             const out = await deleteInspectionsViaApi(apiFor(await tokenFor(OWNER_ID, 'owner')), all);
             expect(out).toMatchObject({ ok: true, deleted: all, failed: [] });
             expect(await remaining()).toBe(0);
-            expect(await results()).toBe(0);
+            expect(await binned()).toBe(4);
+            expect(await results()).toBe(4);
         } finally { h.close(); }
     });
 
@@ -82,7 +93,7 @@ describe('batch delete through the real route and cascade', () => {
         } finally { h.close(); }
     });
 
-    it('a lead inspector repeating a delete still gets a success (the route answers 403 for a missing id)', async () => {
+    it('a lead inspector repeating a delete still gets a success (a binned inspection answers 404)', async () => {
         const { h, tokenFor, apiFor, all, remaining } = await setup(2, INSPECTOR_ID);
         try {
             const api = apiFor(await tokenFor(INSPECTOR_ID, 'inspector'));
@@ -90,6 +101,28 @@ describe('batch delete through the real route and cascade', () => {
             expect(await remaining()).toBe(0);
             const again = await deleteInspectionsViaApi(api, all);
             expect(again).toMatchObject({ ok: true, deleted: all, failed: [] });
+        } finally { h.close(); }
+    });
+
+    it('the bin list, restore and permanent delete dispatch through the real routes', async () => {
+        const { h, tokenFor, apiFor, raw, all, remaining, binned } = await setup(2, OWNER_ID);
+        try {
+            const token = await tokenFor(OWNER_ID, 'owner');
+            expect((await deleteInspectionsViaApi(apiFor(token), all)).ok).toBe(true);
+            // The static `trash` segment must not be read as an inspection id.
+            const list = await raw(token, 'GET', '/api/inspections/trash');
+            expect(list.status).toBe(200);
+            const body = await list.json() as { data: { inspections: Array<{ id: string }>; retentionDays: number } };
+            expect(body.data.inspections.map((i) => i.id).sort()).toEqual([...all].sort());
+            expect(body.data.retentionDays).toBe(30);
+            // Restore one, permanently delete the other.
+            expect((await raw(token, 'POST', `/api/inspections/trash/${all[0]}/restore`)).status).toBe(200);
+            expect(await remaining()).toBe(1);
+            expect((await raw(token, 'DELETE', `/api/inspections/trash/${all[1]}`)).status).toBe(200);
+            expect(await binned()).toBe(0);
+            // Neither answers again once it has left the bin.
+            expect((await raw(token, 'POST', `/api/inspections/trash/${all[0]}/restore`)).status).toBe(404);
+            expect((await raw(token, 'DELETE', `/api/inspections/trash/${all[1]}`)).status).toBe(404);
         } finally { h.close(); }
     });
 

@@ -135,7 +135,7 @@ export class InspectionReportService extends InspectionSubService {
         const liveInspection = await db.select().from(inspections)
             .where(and(eq(inspections.id, inspectionId), eq(inspections.tenantId, tenantId)))
             .get();
-        if (!liveInspection) throw Errors.NotFound('Inspection not found');
+        if (!liveInspection || liveInspection.deletedAt) throw Errors.NotFound('Inspection not found'); // binned: nobody reads it (#610)
         const inspection = freezeInspection(liveInspection, pinned);
 
         const template = inspection.templateId

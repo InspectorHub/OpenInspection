@@ -1,4 +1,4 @@
-import { eq, and, lte, gte, notInArray, ne } from 'drizzle-orm';
+import { eq, and, lte, gte, notInArray, ne, isNull } from 'drizzle-orm';
 import { automations, automationLogs, inspections, tenantConfigs, tenants } from '../../lib/db/schema';
 import { wallClockToEpochMs, resolveTenantTimeZone } from '../../lib/tz';
 import { nanoid } from 'nanoid';
@@ -62,6 +62,8 @@ export function AutomationReminders<TBase extends Constructor<AutomationBase & H
                         // eslint-disable-next-line @typescript-eslint/no-explicit-any
                         notInArray(inspections.status, ['cancelled', 'completed'] as any),
                         ne(inspections.reportStatus, REPORT_STATUS.PUBLISHED),
+                        // No reminders for an inspection in the recycle bin (#610).
+                        isNull(inspections.deletedAt),
                     ));
 
                 for (const insp of upcoming) {

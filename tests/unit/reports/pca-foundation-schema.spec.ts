@@ -23,11 +23,12 @@ describe('Commercial PCA Phase F foundation columns', () => {
     // + report_photo_columns tweak pair; the two-layer role model then appended
     // referred_by_contact_id; the report-gate unlock then appended its trio;
     // per-deliverable reports then appended the generation latch; the booking
-    // deposit then appended the snapshot + its operator-override marker.
+    // deposit then appended the snapshot + its operator-override marker;
+    // the recycle bin (#610) then appended its deleted stamp pair.
     // All appended at the tail (never mid-list) so db:generate emits
     // ALTER ADD COLUMN, not a rebuild.
     const names = getTableConfig(inspections).columns.map((c) => c.name);
-    const tail = names.slice(-18);
+    const tail = names.slice(-20);
     expect(tail).toEqual([
       'unit_inspection_mode',
       'location_options',
@@ -47,6 +48,8 @@ describe('Commercial PCA Phase F foundation columns', () => {
       'reports_generated_at',
       'deposit_required_cents',
       'is_deposit_overridden',
+      'deleted_at',
+      'deleted_by',
     ]);
   });
 

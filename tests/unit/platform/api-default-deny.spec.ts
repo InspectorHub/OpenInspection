@@ -269,7 +269,8 @@ describe('inspector, roster and scheduleOthers on PATCH/DELETE /api/inspections/
             expect((await call('inspector', 'DELETE', `/api/inspections/${THEIRS}`)).status).toBe(403);
             expect(await rowOf(h, THEIRS)).toBeTruthy();
             expect((await call('inspector', 'DELETE', `/api/inspections/${MINE}`)).status).toBe(200);
-            expect(await rowOf(h, MINE)).toBeFalsy();
+            // Deleted means binned (#610), not erased: the row stays, stamped.
+            expect((await rowOf(h, MINE))?.deletedAt).toBeTruthy();
             await h.db.update(schema.users).set({ permissionOverrides: { scheduleOthers: true } as never }).where(eq(schema.users.id, INSPECTOR_ID));
             expect((await call('inspector', 'DELETE', `/api/inspections/${THEIRS}`)).status).toBe(200);
         } finally { h.close(); }

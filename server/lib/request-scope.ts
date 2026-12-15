@@ -87,8 +87,11 @@ export function createRequestScope(): RequestScope {
  * (`caps-overrides:`). The replays of an import are inspection create, update and complete, none of which writes a user's permission
  * overrides (the caller's last-active time is updated, which is not an override), so the overrides one replay reads are the ones the
  * next would read.
+ * The recycle-bin stamp and visibility answers (`inspection-not-binned:` / `inspection-visible:`) share the same way:
+ * no replay bins, restores or reassigns an existing inspection, and a create answered 'not binned' while absent
+ * stays not binned once created, so one replay's answer is the next one's.
  */
-export const CREDENTIAL_KEY = /^(native|pwchanged|caps-overrides):/;
+export const CREDENTIAL_KEY = /^(native|pwchanged|caps-overrides|inspection-not-binned|inspection-visible):/;
 
 /** The memo key of one user's permission overrides in one company: both parts are in it, so no other user or company shares the entry. */
 export function capsOverridesKey(tenantId: string, userId: string): string {
