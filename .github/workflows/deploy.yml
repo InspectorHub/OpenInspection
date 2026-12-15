@@ -63,12 +63,17 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
       - name: Refuse non-main deploys
+        env:
+          # Passed through env:, never interpolated into the script text:
+          # a branch name is dispatcher-controlled input, and expression
+          # substitution happens before bash parses the script.
+          DISPATCH_REF: ${{ github.ref }}
         run: |
           # workflow_dispatch lets the dispatcher pick any branch. Deploying
           # an arbitrary branch to production is a footgun, so this workflow
           # only ever deploys main.
-          if [ "${{ github.ref }}" != "refs/heads/main" ]; then
-            echo "::error::Refusing to deploy from ${{ github.ref }}; this workflow only deploys main."
+          if [ "$DISPATCH_REF" != "refs/heads/main" ]; then
+            echo "::error::Refusing to deploy from $DISPATCH_REF; this workflow only deploys main."
             exit 1
           fi
 
@@ -100,14 +105,16 @@ jobs:
           # deployed commit and require every check run on its head to be
           # completed with success (or skipped). A commit with no merged PR
           # (a direct push) is refused outright.
-          SHA="${{ github.sha }}"
-          PR_HEAD=$(gh api "repos/${{ github.repository }}/commits/${SHA}/pulls" --jq '
+          # GITHUB_SHA / GITHUB_REPOSITORY are runner-provided env vars;
+          # using them keeps every expression out of the script text.
+          SHA="$GITHUB_SHA"
+          PR_HEAD=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${SHA}/pulls" --jq '
             [.[] | select(.merged_at != null)] | sort_by(.merged_at) | last | .head.sha // empty')
           if [ -z "$PR_HEAD" ]; then
             echo "::error::No merged pull request found for ${SHA}; refusing to deploy. Deploy only commits merged through a pull request."
             exit 1
           fi
-          STATUS=$(gh api "repos/${{ github.repository }}/commits/${PR_HEAD}/check-runs?per_page=100" --jq '
+          STATUS=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${PR_HEAD}/check-runs?per_page=100" --jq '
             [.check_runs[]]
             | if length == 0 then "missing"
               elif ([.[] | select(.status != "completed")] | length) > 0 then "not-finished"
@@ -121,6 +128,7 @@ jobs:
 
       - name: Write Wrangler config from secrets
         env:
+          DEPLOY_TARGET: ${{ inputs.target }}
           WRANGLER_SAAS_JSONC: ${{ secrets.WRANGLER_SAAS_JSONC }}
           WRANGLER_LOCAL_JSONC: ${{ secrets.WRANGLER_LOCAL_JSONC }}
         run: |
@@ -146,7 +154,7 @@ jobs:
           # died with a syntax error near ')' before any deploy step ran).
           # Values passed through env: are never interpolated into the
           # script, so multi-line JSON with quotes is safe there.
-          if [ "${{ inputs.target }}" = "saas" ]; then
+          if [ "$DEPLOY_TARGET" = "saas" ]; then
             if [ -z "$WRANGLER_SAAS_JSONC" ]; then
               echo "::error::WRANGLER_SAAS_JSONC secret is not set. Add it in repo/org Settings first (entire contents of the local gitignored wrangler.saas.jsonc)."
               exit 1
@@ -166,6 +174,7 @@ jobs:
           # The lag check inside the deploy script is downgraded to a report
           # here so a PR adding both code and its migration can still deploy
           # the code first (SOP §2.1); the guarded step applies it afterwards.
+          DEPLOY_TARGET: ${{ inputs.target }}
           MIGRATION_LAG_WARN_ONLY: '1'
           # This repo is public, so every log line is world-readable. Wrangler's
           # default `log` level prints the full binding table — D1/R2/KV names,
@@ -175,7 +184,7 @@ jobs:
           # CI gate above and the /status wait in the guarded step below.
           WRANGLER_LOG: error
         run: |
-          if [ "${{ inputs.target }}" = "saas" ]; then
+          if [ "$DEPLOY_TARGET" = "saas" ]; then
             npm run deploy:saas
           else
             # Standalone via workflow must NOT migrate here (SOP §2.1): the
@@ -202,4 +211,4 @@ jobs:
         # the script wait for it before judging, avoiding a stale worker read.
         # No pending migrations is a no-op. Works for both SaaS and a fork's
         # standalone instance via the inputs above.
-        run: npm run db:migrate:saas:guarded -- --expect-deployed ${{ github.sha }}
+        run: npm run db:migrate:saas:guarded -- --expect-deployed "$GITHUB_SHA"
