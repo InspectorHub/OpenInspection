@@ -172,8 +172,14 @@ adjusted; once they no longer match the template the form reads "Customized".
 
 - **Built-in templates** are fixed by the engine and need no setup: Inspector,
   Assistant inspector, Trainee inspector, Lead inspector, Manager, Office manager
-  (no report editing), Office scheduler, Office finance and Office auditor. They can
+  (no report editing), Office scheduler, Office finance and Read-only auditor. They can
   change between versions; the key (for example `inspector_trainee`) is stable.
+  Read-only auditor is the template for someone who reviews records without
+  changing them: it is based on the staff role, sees prices, company finances
+  and sent messages, and has every write switch off — no rescheduling, contact
+  changes, report editing or publishing, template changes or deletions. There
+  is no separate read-only role; like every template, its switches can still be
+  adjusted when it is applied, and adjusting them makes the person "Custom".
 - **Company templates** are the company's own ("custom roles"): a name, a base role
   (manager, inspector or staff, never owner or agent) and a switch set. Save one
   with "Save as template" at the foot of the invite or edit form, then rename or

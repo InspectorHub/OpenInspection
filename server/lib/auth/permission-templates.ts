@@ -68,9 +68,15 @@ export const SYSTEM_TEMPLATES: readonly SystemTemplate[] = [
     { key: 'office_finance', name: 'Office finance', baseRole: ROLE.STAFF,
       overrides: { companyFinance: true },
       description: 'Office staff who can also see company finances.' },
-    { key: 'office_auditor', name: 'Office auditor', baseRole: ROLE.STAFF,
+    // The read-only-auditor starting point: a template over `staff`, not a separate
+    // role. Every write switch is off (scheduling and contacts here; publishing,
+    // report editing, templates and deletion are already off or pinned off for
+    // staff), while prices, company finances and sent messages stay visible for
+    // review. The key stays `office_auditor` so existing references keep working;
+    // only the display name says what it is for.
+    { key: 'office_auditor', name: 'Read-only auditor', baseRole: ROLE.STAFF,
       overrides: { scheduleOthers: false, manageContacts: false, companyFinance: true },
-      description: 'Office staff who see prices, company finances and sent messages but cannot reschedule or change contacts.' },
+      description: 'Read-only review access: sees prices, company finances and sent messages, but cannot reschedule, change contacts, edit or publish reports, or change templates.' },
 ];
 
 /** What a template resolves to: the role and the sparse diff to store, exactly as an invite or member row holds them. */
