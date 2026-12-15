@@ -91,6 +91,55 @@ describe('applyCourtesyTranslation', () => {
         expect((out.sections[0] as Record<string, unknown>).invented).toBeUndefined();
     });
 
+    it('REFUSES prototype-polluting path segments wherever they appear', () => {
+        // First, middle and last segment, plus the constructor/prototype
+        // pair. None of these may write, and Object.prototype must come
+        // out exactly as it went in.
+        const { payload: out, applied, skipped } = applyCourtesyTranslation(payload(), {
+            paths: [
+                '__proto__.polluted',
+                'sections.0.__proto__.title',
+                'sections.0.constructor.prototype.title',
+                'sections.0.prototype',
+            ],
+            segments: ['X', 'X', 'X', 'X'],
+        });
+        expect(applied).toBe(0);
+        expect(skipped).toBe(4);
+        expect(out.sections[0]!.title).toBe('Roof');
+        expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+        expect((Object.prototype as Record<string, unknown>).polluted).toBeUndefined();
+    });
+
+    it('REFUSES a forbidden segment even when it holds an own string value', () => {
+        // The case that separates the blacklist from the string-only
+        // check: a payload parsed from JSON can carry own string
+        // properties with these names, which the string-only check
+        // alone would happily replace.
+        const parsed = JSON.parse(
+            '{"sections":[{"title":"Roof","prototype":"keep","__proto__":"keep too"}]}',
+        ) as ReturnType<typeof payload>;
+        const { payload: out, applied, skipped } = applyCourtesyTranslation(parsed, {
+            paths: ['sections.0.prototype', 'sections.0.__proto__'],
+            segments: ['X', 'X'],
+        });
+        expect(applied).toBe(0);
+        expect(skipped).toBe(2);
+        const section = out.sections[0] as unknown as Record<string, unknown>;
+        expect(section.prototype).toBe('keep');
+        expect(section.__proto__).toBe('keep too');
+    });
+
+    it('still writes a normal path in the same batch as a refused one', () => {
+        const { payload: out, applied, skipped } = applyCourtesyTranslation(payload(), {
+            paths: ['__proto__.polluted', 'sections.0.title'],
+            segments: ['X', 'Techo'],
+        });
+        expect(applied).toBe(1);
+        expect(skipped).toBe(1);
+        expect(out.sections[0]!.title).toBe('Techo');
+    });
+
     it('returns the payload untouched when there is no translation', () => {
         const { payload: out, applied } = applyCourtesyTranslation(payload(), null);
         expect(applied).toBe(0);
