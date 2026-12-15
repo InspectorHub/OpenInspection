@@ -251,7 +251,30 @@ test('sending the report, and the delivery record', async ({ page }) => {
     const submit = page.getByRole('dialog').getByRole('button', { name: /^Send$/i }).first();
     await expect(submit).toBeVisible();
     await submit.click();
-    await expect(page.getByRole('dialog')).toBeHidden({ timeout: 30_000 });
+    // A clean send auto-closes the dialog; a partial/skipped one stays open on
+    // the delivery-result view with a Done button. Accept either, and if
+    // neither happens, fail with the dialog's own text — a bare toBeHidden
+    // timeout cannot tell a verify challenge from a refusal from a slow send.
+    const dialog = page.getByRole('dialog');
+    const done = dialog.getByRole('button', { name: /^Done$/i }).first();
+    await expect
+        .poll(
+            async () => {
+                if (!(await dialog.isVisible().catch(() => false))) return 'closed';
+                if (await done.isVisible().catch(() => false)) return 'result';
+                return 'waiting';
+            },
+            { timeout: 60_000 },
+        )
+        .not.toBe('waiting')
+        .catch(async () => {
+            const text = await dialog.innerText().catch(() => '(dialog unreadable)');
+            throw new Error(`send-report dialog never closed or showed a result. Dialog text:\n${text}`);
+        });
+    if (await done.isVisible().catch(() => false)) {
+        await done.click();
+        await expect(dialog).toBeHidden({ timeout: 30_000 });
+    }
     await page.reload();
 
     // The Outbox block is a disclosure that starts collapsed; its per-recipient
