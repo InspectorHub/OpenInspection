@@ -6,20 +6,29 @@ name: "CodeQL"
 # fork-first contributions. A workflow defined on the base branch runs for fork
 # PRs (with a read-only token and no secrets — CodeQL needs neither).
 
+# No push trigger: branch protection requires pull request branches to be up
+# to date before merging, so the tree a pull request scanned is the tree that
+# lands on main, and re-scanning every merge commit only repeats that work.
+# The weekly schedule still scans main itself, which also covers anything
+# that reached main without a pull request.
 on:
-  push:
-    branches: ["main"]
   pull_request:
     branches: ["main"]
   schedule:
     - cron: "0 6 * * 1"
+
+# Cancel a superseded pull request run when new commits land on the branch;
+# scheduled runs are never cancelled by a newer one.
+concurrency:
+  group: codeql-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   analyze:
     name: Analyze (${{ matrix.language }})
     # Release PRs only bump versions and the CHANGELOG; the code they ship
     # already passed CodeQL on its feature PRs. Skipped on those branches;
-    # push and schedule runs are unaffected (head_ref is empty there).
+    # schedule runs are unaffected (head_ref is empty there).
     if: ${{ !startsWith(github.head_ref, 'release-please--') }}
     runs-on: ubuntu-latest
     permissions:
