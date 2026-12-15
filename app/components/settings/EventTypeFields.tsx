@@ -6,7 +6,9 @@ export interface EventTypeFormState {
   name: string;
   slug: string;
   defaultDurationMin: number;
-  priceDollars: number;
+  /** Null when the price is withheld from this caller (no company-finance
+   *  capability): the price field is not rendered and save omits the price. */
+  priceDollars: number | null;
   color: string;
   sortOrder: number;
   followUpDelayHours: string;
@@ -67,6 +69,7 @@ export function EventTypeFields({ form, setForm, nameRef }: {
                     className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card text-[16px] text-ih-fg-1 focus:border-ih-primary focus:shadow-ih-focus outline-none"
                   />
                 </div>
+                {form.priceDollars != null && (
                 <div>
                   <label className="block text-[11px] font-bold text-ih-fg-3 mb-1 uppercase tracking-widest">
                     {m.settings_event_types_price_label()}
@@ -83,6 +86,7 @@ export function EventTypeFields({ form, setForm, nameRef }: {
                     className="w-full px-3 py-2 rounded-md border border-ih-border bg-ih-bg-card text-[16px] text-ih-fg-1 focus:border-ih-primary focus:shadow-ih-focus outline-none"
                   />
                 </div>
+                )}
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>

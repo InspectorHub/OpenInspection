@@ -7,7 +7,7 @@ import { createApi } from "~/lib/api-client.server";
 import { requireAdminLoader } from "~/lib/access.server";
 import { AccessDenied } from "~/components/AccessDenied";
 import { Table, Modal, Button, useActionLatch } from "@core/shared-ui";
-import { EventTypeFields } from "~/components/settings/EventTypeFields";
+import { EventTypeFields, type EventTypeFormState } from "~/components/settings/EventTypeFields";
 import { ConfirmDialog } from "@core/field-ui/components/ConfirmDialog";
 import { m } from "~/paraglide/messages";
 
@@ -16,7 +16,11 @@ interface EventType {
   name: string;
   slug: string;
   defaultDurationMin: number | null;
-  defaultPriceCents: number | null;
+  /** Absent when the caller lacks the company-finance capability: the API
+   *  withholds catalogue prices rather than sending a value. Absent is not
+   *  zero — a stored price of 0 is a real price and arrives as 0 — so every
+   *  read must distinguish "withheld" from 0 instead of falling back to it. */
+  defaultPriceCents?: number | null;
   color: string | null;
   sortOrder: number | null;
   active: boolean;
@@ -44,7 +48,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   }
 }
 
-const EMPTY_FORM = {
+const EMPTY_FORM: EventTypeFormState = {
   name: "",
   slug: "",
   defaultDurationMin: 30,
@@ -91,7 +95,9 @@ export default function SettingsEventTypes() {
       name: t.name,
       slug: t.slug,
       defaultDurationMin: t.defaultDurationMin ?? 30,
-      priceDollars: (t.defaultPriceCents ?? 0) / 100,
+      // Withheld price stays null: seeding 0 would show a price the caller
+      // may not see, and saving would send that 0 back as a price change.
+      priceDollars: t.defaultPriceCents == null ? null : t.defaultPriceCents / 100,
       color: t.color ?? "#4a72ff",
       sortOrder: t.sortOrder ?? 0,
       followUpDelayHours: t.followUpDelayHours == null ? "" : String(t.followUpDelayHours),
@@ -111,7 +117,11 @@ export default function SettingsEventTypes() {
       name: form.name,
       slug: form.slug,
       defaultDurationMin: form.defaultDurationMin,
-      defaultPriceCents: Math.round(form.priceDollars * 100),
+      // A withheld price is omitted, never sent as 0: the PATCH schema is a
+      // partial, so an absent key leaves the stored price alone.
+      ...(form.priceDollars == null
+        ? {}
+        : { defaultPriceCents: Math.round(form.priceDollars * 100) }),
       color: form.color,
       sortOrder: form.sortOrder,
       ...(followUp === "" ? {} : { followUpDelayHours: Number(followUp) }),
@@ -206,7 +216,16 @@ export default function SettingsEventTypes() {
               },
               { label: m.settings_event_types_col_slug(), cell: (t) => <span className="font-mono text-[12px] text-ih-fg-3">{t.slug}</span> },
               { label: m.settings_event_types_col_duration(), cell: (t) => <span className="text-ih-fg-2">{m.settings_event_types_duration_value({ min: t.defaultDurationMin ?? 0 })}</span> },
-              { label: m.settings_event_types_col_price(), cell: (t) => <span className="text-ih-fg-2">${((t.defaultPriceCents ?? 0) / 100).toFixed(2)}</span> },
+              {
+                label: m.settings_event_types_col_price(),
+                cell: (t) => (
+                  <span className="text-ih-fg-2" data-testid="event-type-price">
+                    {t.defaultPriceCents == null
+                      ? "—"
+                      : `$${(t.defaultPriceCents / 100).toFixed(2)}`}
+                  </span>
+                ),
+              },
               { label: m.settings_event_types_col_color(), cell: (t) => <span className="font-mono text-[11px] text-ih-fg-3">{t.color}</span> },
               {
                 label: m.settings_event_types_col_followup(),
