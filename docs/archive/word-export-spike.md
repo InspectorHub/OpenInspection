@@ -135,9 +135,7 @@ before Phase W is considered production-ready.
 - `package.json` / `package-lock.json` — `docx@9.7.1` added to `dependencies` (kept, GO).
 - `tests/workers/word-export-spike.spec.ts` — kept as a permanent regression guard
   (real-workerd proof that `docx` + R2 keep working as the dependency updates).
-- `docs/develop/spikes/word-export-spike.md` — this file (moved from
-  the scripts directory — see `docs/README.md` for why spike write-ups live under
-  `docs/develop/spikes/` rather than beside the scripts that produced them).
+- This file — the spike write-up (since archived here; see `docs/archive/README.md`).
 - No production code was added. `server/index.ts` and all other application
   files are unchanged from before this spike (the Gate B throwaway import was
   reverted).
