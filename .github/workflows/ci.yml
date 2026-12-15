@@ -34,7 +34,7 @@ name: CI
 # to date before merging" (strict), so a PR's tested tree equals the resulting
 # main tree. Deploys gate on the merged pull request's check runs for the same
 # reason, so no push trigger is needed for them either. Default-branch security
-# scanning still runs via codeql.yml (push + PR + schedule); release automation
+# scanning still runs via codeql.yml (PR + weekly schedule); release automation
 # runs via release-please.yml (push).
 #
 # `workflow_dispatch` exists because that equality has one hole, and it is not
@@ -48,8 +48,17 @@ name: CI
 # Release PRs (branches `release-please--*`) only bump versions and the
 # CHANGELOG; the code they ship already passed CI on its feature PRs. The
 # heavy jobs below skip on those branches, and `verify` tolerates the
-# resulting `skipped` results there (and only there). `build` still runs: it
+# resulting `skipped` results there. `build` still runs: it
 # carries the release coherence check (manifest vs package.json).
+#
+# Documentation-only pull requests (every changed file under docs/, a *.md
+# file, or a LICENSE file) skip the heavy jobs the same way: none of them can
+# change what the code does, and a full fan-out costs far more runner time
+# than the change can break. The cheap `changes` job below decides, and
+# `verify` tolerates the resulting `skipped` results only when it said so.
+# Anything else — including workflow or Dependabot config changes — runs the
+# full suite. Only pull_request events can be docs-only; merge_group and
+# workflow_dispatch always run everything.
 on:
   pull_request:
     branches: [master, main]
@@ -65,6 +74,48 @@ permissions:
   contents: read
 
 jobs:
+  # ── Docs-only detection ──────────────────────────────────────────────────
+  # Cheap gate for the fan-out below: one checkout, one diff, no install.
+  # Every heavy job needs this job and skips when it reports docs-only, so a
+  # documentation pull request costs this job plus `verify` instead of the
+  # whole suite. Fails closed: if the diff cannot be computed the job fails,
+  # the heavy jobs are skipped, and `verify` goes red on the failure.
+  changes:
+    name: changes (docs-only?)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      docs-only: ${{ steps.detect.outputs.docs-only }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0 }
+      - id: detect
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -eu
+          docs_only=false
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            # Three-dot: what this pull request changes relative to its
+            # merge base, even if the base branch moved since it opened.
+            # --no-renames so a file moved out of the code tree into docs/
+            # still shows its old path and cannot read as docs-only.
+            git diff --name-only --no-renames "$BASE_SHA...$HEAD_SHA" > "$RUNNER_TEMP/changed-files.txt"
+            if [ -s "$RUNNER_TEMP/changed-files.txt" ]; then
+              docs_only=true
+              while IFS= read -r f; do
+                case "$f" in
+                  docs/*|*.md|LICENSE*) ;;
+                  *) docs_only=false; break ;;
+                esac
+              done < "$RUNNER_TEMP/changed-files.txt"
+            fi
+          fi
+          echo "docs-only=$docs_only" >> "$GITHUB_OUTPUT"
+          echo "docs-only: $docs_only"
+
   # ── Type checking ────────────────────────────────────────────────────────
   # ONE job, not two. This was split when app and api were two independent tsc
   # programs and together formed the longest step in the old chain. They are no
@@ -74,7 +125,8 @@ jobs:
   # answer — see the note below where it used to be.
   typecheck-app:
     name: type-check (app)
-    if: ${{ !startsWith(github.head_ref, 'release-please--') }}
+    if: ${{ !startsWith(github.head_ref, 'release-please--') && needs.changes.outputs.docs-only != 'true' }}
+    needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -142,7 +194,8 @@ jobs:
   # scripts/lib/gate-registry.mjs) rather than in front of them.
   lint-eslint:
     name: lint (eslint)
-    if: ${{ !startsWith(github.head_ref, 'release-please--') }}
+    if: ${{ !startsWith(github.head_ref, 'release-please--') && needs.changes.outputs.docs-only != 'true' }}
+    needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -195,7 +248,8 @@ jobs:
 
   lint-gates:
     name: lint (gates)
-    if: ${{ !startsWith(github.head_ref, 'release-please--') }}
+    if: ${{ !startsWith(github.head_ref, 'release-please--') && needs.changes.outputs.docs-only != 'true' }}
+    needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -306,7 +360,8 @@ jobs:
   # `fail-fast: false` so one red shard does not hide the others' results.
   test-unit:
     name: API unit tests (shard ${{ matrix.shard }}/4)
-    if: ${{ !startsWith(github.head_ref, 'release-please--') }}
+    if: ${{ !startsWith(github.head_ref, 'release-please--') && needs.changes.outputs.docs-only != 'true' }}
+    needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -350,7 +405,8 @@ jobs:
   # see docs/develop/testing.md.
   test-contract:
     name: contract tests (offline)
-    if: ${{ !startsWith(github.head_ref, 'release-please--') }}
+    if: ${{ !startsWith(github.head_ref, 'release-please--') && needs.changes.outputs.docs-only != 'true' }}
+    needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -363,7 +419,8 @@ jobs:
 
   test-workers:
     name: worker-runtime tests (shard ${{ matrix.shard }}/4)
-    if: ${{ !startsWith(github.head_ref, 'release-please--') }}
+    if: ${{ !startsWith(github.head_ref, 'release-please--') && needs.changes.outputs.docs-only != 'true' }}
+    needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -395,7 +452,8 @@ jobs:
   # wait on, and the wrong one if these minutes are ever billed by the second.
   test-web:
     name: web unit tests (shard ${{ matrix.shard }}/4)
-    if: ${{ !startsWith(github.head_ref, 'release-please--') }}
+    if: ${{ !startsWith(github.head_ref, 'release-please--') && needs.changes.outputs.docs-only != 'true' }}
+    needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -440,6 +498,8 @@ jobs:
   # ── Build + bundle ceiling ───────────────────────────────────────────────
   build:
     name: build + bundle size
+    if: ${{ needs.changes.outputs.docs-only != 'true' }}
+    needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # No i18n-cache action here or in e2e: the vite paraglide plugin can delete the in-output stamp before a cache would be saved.
@@ -472,14 +532,18 @@ jobs:
   # require. `if: always()` plus the explicit result test is load-bearing: with
   # the default `success()` behaviour a SKIPPED dependency would let this pass,
   # so a cancelled or skipped job would read as green.
-  # One exception: on a release PR (branch `release-please--*`) the heavy jobs
-  # are skipped on purpose, so `skipped` is tolerated there — and only there.
-  # `build` still runs on those PRs and must succeed.
+  # Two exceptions, both deliberate skips: on a release PR (branch
+  # `release-please--*`) the heavy jobs are skipped on purpose (`build` still
+  # runs there and must succeed), and on a docs-only PR (the `changes` job
+  # said so) everything heavy is skipped. `skipped` is tolerated in exactly
+  # those two cases; a failure or cancellation — including in `changes`
+  # itself — still fails this job.
   verify:
     name: verify
     runs-on: ubuntu-latest
     if: always()
     needs:
+      - changes
       - typecheck-app
       - lint-eslint
       - lint-gates
@@ -513,13 +577,15 @@ jobs:
         if: >-
           contains(needs.*.result, 'failure')
           || contains(needs.*.result, 'cancelled')
-          || (contains(needs.*.result, 'skipped') && !startsWith(github.head_ref, 'release-please--'))
+          || (contains(needs.*.result, 'skipped') && !startsWith(github.head_ref, 'release-please--') && needs.changes.outputs.docs-only != 'true')
         run: |
           echo "::error::One or more checks did not succeed."
           exit 1
 
   actionlint:
     name: actionlint
+    if: ${{ needs.changes.outputs.docs-only != 'true' }}
+    needs: changes
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -562,7 +628,8 @@ jobs:
   # shards would multiply the setup that is already most of the second leg.
   e2e:
     name: e2e (${{ matrix.suite.label }})
-    if: ${{ !startsWith(github.head_ref, 'release-please--') }}
+    if: ${{ !startsWith(github.head_ref, 'release-please--') && needs.changes.outputs.docs-only != 'true' }}
+    needs: changes
     # Pinned: `ubuntu-latest` now resolves to 26.04, which Playwright 1.60 cannot install Chromium on; unpin when Playwright supports it.
     runs-on: ubuntu-24.04
     timeout-minutes: 25
