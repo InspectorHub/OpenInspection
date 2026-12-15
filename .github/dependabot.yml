@@ -3,7 +3,7 @@ updates:
   - package-ecosystem: npm
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
     # Let a new release sit for a week before it is proposed here, so a
     # compromised or broken publish has time to be caught and yanked.
     # Cooldown only delays version updates; Dependabot security updates
@@ -11,7 +11,7 @@ updates:
     # and applies to resolution itself; see .npmrc.)
     cooldown:
       default-days: 7
-    open-pull-requests-limit: 3
+    open-pull-requests-limit: 4
     groups:
       # First match wins: keep the React family together across both group types.
       react-family:
@@ -30,6 +30,11 @@ updates:
         update-types:
           - minor
           - patch
+      # Majors grouped too, so a month of breaking bumps arrives as one
+      # pull request to review together instead of one per package.
+      major:
+        update-types:
+          - major
     ignore:
       # typescript-eslint does not yet support TypeScript 7.x (as of 2026-12).
       # Remove this ignore once typescript-eslint releases TS 7 support.
@@ -43,7 +48,7 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
     # Let a new release sit for a week before it is proposed here, so a
     # compromised or broken publish has time to be caught and yanked.
     # Cooldown only delays version updates; Dependabot security updates
@@ -51,9 +56,12 @@ updates:
     # and applies to resolution itself; see .npmrc.)
     cooldown:
       default-days: 7
-    open-pull-requests-limit: 3
+    open-pull-requests-limit: 2
     groups:
       minor-and-patch:
         update-types:
           - minor
           - patch
+      major:
+        update-types:
+          - major
