@@ -81,6 +81,15 @@ Thirteen, flippable per person on top of the role default
 | `editReports` — write report content: results, media, units, compliance and statutory inputs, cost items | ✅ | ✅ | ✅ | ❌ (fixed) | ❌ |
 | `viewAllInspections` — see every inspection in the company, not only the ones assigned to you | ✅ (fixed) | ✅ (fixed) | ✅ | ✅ (fixed) | ❌ |
 
+Deleting an inspection is permanent: there is no recycle bin or restore. The
+delete records the inspection's id in `inspection_tombstones`, and a later
+create that names that id — the late replay of an offline client's queued
+create — is refused with `409` and the code `INSPECTION_ID_DELETED` instead of
+recreating the inspection. The client keeps its data and stops retrying. While
+the inspection row still exists (a delete that failed after writing the
+tombstone), the same create is the ordinary idempotent replay and answers with
+the existing inspection.
+
 `editReports` is enforced by one path-scoped guard (`server/lib/inspection/report-authoring-guard.ts`)
 that refuses every write to a report-authoring route, the live collaborative
 editor and the offline package import without the capability. Reading the same
