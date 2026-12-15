@@ -4,13 +4,13 @@ updates:
     directory: /
     schedule:
       interval: monthly
-    # Let a new release sit for a week before it is proposed here, so a
+    # Let a new release sit for 30 days before it is proposed here, so a
     # compromised or broken publish has time to be caught and yanked.
     # Cooldown only delays version updates; Dependabot security updates
     # are never delayed by it. (The .npmrc release-age floor is separate
     # and applies to resolution itself; see .npmrc.)
     cooldown:
-      default-days: 7
+      default-days: 30
     open-pull-requests-limit: 4
     groups:
       # First match wins: keep the React family together across both group types.
@@ -49,13 +49,13 @@ updates:
     directory: /
     schedule:
       interval: monthly
-    # Let a new release sit for a week before it is proposed here, so a
+    # Let a new release sit for 30 days before it is proposed here, so a
     # compromised or broken publish has time to be caught and yanked.
     # Cooldown only delays version updates; Dependabot security updates
     # are never delayed by it. (The .npmrc release-age floor is separate
     # and applies to resolution itself; see .npmrc.)
     cooldown:
-      default-days: 7
+      default-days: 30
     open-pull-requests-limit: 2
     groups:
       minor-and-patch:
