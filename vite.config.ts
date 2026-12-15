@@ -46,6 +46,31 @@ function konvaSsrStub(): Plugin {
   };
 }
 
+/**
+ * Pin the Worker build target to es2024.
+ *
+ * @cloudflare/vite-plugin 1.63+ sets the Worker environment's build target
+ * to es2026 when running on Vite 8 (rolldown). Vite passes that target to
+ * esbuild for transpilation and minification, and esbuild 0.28 does not
+ * know es2026 yet, so the build fails with Invalid target "es2026".
+ * es2024 is the value the plugin itself uses on non-rolldown Vite and is
+ * well within what workerd runs; drop this once esbuild accepts es2026.
+ *
+ * This has to be an enforce:"post" configEnvironment hook: the plugin sets
+ * the target from its own configEnvironment hook, which overwrites a plain
+ * `environments.ssr.build.target` in this file.
+ */
+function workerBuildTarget(): Plugin {
+  return {
+    name: "oi:worker-build-target",
+    enforce: "post",
+    configEnvironment(name) {
+      if (name !== "ssr") return null;
+      return { build: { target: "es2024" } };
+    },
+  };
+}
+
 export default defineConfig({
   /**
    * MINIFY THE WORKER. Vite turns minification off for SSR builds by default,
@@ -100,6 +125,7 @@ export default defineConfig({
     }),
     tailwindcss(),
     cloudflare({ viteEnvironment: { name: "ssr" }, configPath: wranglerConfig }),
+    workerBuildTarget(),
     reactRouter(),
   ],
 });
