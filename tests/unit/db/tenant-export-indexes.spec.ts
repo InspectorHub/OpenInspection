@@ -216,12 +216,16 @@ describe('the shipped migrations create the export indexes and the planner uses 
     // Representative shapes: a plain id key, a table that already had a tenant-only
     // index, a composite primary key whose order was not led by tenant_id, the
     // evidence log paged in chain order, and a text-key table.
-    const cases: Array<{ name: string; sql: string; index: string; cols: string[]; range: string }> = [
+    const cases: Array<{ name: string; sql: string; index: string; cols: string[]; range: string | string[] }> = [
         { name: 'inspections', sql: 'SELECT * FROM inspections WHERE tenant_id = ? AND id > ? ORDER BY id LIMIT 500', index: 'idx_inspections_tenant_id', cols: ['tenant_id', 'id'], range: 'id>?' },
         { name: 'inspection_results', sql: 'SELECT * FROM inspection_results WHERE tenant_id = ? AND id > ? ORDER BY id LIMIT 500', index: 'idx_inspection_results_tenant_id', cols: ['tenant_id', 'id'], range: 'id>?' },
         { name: 'audit_logs', sql: 'SELECT * FROM audit_logs WHERE tenant_id = ? AND id > ? ORDER BY id LIMIT 500', index: 'idx_audit_logs_tenant_id', cols: ['tenant_id', 'id'], range: 'id>?' },
         { name: 'esign_audit_logs by id', sql: 'SELECT * FROM esign_audit_logs WHERE tenant_id = ? AND id > ? ORDER BY id LIMIT 500', index: 'idx_esign_audit_logs_tenant_id', cols: ['tenant_id', 'id'], range: 'id>?' },
-        { name: 'esign_audit_logs by (created_at, rowid)', sql: 'SELECT * FROM esign_audit_logs WHERE tenant_id = ? AND (created_at, rowid) > (?, ?) ORDER BY created_at, rowid LIMIT 500', index: 'idx_esign_audit_logs_tenant_created', cols: ['tenant_id', 'created_at'], range: '(created_at,rowid)>(?,?)' },
+        { name: 'esign_audit_logs by (created_at, rowid)', sql: 'SELECT * FROM esign_audit_logs WHERE tenant_id = ? AND (created_at, rowid) > (?, ?) ORDER BY created_at, rowid LIMIT 500', index: 'idx_esign_audit_logs_tenant_created', cols: ['tenant_id', 'created_at'],
+        // SQLite renders this row-value range two ways across versions
+        // ('(created_at,rowid)>(?,?)' before, 'created_at>?' since the
+        // better-sqlite3 13 bump); both are the same index seek plus range.
+        range: ['(created_at,rowid)>(?,?)', 'created_at>?'] },
         { name: 'inspection_inspectors (composite key)', sql: 'SELECT * FROM inspection_inspectors WHERE tenant_id = ? AND (inspection_id, user_id) > (?, ?) ORDER BY inspection_id, user_id LIMIT 500', index: 'idx_inspection_inspectors_tenant_inspection_id_user_id', cols: ['tenant_id', 'inspection_id', 'user_id'], range: '(inspection_id,user_id)>(?,?)' },
         { name: 'tenant_slug_history', sql: 'SELECT * FROM tenant_slug_history WHERE tenant_id = ? AND old_slug > ? ORDER BY old_slug LIMIT 500', index: 'idx_tenant_slug_history_tenant_old_slug', cols: ['tenant_id', 'old_slug'], range: 'old_slug>?' },
     ];
@@ -236,7 +240,8 @@ describe('the shipped migrations create the export indexes and the planner uses 
             // Both the tenant and the paging column are in the index condition, so
             // the read is a seek plus a range, not a slice that is sorted afterwards.
             expect(search).toContain(`${c.cols[0]}=?`);
-            expect(search).toContain(c.range);
+            const ranges = Array.isArray(c.range) ? c.range : [c.range];
+            expect(ranges.some((r) => search!.includes(r)), search).toBe(true);
             expect(details.filter((d) => d.includes('TEMP B-TREE'))).toEqual([]);
             expect(leadingColumns(c.index)).toEqual(c.cols);
         });

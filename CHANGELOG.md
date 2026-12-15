@@ -32,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+* Event types no longer show a default price of $0.00 to a manager who may not see company finances. The price is withheld from them, so the list now shows no price, the edit dialog hides the price field, and saving other changes leaves the stored price untouched instead of sending back a zero.
 * The delete dialogs no longer say signer records are erased with an inspection. Permanently deleting an inspection removes its agreements, but signer records and signing audit entries are kept; both the delete dialog and the recycle bin's permanent-delete confirmation now say so.
 
 ## [2.11.0](https://github.com/InspectorHub/OpenInspection/compare/openinspection-v2.10.0...openinspection-v2.11.0) (2026-12-15)

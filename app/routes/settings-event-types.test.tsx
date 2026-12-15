@@ -127,3 +127,43 @@ describe("settings → event types: save latch", () => {
         await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
     });
 });
+
+describe("settings → event types: withheld default price", () => {
+    // Without the company-finance capability the API omits defaultPriceCents.
+    // Absent is not zero: rendering $0.00 invents a price, and seeding the
+    // edit form with 0 would send that 0 back as a price change on save.
+    const WITHHELD: Record<string, unknown> = { ...TYPE };
+    delete WITHHELD.defaultPriceCents;
+    let fetchMock: ReturnType<typeof vi.fn>;
+
+    beforeEach(() => {
+        fetchMock = vi.fn(async () => ({
+            ok: true,
+            json: async () => ({ data: WITHHELD }),
+        })) as unknown as ReturnType<typeof vi.fn>;
+        vi.stubGlobal("fetch", fetchMock);
+    });
+    afterEach(() => vi.unstubAllGlobals());
+
+    it("shows no price instead of $0.00 when the price is withheld", async () => {
+        renderPage([WITHHELD]);
+        const cell = await screen.findByTestId("event-type-price");
+        expect(cell.textContent).toBe("—");
+        expect(cell.textContent).not.toContain("$");
+    });
+
+    it("still shows $0.00 for a stored price of zero", async () => {
+        renderPage([{ ...TYPE, defaultPriceCents: 0 }]);
+        expect((await screen.findByTestId("event-type-price")).textContent).toBe("$0.00");
+    });
+
+    it("hides the price field in the edit dialog and omits the price on save", async () => {
+        renderPage([WITHHELD]);
+        fireEvent.click(await screen.findByRole("button", { name: /edit/i }));
+        await screen.findByTestId("event-type-followup-input");
+        expect(screen.queryByLabelText(/^price$/i)).toBeNull();
+        fireEvent.click(screen.getByRole("button", { name: /^save$/i }));
+        await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+        expect(lastPatchBody(fetchMock)).not.toHaveProperty("defaultPriceCents");
+    });
+});
