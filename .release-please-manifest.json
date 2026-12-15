@@ -1,5 +1,5 @@
 {
-  ".": "2.10.0",
+  ".": "2.11.0",
   "packages/field-ui": "0.14.1",
   "packages/offline-package": "0.3.0",
   "packages/data-package": "0.1.1"

@@ -34,6 +34,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 * The delete dialogs no longer say signer records are erased with an inspection. Permanently deleting an inspection removes its agreements, but signer records and signing audit entries are kept; both the delete dialog and the recycle bin's permanent-delete confirmation now say so.
 
+## [2.11.0](https://github.com/InspectorHub/OpenInspection/compare/openinspection-v2.10.0...openinspection-v2.11.0) (2026-12-15)
+
+
+### Features
+
+* **ci:** deploy code before applying guarded D1 migrations ([0b8e14f](https://github.com/InspectorHub/OpenInspection/commit/0b8e14fafc8ae50e0d7ed3a800c988182ef5a413))
+* **ci:** deploy code before applying guarded D1 migrations ([7e8885a](https://github.com/InspectorHub/OpenInspection/commit/7e8885afab60abc5a61ed10c56f5b48e479ee93c))
+* **ci:** make the deploy workflow usable by forks ([fba46c2](https://github.com/InspectorHub/OpenInspection/commit/fba46c2aa05ff06f17df91f877c08bf551f69a81))
+* **ci:** make the deploy workflow usable by forks ([2ec9327](https://github.com/InspectorHub/OpenInspection/commit/2ec9327a8ea43dfa0d9f777fd23a60e7e7bd643b))
+* **client:** include resolved capabilities in the native session ([#52](https://github.com/InspectorHub/OpenInspection/issues/52)) ([96e83d2](https://github.com/InspectorHub/OpenInspection/commit/96e83d266eeed24eca596981acbb83f0380df9fa))
+* **client:** include resolved capabilities in the native session ([#52](https://github.com/InspectorHub/OpenInspection/issues/52)) ([6faa545](https://github.com/InspectorHub/OpenInspection/commit/6faa545ea7a44b01523ae4f1a0d5a99b5035ce87))
+* **inspections:** add a recycle bin for deleted inspections ([365aba8](https://github.com/InspectorHub/OpenInspection/commit/365aba83578f0f952ca07574cdb52dfa6acb4ec2))
+* **inspections:** add a recycle bin for deleted inspections ([92aad9f](https://github.com/InspectorHub/OpenInspection/commit/92aad9fba4ac4bc285611efda374b49cc3ddb4da))
+
+
+### Bug Fixes
+
+* adapt to vitest 5 worker pool and hono 5 client response types ([0d89a8c](https://github.com/InspectorHub/OpenInspection/commit/0d89a8ca923edba0e8dce7c9b40b59da689b0b50))
+* **auth:** govern event-type default prices with one money capability ([d67e1c5](https://github.com/InspectorHub/OpenInspection/commit/d67e1c51240f961dd35abd3c629f18bc24c2ee67)), closes [#608](https://github.com/InspectorHub/OpenInspection/issues/608)
+* **auth:** one capability for event-type default prices; pin deleted-id replay refusal ([ce5cb22](https://github.com/InspectorHub/OpenInspection/commit/ce5cb224ea41b623ba024bf822166b0fd7d8a326))
+* **build:** pin the Worker build target to es2024 ([4f64d13](https://github.com/InspectorHub/OpenInspection/commit/4f64d139d7ad3a41e3f51b754b182ead0a1a1b9e))
+* **build:** update @cloudflare/vite-plugin to 1.72.1 with an es2024 Worker target ([3f4d5b0](https://github.com/InspectorHub/OpenInspection/commit/3f4d5b0cab58b73010ceecf7834dce9442795008))
+* **ci:** patch all resource names/ids in setup:cloudflare config ([22b8e20](https://github.com/InspectorHub/OpenInspection/commit/22b8e205efc9ed0200ae2eee32560ef6f0e60299))
+* **ci:** patch all resource names/ids in setup:cloudflare config; align deploy-doc path names ([8b5d1aa](https://github.com/InspectorHub/OpenInspection/commit/8b5d1aa9c466f619cd4565cf40d3843777372067))
+* **ci:** restore saas as the baseline_key default ([6ab4ec7](https://github.com/InspectorHub/OpenInspection/commit/6ab4ec70e9b4bce8572305d257ee05dd7329cf06))
+* **ci:** restore saas as the baseline_key default ([ffade9d](https://github.com/InspectorHub/OpenInspection/commit/ffade9dfde06d12ab7494fc83a00549b687b5c2e))
+* **ci:** stabilize worker tests and pin shared versions ([29a3657](https://github.com/InspectorHub/OpenInspection/commit/29a36577e02cf3b43ace958f0ed9e18e3a6a408d))
+* **deploy:** close two gaps in the fork deploy path ([1137b58](https://github.com/InspectorHub/OpenInspection/commit/1137b58e8f3d71d168138b623e98d931e7c56773))
+* **deps:** migrate Workers tests to @cloudflare/vitest-plugin ([0a2606e](https://github.com/InspectorHub/OpenInspection/commit/0a2606ef0b92ff49e31bafac68e30d12848f7bbb))
+* **inspections:** stop claiming signer records are erased on delete ([602e32c](https://github.com/InspectorHub/OpenInspection/commit/602e32cebbeb6b05f8ff8d53a2bb157e6e8126a3))
+* **inspections:** stop claiming signer records are erased on delete ([e7edf12](https://github.com/InspectorHub/OpenInspection/commit/e7edf1204c5dc64ccaf265588126621daaf361d9))
+* **publish:** make refusal states honest ([#49](https://github.com/InspectorHub/OpenInspection/issues/49), [#50](https://github.com/InspectorHub/OpenInspection/issues/50), [#51](https://github.com/InspectorHub/OpenInspection/issues/51)) ([33b8f76](https://github.com/InspectorHub/OpenInspection/commit/33b8f7658ae85be1d226f2895b45785e3b5c6969))
+* **publish:** make refusal states honest ([#49](https://github.com/InspectorHub/OpenInspection/issues/49), [#50](https://github.com/InspectorHub/OpenInspection/issues/50), [#51](https://github.com/InspectorHub/OpenInspection/issues/51)) ([e84a01c](https://github.com/InspectorHub/OpenInspection/commit/e84a01c5e333d3d05be9bc96c75aa2f12da91285))
+* refuse prototype-polluting segments in translation paths ([fc9f2cd](https://github.com/InspectorHub/OpenInspection/commit/fc9f2cdc89e11eb04d3890071bd8646ad091f9a2))
+
 ## [2.10.0](https://github.com/InspectorHub/OpenInspection/compare/openinspection-v2.9.1...openinspection-v2.10.0) (2026-12-09)
 
 
