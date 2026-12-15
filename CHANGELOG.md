@@ -30,6 +30,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * Unused API routes that no client called: `PUT /api/event-types/:id`, `DELETE /api/event-types/:id`, `POST /api/event-types/seed`, `GET /api/events/upcoming`, `GET /api/calendar/connections/:id/calendars`, `GET /api/inspections/{id}/full`, `GET /api/inspections/{id}/sign-status`, the `statusFlags` object on dashboard rows, `POST /api/auth/setup/skip` and `POST /api/auth/onboarding/flag`. Missing default event types are filled in by `POST /api/admin/data/install-bundled-content`; the signed state of an inspection is still returned as `signedByClient` by the inspection read.
 * The unreachable `feature-disabled` page and its translation strings.
 
+### Fixed
+
+* The delete dialogs no longer say signer records are erased with an inspection. Permanently deleting an inspection removes its agreements, but signer records and signing audit entries are kept; both the delete dialog and the recycle bin's permanent-delete confirmation now say so.
+
 ## [2.10.0](https://github.com/InspectorHub/OpenInspection/compare/openinspection-v2.9.1...openinspection-v2.10.0) (2026-12-09)
 
 

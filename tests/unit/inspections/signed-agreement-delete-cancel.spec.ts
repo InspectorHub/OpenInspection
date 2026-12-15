@@ -13,7 +13,7 @@
  *     where. Byte-identical after a cancel AND after a delete.
  *   - `esign_audit_logs` — the hash-chained, key-signed audit trail.
  *     Byte-identical after a cancel AND after a delete. This is what the
- *     dialog's "Signing audit entries are not deleted by this action" rests
+ *     dialog's "Signer records and signing audit entries are kept" rests
  *     on: those rows are keyed by the signing request, not the inspection.
  *   - `signing_keys` — the key history the audit rows verify against.
  *     Byte-identical after both.
