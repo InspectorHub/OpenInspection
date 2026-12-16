@@ -154,7 +154,7 @@ describe('gate registry', () => {
             //
             // Not hypothetical: tenant_configs hit exactly 100 and the next
             // column could not be added at all. Nothing in the tree noticed —
-            // db:check compares schema against migrations and is equally happy
+            // `db:schema -- check` compares schema against migrations and is equally happy
             // with 101 in both. Cost: reads the schema directory, ~40ms.
             'columnceiling',
             // Added 2026-08-31, and NOT with the gate it names: `itemkeyparity`
