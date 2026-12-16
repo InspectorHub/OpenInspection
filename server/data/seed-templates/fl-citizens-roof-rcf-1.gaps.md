@@ -144,7 +144,7 @@ The inspection editor does not read the template snapshot for its items. It read
 `GET /api/inspections/:id/report-data`, whose projection type
 (`server/services/inspection/report-schema-types.ts`) deliberately carries a handful of
 keys and **not** `attributes` or `description` — a decision that is correct for a report
-and is declared to `lint:item-key-parity` as such. `ItemAttributesPanel` renders only when
+and is declared to `npm run gate -- item-key-parity` as such. `ItemAttributesPanel` renders only when
 `item.attributes` is non-empty, and its `onItemAttribute` handler is wired in
 `inspection-edit.tsx`, so the control is complete and simply never receives data.
 

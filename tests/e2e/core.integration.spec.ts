@@ -8,7 +8,7 @@
  * To run:
  *   1. Copy .dev.vars.example → .dev.vars and fill in sandbox credentials.
  *   2. Start the dev server: npm run dev
- *   3. Run: npm run test:integration
+ *   3. Run: npx playwright test -c playwright.integration.config.ts
  *
  * NOTE: Tests use a fresh workspace bootstrapped in beforeAll. The DB is reset
  * using wrangler before the suite runs, just like the main globalSetup.

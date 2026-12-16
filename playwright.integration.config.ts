@@ -2,7 +2,7 @@ import { defineConfig } from '@playwright/test';
 
 /**
  * Playwright config for real sandbox integration tests.
- * Run with: npm run test:integration
+ * Run with: npx playwright test -c playwright.integration.config.ts
  *
  * - No globalSetup: the spec itself resets the DB in beforeAll.
  * - 30s timeout: real API calls can be slow.

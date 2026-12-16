@@ -113,7 +113,7 @@ APP_BASE_URL=http://127.0.0.1:8787
 # PRIMARY_COLOR=#4f46e5
 
 # Integration tests only: a pre-obtained Google OAuth refresh token for a test Google account.
-# Used by npm run test:integration to seed the DB and test POST /api/calendar/sync end-to-end.
+# Used by the integration spec (npx playwright test -c playwright.integration.config.ts) to seed the DB and test POST /api/calendar/sync end-to-end.
 # Obtain by completing the Google OAuth flow (/api/calendar/connect) — credentials
 # are stored encrypted in calendar_connections (not on the users row).
 # For integration tests, set INTEGRATION_GOOGLE_REFRESH_TOKEN directly (see core.integration.spec.ts).
