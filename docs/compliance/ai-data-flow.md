@@ -59,8 +59,8 @@ Before anything leaves, in this order (**E2**):
 2. **The model check** — when no model, or no endpoint, resolved for this call
    it fails closed; there is no compiled-in default.
 3. **The allowance pre-flight** — read-only, and only for platform-funded calls.
-4. **The provenance write** — a row in `ai_call_provenance` recording provider,
-   credential source, model, prompt version and the company's AI configuration
+4. **The provenance write** — a row in `ai_call_provenance` recording the
+   capability, provider, credential source, endpoint, model and prompt
    version. It is awaited, so a sink that cannot write stops the send rather
    than letting content leave untracked. `provider` is read off the adapter
    instance that is about to run, so the row names the backend that actually
@@ -336,10 +336,10 @@ this software discloses, not an interface tidy-up.
 
 ## 4. What is recorded on this side
 
-`ai_call_provenance` holds one row per call: tenant, credential source, model,
-provider id, prompt version, timestamp. **The prompt text is not stored** — not
-truncated, not hashed, not the first line. The entry type has no field that
-could carry it, which is the enforcement rather than a policy. **E2.**
+`ai_call_provenance` holds one row per call: tenant, capability, credential
+source, endpoint, model, provider id, prompt version, timestamp. **The prompt
+text is not stored** — not truncated, not hashed, not the first line. The
+entry type has no field that could carry it, which is the enforcement rather than a policy. **E2.**
 
 `usage_counters` holds a count per company, per metric, per calendar month.
 Counts only, no content. **E2.**
@@ -381,25 +381,51 @@ not imply it and neither does the model's behaviour.
 
 ### What the stored attestation is, and is not
 
-`tenant_configs.ai_key_attestation_*` records what the company **stated**
-when it saved its own key: the provider, the endpoint, the model, the service
-tier, the intended use, and the `ai_config_version` those statements were made
-about.
+Saving a company's own key requires confirming three statements: that the
+company has reviewed its AI provider's terms, that the service tier on its
+provider account permits its intended use, and that it understands inspection
+content is processed by that provider (`server/lib/ai/byo-attestation.ts`).
+The save is refused unless all three are confirmed. The individual answers
+are not stored; what is stored is the evidence record below, so the presence
+of a row is what says the confirmation happened. **E2.**
 
-It proves that those representations were made, at that configuration version.
-It does **not** prove that the endpoint was reachable, that it was the endpoint
-that served any particular call, that the tier is what the provider's own
-records say, or that the stated use is the use it was put to. Nothing in this
-codebase verifies any of them, and no endpoint it calls would report them.
+`tenant_ai_attestations` holds one row per workspace, overwritten when the
+company re-attests and deleted when the key is cleared. Beyond the workspace
+id it records exactly six fields, and no more:
 
-The one thing that speaks to what actually ran is `ai_call_provenance`, and it
-speaks by observation: `provider` is read off the adapter instance that was
-about to be called, never off configuration. `config_version` joins the two, so
-a stored claim and the calls it was supposed to cover can be **compared** — an
-attestation whose `ai_key_attestation_config_version` trails
-`ai_config_version` is a company that changed its destination after
-attesting. Reading a row in either table as evidence of the other is the misuse
-to avoid.
+- `provider` — written as `gemini` by `buildAiKeyAttestationRecord`. It is a
+  constant in the record builder, not a value read from the key, the
+  configured endpoint or the provider.
+- `mode` — `tenant_key`: the arrangement attested is the company's own key,
+  never a deployment-provided one.
+- `account_owner` — `tenant`: whose provider account the key bills to, and
+  therefore whose provider terms govern the content sent to it.
+- `terms_version` — the revision of the provider terms the on-screen
+  disclosure described when the confirmation was made.
+- `attested_at` — when the confirmation was made.
+- `policy_version` — the revision of the statements the company confirmed,
+  which moves independently of the provider terms revision.
+
+The endpoint, the model, the service tier and the intended use are **not**
+recorded in the attestation, and neither is any configuration version: no
+such columns exist on the table, and the record builder carries no such
+fields. The tier in particular is confirmed in words — the second statement
+above — without the tier itself being captured anywhere. **E2.**
+
+It proves that those representations were made, at that time, against those
+two revisions. It does **not** prove which endpoint or model the key was
+used with, that the tier is what the provider's own records say, or that the
+stated use is the use it was put to. Nothing in this codebase verifies any
+of them, and no endpoint it calls would report them.
+
+The one thing that speaks to what actually ran is `ai_call_provenance`, and
+it speaks by observation: `provider`, `endpoint` and `model` are read off the
+adapter instance that was about to be called, never off configuration. The
+two records answer different questions — what the company stated when it
+saved its key, and where each call actually went — and there is no shared
+configuration-version key joining them, so an attestation cannot be matched
+to the destination in force for a particular call. Reading a row in either
+table as evidence of the other is the misuse to avoid.
 
 Three consequences, stated plainly because each one has been assumed away
 before:
