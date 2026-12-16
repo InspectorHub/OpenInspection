@@ -25,10 +25,26 @@ const tsc = join(ROOT, 'node_modules', 'typescript', 'bin', 'tsc');
 const pass = (heapMb, tscArgs, withArgs = true) =>
     [process.execPath, [`--max-old-space-size=${heapMb}`, tsc, ...tscArgs, ...(withArgs ? args : [])]];
 
-const APP = (withArgs) => pass(12288, ['-b', 'tsconfig.json'], withArgs);
-const API = (withArgs) => pass(12288, ['-b', 'tsconfig.api.json'], withArgs);
-const E2E = (withArgs) => pass(2048, ['-p', 'tsconfig.playwright.json', '--noEmit'], withArgs);
-const TESTS = (withArgs) => pass(4096, ['-p', 'tsconfig.tests.json', '--noEmit'], withArgs);
+// Heap ceilings, each measured on a COLD checkout (`.types/` deleted, `tsc -b
+// --force`) with an external RSS sampler. The old ceilings (12 GB app/api,
+// 4 GB tests) dated from before the project-references split and the JSON
+// type shim; measured peaks are now far below them:
+//   app/api cold (no .types): 2560 OOM, 3072 pass (3.18 GB),
+//                             4096 pass (3.45 GB, repeated), 6144 pass (3.62 GB)
+//   tests:                     2048 passes (1.40 GB)
+//   e2e:                       1024 passes (0.41 GB; the only error there is the
+//                              pre-existing playwright.docs-shots config typing)
+//   vitest typecheck (types):  4096 passes (198 tests)
+// 5120 for app/api keeps ~32% headroom over the 3.45 GB cold peak, and absorbs
+// CI load spikes and future schema growth (2560 OOMs, 3072 passes — the floor
+// is sensitive to how the run is driven). E2E/TESTS are sized from measured
+// peaks with headroom. These are CEILINGS: lowering them does not reduce actual
+// usage, it prevents runaway allocation and lets two tsc processes run together
+// on this 15.8 GB machine without OOM.
+const APP = (withArgs) => pass(5120, ['-b', 'tsconfig.json'], withArgs);
+const API = (withArgs) => pass(5120, ['-b', 'tsconfig.api.json'], withArgs);
+const E2E = (withArgs) => pass(1024, ['-p', 'tsconfig.playwright.json', '--noEmit'], withArgs);
+const TESTS = (withArgs) => pass(2048, ['-p', 'tsconfig.tests.json', '--noEmit'], withArgs);
 
 switch (program) {
     case undefined: {
@@ -58,9 +74,9 @@ switch (program) {
     case 'types': {
         const [vitestCmd, vitestPrefix] = binCommand('vitest');
         runSteps([
-            [process.execPath, [tsc, '-b', 'tsconfig.api.json'], { NODE_OPTIONS: '--max-old-space-size=12288' }],
+            [process.execPath, [tsc, '-b', 'tsconfig.api.json'], { NODE_OPTIONS: '--max-old-space-size=5120' }],
             [vitestCmd, [...vitestPrefix, 'run', '--typecheck', '--config', 'vitest.typecheck.config.ts', ...args],
-                { NODE_OPTIONS: '--max-old-space-size=8192' }],
+                { NODE_OPTIONS: '--max-old-space-size=4096' }],
         ]);
         break;
     }
