@@ -521,6 +521,18 @@ Upload a photo to R2 storage for a specific checklist item.
 
 ---
 
+#### Inspection video (`/api/inspections/:id/media/video/*`)
+
+Video lives on R2 by default; Cloudflare Stream is an optional backend that
+needs both the `STREAM` binding and `STREAM_CUSTOMER_SUBDOMAIN`. The
+Stream-only poster route (`POST /api/inspections/:id/media/video/poster`)
+answers `503` when the `STREAM` binding is absent, rather than failing
+inside the Stream service — the same fail-closed shape as a stored Stream
+video on a deployment that has since dropped the binding. R2 videos set
+their poster through the token-gated R2 poster upload instead.
+
+---
+
 #### `GET /api/inspections/:id/photo?key=<r2-key>`
 Streams a photo from R2, scoped to the caller's tenant and inspection by the key
 prefix. `?download=1` forces an attachment named after the stored original;

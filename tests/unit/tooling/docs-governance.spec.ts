@@ -160,7 +160,15 @@ describe('environment reference generation', () => {
         expect(markdown).toContain('| `SENDGRID_API_KEY` | Optional | Worker environment type | Tenant setting (request-injected) |');
         expect(markdown).toContain('| `ISN_ACCESS_KEY` | Optional | Worker environment type | Tenant setting takes precedence over deployment default |');
         expect(markdown).toContain('| `STRIPE_SECRET_KEY` | Optional | Worker environment type | Tenant setting takes precedence over deployment default |');
-        expect(markdown).toContain('| `RESEND_API_KEY` | Required | Worker environment type | Deployment default and tenant fallback (request-injected) |');
+        // Optional in the type because every reader tolerates absence (email
+        // off, tenant fallback, or a built-in default); only DB, PHOTOS,
+        // TENANT_CACHE and JWT_SECRET are required at runtime.
+        expect(markdown).toContain('| `RESEND_API_KEY` | Optional | Worker environment type | Deployment default and tenant fallback (request-injected) |');
+        expect(markdown).toContain('| `GEMINI_API_KEY` | Optional | Worker environment type | Deployment default and tenant fallback (request-injected) |');
+        expect(markdown).toContain('| `KEY_ENCRYPTION_SECRET` | Optional | Worker environment type | Deployment binding or Worker context |');
+        expect(markdown).toContain('| `STREAM` | Optional | Worker environment type | Deployment binding or Worker context |');
+        expect(markdown).toContain('| `DB` | Required | Worker environment type | Deployment binding or Worker context |');
+        expect(markdown).toContain('| `JWT_SECRET` | Required | Worker environment type | Deployment binding or Worker context |');
         expect(markdown).toContain('| `TWILIO_ACCOUNT_SID` | Optional | Worker environment type | Deployment default and tenant fallback (request-injected) |');
         expect(markdown).toContain('| `TELNYX_PUBLIC_KEY` | Optional | Worker environment type | Tenant key for BYO inbound/status; deployment binding for managed compliance webhook |');
     });

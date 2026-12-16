@@ -47,6 +47,7 @@ an instance you already have.
 | Queue            | `CRON_QUEUE`     | **Background jobs run on this queue, one job per invocation.** With it unbound the tick logs `CRON_QUEUE is not bound — no job will run` and every sweep, reminder and retention job stops. |
 | Queue            | `WORD_EXPORT_QUEUE` | Async `.docx` export. |
 | Stream binding   | `STREAM` (optional) | Cloudflare Stream video backend. Absent → video stays on R2, which is the default. |
+| Rate-limit bindings | `RATE_LIMITER`, `QBO_WEBHOOK_RATE_LIMITER`, `STRIPE_WEBHOOK_RATE_LIMITER`, `OAUTH_TOKEN_RATE_LIMITER` (optional) | Per-source ceilings for sensitive routes and inbound webhooks. Absent → that ceiling is silently skipped, with no error. See [Rate limiting](#rate-limiting-and-the-emailed-confirmation-code). |
 
 `npm run setup:cloudflare` provisions the D1 database, **both** KV namespaces
 (`TENANT_CACHE` and `OAUTH_KV`), the `PHOTOS` R2 bucket and the two background
@@ -91,10 +92,12 @@ bindings — declaring them in the config is all the provisioning they need.
 | `SETUP_CODE`      | First-run setup only — any value >= 6 characters; gates `/setup` (fail-closed if unset). |
 | `RESEND_API_KEY`  | Optional, only if you want outbound email.          |
 | `SENDER_EMAIL`    | Required when `RESEND_API_KEY` is set.              |
-| `GEMINI_API_KEY`  | Optional — read by the Advanced-settings "Test connection" diagnostic. AI features themselves run on the tenant's own key stored via Settings → Advanced → AI (or, in `saas` mode only, `AI_MANAGED_API_KEY`). |
+| `GEMINI_API_KEY`  | Not a deployment secret. It is the name of each company's own AI key, saved encrypted via Settings → Advanced → AI; setting it as a Worker secret does not configure AI. In `saas` mode only, a deployment-provided key is `AI_MANAGED_API_KEY` instead. |
 | `AI_MODEL`        | Required only for AI calls that take the deployment's model (deployment-provided key, or a company key with no model saved) — the model id every AI call uses, in the chosen backend's own naming. Through an AI gateway that is `{provider}/{model}`. There is no compiled-in default; unset means AI fails closed with a 503. A company may override it for itself. |
 | `AI_BASE_URL`     | Required only for AI calls that take the deployment's endpoint — the root of the OpenAI-compatible API every AI call posts to. Point it at a hosted provider, at an AI gateway, or at an address on your own network running Ollama or vLLM. No compiled-in default; unset fails closed. A company may override it for itself. See [AI](../integrations/ai.md). |
 | `AI_MANAGED_API_KEY` | Optional, `saas` only — a deployment-provided AI key for tenants the deployment grants managed access to. A standalone deploy has no managed path and ignores it. |
+| `KEY_ENCRYPTION_SECRET` | Optional — dedicated secret encrypting each company's signing-key private half at rest. Unset, it falls back to `JWT_SECRET`. If set, keep it stable: keys wrapped under it cannot be opened by `JWT_SECRET` afterwards. |
+| `STREAM_CUSTOMER_SUBDOMAIN` | Optional — only with the `STREAM` binding, for Stream playback/thumbnail URLs (e.g. `customer-xxxx`). No fallback; unset, video stays on R2 and Stream URLs fail closed. |
 | `TURNSTILE_SECRET_KEY` | Optional but recommended for the public booking page. Set the matching real `TURNSTILE_SITE_KEY` too: `wrangler.jsonc` ships the test site key, which a real secret rejects (see [Turnstile](../integrations/turnstile.md)). |
 
 Set them via `wrangler secret put SECRET_NAME` or through the Cloudflare dashboard.
@@ -300,6 +303,17 @@ The Worker entry at `workers/app.ts` is a Hono app. It routes API-owned paths (`
 Sensitive owner actions (company data export and import) ask the owner to confirm again before they run. An owner who signed up only through an external sign-in has no password, so the confirmation is a six-digit code emailed to the address on their account. That is a weaker check than a password: it proves control of the mailbox.
 
 The code is valid for ten minutes, allows five wrong tries and three sends per ten minutes. These caps are kept in the cache namespace, which cannot update a counter atomically, so a burst of parallel guesses can exceed them. What holds the line is the `RATE_LIMITER` rate-limit binding (see `wrangler.jsonc`). If you deploy without that binding, or set `DISABLE_RATE_LIMIT=1`, the protection against guessing the code is weaker. Keep the binding in place on any deployment that is reachable from the internet.
+
+All four rate-limit bindings are optional at runtime, and a missing one is not an error: the code allows the request and that ceiling simply does not exist (`server/lib/rate-limit.ts`). Nothing warns you at deploy time — the only trace is a one-time log warning when the OAuth token endpoint is hit without its binding — so check the deployed config rather than assuming.
+
+| Binding | Ceiling in the committed `wrangler.jsonc` | Guards |
+|---|---|---|
+| `RATE_LIMITER` | 10 / 60s | Login, setup, booking, step-up confirmation and other sensitive routes, per source |
+| `QBO_WEBHOOK_RATE_LIMITER` | 120 / 60s | Inbound QuickBooks webhooks, per source |
+| `STRIPE_WEBHOOK_RATE_LIMITER` | 300 / 60s | Inbound Stripe webhooks, per source |
+| `OAUTH_TOKEN_RATE_LIMITER` | 120 / 60s | The OAuth token endpoint, per source |
+
+The committed standalone config numbers these namespaces `1001`–`1004`. Those ids are this deployment's own: a `namespace_id` names a counter namespace within one Cloudflare account, so a separately operated deployment using different ids (for example `1003`–`1006`) is independent by design, not out of sync with this template. The only collision that matters is inside a single account — two Workers there must not reuse a `namespace_id` for different ceilings, or they share one counter. Deploying a second Worker into the same account means renumbering that Worker's bindings, not copying these.
 
 ### Local development
 

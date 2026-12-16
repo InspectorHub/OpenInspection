@@ -8,8 +8,10 @@
 # `wrangler secret put SETUP_CODE`.
 SETUP_CODE=change-me-6-chars-min
 
-# Optional: JWT signing secret. On deploy it is auto-generated if unset
+# Required at runtime, but auto-generated on deploy if unset
 # (scripts/ensure-jwt-secrets.mjs); set this only to pin a specific value.
+# It is key-derivation input for tenant-secret and signing-key encryption,
+# not the JWT signing key itself (that is the ES256 keyring).
 JWT_SECRET=your-jwt-secret-here
 
 # Optional: signing secret for the React Router `__session` cookie. Left unset,
@@ -20,6 +22,12 @@ JWT_SECRET=your-jwt-secret-here
 # falling back to a constant.
 # SESSION_SECRET=
 
+# Optional: dedicated secret encrypting each company's signing-key private half
+# at rest. Unset, it falls back to JWT_SECRET, so a normal deploy needs nothing
+# here. If you set it, set it once and keep it stable: keys wrapped under it
+# cannot be opened by JWT_SECRET afterwards (see docs/operate/rotate-jwt-keyring.md).
+# KEY_ENCRYPTION_SECRET=
+
 # Optional: Resend API key for sending report emails to clients
 RESEND_API_KEY=re_your_api_key_here
 
@@ -27,14 +35,25 @@ RESEND_API_KEY=re_your_api_key_here
 # Must be a verified sender domain in your Resend account
 SENDER_EMAIL=Your Business <reports@yourdomain.com>
 
-# AI-assisted report writing (Google Gemini) is bring-your-own-key: configure it
-# per workspace inside the app under Settings → Advanced → AI. It is NOT read from
-# an env var — each workspace binds its own Gemini key (SaaS and standalone alike).
+# AI-assisted report writing is bring-your-own-key: each company saves its own
+# key inside the app under Settings → Advanced → AI (stored encrypted per
+# company under the name GEMINI_API_KEY). That key is NOT a deployment env var,
+# so do not set GEMINI_API_KEY here expecting AI to use it.
+#
+# The two deployment-level AI variables are the default model and endpoint a
+# call falls back to when the company saved a key but no model/endpoint of its
+# own. Neither has a compiled-in default: leave both unset and such calls fail
+# closed (503) until the company saves its own model and endpoint. A company
+# that saves its own endpoint, key and model needs neither variable.
+# See docs/integrations/ai.md.
+# AI_MODEL=some-model-id
+# AI_BASE_URL=https://api.example.com/openai/v1
 
 # Optional: Stripe keys for real payment checkout on inspection reports
 # Leave blank or use the placeholder value to use the mock checkout in local dev
 STRIPE_SECRET_KEY=sk_test_your_stripe_secret_key_here
 STRIPE_WEBHOOK_SECRET=whsec_your_stripe_webhook_secret_here
+# STRIPE_PUBLISHABLE_KEY=pk_test_your_stripe_publishable_key_here
 
 # Optional: Cloudflare Turnstile bot protection on the public booking form
 # Get your keys at dash.cloudflare.com → Turnstile
@@ -65,6 +84,33 @@ APP_BASE_URL=http://127.0.0.1:8787
 # (URL + timestamp + IP + country) is stored on the user row. Unset = feature is entirely off.
 # TERMS_URL / PRIVACY_URL removed — configure per-tenant Privacy & Terms in
 # Settings → Compliance (hosted /legal/:slug/… or custom website URLs).
+
+# Optional: Cloudflare Stream video. Only needed when video mode is Stream
+# (the STREAM binding in wrangler.jsonc plus this customer subdomain, e.g.
+# customer-xxxx, for playback/thumbnail URLs). Unset, video stays on R2 and
+# Stream URLs fail closed — there is no hardcoded fallback subdomain.
+# STREAM_CUSTOMER_SUBDOMAIN=customer-xxxx
+
+# Optional: address autocomplete / map / property facts. Each feature is off
+# (free-text fallback) until its key is set; companies can also save their own
+# Places/Estated keys in Settings, which these deployment values back up.
+# GOOGLE_PLACES_API_KEY=your_google_places_api_key_here
+# GOOGLE_MAPS_JS_API_KEY=your_google_maps_js_api_key_here
+# ESTATED_API_KEY=your_estated_api_key_here
+
+# Optional: QuickBooks Online. Deployment-level defaults for the Intuit app;
+# a company can instead save its own credentials in Settings. QBO_ENV must be
+# exactly "sandbox" or "production" and match the app the keys belong to.
+# QBO_CLIENT_ID=your_qbo_client_id_here
+# QBO_CLIENT_SECRET=your_qbo_client_secret_here
+# QBO_WEBHOOK_SECRET=your_qbo_webhook_secret_here
+# QBO_ENV=sandbox
+
+# Optional: deployment branding defaults, used until a company sets its own
+# name/colour in Settings. Unset falls back to "OpenInspection" and the
+# built-in colour.
+# APP_NAME=Your Business
+# PRIMARY_COLOR=#4f46e5
 
 # Integration tests only: a pre-obtained Google OAuth refresh token for a test Google account.
 # Used by npm run test:integration to seed the DB and test POST /api/calendar/sync end-to-end.

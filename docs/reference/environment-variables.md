@@ -12,7 +12,7 @@ This reference lists names declared by the committed Wrangler configuration and 
 | `AI_VERTEX_SERVICE_ACCOUNT` | Optional | Worker environment type | Deployment binding or Worker context |
 | `APP_BASE_URL` | Optional | Worker environment type | Deployment default and tenant fallback (request-injected) |
 | `APP_MODE` | Optional | Wrangler variable and Worker environment type | Deployment configuration |
-| `APP_NAME` | Required | Worker environment type | Deployment binding or Worker context |
+| `APP_NAME` | Optional | Worker environment type | Deployment binding or Worker context |
 | `BROWSER` | Optional | Worker environment type | Deployment binding or Worker context |
 | `CORS_ALLOWED_ORIGINS` | Optional | Worker environment type | Deployment binding or Worker context |
 | `DB` | Required | Worker environment type | Deployment binding or Worker context |
@@ -22,9 +22,9 @@ This reference lists names declared by the committed Wrangler configuration and 
 | `ENVIRONMENT` | Optional | Wrangler variable | Deployment configuration |
 | `ESTATED_API_KEY` | Optional | Worker environment type | Deployment default and tenant fallback (request-injected) |
 | `EXPORTS_BUCKET` | Optional | Worker environment type | Deployment binding or Worker context |
-| `GEMINI_API_KEY` | Required | Worker environment type | Deployment default and tenant fallback (request-injected) |
-| `GOOGLE_CLIENT_ID` | Required | Worker environment type | Deployment default and tenant fallback (request-injected) |
-| `GOOGLE_CLIENT_SECRET` | Required | Worker environment type | Deployment default and tenant fallback (request-injected) |
+| `GEMINI_API_KEY` | Optional | Worker environment type | Deployment default and tenant fallback (request-injected) |
+| `GOOGLE_CLIENT_ID` | Optional | Worker environment type | Deployment default and tenant fallback (request-injected) |
+| `GOOGLE_CLIENT_SECRET` | Optional | Worker environment type | Deployment default and tenant fallback (request-injected) |
 | `GOOGLE_MAPS_JS_API_KEY` | Optional | Worker environment type | Deployment binding or Worker context |
 | `GOOGLE_PLACES_API_KEY` | Optional | Worker environment type | Deployment default and tenant fallback (request-injected) |
 | `INSPECTION_DOC` | Optional | Worker environment type | Deployment binding or Worker context |
@@ -44,7 +44,7 @@ This reference lists names declared by the committed Wrangler configuration and 
 | `JWT_PUBLIC_KEY_V3` | Optional | Worker environment type | Deployment binding or Worker context |
 | `JWT_SECRET` | Required | Worker environment type | Deployment binding or Worker context |
 | `JWT_SECRET_PREVIOUS` | Optional | Worker environment type | Deployment binding or Worker context |
-| `KEY_ENCRYPTION_SECRET` | Required | Worker environment type | Deployment binding or Worker context |
+| `KEY_ENCRYPTION_SECRET` | Optional | Worker environment type | Deployment binding or Worker context |
 | `MAILGUN_API_KEY` | Optional | Worker environment type | Tenant setting (request-injected) |
 | `MAILGUN_DOMAIN` | Optional | Worker environment type | Tenant setting (request-injected) |
 | `MANAGED_SMS_MONTHLY_ALLOWANCE` | Optional | Worker environment type | Deployment binding or Worker context |
@@ -71,20 +71,20 @@ This reference lists names declared by the committed Wrangler configuration and 
 | `PHOTOS` | Required | Worker environment type | Deployment binding or Worker context |
 | `PORTAL_API_URL` | Optional | Worker environment type | Deployment binding or Worker context |
 | `POSTMARK_SERVER_TOKEN` | Optional | Worker environment type | Tenant setting (request-injected) |
-| `PRIMARY_COLOR` | Required | Worker environment type | Deployment binding or Worker context |
+| `PRIMARY_COLOR` | Optional | Worker environment type | Deployment binding or Worker context |
 | `QBO_CLIENT_ID` | Optional | Worker environment type | Deployment default and tenant fallback (request-injected) |
 | `QBO_CLIENT_SECRET` | Optional | Worker environment type | Deployment default and tenant fallback (request-injected) |
 | `QBO_ENV` | Optional | Worker environment type | Deployment default and tenant fallback (request-injected) |
 | `QBO_WEBHOOK_RATE_LIMITER` | Optional | Worker environment type | Deployment binding or Worker context |
 | `QBO_WEBHOOK_SECRET` | Optional | Worker environment type | Deployment default and tenant fallback (request-injected) |
 | `RATE_LIMITER` | Optional | Worker environment type | Deployment binding or Worker context |
-| `RESEND_API_KEY` | Required | Worker environment type | Deployment default and tenant fallback (request-injected) |
-| `SENDER_EMAIL` | Required | Worker environment type | Deployment binding or Worker context |
+| `RESEND_API_KEY` | Optional | Worker environment type | Deployment default and tenant fallback (request-injected) |
+| `SENDER_EMAIL` | Optional | Worker environment type | Deployment binding or Worker context |
 | `SENDGRID_API_KEY` | Optional | Worker environment type | Tenant setting (request-injected) |
 | `SETUP_CODE` | Optional | Worker environment type | Deployment binding or Worker context |
 | `SIGN_COMPLETION_WORKFLOW` | Optional | Worker environment type | Deployment binding or Worker context |
 | `SINGLE_TENANT_ID` | Optional | Wrangler variable and Worker environment type | Deployment configuration |
-| `STREAM` | Required | Worker environment type | Deployment binding or Worker context |
+| `STREAM` | Optional | Worker environment type | Deployment binding or Worker context |
 | `STREAM_CUSTOMER_SUBDOMAIN` | Optional | Worker environment type | Deployment binding or Worker context |
 | `STRIPE_PUBLISHABLE_KEY` | Optional | Worker environment type | Tenant setting takes precedence over deployment default |
 | `STRIPE_SECRET_KEY` | Optional | Worker environment type | Tenant setting takes precedence over deployment default |
@@ -96,8 +96,8 @@ This reference lists names declared by the committed Wrangler configuration and 
 | `TENANT_CACHE` | Required | Worker environment type | Deployment binding or Worker context |
 | `TENANT_PRESENCE` | Optional | Worker environment type | Deployment binding or Worker context |
 | `TENANT_PRESENCE_UNPINNED` | Optional | Worker environment type | Deployment binding or Worker context |
-| `TURNSTILE_SECRET_KEY` | Required | Worker environment type | Deployment default and tenant fallback (request-injected) |
-| `TURNSTILE_SITE_KEY` | Required | Wrangler variable and Worker environment type | Deployment configuration |
+| `TURNSTILE_SECRET_KEY` | Optional | Worker environment type | Deployment default and tenant fallback (request-injected) |
+| `TURNSTILE_SITE_KEY` | Optional | Wrangler variable and Worker environment type | Deployment configuration |
 | `TWILIO_ACCOUNT_SID` | Optional | Worker environment type | Deployment default and tenant fallback (request-injected) |
 | `TWILIO_API_KEY_SECRET` | Optional | Worker environment type | Deployment binding or Worker context |
 | `TWILIO_API_KEY_SID` | Optional | Worker environment type | Deployment binding or Worker context |

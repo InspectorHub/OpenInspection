@@ -170,6 +170,7 @@ export async function resolveVideoBackend(
     }
 
     if (provider === 'stream') {
+        if (!c.env.STREAM) throw Errors.ServiceUnavailable('Stream video is enabled but not configured (missing subdomain or STREAM binding).');
         const backend: VideoBackend = new StreamVideoBackend(
             c.env.STREAM,
             tenantId,

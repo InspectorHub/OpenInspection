@@ -142,6 +142,7 @@ mediaStudioRoutes.openapi(videoPosterRoute, async (c) => {
     // Poster frame is Stream-only — uses MediaVideoService directly since
     // setPoster is not part of the VideoBackend interface (R2 videos use
     // the r2-upload-poster route to store a JPEG poster image instead).
+    if (!c.env.STREAM) throw Errors.ServiceUnavailable('Stream video is not configured (missing STREAM binding).');
     const svc = new MediaVideoService(c.env.STREAM, tenantId, getBaseUrl(c));
     await svc.setPoster(streamUid, posterPct, id);
 

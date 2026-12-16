@@ -108,6 +108,21 @@
     { "tag": "v2", "new_sqlite_classes": ["InspectionDocDO"] },
     { "tag": "v3", "new_sqlite_classes": ["InspectorMcp"] }
   ],
+  // Rate-limit bindings. All four are OPTIONAL at runtime: when a binding is
+  // absent the code skips limiting for that ceiling silently (no error, the
+  // request is allowed; the OAuth token door logs one warning) — see
+  // server/lib/rate-limit.ts. Keep them bound on any internet-reachable
+  // deployment; removing one removes that protection.
+  //
+  // The namespace_id values 1001-1004 are this standalone deployment's own.
+  // A namespace_id names a counter namespace within one Cloudflare account,
+  // so another deployment (for example a separately operated multi-company
+  // deployment using 1003-1006) intentionally does NOT share these numbers:
+  // the two sets are independent and neither is a typo for the other. The
+  // only rule is within a single account — two Workers in the same account
+  // must not reuse a namespace_id for different ceilings, or they share one
+  // counter. If you deploy a second Worker into the same account, renumber
+  // that Worker's bindings instead of copying these.
   "unsafe": {
     "bindings": [
       {
