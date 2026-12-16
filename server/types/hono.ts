@@ -24,7 +24,7 @@ export interface AppEnv extends NativeVersionEnv, NativeImportEnv, NativeVisible
     /** Cloudflare Stream — video walk-through storage (Media Studio, Plan 7).
      *  Account-scoped, name-only binding. `StreamBinding` is an ambient global
      *  interface vendored in worker-configuration.d.ts. */
-    STREAM: StreamBinding;
+    STREAM?: StreamBinding;
     /** Cloudflare Stream customer subdomain for iframe/thumbnail URLs
      *  (e.g. "customer-xxxx"). No hardcoded fallback — features that build
      *  Stream URLs must fail closed when this is absent. */
@@ -46,7 +46,7 @@ export interface AppEnv extends NativeVersionEnv, NativeImportEnv, NativeVisible
      *  (A to B to C) must wait until that count is zero. Never used for new writes. */
     JWT_SECRET_PREVIOUS?: string;
     /** Spec 5H — AES-GCM key for encrypting tenant Ed25519 private keys. Falls back to JWT_SECRET. */
-    KEY_ENCRYPTION_SECRET: string;
+    KEY_ENCRYPTION_SECRET?: string;
     /** Multi-version ES256 keyring (see server/lib/jwt-keyring.ts). Every JWT
      *  is signed/verified through this keyring; `JWT_CURRENT_KID` names the
      *  active signer (e.g. "v1"). Versions are discovered dynamically by
@@ -58,11 +58,13 @@ export interface AppEnv extends NativeVersionEnv, NativeImportEnv, NativeVisible
     JWT_PUBLIC_KEY_V2?:  string;
     JWT_PRIVATE_KEY_V3?: string;
     JWT_PUBLIC_KEY_V3?:  string;
-    TURNSTILE_SITE_KEY: string;
-    TURNSTILE_SECRET_KEY: string;
-    GOOGLE_CLIENT_ID: string;
-    GOOGLE_CLIENT_SECRET: string;
-    GEMINI_API_KEY: string;
+    TURNSTILE_SITE_KEY?: string;
+    TURNSTILE_SECRET_KEY?: string;
+    GOOGLE_CLIENT_ID?: string;
+    GOOGLE_CLIENT_SECRET?: string;
+    /** Per-company AI key name: stored encrypted per tenant and merged into
+     *  the request env; not a deployment secret a self-hoster must set. */
+    GEMINI_API_KEY?: string;
     /** AI model id (e.g. a Gemini model name). No default is compiled in —
      *  when unset, AI features fail closed rather than picking a model. */
     AI_MODEL?: string;
@@ -102,8 +104,8 @@ export interface AppEnv extends NativeVersionEnv, NativeImportEnv, NativeVisible
     AI_VERTEX_SERVICE_ACCOUNT?: string;
 
     // Communication
-    RESEND_API_KEY: string;
-    SENDER_EMAIL: string;
+    RESEND_API_KEY?: string;
+    SENDER_EMAIL?: string;
     /**
      * BYO email provider credentials (#195) — SendGrid / Postmark / Mailgun.
      *
@@ -128,8 +130,8 @@ export interface AppEnv extends NativeVersionEnv, NativeImportEnv, NativeVisible
     MAILGUN_DOMAIN?: string;
 
     // System Defaults
-    APP_NAME: string;
-    PRIMARY_COLOR: string;
+    APP_NAME?: string;
+    PRIMARY_COLOR?: string;
     APP_BASE_URL?: string;
     /** Comma-separated extra origins allowed to call /api/* with credentials (cookies). Own origin and APP_BASE_URL are always allowed. */
     CORS_ALLOWED_ORIGINS?: string;

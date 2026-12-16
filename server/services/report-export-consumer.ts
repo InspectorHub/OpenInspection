@@ -38,7 +38,7 @@ export interface WordExportConsumerEnv {
     DB: D1Database;
     PHOTOS: R2Bucket;
     TENANT_CACHE?: KVNamespace;
-    KEY_ENCRYPTION_SECRET?: string;
+    KEY_ENCRYPTION_SECRET?: string | undefined;
     JWT_SECRET?: string; JWT_SECRET_PREVIOUS?: string | undefined;
     IMAGES?: ImagesBinding;
 }

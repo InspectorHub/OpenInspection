@@ -8,7 +8,7 @@ Thanks for considering a contribution. OpenInspection is an open-source home ins
 - 💡 [Suggest a feature](https://github.com/InspectorHub/OpenInspection/issues/new?template=feature_request.yml)
 - 💬 [Ask a question](https://github.com/InspectorHub/OpenInspection/discussions/categories/q-a)
 - 📣 [Roadmap & releases](https://github.com/InspectorHub/OpenInspection/discussions/categories/announcements)
-- 🧪 [Start a free trial](https://inspectorhub.io/register)
+- 🧪 [Try the hosted version](https://inspectorhub.io/register)
 
 ## Development setup
 

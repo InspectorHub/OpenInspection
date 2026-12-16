@@ -32,8 +32,9 @@ you are done.
 | `npm run dev:hmr` | Vite dev server with HMR |
 | `npm run dev:tunnel` | `dev` over a public Cloudflare Quick Tunnel (needed for WebSockets) |
 | `npm run build` | `react-router build` — bundles `server/` + `app/` into one worker |
-| `npm run deploy` | standalone: build + `wrangler deploy` |
-| `npm run deploy:saas` | saas: build + deploy with `wrangler.saas.jsonc` |
+| `npm run deploy` | standalone, via `scripts/deploy.mjs`: build → `db:migrate:remote` → `db:lag` → `wrangler deploy` → `jwt:ensure` → `setup-code:ensure` |
+| `npm run deploy:saas` | saas, via `scripts/deploy.mjs`: build → `db:lag:saas` → `wrangler deploy` with `wrangler.saas.jsonc` → `jwt:ensure` (no migration or setup-code step) |
+| `npm run db:lag` | Migration-lag check (`scripts/check-migration-lag.mjs`): aborts when the database and this checkout disagree about applied migrations; the deploy chain runs it before deploying |
 | `npm run type-check` | Full: typegen, then app + api + e2e + tests passes, serially |
 | `npm run type-check:api` | The `server/` program only — the fastest loop for API work |
 | `npm run type-check:app` | The app/worker program (brings the api project up to date first) |
