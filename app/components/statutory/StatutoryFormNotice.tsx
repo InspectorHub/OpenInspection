@@ -31,7 +31,7 @@ import { Banner } from "@core/shared-ui";
  * The first draft reached for a muted-foreground colour class that does not
  * exist in this palette (there is a muted BACKGROUND and a numbered foreground
  * ramp, but no muted foreground). Tailwind emitted nothing for it, silently.
- * `lint:ds` did catch it -- and then caught this paragraph too when it first
+ * `gate -- ds` did catch it -- and then caught this paragraph too when it first
  * spelled the class out, because that gate reads text and cannot tell a
  * className from a sentence about one. Hence the description rather than the
  * name.

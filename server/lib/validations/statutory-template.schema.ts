@@ -6,7 +6,7 @@ import { TemplateSchemaV2Schema } from './template.schema';
  *
  * ⚠️ USED BY EXACTLY ONE CALLER: the `kind === 'statutory'` branch of the
  * catalogue import. It is safe there and only there, because the catalogue is
- * written by the seeder alone — a fact `lint:catalogue-writes` exists to keep
+ * written by the seeder alone — a fact `gate -- catalogue-writes` exists to keep
  * true. If that gate is ever removed, this schema becomes a door anyone can
  * walk through, and the thing on the other side of it is a template that claims
  * to produce an authority's own form.

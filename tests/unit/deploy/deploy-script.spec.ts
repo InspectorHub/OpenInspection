@@ -20,7 +20,7 @@ describe('deploy script', () => {
   it('keeps the saas step order', () => {
     expect(dryRun('saas')).toEqual([
       'npm run build',
-      'npm run db:lag:saas',
+      'npm run db:lag -- saas',
       'wrangler deploy -c build/server/wrangler.json',
       'npm run jwt:ensure',
     ]);
@@ -29,7 +29,7 @@ describe('deploy script', () => {
   it('keeps the standalone step order', () => {
     expect(dryRun('standalone')).toEqual([
       'npm run build',
-      'npm run db:migrate:remote',
+      'npm run db:migrate -- remote',
       'npm run db:lag',
       'wrangler deploy -c build/server/wrangler.json',
       'npm run jwt:ensure',

@@ -21,7 +21,7 @@
  *   node scripts/check-tree-hygiene.mjs                       all three
  *   node scripts/check-tree-hygiene.mjs --only eol            one of them
  *   node scripts/check-tree-hygiene.mjs --only eol --fix      eol's rewrite
- *   npm run lint:raw-nul | lint:eol | lint:ext-collisions     aliases of --only
+ *   npm run gate -- raw-nul | gate -- eol | gate -- ext-collisions     aliases of --only
  */
 import { runCombined, importAsScript } from './lib/combined-gate.mjs';
 import { treeContext } from './lib/tree-files.mjs';

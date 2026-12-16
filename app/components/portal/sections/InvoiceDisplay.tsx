@@ -2,7 +2,7 @@
  * <InvoiceDisplay> — the invoice document card (header · line items · totals ·
  * PAID stamp · pay-panel slot · paid confirmation), extracted from
  * <PaymentSection>. Pure presentation keyed off the mapped invoice (dollars);
- * the Stripe pay flow is delegated to <StripePayPanel>. lint:ds — only `ih-*`.
+ * the Stripe pay flow is delegated to <StripePayPanel>. gate -- ds — only `ih-*`.
  */
 import { money, STATUS_TONE, Field, Row, type InvoiceData } from "./payment-helpers";
 import { StripePayPanel } from "./StripePayPanel";

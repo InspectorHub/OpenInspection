@@ -99,7 +99,7 @@ function sqlColumnNames(table: unknown): Set<string> {
  * ⚠️ `table._.name` is NOT it — measured `undefined`. `getTableName` is the
  * public accessor and `is(v, Table)` is how a table is told from the types,
  * constants and helpers that also live in the schema barrel. Verified: 109
- * tables, the same count `lint:seed-sql` reports.
+ * tables, the same count `gate -- seed-sql` reports.
  */
 const TABLES_BY_SQL_NAME: Map<string, Table> = new Map(
     Object.values(schema as Record<string, unknown>)

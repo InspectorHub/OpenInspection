@@ -7,7 +7,7 @@
  * the textarea's positioned wrapper, floating over the field. A textarea
  * cannot indent only its first line, so the moment line one reached the right
  * edge the control sat on top of the inspector's own words — and nothing in
- * type-check, eslint or `lint:ds` can see one box covering another. Only a
+ * type-check, eslint or `gate -- ds` can see one box covering another. Only a
  * browser could, and only if someone happened to type a long enough first
  * line. The AI "Improve wording" action made that every note rather than an
  * occasional one.

@@ -12,7 +12,7 @@ type SchemaOf<A> = A extends Hono<infer _E, infer S, infer _B> ? S : never;
 // hc adds $url and $path helpers next to the methods; they are not routes. Routes at the root path sit under 'index'.
 type Keys<T> = Exclude<keyof T, '$url' | '$path'>;
 
-// Compile-time only (run by `npm run test:types`). `MarketplaceApi` (mounted at /api/templates/marketplace) is derived
+// Compile-time only (run by `npm run type-check -- types`). `MarketplaceApi` (mounted at /api/templates/marketplace) is derived
 // from `marketplaceRouteParts`: the nine routes defined in marketplace/route-defs.ts, then the sub-router mount that
 // carries the statutory-update impact and uninstall routes. A route left out of the list, a mount left out, or one that
 // moves a path, fails here. The path keys were read from the declaration the chained router produced before the conversion.

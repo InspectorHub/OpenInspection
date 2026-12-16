@@ -2,8 +2,9 @@
  * The packages this repository publishes to npm, and the one place their release facts live.
  *
  * The staging, release-check, publish and tarball-scan scripts all serve every entry here; each
- * takes `--package <slug>` and defaults to `field-ui`, so a call that names no package behaves
- * exactly as it did when field-ui was the only one.
+ * takes the package slug as a positional argument (or `--package <slug>`) and defaults to
+ * `field-ui`, so a call that names no package behaves exactly as it did when field-ui was the
+ * only one.
  *
  * - `dir`         the workspace directory, relative to the repository root
  * - `manifestKey` the key in .release-please-manifest.json
@@ -52,8 +53,10 @@ export function getPackage(slug = DEFAULT_PACKAGE) {
     return entry;
 }
 
-/** Pure. The `--package` value in `args` (both `--package x` and `--package=x`), or the default. */
+/** Pure. The package slug in `args`: a positional slug, `--package x`, or `--package=x`; else the default. */
 export function packageSlugFromArgs(args) {
+    const positional = args.find((a) => Object.hasOwn(PACKAGES, a));
+    if (positional) return positional;
     const eq = args.find((a) => a.startsWith('--package='));
     if (eq) return getPackage(eq.slice('--package='.length)).slug;
     const i = args.indexOf('--package');

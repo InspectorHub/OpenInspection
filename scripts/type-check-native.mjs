@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Optional native type-check: `npm run type-check:native`.
+ * Optional native type-check: `npm run type-check -- native`.
  *
  * Runs the same four programs as `npm run type-check` (api, app, tests, e2e)
  * through `tsgo`, the native TypeScript compiler from `@typescript/native-preview`.
@@ -32,7 +32,7 @@
  *
  * Why `-b` for every step:
  *   The native configs build in project-reference mode (`-b`). The existing
- *   `type-check:tests` script instead runs `tsc -p tsconfig.tests.json --noEmit`.
+ *   `type-check -- tests` script instead runs `tsc -p tsconfig.tests.json --noEmit`.
  *   The two are not the same operation: `-b` writes build-info and declarations
  *   (into `.types-tsgo/` here) and skips up-to-date projects, while `--noEmit`
  *   writes nothing. Do not compare a timing from one with a timing from the other.
@@ -149,7 +149,7 @@ export function main({
 } = {}) {
   const launcher = resolveLauncher(root);
   if (!launcher) {
-    error('type-check:native: @typescript/native-preview is not installed. Run `npm install` first.');
+    error('type-check -- native: @typescript/native-preview is not installed. Run `npm install` first.');
     return 1;
   }
   const started = Date.now();

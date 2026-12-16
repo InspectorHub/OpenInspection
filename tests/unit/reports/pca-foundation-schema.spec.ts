@@ -25,7 +25,7 @@ describe('Commercial PCA Phase F foundation columns', () => {
     // per-deliverable reports then appended the generation latch; the booking
     // deposit then appended the snapshot + its operator-override marker;
     // the recycle bin (#610) then appended its deleted stamp pair.
-    // All appended at the tail (never mid-list) so db:generate emits
+    // All appended at the tail (never mid-list) so db:schema -- generate emits
     // ALTER ADD COLUMN, not a rebuild.
     const names = getTableConfig(inspections).columns.map((c) => c.name);
     const tail = names.slice(-20);

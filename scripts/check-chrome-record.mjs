@@ -43,7 +43,7 @@
  * retroactively. It is the measurement of a practice that has never had a
  * place to be written down.
  *
- * This is the same deal every ledger gate in this repo makes. `lint:migrefs`
+ * This is the same deal every ledger gate in this repo makes. `gate -- migrefs`
  * does not verify that a comment is true; it makes an unstable citation
  * impossible to leave lying around silently. `check-gate-registry` does not
  * verify that a gate works; it makes an unregistered one impossible to forget.
@@ -82,7 +82,7 @@
  * hatch for those gets bypassed wholesale with `--no-verify`, and then it
  * protects nothing.
  *
- * It follows the house pattern from `lint:migrefs`: an EXPLICIT marker carrying
+ * It follows the house pattern from `gate -- migrefs`: an EXPLICIT marker carrying
  * a REASON, never a bare skip. The reason is prose because a skip with no
  * reason is indistinguishable from an oversight. Escapes are COUNTED and
  * printed on every run, pass or fail, so that "we use the hatch constantly" is

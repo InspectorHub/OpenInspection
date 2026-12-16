@@ -20,7 +20,7 @@
  *
  * A line can opt out with a trailing `// naming-lint-ok: <reason>` comment.
  *
- * `npm run lint:naming` runs this through check-schema-conventions.mjs
+ * `npm run gate -- naming` runs this through check-schema-conventions.mjs
  * (`--only naming`), which reads the schema files once for this and the
  * timestamp check. This file still runs on its own.
  */

@@ -7,7 +7,7 @@
  * tailwind-merged one, and it already sets padding. Adding `pl-6` beside an
  * existing `px-3` leaves two utilities of identical specificity whose winner is
  * decided by generated-stylesheet order, not by element order -- a rule that is
- * correct until something unrelated reorders it, with `lint:ds` green the whole
+ * correct until something unrelated reorders it, with `gate -- ds` green the whole
  * time and only a computed style in Chrome able to see it. An inline width
  * cannot collide with a class, because it is not one.
  *

@@ -16,7 +16,7 @@
  *    transaction affordances (build-repair link, Repair Request toggle) but
  *    keeps the report-viewing ones (Print).
  *
- * lint:ds — only `ih-*` design tokens; raw Tailwind colors are forbidden.
+ * gate -- ds — only `ih-*` design tokens; raw Tailwind colors are forbidden.
  */
 import { m } from "~/paraglide/messages";
 import { brandFormat, type TenantBrand } from "~/lib/brand";

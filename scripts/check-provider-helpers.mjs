@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Provider / storage helper gate (`lint:provider-helpers`).
+ * Provider / storage helper gate (`gate -- provider-helpers`).
  *
  * Email, SMS, and in-app notices must go through their provider / service.
  * D1 must not be queried with raw `.prepare(` (Drizzle only). API routes must

@@ -23,7 +23,7 @@ an instance you already have.
 | Stage | Method | Who it's for | Resources provisioned by | Where it's documented |
 |---|---|---|---|---|
 | First-time setup | **Zero setup** — Deploy to Cloudflare button | Inspectors; no terminal, no code | the deploy wizard: D1, KV, R2, the queues, the Durable Objects and the Workflow | [README quick start §2](../../README.md#2-deploy-to-cloudflare-one-click) |
-| First-time setup | **Automated setup** — `npm run setup:cloudflare` | Developers; one command provisions everything | the script — D1, both KV namespaces, R2 and the two queues | [README quick start §3](../../README.md#3-deploy-with-the-cli-automated-setup) |
+| First-time setup | **Automated setup** — `npm run setup -- cloudflare` | Developers; one command provisions everything | the script — D1, both KV namespaces, R2 and the two queues | [README quick start §3](../../README.md#3-deploy-with-the-cli-automated-setup) |
 | Ongoing deploys | **Local command** — `npm run deploy` | Developers; pull a release, then run one command | nothing — deploys to the resources your instance already uses | [Keep your instance updated](#keep-your-instance-updated) below |
 | Ongoing deploys | **GitHub Actions** — deploy from a fork | Developers; CI checks, build and deploy on GitHub's runners | nothing — the workflow only deploys; the resources must already exist | [Deploy via GitHub Actions (fork-friendly)](#deploy-via-github-actions-fork-friendly) below |
 
@@ -49,7 +49,7 @@ an instance you already have.
 | Stream binding   | `STREAM` (optional) | Cloudflare Stream video backend. Absent → video stays on R2, which is the default. |
 | Rate-limit bindings | `RATE_LIMITER`, `QBO_WEBHOOK_RATE_LIMITER`, `STRIPE_WEBHOOK_RATE_LIMITER`, `OAUTH_TOKEN_RATE_LIMITER` (optional) | Per-source ceilings for sensitive routes and inbound webhooks. Absent → that ceiling is silently skipped, with no error. See [Rate limiting](#rate-limiting-and-the-emailed-confirmation-code). |
 
-`npm run setup:cloudflare` provisions the D1 database, **both** KV namespaces
+`npm run setup -- cloudflare` provisions the D1 database, **both** KV namespaces
 (`TENANT_CACHE` and `OAUTH_KV`), the `PHOTOS` R2 bucket and the two background
 queues (`openinspection-cron`, `openinspection-word-export`), and writes their
 real IDs **and names** into a gitignored `wrangler.local.jsonc` (bootstrapped
@@ -58,7 +58,7 @@ setup creates only the ones missing from the account and reuses the rest, so a
 separate `npx wrangler queues create` step is no longer needed.
 
 The setup script patches the config by binding name, so custom resource names
-flow through: `npm run setup:cloudflare -- --name my-inspection` provisions
+flow through: `npm run setup -- cloudflare --name my-inspection` provisions
 `my-inspection-db`, `my-inspection-tenant-cache`, `my-inspection-oauth` and
 `my-inspection-photos`, and writes all four names/IDs into
 `wrangler.local.jsonc`. Override individually with `--db-name`, `--kv-name`,
@@ -68,7 +68,7 @@ same for every deployment.
 Who creates the queues, per path: the deploy wizard provisions them along with
 everything else — Cloudflare's Deploy to Cloudflare provisioning covers queues
 declared in the config, and the committed config declares both a producer and a
-consumer for each queue under those fixed default names. `setup:cloudflare` now
+consumer for each queue under those fixed default names. `setup -- cloudflare` now
 does the same, creating only the queues missing from the account. The GitHub
 Actions workflow provisions nothing — it deploys to resources that already
 exist.
@@ -106,20 +106,20 @@ Set them via `wrangler secret put SECRET_NAME` or through the Cloudflare dashboa
 
 ```bash
 npm install
-npm run setup:cloudflare   # provisions D1/KV/R2 + writes real IDs to wrangler.local.jsonc
+npm run setup -- cloudflare   # provisions D1/KV/R2 + writes real IDs to wrangler.local.jsonc
 npm run deploy             # build + wrangler deploy (uses wrangler.local.jsonc)
 ```
 
-`npm run deploy` is the whole chain, in this order: `build` → `db:migrate:remote` → `db:lag` → `wrangler deploy` → `jwt:ensure` → `setup-code:ensure`. So **remote D1 migrations are applied by the deploy itself** — you do not need a separate `npm run db:migrate:remote` first, though running it on its own is a way to read the migration output before the build starts. `db:lag` sits between the migration and the deploy and aborts if the database and this checkout disagree about what has been applied. The build bakes whichever wrangler config wins (`WRANGLER_CONFIG` env > `wrangler.local.jsonc` > committed `wrangler.jsonc`).
+`npm run deploy` is the whole chain, in this order: `build` → `db:migrate -- remote` → `db:lag` → `wrangler deploy` → `jwt:ensure` → `setup-code:ensure`. So **remote D1 migrations are applied by the deploy itself** — you do not need a separate `npm run db:migrate -- remote` first, though running it on its own is a way to read the migration output before the build starts. `db:lag` sits between the migration and the deploy and aborts if the database and this checkout disagree about what has been applied. The build bakes whichever wrangler config wins (`WRANGLER_CONFIG` env > `wrangler.local.jsonc` > committed `wrangler.jsonc`).
 
-> **Migrations must be applied before the code that reads them.** Migration `0006` (inspection tombstones) and `0007` (the chunked video upload ledger) each add tables the new Worker reads on ordinary requests. `npm run deploy` applies them first. If you deploy the Worker by another route (a pipeline that only runs `wrangler deploy`), run `npm run db:migrate:remote` before it; a Worker started against a database that lacks them answers errors on those routes until the migration lands.
+> **Migrations must be applied before the code that reads them.** Migration `0006` (inspection tombstones) and `0007` (the chunked video upload ledger) each add tables the new Worker reads on ordinary requests. `npm run deploy` applies them first. If you deploy the Worker by another route (a pipeline that only runs `wrangler deploy`), run `npm run db:migrate -- remote` before it; a Worker started against a database that lacks them answers errors on those routes until the migration lands.
 
-> **Zero setup**: the committed `wrangler.jsonc` carries placeholder IDs; the README's *Deploy to Cloudflare* button provisions resources and injects real IDs automatically — no `setup:cloudflare` needed for that path.
+> **Zero setup**: the committed `wrangler.jsonc` carries placeholder IDs; the README's *Deploy to Cloudflare* button provisions resources and injects real IDs automatically — no `setup -- cloudflare` needed for that path.
 
 ### Switching between setup paths
 
 **Deploy wizard → local commands.** The wizard provisions the resources but leaves
-you with no local config. In a local checkout, run `npm run setup:cloudflare`
+you with no local config. In a local checkout, run `npm run setup -- cloudflare`
 once: it detects existing resources by name and reuses them, writes
 `wrangler.local.jsonc` with their real IDs, and applies pending migrations to
 the remote D1. It needs a local `wrangler login`. By default it looks for
@@ -167,14 +167,14 @@ applies migrations afterwards, behind safety gates.
 
 This is the second way to deploy an update: run the build and deploy on GitHub's runners instead of your own machine. Fork this repository and use its `Deploy` workflow (`.github/workflows/deploy.yml`). It runs only when you trigger it by hand — never automatically.
 
-**The workflow deploys; it provisions nothing.** The D1 database, both KV namespaces, the R2 bucket and the two queues must already exist in your Cloudflare account before the first dispatch. Get them with one local run of `npm run setup:cloudflare`, which provisions the resources and the two queues.
+**The workflow deploys; it provisions nothing.** The D1 database, both KV namespaces, the R2 bucket and the two queues must already exist in your Cloudflare account before the first dispatch. Get them with one local run of `npm run setup -- cloudflare`, which provisions the resources and the two queues.
 
 **One-time setup in your fork:**
 
 1. Enable Actions. The workflow declares the token permissions it needs in the file; public forks get read-only tokens by default, so check that Actions has write access if the CI gate complains.
 2. Add repository secrets (**Settings → Secrets and variables → Actions → Secrets**):
    - `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` — your own Cloudflare credentials. The token also needs to write Worker secrets, because the deploy chain's ensure steps put the JWT keyring (and, when missing, `SETUP_CODE`) through `wrangler secret put`.
-   - `WRANGLER_LOCAL_JSONC` — required for a standalone dispatch, not optional: the full contents of the `wrangler.local.jsonc` holding your real D1/KV/R2 ids (generate it with the one local `npm run setup:cloudflare` run above). The committed placeholder ids are only provisioned at deploy time by the Deploy to Cloudflare button, not by the plain `wrangler deploy` this workflow runs — a dispatch without this secret fails on the placeholder D1 id.
+   - `WRANGLER_LOCAL_JSONC` — required for a standalone dispatch, not optional: the full contents of the `wrangler.local.jsonc` holding your real D1/KV/R2 ids (generate it with the one local `npm run setup -- cloudflare` run above). The committed placeholder ids are only provisioned at deploy time by the Deploy to Cloudflare button, not by the plain `wrangler deploy` this workflow runs — a dispatch without this secret fails on the placeholder D1 id.
 3. Set the first-run gate on the Worker yourself, locally: `wrangler secret put SETUP_CODE`. **Never let a workflow generate one for you** — a public fork's Actions logs are world-readable, so a generated code would be exposed to anyone. The workflow deliberately never generates or prints it; until you set it, `/setup` stays closed. See [First-run setup code](#first-run-setup-code).
 4. Commit your config to `main` through a pull request and let CI go green. The workflow refuses commits with no merged PR or with any failing check run.
 
@@ -186,7 +186,7 @@ This is the second way to deploy an update: run the build and deploy on GitHub's
 | `status_url` | Your deployed Worker's `/status`, e.g. `https://inspect.example.com/status` |
 | `baseline_key` | `local-d1` — correct for a fresh database with only `0000_baseline.sql`. The workflow default is tuned for this project's own deployment; a fork must override it. |
 | `wrangler_config` | `wrangler.local.jsonc` |
-| `migrate_cmd` | `db:migrate:remote` |
+| `migrate_cmd` | `db:migrate -- remote` |
 
 **How this differs from `npm run deploy`:** the workflow deploys the code **first**, then a guarded migration step checks lag and SOP §3 ordering (the commit introducing each migration must already be in the deployed worker) before applying migrations. This avoids running a contract migration against old code. Local `npm run deploy` keeps the simpler build → migrate → deploy order for single-operator use.
 

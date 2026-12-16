@@ -12,7 +12,7 @@ type ClientDocs = ReturnType<typeof hc<ClientDocumentsApi>>;
 type InspectorDocs = ReturnType<typeof hc<InspectorDocumentsApi>>;
 type ClientMessages = ReturnType<typeof hc<ClientMessagesApi>>;
 
-// Compile-time only (run by `npm run test:types`). These three routers were plain `Hono` instances and had no typed
+// Compile-time only (run by `npm run type-check -- types`). These three routers were plain `Hono` instances and had no typed
 // keys at all; the keys below are new. Upload and download stay plain handlers and are not in the client.
 describe('client portal typed clients', () => {
     it('ClientDocumentsApi serves the list and the delete', () => {

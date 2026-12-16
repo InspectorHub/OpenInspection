@@ -60,7 +60,7 @@ const ROOT = process.cwd();
  * that an agency approved OUR rendering. A question's `description` that is the
  * form's own instruction text is not next to the form; it IS the form, and the
  * rest of the statutory subsystem exists to reproduce it verbatim
- * (`lint:statutory-fidelity`, and a signed field map behind it). Editing one to
+ * (`gate -- statutory-fidelity`, and a signed field map behind it). Editing one to
  * please a gate would print an instruction the authority never printed, which
  * is the fault the whole subsystem is built to prevent.
  *

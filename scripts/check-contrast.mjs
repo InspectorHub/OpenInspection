@@ -2,12 +2,12 @@
 /**
  * WCAG AA contrast guard for small text, across `packages/shared-ui/src` and `app`.
  *
- * Why this exists as a SEPARATE gate from `lint:ds`:
+ * Why this exists as a SEPARATE gate from `gate -- ds`:
  * `check-ds-tokens.mjs` validates token NAMES — that UI code says
  * `text-ih-fg-4` instead of `text-slate-400`. It is completely blind to what
  * those tokens are WORTH. Five form controls shipped their `hint` line as
  * `text-[11px] text-ih-fg-4`, which is 2.56:1 on a light card and 3.07:1 on a
- * dark one — against a 4.5:1 requirement — and `lint:ds` was green on all five
+ * dark one — against a 4.5:1 requirement — and `gate -- ds` was green on all five
  * for as long as they existed. A name check cannot see that; arithmetic can.
  *
  * What it checks: every class string that sets BOTH a small text size

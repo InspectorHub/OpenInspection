@@ -4,7 +4,7 @@
  * (persistence logic stays in the parent); this component receives the derived
  * values and callbacks via props.
  *
- * lint:ds — only `ih-*` design tokens; raw Tailwind colors are forbidden.
+ * gate -- ds — only `ih-*` design tokens; raw Tailwind colors are forbidden.
  */
 import { usePdfExport, pdfActionLabel, pdfBusyHint } from "~/hooks/usePdfExport";
 import { Button, PENDING_CLASS, pendingProps } from "@core/shared-ui";

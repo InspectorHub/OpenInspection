@@ -12,7 +12,7 @@ import { useAnchorId } from "./report-half-scope";
  * Thumbnails use `printThumbWidth` to keep the appendix — the document's main
  * size driver — lean for PDF/Word (ties to Phase W + the 128 MB ceiling).
  *
- * lint:ds — only `ih-*` design tokens; raw Tailwind colors are forbidden.
+ * gate -- ds — only `ih-*` design tokens; raw Tailwind colors are forbidden.
  */
 export function PhotoAppendix({ photos, isPrint }: { photos: AppendixPhoto[]; isPrint: boolean }) {
   // Both the heading and every `photo-N` figure are link targets, so both are

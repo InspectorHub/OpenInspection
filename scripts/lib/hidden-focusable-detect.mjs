@@ -1,5 +1,5 @@
 /**
- * Detector for lint:hidden-focusable. Rules over JSX elements' className:
+ * Detector for gate -- hidden-focusable. Rules over JSX elements' className:
  *
  *  hover-only-reveal    opacity-0 revealed by a hover:/group-hover: variant of any opacity-N (N > 0),
  *                       under any variant prefixes (lg:, md:group-hover:, [@media(hover:hover)]:,

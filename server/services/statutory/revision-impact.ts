@@ -41,7 +41,7 @@ export interface RevisionImpact {
      * Whether this software still publishes the revision.
      *
      * `false` is not the same as "not withdrawn", and the two must not collapse
-     * into one silence: `lint:statutory-additive` forbids a revision
+     * into one silence: `gate -- statutory-additive` forbids a revision
      * disappearing precisely so that a false here means somebody removed one,
      * and the reports produced from it can no longer be re-issued.
      */

@@ -4,7 +4,7 @@
  *
  * ⚠️ THIS SPEC IS CHECKED BY tsc, NOT BY VITEST. Both assertions below are
  * about a TYPE, and vitest strips types with esbuild — run under vitest alone
- * it passes against a module that does not exist. `npm run type-check:tests`
+ * it passes against a module that does not exist. `npm run type-check -- tests`
  * is the run that can fail it, and it is the one that proved it red before
  * `report-schema-types.ts` was written.
  */

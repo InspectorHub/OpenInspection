@@ -10,10 +10,12 @@ import { pathToFileURL } from 'node:url';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
-type Gate = { key: string; label: string; script?: string; fix: string; rung: string; args?: string[] };
+type Gate = { key: string; name: string; label: string; script?: string; fix: string; rung: string; args?: string[] };
+type ManualGate = { name: string; label: string; script?: string; bin?: string; args?: string[]; aliasOf?: string; reason: string };
 
 let SCRIPT_GATES: Gate[];
 let DUP_GATE: Gate;
+let MANUAL_GATES: ManualGate[];
 let UNREGISTERED: Map<string, string>;
 let PRECOMMIT: string;
 let PUSH: string;
@@ -33,7 +35,7 @@ beforeAll(async () => {
     ).toBe(true);
     const url = pathToFileURL(path.join(ROOT, 'scripts/lib/gate-registry.mjs')).href;
     // @vite-ignore — load the .mjs natively; vitest's transform cannot process it.
-    ({ SCRIPT_GATES, DUP_GATE, UNREGISTERED, PRECOMMIT, PUSH } = await import(/* @vite-ignore */ url));
+    ({ SCRIPT_GATES, DUP_GATE, MANUAL_GATES, UNREGISTERED, PRECOMMIT, PUSH } = await import(/* @vite-ignore */ url));
     scripts = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8')).scripts;
 });
 
@@ -55,11 +57,18 @@ describe('gate registry', () => {
         }
     });
 
-    it('points every gate fix at a real npm script', () => {
+    it('points every gate fix at the dispatcher command for its name', () => {
+        // The fix hint is generated from the gate name, never retyped: the
+        // registry is the single source and package.json carries only the
+        // one `gate` dispatcher, no per-gate script beside it.
+        expect(scripts.gate, 'package.json defines no gate dispatcher').toBeDefined();
+        expect(Object.keys(scripts).filter((k) => k.startsWith('lint:'))).toEqual([]);
         for (const g of [...SCRIPT_GATES, DUP_GATE]) {
-            const name = g.fix.replace(/^npm run /, '');
-            expect(scripts[name], `${g.key}.fix names "${name}", which package.json does not define`).toBeDefined();
+            expect(g.fix, `${g.key}.fix`).toBe(`npm run gate -- ${g.name}`);
         }
+        const names = [...SCRIPT_GATES, DUP_GATE, ...MANUAL_GATES].map((g) => g.name);
+        expect(names.length, `duplicate gate name in ${names.join(',')}`).toBe(new Set(names).size);
+        expect(names.length).toBeGreaterThan(0);
     });
 
     it('keeps the precommit rung to exactly the gates pre-commit ran before consolidation', () => {
@@ -76,10 +85,10 @@ describe('gate registry', () => {
             //  - `seedsql`: a seeder-rot check; CI's lint-gates job reads the
             //    seeders on every push. PUSH.
             //  - `gateregistry`: the coverage check over the registry. This spec
-            //    asserts the same invariants (every lint:* script registered or
-            //    excluded with a reason, no stale exclusion, no gate pointing at a
-            //    missing script) on every CI unit run, so the hook paid for it twice.
-            //    The script stays for running by hand and is in UNREGISTERED.
+            //    asserts the same invariants (every gate name unique, every fix
+            //    hint the dispatcher command, no stale exclusion, no gate pointing
+            //    at a missing script) on every CI unit run, so the hook paid for
+            //    it twice. The gate stays for running by hand as a manual gate.
             // `extcollide`, `rawnul` and `eol` are one row now: `treehygiene`.
             // Added 2026-08-23 with the Chrome-record judge, and this edit is
             // again the decision the lock exists to force. What runs here is
@@ -333,31 +342,30 @@ describe('gate registry', () => {
         // the historical source of truth for what the full run covered, so it is
         // what the registry is checked against — not a list retyped from memory.
         // Verified 2026-08-19 against package.json: this is exactly `lint` and
-        // exactly `lint:gates-full`, same members, same order. `lint:docs-markers`
+        // exactly the gates-full run, same members, same order. The docs-markers gate
         // left the list when the user-guide prose left this repository — the
         // marker gate went with the files it reads.
         const CHAINED_NODE_GATES = [
-            'lint:ds', 'lint:contrast', 'lint:svg', 'lint:erasure', 'lint:retention',
-            'lint:retention-policy', 'lint:processing-stores', 'lint:platform-defaults',
-            'lint:non-translatable', 'lint:migrefs', 'lint:migchain', 'lint:english',
-            'lint:filesize', 'lint:dup', 'lint:tenant-scope', 'lint:status-literals',
-            'lint:capability-decl', 'lint:capability-readers', 'lint:mode-disguises',
-            'lint:price-capability', 'lint:zero-tracking', 'lint:ai-classification',
-            'lint:provider-helpers', 'lint:notification-dispatch', 'lint:tests',
-            'lint:tests-tsconfig', 'lint:test-imports', 'lint:deadcode', 'lint:timestamps',
-            'lint:tz', 'lint:idempotency', 'lint:ext-collisions', 'lint:i18n',
-            'lint:i18n-catalog', 'lint:i18n-glossary', 'lint:naming', 'lint:agent-routes',
-            'lint:submit-guard', 'lint:doclinks', 'lint:seed-sql',
-            'lint:schema-doc', 'lint:verification-copy', 'lint:fabricated-names',
-            'lint:sigcompare', 'lint:signature-dynamics', 'lint:sms-gate-args',
-            'lint:messaging-rules',
+            'ds', 'contrast', 'svg', 'erasure', 'retention',
+            'retention-policy', 'processing-stores', 'platform-defaults',
+            'non-translatable', 'migrefs', 'migchain', 'english',
+            'filesize', 'dup', 'tenant-scope', 'status-literals',
+            'capability-decl', 'capability-readers', 'mode-disguises',
+            'price-capability', 'zero-tracking', 'ai-classification',
+            'provider-helpers', 'notification-dispatch', 'tests',
+            'tests-tsconfig', 'test-imports', 'deadcode', 'timestamps',
+            'tz', 'idempotency', 'ext-collisions', 'i18n',
+            'i18n-catalog', 'i18n-glossary', 'naming', 'agent-routes',
+            'submit-guard', 'doclinks', 'seed-sql',
+            'schema-doc', 'verification-copy', 'fabricated-names',
+            'sigcompare', 'signature-dynamics', 'sms-gate-args',
+            'messaging-rules',
         ];
         // A script that was a gate of its own and is now one check of a combined gate
         // stays covered through its alias, which is registered by way of its target.
-        const registered = new Set([...SCRIPT_GATES, DUP_GATE].map((g) => g.fix.replace(/^npm run /, '')));
-        for (const [name, reason] of UNREGISTERED) {
-            const alias = /^alias of (lint:[a-z0-9:-]+)/.exec(reason);
-            if (alias && registered.has(alias[1])) registered.add(name);
+        const registered = new Set([...SCRIPT_GATES, DUP_GATE].map((g) => g.name));
+        for (const gate of MANUAL_GATES) {
+            if (gate.aliasOf && registered.has(gate.aliasOf)) registered.add(gate.name);
         }
         const missing = CHAINED_NODE_GATES.filter((n) => !registered.has(n));
         expect(
@@ -400,32 +408,20 @@ describe('gate registry', () => {
     });
 
     it('keeps every combined gate reachable: aliases point at registered rows, and the script takes --only', () => {
-        const aliasOf = new Map<string, string[]>();
-        const aliases: Array<{ name: string; target: string; check: string }> = [];
-        for (const [name, reason] of UNREGISTERED) {
-            const m = /^alias of (lint:[a-z0-9:-]+) \(runs only the ([a-z-]+) check/.exec(reason);
-            if (!m) continue;
-            aliasOf.set(m[1], [...(aliasOf.get(m[1]) ?? []), name]);
-            aliases.push({ name, target: m[1], check: m[2] });
-            expect(scripts[name], `${name} is an alias but package.json does not define it`).toContain('--only ' + m[2]);
-        }
-        expect(aliasOf.size, 'no aliases recorded — the combined gates were meant to keep their old commands').toBeGreaterThan(0);
-        for (const [target, names] of aliasOf) {
-            const gate = [...SCRIPT_GATES, DUP_GATE].find((g) => g.fix === `npm run ${target}`);
-            expect(gate, `${names.join(', ')} alias ${target}, which is not a registered gate`).toBeDefined();
+        const aliases = MANUAL_GATES.filter((g) => g.aliasOf);
+        expect(aliases.length, 'no aliases recorded — the combined gates were meant to keep their per-check names').toBeGreaterThan(0);
+        for (const alias of aliases) {
+            const gate = [...SCRIPT_GATES, DUP_GATE].find((g) => g.name === alias.aliasOf);
+            expect(gate, `${alias.name} aliases ${alias.aliasOf}, which is not a registered gate`).toBeDefined();
             expect(gate!.args, `${gate!.key} must run all its checks, not a subset`).toBeUndefined();
+            expect(alias.script, `${alias.name} must run the combined script`).toBe(gate!.script);
             expect(readFileSync(path.join(ROOT, 'scripts', gate!.script!), 'utf8'), `${gate!.script} must accept --only`).toMatch(/runCombined/);
-        }
-        // The alias must call THE combined script that holds its check, and that script must still list the check.
-        // Otherwise deleting a member, or a typo in the alias's script path, leaves every assertion above green while
-        // the check quietly stops running.
-        for (const { name, target, check } of aliases) {
-            const gate = [...SCRIPT_GATES, DUP_GATE].find((g) => g.fix === `npm run ${target}`)!;
-            // A plain string comparison: building a RegExp from a file name would need every metacharacter escaped.
-            const expected = `node scripts/${gate.script} --only ${check}`;
-            const actual = scripts[name] ?? '';
-            expect(actual === expected || actual.startsWith(`${expected} `), `${name} must call node scripts/${gate.script} --only ${check}`).toBe(true);
-            expect(readFileSync(path.join(ROOT, 'scripts', gate.script!), 'utf8'), `${gate.script} no longer lists the ${check} check`)
+            // The alias must name a check the combined script still lists.
+            // Otherwise deleting a member leaves every assertion above green
+            // while the check quietly stops running.
+            const check = alias.args?.[alias.args.indexOf('--only') + 1];
+            expect(check, `${alias.name} carries no --only check`).toBeDefined();
+            expect(readFileSync(path.join(ROOT, 'scripts', alias.script!), 'utf8'), `${alias.script} no longer lists the ${check} check`)
                 .toContain(`name: '${check}'`);
         }
     });
@@ -462,33 +458,57 @@ describe('gate registry', () => {
         expect(out).toMatch(/0 selected/);
     });
 
-    it('accounts for every lint:* script in package.json', () => {
-        const lintScripts = Object.keys(scripts).filter((k) => k.startsWith('lint:'));
-        const registered = new Set([...SCRIPT_GATES, DUP_GATE].map((g) => g.fix.replace(/^npm run /, '')));
-        const excluded = [...UNREGISTERED.keys()].filter((k) => k.startsWith('lint:'));
-        const orphans = lintScripts.filter((k) => !registered.has(k) && !UNREGISTERED.has(k));
-        expect(
-            orphans,
-            `${orphans.length} of ${lintScripts.length} lint:* scripts run on no rung and have no exclusion reason: ${orphans.join(', ')}`,
-        ).toEqual([]);
+    it('dispatcher lists every gate name and refuses an unknown one', async () => {
+        const { execFileSync } = await import('node:child_process');
+        const out = execFileSync(process.execPath, ['scripts/gate.mjs', '--list'], {
+            cwd: ROOT, encoding: 'utf8',
+        });
+        const total = SCRIPT_GATES.length + 1 + MANUAL_GATES.length;
+        expect(out).toContain(`gate: ${total} names`);
+        for (const g of [...SCRIPT_GATES, DUP_GATE, ...MANUAL_GATES]) {
+            expect(out, `--list omits ${g.name}`).toContain(g.name);
+        }
+        let code = 0;
+        try {
+            execFileSync(process.execPath, ['scripts/gate.mjs', 'nonexistent-gate'], {
+                cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
+            });
+        } catch (err) {
+            code = (err as { status?: number }).status ?? 0;
+        }
+        expect(code, 'an unknown gate name must not exit 0').toBe(2);
+    });
+
+    it('accounts for every gate name through the dispatcher, with no per-gate script', () => {
+        const perGateScripts = Object.keys(scripts).filter((k) => k.startsWith('lint:'));
+        expect(perGateScripts, 'per-gate scripts beside the registry can drift from it').toEqual([]);
+        expect(scripts.gate).toBeDefined();
         // Both numbers, always — an assertion that only fires on drift is one
         // nobody can check on the day it is green.
-        expect(registered.size + excluded.length).toBe(lintScripts.length);
+        const registered = [...SCRIPT_GATES, DUP_GATE].length;
+        expect(registered + MANUAL_GATES.length).toBeGreaterThan(registered);
+        expect(MANUAL_GATES.length).toBeGreaterThan(0);
     });
 
-    it('does not carry exclusion reasons for scripts that no longer exist', () => {
-        const stale = [...UNREGISTERED.keys()].filter((k) => !(k in scripts));
-        expect(stale, `UNREGISTERED names ${stale.join(', ')}, absent from package.json`).toEqual([]);
+    it('does not carry exclusion reasons for gates or scripts that no longer exist', () => {
+        const manualNames = new Set(MANUAL_GATES.map((g) => g.name));
+        const stale = [...UNREGISTERED.keys()].filter((k) => !manualNames.has(k) && !(k in scripts));
+        expect(stale, `UNREGISTERED names ${stale.join(', ')}, neither a manual gate nor a script`).toEqual([]);
     });
 
-    it('carries a reason for every npm script it deliberately does NOT register', () => {
+    it('carries a reason for every gate it deliberately does NOT register', () => {
         // An exclusion with no reason is indistinguishable from an oversight,
         // and this map is the only thing standing between "we chose not to run
         // it" and "nobody noticed it stopped running".
         expect(UNREGISTERED.size, 'no exclusions recorded — the map exists to be non-empty').toBeGreaterThan(0);
         for (const [name, reason] of UNREGISTERED) {
-            expect(scripts[name], `UNREGISTERED names "${name}", which package.json does not define`).toBeDefined();
             expect(String(reason).trim().length, `${name} is excluded with an empty reason`).toBeGreaterThan(10);
+        }
+        for (const gate of MANUAL_GATES) {
+            expect(UNREGISTERED.get(gate.name), `${gate.name} is manual but carries no exclusion reason`).toBe(gate.reason);
+            if (gate.script) {
+                expect(existsSync(path.join(ROOT, 'scripts', gate.script)), `missing scripts/${gate.script}`).toBe(true);
+            }
         }
     });
 });

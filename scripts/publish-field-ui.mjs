@@ -43,7 +43,7 @@ export function publishTarget(slug = 'field-ui') {
         workflow,
         staged: stagedDirFor(slug),
         sourceManifest: join(packageDirFor(slug), 'package.json'),
-        stageCommand: `npm run build -w ${name} && npm run stage:${slug}`,
+        stageCommand: `npm run build -w ${name} && npm run stage -- ${slug}`,
     };
 }
 
@@ -112,7 +112,7 @@ function main() {
     if (!existsSync(join(target.staged, 'package.json'))) fail(`the staged package is missing. Run: ${target.stageCommand}`);
     const staged = JSON.parse(readFileSync(join(target.staged, 'package.json'), 'utf8'));
     if (staged.name !== target.name) fail(`the staged package is ${staged.name}, expected ${target.name}.`);
-    if (!versionsEqual(staged.version, source.version)) fail(`the staged version ${staged.version} differs from the source version ${source.version}. Re-run: npm run stage:${target.slug}`);
+    if (!versionsEqual(staged.version, source.version)) fail(`the staged version ${staged.version} differs from the source version ${source.version}. Re-run: npm run stage -- ${target.slug}`);
     console.log(`ok  staged ${staged.name}@${staged.version} matches the source`);
 
     let exists = false;

@@ -35,9 +35,9 @@ on:
         type: string
         default: 'wrangler.saas.jsonc'
       migrate_cmd:
-        description: 'npm script that applies migrations for this target'
+        description: 'npm script invocation that applies migrations for this target (script name, optionally followed by -- <args>)'
         type: string
-        default: 'db:migrate:saas:remote'
+        default: 'db:migrate -- saas-remote'
 
 permissions:
   contents: read
@@ -211,4 +211,4 @@ jobs:
         # the script wait for it before judging, avoiding a stale worker read.
         # No pending migrations is a no-op. Works for both SaaS and a fork's
         # standalone instance via the inputs above.
-        run: npm run db:migrate:saas:guarded -- --expect-deployed "$GITHUB_SHA"
+        run: npm run db:migrate -- saas-guarded --expect-deployed "$GITHUB_SHA"

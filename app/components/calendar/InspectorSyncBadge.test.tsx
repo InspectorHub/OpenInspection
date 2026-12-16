@@ -124,7 +124,7 @@ describe("InspectorSyncBadge", () => {
   /**
    * F34 — the not-connected label was `text-ih-fg-4` inside an 11px span:
    * 2.56:1 on a light card, 3.07:1 on a dark one, both below AA for text at
-   * that size. `lint:contrast` cannot see it, because the colour is looked up
+   * that size. `gate -- contrast` cannot see it, because the colour is looked up
    * from a `Record` rather than written into a class string, so the assertion
    * has to live here.
    *

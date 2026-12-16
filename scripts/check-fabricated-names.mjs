@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * lint:fabricated-names — a person's name is recorded or it is absent. It is
+ * gate -- fabricated-names — a person's name is recorded or it is absent. It is
  * never derived.
  *
  * The banned shape is splitting an email address to obtain a display name:

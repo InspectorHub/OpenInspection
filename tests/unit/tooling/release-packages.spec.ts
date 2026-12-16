@@ -51,6 +51,12 @@ describe('release package table', () => {
     expect(() => getPackage('nope')).toThrow(/unknown package "nope".*field-ui, offline-package, data-package/);
   });
 
+  it('reads the slug positionally, as the consolidated stage/release scripts take it', () => {
+    expect(packageSlugFromArgs(['data-package'])).toBe('data-package');
+    expect(packageSlugFromArgs(['offline-package', '--require-extra'])).toBe('offline-package');
+    expect(packageSlugFromArgs(['--require-extra', 'field-ui'])).toBe('field-ui');
+  });
+
   it('reads --package from argv in both spellings and defaults to field-ui', () => {
     expect(packageSlugFromArgs([])).toBe('field-ui');
     expect(packageSlugFromArgs(['--confirm'])).toBe('field-ui');

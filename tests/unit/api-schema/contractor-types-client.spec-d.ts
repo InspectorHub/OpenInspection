@@ -13,7 +13,7 @@ type Client = ReturnType<typeof hc<ContractorTypesApi>>;
 // hc adds $url and $path helpers next to the methods; they are not routes.
 type Keys<T> = Exclude<keyof T, '$url' | '$path'>;
 
-// Compile-time only (run by `npm run test:types`). Expected shapes come from the zod schemas the routes
+// Compile-time only (run by `npm run type-check -- types`). Expected shapes come from the zod schemas the routes
 // declare, so a route missing from `contractorTypesRouteConfigs`, or an input that stops following its
 // schema, fails here.
 describe('ContractorTypesApi client (derived from the route configs)', () => {

@@ -6,7 +6,7 @@
  * markup is byte-identical and the show/url/hash derivation still flows through
  * the pure `verificationBlockModel` helper.
  *
- * lint:ds — only `ih-*` design tokens; raw Tailwind colors are forbidden.
+ * gate -- ds — only `ih-*` design tokens; raw Tailwind colors are forbidden.
  */
 import { verificationBlockModel, formatUnixSeconds } from "~/lib/report-helpers";
 import { m } from "~/paraglide/messages";

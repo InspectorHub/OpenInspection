@@ -280,12 +280,12 @@ if (recorded && recorded !== digest) {
     errors.push(
         'the retention rules changed but the policy header did not.\n' +
         '       What production deletes is now different from what version ' + version + ' describes.\n' +
-        '       Fix: bump RETENTION_POLICY.version, run `npm run lint:retention-policy -- --update`,\n' +
+        '       Fix: bump RETENTION_POLICY.version, run `npm run gate -- retention-policy --update`,\n' +
         '       and record the reasoning alongside the rule — every period must be\n' +
         '       answerable with one page saying why this number and not another.',
     );
 } else if (!recorded) {
-    errors.push('RETENTION_POLICY.rulesDigest is empty — run `npm run lint:retention-policy -- --update` to seed it.');
+    errors.push('RETENTION_POLICY.rulesDigest is empty — run `npm run gate -- retention-policy --update` to seed it.');
 }
 
 if (errors.length) {

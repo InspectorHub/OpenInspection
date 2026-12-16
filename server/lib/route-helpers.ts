@@ -9,7 +9,7 @@ import { drizzle } from 'drizzle-orm/d1';
  * the verified tenant id (read exclusively from the JWT-set context variable,
  * never from user input) and a Drizzle instance bound to the request's D1.
  *
- * `lint:provider-helpers` bans hand-rolled `drizzle(c.env.DB)` / `drizzle(env.DB)`
+ * `gate -- provider-helpers` bans hand-rolled `drizzle(c.env.DB)` / `drizzle(env.DB)`
  * in server/api — call one of these instead.
  */
 

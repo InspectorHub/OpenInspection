@@ -1,5 +1,5 @@
 /**
- * Detector for lint:busy-controls. Two rules over <button> / <Button> opening tags, and a third over
+ * Detector for gate -- busy-controls. Two rules over <button> / <Button> opening tags, and a third over
  * form opening tags (form-without-latch, below):
  *
  *  submit-unprotected   type="submit" with none of pending, pendingProps or disabled

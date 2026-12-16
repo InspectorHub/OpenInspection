@@ -282,9 +282,9 @@ Two properties make it enforceable rather than aspirational:
   as `_inspector_signature`, which is a JSON blob — a stroke payload could ride
   there with no schema change at all, and a column grep would never see it.
 
-Enforced by `npm run lint:signature-dynamics`
+Enforced by `npm run gate -- signature-dynamics`
 (`scripts/check-signature-dynamics.mjs`), in the `lint` chain and
-`lint:gates-full`. Not to be confused with `lint:sigcompare`, which enforces the
+`gate -- gates-full`. Not to be confused with `gate -- sigcompare`, which enforces the
 opposite duty on cryptographic verification: that it goes through
 `crypto.subtle.verify` or a constant-time compare.
 
@@ -314,7 +314,7 @@ pipeline:
 stored record is unaltered and identifies nobody. Every pattern requires either
 the word `Image` or an unambiguous biometric noun, so a hash never reaches them,
 and neither do the cryptographic `verify*Signature` functions that
-`lint:sigcompare` requires.
+`gate -- sigcompare` requires.
 
 Two design notes that were bought with a mutation proof rather than reasoning:
 
@@ -330,7 +330,7 @@ Two design notes that were bought with a mutation proof rather than reasoning:
 
 ### Related: the claims the product may not make about any of this
 
-`npm run lint:verification-copy` (`scripts/check-verification-copy.mjs`) is the
+`npm run gate -- verification-copy` (`scripts/check-verification-copy.mjs`) is the
 copy-side companion, and it is a **Global Core control —
 Verification Claim Integrity**, not a regional overlay: it is load-bearing under
 FTC Act §5, state UDAP statutes, contract expectation and evidentiary integrity
@@ -490,7 +490,7 @@ template's identity, and adds itself as a dimension.
 [`../concepts/commercial-pca-report.md`](../concepts/commercial-pca-report.md)
 states the same rule from the feature's side.
 
-⚠️ **No gate enforces this.** There is no `lint:*` entry for it, and no test
+⚠️ **No gate enforces this.** There is no gate entry for it, and no test
 asserts that a second `SectionRail` has not appeared. It is held by review and
 by this page.
 
@@ -587,7 +587,7 @@ Three properties are load-bearing, and each is held by something executable rath
 this paragraph:
 
 - **No job body may run on the cron invocation.** `tests/unit/tooling/cron-dispatch.spec.ts`
-  asserts it; `npm run lint:cron-budget` gates it.
+  asserts it; `npm run gate -- cron-budget` gates it.
 - **Every job carries a `maxBatch`, and no cron path holds an unbounded table read.** Gated by
   the same script, which prints what it checked next to what it found on every run and treats
   "checked nothing" as a failure.

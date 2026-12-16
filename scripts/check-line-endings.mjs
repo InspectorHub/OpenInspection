@@ -57,7 +57,7 @@
  * own context, so the standalone command keeps working.
  *
  * Usage: node scripts/check-line-endings.mjs [--fix] [--self-test]
- *        npm run lint:eol -- [--fix]   (the same check, through check-tree-hygiene.mjs)
+ *        npm run gate -- eol -- [--fix]   (the same check, through check-tree-hygiene.mjs)
  *   --fix        rewrite offending tracked files to LF in place
  *   --self-test  prove the scanner detects planted faults, then exit
  */
@@ -372,7 +372,7 @@ if (hits.length) {
     console.error('\nA CRLF rewrite turns a three-line edit into a whole-file diff, and a merge');
     console.error('into a conflict on every line. A lone CR additionally makes the file binary');
     console.error('to git grep, ripgrep and every review diff.');
-    console.error('\nFix: npm run lint:eol -- --fix   (rewrites the files above to LF in place)');
+    console.error('\nFix: npm run gate -- eol --fix   (rewrites the files above to LF in place)');
     console.error('If a file genuinely holds bytes, add its extension to BINARY_EXTS instead.');
     console.error('If a CR is genuinely wanted in source, write the escape `\\r`, not the byte.\n');
     process.exit(1);

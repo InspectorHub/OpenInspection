@@ -32,20 +32,21 @@ you are done.
 | `npm run dev:hmr` | Vite dev server with HMR |
 | `npm run dev:tunnel` | `dev` over a public Cloudflare Quick Tunnel (needed for WebSockets) |
 | `npm run build` | `react-router build` — bundles `server/` + `app/` into one worker |
-| `npm run deploy` | standalone, via `scripts/deploy.mjs`: build → `db:migrate:remote` → `db:lag` → `wrangler deploy` → `jwt:ensure` → `setup-code:ensure` |
-| `npm run deploy:saas` | saas, via `scripts/deploy.mjs`: build → `db:lag:saas` → `wrangler deploy` with `wrangler.saas.jsonc` → `jwt:ensure` (no migration or setup-code step) |
+| `npm run deploy` | standalone, via `scripts/deploy.mjs`: build → `db:migrate -- remote` → `db:lag` → `wrangler deploy` → `jwt:ensure` → `setup-code:ensure` |
+| `npm run deploy:saas` | saas, via `scripts/deploy.mjs`: build → `db:lag -- saas` → `wrangler deploy` with `wrangler.saas.jsonc` → `jwt:ensure` (no migration or setup-code step) |
 | `npm run db:lag` | Migration-lag check (`scripts/check-migration-lag.mjs`): aborts when the database and this checkout disagree about applied migrations; the deploy chain runs it before deploying |
 | `npm run type-check` | Full: typegen, then app + api + e2e + tests passes, serially |
-| `npm run type-check:api` | The `server/` program only — the fastest loop for API work |
-| `npm run type-check:app` | The app/worker program (brings the api project up to date first) |
-| `npm run lint` | ESLint + the `lint:*` conformance gates |
+| `npm run type-check -- api` | The `server/` program only — the fastest loop for API work |
+| `npm run type-check -- app` | The app/worker program (brings the api project up to date first) |
+| `npm run lint` | ESLint + every conformance gate |
+| `npm run gate -- <name>` | One conformance gate by name (`--list` prints them all) |
 | `npm run test:unit` | API unit tests (`vitest.api.config.ts`) |
 | `npm run test:web` | Web unit tests (`vitest.config.ts`) |
 | `npm run test:workers` | Real-workerd tests (`vitest.workers.config.ts`) |
 | `npm run test:e2e` | Playwright |
-| `npm run db:generate` | Generate a forward migration from schema changes |
+| `npm run db:schema -- generate` | Generate a forward migration from schema changes |
 | `npm run db:migrate` | Apply migrations to local D1 |
-| `npm run db:check` | Drift gate — schema and `migrations/` must agree |
+| `npm run db:schema -- check` | Drift gate — schema and `migrations/` must agree |
 
 Do not hand-run what the pre-commit hook already runs. The hook does a tiered
 type-check, `lint-staged`, and every conformance gate declared at the
@@ -55,23 +56,30 @@ to name. Commits with no staged `.ts`/`.tsx` skip the type-check entirely. Run
 the full suite once before pushing, not after every edit.
 
 That registry is the list; do not maintain a copy of it here. `npm run lint`
-(and CI's `lint-gates` job, via `npm run lint:gates-full`) runs every gate, at both
+(and CI's `lint-gates` job, via `npm run gate -- gates-full`) runs every gate, at both
 rungs. The pre-push hook runs no gate.
 
 ### Scripts
 
-Every live entry point under `scripts/` has an npm name in `package.json` —
-run it as `npm run <name> -- <args>`, not by path. The files under `scripts/`
-with no npm name are deliberately unregistered, in four groups: helpers under
-`scripts/lib/` that entry points import; sub-checks and parsers that a combined
-gate imports (for example the checks behind `lint:copy-policy`,
-`lint:schema-conventions`, `lint:test-isolation`, `lint:tree-hygiene` and
-`lint:converters`); baseline/config JSON and the probe fixtures under
-`scripts/fixtures/`; and nothing else — a new top-level script that a person or
-a workflow runs directly gets an npm name in the same change, and a one-off
-script with no remaining references is deleted rather than left to rot. Hook
-and CI steps may still invoke a registered script by path where they need the
-file itself (`.githooks/commit-msg`, the publish workflows).
+Every live entry point under `scripts/` is reachable by name — run it as
+`npm run <name> -- <args>`, not by path. Related variants share one dispatcher
+entry point with the variant as an argument: gates (`npm run gate -- <name>`,
+names declared in `scripts/lib/gate-registry.mjs`), generated docs
+(`npm run docs -- schema|modes|env|shots`), database jobs (`db:migrate`,
+`db:lag`, `db:schema` with the environment as an argument), test suites
+(variants as flags), type-check programs, package staging/release checks, and
+wipe/setup/teardown targets. The files under `scripts/` with no name of their
+own are deliberately unregistered, in four groups: helpers under `scripts/lib/`
+that entry points import; the gate check modules the registry names and the
+dispatcher resolves; sub-checks and parsers that a combined gate imports (for
+example the checks behind `gate -- copy-policy`, `gate -- schema-conventions`,
+`gate -- test-isolation`, `gate -- tree-hygiene` and `gate -- converters`);
+and baseline/config JSON plus the probe fixtures under `scripts/fixtures/`.
+A new top-level script that a person or a workflow runs directly gets a name
+in the same change — a gate name in the registry, or an npm script — and a
+one-off script with no remaining references is deleted rather than left to
+rot. Hook and CI steps may still invoke a registered script by path where
+they need the file itself (`.githooks/commit-msg`, the publish workflows).
 
 ## Project structure
 
@@ -90,7 +98,7 @@ packages/api-types/   Hono app type re-export for end-to-end type safety
 migrations/           D1 SQL, generated by drizzle-kit
 messages/             i18n catalogue (paraglide)
 tests/                unit / workers / e2e — see develop/testing.md
-scripts/              setup, seed, backup, key rotation, and the lint:* gates
+scripts/              setup, seed, backup, key rotation, and the conformance gates
 ```
 
 ## Adding a page
@@ -102,7 +110,7 @@ scripts/              setup, seed, backup, key rotation, and the lint:* gates
    `createApi(context)`. **Client code must never `fetch('/api/...')`** — that
    request carries no session and is unauthenticated.
 4. Build the UI from `packages/shared-ui` and Design System tokens
-   (`bg-ih-primary`, `text-ih-fg-1`). Raw palette utilities fail `lint:ds`.
+   (`bg-ih-primary`, `text-ih-fg-1`). Raw palette utilities fail `gate -- ds`.
 
 ## Adding an API endpoint
 

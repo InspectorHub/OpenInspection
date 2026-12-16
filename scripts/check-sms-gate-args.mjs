@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * lint:sms-gate-args — a gate argument nobody passes is a gate that is not
+ * gate -- sms-gate-args — a gate argument nobody passes is a gate that is not
  * running.
  *
  * `smsSendGate` inspects the message BODY for marketing content, but it can

@@ -1,7 +1,7 @@
 {
   // The server/API program. Also the DECLARATION PRODUCER for the app program:
   // it is a composite project (`tsc -b`) that emits `.d.ts` into `.types/`, and
-  // tsconfig.json references it. That reference is why `type-check:app` is
+  // tsconfig.json references it. That reference is why `type-check -- app` is
   // affordable — see the note at the top of tsconfig.json.
   //
   // Emitting is close to free: it rides on the check this program was already

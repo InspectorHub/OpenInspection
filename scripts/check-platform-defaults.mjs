@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /**
- * lint:platform-defaults — the defaults we ship, and the ones we admit we cannot see.
+ * gate -- platform-defaults — the defaults we ship, and the ones we admit we cannot see.
  *
  * `compliance/platform-defaults.jsonc` records, for every default this engine
  * ships to a fresh workspace: who owns the value, what kind of decision it is,
  * and whether the controller must be able to override it.
  *
- * ── Why this is a SEPARATE, WEAKER gate than lint:processing-stores ──────────
+ * ── Why this is a SEPARATE, WEAKER gate than gate -- processing-stores ──────────
  * The store registry has a complete input: both wrangler configs declare every
  * store the worker can reach, so "declared" is a real denominator and a missing
  * entry is a provable omission. There is no such table for "every default we

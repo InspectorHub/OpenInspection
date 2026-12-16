@@ -5,7 +5,7 @@ export type { TwilioCreds };
 /**
  * @deprecated Prefer MessagingProvider via loadProviderForTenant / sendOneSms.
  * Kept for the unit test that pins the Twilio REST shape; production callers
- * must not import this (`lint:provider-helpers` bans new call sites).
+ * must not import this (`gate -- provider-helpers` bans new call sites).
  */
 export async function sendTwilioSms(
     creds: TwilioCreds, to: string, body: string,

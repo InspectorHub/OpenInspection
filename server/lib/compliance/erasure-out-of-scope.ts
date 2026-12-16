@@ -248,7 +248,7 @@ export const ERASURE_OUT_OF_SCOPE: ErasureOutOfScopeEntry[] = [
     // written out column by column. `PII_HEURISTIC` in
     // `scripts/check-erasure-manifest.mjs` matches NO column here: not
     // `actor_identity_ref`, not `content_hash`, not `authority_basis`. The whole
-    // table could have shipped with `lint:erasure` green, which is precisely the
+    // table could have shipped with `gate -- erasure` green, which is precisely the
     // failure `docs/compliance/erasure-heuristic-limits.md` describes — silence
     // reading as coverage. Two of these keys are pinned in the coverage spec's
     // HEURISTIC_BLIND_SPOTS so the declaration is enforced rather than merely
@@ -318,7 +318,7 @@ export const ERASURE_OUT_OF_SCOPE: ErasureOutOfScopeEntry[] = [
     // Declared here rather than left silent, and the honest note about WHY it
     // needed declaring: no gate asked for it. `check-erasure-manifest.mjs`
     // matches a fixed PII name pattern and `repair_action_tag` matches nothing,
-    // so this column was invisible to `lint:erasure` from the moment it existed.
+    // so this column was invisible to `gate -- erasure` from the moment it existed.
     // It is pinned in the coverage spec's HEURISTIC_BLIND_SPOTS list for exactly
     // that reason — that list is the population found by reading.
     { table: 'repair_request_items', column: 'repair_action_tag', reason: 'the buyer\'s requested remedy on one line (repair / replace / fund / other) — a four-value classification of a defect, chosen from a fixed list, carrying no free text and naming nobody. Not prose about or by the data subject, and unlike `note` it cannot be made to hold any: the enum is enforced at the request boundary' },
@@ -353,7 +353,7 @@ export const ERASURE_OUT_OF_SCOPE: ErasureOutOfScopeEntry[] = [
     // ⚠️ NOTHING WENT RED TO PRODUCE THIS BLOCK. `PII_HEURISTIC` in
     // `scripts/check-erasure-manifest.mjs` matches no column on this table —
     // not `reviewed_by`, not `artifact_id` — so the table could have shipped and
-    // `lint:erasure` would have stayed green. `reviewed_by` and `artifact_id`
+    // `gate -- erasure` would have stayed green. `reviewed_by` and `artifact_id`
     // are pinned in the coverage spec's HEURISTIC_BLIND_SPOTS so that the
     // declaration is enforced by something rather than merely present.
     { table: 'ai_content_reviews', column: 'reviewed_by',

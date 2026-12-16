@@ -27,7 +27,7 @@
  * The bodies live in `jobs/`, grouped by what they talk to. This file is the
  * ORDER and nothing else, so that "which jobs exist" stays a question with one
  * short answer — and so a job written but never listed here is visible as an
- * absence rather than hidden in a long file. `lint:cron-budget` checks for
+ * absence rather than hidden in a long file. `gate -- cron-budget` checks for
  * exactly that.
  */
 import { agreementExpiryJob, retentionAgreementsJob } from './jobs/agreements';

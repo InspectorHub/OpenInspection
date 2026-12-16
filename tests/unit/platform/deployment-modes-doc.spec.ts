@@ -12,7 +12,7 @@ import { STANDALONE_PROFILE } from '../../../server/lib/deployment-profile';
  * The self-hosting docs describe what a standalone install can and cannot do.
  * That description is the capability table in
  * `docs/reference/deployment-modes.md`, generated from the two profile
- * constants by `npm run docs:modes`. This spec is what makes "generated" true:
+ * constants by `npm run docs -- modes`. This spec is what makes "generated" true:
  * without it the file is just a table someone typed once.
  *
  * It fails in two directions, which is the point:
@@ -32,7 +32,7 @@ describe('deployment-modes.md is generated from the profile constants', () => {
      * windows ones wherever `core.autocrlf` is on, which is every default
      * Windows clone. The comparison then failed on bytes git itself considers
      * identical, so a stale doc and a Windows checkout produced the same red
-     * and only one of them meant anything — `npm run docs:modes` "fixed" the
+     * and only one of them meant anything — `npm run docs -- modes` "fixed" the
      * second by rewriting the file to bytes git saw no change in.
      *
      * Stripping keeps the check about the table's CONTENT, which is the only
@@ -68,14 +68,14 @@ describe('deployment-modes.md is generated from the profile constants', () => {
         expect(fields.length, 'read no capabilities off STANDALONE_PROFILE — the import is broken').toBeGreaterThan(0);
         expect(
             missing,
-            `capabilities with no row: ${missing.join(', ')} — add them to DESCRIPTIONS in scripts/gen-deployment-modes-doc.ts, then run \`npm run docs:modes\``,
+            `capabilities with no row: ${missing.join(', ')} — add them to DESCRIPTIONS in scripts/gen-deployment-modes-doc.ts, then run \`npm run docs -- modes\``,
         ).toEqual([]);
     });
 
     it('the checked-in table matches what the constants render', () => {
         expect(
             tableInDoc(),
-            'docs/reference/deployment-modes.md is stale — run `npm run docs:modes`',
+            'docs/reference/deployment-modes.md is stale — run `npm run docs -- modes`',
         ).toBe(lf(renderModesTable()));
     });
 });

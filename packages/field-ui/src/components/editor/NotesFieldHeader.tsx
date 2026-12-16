@@ -43,7 +43,7 @@ export interface NotesFieldHeaderProps {
  *
  * Placement is pinned structurally by `item-editor-notes-toolbar.test.tsx`,
  * because one box covering another is invisible to type-check, eslint and
- * `lint:ds` alike — only a browser can see it, and only with a long enough
+ * `gate -- ds` alike — only a browser can see it, and only with a long enough
  * first line.
  */
 export function NotesFieldHeader({

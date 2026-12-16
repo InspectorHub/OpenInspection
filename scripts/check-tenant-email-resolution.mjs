@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Tenant email resolution gate (`lint:tenant-email`).
+ * Tenant email resolution gate (`gate -- tenant-email`).
  *
  * `services.email` is the email service the DI middleware built for the tenant
  * it ALREADY KNEW when it ran. It knows one only when an earlier middleware

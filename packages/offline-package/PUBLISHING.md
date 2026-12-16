@@ -20,7 +20,7 @@ This file lists only what differs. Every script takes `--package offline-package
 | Staging directory | `packages/field-ui/.publish/` | `packages/offline-package/.publish/` |
 | Build | `paraglide-js compile` then `tsup` | `tsup` |
 | Entries | `.`, `./testing`, `./theme.css` | `.` |
-| Release check | `npm run release:check:field-ui` | `npm run release:check:offline-package` |
+| Release check | `npm run release:check -- field-ui` | `npm run release:check -- offline-package` |
 
 Inside the repository the package is imported through the alias
 `@core/offline-package` (tsconfig `paths` and the vite and vitest aliases), the
@@ -37,7 +37,7 @@ release commit, with your own npm login and a one-time code:
 ```bash
 npm ci
 npm run build -w @inspectorhub/offline-package
-npm run stage:offline-package
+npm run stage -- offline-package
 npm run publish:field-ui -- --package offline-package             # dry run: reports every check
 npm run publish:field-ui -- --package offline-package --confirm   # publishes
 ```

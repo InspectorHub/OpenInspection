@@ -27,7 +27,7 @@ import type { StatutoryFormDeclaration } from '@core/field-ui/shared/statutory-d
  *
  * The relaxation is safe only because the catalogue is unreachable from user
  * input — every write to it is the seeder or a downloadCount increment, which
- * is what `lint:catalogue-writes` exists to keep true. If that gate is removed,
+ * is what `gate -- catalogue-writes` exists to keep true. If that gate is removed,
  * this stops being a validator and becomes a door.
  */
 function assertStatutorySchema(schema: unknown): void {

@@ -1,13 +1,13 @@
 # es-419 translation glossary
 
 One equivalent per term, decided once. The catalogue is thousands of keys across
-three dozen module files in `messages/` — `npm run lint:i18n-glossary` prints
+three dozen module files in `messages/` — `npm run gate -- i18n-glossary` prints
 the live key count on every run, so read it there rather than from a figure
 frozen into this sentence. Without a fixed term list the same noun acquires four
 translations across those files and the result reads as machine output.
 
 This file is **machine-read** — but only in part, and the difference matters.
-`npm run lint:i18n-glossary` (`scripts/check-i18n-glossary.mjs`) parses the
+`npm run gate -- i18n-glossary` (`scripts/check-i18n-glossary.mjs`) parses the
 tables below and holds `messages/es-419/**` to exactly four things:
 
 - the **Never** column of every `<!-- gate:terms -->` table — a translation
@@ -30,7 +30,7 @@ column, or any section shrinking below `scripts/i18n-glossary-baseline.json`.
 That strictness is the lesson of its own history — every time this gate went
 quiet it was reading *less*, never reading something wrong. Edit the table, not
 the gate; if a section legitimately shrinks, run
-`npm run lint:i18n-glossary -- --update` and commit the baseline with it.
+`npm run gate -- i18n-glossary --update` and commit the baseline with it.
 
 ## Status of the Spanish catalogue
 
@@ -655,7 +655,7 @@ apply at all.
    here first — that is cheaper than finding three spellings later.
 3. Keep every placeholder.
 4. `npm run i18n:compile` once for the whole module, not per key.
-5. `npm run lint:i18n-glossary` and `npm run lint:i18n-catalog`.
+5. `npm run gate -- i18n-glossary` and `npm run gate -- i18n-catalog`.
 
 ### Known deviation
 

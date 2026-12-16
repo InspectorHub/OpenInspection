@@ -9,7 +9,7 @@
  * component would drift, and that drift is what left photos and the item label
  * off the agent page.
  *
- * lint:ds — only `ih-*` design tokens; raw Tailwind colors are forbidden.
+ * gate -- ds — only `ih-*` design tokens; raw Tailwind colors are forbidden.
  */
 import { m } from "~/paraglide/messages";
 import { DEFECT_PHOTO_GRID_CLASS, PRINT_FIGURE_CLASS } from "../report/types";

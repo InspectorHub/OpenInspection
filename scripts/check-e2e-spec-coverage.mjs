@@ -2,7 +2,7 @@
 /**
  * E2E spec-coverage gate — the reverse direction of `check-test-layout.mjs`.
  *
- * `lint:tests` asserts that every literal `testMatch` in playwright.config.ts
+ * `gate -- tests` asserts that every literal `testMatch` in playwright.config.ts
  * resolves to a file. That is one-directional: it catches a project pointing at
  * a spec that does not exist, and says nothing about a spec that exists and is
  * pointed at by nothing. A spec nobody collects never runs, and a spec that
@@ -119,6 +119,27 @@ for (const [name, body] of Object.entries(npmScripts)) {
     const m = body.match(/(?:--config[= ]|-c )([^\s]+)/);
     const target = m ? path.basename(m[1]) : 'playwright.config.ts';
     if (runnersFor.has(target)) runnersFor.get(target).push(`npm run ${name}`);
+}
+// The e2e variants live behind dispatchers now (scripts/test.mjs for the
+// suites, scripts/docs.mjs for screenshots), so a config named in a
+// dispatcher is run by that dispatcher's variant, not by a package.json
+// body. Presence is read from the dispatcher source; only the label is
+// spelled here.
+const DISPATCHER_RUNNERS = [
+    ['scripts/test.mjs', {
+        'playwright.config.ts': 'npm run test:e2e',
+        'playwright.seeded.config.ts': 'npm run test:e2e -- --seeded',
+        'playwright.move.config.ts': 'npm run test:e2e -- --move',
+    }],
+    ['scripts/docs.mjs', {
+        'playwright.docs-shots.config.ts': 'npm run docs -- shots',
+    }],
+];
+for (const [file, labels] of DISPATCHER_RUNNERS) {
+    const src = readFileSync(path.join(ROOT, file), 'utf8');
+    for (const [config, label] of Object.entries(labels)) {
+        if (src.includes(config) && runnersFor.has(config)) runnersFor.get(config).push(label);
+    }
 }
 
 // ---- 4. env switches the configs branch on --------------------------------

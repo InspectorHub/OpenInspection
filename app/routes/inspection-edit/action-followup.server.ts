@@ -45,7 +45,7 @@ type FollowupPost = (args: {
 
 /**
  * A keyed `Record` rather than a type literal naming the method, and that is not
- * a style choice: `lint:middleware-budget` counts in-process API fan-out by
+ * a style choice: `gate -- middleware-budget` counts in-process API fan-out by
  * grepping the source for dollar-prefixed verb names, so spelling one in a TYPE
  * as well as at the call site would report two calls where there is one — and a
  * budget that counts mentions instead of calls stops measuring the thing it is

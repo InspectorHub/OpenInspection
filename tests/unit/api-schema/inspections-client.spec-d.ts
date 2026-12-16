@@ -157,7 +157,7 @@ type ChainPaths =
     | '/trash/:id/restore'
     | '/wizard';
 
-// Compile-time only (run by `npm run test:types`). `InspectionsApi` is derived from `inspectionsRouteParts`: the
+// Compile-time only (run by `npm run type-check -- types`). `InspectionsApi` is derived from `inspectionsRouteParts`: the
 // sub-routers written as statements are listed with their route configs (`mounted`), the ones still written as
 // chains with `legacyMounted` (their schema is read from their own type). A mount left out of the list, or one
 // that moves a path, fails here.

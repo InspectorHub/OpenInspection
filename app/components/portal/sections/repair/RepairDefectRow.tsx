@@ -5,7 +5,7 @@
  * mutation callbacks from the parent <RepairBuilderSection>. Holds no fetcher or
  * offline-queue logic — those stay in the parent.
  *
- * lint:ds — only `ih-*` design tokens; raw Tailwind colors are forbidden.
+ * gate -- ds — only `ih-*` design tokens; raw Tailwind colors are forbidden.
  */
 import type { Defect } from "../RepairBuilderSection";
 import { parseRepairActionTag, type RepairActionTag } from "~/lib/repair-action-tag";

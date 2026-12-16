@@ -21,7 +21,7 @@ type SchemaOf<A> = A extends Hono<infer _E, infer S, infer _B> ? S : never;
 // hc adds $url and $path helpers next to the methods; they are not routes.
 type Keys<T> = Exclude<keyof T, '$url' | '$path'>;
 
-// Compile-time only (run by `npm run test:types`). `InspectionTypesApi` is derived from `inspectionTypesRouteConfigs`.
+// Compile-time only (run by `npm run type-check -- types`). `InspectionTypesApi` is derived from `inspectionTypesRouteConfigs`.
 // `EventsApi` stays the type of its chain: the two reads and the delete are OpenAPI routes, and the two creates and the
 // status change are plain handlers that the chain keeps typed from their own handlers. Path keys were read from the
 // declarations the chains produced before the conversion.

@@ -19,7 +19,7 @@
  * A few hazards (fake timers, localStorage writes) are accepted in a shared spec because tests/setup-web.ts undoes
  * them after every test; this gate also fails when that reset is removed (SETUP_RESETS in scripts/lib/web-isolation.mjs).
  *
- * `npm run lint:web-isolation` runs this through check-test-isolation.mjs
+ * `npm run gate -- web-isolation` runs this through check-test-isolation.mjs
  * (`--only web-isolation`) beside the unit check. This file still runs on its own.
  */
 import { existsSync, readFileSync } from 'node:fs';

@@ -50,7 +50,7 @@ section 3 needs it.
 git clone https://github.com/InspectorHub/OpenInspection
 cd OpenInspection
 npm install
-npm run setup:cloudflare   # provisions D1/KV/R2 and writes real IDs into a gitignored wrangler.local.jsonc
+npm run setup -- cloudflare   # provisions D1/KV/R2 and writes real IDs into a gitignored wrangler.local.jsonc
 npm run deploy             # build, apply remote migrations, deploy, then provision missing secrets
 ```
 
@@ -61,7 +61,7 @@ idempotent ensure-steps that provision the JWT keypair and a `SETUP_CODE` if one
 is missing — and **prints that code in the deploy output**. It never overwrites a
 code you set yourself, so re-deploys keep it.
 
-`setup:cloudflare` also creates the two background queues
+`setup -- cloudflare` also creates the two background queues
 (`openinspection-cron`, `openinspection-word-export`) on first run and reuses
 them afterwards, so no manual `wrangler queues create` step is needed. They are
 account-shared; the reasoning lives in [`operate/deploy.md`](operate/deploy.md).

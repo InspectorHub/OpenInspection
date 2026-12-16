@@ -1,7 +1,7 @@
 /**
  * `report_translations.content` is a translation of inspector prose about a
  * named property for a named client: derived personal data. It was in no
- * erasure rule and no retention rule, and `lint:erasure` was green over it —
+ * erasure rule and no retention rule, and `gate -- erasure` was green over it —
  * `PII_HEURISTIC` matches none of the table's eleven column names, so the gate
  * could not see the column at all.
  *

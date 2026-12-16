@@ -8,7 +8,7 @@ import type { IntegrationOverviewResponseSchema } from '../../../server/lib/vali
 
 type Client = ReturnType<typeof hc<IntegrationsApi>>;
 
-// Compile-time only (run by `npm run test:types`). `IntegrationsApi` mixes routes the router registers itself with one
+// Compile-time only (run by `npm run type-check -- types`). `IntegrationsApi` mixes routes the router registers itself with one
 // child router mounted at a non-root prefix, so this fails if the mount is dropped or lands at the wrong path.
 describe('IntegrationsApi client (routes plus a child mounted at /overview)', () => {
     it('exposes the router own routes and the mounted child', () => {

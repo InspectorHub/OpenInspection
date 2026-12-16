@@ -115,7 +115,7 @@ export function BookingRoutingPanel({
             gives it role="alert" so a screen reader hears it when the
             selection changes. An earlier version used invented
             `ih-warn-*` classes, which Tailwind dropped silently and
-            `lint:ds` did not catch — the text rendered unstyled. */}
+            `gate -- ds` did not catch — the text rendered unstyled. */}
         {blocker && <Banner tone="warn">{blocker}</Banner>}
       </div>
 

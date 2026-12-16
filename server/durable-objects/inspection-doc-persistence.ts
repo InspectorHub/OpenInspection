@@ -192,7 +192,7 @@ export class InspectionDocPersistence extends InspectionDocCore {
      * of `inspection_results.data`; this is the convergence seam.
      *
      * Tenant scoping: the D1 read includes eq(inspections.tenantId, …) — keeps
-     * the lint:tenant-scope baseline green.
+     * the gate -- tenant-scope baseline green.
      */
     async restructure(): Promise<void> {
         const { tenantId, inspectionId } = this;

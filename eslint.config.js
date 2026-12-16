@@ -108,7 +108,7 @@ export default tseslint.config(
         // linting — ignore them rather than widen the tsconfig projects.
         //
         // `.types-tsgo/**` is the same kind of output from the optional native check
-        // (`npm run type-check:native`) and is ignored for the same reason.
+        // (`npm run type-check -- native`) and is ignored for the same reason.
         //
         // `.types/**` is tsc project-reference output (the .d.ts tsconfig.api.json
         // emits for the app program). Generated, gitignored, and in no lintable

@@ -78,7 +78,7 @@ export async function insertNoticeHeader(rawDb: AnyDb, input: NoticeHeaderInput)
     }
     const id = nanoid();
     // The row write itself belongs to NotificationService — one owner for this
-    // table (lint:provider-helpers). What stays here is what a header MEANS:
+    // table (gate -- provider-helpers). What stays here is what a header MEANS:
     // the XOR above, the id, and the defaults below.
     await insertNotificationRow(db, {
         id,

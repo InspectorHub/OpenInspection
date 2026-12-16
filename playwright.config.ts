@@ -115,7 +115,7 @@ export default defineConfig({
             // same reason: it asserts that the retired /inspections/:id/form
             // surface resolves to no route (404), which needs no workspace.
             //
-            // ⚠️ It had NO project until `lint:e2e-coverage` was written. The
+            // ⚠️ It had NO project until `gate -- e2e-coverage` was written. The
             // spec existed, read as a guard in review, and was collected only by
             // playwright.remote.config.ts — a testDir-wide sweep with no npm
             // script, run by hand against a deployment. So the guard against
@@ -333,7 +333,7 @@ export default defineConfig({
         // DS-0520 subsystem C — still a skip-shell: it needs two servers plus the Stripe CLI, which nothing here supplies. See the spec.
         { name: 'subsystem-c-stripe-smoke', testMatch: 'subsystem-c-stripe-cross-repo-smoke.spec.ts' },
         // subsystem-d/e-flows moved to playwright.seeded.config.ts: their multi-user seed writes users into the standalone
-        // tenant, 409s the `api` project's fresh setup, and cannot share one D1. `npm run test:e2e:seeded` runs them.
+        // tenant, 409s the `api` project's fresh setup, and cannot share one D1. `npm run test:e2e -- --seeded` runs them.
         // Commercial PCA Task 19a — real TOC page numbers (two-pass Chrome +
         // pdf-lib). Exercises the actual worker report render + BROWSER binding;
         // see tests/e2e/report-toc-numbers.spec.ts for its harness requirements.

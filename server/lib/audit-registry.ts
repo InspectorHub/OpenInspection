@@ -37,7 +37,7 @@ export interface AuditActionDef {
     /** paraglide message key; the renderer composes a sentence from `meta` roles. */
     label: string;
     /** The keys the CALL SITES actually pass, mapped to how each renders.
-     *  Checked against source by `lint:audit-registry` -- a guess here fails. */
+     *  Checked against source by `gate -- audit-registry` -- a guess here fails. */
     meta: Record<string, MetaRole>;
     status: AuditStatus;
 }

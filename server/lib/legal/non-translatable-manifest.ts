@@ -65,7 +65,7 @@
  *  1. `server/services/inspection/inspection-report.service.ts` and
  *     `server/api/public-report.ts` sit at their large-file-ratchet cap with
  *     ZERO headroom (`scripts/file-size-baseline.json`). One added import line
- *     fails `npm run lint:filesize`. The signature block genuinely lives in the
+ *     fails `npm run gate -- filesize`. The signature block genuinely lives in the
  *     first of those, so the registry names it by path and the gate reads the
  *     file as text.
  *  2. Half the subjects are not importable values at all. They are D1 columns

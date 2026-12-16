@@ -146,7 +146,7 @@ export class InspectionReportService extends InspectionSubService {
         // Spec 5B — the v2 schema shapes now live in `./report-schema-types`.
         // They were function-local here, which meant nothing outside this
         // method could name what the report reads -- so no spec could assert
-        // it, and `lint:item-key-parity` had no seventh mirror to compare.
+        // it, and `gate -- item-key-parity` had no seventh mirror to compare.
         // PhotoEntry, CannedState, DefectState, and ResultsProjection (ItemEntry)
         // are imported from '@core/field-ui/shared/results-doc.types' — single
         // source of truth for the inspection_results.data projection shape.

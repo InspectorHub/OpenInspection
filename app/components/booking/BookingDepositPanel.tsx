@@ -14,7 +14,7 @@
  * click, same Elements-in-a-card shape — but not shared with it: that one is
  * keyed on an invoice and gated on a portal grant, and this one exists
  * precisely for the case where neither is true.
- * lint:ds — only `ih-*` tokens.
+ * gate -- ds — only `ih-*` tokens.
  */
 import { useState } from "react";
 import { loadStripe, type Stripe as StripeJs } from "@stripe/stripe-js";

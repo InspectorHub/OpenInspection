@@ -154,7 +154,7 @@ describe('RepairRequestService', () => {
      * ⚠️ This proves updateItem WRITES the tag; it does not prove the allow-list.
      * Verified by breaking it: narrowing `Partial<Pick<ItemInput, …>>` back to
      * credit+note leaves this test GREEN — drizzle's `.set()` forwards whatever
-     * the object holds, so the closed allow-list is enforced by `type-check:api`
+     * the object holds, so the closed allow-list is enforced by `type-check -- api`
      * (which does fail, at the route's patch assignment), not at runtime.
      */
     it('updateItem patches the action tag', async () => {

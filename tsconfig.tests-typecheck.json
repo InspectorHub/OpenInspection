@@ -14,7 +14,7 @@
   //
   // ⚠️ `references` is NOT inherited through `extends`, and `tsc -p` does not
   // build referenced projects — it expects their outputs to exist and fails with
-  // TS6305 when they do not. `npm run test:types` therefore runs
+  // TS6305 when they do not. `npm run type-check -- types` therefore runs
   // `tsc -b tsconfig.api.json` first. Do not invoke this config directly.
   "references": [{ "path": "./tsconfig.api.json" }],
   "compilerOptions": {

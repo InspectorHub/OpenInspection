@@ -192,7 +192,7 @@ function partedOverlays(mappings: readonly FieldMapping[]): PartedOverlay[] {
  * The shape rules a parted overlay has to satisfy, none of which need a PDF.
  *
  * These live here rather than in `field-map.ts` because that file is close to
- * its 400 permitted lines and `lint:filesize` is a ratchet, not a suggestion.
+ * its 400 permitted lines and `gate -- filesize` is a ratchet, not a suggestion.
  * The split is also the right one on its own terms: field-map.ts owns the map's
  * identity and its arithmetic, and this owns what a part means.
  */

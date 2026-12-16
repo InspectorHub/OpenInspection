@@ -166,7 +166,7 @@ export function FileDropzone({
               {truncateMiddle(fileName ?? "", 34)}
             </span>
             {/* fg-3 like the `hint` line below — same 11px normal-size text,
-                same 4.5:1 requirement (see lint:contrast). */}
+                same 4.5:1 requirement (see gate -- contrast). */}
             {typeof fileSize === "number" && (
               <span className="text-[11px] text-ih-fg-3">{formatFileSize(fileSize)}</span>
             )}

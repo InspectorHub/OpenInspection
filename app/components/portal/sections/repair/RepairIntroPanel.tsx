@@ -3,7 +3,7 @@
  * Builder. Presentational: the parent owns the `customIntro` state + the
  * intro fetcher (offline-queue / persistence stays in the parent).
  *
- * lint:ds — only `ih-*` design tokens; raw Tailwind colors are forbidden.
+ * gate -- ds — only `ih-*` design tokens; raw Tailwind colors are forbidden.
  */
 import { m } from "~/paraglide/messages";
 

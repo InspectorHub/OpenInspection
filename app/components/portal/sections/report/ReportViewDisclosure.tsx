@@ -33,7 +33,7 @@
  * homes — the standalone report page and the inline Hub mount — so "post to the
  * current route" would work in one and silently no-op in the other.
  *
- * lint:ds — only `ih-*` design tokens; raw Tailwind colors are forbidden.
+ * gate -- ds — only `ih-*` design tokens; raw Tailwind colors are forbidden.
  */
 import { useEffect, useRef } from "react";
 import { useFetcher } from "react-router";

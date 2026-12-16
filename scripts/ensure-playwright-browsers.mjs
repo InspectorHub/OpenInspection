@@ -1,4 +1,4 @@
-// Ensure the Playwright browsers the docs:shots projects need are installed
+// Ensure the Playwright browsers the docs -- shots projects need are installed
 // (desktop = chromium, mobile = webkit). Missing browsers otherwise fail
 // every mobile capture with "Executable doesn't exist" — a fresh checkout or
 // a Playwright upgrade should not require remembering a manual install step.
@@ -7,7 +7,7 @@
 // the same on Windows, macOS and Linux without relying on .bin shims. When
 // the browsers are already present this is a fast no-op (~1-2s). No
 // --with-deps: that needs sudo and only matters on bare Linux CI images;
-// docs:shots is a local documentation capture run.
+// docs -- shots is a local documentation capture run.
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import path from "node:path";

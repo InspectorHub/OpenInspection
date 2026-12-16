@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Item-key parity gate (`lint:item-key-parity`).
+ * Item-key parity gate (`gate -- item-key-parity`).
  *
  * -- WHAT THIS EXISTS FOR ---------------------------------------------------
  * SEVEN places in this repo decide what keys a template item has. Only two of

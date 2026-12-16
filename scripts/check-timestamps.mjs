@@ -9,7 +9,7 @@
  * A line can opt out with a trailing `// ts-lint-ok: <reason>` comment (e.g.
  * calendar-semantic `YYYY-MM-DD` fields, or a documented raw-epoch-ms design).
  *
- * `npm run lint:timestamps` runs this through check-schema-conventions.mjs
+ * `npm run gate -- timestamps` runs this through check-schema-conventions.mjs
  * (`--only timestamps`), which reads the schema files once for this and the
  * naming check. This file still runs on its own.
  */

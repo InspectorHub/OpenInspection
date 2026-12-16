@@ -14,7 +14,7 @@
 //
 // So this register is anchored on exactly one input — the `tenant_configs`
 // `.default()` set in `server/lib/db/schema/tenant/core.ts` — and claims nothing
-// about the rest. `lint:platform-defaults` prints the anchored count beside the
+// about the rest. `gate -- platform-defaults` prints the anchored count beside the
 // number of `.default()` declarations elsewhere in the schema that are out of
 // scope, and states that branch defaults cannot be counted at all, so a green run
 // can never be read as "every default is classified".

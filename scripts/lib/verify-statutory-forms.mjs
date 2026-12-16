@@ -20,7 +20,7 @@ import { fieldMap as flOirB11802Map } from '../../server/lib/statutory/forms/fl-
  * end can tell "covered through the module generated from it" from "nothing has
  * ever rendered this" — two states that look identical in a directory listing.
  * Whether a module has since drifted from the candidate it was generated from
- * is `lint:statutory-fidelity`'s question, not this one's.
+ * is `gate -- statutory-fidelity`'s question, not this one's.
  *
  * The `map: null` arm below it is kept even though no row uses it today. It is
  * how a form whose bytes are held but whose map does not exist yet is declared

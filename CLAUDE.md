@@ -35,31 +35,32 @@ npm run deploy       # standalone: build + wrangler deploy (real ids via wrangle
 npm run deploy:saas  # saas: build + wrangler deploy with wrangler.saas.jsonc
 npm run type-check   # i18n:compile + react-router typegen, then FOUR tsc passes serially
                      # (app, api, e2e, tests) — serial to keep peak RAM down
-npm run type-check:app   # `tsc -b tsconfig.json` — the app/worker program
-npm run type-check:api   # `tsc -b tsconfig.api.json` — the server program; fastest loop for server/ work
+npm run type-check -- app   # `tsc -b tsconfig.json` — the app/worker program
+npm run type-check -- api   # `tsc -b tsconfig.api.json` — the server program; fastest loop for server/ work
 
 # Both are BUILD-mode (`tsc -b`), because the two programs are TypeScript project
 # references: tsconfig.api.json is composite and emits .d.ts into `.types/`, and the
 # app program consumes those instead of recompiling ~800 server sources (that is what
 # made a cold app pass exceed an 8 GB heap). Consequences:
-#   - `type-check:app` first brings the api project up to date. Nothing changed under
+#   - `type-check -- app` first brings the api project up to date. Nothing changed under
 #     server/ ⇒ a stat pass; something did ⇒ a real rebuild the app pass depends on.
 #   - `.types/` is generated and gitignored. Never commit it — a stale .d.ts produces
 #     boundary errors with no matching source. Deleting the directory is always safe;
 #     its build-info lives inside it, so a missing output dir is just a cold project.
-npm run lint
+npm run lint         # eslint + every conformance gate
+npm run gate -- <name>  # one gate by name (--list prints them all; names live in scripts/lib/gate-registry.mjs)
 npm run test:unit    # API unit tests (vitest --config vitest.api.config.ts)
 npm run test:web     # Web unit tests (vitest --config vitest.config.ts)
 npm run test:workers # Real-runtime (workerd) queue-path tests (vitest.workers.config.ts)
 npm run test:contract # Our outbound payloads vs a third party's own schema — offline, no credentials
-npm run test:contract:live # The same payloads against the REAL API — needs a connected Intuit sandbox
+npm run test:contract -- --live # The same payloads against the REAL API — needs a connected Intuit sandbox
 npm run test:e2e     # Playwright E2E
 
 # Database — drizzle-kit schema-first (server/lib/db/schema is the source of truth)
 npm run db:migrate          # apply migrations to local D1
-npm run db:migrate:remote   # apply migrations to remote D1
-npm run db:generate         # generate a forward migration from schema changes
-npm run db:check            # drift gate: schema vs migrations/ must match
+npm run db:migrate -- remote   # apply migrations to remote D1
+npm run db:schema -- generate         # generate a forward migration from schema changes
+npm run db:schema -- check            # drift gate: schema vs migrations/ must match
 ```
 
 ## Wrangler config & deploy
@@ -86,7 +87,7 @@ worker entry; see Core Architecture below for what it does and why.
 ### Test Layout
 
 Directory = suite; a spec's location alone decides which config runs it
-(gated by `npm run lint:tests`):
+(gated by `npm run gate -- tests`):
 
 | Location | Suite | Config |
 |---|---|---|
@@ -94,9 +95,9 @@ Directory = suite; a spec's location alone decides which config runs it
 | `tests/unit/<domain>/` | `test:unit` (CI) | `vitest.api.config.ts` |
 | `tests/workers/` | `test:workers` (CI) | `vitest.workers.config.ts` |
 | `tests/contract/<party>/*.contract.spec.ts` | `test:contract` (CI) | `vitest.contract.config.ts` |
-| `tests/contract/<party>/*.live.spec.ts` | `test:contract:live` (pre-push when `server/services/qbo/` changed; needs a connected sandbox) | `vitest.contract.live.config.ts` |
-| `tests/e2e/` | `test:e2e` · `test:e2e:seeded` (+ integration/remote/docs-shots modes) | `playwright.config.ts` (local, seeds D1) / `.seeded` / `.integration` / `.remote`. `npm run lint:e2e-coverage` prints which config OWNS each spec — read it there. |
-| `tests/docs-shots/**/*.shots.ts` | `docs:shots` (NOT a test suite) | `playwright.docs-shots.config.ts` |
+| `tests/contract/<party>/*.live.spec.ts` | `test:contract -- --live` (pre-push when `server/services/qbo/` changed; needs a connected sandbox) | `vitest.contract.live.config.ts` |
+| `tests/e2e/` | `test:e2e` · `test:e2e -- --seeded` (+ integration/remote/docs-shots modes) | `playwright.config.ts` (local, seeds D1) / `.seeded` / `.integration` / `.remote`. `npm run gate -- e2e-coverage` prints which config OWNS each spec — read it there. |
+| `tests/docs-shots/**/*.shots.ts` | `docs -- shots` (NOT a test suite) | `playwright.docs-shots.config.ts` |
 
 Choosing a home for a new spec:
 1. Frontend component/unit test? → **co-locate** beside the component as
@@ -122,7 +123,7 @@ breaks the docs build instead of leaving a lie on the website. They are
 `*.shots.ts` so no other config can collect them, and they carry **no copy**:
 every word lives in the markdown, joined by `<!-- shot: id | alt -->` markers.
 
-**Only this half lives here.** `npm run docs:shots` writes
+**Only this half lives here.** `npm run docs -- shots` writes
 `.docs-shots/<slug>/<id>.png` (gitignored) and stops. The prose those markers
 belong to, the code that joins the two, and the gate that fails when they
 disagree are all in the hosted product's repository, which is where the guides
@@ -304,7 +305,7 @@ DB design policies (2026-06-04 DBA review). These apply to ALL new tables/column
 - **Naming**: money columns end in `_cents` (integer cents, never floats); encrypted-at-rest columns end in `_enc`; booleans always use `integer(..., { mode: 'boolean' })` (never raw 0/1); index names are prefixed by intent — `idx_` for a plain index, `uq_` for a unique one. Roughly a fifth carry the `uq_` form, so a grep for `idx_` alone will miss them; names drizzle generated itself (`<table>_<column>_unique`) are legacy, do not add more.
 - **Money authority chain**: when an invoice exists it is authoritative; otherwise the sum of `inspection_services` price snapshots; `inspections.price` is a denormalized cache only — never reconcile the other way.
 - **Status fields**: any column that models a state machine MUST declare a drizzle `{ enum: [...] }` (type-layer only, no DDL cost).
-- **Column retirement**: native `ALTER TABLE … DROP COLUMN` is the expected way to retire a column, and it works even on FK-referenced tables. Drop migrations are hand-written, and verified before they are applied: `grep -nE "PRAGMA|__new_|DROP TABLE|RENAME TO" <file>` must return nothing — those four strings are the signature of a table rebuild (copy the table under a new name, retire the original, rename the copy), which needs `PRAGMA foreign_keys=OFF` outside a transaction and would lose referenced rows on D1. This rule used to say `db:generate` EMITS such a rebuild for a drop; on drizzle-kit 0.31.10 it does not — verified on a plain column, on a column carrying a unique index, and on an FK-referenced table, each time producing the native `DROP INDEX` + `ALTER TABLE … DROP COLUMN`. Hand-write them anyway, because the migration is where the reasoning lives and a generated one-liner carries none; keep the grep because a future version could change its mind. Freezing (stop all reads/writes, add a `-- DEAD (date, reason)` schema comment, never reuse the name) is the exception, reserved for the cases SQLite's native `DROP COLUMN` genuinely refuses: a PRIMARY KEY column, a column carrying an inline UNIQUE or CHECK constraint in the table DDL, one named in a foreign key, a generated-column expression or a partial-index predicate, or one referenced by a view. A column merely covered by an index — UNIQUE or not — is NOT one of these: drop the index first, in the same migration, and the column goes. `agreement_requests.token` carried a unique index and went that way. A column still being read needs draining first, whatever the reason it can't simply go.
+- **Column retirement**: native `ALTER TABLE … DROP COLUMN` is the expected way to retire a column, and it works even on FK-referenced tables. Drop migrations are hand-written, and verified before they are applied: `grep -nE "PRAGMA|__new_|DROP TABLE|RENAME TO" <file>` must return nothing — those four strings are the signature of a table rebuild (copy the table under a new name, retire the original, rename the copy), which needs `PRAGMA foreign_keys=OFF` outside a transaction and would lose referenced rows on D1. This rule used to say `db:schema -- generate` EMITS such a rebuild for a drop; on drizzle-kit 0.31.10 it does not — verified on a plain column, on a column carrying a unique index, and on an FK-referenced table, each time producing the native `DROP INDEX` + `ALTER TABLE … DROP COLUMN`. Hand-write them anyway, because the migration is where the reasoning lives and a generated one-liner carries none; keep the grep because a future version could change its mind. Freezing (stop all reads/writes, add a `-- DEAD (date, reason)` schema comment, never reuse the name) is the exception, reserved for the cases SQLite's native `DROP COLUMN` genuinely refuses: a PRIMARY KEY column, a column carrying an inline UNIQUE or CHECK constraint in the table DDL, one named in a foreign key, a generated-column expression or a partial-index predicate, or one referenced by a view. A column merely covered by an index — UNIQUE or not — is NOT one of these: drop the index first, in the same migration, and the column goes. `agreement_requests.token` carried a unique index and went that way. A column still being read needs draining first, whatever the reason it can't simply go.
 
 ## Quality gates
 
@@ -313,15 +314,15 @@ CI is a strict superset of pre-commit, not the same set: the hook runs the `prec
 - **Hook mechanism**: `.githooks/pre-commit`, activated by the `prepare` npm script (`git config core.hooksPath .githooks`) on `npm install`/`npm ci` — native git hooks, **no husky**.
 - **Review record** (`.githooks/commit-msg`, `scripts/check-reviewed-trailer.mjs`): a commit that changes code carries a `Reviewed:` line naming the independent read-only review of its uncommitted diff (or a reasoned `review-allow:`); docs-only commits are exempt, as are a merge or revert only while git is in that state (`MERGE_HEAD` / `REVERT_HEAD`) and `fixup!` / `squash!` / `amend!` commits by subject. A UI change also carries a `Chrome:` line. Type-checks are not run by reviewers; the commit hook runs the one.
 - **Pre-commit** (`.githooks/pre-commit`): tiered type-check (scoped to staged files — skip / api-only / full) → `lint-staged` (eslint --fix, `ESLINT_FAST=1`) → every gate declared at the `precommit` rung in `scripts/lib/gate-registry.mjs`, run in ONE node process by `scripts/run-gates.mjs`. The registry is the list (it is longer than this line can say) and must not be copied here. Commits with no staged `.ts`/`.tsx` skip the type-check entirely. Staged workflow YAML also runs `actionlint`; install it from <https://github.com/rhysd/actionlint#install>. The Worker bundle-size gate is NOT here — it lives in `.githooks/pre-push`.
-- **CI** (`.github/workflows/ci.yml`, Node 24): nine parallel product jobs — `typecheck-app`, `lint-eslint`, `lint-gates` (+ `db:check`), `test-unit` (4 shards), `test-contract`, `test-workers`, `test-web` (4 shards), `build` (+ bundle size), and `e2e` (a 2-way matrix) — plus the `actionlint` job. `verify` does no work of its own: it is the aggregate job branch protection keys off, and it waits on all ten including `e2e` and `actionlint`. CodeQL runs separately (`codeql.yml`). Details: `docs/develop/testing.md`.
+- **CI** (`.github/workflows/ci.yml`, Node 24): nine parallel product jobs — `typecheck-app`, `lint-eslint`, `lint-gates` (+ `db:schema -- check`), `test-unit` (4 shards), `test-contract`, `test-workers`, `test-web` (4 shards), `build` (+ bundle size), and `e2e` (a 2-way matrix) — plus the `actionlint` job. `verify` does no work of its own: it is the aggregate job branch protection keys off, and it waits on all ten including `e2e` and `actionlint`. CodeQL runs separately (`codeql.yml`). Details: `docs/develop/testing.md`.
 
 ## Double-click and double-submit rules
 
 Two clicks (or Enter twice) can land in the same frame, before React renders any busy state. `<Button pending>` and `pendingProps` only take effect after that render, so they are not a guard against a repeat.
 
 - **Any control that starts a write needs a same-frame guard**, not only a pending state: `useSubmitLatch(fetcher.state)` and `onSubmit={latch()}` for a router form, `useActionLatch(busy)` for a handler (`latch(() => fetcher.submit(...))`), or `useGuardedSubmit`. The latch must take its decision before anything is consumed (a human-check token, a PaymentIntent).
-- **A dialog that closes on its first click must not pass the second click to the page under it.** `Modal` and `Drawer` do this for you (`useCloseShield`); a hand-built overlay is already forbidden by `lint:overlays`.
-- **Gate: `npm run lint:busy-controls`** (precommit rung). It checks, per form, that a guard is reachable from that form's own `onSubmit`, and that a `fetcher.submit(` or `fetch(` that writes sits in a function that reaches one. A GET or method-less call is a read and is not flagged. It scans untracked files too. It is not a data-flow proof: a guard named anywhere in the same small function counts, and a guard in another file is invisible.
+- **A dialog that closes on its first click must not pass the second click to the page under it.** `Modal` and `Drawer` do this for you (`useCloseShield`); a hand-built overlay is already forbidden by `gate -- overlays`.
+- **Gate: `npm run gate -- busy-controls`** (precommit rung). It checks, per form, that a guard is reachable from that form's own `onSubmit`, and that a `fetcher.submit(` or `fetch(` that writes sits in a function that reaches one. A GET or method-less call is a read and is not flagged. It scans untracked files too. It is not a data-flow proof: a guard named anywhere in the same small function counts, and a guard in another file is invisible.
 - **When a repeat is genuinely harmless** (idempotent write, read-only POST), put `// busy-controls-allow: <the reason, verified in the server handler>` above the statement or form. A reason you have not checked is not a reason. The baseline stays empty.
 - Tests for a latch put two triggers in ONE `act()` with native `.click()` or `dispatchEvent` (`fireEvent` flushes between calls and hides the bug), add a control that a later trigger still goes through, and are proven red with the guard removed.
 
@@ -329,8 +330,8 @@ Two clicks (or Enter twice) can land in the same frame, before React renders any
 
 A route loader runs before the page can render, and each in-process API call it makes is a full trip through the API's middleware chain. Keep the blocking part small: load what the first paint needs, and give everything else its own route (`app/routes/resources/*`) or leave it out.
 
-- **Gate: `npm run lint:loader-budget`** (push rung, so CI's `lint-gates` job and `npm run lint:gates-full` by hand). It parses the exported `loader` / `clientLoader` of every non-test file under `app/routes` (TypeScript AST) and reports: a `Promise.all` / `allSettled` over more than six reads; an API call inside `.map` / `.forEach` / a loop (one call per item); two adjacent `await api...` statements where the second does not use the first's result (decided by data flow, not textual adjacency); a hand-built `new Response(JSON.stringify(...))`. The loop and adjacent-await shapes are also reported when the call is hidden behind a helper that is handed the client (`await loadX(api, id)`, rules `helper-in-loop` and `helper-serial`); a helper that reaches the client some other way is not seen.
-- **Ratchet:** existing hits are frozen per file in `scripts/loader-budget-baseline.json` and may only shrink (`npm run lint:loader-budget -- --write-baseline` lowers it). Do not raise it.
+- **Gate: `npm run gate -- loader-budget`** (push rung, so CI's `lint-gates` job and `npm run gate -- gates-full` by hand). It parses the exported `loader` / `clientLoader` of every non-test file under `app/routes` (TypeScript AST) and reports: a `Promise.all` / `allSettled` over more than six reads; an API call inside `.map` / `.forEach` / a loop (one call per item); two adjacent `await api...` statements where the second does not use the first's result (decided by data flow, not textual adjacency); a hand-built `new Response(JSON.stringify(...))`. The loop and adjacent-await shapes are also reported when the call is hidden behind a helper that is handed the client (`await loadX(api, id)`, rules `helper-in-loop` and `helper-serial`); a helper that reaches the client some other way is not seen.
+- **Ratchet:** existing hits are frozen per file in `scripts/loader-budget-baseline.json` and may only shrink (`npm run gate -- loader-budget --write-baseline` lowers it). Do not raise it.
 - **A genuine exception** is `// loader-budget-allow: <reason>` on the line above the statement. The reason is mandatory and exempts only that statement.
 - **Helpers:** `mapLimit` and `settled` in `app/lib/concurrency.ts`. `mapLimit(items, limit, fn)` is `Promise.all(items.map(fn))` with a bound. `settled(fn, { fallback, label, timeoutMs })` turns a rejection, a synchronous throw or a timeout into a fallback; the timeout only stops waiting, it does not cancel the underlying D1 query or API call. A typed-client call can throw before it returns a promise, which is why `settled` invokes it inside its own `try`.
 - Call-count tests (a counting fake `createApi`) are the way to pin a loader's budget; see `app/routes/inspections-loader-calls.test.ts` and `app/routes/inspection-edit/loader-calls.test.ts`.
@@ -339,7 +340,7 @@ A route loader runs before the page can render, and each in-process API call it 
 
 Migration sequence numbers are an unstable, positional ordering token — squash/consolidation renumbers them, leaving comments dangling at files that no longer exist (the `0000_baseline.sql` consolidation made every `migration 00NN` comment point to nothing). Annotate the durable artifact, not the transient migration.
 
-- **No migration sequence numbers in code comments** (`migration 0045`, `0052_inspector_slug.sql`, `pre-migration 0040`, …). The only allowed reference is `0000_baseline.sql` — it never renumbers. Enforced by `npm run lint:migrefs` (`scripts/check-migration-refs.mjs`); also runs in `npm run lint` and pre-commit.
+- **No migration sequence numbers in code comments** (`migration 0045`, `0052_inspector_slug.sql`, `pre-migration 0040`, …). The only allowed reference is `0000_baseline.sql` — it never renumbers. Enforced by `npm run gate -- migrefs` (`scripts/check-migration-refs.mjs`); also runs in `npm run lint` and pre-commit.
 - **State the invariant, not the history.** Put *why a column/index exists* next to its definition in `server/lib/db/schema/` (it travels with the field and survives any renumber). "the `lot_size` column on `inspections`" beats "the `lot_size` column added in migration 0045". History lives in `git blame`.
 - **For traceability, cite a stable id** — PR# / issue# (`see #144`) or a feature name — never a migration number. These never renumber and link to full context.
 - **"Must stay in sync with X" coupling → make it executable, not prose.** A comment that says "must match the inline DDL / the backfill list" is a latent bug; people forget. Prefer a shared constant both sides import, or a test that asserts the equality. Example: `tests/unit/platform/inline-ddl-schema-sync.spec.ts` asserts the workers specs' hand-maintained `tenant_configs` DDL covers every Drizzle schema column — replacing the old "remember to sync this DDL" comment that blocked #164.

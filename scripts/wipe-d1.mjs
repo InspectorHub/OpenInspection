@@ -7,9 +7,10 @@
  * Pre-launch reset ONLY — this DESTROYS ALL DATA. Config resolution mirrors
  * scripts/wrangler.mjs (WRANGLER_CONFIG > wrangler.local.jsonc > wrangler.jsonc).
  *
- *   node scripts/wipe-d1.mjs --local
- *   node scripts/wipe-d1.mjs --remote
- *   WRANGLER_CONFIG=wrangler.saas.jsonc node scripts/wipe-d1.mjs --remote
+ *   npm run wipe -- local
+ *   npm run wipe -- remote
+ *   npm run wipe -- saas-remote
+ * (the --local / --remote flag forms still work)
  *
  * FK handling: `PRAGMA defer_foreign_keys=true` delays enforcement to the end of
  * wrangler's batch transaction — by which point every table is dropped, so there
@@ -23,15 +24,16 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 
 const args = process.argv.slice(2);
-const isRemote = args.includes('--remote');
-const isLocal = args.includes('--local');
+const target = args.find((a) => ['local', 'remote', 'saas-remote'].includes(a));
+const isRemote = target ? target !== 'local' : args.includes('--remote');
+const isLocal = target ? target === 'local' : args.includes('--local');
 if (isRemote === isLocal) {
-  console.error('Specify exactly one of --local or --remote.');
+  console.error('Specify exactly one target: npm run wipe -- local|remote|saas-remote');
   process.exit(1);
 }
 const scope = isRemote ? '--remote' : '--local';
 const cfg =
-  process.env.WRANGLER_CONFIG ||
+  (target === 'saas-remote' ? 'wrangler.saas.jsonc' : process.env.WRANGLER_CONFIG) ||
   (existsSync('wrangler.local.jsonc') ? 'wrangler.local.jsonc' : 'wrangler.jsonc');
 
 // Invoke wrangler's JS entry directly via `node` — NOT `npx`. execFileSync with
@@ -71,7 +73,7 @@ writeFileSync(tmp, lines.join('\n') + '\n');
 try {
   console.log(`Wiping ${tables.length} table(s) on ${scope} (config ${cfg})…`);
   wrangler(['--file', tmp, '--yes']);
-  console.log('✓ D1 wiped — run `db:migrate` / `db:migrate:remote` to apply 0000_baseline.sql.');
+  console.log('✓ D1 wiped — run `npm run db:migrate` / `npm run db:migrate -- remote` to apply 0000_baseline.sql.');
 } finally {
   rmSync(tmp, { force: true });
 }

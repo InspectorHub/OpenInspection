@@ -6,7 +6,7 @@
  *
  * ## Why this exists
  *
- * `db:check` (`verify-migration-equivalence.mjs`) compares the Drizzle schema
+ * `db:schema -- check` (`verify-migration-equivalence.mjs`) compares the Drizzle schema
  * against `migrations/`. Both of those live in the repo, so the whole check can
  * be green while production runs a database several migrations older than the
  * code about to be deployed onto it. Nothing — not CI, not pre-push, not the
@@ -374,7 +374,7 @@ function main() {
 
   if (d.missing.length) {
     console.error(
-      '  Apply them before deploying:  npm run db:migrate:remote  (or db:migrate:saas:remote)\n',
+      '  Apply them before deploying:  npm run db:migrate -- remote  (or db:migrate -- saas-remote)\n',
     );
   }
   if (d.extra.length) {

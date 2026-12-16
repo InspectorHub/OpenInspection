@@ -10,7 +10,7 @@ OpenInspection ships with a small, opinionated design system ("Design System
 2. **Component primitives** — `packages/shared-ui/src/` — a small set of
    token-based React components (Button, Card, Modal, Input, ...) shared by
    both the standalone engine and (via the package) any SaaS overlay.
-3. **Conformance tooling** — `npm run lint:ds` (`scripts/check-ds-tokens.mjs`)
+3. **Conformance tooling** — `npm run gate -- ds` (`scripts/check-ds-tokens.mjs`)
    fails the build when UI code bypasses the token layer with raw Tailwind
    palette classes.
 
@@ -71,7 +71,7 @@ Exactly two elevations exist — do not use Tailwind's `shadow-sm/md/lg/xl/2xl`:
 ### Radius
 
 Five semantic corner radii — do not use raw `rounded-md/lg/xl` or arbitrary
-`rounded-[10px]` in components (`lint:ds` flags the latter):
+`rounded-[10px]` in components (`gate -- ds` flags the latter):
 
 | Token | Value | Use |
 |---|---|---|
@@ -85,7 +85,7 @@ Five semantic corner radii — do not use raw `rounded-md/lg/xl` or arbitrary
 
 Two named spacing tokens capture recurring rhythms; use the standard Tailwind
 scale for everything else. Arbitrary px spacing (`p-[18px]`, `gap-[2px]`) is
-flagged by `lint:ds`:
+flagged by `gate -- ds`:
 
 | Token | Value | Use |
 |---|---|---|
@@ -104,7 +104,7 @@ flagged by `lint:ds`:
 `Modal` and `Drawer` both render `bg-ih-backdrop` as their full-screen scrim;
 `Popover` deliberately has **no** scrim (it is an anchored, non-blocking
 overlay). Never hand-roll a scrim with `bg-[rgba(...)]` or `backdrop-blur` —
-both are flagged by `lint:ds`; use this token.
+both are flagged by `gate -- ds`; use this token.
 
 ### Fonts
 
@@ -146,9 +146,9 @@ and borders for higher contrast.
    reads `--radius-*`, `p-`/`gap-` read `--spacing-*`, `shadow-` reads
    `--shadow-*`. `ih-card` exists in three of those, so `shadow-ih-card`
    resolves and `bg-ih-card` does not.
-4. Run `npm run lint:ds`. It fails on an `ih-*` alias with no `@theme` entry
+4. Run `npm run gate -- ds`. It fails on an `ih-*` alias with no `@theme` entry
    (step 2 above) and on raw palette classes. It has nothing to say about what
-   the token is WORTH — `npm run lint:contrast` is the gate that does the
+   the token is WORTH — `npm run gate -- contrast` is the gate that does the
    arithmetic.
 
 The app stylesheet imports the shared field-ui theme before adding app-only
@@ -242,8 +242,8 @@ clears it in all three themes (4.76:1 light, 5.71:1 dark, 12.02:1 field).
 On `bg-ih-bg-muted` even `ih-fg-3` falls short (4.34:1 in light), so a chip or
 pill that paints its own muted background takes **`text-ih-fg-2`**.
 
-`lint:ds` cannot see this — it validates token *names*, and `ih-fg-4` is a
-legitimate name. `npm run lint:contrast` (`scripts/check-contrast.mjs`) does the
+`gate -- ds` cannot see this — it validates token *names*, and `ih-fg-4` is a
+legitimate name. `npm run gate -- contrast` (`scripts/check-contrast.mjs`) does the
 arithmetic instead, and runs in pre-commit and CI. It reads four things, not just
 class strings: utility class strings, **class fragments inside a template
 literal's `${…}`** (the size is usually in the template around them), **colours
@@ -392,7 +392,7 @@ Save/Cancel (or Confirm/Cancel) actions in its `footer`.
 
 ---
 
-## 5. Conformance tooling — `npm run lint:ds`
+## 5. Conformance tooling — `npm run gate -- ds`
 
 `scripts/check-ds-tokens.mjs` scans `app/` and `packages/shared-ui/src/`. Nine
 violation classes live in its `RULES` array, and a tenth check — every `ih-*`
@@ -442,13 +442,13 @@ add a token" step 4 describes):
 
 - `npm run lint` — one of every gate in `scripts/lib/gate-registry.mjs`. That
   registry is the list; among the ones worth knowing beside this gate are
-  `lint:contrast` (the arithmetic this one cannot do) and `lint:deadcode`
+  `gate -- contrast` (the arithmetic this one cannot do) and `gate -- deadcode`
   (knip, which flags unused exports so retired primitives don't linger in
   `shared-ui`).
 - Pre-commit (`.githooks/pre-commit`) — it is at the `precommit` rung, so it
   runs on **every** commit, docs-only ones included. Only the type-check tier is
   skipped when nothing TypeScript is staged.
-- CI (`.github/workflows/ci.yml`, `lint-gates` job) via `npm run lint:gates-full`.
+- CI (`.github/workflows/ci.yml`, `lint-gates` job) via `npm run gate -- gates-full`.
 
 ---
 
@@ -457,7 +457,7 @@ add a token" step 4 describes):
 Before opening a PR that touches UI:
 
 - [ ] **Tokens only** — no raw Tailwind palette classes, `bg-white`/`bg-black`,
-      or `shadow-sm/md/lg/xl/2xl`. Run `npm run lint:ds` locally.
+      or `shadow-sm/md/lg/xl/2xl`. Run `npm run gate -- ds` locally.
 - [ ] **Dark mode checked** — toggle `data-color-scheme="dark"` on `<html>`
       (or use the in-app theme switcher) and confirm the surface still reads
       correctly. Token-only components get this for free; anything with a
@@ -470,4 +470,4 @@ Before opening a PR that touches UI:
       an unsaved state is a form (page-level or `Modal`).
 - [ ] **No native dialogs** — `window.confirm`/`alert`/`prompt` are banned;
       use `Modal`.
-- [ ] `npm run lint:ds` and `npm run lint` pass.
+- [ ] `npm run gate -- ds` and `npm run lint` pass.

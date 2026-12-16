@@ -8,7 +8,7 @@ type BillingClient = ReturnType<typeof hc<BillingApi>>;
 // hc adds $url and $path helpers next to the methods; they are not routes.
 type Keys<T> = Exclude<keyof T, '$url' | '$path'>;
 
-// Compile-time only (run by `npm run test:types`). Both routers register a single GET /summary whose 200 response
+// Compile-time only (run by `npm run type-check -- types`). Both routers register a single GET /summary whose 200 response
 // declares no body schema, so only the shape of the client (path segments and methods) can be pinned.
 describe('UsageApi and BillingApi clients (one GET /summary each)', () => {
     it('UsageApi exposes only GET summary', () => {

@@ -21,7 +21,7 @@
  * that one pays an existing booking, this one authorizes a booking that
  * does not exist yet, and its copy must never say the appointment is
  * already booked.
- * lint:ds — only `ih-*` tokens.
+ * gate -- ds — only `ih-*` tokens.
  */
 import { useState } from "react";
 import { loadStripe, type Stripe as StripeJs } from "@stripe/stripe-js";

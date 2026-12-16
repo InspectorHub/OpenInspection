@@ -510,7 +510,7 @@ describe('runErasure — the residences the original manifest missed (#88)', () 
         // composes — the title is system-written, as the 2026-08-07 correction
         // in erasure-manifest.ts records. So it is where a report about this
         // subject's property says things about this subject, in prose no PII
-        // heuristic can see. `lint:erasure` is green either way; only this is
+        // heuristic can see. `gate -- erasure` is green either way; only this is
         // evidence the rule runs.
         await seedRoleProfiles(asD1Db(db), TENANT_A, new Date(1));
         await db.insert(schema.inspectionPeople).values({

@@ -3,7 +3,7 @@
 The retention catalogue lives in code: `server/lib/compliance/retention-manifest.ts`
 holds WHICH tables and WHAT action, `retention-windows.ts` holds HOW LONG and
 why, and `retention-policy.ts` carries the version header and a digest of the
-operative fields. `npm run lint:retention-policy` refuses a build where the
+operative fields. `npm run gate -- retention-policy` refuses a build where the
 rules moved and the header did not — a window edited on its own, shipped, and
 noticed by nobody is the case that gate exists to remove.
 
@@ -95,7 +95,7 @@ exactly like a table with no holds in it, and the difference between those two
 readings is whether the night's deletions happened during a preservation order.
 A sweep that skips a night is recoverable.
 
-**Why the classification is checked against the schema.** `lint:retention`
+**Why the classification is checked against the schema.** `gate -- retention`
 rejects a rule claiming `tenant_scoped` on a table with no `tenant_id` column,
 and one claiming anything else on a table that has one. The first would delete
 under a hold; the second over-preserves for no reason, which is invisible
@@ -228,7 +228,7 @@ usage — an account accepts each version once, and the unique index on
 
 **Declared although nothing went red.** `LEDGER_NAME` in
 `scripts/check-retention-manifest.mjs` matches no part of `account_acceptances`,
-so this table could have shipped with `lint:retention` green. That is the same
+so this table could have shipped with `gate -- retention` green. That is the same
 silence that let `tenant_destruction_records` go a year without a decision, and
 the reason the entry exists is that somebody read the table, not that a gate
 asked.

@@ -15,7 +15,7 @@
  * instead of a real-workerd failure. Both consumers import this single source.
  *
  * D1 refuses to CREATE a table with more than 100 columns, and `tenant_configs`
- * is the widest table in the schema. `npm run lint:columns` prints the current
+ * is the widest table in the schema. `npm run gate -- columns` prints the current
  * width and the headroom left; check it before adding a column here. This DDL
  * must stay creatable on D1, so an extra column it carries that the Drizzle
  * schema does not (the sync assertion allows those) counts against the same

@@ -87,7 +87,7 @@ export function ImportStage({
             {/* Cards rather than a segmented control, and the reason is
                 measurable: a segmented control paints its UNCHOSEN segments
                 `text-ih-fg-3` on `bg-ih-bg-muted`, which composites to 4.34:1 at
-                12px — under AA, and invisible to `lint:contrast`, which reads
+                12px — under AA, and invisible to `gate -- contrast`, which reads
                 the stylesheet rather than the painted pixel. Two of the three
                 answers here are always unchosen, and all three have to be read
                 before one is picked. The control is also the honest one for the

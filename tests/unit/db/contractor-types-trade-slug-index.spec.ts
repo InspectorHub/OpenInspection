@@ -3,7 +3,7 @@
  *
  * WHY A BEHAVIOURAL TEST AND NOT A SCHEMA ASSERTION. An index whose predicate
  * is wrong is completely silent. Drop the `WHERE trade_slug IS NOT NULL` and
- * the migration still applies, `db:check` still passes (schema and migrations
+ * the migration still applies, `db:schema -- check` still passes (schema and migrations
  * agree — they are both wrong together), every existing spec still goes green,
  * and the damage only appears the first time a workspace adds a second
  * custom contractor type and the insert is rejected for no reason a user could

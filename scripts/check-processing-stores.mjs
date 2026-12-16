@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * lint:processing-stores — every store this worker can reach has a registry entry.
+ * gate -- processing-stores — every store this worker can reach has a registry entry.
  *
  * `compliance/processing-stores.jsonc` only means something if something reads
  * it. Left unread it is a document, and a document goes stale the first time

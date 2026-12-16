@@ -19,20 +19,21 @@ const dryRun = process.argv.includes('--dry-run');
 
 const SAAS_ENV = { WRANGLER_CONFIG: 'wrangler.saas.jsonc' };
 
-// Each step: an npm script name, or { wrangler: [...] } for the deploy itself.
+// Each step: an npm script name (with optional args after `--`), or
+// { wrangler: [...] } for the deploy itself.
 // env is merged over process.env for that step only.
 const PLANS = {
   // npm run deploy:saas
   saas: [
     { script: 'build', env: SAAS_ENV },
-    { script: 'db:lag:saas' },
+    { script: 'db:lag', args: ['saas'] },
     { wrangler: ['deploy', '-c', 'build/server/wrangler.json'] },
     { script: 'jwt:ensure', env: SAAS_ENV },
   ],
   // npm run deploy
   standalone: [
     { script: 'build' },
-    { script: 'db:migrate:remote' },
+    { script: 'db:migrate', args: ['remote'] },
     { script: 'db:lag' },
     { wrangler: ['deploy', '-c', 'build/server/wrangler.json'] },
     { script: 'jwt:ensure' },
@@ -79,10 +80,12 @@ for (const step of plan) {
     // npm_execpath is set by npm when this runs via `npm run deploy:*` and
     // points at the real npm-cli.js, bypassing npm.cmd prefix resolution.
     const npmCli = process.env.npm_execpath;
+    const scriptArgs = step.args?.length ? ['--', ...step.args] : [];
+    const label = `npm run ${step.script}${scriptArgs.length ? ` -- ${step.args.join(' ')}` : ''}`;
     if (npmCli && existsSync(npmCli)) {
-      run(`npm run ${step.script}`, process.execPath, [npmCli, 'run', step.script], step.env);
+      run(label, process.execPath, [npmCli, 'run', step.script, ...scriptArgs], step.env);
     } else {
-      run(`npm run ${step.script}`, 'npm', ['run', step.script], step.env);
+      run(label, 'npm', ['run', step.script, ...scriptArgs], step.env);
     }
   } else {
     const bin = join(

@@ -16,7 +16,7 @@
  * filtered view that does not say what it filtered is how a reader concludes
  * their data is missing.
  *
- * lint:ds — `ih-*` tokens only.
+ * gate -- ds — `ih-*` tokens only.
  */
 import { safeCssColor } from "@core/field-ui/lib/readable-text";
 import { useState } from "react";

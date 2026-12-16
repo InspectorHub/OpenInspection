@@ -14,7 +14,7 @@
  *    (`credentials: 'same-origin'`). No bearer token is involved.
  *
  * The caller owns the same-frame guard (the import page runs the whole import
- * behind `useActionLatch`); this module only sends. `lint:busy-controls` scans
+ * behind `useActionLatch`); this module only sends. `gate -- busy-controls` scans
  * only `.tsx` files, so the guard is enforced on the page, not here.
  *
  * Contract with `runImport`: a refusal is a RESULT (status, code, details,

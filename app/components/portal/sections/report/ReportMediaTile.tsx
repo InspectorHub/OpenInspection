@@ -11,7 +11,7 @@
  * fall through to the <img> in <ReportPhotoImage> (retry once, then collapse
  * via onPhotoFailed) inside the aspect-[4/3] box.
  *
- * lint:ds — only `ih-*` design tokens; raw Tailwind colors are forbidden.
+ * gate -- ds — only `ih-*` design tokens; raw Tailwind colors are forbidden.
  */
 import { useEffect, useRef, useState } from "react";
 import { photoDisplayName, withDownload } from "@core/field-ui/shared/photo-name";

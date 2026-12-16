@@ -21,7 +21,7 @@ directory-specific notes are in [`server/AGENTS.md`](server/AGENTS.md) and
 - Run the focused test while iterating. The commit hook handles its registered
   pre-commit checks. CI runs the full lint, tests, type checks and build; run the
   repo's documented full checks before proposing a PR.
-- Run `npm run lint:english` before publishing public changes; English-only is
+- Run `npm run gate -- english` before publishing public changes; English-only is
   checked in CI.
 
 ## Changes and documentation
@@ -31,7 +31,7 @@ directory-specific notes are in [`server/AGENTS.md`](server/AGENTS.md) and
   the commit message. If no documentation change is appropriate, explain why:
   `Docs: n/a — <specific reason>`.
 - Generated references are not hand-edited. Use the generator named in the
-  document and run its `:check` command.
+  document and run its `--check` form (`npm run docs -- <target> --check`).
 - Add or update a test that demonstrates changed behavior. A passing test proves
   only the behavior it exercises; compare important claims with the real code
   path and keep positive and negative controls for custom checkers.

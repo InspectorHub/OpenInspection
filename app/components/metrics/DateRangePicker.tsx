@@ -17,7 +17,7 @@
  * would be a second date-entry vocabulary in one product, and the native
  * control brings keyboard entry, locale formatting and mobile pickers for free.
  *
- * lint:ds — `ih-*` tokens only.
+ * gate -- ds — `ih-*` tokens only.
  */
 import { useRef, useState } from "react";
 import { Button, Popover } from "@core/shared-ui";

@@ -1,5 +1,5 @@
 /**
- * Detector for lint:loader-budget.
+ * Detector for gate -- loader-budget.
  *
  * A route loader runs before the page can render, and each in-process API call it
  * makes is a full trip through the API's middleware chain. This detector reads

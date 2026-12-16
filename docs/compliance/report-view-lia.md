@@ -553,7 +553,7 @@ basis changes, and the change is from legitimate interests to consent.
 
 Each item above is also carried in the code it governs, as a
 `view-invariant:` comment at the site that would have to change first.
-`npm run lint:view-invariants` fails when one of them loses its anchor, or
+`npm run gate -- view-invariants` fails when one of them loses its anchor, or
 when an anchor names a condition this section does not state — so the two
 halves cannot drift apart quietly.
 

@@ -27,7 +27,7 @@ that way.
 > exist.
 
 > The table below is **generated** from those two constants by
-> `npm run docs:modes`. Do not edit it by hand — edit the constants, then
+> `npm run docs -- modes`. Do not edit it by hand — edit the constants, then
 > regenerate. `tests/unit/platform/deployment-modes-doc.spec.ts` fails if the
 > two disagree.
 

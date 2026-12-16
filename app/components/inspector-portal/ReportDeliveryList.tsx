@@ -41,7 +41,7 @@
  * §3.4(b) rejects outright. That is also why this list does not live on
  * <ReportsCard>, which is the per-deliverable surface.
  *
- * lint:ds — only `ih-*` design tokens; raw Tailwind colors are forbidden.
+ * gate -- ds — only `ih-*` design tokens; raw Tailwind colors are forbidden.
  */
 import { m } from "~/paraglide/messages";
 import type { ReportLinkRow } from "~/lib/communication-view";

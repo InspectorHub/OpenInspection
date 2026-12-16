@@ -10,7 +10,7 @@
  * Room was made by deleting a legacy column that happened to be droppable — a
  * one-off that leaves the next person with the same wall and nothing to trade.
  *
- * Nothing in the tree knew the limit existed. `db:check` compares the schema
+ * Nothing in the tree knew the limit existed. `db:schema -- check` compares the schema
  * against the migrations and is happy with 101 columns in both; the naming and
  * timestamp gates read one column at a time. **The number that matters is a
  * property of the TABLE, and no gate was counting it.**

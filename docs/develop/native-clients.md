@@ -990,12 +990,12 @@ Workflow when you change a registered endpoint:
 
 ```bash
 npm run native:contract      # regenerate contracts/native-contract.openapi.json
-npm run lint:native-contract # registry and committed document must agree
+npm run gate -- native-contract # registry and committed document must agree
 ```
 
 - `tests/unit/native/contract-drift.spec.ts` fails when the committed file is
   stale, so a route change cannot land without regenerating it.
-- `lint:native-contract` fails when a registry entry has no operation in the
+- `gate -- native-contract` fails when a registry entry has no operation in the
   file, when an operation has no registry entry, when none are found, or when the
   registry is empty. It prints both numbers on every run.
 - In CI, **oasdiff** compares the file against the base branch's copy and fails

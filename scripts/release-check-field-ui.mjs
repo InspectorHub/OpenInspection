@@ -189,7 +189,7 @@ function main() {
 
     if (!args.includes('--skip-build')) step('build', 'npm', ['run', 'build', '-w', name]);
     checkBuiltSurface(dir);
-    step('stage', 'npm', ['run', `stage:${slug}`]);
+    step('stage', 'npm', ['run', 'stage', '--', slug]);
     const scanArgs = ['scripts/check-package-tarball.mjs', '--package', slug];
     if (args.includes('--require-extra')) scanArgs.push('--require-extra');
     step('scan', process.execPath, scanArgs);

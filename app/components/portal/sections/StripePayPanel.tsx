@@ -7,7 +7,7 @@
  * ID, POSTing `/api/public/inspections/:id/pay-intent`. That endpoint requires
  * a live client/co_client grant (IA-34), presented either as the `?token=` this
  * panel is handed or as the same-origin `__Host-portal_session` cookie.
- * lint:ds — only `ih-*` tokens.
+ * gate -- ds — only `ih-*` tokens.
  */
 import { useState } from "react";
 import { loadStripe, type Stripe as StripeJs } from "@stripe/stripe-js";

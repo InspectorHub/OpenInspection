@@ -136,7 +136,7 @@ function VerifyBody() {
             `signature`, and rotation is unsupported by design. The rule stands
             for every other reason a check can fail. */}
         {/* No opacity here. Dimming this to 90% put it at 4.22:1 on the dark
-            failure background — under AA, and `lint:contrast` cannot see it
+            failure background — under AA, and `gate -- contrast` cannot see it
             because it checks token pairs and not what an opacity composites to.
             This is the sentence that stops a failed check reading as a verdict
             on the signer; it does not get to be the faintest text on the page. */}

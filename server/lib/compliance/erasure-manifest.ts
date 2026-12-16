@@ -321,7 +321,7 @@ export const ERASURE_MANIFEST: ErasureRule[] = [
     // EVERY COLUMN IS LISTED, INCLUDING THE ONES THAT OBVIOUSLY HOLD NO PII.
     // Not one of these names matches `PII_HEURISTIC` in
     // `scripts/check-erasure-manifest.mjs`, so this whole table could have been
-    // added and `lint:erasure` would have stayed green — the exact failure
+    // added and `gate -- erasure` would have stayed green — the exact failure
     // `docs/compliance/erasure-heuristic-limits.md` describes, where silence
     // reads as coverage. The table is ruled on because somebody read it, not
     // because anything went red.

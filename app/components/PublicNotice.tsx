@@ -8,7 +8,7 @@
  * non-OK state. Do NOT use it for content rendered INLINE inside another page's
  * chrome (e.g. a Hub section) — those keep bare mini-cards.
  *
- * lint:ds — only `ih-*` design tokens; raw Tailwind colors are forbidden.
+ * gate -- ds — only `ih-*` design tokens; raw Tailwind colors are forbidden.
  */
 import type { ReactNode } from "react";
 

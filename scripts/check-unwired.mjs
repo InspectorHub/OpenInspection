@@ -4,7 +4,7 @@
  *
  * ## The blind spot this exists to close
  *
- * `lint:deadcode` runs knip against `knip.json`, whose `entry` list includes
+ * `gate -- deadcode` runs knip against `knip.json`, whose `entry` list includes
  * `**\/*.test.*`, `**\/*.spec.*` and `tests/**`. That is correct for its own
  * question — it stops the gate demanding the deletion of every test helper —
  * but it means **a module imported by its own spec and by nothing else counts
@@ -14,7 +14,7 @@
  * That is not hypothetical. `server/lib/statutory/render.ts` renders a
  * statutory form onto the authority's own PDF; its only importer is
  * `tests/unit/statutory-forms/render.spec.ts`. Nothing in `server/api/` reaches
- * it. `lint:deadcode` reports it as used, because a test uses it. The execution
+ * it. `gate -- deadcode` reports it as used, because a test uses it. The execution
  * ledger records TEN separate instances of the same shape — a primitive built,
  * tested, and never connected — found each time by somebody reading code, not
  * by a gate.

@@ -1,4 +1,4 @@
-// Self-test for lint:platform-defaults, split out of scripts/check-platform-defaults.mjs
+// Self-test for gate -- platform-defaults, split out of scripts/check-platform-defaults.mjs
 // at the 400-line ceiling. Behavior-preserving move: the checks are unchanged;
 // the CLI driver in ../check-platform-defaults.mjs runs this on every invocation.
 import {

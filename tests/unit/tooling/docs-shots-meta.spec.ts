@@ -45,7 +45,7 @@ describe('docs shots metadata', () => {
             scripts: Record<string, string>;
         };
 
-        expect(packageJson.scripts['docs:shots']).toMatch(
+        expect(packageJson.scripts['docs -- shots']).toMatch(
             /^node scripts\/ensure-playwright-browsers\.mjs && node scripts\/gen-e2e-dev-vars\.mjs && playwright test -c playwright\.docs-shots\.config\.ts$/,
         );
     });

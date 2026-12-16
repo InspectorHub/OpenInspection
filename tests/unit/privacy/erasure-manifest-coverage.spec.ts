@@ -228,7 +228,7 @@ const HEURISTIC_BLIND_SPOTS = [
     // #61 — AI content review evidence. `reviewed_by` is a user id and
     // `artifact_id` is the only route from a review row back to an inspection,
     // and the gate pattern matches neither, so the whole table was invisible to
-    // `lint:erasure` from the moment it was written. Only these two of the
+    // `gate -- erasure` from the moment it was written. Only these two of the
     // table's seven columns are pinned: the rest are an opaque key, a scope key,
     // a pointer discriminator and a timestamp, where losing the declaration
     // changes no answer. These two are where a wrong or missing answer would —
@@ -244,7 +244,7 @@ const HEURISTIC_BLIND_SPOTS = [
     'reports.inspector_narrative',
     // The acceptance ledger. `PII_HEURISTIC` matches nothing on this table —
     // not `actor_identity_ref`, not `content_hash` — so it could have shipped
-    // with `lint:erasure` green from the day it was written. Two of its ten
+    // with `gate -- erasure` green from the day it was written. Two of its ten
     // columns are pinned: the one that names a person's account, and the one
     // that says whether that person can bind the company. The other eight are a
     // scope key, an opaque id, two timestamps, a document name, a version and a

@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * Notification dispatch gate (`lint:notification-dispatch`).
+ * Notification dispatch gate (`gate -- notification-dispatch`).
  *
- * `lint:provider-helpers` guards the TRANSPORT — that email goes through an
+ * `gate -- provider-helpers` guards the TRANSPORT — that email goes through an
  * EmailProvider and SMS through a MessagingProvider. Transport was never the
  * problem. Everything above it was:
  *

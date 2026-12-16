@@ -14,7 +14,7 @@
  *
  *   node scripts/check-schema-conventions.mjs                 both
  *   node scripts/check-schema-conventions.mjs --only naming   one of them
- *   npm run lint:timestamps | lint:naming                     aliases of --only
+ *   npm run gate -- timestamps | gate -- naming                     aliases of --only
  */
 import { runCombined } from './lib/combined-gate.mjs';
 import { collectTsFiles, run as runTimestamps } from './check-timestamps.mjs';

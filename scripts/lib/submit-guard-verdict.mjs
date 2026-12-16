@@ -138,7 +138,7 @@ export function evaluateAwaitingRatchet({ awaiting, ceiling }) {
         failures.push(
             `the awaiting ceiling has gone slack: ${awaitingTotal} awaiting against a ceiling of ${ceilingTotal}, ` +
             `so ${ceilingTotal - awaitingTotal} free slot(s) are being held open for new debt. ` +
-            'Run `npm run lint:submit-guard -- --update` to tighten it. Below their frozen count: ' +
+            'Run `npm run gate -- submit-guard --update` to tighten it. Below their frozen count: ' +
             `${under.map((f) => `${f} (${awaiting.get(f) ?? 0} < ${ceiling[f] ?? 0})`).join(', ')}.`,
         );
     }

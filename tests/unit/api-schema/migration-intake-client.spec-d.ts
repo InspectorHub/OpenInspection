@@ -13,7 +13,7 @@ type Client = ReturnType<typeof hc<MigrationIntakeApi>>;
 // hc adds $url and $path helpers next to the methods; they are not routes. Routes at the root path sit under 'index'.
 type Keys<T> = Exclude<keyof T, '$url' | '$path'>;
 
-// Compile-time only (run by `npm run test:types`). `MigrationIntakeApi` is derived from `migrationIntakeRouteConfigs`,
+// Compile-time only (run by `npm run type-check -- types`). `MigrationIntakeApi` is derived from `migrationIntakeRouteConfigs`,
 // whose routes are defined in `migration-intake/route-definitions.ts`. A route left out of the list fails here.
 describe('MigrationIntakeApi client (routes defined in a sibling file)', () => {
     it('has exactly the collection and the batch segments', () => {

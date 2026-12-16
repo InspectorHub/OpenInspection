@@ -21,7 +21,7 @@
  * voices in different columns for the same reason; here the split is vertical,
  * with a rule marking where the company stops reading its own words.
  *
- * lint:ds — only `ih-*` design tokens; raw Tailwind colors are forbidden.
+ * gate -- ds — only `ih-*` design tokens; raw Tailwind colors are forbidden.
  */
 import { Card, Pill } from "@core/shared-ui";
 import { RepairDefectRowView } from "~/components/portal/sections/repair/RepairDefectRowView";
@@ -34,7 +34,7 @@ import type { RepairCreatorKind } from "../../../server/lib/people/role-kinds";
 import { m } from "~/paraglide/messages";
 
 /** Not exported: it reaches every caller through `RepairRequestLogList.items`,
- *  and an export nothing imports is what `lint:deadcode` is for. */
+ *  and an export nothing imports is what `gate -- deadcode` is for. */
 interface RepairRequestLogItem {
   id: string;
   sectionTitle: string;

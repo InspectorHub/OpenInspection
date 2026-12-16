@@ -29,7 +29,7 @@
  * which is what the same lesson would otherwise suggest, and that is
  * deliberate: this type crosses `hono/client` on the services routes, and
  * `service.schema.ts` records a MEASURED type-check heap death from exactly
- * that (six union members through the RPC type took `type-check:app` past 8 GB
+ * that (six union members through the RPC type took `type-check -- app` past 8 GB
  * with no error to read). One object plus a cross-field refinement enforces the
  * identical contract at one plain object's type cost.
  */

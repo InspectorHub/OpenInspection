@@ -3,7 +3,7 @@ import { hc } from 'hono/client';
 import type { CoreAuthApi, MarketplaceApi, AdminApi, InspectionsApi } from '../../../packages/api-types';
 
 // Type-only file (typechecked by vitest.typecheck.config.ts / `npm run
-// test:types`) — vitest's typecheck mode never executes runtime code, so a
+// type-check -- types`) — vitest's typecheck mode never executes runtime code, so a
 // plain `expect()` assertion would silently never run here. The one runtime
 // assertion this file used to carry ("hc Proxy constructs without throwing")
 // now lives in typed-client-runtime.spec.ts, which runs under the normal

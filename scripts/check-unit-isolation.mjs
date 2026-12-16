@@ -16,7 +16,7 @@
  * `forcedIsolated` with the reason (or by running `node
  * scripts/gen-unit-isolation.mjs`, which re-derives the list from the rules).
  *
- * `npm run lint:unit-isolation` runs this through check-test-isolation.mjs
+ * `npm run gate -- unit-isolation` runs this through check-test-isolation.mjs
  * (`--only unit-isolation`) beside the web check. This file still runs on its own.
  */
 import { existsSync, readFileSync } from 'node:fs';

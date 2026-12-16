@@ -2,7 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 import base from './playwright.config';
 
 /**
- * The documentation capture run: `npm run docs:shots`.
+ * The documentation capture run: `npm run docs -- shots`.
  *
  * These are not tests and they are not in the E2E suite — they walk the real
  * product and photograph it, so that every screenshot in the user guide is

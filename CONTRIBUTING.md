@@ -16,7 +16,7 @@ Thanks for considering a contribution. OpenInspection is an open-source home ins
 git clone https://github.com/InspectorHub/OpenInspection.git
 cd OpenInspection
 npm install
-npm run setup:cloudflare    # provisions D1 / R2 / KV (or use --local)
+npm run setup -- cloudflare    # provisions D1 / R2 / KV (or use --local)
 npm run dev                 # http://localhost:8787
 ```
 
@@ -31,7 +31,7 @@ Start with [`AGENTS.md`](AGENTS.md) for repository instructions and `CLAUDE.md` 
 - **Auth**: **ES256** JWT (a versioned keyring, `kid` in the header) in an HttpOnly `__Host-` cookie, PBKDF2-SHA256 password hashing. `JWT_SECRET` is KDF input only and never signs a JWT. Never use a fallback secret. Read `CLAUDE.md` § JWT & Auth Security Rules and [`docs/operate/rotate-jwt-keyring.md`](docs/operate/rotate-jwt-keyring.md).
 - **Multi-tenant**: Every D1 table includes `tenant_id`. Use `c.var.services.xxx` (DI proxy) — services auto-scope to the tenant.
 - **Logging**: Server-side code uses `import { logger } from '../lib/logger'`. Browser-side `console.*` is fine.
-- **CSS**: Tailwind v4 utilities + the Design System 0523 token layer defined in `app/styles/tailwind.css` (`bg-ih-*`, `text-ih-*`, `shadow-ih-*`). No raw palette classes (`bg-slate-200`, `shadow-lg`, ...) — enforced by `npm run lint:ds`. Full reference: [`docs/develop/design-system.md`](docs/develop/design-system.md).
+- **CSS**: Tailwind v4 utilities + the Design System 0523 token layer defined in `app/styles/tailwind.css` (`bg-ih-*`, `text-ih-*`, `shadow-ih-*`). No raw palette classes (`bg-slate-200`, `shadow-lg`, ...) — enforced by `npm run gate -- ds`. Full reference: [`docs/develop/design-system.md`](docs/develop/design-system.md).
 
 ## Commit style
 

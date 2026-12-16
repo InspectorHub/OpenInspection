@@ -135,7 +135,7 @@ if [ "$QBO_CHANGED" = "unknown" ] || printf '%s\n' "$QBO_CHANGED" | grep -qE "$Q
     if [ "${SKIP_QBO_CONTRACT:-0}" = "1" ]; then
         pass "SKIPPED by SKIP_QBO_CONTRACT=1 — the QuickBooks adapter changed and nothing verified it against the real API"
     else
-        QBO_OUT=$(npm run --silent test:contract:live 2>&1)
+        QBO_OUT=$(npm run --silent test:contract -- --live 2>&1)
         if [ $? -eq 0 ]; then
             pass "$(printf '%s' "$QBO_OUT" | grep -E '^\s+Tests ' | tail -1)"
         else

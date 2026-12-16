@@ -5,7 +5,7 @@ import { loaderPayload } from "./web-editor-data.fixtures";
 /**
  * The loader-shape guard is the typed fixture (`web-editor-data.fixtures.ts`): it is annotated with
  * the loader's return type, so a loader change breaks compilation of this test file under
- * `type-check:app`. The cases below pin the runtime behaviour.
+ * `type-check -- app`. The cases below pin the runtime behaviour.
  */
 describe("editorDataFromLoader", () => {
     it("offers the publish notice choice only for a report reopened for editing", () => {

@@ -7,7 +7,7 @@
  * tile renderer (`renderMediaTile`) are threaded in as props so the card stays
  * presentational.
  *
- * lint:ds — only `ih-*` design tokens; raw Tailwind colors are forbidden.
+ * gate -- ds — only `ih-*` design tokens; raw Tailwind colors are forbidden.
  */
 import type { ReactNode } from "react";
 import { m } from "~/paraglide/messages";

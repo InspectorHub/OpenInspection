@@ -103,7 +103,7 @@ export const REPORT_DELIVERABLE_ERASURE_RULES: ErasureRule[] = [
     // ungoverned — its parent columns `reports.title` and
     // `reports.inspector_narrative` are both answered two rules above.
     //
-    // `lint:erasure` was green over this table for its whole life and could not
+    // `gate -- erasure` was green over this table for its whole life and could not
     // have been anything else: PII_HEURISTIC matches none of its eleven column
     // names — not `content`, not `locale`, not `source`, not `english_hash`.
     // Found by reading, not by anything going red.

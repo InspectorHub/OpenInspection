@@ -34,6 +34,6 @@ Once a fix is implemented and verified, we will:
 
 ## Security Best Practices for Deployers
 
-- **JWT_SECRET**: Ensure your `JWT_SECRET` is at least 32 characters long and cryptographically secure. The `setup:cloudflare` script handles tokens automatically.
+- **JWT_SECRET**: Ensure your `JWT_SECRET` is at least 32 characters long and cryptographically secure. The `setup -- cloudflare` script handles tokens automatically.
 - **WAF**: Enable Cloudflare WAF (Web Application Firewall) on your Worker's route for additional protection against common attacks.
 - **Access Logs**: Review your Cloudflare Logs regularly to detect suspicious activity.

@@ -13,7 +13,7 @@ const { users, slugReservations } = schema;
  *
  * It previously lived ONLY as an `INSERT INTO slug_reservations` seed in a
  * standalone migration. When migrations were squashed into the drizzle
- * schema-first `0000_baseline.sql`, `db:generate` captured the
+ * schema-first `0000_baseline.sql`, `db:schema -- generate` captured the
  * table DDL but dropped the seed rows — leaving the blacklist empty in every
  * fresh deploy, so a customer could register `admin`, `login`, `api`, etc.
  * Encoding the list in code keeps the guard authoritative regardless of whether

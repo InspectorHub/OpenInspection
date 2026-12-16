@@ -118,7 +118,7 @@ export function RadioCardGroup({
       })}
       {error && <p className="text-[11px] text-ih-bad-fg mt-1">{error}</p>}
       {/* fg-3, matching the option descriptions above — 11px is normal-size
-          text and needs 4.5:1 (see lint:contrast). */}
+          text and needs 4.5:1 (see gate -- contrast). */}
       {!error && hint && <p className="text-[11px] text-ih-fg-3 mt-1">{hint}</p>}
     </fieldset>
   );

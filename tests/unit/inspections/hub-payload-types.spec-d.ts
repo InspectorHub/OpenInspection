@@ -29,7 +29,7 @@ import type { CommunicationCounts } from '../../../server/lib/communication-coun
  * These are type-only assertions on purpose. The runtime values are already
  * correct; the declarations are what drift, and a declaration is invisible to
  * `vitest run`. This file is typechecked by `vitest.typecheck.config.ts`
- * (`npm run test:types`).
+ * (`npm run type-check -- types`).
  */
 type ServiceHub = NonNullable<Awaited<ReturnType<InspectionPublishService['getInspectionHub']>>>;
 type FacadeHub = NonNullable<Awaited<ReturnType<InspectionService['getInspectionHub']>>>;

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * i18n — catalog drift gate (`lint:i18n-catalog`).
+ * i18n — catalog drift gate (`gate -- i18n-catalog`).
  *
  * The English catalog is the source of truth. Since Rollout 5 the catalog is
  * split per module: `messages/<locale>/<module>.json` (auth, common, …), matching

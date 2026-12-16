@@ -1,16 +1,16 @@
 #!/usr/bin/env node
 /**
- * Drizzle meta-chain gate (`lint:migchain`).
+ * Drizzle meta-chain gate (`gate -- migchain`).
  *
  * Every `migrations/meta/NNNN_snapshot.json` must exist and its `prevId` must
  * name the previous snapshot's `id`. drizzle-kit walks that chain to diff the
- * schema, so a single missing or mislinked snapshot makes `db:generate` refuse
+ * schema, so a single missing or mislinked snapshot makes `db:schema -- generate` refuse
  * to run at all:
  *
  *     Error: [meta/0021_snapshot.json, meta/0023_snapshot.json] are pointing to
  *     a parent snapshot: meta/0021_snapshot.json/snapshot.json which is a collision.
  *
- * This rotted unnoticed for two migrations because nothing checked it. `db:check`
+ * This rotted unnoticed for two migrations because nothing checked it. `db:schema -- check`
  * does not: it applies the SQL and compares the resulting TABLES, so a chain that
  * drizzle-kit cannot walk still produces a correct database and a green gate. The
  * two checks answer different questions — "do the migrations build the schema"
@@ -65,7 +65,7 @@ journal.entries.forEach((entry, i) => {
 if (problems.length) {
   console.error('[migchain] FAIL — the drizzle meta chain is broken:\n');
   for (const p of problems) console.error(`  - ${p}`);
-  console.error('\n  While it is broken, `npm run db:generate` cannot run.');
+  console.error('\n  While it is broken, `npm run db:schema -- generate` cannot run.');
   process.exit(1);
 }
 

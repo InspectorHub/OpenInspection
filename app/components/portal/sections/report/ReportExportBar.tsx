@@ -19,7 +19,7 @@
  * disagree — and on nothing else: a commercial report whose template opts in
  * gets one too, unlike the fork's residential-only button.
  *
- * lint:ds — only `ih-*` design tokens; raw Tailwind colors are forbidden.
+ * gate -- ds — only `ih-*` design tokens; raw Tailwind colors are forbidden.
  */
 import { pendingProps, PENDING_CLASS } from "@core/shared-ui";
 import { m } from "~/paraglide/messages";

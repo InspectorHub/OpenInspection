@@ -11,13 +11,19 @@ point in the workflow, see [testing.md](./testing.md).
 ## The registry is the list
 
 `scripts/lib/gate-registry.mjs` is the single declaration of every gate. An entry
-names the script, the label a reader sees, the command that fixes a failure, and
-the rung that pays for it:
+names the gate, the script that implements it, the label a reader sees, and the
+rung that pays for it. The command that runs one gate by hand is generated from
+its name — `npm run gate -- <name>` — and `package.json` carries only that one
+dispatcher script, no per-gate script beside the registry:
 
 ```js
-{ key: 'ds', label: 'DS token conformance', script: 'check-ds-tokens.mjs',
-  fix: 'npm run lint:ds', rung: PRECOMMIT }
+{ key: 'ds', name: 'ds', label: 'DS token conformance', script: 'check-ds-tokens.mjs',
+  fix: 'npm run gate -- ds', rung: PRECOMMIT }
 ```
+
+`npm run gate -- --list` prints every name with its rung; extra arguments are
+forwarded to the check, and an unknown name exits non-zero listing the known
+names, so a typo never reads as a clean run.
 
 Two rungs:
 
@@ -25,7 +31,7 @@ Two rungs:
   makes, so the bar is high: it should be fast, and it should catch something
   that is expensive to discover later.
 - **`PUSH`** — everything else. These run in CI's `lint-gates` job
-  (`npm run lint:gates-full`) and by hand before a push; the pre-push hook itself
+  (`npm run gate -- gates-full`) and by hand before a push; the pre-push hook itself
   runs no gate. A push-rung run includes everything at pre-commit; a pre-commit
   run does not include push.
 
@@ -34,8 +40,9 @@ run in one process behind one registry row (`scripts/check-tree-hygiene.mjs`,
 `check-schema-conventions.mjs`, `check-converters.mjs`, `check-test-isolation.mjs`,
 `check-copy-policy.mjs`; shared runner in `scripts/lib/combined-gate.mjs`). Each
 check keeps its own messages, counts and exit code, `--only <check>` runs one, and
-the old `lint:<check>` npm scripts remain as aliases of that (excluded in
-`UNREGISTERED` as "alias of ..."). A selection that matches nothing exits non-zero.
+each check also keeps its own gate name as a manual alias of the combined row
+(for example `npm run gate -- raw-nul`). A selection that matches nothing exits
+non-zero.
 
 `scripts/run-gates.mjs` executes them. It imports each gate into **one node
 process** rather than spawning `npm run` per gate.
@@ -65,23 +72,25 @@ every violation in one pass.
 
 ## The gate that guards the gates
 
-Once `npm run lint` stops enumerating gates by name, a new `lint:*` script can be
-added to `package.json`, registered nowhere, and **run on no rung at all** — green
-forever, checking nothing.
+With one dispatcher resolving every name from the registry, the failure mode
+moves: a registry row whose fix hint points at a command that does not exist,
+an alias pointing at a gate that no longer runs, or a per-gate script creeping
+back into `package.json` beside the registry, where the two lists can drift
+apart again.
 
-`scripts/check-gate-registry.mjs` closes that. It compares the `lint:*` scripts
-that exist against the registry and fails on a gate that belongs to neither the
-registry nor a declared exclusion list. The exclusions are aggregates, the checks
-that must keep their own process, the per-check aliases of a combined gate,
-and entry points that run outside the rungs — the commit-msg hook's
-`lint:reviewed-trailer` and the manual `verify:data-package` check;
-each is named in `UNREGISTERED` with its reason, so an exclusion is a decision
-somebody wrote down rather than an omission nobody noticed. An alias must point
-at a registered gate.
+`scripts/check-gate-registry.mjs` closes that. It proves every gate name is
+unique, every fix hint is exactly the dispatcher command for its name, every
+alias points at a registered gate whose script still lists the aliased check,
+and `package.json` defines the dispatcher and no per-gate script. Gates that
+run outside the rungs — aggregates, the checks that must keep their own
+process, the per-check aliases of a combined gate, and entry points such as
+the commit-msg hook's `gate -- reviewed-trailer` — are manual gates in the
+registry, each with its reason, so an exclusion is a decision somebody wrote
+down rather than an omission nobody noticed.
 
 The registry check itself no longer runs at the pre-commit rung:
 `tests/unit/tooling/gate-registry.spec.ts` asserts the same invariants on every CI
-unit run. `npm run lint:gate-registry` still works by hand.
+unit run. `npm run gate -- gate-registry` still works by hand.
 
 ## Results are cached on their inputs
 
@@ -140,13 +149,14 @@ copy of this repository, commit in one at a time.
 |---|---|
 | `scripts/lib/gate-registry.mjs` | every gate, its rung, and its fix command |
 | `scripts/run-gates.mjs` | the runner — one process, no short-circuit |
-| `scripts/check-gate-registry.mjs` | fails when a `lint:*` script is registered nowhere |
+| `scripts/check-gate-registry.mjs` | fails when a gate name, fix hint or alias drifts from the registry |
+| `scripts/gate.mjs` | the dispatcher — `npm run gate -- <name>` for one gate by hand |
 | `scripts/lib/gate-stamp.mjs` | input-hash caching |
 | `.githooks/pre-commit` | the pre-commit rung |
 
 ## Documentation gates
 
-`npm run lint:docs-claims` checks inline-code repository paths and `npm run`
+`npm run gate -- docs-claims` checks inline-code repository paths and `npm run`
 commands in tracked Markdown against tracked files and the scripts declared in
 `package.json`. A `--prefix` command is resolved only when its package remains
 inside this repository. Its numeric baseline may only fall relative to the
@@ -154,15 +164,15 @@ target branch. This checks whether a
 reference resolves; it does not prove the referenced code still behaves as the
 prose claims. Review product claims against implementation or a behavior test.
 
-`npm run lint:docs-impact` checks commits in the current CI range against
+`npm run gate -- docs-impact` checks commits in the current CI range against
 `docs/impact-map.json`. If a mapped code area changes, include a relevant
 documentation path in the same commit and use a `Docs: docs/...` trailer, or
 record a specific reason with `Docs: n/a — ...`. The map is deliberately scoped
 to user-visible behavior, configuration, API contracts and design tokens; a
 zero-match scan or a glob covering more than 30% of tracked source files fails.
 
-Generated references have read-only drift checks: `npm run docs:schema:check`,
-`npm run docs:modes:check` and `npm run docs:env:check`. Edit the schema,
+Generated references have read-only drift checks: `npm run docs -- schema --check`,
+`npm run docs -- modes --check` and `npm run docs -- env --check`. Edit the schema,
 deployment profiles, Wrangler variables, Worker environment types, the integration-secret
 catalog or tenant-owned secret precedence policy, then run
 the matching generator. Each check reports how many generated documents it

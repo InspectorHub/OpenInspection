@@ -33,7 +33,7 @@ type SchemaOf<A> = A extends Hono<infer _E, infer S, infer _B> ? S : never;
 // hc adds $url and $path helpers next to the methods; they are not routes. Routes at the root path sit under 'index'.
 type Keys<T> = Exclude<keyof T, '$url' | '$path'>;
 
-// Compile-time only (run by `npm run test:types`). `CalendarApi` (mounted at /api/calendar) is derived from
+// Compile-time only (run by `npm run type-check -- types`). `CalendarApi` (mounted at /api/calendar) is derived from
 // `calendarRouteParts`: the blocks, items and ICS link sub-routers are listed with their route configs (`mounted`), the
 // OAuth router with `legacyMounted` (it registers plain Hono handlers, which a route list cannot express), and the save-set
 // PUT is a route of the list. A mount left out of the list, or one that moves a path, fails here. The path keys were read

@@ -9,7 +9,7 @@
  * bare `'completed'` belongs to, which is the ambiguity this file removes.
  *
  * Every consumer (drizzle enum, Zod enum, UI labels, action gating) MUST derive
- * from these — no bare status string literals, enforced by `lint:status-literals`.
+ * from these — no bare status string literals, enforced by `gate -- status-literals`.
  */
 export const EVENT_STATUSES = [
   'scheduled', 'completed', 'results_received', 'cancelled',

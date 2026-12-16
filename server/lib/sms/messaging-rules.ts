@@ -22,7 +22,7 @@
  *
  * The register in `compliance/messaging-rules.jsonc` carries the citations, the
  * date each was checked, and whether it was read from PRIMARY TEXT or a
- * secondary source; `lint:messaging-rules` compares this table against it in
+ * secondary source; `gate -- messaging-rules` compares this table against it in
  * both directions and prints the unverified count every run.
  */
 import { categoryOf, type NotificationCategory } from '../notifications/classes';
@@ -67,7 +67,7 @@ export interface MessagingRule {
  * A Worker has no filesystem, so the register cannot be read at runtime. The
  * honest options were to keep the citations in code (where nobody maintaining a
  * legal record would look for them) or to keep the enforceable values here and
- * make the drift a build failure. `lint:messaging-rules` does the second: it
+ * make the drift a build failure. `gate -- messaging-rules` does the second: it
  * parses this literal, compares all four values of every rule against the
  * register, and fails on any rule present in one and not the other. So this is
  * a projection of that file, never a second opinion about the law.
@@ -134,7 +134,7 @@ export const MESSAGING_RULES: Record<string, Partial<Record<NotificationCategory
 };
 
 /**
- * The requirements THIS function refuses on. Read by `lint:messaging-rules`.
+ * The requirements THIS function refuses on. Read by `gate -- messaging-rules`.
  *
  * A register entry may claim `enforced_by: "send-gate"` only for a name in this
  * array, so a requirement cannot be recorded as enforced here while this

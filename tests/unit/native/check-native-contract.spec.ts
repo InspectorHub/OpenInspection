@@ -50,7 +50,7 @@ const A: Entry = { method: 'get', path: '/api/a' };
 const B: Entry = { method: 'post', path: '/api/b' };
 const C: Entry = { method: 'get', path: '/api/c/{id}' };
 
-describe('lint:native-contract', () => {
+describe('gate -- native-contract', () => {
     it('passes when every registry entry is documented, printing both numbers', () => {
         const r = run([A, B], [A, B]);
         expect(r.code).toBe(0);
