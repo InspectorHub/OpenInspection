@@ -31,20 +31,22 @@ const pass = (heapMb, tscArgs, withArgs = true) =>
 // type shim; measured peaks are now far below them:
 //   app/api cold (no .types): 2560 OOM, 3072 pass (3.18 GB),
 //                             4096 pass (3.45 GB, repeated), 6144 pass (3.62 GB)
-//   tests:                     2048 passes (1.40 GB)
+//   tests:                     local 2048 passes (1.40 GB), but CI OOMs at 2048
+//                              (heap 2046 MB, mark-compact failure) — kept at 4096
 //   e2e:                       1024 passes (0.41 GB; the only error there is the
 //                              pre-existing playwright.docs-shots config typing)
 //   vitest typecheck (types):  4096 passes (198 tests)
 // 5120 for app/api keeps ~32% headroom over the 3.45 GB cold peak, and absorbs
 // CI load spikes and future schema growth (2560 OOMs, 3072 passes — the floor
-// is sensitive to how the run is driven). E2E/TESTS are sized from measured
-// peaks with headroom. These are CEILINGS: lowering them does not reduce actual
-// usage, it prevents runaway allocation and lets two tsc processes run together
-// on this 15.8 GB machine without OOM.
+// is sensitive to how the run is driven). TESTS was lowered to 2048 locally and
+// PASSED, but CI (a different runner/GC profile) OOM'd at the same ceiling; it is
+// restored to the CI-proven 4096. These are CEILINGS: lowering them does not
+// reduce actual usage, it prevents runaway allocation and lets two tsc processes
+// run together on this 15.8 GB machine without OOM.
 const APP = (withArgs) => pass(5120, ['-b', 'tsconfig.json'], withArgs);
 const API = (withArgs) => pass(5120, ['-b', 'tsconfig.api.json'], withArgs);
 const E2E = (withArgs) => pass(1024, ['-p', 'tsconfig.playwright.json', '--noEmit'], withArgs);
-const TESTS = (withArgs) => pass(2048, ['-p', 'tsconfig.tests.json', '--noEmit'], withArgs);
+const TESTS = (withArgs) => pass(4096, ['-p', 'tsconfig.tests.json', '--noEmit'], withArgs);
 
 switch (program) {
     case undefined: {
