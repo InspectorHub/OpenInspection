@@ -31,7 +31,7 @@
     //
     // ⚠️ `references` is NOT inherited through `extends`, and `tsc -p` does NOT
     // build referenced projects — it expects their output to exist and fails
-    // TS6305 when it does not. `npm run type-check:tests` therefore runs
+    // TS6305 when it does not. `npm run type-check -- tests` therefore runs
     // `tsc -b tsconfig.api.json` first. Do not invoke this config directly.
     // (Same contract as tsconfig.playwright.json and tsconfig.tests-typecheck.json.)
     "extends": "./tsconfig.json",
@@ -81,7 +81,7 @@
         // run look cold to the other — that is how a 20s check becomes a
         // six-minute one with nothing in the diff to explain it.
         "tsBuildInfoFile": "./.tsbuildinfo.tests",
-        // HEAP: `type-check:tests` caps this pass, and the tightness is the
+        // HEAP: `type-check -- tests` caps this pass, and the tightness is the
         // feature — same reasoning as tsconfig.playwright.json.
         // MEASURED by bisection on the first single-process run (587 files,
         // 15.7s): 512 MB OOMs, 768 MB passes. 1024 was the floor plus headroom.

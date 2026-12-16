@@ -173,7 +173,7 @@ describe('publish helper target', () => {
     expect(t.name).toBe('@inspectorhub/offline-package');
     expect(t.staged).toBe(join(ROOT, 'packages', 'offline-package', '.publish'));
     expect(t.sourceManifest).toBe(join(ROOT, 'packages', 'offline-package', 'package.json'));
-    expect(t.stageCommand).toContain('stage:offline-package');
+    expect(t.stageCommand).toContain('stage -- offline-package');
   });
 });
 
@@ -266,10 +266,10 @@ describe.each([
 
   it('publish: the build job runs the release check with --require-extra, for its own package', () => {
     const run = publish.jobs.build.steps.map((s: { run?: string }) => s.run ?? '').join('\n');
-    expect(run).toContain(`release:check:${slug} -- --require-extra`);
+    expect(run).toContain(`release:check -- ${slug} --require-extra`);
     // Not the other package's check.
     const other = slug === 'field-ui' ? 'offline-package' : 'field-ui';
-    expect(run).not.toContain(`release:check:${other}`);
+    expect(run).not.toContain(`release:check -- ${other}`);
   });
 
   it('release-please dispatches this exact workflow file for this package', () => {
@@ -286,9 +286,9 @@ describe('workflows: ci', () => {
   it('the build job runs all three release checks WITHOUT --require-extra', () => {
     const ci = loadWorkflow('ci.yml');
     const run = ci.jobs.build.steps.map((s: { run?: string }) => s.run ?? '').join('\n');
-    expect(run).toContain('npm run release:check:field-ui');
-    expect(run).toContain('npm run release:check:offline-package');
-    expect(run).toContain('npm run release:check:data-package');
+    expect(run).toContain('npm run release:check -- field-ui');
+    expect(run).toContain('npm run release:check -- offline-package');
+    expect(run).toContain('npm run release:check -- data-package');
     expect(run).not.toContain('--require-extra');
     expect(ci.jobs.verify.needs).toContain('build');
   });

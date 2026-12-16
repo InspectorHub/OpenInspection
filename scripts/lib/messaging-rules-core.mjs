@@ -1,4 +1,4 @@
-// Shared parsing + predicate helpers for lint:messaging-rules.
+// Shared parsing + predicate helpers for gate -- messaging-rules.
 // Split out of scripts/check-messaging-rules.mjs at the 400-line ceiling;
 // the CLI driver and its self-test live there and in ./messaging-rules-selftest.mjs.
 // Behavior-preserving move: no logic changed, only the module boundary.

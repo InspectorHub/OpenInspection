@@ -2,7 +2,7 @@ import { defineConfig } from '@playwright/test';
 import base from './playwright.config';
 
 /**
- * The multi-user-seed E2E run: `npm run test:e2e:seeded`.
+ * The multi-user-seed E2E run: `npm run test:e2e -- --seeded`.
  *
  * WHY THIS IS A SECOND CONFIG AND NOT TWO MORE PROJECTS IN THE FIRST ONE.
  *

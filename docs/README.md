@@ -91,11 +91,11 @@ conventions common to all of them: [`integrations/README.md`](integrations/READM
 | [`develop/integration-sources.md`](develop/integration-sources.md) | Whose credentials a service runs on — the `provided` / `own` source model, the resolver, and what a company that never chose keeps |
 | [`develop/native-clients.md`](develop/native-clients.md) | Server side of the native app: the `NATIVE_CLIENT_ENABLED` switch, OAuth `native` scope, version handshake, signed uploads, offline package import and limits, and the add-only contract |
 | [`develop/dependency-policy.md`](develop/dependency-policy.md) | How dependency alerts that cannot be fixed within declared ranges are handled, and the open minimatch alert with its watch |
-| [`develop/design-system.md`](develop/design-system.md) | Tokens, `packages/shared-ui`, dark mode, the `lint:ds` gate |
+| [`develop/design-system.md`](develop/design-system.md) | Tokens, `packages/shared-ui`, dark mode, the `gate -- ds` gate |
 | [`develop/logo-design.md`](develop/logo-design.md) | Logo construction and brand asset spec |
 | [`develop/conventions/route-metadata.md`](develop/conventions/route-metadata.md) | Metadata every `createRoute()` must declare, and the gate that enforces it |
-| [`develop/conventions/i18n-glossary.md`](develop/conventions/i18n-glossary.md) | One es-419 equivalent per term, enforced by `lint:i18n-glossary` |
-| [`develop/verification-copy-policy.md`](develop/verification-copy-policy.md) | What a verification surface may say about what it checked, enforced by `lint:verification-copy` |
+| [`develop/conventions/i18n-glossary.md`](develop/conventions/i18n-glossary.md) | One es-419 equivalent per term, enforced by `gate -- i18n-glossary` |
+| [`develop/verification-copy-policy.md`](develop/verification-copy-policy.md) | What a verification surface may say about what it checked, enforced by `gate -- verification-copy` |
 | [`develop/conventions/mcp-oauth-notes.md`](develop/conventions/mcp-oauth-notes.md) | MCP + OAuth server internals and pinned package symbols |
 | [`develop/conventions/qbo-customer-link-gating.md`](develop/conventions/qbo-customer-link-gating.md) | Which signal shows the QuickBooks customer link: a connected company, not merely configured credentials |
 | [`develop/imported-inspection-guard-design.md`](develop/imported-inspection-guard-design.md) | The central gate that keeps inspections restored from a data package read-only |
@@ -112,7 +112,7 @@ auth, validation, logging, tenancy, schema).
 |---|---|
 | [`reference/api.md`](reference/api.md) | REST endpoints and auth patterns. Live OpenAPI at `/doc`, Swagger UI at `/ui` |
 | [`reference/database.md`](reference/database.md) | D1 schema, drizzle-kit schema-first migration flow |
-| [`reference/database-schema.md`](reference/database-schema.md) | Every table and column, generated from the schema (`npm run docs:schema`) |
+| [`reference/database-schema.md`](reference/database-schema.md) | Every table and column, generated from the schema (`npm run docs -- schema`) |
 | [`reference/environment-variables.md`](reference/environment-variables.md) | Worker environment variables and secrets |
 | [`reference/data-package-format.md`](reference/data-package-format.md) | Data package on-disk format and limits |
 | [`reference/roles.md`](reference/roles.md) | The four roles, the capability toggles, mapping from Spectora / ISN |
@@ -151,14 +151,14 @@ Written for auditors and reviewers, not for engineers.
 
 Two of the pages here are checked by gates rather than by eyes:
 
-- **Every relative link must resolve.** `npm run lint:doclinks` walks every
+- **Every relative link must resolve.** `npm run gate -- doclinks` walks every
   tracked markdown file and fails on a link to a file that does not exist. It
   runs inside `npm run lint`, so CI enforces it. (It was written because three
   links in `CONTRIBUTING.md` had been dead for months — one pointed at a file
   that has never existed in this repository.)
 - **`reference/deployment-modes.md` is generated.** Edit the profile constants
   in `server/lib/deployment-profile.ts` and the descriptions in
-  `scripts/gen-deployment-modes-doc.ts`, then run `npm run docs:modes`.
+  `scripts/gen-deployment-modes-doc.ts`, then run `npm run docs -- modes`.
   `tests/unit/platform/deployment-modes-doc.spec.ts` fails if the checked-in
   table disagrees with the constants, or if a capability has no description.
 

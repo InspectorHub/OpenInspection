@@ -31,7 +31,7 @@
      primary buttons and active tab pills actually rendered. A fallback here is
      strictly worse than none: it is one fixed colour answering a question that
      has three per-theme answers, and because the token itself resolved to
-     nothing, `lint:contrast` read every call site as unmeasurable and skipped 78
+     nothing, `gate -- contrast` read every call site as unmeasurable and skipped 78
      of them in silence. The three theme blocks below are now the only source;
      `checkAliasDefinitions` in scripts/lib/palette-invariants.mjs fails the gate
      if one of them goes missing again. */
@@ -124,7 +124,7 @@
      symmetric, so the same 4.47 governed an indigo link AND white label text
      on a filled indigo button. #6265f0 is one step of 1/255 per channel and
      measures 4.53:1: below the threshold of vision, a correctness fix rather
-     than a visual one, and it retires 193 `lint:contrast` reports. */
+     than a visual one, and it retires 193 `gate -- contrast` reports. */
   --ih-primary: #6265f0;
   --ih-primary-600: #4f46e5;
   --ih-primary-700: #4338ca;
@@ -306,7 +306,7 @@ html[data-color-scheme="field"] {
   /* fg-3, not fg-4. This is a section LABEL — the sidebar's "Workspace" heading
      — so it is text, and fg-4 is the decoration tier (chevrons, dividers):
      2.56:1 on a light card and 3.07:1 on a dark one. fg-3 is
-     4.76 / 5.71 / 12.02. The rule was invisible to `lint:contrast` because the
+     4.76 / 5.71 / 12.02. The rule was invisible to `gate -- contrast` because the
      gate read Tailwind class strings only and this colour is set in CSS; that is
      now covered by `cssTextRules`. */
   color: var(--ih-fg-3);

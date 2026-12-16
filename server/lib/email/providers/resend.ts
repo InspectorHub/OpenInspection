@@ -199,7 +199,7 @@ export class ResendProvider implements EmailProvider {
    * POSTs an EMPTY send body: bad key → 401/403; valid key (incl. sending-only
    * restricted keys that 401 on GET /domains) → 422. No email is ever sent.
    * Lives on the provider so route handlers never hand-roll Resend URLs
-   * (`lint:provider-helpers`).
+   * (`gate -- provider-helpers`).
    *
    * `reachable` is true when an HTTP response was received. On a network
    * failure `valid` stays true (a save is never blocked on provider uptime)

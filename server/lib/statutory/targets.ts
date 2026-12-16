@@ -38,7 +38,7 @@
  *
  * ── Why this is not in `field-map.ts` ───────────────────────────────────────
  * The same reason `value-parts.ts` is not: that file is close to its 400
- * permitted lines and `lint:filesize` is a ratchet, not a suggestion. The split
+ * permitted lines and `gate -- filesize` is a ratchet, not a suggestion. The split
  * is also right on its own terms — field-map.ts owns a map's identity and its
  * per-mapping arithmetic, and this owns what it means for two of them to
  * collide.

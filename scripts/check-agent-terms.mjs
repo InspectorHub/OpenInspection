@@ -29,7 +29,7 @@
  * properties that keep them that way. If the gate is ever re-mounted on a route
  * list, this check is the wrong shape again and must be rewritten with it.
  *
- * Run: npm run lint:agent-terms   ·   self-test: --self-test
+ * Run: npm run gate -- agent-terms   ·   self-test: --self-test
  */
 import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { join, dirname, relative, sep } from 'node:path';

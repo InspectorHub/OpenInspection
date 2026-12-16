@@ -70,7 +70,7 @@ function addMonths(date: string, months: number): string {
  * The civil date it is *right now* in a zone. `new Date()` alone answers for
  * the machine, which in a UTC+N deployment is already tomorrow for part of the
  * evening — that is the calendar off-by-one this codebase has fixed once
- * already (see `lint:tz`).
+ * already (see `gate -- tz`).
  */
 export function civilToday(timeZone: string, now: Date = new Date()): string {
   try {

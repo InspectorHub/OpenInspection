@@ -163,7 +163,7 @@ describe('both Citizens forms nominate their Additional Comments box', () => {
     it('CONTROL — the candidate and the published template agree, group for group', () => {
         // The declaration is signed in one repository and published in another.
         // Nothing else compares the two, so a change made on one side alone is
-        // invisible: `lint:statutory-fidelity` reads hashes and signatures.
+        // invisible: `gate -- statutory-fidelity` reads hashes and signatures.
         for (const { groups } of cases) {
             for (const group of groups) {
                 expect(group.overflowMaxLength, group.id).toBeGreaterThan(0);

@@ -21,7 +21,7 @@ describe("formatLegalVersion", () => {
     // The input is ALREADY the tenant's civil date, computed in their timezone.
     // `new Date("2026-08-01")` parses as UTC midnight, and reading local parts
     // back off it renders July 31 for every reader west of Greenwich — which is
-    // exactly the class of bug `lint:tz` exists to catch. Asserting the boundary
+    // exactly the class of bug `gate -- tz` exists to catch. Asserting the boundary
     // dates is what makes this spec fail if someone "simplifies" it to
     // toLocaleDateString.
     expect(formatLegalVersion("2026-03-01")).toBe("March 1, 2026");

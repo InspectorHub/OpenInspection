@@ -21,7 +21,7 @@
  * a call renders a date that disagrees with every other date on the same page.
  * That is not theoretical — `SmsConsentBlock` printed a Chinese date inside an
  * otherwise-English page, caught only in Chrome. Both halves of the rule live
- * here rather than one of them living in `lint:tz`, because two gates demanding
+ * here rather than one of them living in `gate -- tz`, because two gates demanding
  * different things of one line is how a fix gets reverted by the other gate.
  *
  * A line opts out with a trailing — or immediately preceding — `// i18n-lint-ok:

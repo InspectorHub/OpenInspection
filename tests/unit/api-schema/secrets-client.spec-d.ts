@@ -8,7 +8,7 @@ type Client = ReturnType<typeof hc<SecretsApi>>;
 // hc adds $url and $path helpers next to the methods; they are not routes.
 type Keys<T> = Exclude<keyof T, '$url' | '$path'>;
 
-// Compile-time only (run by `npm run test:types`). `SecretsApi` is derived from `secretsRouteConfigs`: three routes
+// Compile-time only (run by `npm run type-check -- types`). `SecretsApi` is derived from `secretsRouteConfigs`: three routes
 // on one path, one per method. A route left out of the list fails here.
 describe('SecretsApi client (one path, three methods)', () => {
     it('has the single path segment and all three methods', () => {

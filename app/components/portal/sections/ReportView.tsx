@@ -22,7 +22,7 @@
  * WHICH HALVES a reader gets — one on screen, two in print. Anything a reader
  * would look up by name is a file next door.
  *
- * lint:ds — only `ih-*` design tokens; raw Tailwind colors are forbidden.
+ * gate -- ds — only `ih-*` design tokens; raw Tailwind colors are forbidden.
  */
 import { useState } from "react";
 import { usePdfExport } from "~/hooks/usePdfExport";

@@ -17,7 +17,7 @@
  * agents use to read it.
  *
  * ⚠️ IT BLINDS NO OTHER GATE, and that was measured before this one was
- * written: every `lint:` / `check:` / `verify:` script in this repository is
+ * written: every gate / `check:` / `verify:` script in this repository is
  * node, none shells out to grep, and node reads a NUL-bearing file like any
  * other. So this gate is not protecting a checker. It is protecting the diff.
  *
@@ -40,7 +40,7 @@
  * own context, so the standalone command keeps working.
  *
  * Usage: node scripts/check-raw-nul.mjs [--self-test]
- *        npm run lint:raw-nul     (the same check, through check-tree-hygiene.mjs)
+ *        npm run gate -- raw-nul     (the same check, through check-tree-hygiene.mjs)
  */
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';

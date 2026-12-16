@@ -3,7 +3,7 @@ name: CI
 # Quality gate for pull requests and merge-queue builds. `verify` (at the bottom) is the authoritative
 # merge gate — wire it as a required status check in branch protection.
 #
-# `verify` used to BE the work: one job running type-check, then test:types,
+# `verify` used to BE the work: one job running type-check, then type-check -- types,
 # then lint, then three test suites, then build, in a single 17.8-minute line.
 # Nothing in that chain needed the step before it. It is now a fan-out, and
 # `verify` is an aggregator that fails if any of them did.
@@ -14,7 +14,7 @@ name: CI
 # runs is worse than a slow one.
 #
 # Measured on the 2026-07-29 run, serial:
-#     type-check 337s · lint 208s · test:unit 164s · test:types 126s
+#     type-check 337s · lint 208s · test:unit 164s · type-check -- types 126s
 #     test:web 114s · install 39s · build 34s · test:workers 30s   = 17.8 min
 # The fan-out's wall clock is setup + the slowest single job, ~4.5 min.
 #
@@ -120,7 +120,7 @@ jobs:
   # ONE job, not two. This was split when app and api were two independent tsc
   # programs and together formed the longest step in the old chain. They are no
   # longer independent: tsconfig.api.json is a composite project that
-  # tsconfig.json references, so `type-check:app` builds api first and reports
+  # tsconfig.json references, so `type-check -- app` builds api first and reports
   # its errors. A second job was re-compiling the same project for the same
   # answer — see the note below where it used to be.
   typecheck-app:
@@ -154,9 +154,9 @@ jobs:
           path: .react-router/types
           key: rr-typegen-${{ hashFiles('app/routes.ts', 'app/routes/**', 'react-router.config.ts', 'package-lock.json') }}
       - run: npx react-router typegen
-      - run: npm run type-check:app
+      - run: npm run type-check -- app
       # Also HERE rather than in its own job, and for the same arithmetic as
-      # `test:types` below. `tsconfig.tests.json` is the program for
+      # `type-check -- types` below. `tsconfig.tests.json` is the program for
       # `tests/unit/**` + `tests/workers/**` — 785 files that no tsc program
       # compiled at all before it existed. It REFERENCES the api project rather
       # than joining it, so the `tsc -b` on the line above has already built
@@ -165,32 +165,32 @@ jobs:
       #
       # ⚠️ Do NOT move this into `tsconfig.api.json`'s include instead. That
       # project is composite and is a reference of the app program, so
-      # `type-check:app` would build those 785 files FIRST — every pure-frontend
+      # `type-check -- app` would build those 785 files FIRST — every pure-frontend
       # commit would pay for the spec tree, and so would this job's first step.
-      - run: npm run type-check:tests
-      # Runs HERE rather than in its own job. `test:types` only checks four
+      - run: npm run type-check -- tests
+      # Runs HERE rather than in its own job. `type-check -- types` only checks four
       # `*.spec-d.ts` files, but its tsconfig references the api project, and
       # `tsc -b` has already built that one line above — so this costs ~6s
       # instead of the ~4m36s a fresh runner spent rebuilding the same program.
-      - run: npm run test:types
+      - run: npm run type-check -- types
 
   # There is deliberately NO separate `type-check (api)` job. Since the two
-  # programs became TypeScript project references, `type-check:app` IS
+  # programs became TypeScript project references, `type-check -- app` IS
   # `tsc -b tsconfig.json`, which builds tsconfig.api.json first and reports its
   # errors — so a second job re-compiled the same project for the same answer.
   #
   # Verified rather than reasoned: a type error planted in `server/api/admin.ts`,
-  # a file the app program does not import, is reported by `type-check:app` as
+  # a file the app program does not import, is reported by `type-check -- app` as
   # `server/api/admin.ts(53,7): error TS2322` with exit 2.
   #
-  # `npm run type-check:api` still exists and is still the right local loop for
+  # `npm run type-check -- api` still exists and is still the right local loop for
   # server-only work — pre-commit's api tier uses it. What was removed is the
   # duplicate CI runner, not the check.
 
   # ── Lint ─────────────────────────────────────────────────────────────────
   # eslint is type-aware here (unlike pre-commit, which sets ESLINT_FAST and
   # drops the type-information program) and is by far the slower half, so it
-  # runs apart from the conformance gates (`npm run lint:gates-full`, every entry of
+  # runs apart from the conformance gates (`npm run gate -- gates-full`, every entry of
   # scripts/lib/gate-registry.mjs) rather than in front of them.
   lint-eslint:
     name: lint (eslint)
@@ -228,7 +228,7 @@ jobs:
       #
       # The classic reason this does not work on GitHub Actions is that a fresh
       # checkout gives every file a new mtime, and ESLint's DEFAULT cache
-      # strategy is metadata — so the cache misses on all files. `lint:eslint`
+      # strategy is metadata — so the cache misses on all files. `gate -- eslint`
       # already passes `--cache-strategy content`, which hashes contents instead;
       # that flag is what makes persisting this worthwhile at all. Do not remove
       # it without removing this cache.
@@ -244,7 +244,7 @@ jobs:
           path: .eslintcache
           key: eslint-${{ hashFiles('eslint.config.js', 'package-lock.json') }}-${{ github.sha }}
           restore-keys: eslint-${{ hashFiles('eslint.config.js', 'package-lock.json') }}-
-      - run: npm run lint:eslint
+      - run: npm run gate -- eslint
 
   lint-gates:
     name: lint (gates)
@@ -279,9 +279,9 @@ jobs:
           path: .react-router/types
           key: rr-typegen-${{ hashFiles('app/routes.ts', 'app/routes/**', 'react-router.config.ts', 'package-lock.json') }}
       - run: npx react-router typegen
-      - run: npm run lint:gates-full
+      - run: npm run gate -- gates-full
       - name: Migration drift gate (schema vs migrations)
-        run: npm run db:check
+        run: npm run db:schema -- check
       # The native app is a shipped binary that cannot be recalled, so a breaking
       # change to the endpoints it calls must fail the pull request. oasdiff
       # compares the committed contract against the base branch's copy.
@@ -353,7 +353,7 @@ jobs:
   # rejected: hundreds of specs mock `drizzle-orm/d1` at module scope and share
   # one `vi.fn()` once the registry is shared. Isolation is therefore relaxed only
   # for the specs listed in tests/unit/isolation.json (vitest project
-  # `api-shared`), which `npm run lint:unit-isolation` keeps free of mocks, global
+  # `api-shared`), which `npm run gate -- unit-isolation` keeps free of mocks, global
   # writes and stateful modules; every other spec stays in `api-isolated`. The
   # shuffled second step below is the dynamic check on that list.
   #
@@ -393,7 +393,7 @@ jobs:
       # flag is the same, but it is applied to the shared project alone, so a file may
       # land on a different shard number here than in the step above; the four shards
       # together still cover every shared file exactly once.
-      - run: npm run test:unit:shared-shuffled -- --shard=${{ matrix.shard }}/4
+      - run: npm run test:unit -- --shared-shuffled --shard=${{ matrix.shard }}/4
 
   # Our outbound payloads against Intuit's own vendored schemas. No network, no
   # credentials, ~0.3s — so it is its own job rather than a tail on another,
@@ -493,7 +493,7 @@ jobs:
       # --sequence.shuffle --sequence.seed=<seed> --maxWorkers=1 (plus the same --shard). The shard flag applies
       # to the two shared projects alone, so a file may land on a different shard number than in the step above;
       # the four shards together still cover every shared file exactly once.
-      - run: npm run test:web:shared-shuffled -- --shard=${{ matrix.shard }}/4
+      - run: npm run test:web -- --shared-shuffled --shard=${{ matrix.shard }}/4
 
   # ── Build + bundle ceiling ───────────────────────────────────────────────
   build:
@@ -519,13 +519,13 @@ jobs:
       # release manifest and package.json agree. Generic scan rules only: no --require-extra here,
       # because the run-time patterns come from a repository secret and secrets are absent on
       # pull requests from forks. The publish workflow runs the same script WITH --require-extra.
-      - run: npm run release:check:field-ui
+      - run: npm run release:check -- field-ui
       # The same check for @inspectorhub/offline-package, which also compares the built
       # declaration file against the committed export list (packages/offline-package/api-surface.json).
-      - run: npm run release:check:offline-package
+      - run: npm run release:check -- offline-package
       # The same check for @inspectorhub/data-package: build, compare the built
       # declaration against packages/data-package/api-surface.json, stage, scan and dry-run pack.
-      - run: npm run release:check:data-package
+      - run: npm run release:check -- data-package
 
   # ── The required check ───────────────────────────────────────────────────
   # Does no work; exists so branch protection has a single stable name to
@@ -638,7 +638,7 @@ jobs:
       matrix:
         suite:
           - { id: seeded-d1, label: 'seeded D1', script: 'test:e2e' }
-          - { id: multi-user, label: 'multi-user seed', script: 'test:e2e:seeded' }
+          - { id: multi-user, label: 'multi-user seed', script: 'test:e2e -- --seeded' }
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

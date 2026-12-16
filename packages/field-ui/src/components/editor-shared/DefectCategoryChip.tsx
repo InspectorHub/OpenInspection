@@ -28,7 +28,7 @@ const CATEGORY_TOKENS: Record<string, string> = {
 //
 // fg-2 rather than fg-3 because of the SURFACE: light --ih-fg-3 on
 // --ih-bg-muted is 4.34:1, under the 4.5:1 AA floor that applies to this 9px
-// text. `npm run lint:contrast` cannot see it — the size lives in the template
+// text. `npm run gate -- contrast` cannot see it — the size lives in the template
 // literal below and the colour lives in this constant, and the gate only reads
 // one string literal at a time.
 const DEFAULT_TOKENS = "bg-ih-bg-muted text-ih-fg-2";

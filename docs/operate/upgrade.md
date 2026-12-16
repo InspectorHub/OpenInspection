@@ -32,15 +32,15 @@ Releases are cut automatically by [release-please](https://github.com/googleapis
 git fetch --tags
 git checkout vX.Y.Z          # the release you are upgrading to
 npm install                  # pick up any dependency changes
-npm run db:migrate:remote    # apply new D1 migrations to remote
+npm run db:migrate -- remote    # apply new D1 migrations to remote
 npm run deploy               # build + deploy the single Worker
 ```
 
-- `npm run db:migrate:remote` wraps `wrangler d1 migrations apply DB --remote` (via `scripts/wrangler.mjs`, which resolves your wrangler config). It applies the migrations that have not run yet — and it decides that by **filename**, comparing `migrations/*.sql` against the `d1_migrations` table in your database. It never compares contents. A migration file that was rewritten in place has already "run" by that test, so you get `No migrations to apply!` and a schema that did not move. That is exactly what this release does to an existing database; see [Upgrading across a rebuilt baseline](#upgrading-across-a-rebuilt-baseline).
-- `npm run deploy` builds `server/` (API) + `app/` (SSR) into one Worker and ships it. The pipeline is `build → db:migrate:remote → db:lag → wrangler deploy → jwt:ensure → setup-code:ensure`, so migrations are applied even if you skip the explicit step above — running it first just lets you verify the migration output separately before the build.
+- `npm run db:migrate -- remote` wraps `wrangler d1 migrations apply DB --remote` (via `scripts/wrangler.mjs`, which resolves your wrangler config). It applies the migrations that have not run yet — and it decides that by **filename**, comparing `migrations/*.sql` against the `d1_migrations` table in your database. It never compares contents. A migration file that was rewritten in place has already "run" by that test, so you get `No migrations to apply!` and a schema that did not move. That is exactly what this release does to an existing database; see [Upgrading across a rebuilt baseline](#upgrading-across-a-rebuilt-baseline).
+- `npm run deploy` builds `server/` (API) + `app/` (SSR) into one Worker and ships it. The pipeline is `build → db:migrate -- remote → db:lag → wrangler deploy → jwt:ensure → setup-code:ensure`, so migrations are applied even if you skip the explicit step above — running it first just lets you verify the migration output separately before the build.
 - `db:lag` is the guard in the middle of that pipeline. It queries your database's `d1_migrations` table and prints the number of migrations in this checkout next to the number the database has applied. If a migration in the repo is not applied, or the database carries a name this checkout does not have, it **aborts the deploy before `wrangler deploy` runs**. It compares names, so it cannot see a rebuilt baseline either — one name on each side counts as agreement. Run it on its own any time: `npm run db:lag`.
 
-> Standalone deploys use `wrangler.local.jsonc` for real resource IDs. `npm run deploy` and `npm run db:migrate:remote` both resolve it automatically — no flags needed.
+> Standalone deploys use `wrangler.local.jsonc` for real resource IDs. `npm run deploy` and `npm run db:migrate -- remote` both resolve it automatically — no flags needed.
 
 ---
 
@@ -49,7 +49,7 @@ npm run deploy               # build + deploy the single Worker
 D1 migrations in this project are **forward-only**, matching the schema-first Drizzle policy. `migrations/` currently holds a single regenerated `0000_baseline.sql`; schema work from here adds forward files on top of it.
 
 - There are **no down migrations** and **no downgrade path**. To recover a prior state, restore the D1 export or the Time Travel bookmark you took in [Before upgrading](#before-upgrading).
-- **Never hand-edit a migration that has already been applied — with one exception, which this release used.** For ordinary schema work the rule is absolute: a change is always a new forward migration (`npm run db:generate`). Editing an applied file changes what *new* databases build while leaving every *existing* database untouched, and no tool compares the two. The exception is a deliberate **baseline rebuild**: regenerating `0000_baseline.sql` from the schema and deleting the forward files it now covers, so a fresh install runs one file instead of dozens. That is a hand-edit of an applied migration by any other name, it is done at most once per major release, and it is why existing databases need the one-time reconcile in [Upgrading across a rebuilt baseline](#upgrading-across-a-rebuilt-baseline). Do not do it yourself in a fork you also deploy from.
+- **Never hand-edit a migration that has already been applied — with one exception, which this release used.** For ordinary schema work the rule is absolute: a change is always a new forward migration (`npm run db:schema -- generate`). Editing an applied file changes what *new* databases build while leaving every *existing* database untouched, and no tool compares the two. The exception is a deliberate **baseline rebuild**: regenerating `0000_baseline.sql` from the schema and deleting the forward files it now covers, so a fresh install runs one file instead of dozens. That is a hand-edit of an applied migration by any other name, it is done at most once per major release, and it is why existing databases need the one-time reconcile in [Upgrading across a rebuilt baseline](#upgrading-across-a-rebuilt-baseline). Do not do it yourself in a fork you also deploy from.
 - Because there is no rollback, the pre-upgrade backup is your only safety net — always take it.
 
 ---
@@ -182,7 +182,7 @@ Read the pair like this:
 
 ## Upgrading across a rebuilt baseline
 
-**Do this before `npm run db:migrate:remote` or `npm run deploy`, not after.**
+**Do this before `npm run db:migrate -- remote` or `npm run deploy`, not after.**
 
 A baseline rebuild replaces the *contents* of `migrations/0000_baseline.sql` with one regenerated file and deletes the forward files it now covers — keeping the same filename that was already there. `wrangler d1 migrations apply` compares filenames against the `d1_migrations` table in your database and applies whatever names are missing. After a rebuild both sides say `0000_baseline.sql`, so there is nothing missing, so nothing runs. Your schema stays where it was and the new Worker code is written against where it should have gone.
 
@@ -216,9 +216,9 @@ npx wrangler d1 execute DB --remote --command "SELECT name FROM d1_migrations OR
 
 | What you see | What happens on upgrade |
 |---|---|
-| **A.** One row, `0000_baseline.sql`, nothing else | `db:migrate:remote` prints `No migrations to apply!` **and `db:lag` reports "in sync"** — one name on each side. Nothing stops the deploy. This is the dangerous case, because every tool reports success. |
+| **A.** One row, `0000_baseline.sql`, nothing else | `db:migrate -- remote` prints `No migrations to apply!` **and `db:lag` reports "in sync"** — one name on each side. Nothing stops the deploy. This is the dangerous case, because every tool reports success. |
 | **B.** `0000_baseline.sql` plus numbered rows | `db:lag` fails and aborts the deploy: `N migration(s) APPLIED OUT OF BAND (not in this repo)`. Nothing was applied out of band — those are the names of the files this release deleted. |
-| **C.** No `0000_baseline.sql` row (or no `d1_migrations` table at all) | Your install predates the earlier consolidation. `db:migrate:remote` will try to run the baseline against tables that already exist and fail with `table … already exists`. |
+| **C.** No `0000_baseline.sql` row (or no `d1_migrations` table at all) | Your install predates the earlier consolidation. `db:migrate -- remote` will try to run the baseline against tables that already exist and fail with `table … already exists`. |
 
 Case **A** is where most operators who upgrade tag to tag will be. Treat "no migrations to apply" on this upgrade as a symptom, not as good news.
 
@@ -235,7 +235,7 @@ git fetch --tags
 git log --oneline --diff-filter=D -- 'migrations/*.sql'      # every commit that removed a chain
 git checkout <the newest of those>^                          # the last tree that still carried it
 npm ci
-npm run db:migrate:remote                                    # applies everything your database is missing
+npm run db:migrate -- remote                                    # applies everything your database is missing
 ```
 
 ⚠️ **That log now lists more than one commit — there have been two rebuilds.** Work backwards one rebuild at a time: reconcile onto the *oldest* chain your ledger has not yet crossed, then move to the next. Taking only the newest hands a database that never crossed the 2026-08-13 rebuild a set of filenames renumbered from the ones it remembers, and `wrangler` will try to apply files whose changes it already has.
@@ -254,7 +254,7 @@ Case **C** databases also have to end up with a `d1_migrations` row for the base
 npx wrangler d1 execute DB --remote --command "DELETE FROM d1_migrations WHERE name != '0000_baseline.sql'"
 ```
 
-It edits the ledger only — no table, no column, no row of your data is touched. It leaves the one name this checkout still contains, which `wrangler` already considers applied, so a later `db:migrate:remote` is a clean no-op instead of a failure.
+It edits the ledger only — no table, no column, no row of your data is touched. It leaves the one name this checkout still contains, which `wrangler` already considers applied, so a later `db:migrate -- remote` is a clean no-op instead of a failure.
 
 Run it on a database that is **not** current and you delete the only record of what it is missing. After that, no tool in this repo can tell you — `db:lag` will read "in sync" and mean nothing by it. That is the whole reason step 3 comes first.
 
@@ -334,8 +334,8 @@ Expect `✅ in sync`. On a Case **A** database it said that before you started, 
 npx wrangler d1 export DB --remote --no-data --output live-schema.sql
 
 # a throwaway local database built from migrations/0000_baseline.sql alone.
-# wipe:d1:local erases your LOCAL dev database only — it never touches --remote.
-npm run wipe:d1:local
+# wipe -- local erases your LOCAL dev database only — it never touches --remote.
+npm run wipe -- local
 npm run db:migrate
 npx wrangler d1 export DB --local --no-data --output baseline-schema.sql
 ```
@@ -362,7 +362,7 @@ An upgrade moves three things automatically. Starter content is the fourth thing
 
 | on upgrade | carried? |
 |---|---|
-| database schema | yes — `db:migrate:remote` is in the deploy chain |
+| database schema | yes — `db:migrate -- remote` is in the deploy chain |
 | worker code and UI | yes |
 | required secrets | yes — `jwt:ensure`, `setup-code:ensure` |
 | **starter content** | **no — use Settings → Data → Install what's new** |

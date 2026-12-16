@@ -3,7 +3,7 @@
  *
  * Call sites in `server/api/**` must not touch `c.env.PHOTOS` / `EXPORTS_BUCKET`
  * bindings directly; go through a service that uses these helpers, or call
- * them here. The `lint:provider-helpers` gate freezes existing binding hits
+ * them here. The `gate -- provider-helpers` gate freezes existing binding hits
  * and fails on new ones (`scripts/check-provider-helpers.mjs`).
  *
  * Wrapping rather than re-implementing: these are one-liners so metering,

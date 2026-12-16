@@ -13,7 +13,7 @@ import type {
 
 type Client = ReturnType<typeof hc<MessageTemplatesApi>>;
 
-// Compile-time only (run by `npm run test:types`). Expected shapes come from the zod schemas the
+// Compile-time only (run by `npm run type-check -- types`). Expected shapes come from the zod schemas the
 // routes declare, so a route missing from `messageTemplateRouteConfigs`, or an input/output that
 // stops following its schema, fails here.
 describe('MessageTemplatesApi client (derived from the route configs)', () => {

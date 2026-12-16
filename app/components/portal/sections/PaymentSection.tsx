@@ -25,7 +25,7 @@
  * (read inside the click handler, never at render → SSR-safe). Standalone that is
  * the invoice page; inline that is the Hub's `?section=payment` tab.
  *
- * lint:ds — only `ih-*` design tokens; raw Tailwind colors are forbidden.
+ * gate -- ds — only `ih-*` design tokens; raw Tailwind colors are forbidden.
  */
 import { brandTokens, type TenantBrand } from "~/lib/brand";
 import { m } from "~/paraglide/messages";

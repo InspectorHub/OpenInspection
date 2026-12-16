@@ -135,7 +135,7 @@ response body.
 - `server/lib/ai/connection-test.ts` — the Test connection probe
 - `server/lib/ai/capability-policy.ts` — what a tier may use
 - `server/lib/ai/metering.ts` — the two meters above
-- `server/lib/ai/output-classification.ts` — gated by `lint:ai-classification`
+- `server/lib/ai/output-classification.ts` — gated by `gate -- ai-classification`
 
 ## Related
 

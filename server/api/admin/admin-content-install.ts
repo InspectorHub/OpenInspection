@@ -25,7 +25,7 @@ import { NO_STARTER_CONTENT, STARTER_CONTENT_VERSION } from '../../services/star
  *
  * WHY THIS EXISTS. The seeder was anchored to `/setup`, which refuses forever
  * once a tenant user exists, so content only ever arrived on day one. An upgrade
- * carries schema (`db:migrate:remote` is in the deploy chain) and code, and
+ * carries schema (`db:migrate -- remote` is in the deploy chain) and code, and
  * carried no content at all. This is the missing third thing.
  *
  * WHAT IT DOES NOT DO. The skip check is by NAME, so this ADDS what is new and

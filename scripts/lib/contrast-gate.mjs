@@ -161,7 +161,7 @@ export function findViolations({ css, files, debt = KNOWN_DEBT, palette = PALETT
 
       for (const token of tokens) {
         const prop = alias.get(token);
-        if (!prop) continue; // not a colour alias — lint:ds owns that
+        if (!prop) continue; // not a colour alias — gate -- ds owns that
         checked++;
         const fgHexes = hexes(prop);
         const failures = [];

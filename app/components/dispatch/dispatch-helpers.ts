@@ -76,7 +76,7 @@ export function minutesOfDay(hhmm: string | undefined): number | null {
   return hours * 60 + mins;
 }
 
-/** 12-hour gutter label, assembled rather than formatted — see `lint:i18n`. */
+/** 12-hour gutter label, assembled rather than formatted — see `gate -- i18n`. */
 export function hourLabel(hour: number): { hour12: number; meridiem: "AM" | "PM" } {
   const hour12 = hour % 12 === 0 ? 12 : hour % 12;
   return { hour12, meridiem: hour >= 12 ? "PM" : "AM" };
@@ -320,7 +320,7 @@ export function currentStartMs(item: DispatchItem, anchors: Pick<DispatchPayload
   return minuteToEpochMs(anchors, minute);
 }
 
-/** `HH:MM` for a minute-of-day — assembled, never formatted (see `lint:i18n`). */
+/** `HH:MM` for a minute-of-day — assembled, never formatted (see `gate -- i18n`). */
 export function minuteToHm(minute: number): string {
   const h = Math.floor(minute / 60) % 24;
   return `${String(h).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;

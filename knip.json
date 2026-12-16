@@ -68,6 +68,8 @@
     "tailwindcss",
     "miniflare",
     "lint-staged",
+    // Spawned by path from scripts/run-gates.mjs and scripts/gate.mjs (the dup gate).
+    "jscpd",
     "cloudflare",
     "@inlang/plugin-message-format",
     // Path aliases (tsconfig paths and vite aliases), not packages.

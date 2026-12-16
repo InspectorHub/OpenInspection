@@ -35,7 +35,8 @@ const BUCKETS = [`${PROJECT_SLUG}-photos`];
 const WORKER_NAME = PROJECT_SLUG;
 
 const isForce = args.includes('--force') || args.includes('-y') || args.includes('--yes');
-const isLocal = args.includes('--local');
+// `npm run setup -- local` (positional) or the --local flag; bare `setup` is the Cloudflare run.
+const isLocal = args.includes('--local') || args.includes('local');
 
 // Metadata for automated resource provisioning
 

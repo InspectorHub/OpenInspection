@@ -2,7 +2,7 @@
  * One template item, as it goes on the wire.
  *
  * -- WHY THIS IS ITS OWN MODULE ---------------------------------------------
- * It is the mirror `lint:item-key-parity` reads, and it is the mirror that has
+ * It is the mirror `gate -- item-key-parity` reads, and it is the mirror that has
  * failed most quietly: the object is built key by key, so a key this function
  * does not name is a key the editor silently never saves. `number` spent its
  * whole life on the wrong side of that line — present on the authority type,

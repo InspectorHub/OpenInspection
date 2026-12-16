@@ -20,8 +20,10 @@ const CONFIG_PATH = path.resolve(getArg('--config') || 'wrangler.local.jsonc');
 const PROJECT_SLUG = getArg('--name') || 'openinspection';
 
 // Project Context (Initialized via Args or Fallback)
-const isForce = args.includes('--force') || args.includes('-y') || args.includes('--yes');
-const isLocal = args.includes('--local');
+// `npm run teardown -- local` (positional) preserves the old local script,
+// which also forced; bare `teardown` is the Cloudflare run.
+const isLocal = args.includes('--local') || args.includes('local');
+const isForce = args.includes('--force') || args.includes('-y') || args.includes('--yes') || args.includes('local');
 
 // Global state for discovered resources
 const discovered = {
@@ -276,7 +278,7 @@ async function executeTeardown() {
         console.log("\n╔══════════════════════════════════════════════════════╗");
         console.log("║  ✓ Local Teardown Complete                           ║");
         console.log("╚══════════════════════════════════════════════════════╝");
-        console.log("\n  Run 'npm run setup:local' to re-initialize.\n");
+        console.log("\n  Run 'npm run setup -- local' to re-initialize.\n");
         return;
     }
 
@@ -325,7 +327,7 @@ async function executeTeardown() {
     }
 
     // 5. Remove wrangler.local.jsonc — it's gitignored and re-bootstrapped from
-    // the committed placeholder wrangler.jsonc on the next `npm run setup:cloudflare`,
+    // the committed placeholder wrangler.jsonc on the next `npm run setup -- cloudflare`,
     // so we don't need to scrub IDs in-place anymore.
     step("Step 5: Removing wrangler.local.jsonc...");
     if (fs.existsSync(CONFIG_PATH)) {

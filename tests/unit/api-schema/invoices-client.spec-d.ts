@@ -20,7 +20,7 @@ type Client = ReturnType<typeof hc<InvoicesApi>>;
 // hc adds $url and $path helpers next to the methods; they are not routes. Routes at the root path sit under 'index'.
 type Keys<T> = Exclude<keyof T, '$url' | '$path'>;
 
-// Compile-time only (run by `npm run test:types`). `InvoicesApi` is derived from `invoiceRouteParts`: one child router
+// Compile-time only (run by `npm run type-check -- types`). `InvoicesApi` is derived from `invoiceRouteParts`: one child router
 // (the payment ledger, mounted at the root and registered first) followed by the router's own routes. A mount left
 // out of the list, or a route left out of it, fails here. Expected shapes come from the zod schemas.
 describe('InvoicesApi client (payment ledger mounted at the root, plus own routes)', () => {

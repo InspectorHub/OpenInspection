@@ -5,7 +5,7 @@
 //
 // `mayAuthorRepairActionTag` is deliberately NOT re-exported yet: nothing in the
 // UI reads it until the tag control exists, and an unused re-export is what
-// `lint:deadcode` is for. Add it here — do not inline the rule — when the
+// `gate -- deadcode` is for. Add it here — do not inline the rule — when the
 // control lands.
 
 export {

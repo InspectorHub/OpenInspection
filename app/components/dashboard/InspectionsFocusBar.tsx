@@ -32,7 +32,7 @@ export function InspectionsFocusBar({ focus }: { focus: StatFocus | null }) {
                 both were WORSE than the controls beside them (Dismiss 4.76, tab
                 strip 4.55) — so this was a deficit introduced here, not the
                 design system's baseline. `text-ih-fg-2` measures 7.24 on this
-                background. `lint:contrast` reads the stylesheet and stays green
+                background. `gate -- contrast` reads the stylesheet and stays green
                 on all of it. */}
             <span className="rounded-full bg-ih-bg-muted px-2 py-0.5 text-[12px] font-bold text-ih-fg-2">
                 {FOCUS_LABELS[focus]()}

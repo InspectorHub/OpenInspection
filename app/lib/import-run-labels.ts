@@ -73,7 +73,7 @@ export const STATUS_LABEL: Record<string, () => string> = {
  * The four settled states share `info` rather than taking Pill's muted greys,
  * for a measured reason: `gen` / `ni` / `neutral` are all
  * `bg-ih-bg-muted text-ih-fg-3`, which composites to 4.34:1 on a card at the
- * chip's 11px — under AA, and invisible to `lint:contrast`, which reads the
+ * chip's 11px — under AA, and invisible to `gate -- contrast`, which reads the
  * stylesheet and never composites the chip over the surface beneath it. The
  * distinction between "Undone", "Abandoned" and "Expired" is carried by the
  * word, which is the part that actually says what happened.

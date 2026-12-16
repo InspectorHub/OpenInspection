@@ -394,7 +394,7 @@ export function CannedCommentTabs({
                       {/* fg-3, not fg-4: fg-4 measured 2.64:1 against the selected
                           row's tinted background at 11px, under the 4.5:1 AA floor
                           for small text, while the comment line above measures 4.9.
-                          `lint:contrast` cannot see this — it reads the stylesheet,
+                          `gate -- contrast` cannot see this — it reads the stylesheet,
                           not a background composited from a row tint at runtime. */}
                       {cd.trade && DEFECT_TRADE_LABELS[cd.trade] && (
                         <p className="text-[11px] mt-0.5 text-ih-fg-3">

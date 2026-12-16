@@ -11,7 +11,7 @@
  * Each block owns its OWN fetchers: two blocks shared one fetcher would cancel
  * each other's in-flight submit (see reference_rr_shared_fetcher_abort).
  *
- * lint:ds — only `ih-*` design tokens; raw Tailwind colors are forbidden.
+ * gate -- ds — only `ih-*` design tokens; raw Tailwind colors are forbidden.
  */
 import { useState } from "react";
 import { useFetcher } from "react-router";

@@ -35,7 +35,7 @@ function chosen(value: ItemAttributeValue): string[] {
  * #ffffff) and **3.07:1 in dark** (#64748b on #1e293b), against a 4.5:1
  * requirement. `--ih-fg-3` clears both -- 4.76:1 light, 5.71:1 dark.
  *
- * `lint:contrast` is green either way, and its own header says why: it only
+ * `gate -- contrast` is green either way, and its own header says why: it only
  * scores a class string that sets BOTH a colour and a size, and these labels
  * set only the colour -- the 11px comes from the grid wrapper. That header
  * counts 119 such `text-ih-fg-4`-on-a-card strings tree-wide and calls the

@@ -9,7 +9,7 @@
  * `coverFailed` flag is React state, never a DOM mutation, and it is local to
  * this block: nothing else on the report reads it.
  *
- * lint:ds — only `ih-*` design tokens; raw Tailwind colors are forbidden.
+ * gate -- ds — only `ih-*` design tokens; raw Tailwind colors are forbidden.
  */
 import { useState } from "react";
 import { m } from "~/paraglide/messages";

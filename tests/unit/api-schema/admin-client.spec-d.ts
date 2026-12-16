@@ -12,7 +12,7 @@ import type {
 
 type Client = ReturnType<typeof hc<AdminApi>>;
 
-// Compile-time only (run by `npm run test:types`). `AdminApi` is derived from `adminRouteParts`, a list of
+// Compile-time only (run by `npm run type-check -- types`). `AdminApi` is derived from `adminRouteParts`, a list of
 // sixteen mounted child routers, so a mount left out of that list, or mounted at the wrong prefix, fails
 // here. The expected shapes come from the zod schemas the routes declare, not from literals.
 describe('AdminApi client (derived from the mounted child routers)', () => {

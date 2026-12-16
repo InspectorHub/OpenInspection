@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Live drift gate (`db:check`): prove the Drizzle schema and the committed
+ * Live drift gate (`db:schema -- check`): prove the Drizzle schema and the committed
  * migrations/ produce the SAME structural schema (columns / types / constraints
  * / indexes / FKs — semantic, not DDL text). Regenerates a baseline from the
  * schema into drizzle-tmp/ and diffs its PRAGMA introspection against
@@ -44,7 +44,7 @@ const KNOWN_ACCEPTED = {
 };
 
 // Regenerate the baseline from the CURRENT Drizzle schema so this doubles as a
-// live drift gate (db:check): migrations/ vs schema must stay structurally equal.
+// live drift gate (db:schema -- check): migrations/ vs schema must stay structurally equal.
 console.log('Regenerating baseline from server/lib/db/schema…');
 rmSync(join(root, 'drizzle-tmp'), { recursive: true, force: true });
 execSync('npx drizzle-kit generate --config drizzle.config.trial.ts', { cwd: root, stdio: 'ignore' });
@@ -106,7 +106,7 @@ console.log(`\nTables: hand=${tablesA.length} generated=${tablesB.length}`);
 const acceptedLost = onlyA.filter((t) => KNOWN_ACCEPTED.lostTables.has(t));
 const unexpectedLost = onlyA.filter((t) => !KNOWN_ACCEPTED.lostTables.has(t));
 if (unexpectedLost.length) console.log(`  ✘ ONLY in hand-written (LOST, UNEXPECTED): ${unexpectedLost.join(', ')}`);
-// A schema table with no migration is always a real failure (needs db:generate).
+// A schema table with no migration is always a real failure (needs db:schema -- generate).
 if (onlyB.length) console.log(`  ✘ ONLY in generated (NEW table, MISSING migration): ${onlyB.join(', ')}`);
 
 let diffs = 0;          // unexpected, actionable diffs
@@ -147,6 +147,6 @@ if (unexpected === 0) {
   console.log(`\n✅ No unexpected drift${extra ? ` (${extra} known-accepted exception${extra === 1 ? '' : 's'})` : ''} — migrations and schema are in sync.`);
   process.exit(0);
 } else {
-  console.log(`\n⚠️  ${unexpected} UNEXPECTED drift item(s) — resolve (db:generate) or, if truly unfixable on D1, add to the KNOWN_ACCEPTED allowlist with a cited reason.`);
+  console.log(`\n⚠️  ${unexpected} UNEXPECTED drift item(s) — resolve (db:schema -- generate) or, if truly unfixable on D1, add to the KNOWN_ACCEPTED allowlist with a cited reason.`);
   process.exit(1);
 }

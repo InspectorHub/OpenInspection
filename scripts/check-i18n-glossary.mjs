@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * i18n — glossary conformance gate (`lint:i18n-glossary`).
+ * i18n — glossary conformance gate (`gate -- i18n-glossary`).
  *
  * `docs/develop/conventions/i18n-glossary.md` fixes one es-419 equivalent per product
  * term. A glossary nobody checks is a suggestion, and 4,300 keys translated

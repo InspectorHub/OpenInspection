@@ -25,7 +25,7 @@
  * reader is shown the ENGLISH notice, and that is correct rather than a gap:
  * the English is the record, so showing it is showing the thing itself.
  *
- * lint:ds — only `ih-*` design tokens; raw Tailwind colors are forbidden.
+ * gate -- ds — only `ih-*` design tokens; raw Tailwind colors are forbidden.
  */
 import { m } from "~/paraglide/messages";
 import { useAnchorId } from "./report-half-scope";

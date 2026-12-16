@@ -11,7 +11,7 @@ It is green, and prints its two counts side by side when it runs — the rules i
 holds and the columns explicitly ruled out of scope. Those numbers are not
 quoted here: this document was written when they were `44 rules, 57 out-of-scope
 declarations`, and by the time anyone read that sentence they had roughly
-doubled. Run `npm run lint:erasure` for the current pair.
+doubled. Run `npm run gate -- erasure` for the current pair.
 
 This document exists because that sentence is easy to read as "erasure covers
 the schema", and it does not mean that. It means no column *whose name the

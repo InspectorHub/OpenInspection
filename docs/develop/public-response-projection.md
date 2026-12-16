@@ -24,7 +24,7 @@ every top-level key of the report and rebuilds the inspection, sign-off and docu
 
 ## The gate
 
-`npm run lint:public-projection` (`scripts/check-public-projection.mjs`, push rung) reads the route modules that serve public
+`npm run gate -- public-projection` (`scripts/check-public-projection.mjs`, push rung) reads the route modules that serve public
 and token-gated routes and reports each response (`c.json`, `sendSuccess`, `respondRelativizedJson(ctx, body, tenantId)`, `Response.json`,
 `new Response(JSON.stringify(...))`)
 whose data is a bare row, a property or spread of one, or the result of a call that is not a known projection. It looks at every
@@ -50,7 +50,7 @@ property of the response object, not only `data`.
 - **Both numbers every run:** the findings and the baseline are printed together.
 - **Baseline:** findings that existed when a module joined the gate are frozen per file in
   `scripts/public-projection-baseline.json`. The baseline is per file and nets out: a fix and a new finding in the same file leave
-  the count unchanged. It may only shrink: `npm run lint:public-projection -- --write-baseline` lowers it and refuses to
+  the count unchanged. It may only shrink: `npm run gate -- public-projection --write-baseline` lowers it and refuses to
   raise it.
 - **Limits:** the gate reads declarations, not data flow. It looks at every level of the response object, and follows a
   conditional, a `.map` callback and a function of the same file into the literal they return: every property of that literal

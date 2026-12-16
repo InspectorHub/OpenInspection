@@ -4,7 +4,7 @@
  *
  * ## The blind spot this closes
  *
- * `lint:unwired` asks whether the running product can reach a MODULE. It is a
+ * `gate -- unwired` asks whether the running product can reach a MODULE. It is a
  * good question and it is answered at file granularity, which means it could
  * never have caught the defect that prompted this gate.
  *
@@ -24,7 +24,7 @@
  * either debt or a defect, and this repo's ledger says the second often enough
  * to be worth a gate.
  *
- * "Non-test" is load-bearing and is the same choice `lint:unwired` makes. A
+ * "Non-test" is load-bearing and is the same choice `gate -- unwired` makes. A
  * field kept alive only by its own spec is precisely the shape being hunted:
  * `TemplateSchema.schemaVersion` is declared in three separate type files and
  * every mention outside those declarations is in a `.test.` file.
@@ -142,7 +142,7 @@ const FILES = execFileSync('git', ['ls-files', '--cached', '--others', '--exclud
     .filter((f) => !f.endsWith('.d.ts'));
 
 /**
- * Modules `lint:unwired` already owns.
+ * Modules `gate -- unwired` already owns.
  *
  * A field in a module the product cannot reach is not a second finding — it is
  * the same one, counted once per property, split across two baselines so that

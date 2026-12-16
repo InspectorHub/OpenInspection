@@ -3,7 +3,7 @@
  *
  * Deliberately NOT `TemplateItem`. The report prints answers, not authoring
  * affordances, so it reads a handful of keys on purpose -- and that purpose is
- * declared to `lint:item-key-parity` rather than left to be re-derived by
+ * declared to `gate -- item-key-parity` rather than left to be re-derived by
  * whoever next wonders why `attributes` is missing.
  *
  * These lived inside `getReportData` in `inspection-report.service.ts`. They

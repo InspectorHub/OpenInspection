@@ -68,7 +68,7 @@ OpenInspection is [open source home inspection software](https://inspectorhub.io
 Run it hosted, or deploy it yourself — two ways to set up a new instance, then two ways to deploy updates. Pick what fits you:
 
 - **Not a developer?** Use the hosted service (§1) or the zero-setup deploy (§2). Both work entirely in your browser — no terminal, no code.
-- **A developer?** Let `setup:cloudflare` provision the resources for you (§3). Once your instance is running, deploy updates either locally with `npm run deploy` (§3) or from a GitHub fork with CI checks (§4). Read [upgrade.md](docs/operate/upgrade.md) before any update.
+- **A developer?** Let `setup -- cloudflare` provision the resources for you (§3). Once your instance is running, deploy updates either locally with `npm run deploy` (§3) or from a GitHub fork with CI checks (§4). Read [upgrade.md](docs/operate/upgrade.md) before any update.
 
 ### 1. Try the hosted service (no deployment)
 
@@ -88,13 +88,13 @@ Deep dive: [`docs/operate/deploy.md`](docs/operate/deploy.md).
 git clone https://github.com/InspectorHub/OpenInspection
 cd OpenInspection
 npm install
-npm run setup:cloudflare    # provisions D1/KV (incl. OAUTH_KV)/R2/queues + writes real IDs to a gitignored wrangler.local.jsonc
+npm run setup -- cloudflare    # provisions D1/KV (incl. OAUTH_KV)/R2/queues + writes real IDs to a gitignored wrangler.local.jsonc
 npm run deploy              # full react-router build, then wrangler deploy
 ```
 
-- `npm run setup:cloudflare` (`scripts/setup-cloudflare.js`) provisions the Cloudflare resources and writes their real IDs into a gitignored `wrangler.local.jsonc` (bootstrapped from the committed placeholder `wrangler.jsonc`). If you first deployed with the one-click wizard, the same command **can adopt those resources, but only by name**: it looks for the default names and creates new resources when they do not match (a new `OAUTH_KV` would lose existing OAuth grants). Pass the wizard's names with `--name` / `--db-name` / `--kv-name` / `--oauth-kv-name` and check the setup output — see [Switching between setup paths](docs/operate/deploy.md#switching-between-setup-paths).
+- `npm run setup -- cloudflare` (`scripts/setup-cloudflare.js`) provisions the Cloudflare resources and writes their real IDs into a gitignored `wrangler.local.jsonc` (bootstrapped from the committed placeholder `wrangler.jsonc`). If you first deployed with the one-click wizard, the same command **can adopt those resources, but only by name**: it looks for the default names and creates new resources when they do not match (a new `OAUTH_KV` would lose existing OAuth grants). Pass the wizard's names with `--name` / `--db-name` / `--kv-name` / `--oauth-kv-name` and check the setup output — see [Switching between setup paths](docs/operate/deploy.md#switching-between-setup-paths).
 - Use `npm run deploy`, **not** raw `wrangler deploy` — the npm script runs the full `react-router build` (bundling `server/` API + `app/` SSR into one worker) before deploying. Its tail then runs idempotent ensure-steps that provision the JWT keypair and **print the `SETUP_CODE` in the deploy output** if one is not already set (it never overwrites an existing value). Visit `/setup` with that code for your first login.
-- `setup:cloudflare` also creates the two background queues (`openinspection-cron`, `openinspection-word-export`) on first run and reuses them afterwards — no manual queue command needed. They are account-shared, so a second deployment in the same account uses the existing ones; details in the deploy guide.
+- `setup -- cloudflare` also creates the two background queues (`openinspection-cron`, `openinspection-word-export`) on first run and reuses them afterwards — no manual queue command needed. They are account-shared, so a second deployment in the same account uses the existing ones; details in the deploy guide.
 - For local development, use `npm run dev:hmr` (Vite dev server with hot module replacement, port 5173) for the fast iteration loop, or `npm run dev` (build-based — `react-router build` then `wrangler dev` on port 8787) to run the real bundled worker.
 
 ### 4. Deploy from a fork (GitHub Actions)
@@ -104,7 +104,7 @@ GitHub Actions path below. If you would rather run the build and deploy on
 GitHub's runners, fork this repository and use its `Deploy` workflow. It runs
 only when you trigger it by hand and deploys your own instance
 (`target=standalone`). One local command is still required: `npm run
-setup:cloudflare`, whose generated config you paste into the fork's
+setup -- cloudflare`, whose generated config you paste into the fork's
 `WRANGLER_LOCAL_JSONC` secret — the workflow deploys, it does not provision
 resources. Set `SETUP_CODE` yourself with `wrangler secret put SETUP_CODE`
 before the first dispatch: the workflow never generates it, because a public
@@ -126,7 +126,7 @@ Architecture overview: [`docs/develop/architecture.md`](docs/develop/architectur
 - [Upgrading](docs/operate/upgrade.md) — upgrade an existing deployment to a newer release
 - [User guide](https://inspectorhub.io/docs) — the inspection workflow end to end, for hosted and self-hosted alike
 - [Architecture](docs/develop/architecture.md) — module map, request flow, cost model
-- [Design System](docs/develop/design-system.md) — tokens, shared-ui components, dark mode, `lint:ds`
+- [Design System](docs/develop/design-system.md) — tokens, shared-ui components, dark mode, `gate -- ds`
 - [Contributing](CONTRIBUTING.md) — code conventions and PR process, including the [Versioning & Deprecation Policy](CONTRIBUTING.md#versioning--deprecation-policy)
 - [Community](docs/community.md) — Discussions categories and where to talk
 

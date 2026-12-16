@@ -1,4 +1,4 @@
-// Shared parsing + predicate helpers for lint:platform-defaults.
+// Shared parsing + predicate helpers for gate -- platform-defaults.
 // Split out of scripts/check-platform-defaults.mjs at the 400-line ceiling;
 // the CLI driver and its self-test live there and in ./platform-defaults-selftest.mjs.
 // Behavior-preserving move: no logic changed, only the module boundary.

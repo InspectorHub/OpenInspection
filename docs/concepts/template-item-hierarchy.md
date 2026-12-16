@@ -206,7 +206,7 @@ in `ITEM_KEYS` and in the report projection — and in neither the editor's own 
 its save serializer. Authoring a display number therefore *lost* it, with no error
 anywhere. Several `options` sub-keys went the same way.
 
-`npm run lint:item-key-parity` (`scripts/check-item-key-parity.mjs`, pre-commit rung)
+`npm run gate -- item-key-parity` (`scripts/check-item-key-parity.mjs`, pre-commit rung)
 now pins the seven together. It does **not** demand identical key sets, because the
 report projection deliberately reads a handful of keys and does not want `attributes`;
 demanding equality would be wrong rather than strict. The rule is:

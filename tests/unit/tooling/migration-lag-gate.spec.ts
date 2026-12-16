@@ -1,11 +1,11 @@
 /**
  * Unit tests for the migration-lag gate (`scripts/check-migration-lag.mjs`).
  *
- * The gate answers ONE question `db:check` never asked: does the target D1
+ * The gate answers ONE question `db:schema -- check` never asked: does the target D1
  * database's `d1_migrations` table contain every migration committed to this
  * repo? On 2026-08-09 the SaaS core database was six migrations behind the
  * repo's head, and nothing in CI, pre-push, or the release skills could see
- * it — `db:check` compares the Drizzle schema against `migrations/`, and both
+ * it — `db:schema -- check` compares the Drizzle schema against `migrations/`, and both
  * of those live in the repo. The 2026-08-12 squash later collapsed that whole
  * numbered chain into a single `0000_baseline.sql`, so the fixtures below are
  * built from today's one-file shape rather than the numbered filenames the
@@ -298,7 +298,7 @@ describe('check-migration-lag: the CLI exit code is the contract', () => {
  * A 7403 is an UNRESOLVED ACCOUNT, and the gate must not let it read as a dead
  * token.
  *
- * Hit 2026-09-09 during a release: `db:lag:saas` died on "The given account is
+ * Hit 2026-09-09 during a release: `db:lag -- saas` died on "The given account is
  * not valid or is not authorized to access this service [code: 7403]" and the
  * gate's fail-closed line ("Refusing to report no lag for a database this gate
  * could not read") was correct but gave no cause. The obvious reading —

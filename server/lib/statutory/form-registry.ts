@@ -138,7 +138,7 @@ export interface StatutoryFormVersion {
      * reports a withdrawal reads the reason from here rather than inventing a
      * single sentence for both.
      *
-     * A withdrawn revision STAYS in the catalogue. `lint:statutory-additive`
+     * A withdrawn revision STAYS in the catalogue. `gate -- statutory-additive`
      * forbids a revision DISAPPEARING, not a revision being withdrawn: removing
      * it would break re-issuing every report already produced from it, and those
      * reports are official documents already in other people's hands.

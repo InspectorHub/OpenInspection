@@ -9,7 +9,7 @@ import { z } from '@hono/zod-openapi';
  * depends on a sibling: `50` is half the price under one type and fifty cents
  * under another, and no type system objects. See `lib/billing/deposit-policy.ts`
  * for why this is one refined object rather than the discriminated union the
- * same reasoning would otherwise produce (measured `type-check:app` heap cost
+ * same reasoning would otherwise produce (measured `type-check -- app` heap cost
  * through the hono/client RPC type — `service.schema.ts` records the incident).
  *
  * NOT `.strict()`: this object round-trips through settings forms that echo

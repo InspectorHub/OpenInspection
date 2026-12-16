@@ -8,7 +8,7 @@
  * There is no `showEstimates` prop any more: the panel used it to print a price
  * per row, and the server emits no item-level estimate to print.
  *
- * lint:ds — only `ih-*` design tokens; raw Tailwind colors are forbidden.
+ * gate -- ds — only `ih-*` design tokens; raw Tailwind colors are forbidden.
  */
 import { Icon } from "@core/shared-ui";
 import { m } from "~/paraglide/messages";

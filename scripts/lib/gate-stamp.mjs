@@ -3,7 +3,7 @@
  *
  * The gate ladder (`.claude/skills/gate-ladder`) says: do not run a gate the
  * next automatic rung will run. That is a rule people have to remember, and it
- * drifted within the session that wrote it — `lint:filesize` got run four
+ * drifted within the session that wrote it — `gate -- filesize` got run four
  * times in one task, and a full `type-check` was run by hand seconds before
  * the hook ran its own.
  *

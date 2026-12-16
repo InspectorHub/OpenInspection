@@ -7,7 +7,7 @@ worker-runtime, contract, end-to-end and type-level — each pinned to a
 canonical reference for the three things you need to get right: **where a spec
 lives**, **how to write it**, and **how the run is initialized**.
 
-The layout is enforced — `npm run lint:tests` (`scripts/check-test-layout.mjs`)
+The layout is enforced — `npm run gate -- tests` (`scripts/check-test-layout.mjs`)
 fails the build on a misplaced spec, and it runs in `npm run lint` (CI's
 `lint-gates` job, and by hand; it is not in the pre-commit rung).
 
@@ -20,9 +20,9 @@ broken detector cannot silently pass.
 
 Collection is enforced in **both** directions, by two gates rather than one:
 
-- `npm run lint:tests` proves every literal `testMatch` in `playwright.config.ts`
+- `npm run gate -- tests` proves every literal `testMatch` in `playwright.config.ts`
   resolves to a file that exists — a project may not point at nothing.
-- `npm run lint:e2e-coverage` (`scripts/check-e2e-spec-coverage.mjs`) proves the
+- `npm run gate -- e2e-coverage` (`scripts/check-e2e-spec-coverage.mjs`) proves the
   reverse: every spec in `tests/e2e/` is collected by some config. A spec nobody
   collects never runs, and a spec that never runs looks exactly like a spec that
   passes. It asks Playwright (`--list`) instead of re-reading `testMatch`, so it
@@ -41,9 +41,9 @@ Collection is enforced in **both** directions, by two gates rather than one:
 | `tests/unit/<domain>/**/*.spec.ts` | api/service unit | `test:unit` | `vitest.api.config.ts` | node (+ better-sqlite3) |
 | `tests/workers/**/*.spec.ts` | worker-runtime | `test:workers` | `vitest.workers.config.ts` | real `workerd` |
 | `tests/contract/<party>/*.contract.spec.ts` | contract (offline) | `test:contract` | `vitest.contract.config.ts` | node, no network |
-| `tests/contract/<party>/*.live.spec.ts` | contract (live) | `test:contract:live` | `vitest.contract.live.config.ts` | node + the real third-party API |
-| `tests/e2e/*.spec.ts` | end-to-end | `test:e2e` · `test:e2e:seeded` | `playwright.config.ts` (seeds real D1) · `playwright.seeded.config.ts` | built worker + browser |
-| `tests/**/*.spec-d.ts` | type-level | `test:types` | `vitest.typecheck.config.ts` | tsc typecheck |
+| `tests/contract/<party>/*.live.spec.ts` | contract (live) | `test:contract -- --live` | `vitest.contract.live.config.ts` | node + the real third-party API |
+| `tests/e2e/*.spec.ts` | end-to-end | `test:e2e` · `test:e2e -- --seeded` | `playwright.config.ts` (seeds real D1) · `playwright.seeded.config.ts` | built worker + browser |
+| `tests/**/*.spec-d.ts` | type-level | `type-check -- types` | `vitest.typecheck.config.ts` | tsc typecheck |
 
 ### Choosing a home for a new spec
 
@@ -66,7 +66,7 @@ Collection is enforced in **both** directions, by two gates rather than one:
    exercises the actual database.
 
 More than one Playwright config reads that directory, and a spec belongs to
-exactly one of them. `npm run lint:e2e-coverage` prints the full list on every
+exactly one of them. `npm run gate -- e2e-coverage` prints the full list on every
 run — which config collects a spec, which one OWNS it, and which npm script (if
 any) runs it — so read its output rather than a list copied into this page.
 
@@ -142,7 +142,7 @@ tests/
   the two exceptions below), hand-made React root or
   wall-clock bound, and reaches no module that keeps state (type-only imports are not followed).
   The manifest splits the shareable specs by the environment their docblock declares, and the
-  gate fails when a spec sits in the wrong list. `npm run lint:web-isolation` fails when a listed
+  gate fails when a spec sits in the wrong list. `npm run gate -- web-isolation` fails when a listed
   spec breaks those rules; `npm run gen:web-isolation` regenerates the lists (a spec that passes
   the rules but fails or flakes when shared goes under `forcedIsolated` with a reason, and stays
   there). A new spec is isolated until the generator lists it, so nothing breaks by default.
@@ -150,7 +150,7 @@ tests/
   `vi.useRealTimers()` and `localStorage.clear()` in an `afterEach` for every project, so a shared
   spec may use fake timers (installed per test, not once in `beforeAll`) and write `localStorage`
   without leaving anything for the next file. `SETUP_RESETS` in `scripts/lib/web-isolation.mjs`
-  names each exemption and `npm run lint:web-isolation` fails if the setup file stops making the
+  names each exemption and `npm run gate -- web-isolation` fails if the setup file stops making the
   call. `sessionStorage`, `indexedDB`, spies on browser objects and timers installed in
   `beforeAll` are still rejected. A spy on an object the spec builds itself (a fake data source)
   still needs `vi.restoreAllMocks()` in an `afterEach` for the rule to pass.
@@ -180,7 +180,7 @@ tests/
   worker would get it) and then fails the test if `<body>` still has children, an overlay layer is
   still registered, the scroll lock is still on `<body>`, or `data-mobile-nav` is still on
   `<html>`. A leaked mount therefore fails in the spec that leaked it, not in its neighbour.
-- **CI re-runs the two shared web projects shuffled** (`npm run test:web:shared-shuffled`, same
+- **CI re-runs the two shared web projects shuffled** (`npm run test:web -- --shared-shuffled`, same
   `--shard=N/4` flag, applied to the shared projects alone, so a file can sit on a different shard
   number than in the main run). The seed is printed at the START of the run. To replay a failure:
   `npx vitest run --config vitest.config.ts --project web-node-shared --project web-dom-shared --sequence.shuffle --sequence.seed=<seed> --maxWorkers=1`
@@ -205,7 +205,7 @@ tests/
   graph, which removes most of the import cost) and `api-isolated` is the historical
   one-fresh-graph-per-file behaviour. A spec is shareable only if it has no module mock,
   registry reset, global or env write, fake timers or `@vitest-environment` docblock and
-  reaches no module that keeps state. `npm run lint:unit-isolation` fails when a listed
+  reaches no module that keeps state. `npm run gate -- unit-isolation` fails when a listed
   spec breaks those rules; `npm run gen:unit-isolation` regenerates the list (a spec that
   passes the rules but fails or flakes when shared goes under `forcedIsolated` with a
   reason, and stays there). A new spec is isolated until the generator lists it, so
@@ -215,7 +215,7 @@ tests/
   `RESET_BY_SHARED_SETUP` (real state with an exported reset that `tests/unit/setup-shared.ts` calls after
   every file of `api-shared`: the Google service-account token cache, the last-active debounce, the CSP
   report sampling window), or `KNOWN_MUTABLE_MODULES` (state the patterns cannot see; keeps every spec that
-  reaches it isolated). `lint:unit-isolation` fails when the setup file stops calling a reset it is promised.
+  reaches it isolated). `gate -- unit-isolation` fails when the setup file stops calling a reset it is promised.
   A test helper that trips a text rule without being a hazard is listed under `VETTED_HELPERS` with its
   reason (the tenant-email harness's fetch double, which its `close()` undoes). The setup file also unstubs
   globals and restores spies after each file as a net under a spec that forgot to (a spec that calls
@@ -223,7 +223,7 @@ tests/
   stubbing any other global in it fails the gate. A new module-level cache that a spec can observe needs one of those
   three entries, not a bigger manifest. The exempt files are skipped by the module-state rules as a whole, so
   `EXEMPT_STATE_PINS` records how many top-level state statements each has: a new cache in one fails
-  `lint:unit-isolation` until someone reads it and updates the number. A spec that imports the worker entry
+  `gate -- unit-isolation` until someone reads it and updates the number. A spec that imports the worker entry
   (`workers/app.ts`) or installs a fake API app loader is never shared. Both isolation gates also print, without
   failing, any spec the rules accept but the manifest does not list, so a manifest that fell behind is visible.
 - **The generated message catalogue is loaded by Node, not transformed per file.** `vitest.api.config.ts`
@@ -239,7 +239,7 @@ tests/
   Production code then builds its own drizzle D1 handle from it, so a spec exercises the same driver
   path as the Worker (including `batch()` and the way drizzle wraps a driver error in `.cause`).
   Assert on database state or on the statements that reached the binding, not on a mock's call shape.
-- **CI re-runs the shared project shuffled** (`npm run test:unit:shared-shuffled`, same
+- **CI re-runs the shared project shuffled** (`npm run test:unit -- --shared-shuffled`, same
   `--shard=N/4` flag, applied to the shared project alone, so a file can sit on a different shard
   number than in the main run). The seed is printed at the START of the run. To replay a failure:
   `npx vitest run --config vitest.api.config.ts --project api-shared --sequence.shuffle --sequence.seed=<seed> --maxWorkers=1`
@@ -407,7 +407,7 @@ branch). The helpers are `tests/unit/helpers/response-shape.ts` (the walker), `r
 
 ### Type-level (`tests/**/*.spec-d.ts`)
 
-- `expectTypeOf` / `assertType` checks. Collected only by `test:types`; the
+- `expectTypeOf` / `assertType` checks. Collected only by `type-check -- types`; the
   runtime configs ignore `.spec-d.ts`.
 
 ---
@@ -478,15 +478,15 @@ The jobs it waits on run in parallel:
 
 | Job | Runs |
 |---|---|
-| `typecheck-app` | `type-check:app` → `type-check:tests` → `test:types` |
-| `lint-eslint` | `lint:eslint` (the type-aware pass) |
-| `lint-gates` | `lint:gates-full` (every conformance gate) → `db:check` |
+| `typecheck-app` | `type-check -- app` → `type-check -- tests` → `type-check -- types` |
+| `lint-eslint` | `gate -- eslint` (the type-aware pass) |
+| `lint-gates` | `gate -- gates-full` (every conformance gate) → `db:schema -- check` |
 | `test-unit` | `test:unit`, sharded 4 ways |
 | `test-contract` | `test:contract` (offline half only — the live half never runs in CI) |
 | `test-workers` | `test:workers` |
 | `test-web` | `test:web`, sharded 4 ways |
 | `build` | `build` → `check:bundle` |
-| `e2e` | a 2-way matrix: `test:e2e` (seeded D1) and `test:e2e:seeded` (multi-user seed) |
+| `e2e` | a 2-way matrix: `test:e2e` (seeded D1) and `test:e2e -- --seeded` (multi-user seed) |
 | `actionlint` | validate GitHub Actions workflow files |
 
 `e2e` was once absent from `verify`'s `needs`, which left a red E2E run reading
@@ -502,7 +502,7 @@ usually skips. CodeQL runs separately (`codeql.yml`).
 
 ### Native type-check (optional)
 
-`npm run type-check:native` runs the same four programs as `npm run type-check`
+`npm run type-check -- native` runs the same four programs as `npm run type-check`
 (api, app, tests, e2e, in that order) through `tsgo`, the native TypeScript
 compiler from `@typescript/native-preview`. It is a convenience for local work.
 CI and the pre-commit hook still use the real `tsc`, which stays the authority.
@@ -511,7 +511,7 @@ CI and the pre-commit hook still use the real `tsc`, which stays the authority.
 `tsc` cache, or a machine with little free memory. Measured on one Windows
 machine with about 16 GB of RAM, on the server program, cold: `tsgo --checkers 1` took 63-70 s and peaked at about 7.2-7.6 GB;
 `tsc -b` took about 175 s and peaked at about 9.65 GB. A full cold
-`type-check:native` (all four steps) took about 84 s, with the api step about
+`type-check -- native` (all four steps) took about 84 s, with the api step about
 66 s. A second run with nothing changed is a stat pass of under a second.
 
 **Limits.**
@@ -526,7 +526,7 @@ machine with about 16 GB of RAM, on the server program, cold: `tsgo --checkers 1
   is one sample, not a guarantee, and a green native run is still not a
   substitute for the CI result.
 - It builds in project-reference mode (`tsc -b` style), whereas
-  `type-check:tests` runs `tsc -p tsconfig.tests.json --noEmit`. The first writes
+  `type-check -- tests` runs `tsc -p tsconfig.tests.json --noEmit`. The first writes
   build-info and declarations and skips up-to-date projects; the second writes
   nothing. Do not compare timings across the two modes.
 - Keep it serial, and do not run it beside another type-check, eslint or a build.
@@ -637,10 +637,10 @@ npm run test:web                       # web unit (happy-dom, hermetic)
 npm run test:unit                      # api/service unit (node + better-sqlite3)
 npm run test:workers                   # real workerd (queues, DOs)
 npm run test:e2e                       # Playwright, seeds real D1
-npm run test:e2e:seeded                # the multi-user-seed projects (playwright.seeded.config.ts)
-npm run test:types                     # type-level (*.spec-d.ts)
-npm run lint:tests                     # layout gate (projects must resolve to files)
-npm run lint:e2e-coverage              # coverage gate (files must be collected by a config)
+npm run test:e2e -- --seeded                # the multi-user-seed projects (playwright.seeded.config.ts)
+npm run type-check -- types                     # type-level (*.spec-d.ts)
+npm run gate -- tests                     # layout gate (projects must resolve to files)
+npm run gate -- e2e-coverage              # coverage gate (files must be collected by a config)
 
 # fresh full E2E (what CI does):
 rm -rf build .wrangler/state && npm run test:e2e
@@ -655,7 +655,7 @@ SEED_E2E=1 npm run test:e2e
 
 **Why `directory = suite` at all.** A spec's home decides which config collects
 it, so classification is a filesystem fact rather than a convention somebody has
-to remember — and `npm run lint:tests` can then check it. The alternative,
+to remember — and `npm run gate -- tests` can then check it. The alternative,
 tagging each spec with the suite it belongs to, puts the answer inside the file
 that a misfiled spec is already wrong about, and no gate can see the
 disagreement. Every config's `include` glob is the whole rule; read them

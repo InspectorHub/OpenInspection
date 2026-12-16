@@ -21,7 +21,7 @@
  * never a client `fetch('/api/...')`. Mirrors the WordExportButton /
  * report-card-stack.tsx action pattern (app/components/portal/sections/report/WordExportButton.tsx).
  *
- * lint:ds — only `ih-*` design tokens; raw Tailwind colors are forbidden.
+ * gate -- ds — only `ih-*` design tokens; raw Tailwind colors are forbidden.
  */
 import { useEffect, useRef, useState } from "react";
 import { Button, Banner } from "@core/shared-ui";

@@ -53,7 +53,7 @@ export async function resolveReportInspector(args: {
             .from(users).where(eq(users.id, inspection.inspectorId)).get();
         // Only the recorded name — never derived from the address, which
         // once printed a mailbox prefix as the inspector on a published
-        // report. Absent renders as absent (`lint:fabricated-names`).
+        // report. Absent renders as absent (`gate -- fabricated-names`).
         inspectorName = inspector?.name ?? null;
         credentialSnapshot = await new CredentialService(rawDb)
             .listRenderable(tenantId, inspection.inspectorId);

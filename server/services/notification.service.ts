@@ -39,7 +39,7 @@ export interface ListResult {
 
 /**
  * The ONE place a `notifications` row is written (enforced by
- * `lint:provider-helpers`, which allows the insert in this file only).
+ * `gate -- provider-helpers`, which allows the insert in this file only).
  *
  * C1's notice-header writer needs to insert against a db handle it was
  * ALREADY given — the trigger path writes headers inside the same drizzle

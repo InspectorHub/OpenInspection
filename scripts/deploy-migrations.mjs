@@ -12,7 +12,7 @@
  *
  *   1. Lag: which committed migrations has the database NOT applied?
  *      (reuses the parser/diff from check-migration-lag.mjs — same source of
- *      truth as `npm run db:lag:saas`.)
+ *      truth as `npm run db:lag -- saas`.)
  *   2. Ordering (SOP §3): for every pending migration, the commit that
  *      INTRODUCED it must already be present in the deployed worker. This is
  *      the Expand→Migrate→Contract guarantee stated as a check: contract-style
@@ -58,7 +58,7 @@ let wranglerConfig = process.env.DEPLOY_WRANGLER_CONFIG || 'wrangler.saas.jsonc'
 let dbName = process.env.DEPLOY_DB_NAME || 'openinspection-db-saas-us';
 let statusUrl = process.env.DEPLOY_STATUS_URL || 'https://app.inspectorhub.io/status';
 let baselineKey = process.env.DEPLOY_BASELINE_KEY || 'saas';
-let migrateCmd = process.env.DEPLOY_MIGRATE_CMD || 'db:migrate:saas:remote';
+let migrateCmd = process.env.DEPLOY_MIGRATE_CMD || 'db:migrate -- saas-remote';
 
 // ---------------------------------------------------------------------------
 // Pure helpers (exported for unit tests)
@@ -243,7 +243,7 @@ function parseArgs(argv) {
 async function main() {
   const { expectDeployed } = parseArgs(process.argv.slice(2));
 
-  // 1. Lag — reuse the same parser and diff as `npm run db:lag:saas`.
+  // 1. Lag — reuse the same parser and diff as `npm run db:lag -- saas`.
   let applied;
   try {
     applied = queryApplied();
@@ -319,7 +319,11 @@ async function main() {
   // 4. Apply — only after both preflight checks passed.
   console.log(`Applying ${pending.length} migration(s) to ${dbName}...`);
   try {
-    const r = spawnSync('npm', ['run', migrateCmd], {
+    // migrateCmd is an npm script invocation: a script name, optionally
+    // followed by ` -- <args>` (the consolidated db:migrate takes its
+    // environment that way). Split it so npm receives name and args apart.
+    const [migrateScript, ...migrateArgs] = migrateCmd.split(/\s+--\s+/);
+    const r = spawnSync('npm', ['run', migrateScript, ...(migrateArgs.length ? ['--', ...migrateArgs.join(' -- ').split(/\s+/)] : [])], {
       cwd: ROOT, encoding: 'utf8', stdio: 'inherit',
     });
     if (r.status !== 0) {

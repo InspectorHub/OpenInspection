@@ -9,7 +9,7 @@
  * (max-width container, padding, background) is supplied by the host (the Hub, or
  * the standalone route wrapper). It does NOT wrap itself in a full-page shell.
  *
- * lint:ds — only `ih-*` design tokens; raw Tailwind colors are forbidden.
+ * gate -- ds — only `ih-*` design tokens; raw Tailwind colors are forbidden.
  */
 import { m } from "~/paraglide/messages";
 

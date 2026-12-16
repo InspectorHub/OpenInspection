@@ -29,7 +29,7 @@ type Loader = typeof import('./xlsx-loader');
  *
  * It is loaded in `beforeEach` rather than inside a test, so the graph is
  * billed against `hookTimeout` and never against any one case's deadline
- * (`npm run lint:test-imports`). It cannot be a static import at the top —
+ * (`npm run gate -- test-imports`). It cannot be a static import at the top —
  * that would give every case the same instance, which is exactly what the
  * memo assertions need to not be true.
  */

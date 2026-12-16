@@ -8,7 +8,7 @@ import type { ItemBodySchema, ItemPatchSchema } from '../../../server/lib/valida
 type Client = ReturnType<typeof hc<RepairBuilderApi>>;
 type List = Client['repair-builder'][':tenant'][':id'];
 
-// Compile-time only (run by `npm run test:types`). `RepairBuilderApi` is derived from `repairBuilderRouteConfigs`,
+// Compile-time only (run by `npm run type-check -- types`). `RepairBuilderApi` is derived from `repairBuilderRouteConfigs`,
 // which gathers one route from this file and the rest from two sibling definition files (crud-routes, share).
 // A route left out of the list, from any of the three, fails here.
 describe('RepairBuilderApi client (routes defined across three files)', () => {

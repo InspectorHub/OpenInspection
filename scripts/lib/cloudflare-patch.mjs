@@ -1,5 +1,5 @@
 // Patch the committed placeholder wrangler config with the real resource ids
-// and names provisioned by setup:cloudflare. Kept as a pure function so it can
+// and names provisioned by setup -- cloudflare. Kept as a pure function so it can
 // be unit-tested without a Cloudflare account.
 //
 // History: the original inline patch in cloudflare-phases.js only replaced the

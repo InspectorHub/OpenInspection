@@ -21,7 +21,7 @@
  *
  *   node scripts/check-copy-policy.mjs                                  both
  *   node scripts/check-copy-policy.mjs --only endorsement-copy          one of them
- *   npm run lint:verification-copy | lint:endorsement-copy              aliases of --only
+ *   npm run gate -- verification-copy | gate -- endorsement-copy              aliases of --only
  */
 import { runCombined, importAsScript } from './lib/combined-gate.mjs';
 

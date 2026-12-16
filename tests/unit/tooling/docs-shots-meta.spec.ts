@@ -45,9 +45,13 @@ describe('docs shots metadata', () => {
             scripts: Record<string, string>;
         };
 
-        expect(packageJson.scripts['docs:shots']).toMatch(
-            /^node scripts\/ensure-playwright-browsers\.mjs && node scripts\/gen-e2e-dev-vars\.mjs && playwright test -c playwright\.docs-shots\.config\.ts$/,
-        );
+        expect(packageJson.scripts.docs).toBe('node scripts/docs.mjs');
+        const dispatcher = readFileSync(path.resolve(process.cwd(), 'scripts/docs.mjs'), 'utf8');
+        const shots = dispatcher.slice(dispatcher.indexOf("case 'shots'"));
+        const order = ['ensure-playwright-browsers.mjs', 'gen-e2e-dev-vars.mjs', 'playwright.docs-shots.config.ts']
+            .map((part) => shots.indexOf(part));
+        expect(order.every((i) => i >= 0), 'docs shots step missing from the dispatcher').toBe(true);
+        expect(order).toEqual([...order].sort((a, b) => a - b));
     });
 
     it('pins captures to the standalone config, never a local SaaS config', () => {

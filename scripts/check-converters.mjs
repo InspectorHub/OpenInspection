@@ -18,7 +18,7 @@
  *   node scripts/check-converters.mjs                               both
  *   node scripts/check-converters.mjs --only converter-literals     one of them
  *   node scripts/check-converters.mjs --self-test                   literals' self-test
- *   npm run lint:converter-capability | lint:converter-literals     aliases of --only
+ *   npm run gate -- converter-capability | gate -- converter-literals     aliases of --only
  */
 import { runCombined, importAsScript } from './lib/combined-gate.mjs';
 

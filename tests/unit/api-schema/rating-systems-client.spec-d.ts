@@ -11,7 +11,7 @@ import type {
 
 type Client = ReturnType<typeof hc<RatingSystemsApi>>;
 
-// Compile-time only (run by `npm run test:types`). The expected shapes come from
+// Compile-time only (run by `npm run type-check -- types`). The expected shapes come from
 // the zod schemas the routes declare, not from literals, so a route missing from
 // `ratingSystemsRouteConfigs` or an input/output that stops following its schema
 // fails here.

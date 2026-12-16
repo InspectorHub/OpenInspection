@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * lint:consent-subjects — a person is a `contacts` row OR a `users` row, and
+ * gate -- consent-subjects — a person is a `contacts` row OR a `users` row, and
  * code that only knows about one of them is silently wrong about the other.
  *
  * ── WHAT AN OBJECT THAT FAILS THIS LOOKS LIKE ───────────────────────────────

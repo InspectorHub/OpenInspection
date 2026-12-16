@@ -26,7 +26,7 @@ import { SIGHTING_VERDICTS } from '../../statutory/revision-watch';
  * this page been serving something we do not publish.
  *
  * ── Retention: nothing sweeps it, and that is a declaration ─────────────────
- * `lint:retention`'s name pattern does not reach `*_sightings`, so this table
+ * `gate -- retention`'s name pattern does not reach `*_sightings`, so this table
  * could ship with the gate green and no decision recorded anywhere. The
  * decision is: not swept. It holds an agency's URL, a digest and two dates — no
  * subject data at all, so there is no clock to attach — and it is bounded by

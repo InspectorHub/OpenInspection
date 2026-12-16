@@ -82,7 +82,7 @@ jobs:
         env:
           PACKAGE_SCAN_EXTRA_PATTERNS: ${{ secrets.PACKAGE_SCAN_EXTRA_PATTERNS }}
           PACKAGE_SCAN_REQUIRE_EXTRA: '1'
-        run: npm run release:check:offline-package -- --require-extra
+        run: npm run release:check -- offline-package --require-extra
       # Pack the staged directory; the publish job publishes exactly this file.
       - name: Pack
         env:

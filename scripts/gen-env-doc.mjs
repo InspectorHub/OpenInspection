@@ -122,7 +122,7 @@ const check = process.argv.includes('--check');
 if (check) {
     const current = existsSync(OUTPUT) ? readFileSync(OUTPUT, 'utf8').replace(/\r\n/g, '\n') : '';
     if (current !== output) {
-        console.error('[env-doc] docs/reference/environment-variables.md is out of date. Run `npm run docs:env`.');
+        console.error('[env-doc] docs/reference/environment-variables.md is out of date. Run `npm run docs -- env`.');
         const missing = missingEnvironmentNames(current, output);
         if (missing.length) console.error(`[env-doc] missing declared environment names: ${missing.join(', ')}`);
         console.log('[env-doc] generated documents checked=1');

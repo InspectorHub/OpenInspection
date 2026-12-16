@@ -15,7 +15,7 @@
  * feature — including one meant to IMPROVE the counters' accuracy — voids it.
  *
  * The conditions that void it are restated as invariants and checked by
- * `npm run lint:view-invariants`, so a change here is stopped by this
+ * `npm run gate -- view-invariants`, so a change here is stopped by this
  * repository rather than by a document that is not in it.
  *
  * view-invariant: no-client-instrumentation - no client-side instrumentation,

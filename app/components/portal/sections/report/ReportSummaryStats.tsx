@@ -13,7 +13,7 @@
  * the TOC / PDF bookmarks. It renders unconditionally, so the anchor is never
  * dangling regardless of tier.
  *
- * lint:ds — only `ih-*` design tokens; raw Tailwind colors are forbidden.
+ * gate -- ds — only `ih-*` design tokens; raw Tailwind colors are forbidden.
  */
 import { safeCssColor } from "@core/field-ui/lib/readable-text";
 import { m } from "~/paraglide/messages";

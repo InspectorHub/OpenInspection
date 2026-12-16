@@ -18,7 +18,7 @@
     //
     // ⚠️ `references` is NOT inherited through `extends`, and `tsc -p` does NOT
     // build referenced projects — it expects their output to exist and fails
-    // TS6305 when it does not. `npm run type-check:e2e` therefore runs
+    // TS6305 when it does not. `npm run type-check -- e2e` therefore runs
     // `tsc -b tsconfig.api.json` first. Do not invoke this config directly.
     "extends": "./tsconfig.json",
     "references": [{ "path": "./tsconfig.api.json" }],
@@ -31,7 +31,7 @@
         // one with nothing in the diff to explain it.
         "tsBuildInfoFile": "./.tsbuildinfo.playwright"
         //
-        // ⚠️ MEASURED FOOTPRINT, and why `type-check:e2e` caps the heap at 2048
+        // ⚠️ MEASURED FOOTPRINT, and why `type-check -- e2e` caps the heap at 2048
         // rather than the 8192 its siblings use. With the reference in place this
         // program needs between 256 MB (OOMs) and 512 MB (passes, 6s cold); it
         // also passes on Node's DEFAULT heap, which is the exact condition that

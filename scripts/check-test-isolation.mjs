@@ -15,7 +15,7 @@
  *
  *   node scripts/check-test-isolation.mjs                          both
  *   node scripts/check-test-isolation.mjs --only web-isolation     one of them
- *   npm run lint:unit-isolation | lint:web-isolation               aliases of --only
+ *   npm run gate -- unit-isolation | gate -- web-isolation               aliases of --only
  */
 import { runCombined } from './lib/combined-gate.mjs';
 import { run as runUnit } from './check-unit-isolation.mjs';

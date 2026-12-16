@@ -37,7 +37,7 @@ export function syncBadgeState(
 // --ih-bg-muted background, where fg-3 drops to 4.34:1. This badge paints no
 // background, so it follows the eyebrow.
 //
-// `lint:contrast` cannot see any of this: it reads colour tokens out of class
+// `gate -- contrast` cannot see any of this: it reads colour tokens out of class
 // STRINGS, and these live in a lookup table, so the assertion is in
 // InspectorSyncBadge.test.tsx instead.
 const DOT: Record<SyncBadgeState, string> = {

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * lint:messaging-rules — the jurisdiction rules are data, and the data has to
+ * gate -- messaging-rules — the jurisdiction rules are data, and the data has to
  * be citable, resolvable, and actually consulted.
  *
  * `compliance/messaging-rules.jsonc` records what a message class owes in a

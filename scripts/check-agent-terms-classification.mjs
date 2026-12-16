@@ -16,7 +16,7 @@
  * has no row.
  *
  * ---------------------------------------------------------------------------
- * DO NOT CONFUSE THIS WITH `lint:agent-routes`
+ * DO NOT CONFUSE THIS WITH `gate -- agent-routes`
  * ---------------------------------------------------------------------------
  * `scripts/check-agent-routes.mjs` is about UI route PREFIXES under
  * `app/routes/agent-layout.tsx` and which sign-in door a session lands on. It

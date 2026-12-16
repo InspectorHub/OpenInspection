@@ -91,7 +91,7 @@ const EXEC = makeExecutionContext().ctx;
 function post(key: string | null, body: unknown) {
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     if (key) headers['Idempotency-Key'] = key;
-    // The literal path, spelled out: `lint:idempotency` reads this file looking
+    // The literal path, spelled out: `gate -- idempotency` reads this file looking
     // for it, and a template string would not be found.
     return buildApp().request('/api/inspections/{id}/report-translation'
         .replace('{id}', INSP_ID), {

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * lint:signature-dynamics — a signature may be a picture. It may never become a
+ * gate -- signature-dynamics — a signature may be a picture. It may never become a
  * biometric template.
  *
  * The invariant:
@@ -29,7 +29,7 @@
  * actually being defended.
  *
  * ── Not `sigcompare` ────────────────────────────────────────────────────────
- * `scripts/check-signature-compare.mjs` (`lint:sigcompare`) already exists and
+ * `scripts/check-signature-compare.mjs` (`gate -- sigcompare`) already exists and
  * requires the OPPOSITE: it forces cryptographic verification through
  * `crypto.subtle.verify` or a constant-time compare. Same word, inverted duty.
  * The names must stay distinct or the two will be read as one rule.
@@ -59,7 +59,7 @@
  *   - An email-signature TEMPLATE is an ordinary, unrelated product feature, so
  *     the template rule requires `Image` rather than banning the word.
  *   - `verifyTelnyxSignature`, `validateTwilioSignature`, `verifyInboundSignature`
- *     are cryptographic and are `lint:sigcompare`'s business — see below. Every
+ *     are cryptographic and are `gate -- sigcompare`'s business — see below. Every
  *     rule here needs `Image` or an unambiguous biometric noun, so none of them
  *     can be reached from the word `Signature` alone.
  *
@@ -166,7 +166,7 @@ function walk(dir, out = []) {
  * when someone adds it to the code that is already there.
  *
  * The must-NOT-flag cases for rules 6-8 are real lines, copied verbatim. Three
- * of them are cryptographic verification, which `lint:sigcompare` REQUIRES —
+ * of them are cryptographic verification, which `gate -- sigcompare` REQUIRES —
  * without them here the two gates eventually collide on one line of code.
  */
 function selfTest() {

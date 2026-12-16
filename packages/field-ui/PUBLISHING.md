@@ -20,19 +20,19 @@ The published notice carries no additional permission.
 
 npm always packs the `LICENSE` that sits next to `package.json`, so the package
 is built in a gitignored staging directory, `packages/field-ui/.publish/`, by
-`npm run stage:field-ui`. The staged `LICENSE` is copied from
+`npm run stage -- field-ui`. The staged `LICENSE` is copied from
 `packages/field-ui/publish-license/LICENSE-AGPL-3.0-only`. The directory is
 not called `license/` because that collides with the `LICENSE` file on
 case-insensitive filesystems.
 
 ## Guards
 
-- `npm run lint:package-tarball` packs the staged directory and fails when the
+- `npm run gate -- package-tarball` packs the staged directory and fails when the
   `LICENSE` lacks the AGPL title (`license-missing-agpl`), when it contains
   "additional permission" or "Section 7" (`license-extra-permission`), or when
   the README or `package.json` mention a permission, "Section 7" or
   "self-hosted" (`license-extra-permission-mention`). It fails with
-  "run npm run stage:field-ui first" when the directory does not exist.
+  "run npm run stage -- field-ui first" when the directory does not exist.
 - `tests/unit/tooling/field-ui-license.spec.ts` pins the repository side: the
   package `LICENSE` equals the root `LICENSE` byte for byte, the notice has no
   additional permission, staging never touches the repository copy, and the
@@ -40,7 +40,7 @@ case-insensitive filesystems.
 
 ## One preflight, locally and in CI
 
-`npm run release:check:field-ui` (`scripts/release-check-field-ui.mjs`) runs:
+`npm run release:check -- field-ui` (`scripts/release-check-field-ui.mjs`) runs:
 version coherence, build, stage, scan, then `npm pack --dry-run` of the staged
 directory, and prints the file list, packed and unpacked size, and the sha512 of
 the tarball it would produce. Pull requests run it in the `build + bundle size`
@@ -92,7 +92,7 @@ checkout of the release commit:
 ```bash
 npm ci
 npm run build -w @inspectorhub/field-ui
-npm run stage:field-ui
+npm run stage -- field-ui
 npm run publish:field-ui             # dry run: reports every check, publishes nothing
 npm run publish:field-ui -- --confirm   # publishes (npm prompts for the 2FA code)
 ```
@@ -107,7 +107,7 @@ and prints `version` and `dist.integrity` from the registry. It always passes th
 registry explicitly, because some machines default to a mirror. The one-time
 code goes to npm's own prompt; the helper never reads or stores it.
 
-The equivalent by hand is `npm run lint:package-tarball` (expects 0 findings)
+The equivalent by hand is `npm run gate -- package-tarball` (expects 0 findings)
 followed by the `npm publish` command above.
 
 ## Rollback

@@ -1,4 +1,4 @@
-// Self-test for lint:messaging-rules, split out of scripts/check-messaging-rules.mjs
+// Self-test for gate -- messaging-rules, split out of scripts/check-messaging-rules.mjs
 // at the 400-line ceiling. Behavior-preserving move: the checks are unchanged;
 // the CLI driver in ../check-messaging-rules.mjs runs this on every invocation.
 import {

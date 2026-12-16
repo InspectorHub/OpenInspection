@@ -157,7 +157,7 @@ describe('what one render asks the database twice', () => {
         // chasing a 500, written as `INSERT ... (id, tenant_id)` with a
         // `.catch()` — and `tenant_configs` has no `id` column, so it threw
         // every run and the catch swallowed it. It never inserted anything, and
-        // the endpoints answer 200 without it. `lint:seed-sql` is what caught
+        // the endpoints answer 200 without it. `gate -- seed-sql` is what caught
         // the dead statement; the 500 was positional and the warm-up fixed it.
     });
 

@@ -6,7 +6,7 @@
  * markup is byte-identical and the variant decision still flows through the
  * pure `signatureBlockModel` helper.
  *
- * lint:ds — only `ih-*` design tokens; raw Tailwind colors are forbidden.
+ * gate -- ds — only `ih-*` design tokens; raw Tailwind colors are forbidden.
  */
 import { signatureBlockModel, formatEpochMs } from "~/lib/report-helpers";
 import { m } from "~/paraglide/messages";

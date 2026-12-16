@@ -8,7 +8,7 @@
  * asks for a fresh bot-challenge token, because a token is good for one request: a download that went through uses its token up as
  * well, so the next one also waits for a new token. Where a site key is configured the button stays off until a token exists, and a
  * challenge that cannot load or has expired says so in its own line rather than reporting a mismatch.
- * lint:ds - only `ih-*` tokens.
+ * gate -- ds - only `ih-*` tokens.
  */
 import { useRef, useState } from "react";
 import { Banner, Button, Input, useActionLatch } from "@core/shared-ui";

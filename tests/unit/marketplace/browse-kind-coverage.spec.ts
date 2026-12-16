@@ -11,7 +11,7 @@
  * simply unreachable by the control a person would use to find them. That is
  * the shape this file exists to catch: not an error, an absence.
  *
- * ⚠️ `lint:marketplace-kind-halves` does not cover it, and saying so is the
+ * ⚠️ `gate -- marketplace-kind-halves` does not cover it, and saying so is the
  * point. That gate asks whether each kind has an import path and an un-import
  * path — whether the round trip works once you have found the thing. Whether
  * you can find it is a different question, and no instrument was asking it.

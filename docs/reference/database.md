@@ -3,7 +3,7 @@
 **This page holds the rules; [`database-schema.md`](database-schema.md) holds the
 facts.** Anything countable — how many tables, which ones lack `tenant_id`, how
 many timestamp columns and in what unit — is generated there from the migration
-chain and the Drizzle definitions, and `npm run lint:schema-doc` fails if the
+chain and the Drizzle definitions, and `npm run gate -- schema-doc` fails if the
 committed copy has fallen behind. Nothing countable is written here, because this
 page had four such claims and every one of them was wrong by the time anyone
 read it.
@@ -12,13 +12,13 @@ What is here instead: why the schema is the way it is, how to change it safely,
 and what an audit of every table concluded.
 
 Cloudflare D1 (SQLite). Migrations are **drizzle-kit schema-first**: the Drizzle ORM
-schema is the source of truth, and `db:generate` diffs against it.
+schema is the source of truth, and `db:schema -- generate` diffs against it.
 
 Generated SQL is the starting point, not the rule. Drop migrations here are
 **hand-written**, and it is worth being exact about why, because the reason
 recorded for years was wrong.
 
-The old rationale was that `db:generate` emits a twelve-step table rebuild for a
+The old rationale was that `db:schema -- generate` emits a twelve-step table rebuild for a
 `DROP COLUMN` — copy the table, retire the original, rename the copy — which needs
 `PRAGMA foreign_keys=OFF` outside a transaction and would lose referenced rows on
 D1. **On drizzle-kit 0.31.10 it does not.** Tested three ways against this schema:
@@ -46,21 +46,21 @@ change its mind and the check costs nothing.
 
 ```bash
 # Generate a forward migration from schema changes (drizzle-kit diff vs migrations/meta/)
-npm run db:generate
+npm run db:schema -- generate
 
 # Apply migrations to local D1 (D1 emulator); wrangler owns the d1_migrations table
 npm run db:migrate
 
 # Apply migrations to remote D1
-npm run db:migrate:remote
+npm run db:migrate -- remote
 
 # Drift gate: schema vs migrations/ must match (run in CI)
-npm run db:check
+npm run db:schema -- check
 ```
 
-Migrations are applied with wrangler (`wrangler d1 migrations apply`), not `drizzle-kit migrate` — wrangler owns the `d1_migrations` bookkeeping table. `npm run db:generate` only emits the forward SQL.
+Migrations are applied with wrangler (`wrangler d1 migrations apply`), not `drizzle-kit migrate` — wrangler owns the `d1_migrations` bookkeeping table. `npm run db:schema -- generate` only emits the forward SQL.
 
-`db:check` compares two things that both live in the repo, so it can be green while a database runs a schema older than the code about to be deployed onto it. `npm run db:lag` closes that gap: it asks a database what it has applied and prints that count beside the repo's. The `deploy` and `deploy:saas` scripts run it before `wrangler deploy`. Both comparisons are by **filename** — neither can see a migration whose contents were rewritten in place.
+`db:schema -- check` compares two things that both live in the repo, so it can be green while a database runs a schema older than the code about to be deployed onto it. `npm run db:lag` closes that gap: it asks a database what it has applied and prints that count beside the repo's. The `deploy` and `deploy:saas` scripts run it before `wrangler deploy`. Both comparisons are by **filename** — neither can see a migration whose contents were rewritten in place.
 
 `scripts/migration-lag-baseline.json` is the one escape hatch for `db:lag`. When a baseline rebuild removes forward files, their names stay in `d1_migrations` forever (Wrangler never deletes a row), and this file declares those names per database so the gate can subtract them. The SaaS ledger intentionally retains two names folded into the 2026-10-13 baseline and fifteen more folded into the 2026-11-22 baseline; the `saas` list records all seventeen. The other configured databases were reconciled and have empty lists. An allowlisted name silences the filename comparison but does not reconcile a schema: self-hosters upgrading across the rebuild must follow [`operate/upgrade.md`](../operate/upgrade.md).
 
@@ -89,8 +89,8 @@ Migrations are applied with wrangler (`wrangler d1 migrations apply`), not `driz
 For the complete schema — every table, every column, with types, nullability,
 defaults, enum vocabularies, keys and indexes — see
 [`database-schema.md`](database-schema.md). It is GENERATED from the migration
-chain and the Drizzle definitions by `npm run docs:schema`, and
-`npm run lint:schema-doc` (part of `npm run lint`) fails if the committed copy
+chain and the Drizzle definitions by `npm run docs -- schema`, and
+`npm run gate -- schema-doc` (part of `npm run lint`) fails if the committed copy
 has fallen behind the schema. Regenerate it in the same commit as a schema
 change; do not edit it by hand.
 
@@ -155,7 +155,7 @@ const results = await db.select()
 
 - **Any table holding tenant data carries `tenant_id`.** A table may omit it only by
   not being *about* a tenant. Which tables those are is listed in the generated
-  reference, and `npm run lint:tenant-scope` is the gate; if a table you just added
+  reference, and `npm run gate -- tenant-scope` is the gate; if a table you just added
   turns up on that list, the table is the bug.
 - Primary keys are random text IDs, never auto-increment. One table breaks it and
   should be read as the exception rather than the pattern: `sms_disclosure_versions`

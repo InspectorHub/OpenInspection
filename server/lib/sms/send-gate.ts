@@ -122,7 +122,7 @@ export interface SmsGateArgs {
      *
      * OPTIONAL, and unlike `bodyTemplate` that is not a compromise. A body is
      * something every caller HAS — omitting it is forgetfulness, which is why it
-     * is required and why `lint:sms-gate-args` watches it. A jurisdiction is a
+     * is required and why `gate -- sms-gate-args` watches it. A jurisdiction is a
      * fact about the recipient that nothing in this system currently holds:
      * there is no explicit recipient timezone, no verified address, and
      * deriving it from the area code is forbidden — the only signal the

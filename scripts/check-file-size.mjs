@@ -10,7 +10,7 @@
  *   - a grandfathered file SHRINKS            → OK (run `--update` to lock the lower cap)
  *
  * Splitting a file is the intended fix; bumping the baseline is a deliberate,
- * reviewed escape hatch (same philosophy as db:check's KNOWN_ACCEPTED and the
+ * reviewed escape hatch (same philosophy as db:schema -- check's KNOWN_ACCEPTED and the
  * bundle-size cap). Generated files and tests are excluded.
  *
  *   node scripts/check-file-size.mjs            # gate (CI + pre-commit via `lint`)
@@ -115,7 +115,7 @@ if (skippedMissing) {
 }
 if (tightened.length) {
   console.log(
-    `   ${tightened.length} grandfathered file(s) shrank — run \`npm run lint:filesize -- --update\` to tighten the ratchet.`,
+    `   ${tightened.length} grandfathered file(s) shrank — run \`npm run gate -- filesize --update\` to tighten the ratchet.`,
   );
 }
 process.exit(0);

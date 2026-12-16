@@ -16,7 +16,7 @@
 # so `text=auto` declines to touch it, and `git grep`, ripgrep and every review
 # diff answer "Binary file ... matches" with no line number. Ten .ts/.tsx files
 # in this repository were in that state on 2026-09-05 and nothing reported it.
-# `scripts/check-line-endings.mjs` (npm run lint:eol) is the gate for that hole,
+# `scripts/check-line-endings.mjs` (npm run gate -- eol) is the gate for that hole,
 # and for anything this file stops applying to.
 * text=auto eol=lf
 

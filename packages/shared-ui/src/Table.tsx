@@ -45,7 +45,7 @@ const alignClass: Record<TableAlign, string> = {
 // large-text exemption starts at 18.66px bold), and fg-4 measures 2.56:1 on a
 // light card and 3.07:1 on a dark one against a 4.5:1 requirement. fg-3 is
 // 4.76:1 / 5.71:1. This is the column header of every table in the product, so
-// the token is pinned by Table.test.tsx as well as by `npm run lint:contrast`.
+// the token is pinned by Table.test.tsx as well as by `npm run gate -- contrast`.
 const HEADER_CLASS =
   "py-3 px-4 text-[10px] font-bold uppercase tracking-widest text-ih-fg-3";
 

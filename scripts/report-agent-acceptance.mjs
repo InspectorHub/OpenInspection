@@ -14,7 +14,7 @@
  *     answers with an EXECUTION SUMMARY ("Total queries executed", "Rows read")
  *     and not with the rows, so a script that parsed it would report zero and
  *     look like a healthy empty table.
- *  2. It never runs a migration. `db:migrate:*:remote` applies EVERY pending
+ *  2. It never runs a migration. `db:migrate -- remote` applies EVERY pending
  *     migration, including ones from branches that are not yours — a reporting
  *     script is the last place that should happen.
  *

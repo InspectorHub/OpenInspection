@@ -14,7 +14,7 @@ import type {
 
 type Client = ReturnType<typeof hc<ContactsApi>>;
 
-// Compile-time only (run by `npm run test:types`). Expected shapes come from the zod schemas the
+// Compile-time only (run by `npm run type-check -- types`). Expected shapes come from the zod schemas the
 // routes declare, not from literals: a route missing from `contactRouteConfigs`, or an input/output
 // that stops following its schema, fails here.
 describe('ContactsApi client (derived from the route configs)', () => {

@@ -7,7 +7,7 @@
  * paper, which is exactly the kind of on-screen chrome that should not be
  * inlined in the component that also has to describe a printed document.
  *
- * lint:ds — only `ih-*` design tokens; raw Tailwind colors are forbidden.
+ * gate -- ds — only `ih-*` design tokens; raw Tailwind colors are forbidden.
  */
 import { m } from "~/paraglide/messages";
 import type { FilterKey } from "./types";

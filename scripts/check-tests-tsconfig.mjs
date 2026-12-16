@@ -21,7 +21,7 @@
  * WHY A GATE AND NOT A COMMENT. `tsconfig.tests.json` is the first program that
  * ever compiled `tests/**`, and it landed with 198 files carved out of it. An
  * exclude list with nothing holding it is a list that grows: the cheapest way
- * past a red `type-check:tests` is one more line, and nobody reviewing a diff of
+ * past a red `type-check -- tests` is one more line, and nobody reviewing a diff of
  * 200 similar-looking paths notices the 201st. So the array is mirrored into
  * `scripts/tests-tsconfig-baseline.json` and this gate refuses any entry that is
  * not already there.
@@ -162,7 +162,7 @@ export function evaluate({ current, baseline, exists, tsconfig = 'tsconfig.tests
         violations.push(
             `${removed.length} file(s) left the exclude list but are still in the baseline.\n` +
                 removed.map((e) => `    - ${e}`).join('\n') +
-                `\n  This is progress the ratchet has not recorded — run: npm run lint:tests-tsconfig -- --update`,
+                `\n  This is progress the ratchet has not recorded — run: npm run gate -- tests-tsconfig --update`,
         );
     }
     if (missing.length) {

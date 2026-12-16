@@ -70,7 +70,7 @@ export type AiOutputClassification =
 /** Why a classification is not available on a given credential source.
  *  Not exported: `capability-policy.ts` switches on the VALUES and translates
  *  them into its own denial vocabulary, so nothing outside needs to name the
- *  type — and an exported type nobody imports is what `lint:deadcode` counts. */
+ *  type — and an exported type nobody imports is what `gate -- deadcode` counts. */
 type ClassificationDenial =
     /** Never offered on any credentials, at any tier. */
     | 'prohibited'

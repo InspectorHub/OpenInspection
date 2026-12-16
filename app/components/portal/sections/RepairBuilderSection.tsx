@@ -17,7 +17,7 @@
  * which route the component is mounted under (critical when mounted inside the
  * Hub route, whose own action would otherwise be hit).
  *
- * lint:ds — only `ih-*` design tokens; raw Tailwind colors are forbidden.
+ * gate -- ds — only `ih-*` design tokens; raw Tailwind colors are forbidden.
  */
 import { useState, useCallback, useEffect } from "react";
 import { useFetcher } from "react-router";

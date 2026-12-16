@@ -141,7 +141,7 @@ export async function runAssertCanEdit(
  * (`repair-access.ts` gives that JWT `kind: 'inspector'`, `readwrite`), and
  * refusing the write would break a working flow. `runAssertCanEdit` cannot do
  * this job — it looks only at `accessLevel` and creator identity, never at
- * `creator.kind` — and `lint:capability-decl` is inert here because these
+ * `creator.kind` — and `gate -- capability-decl` is inert here because these
  * routes use no `requireCapability(...)`.
  */
 export function runAssertMayAuthorTag(

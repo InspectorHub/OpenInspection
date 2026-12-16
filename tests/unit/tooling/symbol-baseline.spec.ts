@@ -85,7 +85,7 @@ describe('enclosingSymbol', () => {
      * wrapped declaration names the PREVIOUS method instead, so the hit keeps
      * its position but changes its key — and a key that moved is reported as a
      * brand-new violation. Widening a return type until Prettier wraps the
-     * signature was enough to fail `lint:tenant-scope`, pointing at a method
+     * signature was enough to fail `gate -- tenant-scope`, pointing at a method
      * containing no query at all.
      *
      * ⚠️ AND IT IS WORSE THAN A WRONG NAME. Two queries in two different

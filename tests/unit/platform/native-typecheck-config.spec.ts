@@ -1,5 +1,5 @@
 /**
- * The optional native type-check (`npm run type-check:native`) must stay out of the way of the
+ * The optional native type-check (`npm run type-check -- native`) must stay out of the way of the
  * authoritative `tsc` projects.
  *
  * The two compilers must never share a build-info file or an output directory, or each run
@@ -219,9 +219,12 @@ describe('native type-check packaging', () => {
         };
         const v = pkg.devDependencies['@typescript/native-preview'];
         expect(isExactPinnedVersion(v)).toBe(true);
-        expect(pkg.scripts['type-check:native']).toBe('node scripts/type-check-native.mjs');
-        // The authoritative script must not have been rewired to the preview compiler.
-        expect(pkg.scripts['type-check:api']).not.toMatch(/tsgo/);
+        expect(pkg.scripts['type-check']).toBe('node scripts/type-check.mjs');
+        const dispatcher = readFileSync(path.join(ROOT, 'scripts/type-check.mjs'), 'utf8');
+        expect(dispatcher).toContain("case 'native':");
+        expect(dispatcher).toContain('type-check-native.mjs');
+        // The authoritative passes must not have been rewired to the preview compiler.
+        expect(dispatcher).not.toMatch(/tsgo/);
     });
 
     it('the exact-pin check accepts an exact version and rejects ranged ones', () => {

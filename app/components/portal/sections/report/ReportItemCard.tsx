@@ -9,7 +9,7 @@
  * are threaded in, because both close over the report-wide failed-photo Set and
  * the lightbox, which belong to the report and not to any one item.
  *
- * lint:ds — only `ih-*` design tokens; raw Tailwind colors are forbidden.
+ * gate -- ds — only `ih-*` design tokens; raw Tailwind colors are forbidden.
  */
 import { safeCssColor, tintOf } from "@core/field-ui/lib/readable-text";
 import type { ReactNode } from "react";

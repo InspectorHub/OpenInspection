@@ -9,7 +9,7 @@ type SchemaOf<A> = A extends Hono<infer _E, infer S, infer _B> ? S : never;
 type Keys<T> = Exclude<keyof T, '$url' | '$path'>;
 type Client = ReturnType<typeof hc<QboApi>>;
 
-// Compile-time only (run by `npm run test:types`). The QuickBooks router was a plain `Hono` instance with an empty
+// Compile-time only (run by `npm run type-check -- types`). The QuickBooks router was a plain `Hono` instance with an empty
 // schema; every key below is new.
 describe('QuickBooks admin typed client', () => {
     it('serves the eight paths of the ten routes', () => {

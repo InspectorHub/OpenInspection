@@ -2,7 +2,7 @@
  * The client's repair-request builder, reached the way a client reaches it: a
  * delivered report plus a per-recipient portal token in the URL.
  *
- * RUN MODE: `npm run test:e2e:seeded` (or
+ * RUN MODE: `npm run test:e2e -- --seeded` (or
  * `npx playwright test -c playwright.seeded.config.ts --project=repair-builder-client-link`).
  * It needs the multi-user seed, which globalSetup only writes when SEED_E2E=1 —
  * and specifically the delivered-client-link fixture (`SEED_CLIENT_ACCESS`).

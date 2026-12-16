@@ -10,7 +10,7 @@
  * by construction, so this check is a courtesy and never a control. The
  * allowlist it reads is the one the server reads — imported, not copied.
  *
- * lint:ds — literal colors are forbidden; only `ih-*` design tokens are used.
+ * gate -- ds — literal colors are forbidden; only `ih-*` design tokens are used.
  */
 import { useRef, useState } from "react";
 import { pendingProps, PENDING_CLASS } from "@core/shared-ui";

@@ -23,7 +23,7 @@
  * needed for the download step; only the enqueue (POST) and status poll
  * strictly require the BFF relay.
  *
- * lint:ds — only `ih-*` design tokens; raw Tailwind colors are forbidden.
+ * gate -- ds — only `ih-*` design tokens; raw Tailwind colors are forbidden.
  */
 import { useEffect, useRef, useState } from "react";
 import { useFetcher } from "react-router";

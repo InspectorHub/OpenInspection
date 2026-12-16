@@ -39,7 +39,7 @@ CLAUSE INDEX - machine-readable, and not part of the agreement.
 
 Each section below is preceded by a comment naming one clause these terms are
 required to carry.
-`scripts/check-agent-terms.mjs` reads those names; `npm run lint:agent-terms` is
+`scripts/check-agent-terms.mjs` reads those names; `npm run gate -- agent-terms` is
 red while any of the seven is absent. The names are identifiers, never titles: a
 title is copy an editor may reword.
 

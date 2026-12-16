@@ -27,11 +27,11 @@
  *     apart: a complete, well-reasoned classification nothing reads. Both
  *     halves live here, in `account-export-delete.spec.ts` alongside it.
  *
- *  3. Rung cost. `lint:erasure` runs at the PUSH rung (CI lint-gates job);
+ *  3. Rung cost. `gate -- erasure` runs at the PUSH rung (CI lint-gates job);
  *     `test:unit` runs in CI. Both are pre-merge, so a gate would buy no
- *     earlier warning here — while a new `lint:*` script must also be
- *     registered in `scripts/lib/gate-registry.mjs` or it runs on no rung at
- *     all (`check-gate-registry.mjs` is the guard for exactly that), which is
+ *     earlier warning here — while a new gate must also be registered in
+ *     `scripts/lib/gate-registry.mjs` or it runs on no rung at all
+ *     (`check-gate-registry.mjs` is the guard for exactly that), which is
  *     real machinery to add for no additional coverage.
  *
  * The one thing a gate would have bought is a red run on a schema change that

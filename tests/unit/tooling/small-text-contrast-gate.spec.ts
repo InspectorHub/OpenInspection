@@ -4,7 +4,7 @@
  * The defect the gate exists for: five shared-ui form controls (Input, Select,
  * Textarea, RadioGroup, RadioCardGroup) rendered their `hint` line as
  * `text-[11px] text-ih-fg-4` — 2.56:1 on a light card, 3.07:1 on a dark one,
- * against a 4.5:1 AA requirement. `lint:ds` was green on every one of them for
+ * against a 4.5:1 AA requirement. `gate -- ds` was green on every one of them for
  * as long as they existed, because it validates token NAMES and `ih-fg-4` is a
  * perfectly legitimate name. Only arithmetic on the token's VALUE can see it.
  *

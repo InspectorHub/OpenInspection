@@ -3,7 +3,7 @@
 What a verification surface is allowed to say.
 
 This is a legal constraint with a gate behind it, not a style guide. It binds
-product copy, not only internal documents. `npm run lint:verification-copy`
+product copy, not only internal documents. `npm run gate -- verification-copy`
 enforces the part of it that a machine can check.
 
 ---

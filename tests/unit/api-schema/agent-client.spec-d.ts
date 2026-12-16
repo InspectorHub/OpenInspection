@@ -25,7 +25,7 @@ type SchemaOf<A> = A extends Hono<infer _E, infer S, infer _B> ? S : never;
 // hc adds $url and $path helpers next to the methods; they are not routes.
 type Keys<T> = Exclude<keyof T, '$url' | '$path'>;
 
-// Compile-time only (run by `npm run test:types`). The agent routers are derived from their route lists:
+// Compile-time only (run by `npm run type-check -- types`). The agent routers are derived from their route lists:
 // `AgentApi` mounts the photo and notification-preference routers with `mounted`, the rest are single lists.
 // The path keys were read from the declarations the chained routers produced before the conversion.
 describe('AgentApi client (mounted photo and notification-preference routers)', () => {

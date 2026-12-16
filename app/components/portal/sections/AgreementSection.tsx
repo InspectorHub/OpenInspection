@@ -20,7 +20,7 @@
  * `window.devicePixelRatio`/the canvas inside event handlers and `useEffect`
  * (its DPR-aware `fit()` runs client-only); nothing runs during render.
  *
- * lint:ds — only `ih-*` design tokens; raw Tailwind colors are forbidden.
+ * gate -- ds — only `ih-*` design tokens; raw Tailwind colors are forbidden.
  */
 import { useState, useRef, useEffect } from "react";
 import { useFetcher } from "react-router";

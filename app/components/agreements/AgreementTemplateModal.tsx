@@ -189,7 +189,7 @@ export function AgreementTemplateModal({
                         describedBy={hintId}
                     />
                     {/* fg-3, not fg-4 — 11px is normal-size text and owes 4.5:1.
-                        See `npm run lint:contrast`. */}
+                        See `npm run gate -- contrast`. */}
                     <p id={hintId} className="text-[11px] text-ih-fg-3 mt-1.5">
                         {m.library_agreement_editor_body_hint()}
                     </p>

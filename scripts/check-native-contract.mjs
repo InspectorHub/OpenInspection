@@ -45,7 +45,7 @@ const CONTRACT = 'contracts/native-contract.openapi.json';
 const registryFile = resolveInput(flag('--registry'), REGISTRY);
 const contractFile = resolveInput(flag('--contract'), CONTRACT);
 
-// The default registry is imported statically so the module graph (knip, lint:unwired) sees the
+// The default registry is imported statically so the module graph (knip, gate -- unwired) sees the
 // gate reach it; only the test-only --registry override is loaded through a computed path.
 const { NATIVE_CONTRACT, NATIVE_NON_OPENAPI_CONTRACT } = flag('--registry') === undefined
     ? defaultRegistry

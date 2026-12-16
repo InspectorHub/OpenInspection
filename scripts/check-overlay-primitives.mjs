@@ -323,7 +323,7 @@ if (fresh.length || grew.length) {
 }
 if (tightened.length || cleared.length) {
     console.log(`   ${tightened.length + cleared.length} grandfathered file(s) improved - run `
-        + '`npm run lint:overlays -- --update` to tighten the ratchet.');
+        + '`npm run gate -- overlays --update` to tighten the ratchet.');
 }
 if (failed) process.exit(1);
 console.log('[overlay-primitives] OK - no new hand-written overlay; every other overlay goes through the shared stack.\n');

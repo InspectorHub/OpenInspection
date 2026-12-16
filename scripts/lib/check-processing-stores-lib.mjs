@@ -1,4 +1,4 @@
-// lint:processing-stores helpers — parsing, predicates and the self-test.
+// gate -- processing-stores helpers — parsing, predicates and the self-test.
 // Extracted verbatim from ../check-processing-stores.mjs (this file sits on
 // the size ratchet). Behavior-preserving: bodies are byte-identical moves;
 // the driver in ../check-processing-stores.mjs imports them.

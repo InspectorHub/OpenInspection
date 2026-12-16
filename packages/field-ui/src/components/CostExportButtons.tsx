@@ -20,7 +20,7 @@ import { m } from "../i18n";
  * the caller's job — this component only renders the two links. The outer
  * wrapper uses `display:contents` (fab) so each anchor is a standalone pill in
  * the caller's flex row, while still carrying the `cost-export-<variant>` test
- * id the mount sites assert visibility against. lint:ds: only `ih-*` tokens.
+ * id the mount sites assert visibility against. gate -- ds: only `ih-*` tokens.
  */
 export function CostExportButtons({
   hrefFor,

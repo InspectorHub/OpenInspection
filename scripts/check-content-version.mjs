@@ -157,7 +157,7 @@ const recorded = baseline.versions[version];
 if (!recorded) {
     fail(`STARTER_CONTENT_VERSION is '${version}', which has no recorded hash. `
         + 'If you bumped it deliberately, record the content it names:\n'
-        + '    npm run lint:content-version -- --update');
+        + '    npm run gate -- content-version --update');
 }
 
 if (recorded.combined === combined) {
@@ -175,5 +175,5 @@ console.error(`  ${moved.length} file(s) moved:`);
 for (const f of moved) console.error(`    ${f}`);
 console.error('\n  Existing workspaces are given content only when this constant changes.');
 console.error('  Bump it in server/services/starter-content/content-version.ts, then:');
-console.error('      npm run lint:content-version -- --update');
+console.error('      npm run gate -- content-version --update');
 process.exit(1);

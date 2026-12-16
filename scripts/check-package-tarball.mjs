@@ -25,7 +25,7 @@
  * workspace, so a pipeline can scan the exact bytes it is about to publish.
  *
  * What is scanned by default: the STAGED directory packages/field-ui/.publish (built by
- * `npm run stage:field-ui`), packed with `npm pack <dir>`. That directory is what gets published,
+ * `npm run stage -- field-ui`), packed with `npm pack <dir>`. That directory is what gets published,
  * and it carries the plain AGPL LICENSE, so the scan also checks the licence text: the LICENSE must
  * be the plain AGPL notice, and neither it nor the README or package.json may mention an additional
  * permission. The workspace mode (`--workspace <name>`) packs the source package instead.
@@ -35,7 +35,7 @@
  *
  * Usage:
  *   node scripts/check-package-tarball.mjs [--package <slug>] [--dir <path> | --workspace <name> | --tarball=<file.tgz>] [--require-extra]
- *   (no target: the staged directory; it must exist, run `npm run stage:field-ui` first)
+ *   (no target: the staged directory; it must exist, run `npm run stage -- field-ui` first)
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -207,7 +207,7 @@ function main() {
         process.exit(1);
     }
     if (!tarballArg && target.dir && !existsSync(target.dir)) {
-        console.error(`check-package-tarball: ${target.dir} does not exist. Run: npm run stage:${getPackage(slug).slug}`);
+        console.error(`check-package-tarball: ${target.dir} does not exist. Run: npm run stage -- ${getPackage(slug).slug}`);
         process.exit(1);
     }
     const files = tarballArg ? readTarball(readFileSync(tarballArg.slice('--tarball='.length))) : pack(target);

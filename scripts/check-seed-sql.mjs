@@ -179,7 +179,7 @@ function walk(dir, re, out = []) {
 
 /* ── Self-test ──
  *
- * Runs on every invocation, as lint:platform-defaults does: a gate whose own
+ * Runs on every invocation, as gate -- platform-defaults does: a gate whose own
  * parser is broken must say so rather than pass everything it cannot see.
  * The spread cases pin both directions — the object is found by name, and a
  * missing one returns null instead of an empty body the gate would trust.

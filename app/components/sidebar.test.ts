@@ -34,7 +34,7 @@ import { WORKSPACE_ITEMS, visibleNavItems } from '~/components/sidebar/nav-items
  * `vi.doMock` must be installed before the module resolves (which is why the
  * repair-builder specs are dynamic and this one is not); and never a raised
  * timeout of either kind. Nothing here mocks anything, so nothing here has to
- * be dynamic. Placement is enforced by `npm run lint:test-imports`.
+ * be dynamic. Placement is enforced by `npm run gate -- test-imports`.
  */
 
 describe('Sidebar', () => {

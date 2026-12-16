@@ -19,7 +19,7 @@
  * NOT bumping it means only workspaces created after this release get it, which
  * is the exact failure this whole mechanism exists to remove.
  *
- * You are not expected to remember. `npm run lint:content-version` hashes every
+ * You are not expected to remember. `npm run gate -- content-version` hashes every
  * file the seeder ships and fails when that hash moved and this string did not
  * — the repository's own rule that a "keep these in sync" comment should be
  * executable rather than prose (CLAUDE.md, Comment Rules).

@@ -20,7 +20,7 @@ table of packages is `scripts/lib/release-packages.mjs`.
 | Staging directory | `packages/field-ui/.publish/` | `packages/data-package/.publish/` |
 | Build | `paraglide-js compile` then `tsup` | `tsup` |
 | Entries | `.`, `./testing`, `./theme.css` | `.` |
-| Release check | `npm run release:check:field-ui` | `npm run release:check:data-package` |
+| Release check | `npm run release:check -- field-ui` | `npm run release:check -- data-package` |
 
 Inside the repository the package is imported through the alias
 `@core/data-package` (tsconfig `paths` and the vitest aliases), the same way
@@ -39,7 +39,7 @@ checkout of the release commit with your own npm login and a one-time code:
 ```bash
 npm ci
 npm run build -w @inspectorhub/data-package
-npm run stage:data-package
+npm run stage -- data-package
 npm run publish:field-ui -- --package data-package             # dry run: reports every check
 npm run publish:field-ui -- --package data-package --confirm   # publishes
 ```

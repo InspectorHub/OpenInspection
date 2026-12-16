@@ -72,9 +72,9 @@ const arr = (v) => (Array.isArray(v) ? v : []);
 
 /** Binding name -> how to find it in the config and whether the app can run without it. */
 const BINDINGS = [
-  { name: 'DB', required: true, find: (c) => arr(c.d1_databases).find((b) => b.binding === 'DB'), id: (b) => b.database_id, what: 'D1 database', fix: 'Run `npm run setup:cloudflare` (or the Deploy to Cloudflare button) so a real database id is written to wrangler.local.jsonc.' },
+  { name: 'DB', required: true, find: (c) => arr(c.d1_databases).find((b) => b.binding === 'DB'), id: (b) => b.database_id, what: 'D1 database', fix: 'Run `npm run setup -- cloudflare` (or the Deploy to Cloudflare button) so a real database id is written to wrangler.local.jsonc.' },
   { name: 'PHOTOS', required: true, find: (c) => arr(c.r2_buckets).find((b) => b.binding === 'PHOTOS'), what: 'R2 bucket', fix: 'Declare an r2_buckets entry with binding PHOTOS.' },
-  { name: 'TENANT_CACHE', required: true, find: (c) => arr(c.kv_namespaces).find((b) => b.binding === 'TENANT_CACHE'), id: (b) => b.id, what: 'KV namespace', fix: 'Run `npm run setup:cloudflare` to create the namespace and write its id.' },
+  { name: 'TENANT_CACHE', required: true, find: (c) => arr(c.kv_namespaces).find((b) => b.binding === 'TENANT_CACHE'), id: (b) => b.id, what: 'KV namespace', fix: 'Run `npm run setup -- cloudflare` to create the namespace and write its id.' },
   { name: 'CRON_QUEUE', required: true, find: (c) => arr(c.queues?.producers).find((b) => b.binding === 'CRON_QUEUE'), what: 'queue producer', fix: 'Declare the CRON_QUEUE producer and create the queue (see docs/operate/deploy.md).' },
   { name: 'OAUTH_KV', required: false, find: (c) => arr(c.kv_namespaces).find((b) => b.binding === 'OAUTH_KV'), id: (b) => b.id, what: 'KV namespace', fix: 'Create a KV namespace and replace the OAUTH_KV placeholder id in wrangler.local.jsonc (needed for MCP and native app sign-in).' },
   { name: 'WORD_EXPORT_QUEUE', required: false, find: (c) => arr(c.queues?.producers).find((b) => b.binding === 'WORD_EXPORT_QUEUE'), what: 'queue producer', fix: 'Declare the WORD_EXPORT_QUEUE producer and create the queue (needed for .docx export).' },

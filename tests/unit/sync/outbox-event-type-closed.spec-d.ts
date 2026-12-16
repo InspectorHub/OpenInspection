@@ -10,7 +10,7 @@ import type {
 } from '../../../server/lib/sync-events/envelope';
 
 // Type-only. Under plain `vitest run` a type assignment is stripped before it
-// executes, so this file protects nothing outside `npm run test:types`.
+// executes, so this file protects nothing outside `npm run type-check -- types`.
 //
 // ── What is actually being held down here ──────────────────────────────────
 // The seam used to carry FOUR hand-written lists of one fact: the reply names in

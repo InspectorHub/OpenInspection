@@ -181,7 +181,7 @@ export const SetServiceInspectorsResponseSchema = createApiResponseSchema(z.obje
  * NOT a `z.discriminatedUnion`, which is what this was first written as and is
  * the shape the rule naturally has. Measured: three strict members, plus the
  * three `.omit()` members of the update union, expand through hono/client into
- * an app-wide RPC type that takes `type-check:app` past its 8 GB heap — tsc
+ * an app-wide RPC type that takes `type-check -- app` past its 8 GB heap — tsc
  * dies with "Ineffective mark-compacts near heap limit", with no error to read.
  * Verified by bisection: the same tree with these routes reverted type-checks
  * clean. One strict object with an exhaustive cross-field refinement enforces

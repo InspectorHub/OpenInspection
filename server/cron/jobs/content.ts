@@ -2,7 +2,7 @@
  * The bundled-content sweep.
  *
  * ── The gap it closes ───────────────────────────────────────────────────────
- * An upgrade carried schema (`db:migrate*:remote` is in the deploy chain) and
+ * An upgrade carried schema (`db:migrate -- remote` is in the deploy chain) and
  * code, and carried no CONTENT. The seeder was reachable only from provisioning
  * — `/setup` in standalone, the portal command in SaaS — both of which run once,
  * on day one. So anything added to the bundled content later reached new

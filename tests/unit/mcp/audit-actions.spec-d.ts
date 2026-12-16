@@ -7,7 +7,7 @@ import type { AuditAction } from '../../../server/lib/audit';
 // `const x: AuditAction = '...'` assignment is stripped by esbuild before
 // execution, so a runtime `expect()` on it would never catch a regression —
 // that's why this file is a `*.spec-d.ts` typechecked by vitest.typecheck.config.ts
-// (`npm run test:types`), not a runtime spec. Runtime coverage of these audit
+// (`npm run type-check -- types`), not a runtime spec. Runtime coverage of these audit
 // actions being *emitted* lives in mcp-grants-api.spec.ts.
 describe('MCP audit actions', () => {
   it('mcp.grant.created is a valid AuditAction', () => {

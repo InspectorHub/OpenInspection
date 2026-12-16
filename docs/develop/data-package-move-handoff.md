@@ -25,7 +25,7 @@ the performance numbers are measurements, not gates.
 ```bash
 npm ci
 npm run build -w @inspectorhub/data-package   # the spec imports the format encoders
-npm run test:e2e:move
+npm run test:e2e -- --move
 ```
 
 The npm script builds the engine once before Playwright starts two `wrangler dev` instances:
@@ -47,7 +47,7 @@ harness treats that as fatal rather than silently reusing stale state.
 
 `playwright.move.config.ts` is deliberately excluded from the default suite:
 `playwright.config.ts` shares one worker and one D1 and cannot host a second
-instance. The `lint:e2e-coverage` gate still counts the spec as owned (via the
+instance. The `gate -- e2e-coverage` gate still counts the spec as owned (via the
 `MOVE_E2E` switch it reads from the config), so adding a spec here does not
 create an orphan.
 

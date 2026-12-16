@@ -2,7 +2,7 @@
  * Generates the capability table in `docs/reference/deployment-modes.md` from
  * the two profile constants, so the doc cannot drift from the code.
  *
- *   npm run docs:modes        # rewrite the table in place
+ *   npm run docs -- modes        # rewrite the table in place
  *
  * The drift gate is `tests/unit/platform/deployment-modes-doc.spec.ts`, which
  * imports `renderModesTable` from here and compares it against what is checked
@@ -99,11 +99,11 @@ function cell(value: unknown): string {
 }
 
 /**
- * Rows whose VALUE trips `lint:no-portal-routes`, with the reason.
+ * Rows whose VALUE trips `gate -- no-portal-routes`, with the reason.
  *
  * It lives here rather than in the generated markdown because that file is
  * regenerated from this script: an exemption hand-written into the table
- * survives exactly until the next `npm run docs:modes`, and nothing gates the
+ * survives exactly until the next `npm run docs -- modes`, and nothing gates the
  * generated file for drift, so it would revert silently.
  *
  * Line-scoped rather than file-scoped on purpose — a file-scoped allow on a
@@ -145,7 +145,7 @@ if (isMain) {
     const start = doc.indexOf(START);
     const end = doc.indexOf(END);
     if (start === -1 || end === -1 || end < start) {
-        console.error(`[docs:modes] markers not found in ${DOC_PATH} — expected ${START} … ${END}`);
+        console.error(`[docs -- modes] markers not found in ${DOC_PATH} — expected ${START} … ${END}`);
         process.exit(1);
     }
     const normalized = doc.replace(/\r\n/g, '\n');
@@ -155,15 +155,15 @@ if (isMain) {
         normalized.slice(0, normalizedStart + START.length) + '\n\n' + renderModesTable() + '\n\n' + normalized.slice(normalizedEnd);
     if (check) {
         if (next !== normalized) {
-            console.error('[docs:modes] docs/reference/deployment-modes.md is out of date. Run `npm run docs:modes`.');
-            console.log('[docs:modes] generated documents checked=1');
+            console.error('[docs -- modes] docs/reference/deployment-modes.md is out of date. Run `npm run docs -- modes`.');
+            console.log('[docs -- modes] generated documents checked=1');
             process.exit(1);
         }
-        console.log('[docs:modes] generated documents checked=1; capability table matches the profiles.');
+        console.log('[docs -- modes] generated documents checked=1; capability table matches the profiles.');
     } else if (next === normalized) {
-        console.log('[docs:modes] table already current — no write');
+        console.log('[docs -- modes] table already current — no write');
     } else {
         writeFileSync(DOC_PATH, next.replace(/\n/g, eol), 'utf8');
-        console.log(`[docs:modes] rewrote the capability table (${Object.keys(DESCRIPTIONS).length} capabilities)`);
+        console.log(`[docs -- modes] rewrote the capability table (${Object.keys(DESCRIPTIONS).length} capabilities)`);
     }
 }

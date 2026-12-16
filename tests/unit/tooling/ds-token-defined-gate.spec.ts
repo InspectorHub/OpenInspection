@@ -7,7 +7,7 @@
  * painted no background at all. Nine more names were in the same state
  * (`bg-ih-status-watch-bg`, `text-ih-danger`, `text-ih-fg-muted`,
  * `text-ih-good-fg`, `text-ih-accent`, `bg-ih-bad-tint`, `bg-ih-bg-1`,
- * `bg-ih-surface`, `border-ih-line`). `lint:ds` was green on every one of them
+ * `bg-ih-surface`, `border-ih-line`). `gate -- ds` was green on every one of them
  * for as long as they existed, because the question it asked was whether the
  * name LOOKS like a token — and to that question an undefined token and a
  * defined one are indistinguishable.

@@ -12,7 +12,7 @@ import type { ViewTrackingObjectionBodySchema, ViewTrackingStateSchema } from '.
 
 type Client = ReturnType<typeof hc<PublicReportApi>>;
 
-// Compile-time only (run by `npm run test:types`). `PublicReportApi` is derived from `publicReportRouteParts`, which
+// Compile-time only (run by `npm run type-check -- types`). `PublicReportApi` is derived from `publicReportRouteParts`, which
 // interleaves mounted children (verify, view tracking, inspector profile) with the router's own routes, in that order.
 // A mount dropped from the list, or a route left out of it, fails here. Expected shapes come from the zod schemas.
 describe('PublicReportApi client (own routes interleaved with mounted children)', () => {

@@ -1,5 +1,5 @@
 /**
- * Detector for lint:public-projection.
+ * Detector for gate -- public-projection.
  *
  * A route a person reaches without signing in answers with a response built from a LIST OF FIELDS (see
  * server/lib/response-projection.ts), not with a row or a service result. This detector reads the TypeScript AST of a

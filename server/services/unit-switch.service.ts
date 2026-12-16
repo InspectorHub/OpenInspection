@@ -13,7 +13,7 @@
  *
  * Schema dependency: `unit_inspection_mode` (notNull, default 'tagged') and
  * `location_options` live on `inspections` (see schema/inspection/core.ts). The
- * db:check drift gate keeps schema and migrations in sync, so the columns are
+ * db:schema -- check drift gate keeps schema and migrations in sync, so the columns are
  * always present at runtime — no defensive column-presence guard is needed.
  */
 import { drizzle } from 'drizzle-orm/d1';
