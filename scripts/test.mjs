@@ -67,7 +67,7 @@ switch (suite) {
         loggedVitest('workers', 'vitest.workers.config.ts');
         break;
     case 'e2e': {
-        const [pwCmd, pwPrefix] = binCommand('@playwright/test');
+        const [pwCmd, pwPrefix] = binCommand('@playwright/test', 'playwright');
         if (take('--seeded')) {
             run(pwCmd, [...pwPrefix, 'test', '-c', 'playwright.seeded.config.ts', ...args]);
         } else if (take('--move')) {
