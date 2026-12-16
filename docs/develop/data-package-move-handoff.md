@@ -55,9 +55,9 @@ create an orphan.
 
 ```bash
 npm run build -w @inspectorhub/data-package
-node scripts/generate-move-fixture.mjs --out .tmp/move-large \
+npm run fixture:move -- --out .tmp/move-large \
   --rows 20000 --media 200 --media-bytes 4096 --signed 25 --seed 1
-node scripts/verify-data-package.mjs .tmp/move-large
+npm run verify:data-package -- .tmp/move-large
 ```
 
 The generator is deterministic for a given `--seed`: two runs with the same
@@ -92,7 +92,7 @@ so the script mints a new one per call rather than reusing one.
 TARGET_URL=http://127.0.0.1:8789 \
 TARGET_BEARER=<owner bearer> \
 OWNER_PASSWORD=<owner password> \
-node scripts/measure-data-package-move.mjs --fixture .tmp/move-large --batch 1000
+npm run measure:move -- --fixture .tmp/move-large --batch 1000
 ```
 
 The script reads the generated package, applies rows in the referential tiers

@@ -38,8 +38,8 @@ release commit, with your own npm login and a one-time code:
 npm ci
 npm run build -w @inspectorhub/offline-package
 npm run stage:offline-package
-node scripts/publish-field-ui.mjs --package offline-package             # dry run: reports every check
-node scripts/publish-field-ui.mjs --package offline-package --confirm   # publishes
+npm run publish:field-ui -- --package offline-package             # dry run: reports every check
+npm run publish:field-ui -- --package offline-package --confirm   # publishes
 ```
 
 The version published by hand is `0.1.0`, the version in `package.json` and in

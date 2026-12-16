@@ -53,7 +53,7 @@ record.
 6. Run the preflight check against the new instance:
 
    ```bash
-   node scripts/preflight-self-host.mjs --url https://your-instance.example.com
+   npm run preflight:self-host -- --url https://your-instance.example.com
    ```
 
 ## 2. Make a data package
@@ -71,7 +71,7 @@ encrypted drive and delete it when you no longer need it.
 Check it before you rely on it:
 
 ```bash
-node scripts/verify-data-package.mjs <folder-with-the-package>
+npm run verify:data-package -- <folder-with-the-package>
 ```
 
 The script reads the package offline and prints how many files and signed

@@ -219,8 +219,8 @@ the first time they are used.
 Before you load any data into a freshly deployed instance, run the preflight script from the repository checkout you deployed from. It needs only Node, and no data in the instance:
 
 ```bash
-node scripts/preflight-self-host.mjs --url https://inspect.example.com
-node scripts/preflight-self-host.mjs --url https://inspect.example.com --json   # one JSON document
+npm run preflight:self-host -- --url https://inspect.example.com
+npm run --silent preflight:self-host -- --url https://inspect.example.com --json   # one JSON document
 ```
 
 It reads your wrangler config (`WRANGLER_CONFIG`, else `wrangler.local.jsonc`, else `wrangler.jsonc`; override with `--config`), calls `GET /status`, and runs `npx wrangler` for the two checks that need your Cloudflare account, so it uses your existing wrangler login. The config path may contain only letters, digits and `. _ - ~ / \ :` (no spaces), and may not start with `-`. The R2 probe runs with its temporary directory as the working directory and names the file `probe.txt`, so no temporary path is on the command line. On Windows the script starts the wrangler installed in this checkout's `node_modules` directly with Node. If that wrangler is not found it falls back to `npx.cmd` through a shell and refuses any argument with a space or other shell character (for example a checkout path with a space); the check then fails with "wrangler could not be started safely on this machine" and does not touch your account. Run the script from the repository checkout after `npm ci` to avoid this. Error text from wrangler or from parsing your config is never printed, only an exit status and an error code such as `ETIMEDOUT`. Run it with `--skip-wrangler` if you have none; those checks then report "need attention" instead of passing.

@@ -30,7 +30,7 @@ column, or any section shrinking below `scripts/i18n-glossary-baseline.json`.
 That strictness is the lesson of its own history — every time this gate went
 quiet it was reading *less*, never reading something wrong. Edit the table, not
 the gate; if a section legitimately shrinks, run
-`node scripts/check-i18n-glossary.mjs --update` and commit the baseline with it.
+`npm run lint:i18n-glossary -- --update` and commit the baseline with it.
 
 ## Status of the Spanish catalogue
 

@@ -33,7 +33,7 @@ After an export, re-check the directory with the same code the importer uses:
 
 ```bash
 npm run build -w @inspectorhub/data-package   # ensure dist/index.js exists
-node scripts/verify-data-package.mjs /path/to/package
+npm run verify:data-package -- /path/to/package
 ```
 
 The script is fully offline. It reads only the given directory and prints one

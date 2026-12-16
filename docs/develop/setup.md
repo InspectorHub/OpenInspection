@@ -58,6 +58,21 @@ That registry is the list; do not maintain a copy of it here. `npm run lint`
 (and CI's `lint-gates` job, via `npm run lint:gates-full`) runs every gate, at both
 rungs. The pre-push hook runs no gate.
 
+### Scripts
+
+Every live entry point under `scripts/` has an npm name in `package.json` —
+run it as `npm run <name> -- <args>`, not by path. The files under `scripts/`
+with no npm name are deliberately unregistered, in four groups: helpers under
+`scripts/lib/` that entry points import; sub-checks and parsers that a combined
+gate imports (for example the checks behind `lint:copy-policy`,
+`lint:schema-conventions`, `lint:test-isolation`, `lint:tree-hygiene` and
+`lint:converters`); baseline/config JSON and the probe fixtures under
+`scripts/fixtures/`; and nothing else — a new top-level script that a person or
+a workflow runs directly gets an npm name in the same change, and a one-off
+script with no remaining references is deleted rather than left to rot. Hook
+and CI steps may still invoke a registered script by path where they need the
+file itself (`.githooks/commit-msg`, the publish workflows).
+
 ## Project structure
 
 ```
