@@ -31,6 +31,7 @@
     "jsx": "react-jsx",
     "jsxImportSource": "hono/jsx",
     "resolveJsonModule": true,
+    "allowArbitraryExtensions": true,
     "allowSyntheticDefaultImports": true,
     "esModuleInterop": true,
     "forceConsistentCasingInFileNames": true,
@@ -59,6 +60,8 @@
     "server/**/*.tsx",
     // `resolveJsonModule` pulls these in as program inputs. A composite project
     // must list every input explicitly, so leaving them out is 10 x TS6307.
+    // openapi-snapshot.json is the one exception: `server/lib/mcp/*.d.json.ts`
+    // types its only import, so it is excluded below instead of inferred here.
     "server/**/*.json",
     "packages/api-types/**/*.ts",
     "packages/offline-package/**/*.ts",
@@ -80,6 +83,7 @@
     "node_modules",
     "dist",
     ".types",
+    "server/lib/mcp/openapi-snapshot.json",
     "packages/offline-package/dist",
     "packages/offline-package/.publish",
     "packages/offline-package/tsup.config.ts",

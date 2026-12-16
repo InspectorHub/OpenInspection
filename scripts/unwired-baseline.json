@@ -51,6 +51,10 @@
     "kind": "tool-consumed",
     "reason": "Shared reduction used by the OpenAPI snapshot GENERATOR and its drift gate - both scripts. Nothing in the worker needs it at runtime."
   },
+  "server/lib/mcp/openapi-snapshot.d.json.ts": {
+    "kind": "tool-consumed",
+    "reason": "Type-only shim resolved by tsc (allowArbitraryExtensions) for the dynamic './openapi-snapshot.json' import in build-server.ts. The module graph cannot see a .d.json.ts declaration as a consumer; it is erased at build time and the real .json is loaded at runtime."
+  },
   "server/lib/migration-intake/infer-template.ts": {
     "kind": "deferred",
     "reason": "Turns a document's text into a template outline and refuses to call it a template until somebody looks. Part of the PDF-inference path whose server side has no route."
