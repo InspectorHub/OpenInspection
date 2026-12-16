@@ -72,7 +72,9 @@ forever, checking nothing.
 `scripts/check-gate-registry.mjs` closes that. It compares the `lint:*` scripts
 that exist against the registry and fails on a gate that belongs to neither the
 registry nor a declared exclusion list. The exclusions are aggregates, the checks
-that must keep their own process, and the per-check aliases of a combined gate;
+that must keep their own process, the per-check aliases of a combined gate,
+and entry points that run outside the rungs — the commit-msg hook's
+`lint:reviewed-trailer` and the manual `verify:data-package` check;
 each is named in `UNREGISTERED` with its reason, so an exclusion is a decision
 somebody wrote down rather than an omission nobody noticed. An alias must point
 at a registered gate.

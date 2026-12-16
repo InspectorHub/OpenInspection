@@ -515,10 +515,12 @@ export const UNREGISTERED = new Map([
     ['lint:web-isolation', 'alias of lint:test-isolation (runs only the web-isolation check, `--only web-isolation`); the combined row is the registered one'],
     ['lint:verification-copy', 'alias of lint:copy-policy (runs only the verification-copy check, `--only verification-copy`); the combined row is the registered one'],
     ['lint:endorsement-copy', 'alias of lint:copy-policy (runs only the endorsement-copy check, `--only endorsement-copy`); the combined row is the registered one'],
+    ['lint:reviewed-trailer', 'the commit-msg hook entry point: .githooks/commit-msg runs it by path on every commit message, so it is not a rung gate; the npm script exists for running it by hand (for example --report-only over a range)'],
     ['lint:fix', 'eslint --fix; a mutation, not a check'],
     ['lint:eslint', 'eslint keeps its own process — it needs the type-aware program and a 12 GB heap, which is not something to import into a shared runner'],
     ['lint:advisories', 'queries the network (npm audit), so it cannot run at a rung that must work offline'],
     ['lint:package-tarball', 'packs @inspectorhub/field-ui and scans the tarball, so it needs the built dist; it runs in publish-field-ui.yml right before npm publish, the one moment the contents are final, and by hand when preparing a release'],
+    ['verify:data-package', 'manual offline check of an exported data package directory passed as an argument; there is no package in this repository for a rung to verify, so it runs by hand before relying on an export'],
     ['verify:real-corpus', 'reads real vendor exports that are NOT in this repository and must never be. A release-time manual rung run by somebody holding the private corpus: CI here runs on a public repository and cannot hold credentials for private material. Listed rather than omitted so that its absence from every rung is a recorded decision instead of an oversight'],
     ['verify:statutory-render', 'renders a statutory field map onto the AUTHORITY\'S own published PDF, which is that agency\'s document and is not in this repository. Same rung and same reason as verify:real-corpus above: a release-time manual check run by whoever holds the forms, driven by STATUTORY_PDF_DIR, which no CI job here can be given. It is what nothing else in the subsystem can do — every other check is satisfiable by a map and a test that agree with each other about a form neither has opened'],
 ]);

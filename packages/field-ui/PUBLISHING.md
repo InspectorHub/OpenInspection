@@ -93,8 +93,8 @@ checkout of the release commit:
 npm ci
 npm run build -w @inspectorhub/field-ui
 npm run stage:field-ui
-node scripts/publish-field-ui.mjs             # dry run: reports every check, publishes nothing
-node scripts/publish-field-ui.mjs --confirm   # publishes (npm prompts for the 2FA code)
+npm run publish:field-ui             # dry run: reports every check, publishes nothing
+npm run publish:field-ui -- --confirm   # publishes (npm prompts for the 2FA code)
 ```
 
 The helper refuses to run in CI. In order, it checks that the git tree is clean,

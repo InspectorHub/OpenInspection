@@ -49,7 +49,7 @@ npm run deploy
 #     this project mints JWTs by hand, so there is no setExpirationTime() to read)
 
 # 4. Prune the previous kid
-node scripts/rotate-jwt-keys.js --prune-old-kid=v<old>
+npm run rotate:jwt -- --prune-old-kid=v<old>
 ```
 
 What happens during the overlap window: the Worker holds BOTH `v<old>` and `v<new>` keypairs. New tokens are signed with `v<new>` (the current kid). Existing tokens signed with `v<old>` still verify because `v<old>` is still in the keyring. Once max-TTL elapses, no in-flight tokens reference `v<old>` anymore, so it's safe to prune.
@@ -57,7 +57,7 @@ What happens during the overlap window: the Worker holds BOTH `v<old>` and `v<ne
 ### Dry-run preview
 
 ```bash
-node scripts/rotate-jwt-keys.js --dry-run
+npm run rotate:jwt -- --dry-run
 ```
 
 Prints the new keypair (truncated) and the wrangler commands that would be issued. No actual changes.
@@ -87,7 +87,7 @@ npm run rotate:jwt
 npm run deploy
 
 # 3. Prune the old kid right away (no waiting)
-node scripts/rotate-jwt-keys.js --prune-old-kid=v<old>
+npm run rotate:jwt -- --prune-old-kid=v<old>
 ```
 
 Users with existing JWTs get 401 on their next request and re-login. Containment beats UX.
@@ -151,8 +151,8 @@ Run `wrangler logout && wrangler login` to refresh the OAuth token. Re-run the r
 | Command | What it does |
 |---|---|
 | `npm run rotate:jwt` | New ES256 keypair → push V<N+1> → bump JWT_CURRENT_KID |
-| `node scripts/rotate-jwt-keys.js --dry-run` | Preview without pushing |
-| `node scripts/rotate-jwt-keys.js --prune-old-kid=v1` | Remove V1 |
+| `npm run rotate:jwt -- --dry-run` | Preview without pushing |
+| `npm run rotate:jwt -- --prune-old-kid=v1` | Remove V1 |
 
 There is no script for the tenant e-signature key: it is per-tenant application
 state, not an operator secret, and rotating it belongs to the company that owns

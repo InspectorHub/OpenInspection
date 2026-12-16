@@ -40,8 +40,8 @@ checkout of the release commit with your own npm login and a one-time code:
 npm ci
 npm run build -w @inspectorhub/data-package
 npm run stage:data-package
-node scripts/publish-field-ui.mjs --package data-package             # dry run: reports every check
-node scripts/publish-field-ui.mjs --package data-package --confirm   # publishes
+npm run publish:field-ui -- --package data-package             # dry run: reports every check
+npm run publish:field-ui -- --package data-package --confirm   # publishes
 ```
 
 The first version is `0.1.0`, the version in `package.json` and in
