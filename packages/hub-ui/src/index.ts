@@ -33,18 +33,14 @@ export {
   type AgreementSignPayload,
   type AgreementSignerOption,
 } from "./AgreementSignModal";
+// Only the pad and its handle leave the package: the stroke data behind
+// them stays inside signature-pad/, so a host can read the rendered image
+// and nothing about how the mark was made.
 export {
   SignaturePad,
-  signatureReducer,
-  initialSignatureState,
-  strokeWidth,
   type SignaturePadHandle,
   type SignaturePadProps,
-  type SignatureState,
-  type SignatureAction,
-  type Stroke,
-  type StrokePoint,
-} from "./SignaturePad";
+} from "./signature-pad/SignaturePad";
 export {
   InvoiceStatusCell,
   InvoiceAmountCell,

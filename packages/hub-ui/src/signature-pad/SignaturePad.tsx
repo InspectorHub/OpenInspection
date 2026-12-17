@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { useHubMessages } from "./messages";
+import { useHubMessages } from "../messages";
 
 /**
  * The signature canvas shared by every signing surface: devicePixelRatio

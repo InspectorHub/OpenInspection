@@ -23,10 +23,11 @@
  * stroke-shaped request fields, never for column definitions.
  *
  * ── The exemption is a DIRECTORY ────────────────────────────────────────────
- * `app/components/media-studio/` is where this data is legitimately handled: it
- * is drawn there, and it never leaves. An allowlist of file names would grow one
- * entry at a time until it described nothing; a directory boundary is the thing
- * actually being defended.
+ * The pad's own directories are where this data is legitimately handled: it
+ * is drawn there, and it never leaves — the package entry exports the pad and
+ * its handle (image out), never the stroke types. An allowlist of file names
+ * would grow one entry at a time until it described nothing; a directory
+ * boundary is the thing actually being defended.
  *
  * ── Not `sigcompare` ────────────────────────────────────────────────────────
  * `scripts/check-signature-compare.mjs` (`gate -- sigcompare`) already exists and
@@ -73,7 +74,10 @@ import { fileURLToPath } from 'node:url';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DIRS = ['server', 'workers', 'packages', 'app'];
 /** Where a stroke legitimately exists: it is drawn here and never leaves. */
-const ALLOWED_DIR = join('app', 'components', 'media-studio');
+const ALLOWED_DIRS = [
+    join('app', 'components', 'media-studio'),
+    join('packages', 'hub-ui', 'src', 'signature-pad'),
+];
 const EXT = /\.(ts|tsx)$/;
 const SKIP = /(\.test\.|\.spec\.|[\\/]tests?[\\/])/;
 
@@ -224,7 +228,7 @@ if (!selfTest()) {
 const files = DIRS
     .flatMap((d) => walk(join(ROOT, d)))
     .map((f) => relative(ROOT, f))
-    .filter((f) => !f.startsWith(ALLOWED_DIR));
+    .filter((f) => !ALLOWED_DIRS.some((d) => f.startsWith(d + sep)));
 
 const hits = [];
 for (const f of files) {
@@ -237,7 +241,7 @@ for (const f of files) {
 // Both numbers, side by side. A gate that prints only "0 problems" cannot be
 // told apart from one that scanned nothing — and this one EXPECTS zero hits
 // forever, which is exactly the condition where a silent scanner rots unnoticed.
-console.log(`\nsignature-dynamics: ${files.length} file(s) scanned outside ${ALLOWED_DIR.split(sep).join('/')}, ${hits.length} hit(s).`);
+console.log(`\nsignature-dynamics: ${files.length} file(s) scanned outside ${ALLOWED_DIRS.map((d) => d.split(sep).join('/')).join(', ')}, ${hits.length} hit(s).`);
 
 if (files.length === 0) {
     console.error('✘ Scanned zero files — the gate is looking in the wrong place, not passing.');
@@ -250,7 +254,7 @@ if (hits.length > 0) {
     console.error('\n  A rendered signature IMAGE is evidence and may be persisted. Two things');
     console.error('  it may never become:\n');
     console.error('  1. A BEHAVIOURAL TEMPLATE. Stroke geometry, pen pressure and timing may');
-    console.error('     not leave app/components/media-studio/ — not in a schema, not in a');
+    console.error('     not leave the signature pad — not in a schema, not in a');
     console.error('     column, and not inside inspection_results.data, which is JSON and');
     console.error('     would carry one with no schema change at all.');
     console.error('  2. AN AUTHENTICATOR. Extracting features from the image, storing');

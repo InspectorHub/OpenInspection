@@ -45,5 +45,12 @@ export function useSignOnSite() {
       ),
     );
   };
-  return { signOnSiteModal, openSignOnSite, onSiteAgreement, onSiteLoadError, submitOnSiteSignature };
+  return {
+    signOnSiteModal,
+    openSignOnSite,
+    onSiteAgreement,
+    onSiteLoadError,
+    onSiteLoading: loadAgreementFetcher.state !== "idle",
+    submitOnSiteSignature,
+  };
 }

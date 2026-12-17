@@ -177,8 +177,14 @@ export function useInspectionHubPage(data: HubLoaderData) {
     ));
   };
 
-  const { signOnSiteModal, openSignOnSite, onSiteAgreement, onSiteLoadError, submitOnSiteSignature } =
-    useSignOnSite();
+  const {
+    signOnSiteModal,
+    openSignOnSite,
+    onSiteAgreement,
+    onSiteLoadError,
+    onSiteLoading,
+    submitOnSiteSignature,
+  } = useSignOnSite();
 
   const [preSigningId, setPreSigningId] = useState<string | null>(null);
   const preSignModal = useModalFetcher<typeof action>("inspector-sign");
@@ -347,7 +353,7 @@ export function useInspectionHubPage(data: HubLoaderData) {
     openSignOnSite,
     onSiteAgreement,
     onSiteLoadError,
-    onSiteLoading: loadAgreementFetcher.state !== "idle",
+    onSiteLoading,
     submitOnSiteSignature,
     submitReport,
     returnReport,
