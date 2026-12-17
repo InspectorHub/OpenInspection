@@ -55,10 +55,15 @@ function inputKeyboardDefaults(
 
 // React 19: `ref` is a plain prop, so no forwardRef wrapper.
 export function Input({
-  label, error, hint, reserveErrorSpace = false, labelAction, className = "", ref, ...props
+  label, error, hint, reserveErrorSpace = false, labelAction, className = "", ref, id, ...props
 }: InputProps & { ref?: React.Ref<HTMLInputElement> }) {
+  // A label with no `for` is decoration: clicking it does not focus the
+  // field and assistive tech does not name the field by it. Callers that
+  // pass no id still get the association, as Select already does.
+  const generatedId = React.useId();
+  const controlId = id ?? generatedId;
   const labelEl = label ? (
-    <label htmlFor={props.id} className="block text-xs font-bold text-ih-fg-2 mb-1">{label}</label>
+    <label htmlFor={controlId} className="block text-xs font-bold text-ih-fg-2 mb-1">{label}</label>
   ) : null;
   return (
     <div>
@@ -70,6 +75,7 @@ export function Input({
       ) : labelEl}
       <input
         ref={ref}
+        id={controlId}
         className={`ih-input w-full text-ih-fg-1 placeholder:text-ih-fg-4 ${
           error ? "border-ih-bad" : ""
         } ${className}`}

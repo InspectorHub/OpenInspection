@@ -14,6 +14,12 @@ export enum ErrorCode {
     VALIDATION_ERROR = 'validation_error',
     CONFLICT = 'conflict',
     UNPROCESSABLE_ENTITY = 'unprocessable_entity',
+    // Recording a payment larger than the outstanding balance without the
+    // caller's explicit overpayment confirmation. Its own code, not the
+    // generic 422, because the client's next step is a question ("record it
+    // anyway?"), and a localized client must be able to tell that refusal
+    // apart from every other 422 without reading the English message.
+    OVERPAYMENT_UNCONFIRMED = 'overpayment_unconfirmed',
     RATE_LIMITED = 'rate_limited',
     SEAT_LIMIT_REACHED = 'seat_limit_reached',
     INTERNAL_ERROR = 'internal_error',
@@ -191,6 +197,8 @@ export const Errors = {
         new AppError(409, ErrorCode.IMPORTED_INSPECTION_READ_ONLY, 'This inspection was restored from a data package and cannot be changed. Copy it as a new inspection to edit.', { inspectionId }),
     UnprocessableEntity: (msg: string, details?: unknown) =>
         new AppError(422, ErrorCode.UNPROCESSABLE_ENTITY, msg, details),
+    OverpaymentUnconfirmed: (msg: string) =>
+        new AppError(422, ErrorCode.OVERPAYMENT_UNCONFIRMED, msg),
     RateLimited: (msg: string = 'Too many attempts. Please try again later.') => new AppError(429, ErrorCode.RATE_LIMITED, msg),
     // `needed` is optional so the single-seat message stays exactly what it
     // was; a bulk caller supplies it and gets a sentence with both numbers,
