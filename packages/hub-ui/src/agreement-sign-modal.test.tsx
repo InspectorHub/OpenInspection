@@ -52,6 +52,13 @@ function renderModal(signers: AgreementSignerOption[], onSign = vi.fn()) {
   return onSign;
 }
 
+function drawSignature() {
+  const canvas = screen.getByLabelText("media_signature_aria");
+  fireEvent.pointerDown(canvas, { pointerId: 1, pointerType: "touch", clientX: 10, clientY: 10, pressure: 0.5 });
+  fireEvent.pointerMove(canvas, { pointerId: 1, pointerType: "touch", clientX: 40, clientY: 30, pressure: 0.5 });
+  fireEvent.pointerUp(canvas, { pointerId: 1, pointerType: "touch", clientX: 40, clientY: 30, pressure: 0.5 });
+}
+
 describe("AgreementSignModal", () => {
   it("shows the agreement and disclosure, and disables the signer who already signed", () => {
     renderModal(SIGNERS);
@@ -72,10 +79,7 @@ describe("AgreementSignModal", () => {
     fireEvent.click(submit);
     expect(onSign).not.toHaveBeenCalled();
 
-    const canvas = screen.getByLabelText("media_signature_aria");
-    fireEvent.pointerDown(canvas, { pointerId: 1, pointerType: "touch", clientX: 10, clientY: 10, pressure: 0.5 });
-    fireEvent.pointerMove(canvas, { pointerId: 1, pointerType: "touch", clientX: 40, clientY: 30, pressure: 0.5 });
-    fireEvent.pointerUp(canvas, { pointerId: 1, pointerType: "touch", clientX: 40, clientY: 30, pressure: 0.5 });
+    drawSignature();
 
     expect(submit.disabled).toBe(false);
     fireEvent.click(submit);
@@ -83,6 +87,23 @@ describe("AgreementSignModal", () => {
       signerId: "s1",
       signatureBase64: "data:image/png;base64,AAAA",
     });
+  });
+
+  it("lets the signer retry when the host refuses the submit synchronously", () => {
+    // A host that refuses without raising `submitting` (the app offline,
+    // say) returns false; without the unlock the latch would leave the
+    // submit button dead for the rest of the modal's life.
+    const onSign = vi.fn().mockReturnValueOnce(false).mockReturnValue(undefined);
+    renderModal(SIGNERS, onSign);
+    drawSignature();
+    const submit = screen.getByText("portal_agreement_sign_submit").closest("button")!;
+    fireEvent.click(submit);
+    fireEvent.click(submit);
+    expect(onSign).toHaveBeenCalledTimes(2);
+    // The accepted second submit latches again: a third tap in the same
+    // frame must not record the signature twice.
+    fireEvent.click(submit);
+    expect(onSign).toHaveBeenCalledTimes(2);
   });
 
   it("says everyone has signed instead of offering the pad again", () => {
