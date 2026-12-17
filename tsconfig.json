@@ -58,7 +58,9 @@
       "@core/offline-package": ["./packages/offline-package/index.ts"],
       "@core/data-package": ["./packages/data-package/index.ts"],
       "@core/field-ui": ["./packages/field-ui/src/index.ts"],
-      "@core/field-ui/*": ["./packages/field-ui/src/*"]
+      "@core/field-ui/*": ["./packages/field-ui/src/*"],
+      "@core/hub-ui": ["./packages/hub-ui/src/index.ts"],
+      "@inspectorhub/shared-ui": ["./packages/shared-ui/src/index.ts"]
     },
     "rootDirs": [".", "./.react-router/types"],
     "noEmit": true,
@@ -111,7 +113,10 @@
     // `packages/field-ui/tsconfig.json` is an orphan like shared-ui's; this is
     // what checks the files.
     "packages/field-ui/src/**/*.ts",
-    "packages/field-ui/src/**/*.tsx"
+    "packages/field-ui/src/**/*.tsx",
+    // Same arrangement for the hub surfaces package.
+    "packages/hub-ui/src/**/*.ts",
+    "packages/hub-ui/src/**/*.tsx"
   ],
   // ⚠️ NO SPEC EXCLUSIONS, AND THAT IS LOAD-BEARING.
   //

@@ -5,28 +5,14 @@
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, cleanup, act, fireEvent } from "@testing-library/react";
-import type { FormHTMLAttributes } from "react";
 import { SendSmsModal } from "./SendSmsModal";
 
 afterEach(cleanup);
 
 type Fetcher = Parameters<typeof SendSmsModal>[0]["fetcher"];
 
-/** A fetcher whose Form reports a submission only when the handler did not veto it. */
-function makeFetcher(state: "idle" | "submitting", submitted: () => void): Fetcher {
-    function Form({ onSubmit, ...rest }: FormHTMLAttributes<HTMLFormElement>) {
-        return (
-            <form
-                {...rest}
-                onSubmit={(e) => {
-                    onSubmit?.(e);
-                    if (!e.defaultPrevented) submitted();
-                    e.preventDefault();
-                }}
-            />
-        );
-    }
-    return { state, data: undefined, Form } as unknown as Fetcher;
+function makeFetcher(state: "idle" | "submitting", submit: () => void): Fetcher {
+    return { state, data: undefined, submit } as unknown as Fetcher;
 }
 
 describe("SendSmsModal in-flight latch", () => {
@@ -39,6 +25,10 @@ describe("SendSmsModal in-flight latch", () => {
         const { rerender } = render(ui("idle"));
         act(() => { fireEvent.submit(formEl()); fireEvent.submit(formEl()); });
         expect(submitted).toHaveBeenCalledTimes(1);
+        expect(submitted).toHaveBeenCalledWith(
+            { intent: "send-sms", recipients: "[]" },
+            { method: "post" },
+        );
 
         rerender(ui("submitting"));
         rerender(ui("idle"));

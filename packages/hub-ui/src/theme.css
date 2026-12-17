@@ -1,0 +1,6 @@
+/* The hub surfaces paint with the same design tokens as the field editor:
+   one token layer, owned by @inspectorhub/field-ui, so a host that mounts
+   both never reconciles two palettes. Import this after Tailwind (it holds
+   `@theme` blocks the host's Tailwind compiles) and add an `@source` for
+   this package's dist so its utility classes are generated. */
+@import "@inspectorhub/field-ui/theme.css";

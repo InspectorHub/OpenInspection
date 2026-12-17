@@ -18,6 +18,8 @@ export default defineConfig({
       '@core/offline-package': path.resolve(__dirname, 'packages/offline-package/index.ts'),
       '@core/data-package': path.resolve(__dirname, 'packages/data-package/index.ts'),
       '@core/field-ui': path.resolve(__dirname, 'packages/field-ui/src'),
+      '@core/hub-ui': path.resolve(__dirname, 'packages/hub-ui/src'),
+      '@inspectorhub/shared-ui': path.resolve(__dirname, 'packages/shared-ui/src'),
     },
   },
   test: {
@@ -137,6 +139,8 @@ export default defineConfig({
             'packages/shared-ui/src/**/*.test.tsx',
             'packages/field-ui/src/**/*.test.ts',
             'packages/field-ui/src/**/*.test.tsx',
+            'packages/hub-ui/src/**/*.test.ts',
+            'packages/hub-ui/src/**/*.test.tsx',
           ],
           exclude: ['**/node_modules/**', ...isolation.shared.node, ...isolation.shared.dom],
         },

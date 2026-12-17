@@ -114,3 +114,7 @@ packages/field-ui/src/i18n/generated/
 
 # The staged npm package of @inspectorhub/data-package (npm run stage -- data-package); rebuilt from scratch each run
 /packages/data-package/.publish/
+
+# The staged npm packages of @inspectorhub/shared-ui and @inspectorhub/hub-ui; rebuilt from scratch each run
+/packages/shared-ui/.publish/
+/packages/hub-ui/.publish/

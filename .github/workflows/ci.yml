@@ -526,6 +526,10 @@ jobs:
       # The same check for @inspectorhub/data-package: build, compare the built
       # declaration against packages/data-package/api-surface.json, stage, scan and dry-run pack.
       - run: npm run release:check -- data-package
+      # The same check for @inspectorhub/shared-ui and @inspectorhub/hub-ui:
+      # build, stage, scan and dry-run pack each tarball.
+      - run: npm run release:check -- shared-ui
+      - run: npm run release:check -- hub-ui
 
   # ── The required check ───────────────────────────────────────────────────
   # Does no work; exists so branch protection has a single stable name to

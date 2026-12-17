@@ -34,7 +34,10 @@
     "packages/field-ui/src/index.ts",
     "packages/field-ui/src/testing/fake-data-source.ts",
     "packages/field-ui/tsup.config.ts",
-    "packages/offline-package/tsup.config.ts"
+    "packages/offline-package/tsup.config.ts",
+    "packages/hub-ui/src/index.ts",
+    "packages/hub-ui/tsup.config.ts",
+    "packages/shared-ui/tsup.config.ts"
   ],
   "project": [
     "app/**/*.{ts,tsx}",
@@ -75,10 +78,15 @@
     "@inlang/plugin-message-format",
     // Path aliases (tsconfig paths and vite aliases), not packages.
     "@core/shared-ui",
+    "@core/hub-ui",
+    "@inspectorhub/shared-ui",
     "@core/api-types",
     "@core/offline-package",
     // Workspace package loaded by scripts/verify-data-package.mjs via its
     // published name (dist build); knip cannot resolve it as a declared dep.
-    "@inspectorhub/data-package"
+    "@inspectorhub/data-package",
+    // Declared by @inspectorhub/shared-ui and used by its cn.ts and field-ui
+    // sources; the root copy is what the app build resolves them against.
+    "tailwind-merge"
   ]
 }
