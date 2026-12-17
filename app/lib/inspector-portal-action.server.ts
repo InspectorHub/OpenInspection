@@ -18,6 +18,8 @@ import {
   handleSearchContacts,
   handleSendAgreement,
   handleInspectorSign,
+  handleLoadAgreement,
+  handleSignAgreement,
   reinspectionDay,
 } from "~/lib/inspector-portal-actions";
 import {
@@ -63,6 +65,8 @@ export async function handleHubAction({ request, params, context }: { request: R
   if (intent === "delete") return deleteInspectionViaApi(api, id);
   if (intent === "send-agreement") return handleSendAgreement(api, id, formData);
   if (intent === "inspector-sign") return handleInspectorSign(api, formData);
+  if (intent === "load-agreement") return handleLoadAgreement(api, id);
+  if (intent === "sign-agreement") return handleSignAgreement(api, id, formData);
 
   // IA-87 + settings merge — the order facts. `save-order` is one intent behind
   // the schedule modal, the order-details modal, the base-price modal and the

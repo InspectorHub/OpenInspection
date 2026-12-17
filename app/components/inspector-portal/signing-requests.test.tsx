@@ -40,6 +40,7 @@ const base: HubAgreementRequest = {
 function renderList(requests: HubAgreementRequest[], canManageSigners = true) {
   const onSend = vi.fn();
   const onPreSign = vi.fn();
+  const onSignOnSite = vi.fn();
   const Stub = createRoutesStub([
     {
       path: "/",
@@ -50,13 +51,14 @@ function renderList(requests: HubAgreementRequest[], canManageSigners = true) {
           displayTz="UTC"
           onSend={onSend}
           onPreSign={onPreSign}
+          onSignOnSite={onSignOnSite}
         />
       ),
     },
     { path: "/resources/agreement-signers", action: () => ({ ok: true, intent: "load-signers", signers: [] }) },
   ]);
   render(<Stub initialEntries={["/"]} />);
-  return { onSend, onPreSign };
+  return { onSend, onPreSign, onSignOnSite };
 }
 
 describe("SigningRequests — what the inspection shows", () => {

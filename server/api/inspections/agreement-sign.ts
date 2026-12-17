@@ -26,6 +26,7 @@ import { refuseUnrecordedSignature, resumeConfirmedSigning, errorSummary } from 
 import { withMcpMetadata } from '../../lib/route-metadata-standards';
 import { Errors } from '../../lib/errors';
 import { requireRole } from '../../lib/middleware/rbac';
+import { guardActOnJob } from './act-guard';
 import { logger } from '../../lib/logger';
 import { eq, and, asc } from 'drizzle-orm';
 import { inspections as inspectionTable, agreementRequests, agreementSigners } from '../../lib/db/schema';
@@ -43,7 +44,7 @@ import { fireAndForget } from '../../lib/fire-and-forget';
  */
 const signInspectionRoute = createRoute(withMcpMetadata({
     method: 'post', path: '/{id}/sign', tags: ['inspections'],
-    middleware: [requireRole('owner', 'manager', 'inspector')] as const,
+    middleware: [requireRole('owner', 'manager', 'inspector'), guardActOnJob] as const,
     request: { params: z.object({ id: z.string().describe('Id of the inspection whose agreement is signed in person.') }) },
     responses: {
         200: { content: { 'application/json': { schema: z.object({
@@ -65,7 +66,7 @@ const signInspectionRoute = createRoute(withMcpMetadata({
         }) } }, description: 'No agreement template is configured' },
     },
     operationId: 'signInspectionAgreementInPerson', summary: 'Record an in-person agreement signature',
-    description: 'Records a signature drawn on the inspector device for the inspection agreement, on the signing envelope so it carries the content snapshot, the audit chain and a receipt. The JSON body is {signatureBase64, signerId?, onBehalfOf?, onBehalfDisclaimer?}: signatureBase64 is the signature image as a data URL or raw base64, signerId defaults to the first signer who has not finished, and onBehalfOf and onBehalfDisclaimer name the party an authorized agent signs for. A body that is not valid, or a drawing that is not valid base64 image data, answers 400. A signer who declined, or whose envelope has expired, answers 409, and so does a signer whose signature is still being recorded by another request (try again in a moment; nothing is written). Signing again once that signing was confirmed answers 200 with alreadySigned; if an earlier attempt stopped before the envelope was rolled forward, the repeat completes it, once. Owner, manager or inspector only.',
+    description: 'Records a signature drawn on the inspector device for the inspection agreement, on the signing envelope so it carries the content snapshot, the audit chain and a receipt. The JSON body is {signatureBase64, signerId?, onBehalfOf?, onBehalfDisclaimer?}: signatureBase64 is the signature image as a data URL or raw base64, signerId defaults to the first signer who has not finished, and onBehalfOf and onBehalfDisclaimer name the party an authorized agent signs for. A body that is not valid, or a drawing that is not valid base64 image data, answers 400. A signer who declined, or whose envelope has expired, answers 409, and so does a signer whose signature is still being recorded by another request (try again in a moment; nothing is written). Signing again once that signing was confirmed answers 200 with alreadySigned; if an earlier attempt stopped before the envelope was rolled forward, the repeat completes it, once. Owner, manager or inspector only, and you must be on this inspection or hold the scheduleOthers permission; otherwise 403.',
 }, { scopes: [], tier: 'excluded' }));
 
 const agreementSignRoutes = createApiRouter();

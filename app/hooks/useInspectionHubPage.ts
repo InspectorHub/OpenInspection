@@ -19,6 +19,8 @@ import { useActionLatch } from "@core/shared-ui";
 import { useSubmitLatch } from "~/hooks/useSubmitLatch";
 import { type DocumentCategory, type DocumentVisibility } from "~/components/DocumentsSection";
 import { type SendAgreementPayload } from "~/components/agreements/SendAgreementModal";
+import type { AgreementSignPayload } from "@core/hub-ui";
+import type { OnSiteAgreement } from "~/lib/inspector-portal-actions";
 import { createWebPublishReadiness } from "~/lib/field/web-publish-readiness";
 import { type PublishNoticeChoice } from "~/components/inspector-portal/PublishNotice";
 import { useHubPickers } from "~/hooks/useHubPickers";
@@ -174,6 +176,42 @@ export function useInspectionHubPage(data: HubLoaderData) {
       },
       { method: "post" },
     ));
+  };
+
+  // On-site signing: opening loads the signing surface (which find-or-creates
+  // the envelope), the modal collects the signature, and the sign intent
+  // records it. Load and sign get their own fetchers, like every mutation.
+  const signOnSiteModal = useModalFetcher<typeof action>("sign-agreement");
+  const loadAgreementFetcher = useFetcher<typeof action>();
+  const signOnSiteLatch = useActionLatch(signOnSiteModal.busy);
+  const openSignOnSite = () => {
+    signOnSiteModal.setOpen(true);
+    loadAgreementFetcher.submit({ intent: "load-agreement" }, { method: "post" });
+  };
+  const loadAgreementData = loadAgreementFetcher.data as
+    | { intent?: string; ok?: boolean; error?: string; agreement?: OnSiteAgreement | null }
+    | undefined;
+  const onSiteAgreement =
+    loadAgreementData?.intent === "load-agreement" ? loadAgreementData.agreement : undefined;
+  const onSiteLoadError =
+    loadAgreementData?.intent === "load-agreement" && loadAgreementData.ok === false
+      ? loadAgreementData.error
+      : undefined;
+  const submitOnSiteSignature = (payload: AgreementSignPayload) => {
+    signOnSiteLatch(() =>
+      signOnSiteModal.fetcher.submit(
+        {
+          intent: "sign-agreement",
+          signerId: payload.signerId,
+          signatureBase64: payload.signatureBase64,
+          ...(payload.onBehalfOf ? { onBehalfOf: payload.onBehalfOf } : {}),
+          ...(payload.onBehalfDisclaimer
+            ? { onBehalfDisclaimer: payload.onBehalfDisclaimer }
+            : {}),
+        },
+        { method: "post" },
+      ),
+    );
   };
 
   const [preSigningId, setPreSigningId] = useState<string | null>(null);
@@ -339,6 +377,12 @@ export function useInspectionHubPage(data: HubLoaderData) {
     preSigningId,
     preSignModal,
     submitPreSignature,
+    signOnSiteModal,
+    openSignOnSite,
+    onSiteAgreement,
+    onSiteLoadError,
+    onSiteLoading: loadAgreementFetcher.state !== "idle",
+    submitOnSiteSignature,
     submitReport,
     returnReport,
     submittingReport,

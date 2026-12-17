@@ -20,6 +20,7 @@ import { resolveSignatureInspector } from '../../lib/signature-helpers';
 import { withMcpMetadata } from '../../lib/route-metadata-standards';
 import { getDrizzle } from '../../lib/route-helpers';
 import { displaySignerStatus } from '../../services/agreement/base';
+import { AGREEMENT_LANGUAGE_DISCLOSURE } from '../../lib/legal/agreement-language-disclosure';
 
 /**
  * POST /api/inspections/:id/agreement-requests
@@ -162,7 +163,10 @@ const agreementsRoutes = createApiRouter()
             },
         }, 200);
     })
-    .get('/:id/agreement', async (c) => {
+    // Fetching the on-site surface find-or-creates the envelope, so it is a
+    // write in effect: same role + may-act gate as sending the agreement
+    // and recording the signature it leads to.
+    .get('/:id/agreement', requireRole('owner', 'manager', 'inspector'), guardActOnJob, async (c) => {
         const id = c.req.param('id') as string;
         const tenantId = c.get('tenantId');
         const db = getDrizzle(c);
@@ -203,6 +207,11 @@ const agreementsRoutes = createApiRouter()
                 requestId: env.requestId,
                 completionPolicy: envelope.completionPolicy,
                 signers: signerRows.map((s) => ({ id: s.id, name: s.name, email: s.email, role: s.role, status: displaySignerStatus(s) })),
+                // The platform language disclosure, served with the surface so
+                // every host shows the current copy beside the agreement
+                // instead of carrying its own. A sibling of the agreement,
+                // never part of its content.
+                disclosure: { label: AGREEMENT_LANGUAGE_DISCLOSURE.label, html: AGREEMENT_LANGUAGE_DISCLOSURE.html },
             },
         }, 200);
     })

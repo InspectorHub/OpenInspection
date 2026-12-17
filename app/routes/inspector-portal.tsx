@@ -96,6 +96,7 @@ export default function InspectionHubPage() {
     agreementModal,
     paymentModal,
     setPreSigningId,
+    openSignOnSite,
     addPersonSignal,
     reportShipped,
     publishNotice,
@@ -254,6 +255,7 @@ export default function InspectionHubPage() {
             onSend={() => agreementModal.setOpen(true)}
             canSend={access.canAct}
             onPreSign={setPreSigningId}
+            onSignOnSite={openSignOnSite}
           />
           {/* The gate that decides whether a signature is required at all. It
               was a checkbox in the report editor's settings sheet; it belongs

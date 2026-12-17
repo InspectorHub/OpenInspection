@@ -257,6 +257,99 @@ export async function handleInspectorSign(
 }
 
 /**
+ * The on-site signing surface as the modal reads it: the pinned agreement
+ * snapshot, the envelope's signers, and the platform language disclosure
+ * that sits beside the agreement. `agreement: null` is the no-template
+ * answer, worded by the caller.
+ */
+export interface OnSiteAgreement {
+  name: string;
+  content: string;
+  signers: Array<{ id: string; name: string; email: string; role: string; status: string }>;
+  disclosure: { label: string; html: string } | null;
+}
+
+/**
+ * `load-agreement` — fetch the on-site signing surface. The endpoint
+ * find-or-creates the envelope, so opening the modal is what brings the
+ * signing request into being when none was sent yet.
+ */
+export async function handleLoadAgreement(
+  api: Api,
+  inspectionId: string,
+): Promise<{ ok: boolean; intent: "load-agreement"; error: string | undefined; agreement?: OnSiteAgreement | null }> {
+  const res = await api.inspections[":id"].agreement.$get({ param: { id: inspectionId } });
+  if (!res.ok) {
+    return { ok: false, intent: "load-agreement", error: m.agreement_sign_load_failed() };
+  }
+  const body = (await res.json().catch(() => null)) as {
+    data?: {
+      agreement?: { name?: string; content?: string } | null;
+      signers?: OnSiteAgreement["signers"];
+      disclosure?: { label: string; html: string } | null;
+    };
+  } | null;
+  const agreement = body?.data?.agreement;
+  if (!agreement) {
+    return { ok: true, intent: "load-agreement", error: undefined, agreement: null };
+  }
+  return {
+    ok: true,
+    intent: "load-agreement",
+    error: undefined,
+    agreement: {
+      name: agreement.name ?? "Agreement",
+      content: agreement.content ?? "",
+      signers: body?.data?.signers ?? [],
+      disclosure: body?.data?.disclosure ?? null,
+    },
+  };
+}
+
+/**
+ * `sign-agreement` — record a signature drawn on this device, against the
+ * envelope's signer. The route declares no request body (it validates its
+ * own, after the inspection check), so the typed client cannot carry the
+ * JSON; the cast is the same one the `complete` intent uses.
+ */
+export async function handleSignAgreement(
+  api: Api,
+  inspectionId: string,
+  formData: FormData,
+): Promise<{ ok: boolean; intent: "sign-agreement"; error: string | undefined }> {
+  const signerId = String(formData.get("signerId") || "").trim();
+  const signatureBase64 = String(formData.get("signatureBase64") || "").trim();
+  if (!signerId || !signatureBase64) {
+    return { ok: false, intent: "sign-agreement", error: m.portal_agreement_error_sign_failed() };
+  }
+  const onBehalfOf = String(formData.get("onBehalfOf") || "").trim();
+  const onBehalfDisclaimer = String(formData.get("onBehalfDisclaimer") || "").trim();
+  const sign = (
+    api.inspections[":id"] as unknown as {
+      sign: {
+        $post: (args: { param: { id: string }; json: Record<string, string> }) => Promise<Response>;
+      };
+    }
+  ).sign;
+  const res = await sign.$post({
+    param: { id: inspectionId },
+    json: {
+      signerId,
+      signatureBase64,
+      ...(onBehalfOf ? { onBehalfOf } : {}),
+      ...(onBehalfDisclaimer ? { onBehalfDisclaimer } : {}),
+    },
+  });
+  if (res.status === 409) {
+    const body = (await res.clone().json().catch(() => null)) as { error?: { code?: string } } | null;
+    if (body?.error?.code === "no_agreement_template") {
+      return { ok: false, intent: "sign-agreement", error: m.agreement_sign_no_template() };
+    }
+  }
+  return toActionResult(res, "sign-agreement", m.portal_agreement_error_sign_failed());
+}
+
+/**
  * `search-contacts` — AddPersonModal's contact typeahead, mirroring
  * "search-agents" in inspections.tsx (BFF pattern: no client-side fetch).
  */

@@ -151,6 +151,12 @@ Returns the agreement to sign on-site. Find-or-creates the signing **envelope**
 (`agreement_requests` + `agreement_signers`) so the on-site surface reads the
 SAME pinned snapshot + signer set as the emailed flow. Returns
 `{ "agreement": null }` when the tenant has no agreement template configured.
+Because fetching find-or-creates the envelope, it carries the same gate as
+sending the agreement: owner, manager or inspector, on the inspection or
+holding `scheduleOthers`; otherwise `403`. The response also carries
+`disclosure: { label, html }` — the platform language disclosure the surface
+shows beside the agreement, served so every host shows the current copy
+instead of carrying its own.
 
 **Response:**
 ```json
@@ -164,7 +170,8 @@ SAME pinned snapshot + signer set as the emailed flow. Returns
   "completionPolicy": "all",
   "signers": [
     { "id": "sgr-1", "name": "Jane", "email": "jane@x.com", "role": "client", "status": "sent" }
-  ]
+  ],
+  "disclosure": { "label": "Not part of this agreement", "html": "<section role=\"note\">…</section>" }
 }
 ```
 
@@ -175,7 +182,8 @@ SAME pinned snapshot + signer set as the emailed flow. Returns
 ### `POST /api/inspections/:id/sign`
 Record an on-site e-signature. The signature rides the agreement **envelope**
 (snapshot + Spec 5H audit chain + per-signer receipt email), and on completion
-runs the same pipeline as the emailed flow. Requires a configured agreement
+runs the same pipeline as the emailed flow. Owner, manager or inspector, on
+the inspection or holding `scheduleOthers`; otherwise `403`. Requires a configured agreement
 template — signing against no template is rejected (closes the prior legal hole
 where on-site signatures had zero legal evidence).
 
