@@ -56,3 +56,7 @@ export { civilToInstantISO, todayInZone } from "./civil-time";
 export { formatCurrency, formatDate, cachedDateTimeFormat, cachedNumberFormat, type DateInput } from "./format";
 export { useSettledAfterShown } from "./useSettledAfterShown";
 export { VerificationCancelledError } from "./verification-cancelled";
+export { kindLabel, type Contact, type RoleProfile, type MessageTemplateOption } from "./contacts";
+export { ContactModal, type ContactModalProps, type ContactFormField } from "./ContactModal";
+export { ContactsTable, type ContactsTableProps } from "./ContactsTable";
+export { ContactCardList } from "./ContactCardList";
