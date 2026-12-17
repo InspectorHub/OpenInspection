@@ -132,13 +132,8 @@ export async function action({ request, context }: Route.ActionArgs) {
     });
     if (!res.ok) {
       const err = (await res.json().catch(() => null)) as { error?: { message?: string; code?: string } } | null;
-      return {
-        intent, ok: false,
-        error: err?.error?.message ?? m.invoices_payments_error_record(),
-        // The modal's confirm keys off this fact, not off the wording of
-        // the refusal, so a translated message keeps the confirm.
-        overpaymentRefused: err?.error?.code === "overpayment_unconfirmed",
-      };
+      // The modal's confirm keys off this fact, not the refusal's wording.
+      return { intent, ok: false, error: err?.error?.message ?? m.invoices_payments_error_record(), overpaymentRefused: err?.error?.code === "overpayment_unconfirmed" };
     }
     return { intent, ok: true, error: null, overpaymentRefused: false };
   }
