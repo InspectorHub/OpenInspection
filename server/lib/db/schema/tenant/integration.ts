@@ -227,6 +227,16 @@ export const notifications = sqliteTable('notifications', {
     contactId:    text('contact_id'),
     // The inspection a notice concerns, when it concerns one. Soft reference.
     inspectionId: text('inspection_id'),
+    // When push delivery for this row was SETTLED: sent to the recipient's
+    // devices, or decided against (already read, no device registered, the
+    // provider refused the token for good, or the row aged past the push
+    // window). NULL means the push sweep still owes this row a decision —
+    // including every row written before push existed, which the sweep's
+    // recency window leaves alone. It is a claim as much as a record: the
+    // sender stamps it before sending and clears it again only when the
+    // provider failure is one a retry can fix, so the immediate send and
+    // the sweep can never both deliver the same row.
+    pushedAt: integer('pushed_at', { mode: 'timestamp_ms' }),
 }, (t) => [
     index('idx_notifications_tenant_user_created').on(t.tenantId, t.userId, t.createdAt),
     index('idx_notifications_tenant_user_unread').on(t.tenantId, t.userId, t.readAt),
@@ -249,6 +259,9 @@ export const notifications = sqliteTable('notifications', {
     index('idx_notifications_tenant_contact_created').on(t.tenantId, t.contactId, t.createdAt),
     // Keyset paging within one tenant (export): leading (tenant_id, key).
     index('idx_notifications_tenant_id').on(t.tenantId, t.id),
+    // The push sweep's due read, deliberately NOT tenant-prefixed: one sweep
+    // serves every workspace on the deployment, oldest unsettled first.
+    index('idx_notifications_push_due').on(t.pushedAt, t.createdAt),
 ]);
 
 /** A-21 — dedup ledger for inbound portal→core commands (mirror of portal's

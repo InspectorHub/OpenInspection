@@ -42,15 +42,8 @@ import { messageThreadRoutes, messageThreadRouteConfigs } from './messages-threa
 import { clientMessageListRoute, clientMessageSendRoute } from './messages-client-routes';
 import { resolveInspectionScope } from '../lib/inspection/visibility';
 import { projectClientMessage } from '../lib/client-message-view';
+import { MessageAttachmentSchema as AttachmentSchema } from '../lib/validations/message.schema';
 
-const AttachmentSchema = z.object({
-    id: z.string().max(64).describe('Stable attachment identifier within the message.'),
-    key: z.string().max(300).describe('R2 object key the attachment bytes are stored under.'),
-    name: z.string().max(255).describe('Original uploaded filename.'),
-    size: z.number().describe('Attachment size in bytes.'),
-    type: z.string().max(100).describe('Detected MIME type of the attachment.'),
-    uploadedAt: z.number().describe('Epoch-ms timestamp the attachment was uploaded.'),
-});
 
 // ── Inspector routes (authed by global JWT; mounted at /api/inspections) ──────
 

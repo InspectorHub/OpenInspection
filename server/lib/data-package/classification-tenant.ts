@@ -8,7 +8,7 @@ import {
     aiCallProvenance, aiContentReviews, deploymentLegalVersions, discoveryObjections, agentTermsAcceptances,
     auditLogs, erasureLog, smsConsentLog, smsDisclosureVersions, messagingCompliance, usageCounters,
     verifyExportAttempts, syncOutbox, parkedCmdEvents, processedCmdEvents, processedWebhookEvents,
-    idempotencyKeys, nativeClientSeen, offlineImportApplied, inspectionTombstones, notifications,
+    idempotencyKeys, nativeClientSeen, pushDevices, offlineImportApplied, inspectionTombstones, notifications,
     notificationPreferences, tenantCustomHolidays, permissionTemplates, migrationBatches, migrationRows,
     integrationTestResults, tenantDataJobs, importIdMap, importArchives, sessionInvalidations,
 } from '../db/schema';
@@ -136,6 +136,7 @@ export const TENANT_FAMILY: readonly ClassifiedTable[] = [
     outTable(processedWebhookEvents, 'global', EPHEMERAL),
     outTable(idempotencyKeys, 'direct', EPHEMERAL),
     outTable(nativeClientSeen, 'direct', EPHEMERAL),
+    outTable(pushDevices, 'direct', 'Device push tokens are delivery addresses bound to the source deployment and its push credentials; devices register again with the target.'),
     outTable(offlineImportApplied, 'direct', EPHEMERAL),
     outTable(inspectionTombstones, 'direct', 'Offline-sync deletion markers bound to the source database; native clients re-sync from the target.'),
     outTable(notifications, 'direct', EPHEMERAL),

@@ -159,6 +159,23 @@ export interface AppEnv extends NativeVersionEnv, NativeImportEnv, NativeVisible
     // default) everywhere else — production/self-host never sink or expose it.
     E2E_EMAIL_SINK?: string;
 
+    // Push notifications (services/push). Deployment-level credentials for
+    // the published app's identity — a workspace cannot bring its own,
+    // because a device token only accepts delivery from the Firebase
+    // project / bundle id that issued it. All optional: unconfigured means
+    // no push, with the in-app inbox unaffected. See
+    // docs/integrations/push-notifications.md.
+    /** Firebase service-account JSON document, supplied whole (Android). */
+    PUSH_FCM_SERVICE_ACCOUNT?: string;
+    /** APNs auth key (.p8) contents, PEM form (iOS). */
+    PUSH_APNS_KEY?: string;
+    PUSH_APNS_KEY_ID?: string;
+    PUSH_APNS_TEAM_ID?: string;
+    /** APNs topic (bundle id); defaults to the published app's. */
+    PUSH_APNS_TOPIC?: string;
+    /** `production` (default) or `sandbox` for development builds. */
+    PUSH_APNS_ENVIRONMENT?: string;
+
     // Payments
     STRIPE_SECRET_KEY?: string;
     STRIPE_WEBHOOK_SECRET?: string;

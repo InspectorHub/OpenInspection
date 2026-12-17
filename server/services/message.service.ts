@@ -360,4 +360,29 @@ export class MessageService {
         }
         return null;
     }
+
+    /**
+     * The same resolution keyed by the contact thread instead of an
+     * inspection: the company inbox (and the app) reads one thread across
+     * inspections and the rows with none, so its download route names the
+     * contact. Scope still applies — an attachment on a message the caller
+     * cannot see resolves exactly like a missing one.
+     */
+    async resolveAttachmentForContact(
+        tenantId: string,
+        contactId: string,
+        attachmentId: string,
+        scope: InspectionScope,
+    ): Promise<{ key: string; name: string; type: string } | null> {
+        if (!attachmentId) return null;
+        const rows = await this.listThreadForContact(tenantId, contactId, scope);
+        for (const row of rows) {
+            for (const att of row.attachments ?? []) {
+                if (att.id === attachmentId) {
+                    return { key: att.key, name: att.name, type: att.type };
+                }
+            }
+        }
+        return null;
+    }
 }

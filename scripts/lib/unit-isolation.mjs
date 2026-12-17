@@ -70,6 +70,8 @@ export const RESET_BY_SHARED_SETUP = {
     'server/lib/ai/credentials/google-service-account.ts': 'resetServiceAccountTokenCache',
     'server/lib/middleware/touch-last-active.ts': 'resetTouchLastActiveDebounce',
     'server/lib/csp-report.ts': 'resetCspReportSampling',
+    'server/services/push/config.ts': 'resetPushConfigMemo',
+    'server/services/push/api-base.ts': 'resetApnsJwtCache',
 };
 
 /**
@@ -370,6 +372,8 @@ export const EXEMPT_STATE_PINS = {
     'server/lib/ai/credentials/google-service-account.ts': 3,
     'server/lib/middleware/touch-last-active.ts': 1,
     'server/lib/csp-report.ts': 3,
+    'server/services/push/config.ts': 1,
+    'server/services/push/api-base.ts': 1,
 };
 
 /** Pure over the files under `root`: what is wrong with the pins of the exempt files. */

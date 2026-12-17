@@ -26,6 +26,7 @@ once per service and then forget until it breaks.
 | [ISN](isn.md) | Add a published report's link to its ISN order; one-way push of the published report link; ISN holds do not govern this app's gates | `ISN_DOMAIN`, `ISN_COMPANY_KEY`, `ISN_ACCESS_KEY`, `ISN_SECRET_KEY` | yes |
 | [Estated](estated.md) | Property facts (year built, sqft, foundation) by address | `ESTATED_API_KEY` | yes |
 | [MCP](mcp.md) | **Inbound.** Lets Claude or another MCP client drive this deployment over OAuth 2.1 | `MCP_ENABLED` (native app sign-in uses the same OAuth provider behind a separate switch, `NATIVE_CLIENT_ENABLED`; see [native clients](../develop/native-clients.md)) | n/a |
+| [Push notifications](push-notifications.md) | Deliver staff notifications to a closed app: FCM on Android, APNs on iOS | `PUSH_FCM_SERVICE_ACCOUNT`, `PUSH_APNS_KEY`, `PUSH_APNS_KEY_ID`, `PUSH_APNS_TEAM_ID` | no — deployment only, because a device token only accepts delivery from the app identity that issued it |
 
 Every one of these is optional. The engine runs with none of them configured;
 what you lose is stated on each page under "When it is not configured".

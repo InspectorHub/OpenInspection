@@ -39,6 +39,7 @@ import {
     calendarOrphanSweepJob, calendarSyncJob, managedComplianceJob, portalOutboxJob, qboCdcJob,
 } from './jobs/integrations';
 import { orphanMediaJob, pendingAttachmentsJob } from './jobs/media';
+import { pushDeliveryJob } from './jobs/push';
 import { statutoryRevisionWatchJob } from './jobs/statutory';
 import { videoUploadSweepJob } from './jobs/video-uploads';
 import type { CronJob } from './types';
@@ -84,4 +85,8 @@ export const CRON_JOBS: CronJob[] = [
     videoUploadSweepJob,
     // Added last: it only reaches inspections deleted a retention window ago (#610).
     trashPurgeJob,
+    // Added last: it delivers what the other jobs' events already wrote —
+    // a notice has to exist before it can be pushed, and on a deployment
+    // with no push credentials its probe never reaches an invocation.
+    pushDeliveryJob,
 ];

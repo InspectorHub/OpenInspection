@@ -100,6 +100,9 @@ export type { InspectionTombstone } from './inspection-tombstones';
 // Native app versions seen per company (when an old version can be retired).
 export { nativeClientSeen } from './native-client-seen';
 export type { NativeClientSeen } from './native-client-seen';
+// Devices registered for push notifications, one row per device token.
+export { pushDevices, PUSH_PLATFORMS } from './push-device';
+export type { PushDevice, PushPlatform } from './push-device';
 // Ledger of chunked video uploads (the storage binding cannot list unfinished parts).
 export { videoUploads, videoUploadParts } from './video-upload';
 export type { VideoUpload } from './video-upload';

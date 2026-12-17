@@ -13,8 +13,8 @@
  * compose offers a chip, the bubble renders a link, and there is deliberately
  * no `@`-parser.
  */
-import { useState } from "react";
-import { Link, useLoaderData, useNavigate } from "react-router";
+import { useRef, useState } from "react";
+import { Link, useLoaderData, useNavigate, useRevalidator } from "react-router";
 import type { Route } from "./+types/messages";
 import { requireToken } from "~/lib/session.server";
 import { createApi } from "~/lib/api-client.server";
@@ -145,6 +145,7 @@ function threadTime(ms: number, locale: string, timeZone: string): string {
 export default function MessagesPage() {
   const { threads, thread, selected } = useLoaderData<typeof loader>();
   const navigate = useNavigate();
+  const revalidator = useRevalidator();
   const ensureHuman = useEnsureHuman();
   // #106 - a send delivers a real message to a real person.
   // MessageThread owns the pending affordance and will not fire `onSend` again
@@ -187,6 +188,44 @@ export default function MessagesPage() {
     );
     // useFetcher-submitted actions auto-revalidate the loader, which refreshes
     // both the thread and the list's snippets.
+  }
+
+  // Attach: upload into the thread first, then send a message carrying the
+  // descriptor — the same two steps the client portal's thread takes, so a
+  // file attached here and a file attached there are the same kind of row.
+  // The same-frame guard mirrors MessagesSection's: the composer's busy
+  // state only lands after a render, so two picks in one frame would each
+  // upload and send.
+  const attachInFlight = useRef(false);
+  async function handleAttach(file: File) {
+    if (attachInFlight.current) return;
+    if (!(await ensureHuman())) throw new VerificationCancelledError();
+    if (!selected) throw new Error("no thread");
+    attachInFlight.current = true;
+    try {
+      const base = `/api/messages/threads/${encodeURIComponent(selected)}`;
+      const fd = new FormData();
+      fd.append("file", file);
+      const up = await fetch(`${base}/upload`, { method: "POST", body: fd });
+      if (!up.ok) throw new Error("upload failed");
+      const json = (await up.json()) as {
+        data?: { id: string; key: string; name: string; size: number; type: string; uploadedAt: number };
+      };
+      if (!json.data) throw new Error("upload failed");
+      const res = await fetch(base, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          body: json.data.name,
+          attachments: [json.data],
+          ...(mentionId ? { inspectionId: mentionId } : {}),
+        }),
+      });
+      if (!res.ok) throw new Error("send failed");
+      revalidator.revalidate();
+    } finally {
+      attachInFlight.current = false;
+    }
   }
 
   return (
@@ -269,15 +308,14 @@ export default function MessagesPage() {
               <MessageThread
                 messages={threadMessages}
                 showAuthorRole
-                attachmentHref={(attId) => {
-                  // Attachments belong to a per-inspection conversation; the
-                  // download route is inspection-scoped. Resolve via the row.
-                  const owner = thread.messages.find((mrow) => (mrow.attachments ?? []).some((a) => a.id === attId));
-                  return owner?.inspectionId
-                    ? `/api/inspections/${encodeURIComponent(owner.inspectionId)}/messages/attachments/${encodeURIComponent(attId)}`
-                    : "#";
-                }}
+                attachmentHref={(attId) =>
+                  // The thread download route covers every attachment in
+                  // this conversation — per-inspection rows and the
+                  // no-inspection outreach rows alike.
+                  `/api/messages/threads/${encodeURIComponent(selected ?? "")}/attachments/${encodeURIComponent(attId)}`
+                }
                 onSend={handleSend}
+                onAttach={handleAttach}
                 emptyTitle={m.messages_thread_empty_title()}
                 emptyBody={m.messages_thread_empty_body()}
                 composeExtra={

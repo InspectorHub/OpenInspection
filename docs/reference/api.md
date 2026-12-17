@@ -1031,6 +1031,26 @@ See [the format reference](./data-package-format.md) for the archive layout,
 
 ---
 
+## Push device registration
+
+`POST /api/notifications/devices` registers the caller's device for push
+(`{ platform: "android" | "ios", token }`) and answers
+`{ registered, pushConfigured }`; `pushConfigured` is false when the
+deployment has no push credentials for that platform, in which case the
+registration is stored and nothing is sent. `POST
+/api/notifications/devices/unregister` (`{ token }`) drops the caller's
+registration for that device. See
+[`docs/integrations/push-notifications.md`](../integrations/push-notifications.md).
+
+## Message thread attachments
+
+A contact thread carries attachments the same way a per-inspection thread
+does: `POST /api/messages/threads/:contactId/upload` (multipart) stores a
+file under the thread and answers with its descriptor, the send route
+accepts up to five such descriptors in `attachments`, and `GET
+/api/messages/threads/:contactId/attachments/:attachmentId` downloads one,
+scoped to messages the caller can see.
+
 ## Response envelope
 
 Both halves come from `server/lib/response.ts` (`sendSuccess` / `sendError`) and

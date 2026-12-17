@@ -239,7 +239,7 @@ describe('unit-isolation gate: the shared setup file', () => {
         ({ setupProblems } = await import(/* @vite-ignore */ url));
     });
 
-    const ALL_RESETS = '// resetNothing()\nresetServiceAccountTokenCache();\nresetCspReportSampling();\nresetTouchLastActiveDebounce();\n';
+    const ALL_RESETS = '// resetNothing()\nresetServiceAccountTokenCache();\nresetCspReportSampling();\nresetTouchLastActiveDebounce();\nresetPushConfigMemo();\nresetApnsJwtCache();\n';
     const config = (shared: string, isolated = '') =>
         `export default { test: { projects: [{ test: { name: 'api-shared', ${shared} } }, { test: { name: 'api-isolated', ${isolated} } }] } };\n`;
     function fixture(name: string, setup: string | null, cfg: string): string {

@@ -6,10 +6,16 @@ import {
     ListNotificationsResponseSchema,
     UnreadCountResponseSchema,
     MarkReadSchema,
+    RegisterPushDeviceSchema,
+    UnregisterPushDeviceSchema,
+    PushDeviceResponseSchema,
 } from '../lib/validations/notification.schema';
 import { Errors } from '../lib/errors';
 import type { ListOptions } from '../services/notification.service';
 import { withMcpMetadata } from "../lib/route-metadata-standards";
+import { getDrizzle } from '../lib/route-helpers';
+import { registerPushDevice, unregisterPushDevice } from '../services/push/devices';
+import { pushConfiguredFor, resolvePushConfig } from '../services/push/config';
 
 /**
  * Convert a service-layer notification row to the API DTO.
@@ -132,6 +138,42 @@ const archiveRoute = createRoute(withMcpMetadata({
     description: "Archives one of the calling user's notifications so it no longer appears in the default list; it is not erased and can still be listed with includeArchived=1. Only the caller's own notifications are affected, and an unknown id is silently ignored (still returns ok)."
 }, { scopes: ['write'], tier: 'primary' }));
 
+// POST /devices — register this device for push
+const registerDeviceRoute = createRoute(withMcpMetadata({
+    method: 'post',
+    path: '/devices',
+    tags: ["notifications"],
+    summary: 'Register a device for push notifications',
+    request: { body: { content: { 'application/json': { schema: RegisterPushDeviceSchema.describe('The platform and the push token the system issued this app.') } } } },
+    responses: {
+        200: {
+            content: { 'application/json': { schema: PushDeviceResponseSchema } },
+            description: 'OK',
+        },
+    },
+    security: [{ bearerAuth: [] }],
+    operationId: "registerPushDevice",
+    description: "Registers the calling user's device to receive push notifications for this company, or refreshes an existing registration. A token previously registered to another user or company moves to this sign-in, so the previous person's notifications stop arriving on the device. The answer's pushConfigured says whether this deployment can actually deliver to the platform; when it cannot, the registration is stored and nothing is sent. Requires a signed-in user."
+}, { scopes: ['write'], tier: 'extended' }));
+
+// POST /devices/unregister — stop push to this device for this sign-in
+const unregisterDeviceRoute = createRoute(withMcpMetadata({
+    method: 'post',
+    path: '/devices/unregister',
+    tags: ["notifications"],
+    summary: 'Unregister a device from push notifications',
+    request: { body: { content: { 'application/json': { schema: UnregisterPushDeviceSchema.describe('The push token to stop delivering to.') } } } },
+    responses: {
+        200: {
+            content: { 'application/json': { schema: PushDeviceResponseSchema } },
+            description: 'OK',
+        },
+    },
+    security: [{ bearerAuth: [] }],
+    operationId: "unregisterPushDevice",
+    description: "Stops push delivery to the named device for the calling user's sign-in in this company, as the app does on sign-out. Only the caller's own registration is removed; an unknown token still answers ok. Requires a signed-in user."
+}, { scopes: ['write'], tier: 'extended' }));
+
 const app = createApiRouter();
 app.openapi(listRoute, async (c) => {
     const tenantId = c.get('tenantId');
@@ -177,6 +219,30 @@ app.openapi(archiveRoute, async (c) => {
     return c.json({ success: true as const, data: { ok: true as const } }, 200);
 });
 
+app.openapi(registerDeviceRoute, async (c) => {
+    const tenantId = c.get('tenantId');
+    const userId   = requireUserId(c);
+    const { platform, token } = c.req.valid('json');
+    await registerPushDevice(getDrizzle(c), { tenantId, userId, platform, token });
+    return c.json({
+        success: true as const,
+        data: {
+            registered: true,
+            pushConfigured: pushConfiguredFor(resolvePushConfig(c.env), platform),
+        },
+    }, 200);
+});
+app.openapi(unregisterDeviceRoute, async (c) => {
+    const tenantId = c.get('tenantId');
+    const userId   = requireUserId(c);
+    const { token } = c.req.valid('json');
+    await unregisterPushDevice(getDrizzle(c), { tenantId, userId, token });
+    return c.json({
+        success: true as const,
+        data: { registered: false, pushConfigured: false },
+    }, 200);
+});
+
 /** Registration order. Drives `NotificationsApi`; a test pins it to what `app` really registered. */
 export const notificationsRouteConfigs = [
     listRoute,
@@ -184,6 +250,8 @@ export const notificationsRouteConfigs = [
     markReadRoute,
     markAllRoute,
     archiveRoute,
+    registerDeviceRoute,
+    unregisterDeviceRoute,
 ] as const;
 
 export type NotificationsApi = ApiOf<typeof notificationsRouteConfigs>;

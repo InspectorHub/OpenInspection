@@ -55,7 +55,10 @@ export const pendingAttachmentsJob: CronJob = {
     run: async (env, cursor) => {
         if (!env.PHOTOS) return { processed: 0, nextCursor: null };
         const { cleanupPendingAttachments } = await import('../../lib/media/pending-attachments');
-        const result = await cleanupPendingAttachments(env.PHOTOS, Date.now(), { pages: PENDING_PAGES_PER_RUN, cursor });
+        const { drizzle } = await import('drizzle-orm/d1');
+        const result = await cleanupPendingAttachments(env.PHOTOS, Date.now(), {
+            pages: PENDING_PAGES_PER_RUN, cursor, db: drizzle(env.DB),
+        });
         // Only a COMPLETED walk marks the interval done. A partial one is
         // still due, which is what keeps the sweep resuming instead of
         // being recorded as finished when it stopped halfway.

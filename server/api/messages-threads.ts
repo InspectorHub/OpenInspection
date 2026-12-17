@@ -15,6 +15,12 @@ import { deniedNeedsPermission } from '../lib/permission-denied';
 import { withMcpMetadata } from '../lib/route-metadata-standards';
 import { requireVisibleInspection, requireVisibleContact, resolveInspectionScope } from '../lib/inspection/visibility';
 import { getDrizzle } from '../lib/route-helpers';
+import {
+    serveAttachment, storeAttachment, verifyAttachments,
+    threadAttachmentScope, MAX_BYTES as ATTACHMENT_MAX_BYTES,
+} from '../lib/message-attachment';
+import { declaredLengthRefusal } from '../lib/declared-length';
+import { MessageAttachmentSchema } from '../lib/validations/message.schema';
 
 // ── Company inbox routes (Track D, design §3.9) — mounted at /api/messages ────
 // Threads are contact-keyed, so the company-wide Conversations view is
@@ -72,6 +78,7 @@ const sendThreadRoute = createRoute(withMcpMetadata({
         body: { content: { 'application/json': { schema: z.object({
             body: z.string().min(1).max(5000).describe('Message text.'),
             inspectionId: z.string().optional().describe('Optional inspection mention — the nullable inspection_id column with a value, nothing more. No parser, no separate mention table.'),
+            attachments: z.array(MessageAttachmentSchema).max(5).optional().describe('Up to 5 attachments previously uploaded to this thread.'),
         }) } } },
     },
     responses: {
@@ -82,6 +89,42 @@ const sendThreadRoute = createRoute(withMcpMetadata({
     summary: 'Send into a contact thread, optionally mentioning an inspection',
     description: 'Owner and manager, and inspectors who work an inspection the contact is on or hold scheduleOthers (a contact on no inspection yet is open to all staff); other inspectors get 403. Posts an inspector-authored message to the contact thread. With inspectionId it is exactly the per-inspection send; without, it is pre-booking outreach — stored on the thread and nudged by a plain email, since no contact-facing surface shows no-inspection threads yet. For a caller whose access is limited to the inspections assigned to them, an item tied to an inspection outside that set is answered as not found.',
 }, { scopes: ['write'], tier: 'extended' }));
+
+const uploadThreadRoute = createRoute(withMcpMetadata({
+    method: 'post', path: '/threads/{contactId}/upload',
+    tags: ['messages'],
+    middleware: [requireRole('owner', 'manager', 'inspector')] as const,
+    request: { params: z.object({ contactId: z.string().min(1).describe('Contact whose thread the attachment belongs to.') }) },
+    responses: {
+        200: { content: { 'application/json': { schema: z.object({
+            success: z.literal(true),
+            data: MessageAttachmentSchema.describe('The stored attachment descriptor.'),
+        }) } }, description: 'OK' },
+        404: { description: 'Contact not found in this tenant' },
+        503: { description: 'Attachment storage could not be written' },
+    },
+    operationId: 'uploadMessageThread',
+    summary: 'Upload an attachment into a contact thread',
+    description: 'Streams a multipart file into storage under this contact thread and returns the attachment descriptor to attach to a subsequent message in the same thread. The same assignment rule as sending applies: owner and manager, and inspectors who work an inspection the contact is on or hold scheduleOthers; other inspectors get 403.',
+}, { scopes: ['write'], tier: 'extended' }));
+
+const downloadThreadAttachmentRoute = createRoute(withMcpMetadata({
+    method: 'get', path: '/threads/{contactId}/attachments/{attachmentId}',
+    tags: ['messages'],
+    middleware: [requireRole('owner', 'manager', 'inspector')] as const,
+    request: { params: z.object({
+        contactId: z.string().min(1).describe('Contact whose thread holds the attachment.'),
+        attachmentId: z.string().min(1).describe('Attachment id within the thread.'),
+    }) },
+    responses: {
+        200: { content: { 'application/octet-stream': { schema: z.any() } }, description: 'Attachment bytes' },
+        404: { description: 'Not found' },
+        503: { description: 'Attachment storage could not be read' },
+    },
+    operationId: 'downloadMessageThreadAttachment',
+    summary: 'Download an attachment from a contact thread',
+    description: 'Streams a message attachment from storage, scoped by contact thread and attachment id, across every inspection in the thread and the rows with none. An attachment on a message outside the caller\'s inspection scope answers as not found. Inspector-authenticated.',
+}, { scopes: ['read'], tier: 'extended' }));
 
 export const messageThreadRoutes = createApiRouter();
 messageThreadRoutes.openapi(listThreadsRoute, async (c) => {
@@ -106,7 +149,7 @@ messageThreadRoutes.openapi(getThreadRoute, async (c) => {
 messageThreadRoutes.openapi(sendThreadRoute, async (c) => {
     const tenantId = c.get('tenantId');
     const { contactId } = c.req.valid('param');
-    const { body, inspectionId } = c.req.valid('json');
+    const { body, inspectionId, attachments } = c.req.valid('json');
     const jwtUser = c.get('user');
     const svc = c.var.services.message;
     const scope = await resolveInspectionScope(c);
@@ -127,6 +170,10 @@ messageThreadRoutes.openapi(sendThreadRoute, async (c) => {
         const seat = await svc.contactOnInspection(tenantId, inspectionId, contactId);
         if (!seat) throw Errors.NotFound('Contact is not on that inspection');
     }
+    const stored = await verifyAttachments(
+        c.env.PHOTOS, attachments ?? [], tenantId, threadAttachmentScope(contactId),
+    );
+    if (!stored) throw Errors.BadRequest('Check the attachments and try again.');
     const authorId = (jwtUser as { sub?: string } | undefined)?.sub ?? null;
     let authorName: string | null = null;
     if (authorId) {
@@ -146,7 +193,7 @@ messageThreadRoutes.openapi(sendThreadRoute, async (c) => {
         fromUserId: authorId,
         fromName: authorName,
         body,
-        attachments: [],
+        attachments: stored,
     });
     try {
         if (inspectionId) {
@@ -162,10 +209,41 @@ messageThreadRoutes.openapi(sendThreadRoute, async (c) => {
 });
 
 /** Registration order. Drives the typed client; a test pins it to what `messageThreadRoutes` really registered. */
+messageThreadRoutes.openapi(uploadThreadRoute, async (c) => {
+    const tenantId = c.get('tenantId');
+    const { contactId } = c.req.valid('param');
+    const scope = await resolveInspectionScope(c);
+    await requireVisibleContact(getDrizzle(c), scope, tenantId, contactId);
+    const contact = await c.var.services.message.contactById(tenantId, contactId);
+    if (!contact) throw Errors.NotFound('Contact not found');
+    if (!(await mayActOnContact(c, contactId))) {
+        throw deniedNeedsPermission(c, 'scheduleOthers', 'You are not assigned to this contact, so you cannot message them');
+    }
+    const refused = declaredLengthRefusal(c, ATTACHMENT_MAX_BYTES, { error: 'Upload rejected.' }, { requireLength: false });
+    if (refused) return refused;
+    const fd = await c.req.parseBody();
+    const data = await storeAttachment(
+        c.env.PHOTOS, fd['file'] as File | undefined, tenantId, threadAttachmentScope(contactId),
+    );
+    return c.json({ success: true as const, data }, 200);
+});
+messageThreadRoutes.openapi(downloadThreadAttachmentRoute, async (c) => {
+    const tenantId = c.get('tenantId');
+    const { contactId, attachmentId } = c.req.valid('param');
+    const scope = await resolveInspectionScope(c);
+    await requireVisibleContact(getDrizzle(c), scope, tenantId, contactId);
+    const att = await c.var.services.message.resolveAttachmentForContact(tenantId, contactId, attachmentId, scope);
+    const download = att ? await serveAttachment(c.env.PHOTOS, att, tenantId) : null;
+    if (!download) throw Errors.NotFound('Attachment not found');
+    return download;
+});
+
 export const messageThreadRouteConfigs = [
     listThreadsRoute,
     getThreadRoute,
     sendThreadRoute,
+    uploadThreadRoute,
+    downloadThreadAttachmentRoute,
 ] as const;
 
 // No default export and no standalone Api type: the router composes onto

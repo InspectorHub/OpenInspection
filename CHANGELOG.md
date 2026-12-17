@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+* Attachments in the company Messages inbox. A file can now be attached to a contact conversation — including a pre-booking thread with no inspection yet — from the Messages page and from the mobile app, and every attachment in the thread can be opened from the same place. Uploads nobody sent are cleaned up after a day.
+* Push notifications for the mobile app. Staff notifications — a client message, an office alert such as a new booking or a published report — can now reach a closed app: Android through Firebase Cloud Messaging, iOS through APNs. The credentials are deployment-level (`PUSH_FCM_SERVICE_ACCOUNT`, `PUSH_APNS_KEY`/`PUSH_APNS_KEY_ID`/`PUSH_APNS_TEAM_ID`), because a device token only accepts delivery from the app identity that issued it; see `docs/integrations/push-notifications.md`. With no credentials configured nothing changes: devices may register, the in-app inbox works as before, and no push is sent.
 * A recycle bin for deleted inspections. Deleting an inspection now moves it to the recycle bin (Inspections → Recycle bin) for 30 days instead of erasing it at once: it disappears from every list and its report, client and signing links stop working, but its findings, photos, reports, invoice and agreement records are kept untouched, so restoring it brings it back exactly as it was and its links work again. After 30 days it is permanently erased with everything stored with it; it can also be permanently deleted from the bin sooner. Restoring and permanently deleting need the same permission as deleting.
 
 ### Changed

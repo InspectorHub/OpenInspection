@@ -58,6 +58,12 @@ const ASSERTION_LIFETIME_SECONDS = 3600;
 export interface GoogleServiceAccount {
     client_email: string;
     private_key: string;
+    /** The project the account belongs to. The AI path never reads it; the
+     *  push sender does, because the FCM endpoint names the project in its
+     *  URL. Kept when present rather than required, for the same reason
+     *  `token_uri` is defaulted: a hand-assembled document that works for
+     *  one consumer must not start failing for another. */
+    project_id?: string;
     /** The identity provider's token endpoint. Present in every such document;
      *  defaulted so a hand-assembled one still works. */
     token_uri: string;
@@ -105,6 +111,7 @@ export function parseServiceAccountJson(raw: string): ParsedServiceAccount {
         account: {
             client_email: clientEmail as string,
             private_key: privateKey as string,
+            ...(str('project_id') ? { project_id: str('project_id') as string } : {}),
             token_uri: str('token_uri') ?? GOOGLE_TOKEN_URL,
         },
     };
