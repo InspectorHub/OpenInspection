@@ -7,7 +7,7 @@
   "globalMiddlewareUse": 12,
   "fanOutTotals": {
     "files": 179,
-    "dollarMethods": 619,
+    "dollarMethods": 622,
     "apiWorker": 11
   },
   "fanOut": {
@@ -64,7 +64,7 @@
       "apiWorker": 0
     },
     "app/lib/inspector-portal-actions.ts": {
-      "dollarMethods": 9,
+      "dollarMethods": 12,
       "apiWorker": 0
     },
     "app/lib/inspector-portal-loader.server.ts": {
