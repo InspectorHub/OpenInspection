@@ -171,7 +171,7 @@ export async function recordOfflinePayment(
         // No figure in the message: it would have to be raw minor units,
         // and the surface asking the question is already showing the
         // remaining balance formatted in the invoice's own currency.
-        throw Errors.UnprocessableEntity(
+        throw Errors.OverpaymentUnconfirmed(
             'This payment exceeds the outstanding balance on this invoice. Confirm the overpayment if the amount is right.',
         );
     }

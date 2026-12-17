@@ -45,6 +45,13 @@ export interface PaymentsResult {
   intent?: unknown;
   ok?: boolean;
   error?: string | null;
+  /**
+   * The server refused the amount as an unconfirmed overpayment, as a fact
+   * rather than a sentence. A host that localizes its own error text sets
+   * this; the modal then offers the deliberate confirm without having to
+   * recognize the refusal in any particular language.
+   */
+  overpaymentRefused?: boolean;
 }
 
 /** What recording a payment hands the host. `occurredAt` is the ISO instant the money moved. */
@@ -148,8 +155,11 @@ export function PaymentsModal({ invoice, payments, loading, result, onRecordPaym
 
   // The endpoint refuses an overpayment until it is confirmed, because the same
   // input is far more often a decimal-point typo than a client rounding up.
+  // The structured flag is the contract; the message match stays for hosts
+  // that forward the server's English refusal verbatim.
   const overpaymentRefused =
-    data?.intent === "record-payment" && data.ok === false && /exceeds/i.test(data.error ?? "");
+    data?.intent === "record-payment" && data.ok === false &&
+    (data.overpaymentRefused === true || /exceeds/i.test(data.error ?? ""));
 
   function submitPayment(allowOverpayment: boolean) {
     onRecordPayment({

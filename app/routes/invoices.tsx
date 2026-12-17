@@ -131,10 +131,16 @@ export async function action({ request, context }: Route.ActionArgs) {
       json: { amountCents: Math.round(amountDollars * 100), method, occurredAt, note, allowOverpayment },
     });
     if (!res.ok) {
-      const err = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
-      return { intent, ok: false, error: err?.error?.message ?? m.invoices_payments_error_record() };
+      const err = (await res.json().catch(() => null)) as { error?: { message?: string; code?: string } } | null;
+      return {
+        intent, ok: false,
+        error: err?.error?.message ?? m.invoices_payments_error_record(),
+        // The modal's confirm keys off this fact, not off the wording of
+        // the refusal, so a translated message keeps the confirm.
+        overpaymentRefused: err?.error?.code === "overpayment_unconfirmed",
+      };
     }
-    return { intent, ok: true, error: null };
+    return { intent, ok: true, error: null, overpaymentRefused: false };
   }
 
   // Append-only: a typo is corrected by a new row, never by editing the old one.

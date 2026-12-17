@@ -185,8 +185,10 @@ describe('POST /api/invoices/{id}/payments — recording', () => {
     it('rejects an amount that would overpay the invoice', async () => {
         const res = await postPayment({ amountCents: 99999, method: 'cash', occurredAt: TUESDAY.toISOString() });
         expect(res.status).toBe(422);
-        const body = (await res.json()) as { error?: { message?: string } };
+        const body = (await res.json()) as { error?: { message?: string; code?: string } };
         expect(body.error?.message).toMatch(/exceeds/i);
+        // A localized client keys its confirm off the code, not the wording.
+        expect(body.error?.code).toBe('overpayment_unconfirmed');
         expect(await ledgerRows()).toHaveLength(0);
     });
 

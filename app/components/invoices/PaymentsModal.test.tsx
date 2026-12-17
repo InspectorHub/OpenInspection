@@ -297,6 +297,17 @@ describe("PaymentsModal — overpayment", () => {
         const sent = refused.submit.mock.calls[0][0] as Record<string, string>;
         expect(sent.allowOverpayment).toBe("1");
     });
+
+    it("offers the confirm from the structured flag, whatever language the error is in", () => {
+        // A host that localizes its own refusal text cannot rely on the
+        // modal recognizing an English sentence.
+        const refused = renderModal([], mockFetcher({
+            intent: "record-payment", ok: false, overpaymentRefused: true,
+            error: "El monto supera el saldo pendiente de esta factura.",
+        }));
+        const anyway = [...refused.container.querySelectorAll("button")].find((b) => b.textContent === "Record it anyway");
+        expect(anyway).toBeTruthy();
+    });
 });
 
 describe("PaymentsModal — the guard (#106)", () => {
