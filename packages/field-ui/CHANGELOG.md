@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.15.0](https://github.com/InspectorHub/OpenInspection/compare/field-ui-v0.14.1...field-ui-v0.15.0) (2026-12-17)
+
+
+### Features
+
+* **hub-ui:** extract the new-inspection wizard ([f183ae1](https://github.com/InspectorHub/OpenInspection/commit/f183ae1e96f25f089d3ee06e70cbe53289872410))
+* **hub-ui:** extract wizard, contacts, calendar and inspection detail surfaces ([962f64b](https://github.com/InspectorHub/OpenInspection/commit/962f64b667d512def9823086a3d51f59aba41921))
+* **packages:** publish shared-ui and extract hub-ui surfaces ([8110cdc](https://github.com/InspectorHub/OpenInspection/commit/8110cdc6f2698d794e15d161d72fa640c2635cb2))
+* **packages:** publish shared-ui and extract hub-ui surfaces ([d8869b7](https://github.com/InspectorHub/OpenInspection/commit/d8869b7c472e9c95a643d918434a1984dece9ce9))
+
+
+### Bug Fixes
+
+* **hub-ui:** satisfy lint gates for the extracted surfaces ([974163f](https://github.com/InspectorHub/OpenInspection/commit/974163fcad823c633d720166210e9dad8d09712b))
+
 ## [0.14.1](https://github.com/InspectorHub/OpenInspection/compare/field-ui-v0.14.0...field-ui-v0.14.1) (2026-12-10)
 
 
