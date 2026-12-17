@@ -56,6 +56,8 @@ export const SET_READS: Record<string, Entry> = {
     'GET /api/messages/threads': E('scoped-service', 'messages of visible inspections only'),
     'GET /api/messages/threads/:contactId': E('scoped-service', 'messages of visible inspections only; marks only those read'),
     'POST /api/messages/threads/:contactId': E('handler-assert', 'an inspection mention must be visible'),
+    'POST /api/messages/threads/:contactId/upload': E('handler-assert', 'the contact must be visible and actionable, as for sending'),
+    'GET /api/messages/threads/:contactId/attachments/:attachmentId': E('scoped-service', 'attachments of visible messages only'),
     'GET /api/messages/unread-count': E('scoped-service', 'same rule as the threads'),
 
     // Analytics, money, events, requests.

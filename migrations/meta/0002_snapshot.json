@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "5e96a325-69e6-49dd-b089-bf2325c38e2f",
+  "id": "aa8d4b37-7f37-4e14-bc12-b963cbb31b1a",
   "prevId": "74119a77-8d6f-4a87-b738-c98c3a94a254",
   "tables": {
     "agent_terms_acceptances": {
@@ -7864,6 +7864,14 @@
           "columns": [
             "tenant_id",
             "user_id"
+          ],
+          "isUnique": false
+        },
+        "idx_push_devices_tenant_id": {
+          "name": "idx_push_devices_tenant_id",
+          "columns": [
+            "tenant_id",
+            "id"
           ],
           "isUnique": false
         }

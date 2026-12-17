@@ -11,7 +11,7 @@ from the Drizzle definitions in `server/lib/db/schema/` — the two that
 |---|---|
 | Tables | 121 |
 | Columns | 1365 |
-| Indexes (excluding primary keys) | 269 |
+| Indexes (excluding primary keys) | 270 |
 | Database foreign keys (all legacy, frozen) | 51 |
 | Columns carrying a source comment | 630 (46%) |
 
@@ -2016,7 +2016,7 @@ neither is left blank. `[more]` marks a column whose source comment runs past
 
 | Column | Type | Flags | Default | Values | Description |
 |---|---|---|---|---|---|
-| `id` | text | PK NN |  |  | *Primary key — an application-generated string id.* |
+| `id` | text | PK NN IX |  |  | *Primary key — an application-generated string id.* |
 | `tenant_id` | text | NN IX |  |  | *Tenant isolation key. Every read and write must filter on it.* |
 | `user_id` | text | NN IX |  |  | *The staff user this belongs to (`users.id`). App-layer reference.* |
 | `platform` | text | NN |  | `android, ios` |  |
@@ -2028,6 +2028,7 @@ neither is left blank. `[more]` marks a column whose source comment runs past
 
 - **UNIQUE** `uq_push_devices_token` (token)
 - `idx_push_devices_tenant_user` (tenant_id, user_id)
+- `idx_push_devices_tenant_id` (tenant_id, id)
 
 ---
 

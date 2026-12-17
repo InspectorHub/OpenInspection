@@ -13,5 +13,6 @@ CREATE TABLE `push_devices` (
 --> statement-breakpoint
 CREATE UNIQUE INDEX `uq_push_devices_token` ON `push_devices` (`token`);--> statement-breakpoint
 CREATE INDEX `idx_push_devices_tenant_user` ON `push_devices` (`tenant_id`,`user_id`);--> statement-breakpoint
+CREATE INDEX `idx_push_devices_tenant_id` ON `push_devices` (`tenant_id`,`id`);--> statement-breakpoint
 ALTER TABLE `notifications` ADD `pushed_at` integer;--> statement-breakpoint
 CREATE INDEX `idx_notifications_push_due` ON `notifications` (`pushed_at`,`created_at`);

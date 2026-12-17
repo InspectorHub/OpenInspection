@@ -37,6 +37,8 @@ export const pushDevices = sqliteTable('push_devices', {
 }, (t) => [
     uniqueIndex('uq_push_devices_token').on(t.token),
     index('idx_push_devices_tenant_user').on(t.tenantId, t.userId),
+    // Tenant export paging reads (tenant_id, id); see tenant-export-indexes.spec.ts.
+    index('idx_push_devices_tenant_id').on(t.tenantId, t.id),
 ]);
 
 export type PushDevice = typeof pushDevices.$inferSelect;

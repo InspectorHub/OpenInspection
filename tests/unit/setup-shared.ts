@@ -10,11 +10,15 @@ import { afterAll, vi } from 'vitest';
 import { resetServiceAccountTokenCache } from '../../server/lib/ai/credentials/google-service-account';
 import { resetCspReportSampling } from '../../server/lib/csp-report';
 import { resetTouchLastActiveDebounce } from '../../server/lib/middleware/touch-last-active';
+import { resetPushConfigMemo } from '../../server/services/push/config';
+import { resetApnsJwtCache } from '../../server/services/push/api-base';
 
 afterAll(() => {
     resetServiceAccountTokenCache();
     resetCspReportSampling();
     resetTouchLastActiveDebounce();
+    resetPushConfigMemo();
+    resetApnsJwtCache();
     // A spec that forgot to close a harness would otherwise leave its fetch double and its spy on the usage
     // meter for the next file. restoreAllMocks only restores spies made with vi.spyOn; it does not touch
     // vi.fn() doubles, so a mock a helper built at import time keeps working.

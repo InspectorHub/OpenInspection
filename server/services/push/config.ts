@@ -78,6 +78,11 @@ const present = (value: string | undefined): string | null =>
  */
 let memo: { key: string; config: PushConfig } | null = null;
 
+/** Test seam: forget the memoised config (shared-project setup calls this after each file). */
+export function resetPushConfigMemo(): void {
+    memo = null;
+}
+
 export function resolvePushConfig(env: PushEnv): PushConfig {
     const key = [
         env.PUSH_FCM_SERVICE_ACCOUNT, env.PUSH_APNS_KEY, env.PUSH_APNS_KEY_ID,

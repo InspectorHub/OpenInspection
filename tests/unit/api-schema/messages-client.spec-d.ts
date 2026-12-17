@@ -10,7 +10,7 @@ type SchemaOf<A> = A extends Hono<infer _E, infer S, infer _B> ? S : never;
 type Keys<T> = Exclude<keyof T, '$url' | '$path'>;
 
 /** Every path the messages router served when it was one chain, read from the declaration that chain produced. */
-type ChainPaths = '/threads' | '/threads/:contactId' | '/unread-count';
+type ChainPaths = '/threads' | '/threads/:contactId' | '/threads/:contactId/upload' | '/threads/:contactId/attachments/:attachmentId' | '/unread-count';
 
 // Compile-time only. `MessagesApi` is derived from `messageRouteParts`: the unread-count route, then the company inbox
 // thread router mounted at the root. A mount or route left out of the list, or one that moves a path, fails here.
@@ -22,7 +22,7 @@ describe('MessagesApi client', () => {
     it('has the same top-level segments, so a dropped mount shows up', () => {
         expectTypeOf<Keys<Client>>().toEqualTypeOf<'threads' | 'unread-count'>();
         expectTypeOf<Keys<Client['threads']>>().toEqualTypeOf<'$get' | ':contactId'>();
-        expectTypeOf<Keys<Client['threads'][':contactId']>>().toEqualTypeOf<'$get' | '$post'>();
+        expectTypeOf<Keys<Client['threads'][':contactId']>>().toEqualTypeOf<'$get' | '$post' | 'upload' | 'attachments'>();
     });
 
     it('types the own route from its declared schema', () => {
@@ -32,7 +32,18 @@ describe('MessagesApi client', () => {
 
     it('types the mounted thread routes from their declared schemas', () => {
         type Send = InferRequestType<Client['threads'][':contactId']['$post']>;
-        expectTypeOf<Send['json']>().toEqualTypeOf<{ body: string; inspectionId?: string | undefined }>();
+        expectTypeOf<Send['json']>().toEqualTypeOf<{
+            body: string;
+            inspectionId?: string | undefined;
+            attachments?: {
+                id: string;
+                key: string;
+                name: string;
+                size: number;
+                type: string;
+                uploadedAt: number;
+            }[] | undefined;
+        }>();
         expectTypeOf<keyof Send['param']>().toEqualTypeOf<'contactId'>();
         type List = InferResponseType<Client['threads']['$get'], 200>;
         expectTypeOf<List['data'][number]['contactId']>().toEqualTypeOf<string>();
