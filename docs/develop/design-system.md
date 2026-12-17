@@ -227,6 +227,8 @@ route files.
 | `SegmentedControl` | Single-select segmented toggle (WAI-ARIA radiogroup — roving tabindex, Arrow/Home/End keys) | `options` (`SegmentedControlOption[]` — `value`, `label`, `icon`, `title`), `value`, `onChange(value)`, `size`: `sm` \| `md`, `ariaLabel`. Use for a small set of mutually exclusive views/modes; use `TabStrip` for page navigation |
 | `Avatar` | User initials/status chip; consolidates the app's initials logic (`avatarInitials` helper is exported) | `name` (initials derived), `size`: `28` \| `32` \| `36`, `variant`: `flat` \| `self` (gradient), `statusDot`, `ring`, `fallbackIcon` |
 | `StatCard` | Compact metric card (label + large value + optional hint), optional left-accent tone bar reusing the `Pill` tone palette | `label`, `value`, `tone` (`PillTone`), `hint` |
+| `MoneyInput` | The one money-entry control: value is integer cents, the person types dollars (`8500`, `8,500`, `$8,500.50` all parse); raw text while focused, formatted on blur | `cents`, `onChange(cents)`, `onBlur`, `currency`, `locale`, `ariaLabel` |
+| `ConfirmDialog` | Confirmation on `Modal` with host-supplied button labels (never hardcoded English); the dismiss label can be overridden when the dialog is itself about cancelling | `open`, `title`, `message`, `confirmLabel`, `cancelLabel`, `defaultConfirmLabel`, `defaultCancelLabel`, `tone`: `danger` \| `default`, `busy`, `confirmDisabled`, `onConfirm`, `onCancel` |
 
 `Eyebrow` and `PageHeader`'s `eyebrow`/`eyebrowColor` props are deprecated but
 still shipped for back-compat — don't use them on new pages.

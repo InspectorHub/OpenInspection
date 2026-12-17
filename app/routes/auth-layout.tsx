@@ -146,7 +146,7 @@ export default function AuthLayout() {
         </div>
       )}
 
-      {/* Portal #98 §3.4 — the outbound cooling window, shown while it is OPEN.
+      {/* The outbound cooling window, shown while it is OPEN.
           Mounted here, on the layout every authenticated page renders through,
           because the point is that the reader meets it before they press Send.
           `outboundCoolingWindow` is already null once the window closes. */}

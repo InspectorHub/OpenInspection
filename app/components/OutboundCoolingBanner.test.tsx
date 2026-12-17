@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 /**
- * Portal #98 item 3 / spec §3.4 — the notice is part of the mechanism.
+ * Outbound cooling window — the notice is part of the mechanism.
  *
  * Three things it must do, each asserted: state the ACTUAL unlock time (not
  * "24 hours" relative to something the reader has to compute), name what still

@@ -8,28 +8,26 @@ account (why the published LICENSE differs from the repository copy, the
 tarball guards, the CI flow and rollback). The scripts take `--package <slug>`
 and this package's slug is `hub-ui`.
 
-## First publish
+## How publishing works now
 
-The package does not exist on npm yet, so the first publish is manual and the
-trusted-publisher entry can only be created once it does:
+The package is published on npm and its trusted-publisher entry is live:
+release-please cuts a `hub-ui-vX.Y.Z` release and dispatches
+`publish-hub-ui.yml`, which publishes with provenance over OIDC. No npm token
+is stored anywhere. Renaming the workflow file breaks publishing until the
+trusted-publisher entry on npmjs.com is edited to match:
 
-1. From a clean checkout of the release commit, publish by hand:
-   `npm run build -w @inspectorhub/hub-ui`, `npm run stage -- hub-ui`, then
-   `npm run publish:field-ui -- --package hub-ui` (dry run) and
-   `npm run publish:field-ui -- --package hub-ui --confirm`.
-2. On npmjs.com, open the new package's settings and add the trusted
-   publisher:
+| Field | Value |
+|---|---|
+| Organization or user | InspectorHub |
+| Repository | OpenInspection |
+| Workflow filename | publish-hub-ui.yml |
+| Environment | (blank) |
 
-   | Field | Value |
-   |---|---|
-   | Organization or user | InspectorHub |
-   | Repository | OpenInspection |
-   | Workflow filename | publish-hub-ui.yml |
-   | Environment | (blank) |
-
-3. From then on, release-please cuts a `hub-ui-vX.Y.Z` release and dispatches
-   `publish-hub-ui.yml`, which publishes with provenance over OIDC. Renaming
-   the workflow file breaks publishing until the entry is edited to match.
+Publishing by hand is still possible for an emergency: from a clean checkout
+of the release commit, `npm run build -w @inspectorhub/hub-ui`,
+`npm run stage -- hub-ui`, then `npm run publish:field-ui -- --package hub-ui`
+(dry run) and `npm run publish:field-ui -- --package hub-ui --confirm`. The
+normal path is the workflow above; a hand publish skips its provenance.
 
 ## Coherence
 

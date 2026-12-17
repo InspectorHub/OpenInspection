@@ -18,7 +18,7 @@ OpenInspection is a home inspection app deployed as a single Cloudflare Worker (
 | PDF rendering | Cloudflare Browser Run — `env.BROWSER.quickAction("pdf", { url })` (free tier, 10 min/day) |
 | E-signatures | Ed25519 per-tenant keypair + SHA-256 hash-chained audit log (ESIGN Act + UETA) |
 | Styling | Tailwind CSS v4 + Design System 0523 tokens |
-| Shared components | `packages/shared-ui/` — token-based React components (`src/index.ts` is the list) |
+| Shared components | `packages/shared-ui/` — token-based React components (`src/index.ts` is the list); `packages/hub-ui/` — the inspection-hub surfaces built on them; `packages/field-ui/` — the field editor |
 | AI | Any OpenAI-compatible endpoint (optional) — see [`../integrations/ai.md`](../integrations/ai.md) |
 | Email | Resend, SendGrid, Postmark or Mailgun (HTTP APIs only, no SMTP) |
 | Payments | Stripe Connect (optional) |
@@ -49,6 +49,9 @@ OpenInspection runs as ONE Cloudflare Worker. `workers/app.ts` is a Hono app tha
 - **`server/`** — Hono + Drizzle + D1. Handles all business logic, authentication, and data access. Exposes a typed JSON API.
 - **`app/`** — React Router v8 + React 19 + Tailwind v4. Server-side renders the React UI on the edge.
 - **Shared UI** (`packages/shared-ui/`) — Design System 0523 token-based React components (Button, Pill, Card, etc.). `packages/shared-ui/src/index.ts` is the authoritative list; [`design-system.md`](design-system.md) describes each one.
+- **Hub UI** (`packages/hub-ui/`) — the inspection-hub surfaces (new-inspection wizard, contacts, calendar views, inspection detail cards, send report/SMS, message thread, on-site agreement signing, invoice payments), presentational only: data via props, mutations via callback ports, words via an injected message dictionary.
+- **Field UI** (`packages/field-ui/`) — the field inspection editor and its host contract, shared with the native client.
+- **Offline / data packages** (`packages/offline-package/`, `packages/data-package/`) — the zip formats a native device and the desktop app exchange with this engine.
 - **API Types** (`packages/api-types/`) — Re-exports the Hono app type so the web layer's `hono/client` gets full end-to-end type safety.
 
 Route handlers should keep the shared Hono type, `Context<HonoConfig>`, rather
@@ -127,6 +130,10 @@ calls the API app directly: it does not exercise the browser request path.
 │                                  # (web unit specs are CO-LOCATED under app/; tests/web/ is retired)
 ├── packages/
 │   ├── shared-ui/src/             # shared React components
+│   ├── hub-ui/src/                # inspection-hub surfaces
+│   ├── field-ui/src/              # field inspection editor
+│   ├── offline-package/           # offline inspection package format
+│   ├── data-package/              # workspace data-package format
 │   └── api-types/                 # CoreApiType for hono/client
 ├── scripts/                       # Setup, seed, backup, deploy helpers
 └── wrangler.jsonc                 # Single-worker config + bindings (committed, placeholder IDs; real IDs in gitignored wrangler.local.jsonc / wrangler.saas.jsonc)
@@ -366,7 +373,7 @@ The DI proxy in `server/lib/middleware/di.ts` lazy-instantiates each service on 
 - **React components**: `app/components/`, organized by domain (inspection, template, booking, media-studio, portal, …). Counts are not written here because they go stale between releases; `ls app/components` is the answer.
 - **Hooks**: `app/hooks/` holds the state hooks the editor is built from — `useInspection`, `useFindings`, `useKeyboard` (shortcuts), `useCannedComments`, `usePresence` (WebSocket), `useTheme`, `useUnsavedChanges`, `useSessionContext`, and the `findings/` and `inspection/` sub-hook directories. `useInspection`, `useFindings`, `useKeyboard`, `usePresence`, `useScopeLoader`, `useInspectionPrefs`, `useCannedComments`, `usePhotoOps`, `useMediaDrain` and the `findings/` and `inspection/` sub-hooks now live in `packages/field-ui/src/hooks/`.
 - **Design tokens**: Tailwind v4 with Design System 0523 tokens in `app/styles/tailwind.css`.
-- **Shared UI**: `packages/shared-ui/` provides the design-system components (Button, Pill, Card, …) consumed by the frontend; its `src/index.ts` is the list.
+- **Shared UI**: `packages/shared-ui/` provides the design-system components (Button, Pill, Card, …) consumed by the frontend; its `src/index.ts` is the list. The hub surfaces built on them live in `packages/hub-ui/`, and the field editor in `packages/field-ui/`.
 - **Dark mode**: `data-color-scheme` attribute on `<html>`, managed by `useTheme` hook (auto/light/dark).
 
 ### App surfaces

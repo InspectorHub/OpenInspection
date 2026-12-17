@@ -292,6 +292,30 @@ declines them.
 - **Data sent.** The report link, attached to the order.
 - Details: [`isn.md`](isn.md).
 
+### Push notifications (FCM and APNs)
+
+- **What it does.** Delivers a staff member's in-app notifications to the
+  native app while it is closed: Firebase Cloud Messaging on Android, the
+  Apple Push Notification service on iOS. It is a second delivery of the
+  same notice the in-app inbox already holds, so muting and read state are
+  inherited, and client- or agent-addressed notices never push.
+- **Optional.** Yes. With no credentials for a platform, device
+  registrations are stored, nothing is sent to that platform, and the
+  in-app inbox is unaffected.
+- **Credential.** Deployment level only, never per company: a device token
+  only accepts delivery from the app identity that issued it, so a company
+  cannot bring its own. Android takes `PUSH_FCM_SERVICE_ACCOUNT` (the whole
+  Firebase service-account JSON, as one secret). iOS takes `PUSH_APNS_KEY`
+  (the `.p8` auth key, PEM form), `PUSH_APNS_KEY_ID` and
+  `PUSH_APNS_TEAM_ID`, with optional `PUSH_APNS_TOPIC` (the app's bundle id)
+  and `PUSH_APNS_ENVIRONMENT` (`production` by default, or `sandbox`).
+  Each platform configures independently.
+- **Vendor relationship.** Whoever publishes the app build: the Firebase
+  project and the Apple developer account behind it are theirs.
+- **Data sent.** The notice's own title and body, in the recipient's
+  language, to the registered device token. Never the token anywhere else.
+- Details: [`push-notifications.md`](push-notifications.md).
+
 ### MCP (inbound)
 
 Not a dependency. It lets Claude or another MCP client drive your deployment over

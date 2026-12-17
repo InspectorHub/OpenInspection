@@ -1,5 +1,5 @@
 /**
- * Portal #98 §3.4 — the first-24-hours notice.
+ * Outbound cooling window — the first-24-hours notice.
  *
  * Shown while the window is OPEN, not at the moment a send fails. A legitimate
  * inspector who signs up on site and wants to send today IS blocked, and that

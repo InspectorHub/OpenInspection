@@ -23,7 +23,7 @@
  *   - This lint proves every rule is well-formed AND that NO schema table
  *     grows an un-cataloged PII column unnoticed.
  *
- * History note (portal #88 / roadmap §7.5 item 2): this check originally
+ * History note: this check originally
  * scanned only the manifest's OWN tables and exited 0 on findings — a probe
  * that looked conclusive while covering less than the thing it probed. Client
  * PII sat unlisted in invoices, concierge_confirm_tokens,

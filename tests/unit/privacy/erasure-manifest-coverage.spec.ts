@@ -152,7 +152,7 @@ const DECIDED = new Set([
     ...ERASURE_OUT_OF_SCOPE.map((e) => `${e.table}.${e.column}`),
 ]);
 
-describe('portal #88 — the repair-request columns', () => {
+describe('erasure manifest — the repair-request columns', () => {
     // Asserts the ABSENCE of a gap, which is the shape that catches this class
     // of defect: a table entirely missing from the manifest is invisible to any
     // check that starts from the manifest's own entries, and invisible reads

@@ -62,7 +62,7 @@ whatever else the client asked for.
 | Flow | Authorization code with PKCE. **`S256` is required**: a request without a challenge, or with `plain`, is refused. |
 | Redirect URI | Only a **private-use scheme containing a dot** (reverse-domain form, for example `io.example.app:/callback`) or an **IP-literal loopback** (`http://127.0.0.1` or `http://[::1]`). `https`, the hostname `localhost` and remote `http` are refused. The dot requirement excludes every scheme a browser treats as active content (`javascript`, `data`, `file`, ...). See "Redirect URIs" below. |
 | Consent screen | Shows the app name, the scheme the code will be delivered to (or "this computer" for a loopback redirect), and an "unverified app" label. Client registration is open, so the name is whatever the client claimed. |
-| Roles | `owner`, `manager` and `inspector`. The `agent` role is refused before any grant exists, and before the consent page is shown. |
+| Roles | `owner`, `manager`, `inspector` and `staff` (the office role; it signs in to the same workbench, and what it may change is decided by its capabilities, as on the web). The `agent` role is refused before any grant exists, and before the consent page is shown. |
 | Access token | Opaque, **1 hour**. |
 | Refresh token | Finite lifetime plus a sliding idle limit — see "Refresh lifetime" below, which is the one place the numbers are stated. |
 | Transport | The client sends the token as `Authorization: Bearer`. No cookie is involved. |
@@ -188,9 +188,10 @@ so the guarantees below hold only for a client that implements them.
 
 **How a device reconciles.** On connecting, the device sends the ids of its local
 inspections to `POST /api/client/inspections/visible` and receives the subset the
-signed-in user can still see. Only the `owner`, `manager` and `inspector` roles
-may call it; any other staff role gets a `403`, so a device signed in as such a
-member must not treat that answer as "everything was deleted". For each local
+signed-in user can still see. The `owner`, `manager`, `inspector` and `staff` roles may call
+it (`staff` is evaluated at the inspector tier); any other role gets a `403`,
+so a device signed in as such a member must not treat that answer as
+"everything was deleted". For each local
 inspection that is not in that subset:
 
 - if the device holds **no unuploaded data** for it, the local copy is removed;
@@ -1039,8 +1040,9 @@ The spec fails on an entry that no longer matches anything.
 ### Editor operations in the contract
 
 The field editor's write routes are registered too, together with the reads the
-editor depends on. Unless a row says otherwise they need the owner, manager or
-inspector role. Three separate mechanisms decide who may write, so none of them is
+editor depends on. Unless a row says otherwise they need the owner, manager,
+inspector or staff role (staff is evaluated at the inspector tier; the
+capability checks below are what separate it from an inspector). Three separate mechanisms decide who may write, so none of them is
 "all of them":
 
 - The `editReports` capability is enforced for **mutating** methods on the report

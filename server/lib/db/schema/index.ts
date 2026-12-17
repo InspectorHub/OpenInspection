@@ -88,7 +88,7 @@ export type { ReportExport, NewReportExport } from './report-export';
 // Recipient notification preferences — one answer per (subject, class, channel).
 export { notificationPreferences } from './notification-preferences';
 export type { NotificationPreference, NewNotificationPreference } from './notification-preferences';
-// Generic idempotency ledger (portal #107) — one row per (tenant, key).
+// Generic idempotency ledger — one row per (tenant, key).
 export { idempotencyKeys } from './idempotency';
 export type { IdempotencyKey, NewIdempotencyKey } from './idempotency';
 // Queued writes an imported offline package has applied (outlives the 24h idempotency ledger).

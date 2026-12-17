@@ -37,7 +37,7 @@ export function WizardLayout({
     /** Why Next is disabled, or null when it is not. */
     blockedReason: string | null;
     /**
-     * A submit is in flight (portal #105). The button goes dead and spins rather
+     * A submit is in flight. The button goes dead and spins rather
      * than sitting there looking untouched while nothing visibly happens — that
      * silence is what got clicked three times in production.
      */

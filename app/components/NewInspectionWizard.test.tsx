@@ -225,14 +225,14 @@ describe('NewInspectionWizard — client + buyer-agent payload', () => {
         expect(payload).toHaveProperty('templateId', 'tpl-1');
         // Batch C — the wizard sends the zone it displayed, not a bare local time.
         expect(payload).toHaveProperty('timeZone', 'UTC');
-        // Idempotency (portal #105): the create carries a key the server can
+        // Idempotency (duplicate-create guard): the create carries a key the server can
         // dedupe on. Without it, the guard below only narrows the window.
         expect(typeof payload.idempotencyKey).toBe('string');
         expect(payload.idempotencyKey.length).toBeGreaterThan(0);
     });
 
     /**
-     * Portal #105, seen in production on 2026-08-05: one tenant created three
+     * Seen in production on 2026-08-05: one tenant created three
      * byte-identical inspections seconds apart. Create called `fetcher.submit`
      * with nothing guarding it and the button stayed live, so every impatient
      * click was another inspection.
@@ -241,7 +241,7 @@ describe('NewInspectionWizard — client + buyer-agent payload', () => {
      * nothing between them, which is what a real double click looks like and
      * why a `fetcher.state` check cannot see the second one.
      */
-    it('creates one inspection when Create is clicked twice in the same tick (portal #105)', () => {
+    it('creates one inspection when Create is clicked twice in the same tick (duplicate-create guard)', () => {
         const { getAllByRole } = walkToConfirm();
         const createBtn = (getAllByRole('button') as HTMLButtonElement[])
             .find((b) => b.textContent?.includes('Create Inspection'));

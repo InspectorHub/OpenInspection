@@ -182,7 +182,7 @@ app.use('*', jwtAuthMiddleware);
 // in the middleware's own header.
 app.use('*', agentTermsGate);
 
-// Idempotency guard (portal #107) — claims an `Idempotency-Key`, replays the
+// Idempotency guard — claims an `Idempotency-Key`, replays the
 // stored response on a repeat, and answers 409 while the first attempt is still
 // running. MUST stay AFTER the JWT middleware: the key is scoped to the
 // authenticated tenant, and a bare key is a global namespace in which two

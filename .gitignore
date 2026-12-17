@@ -65,7 +65,7 @@ drizzle-introspect-db.sqlite
 .superpowers/
 .gate-cache/
 
-# Generated user-guide captures — the published copies live in the CMS.
+# Generated user-guide captures — the published copies live with the user guide.
 .docs-shots/
 
 # Transient calibration probe written by scripts/check-e2e-spec-coverage.mjs

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 /**
- * The in-flight affordance (portal #105).
+ * The in-flight affordance (duplicate-create guard).
  *
  * The guard in `useGuardedSubmit` stops the second click from reaching the
  * server, but on its own it makes the button LOOK broken: the inspector clicks

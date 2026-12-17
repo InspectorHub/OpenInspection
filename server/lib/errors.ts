@@ -37,7 +37,7 @@ export enum ErrorCode {
     // so the editor can surface a "elevate to Full PCA first" prompt instead
     // of a generic conflict.
     TIER_NOT_FULL_PCA = 'TIER_NOT_FULL_PCA',
-    // Portal #98 §3.2 — the first-24-hours cooling window on platform-funded
+    // The first-24-hours cooling window on platform-funded
     // outbound email. A distinct code, not a generic 403, for two readers: the
     // UI renders the "what still works + BYO escape hatch" copy off it, and an
     // operator reading logs can tell a deliberate refusal from a provider outage.

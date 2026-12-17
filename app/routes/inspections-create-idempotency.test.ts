@@ -1,6 +1,6 @@
 // @vitest-environment node
 /**
- * portal #105 — the hand-off that makes client-side guarding actually dedupe.
+ * duplicate-create guard — the hand-off that makes client-side guarding actually dedupe.
  *
  * `useGuardedSubmit` cannot set a header (`fetcher.submit()` takes none) and
  * this app is a BFF, so the wizard's key travels in the FORM BODY under

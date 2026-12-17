@@ -124,7 +124,7 @@ export function OutboxList({
                 {g.recipients.map((r) => {
                   // `pending` joined the other two because a pending row can
                   // now carry a reason: the outbound cooling window holds a
-                  // send and says when it lets go (Portal #98). Every other
+                  // send and says when it lets go (outbound cooling window). Every other
                   // pending row has a null `reasonCode` and is unaffected —
                   // `reasonText` returns null for it, same as before.
                   const reason = r.status === "skipped" || r.status === "failed" || r.status === "pending"

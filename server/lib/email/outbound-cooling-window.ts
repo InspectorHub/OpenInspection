@@ -1,12 +1,12 @@
 /**
- * The 24-hour outbound cooling window (portal #98, spec §3.2).
+ * The 24-hour outbound cooling window.
  *
  * Platform-funded email to external recipients is unavailable for the first
  * 24 hours of a company's life. What this buys, stated honestly: it defeats
  * the signup -> blast -> abandon loop, which is cheap precisely because it is
  * instant. It does NOT stop a patient attacker; it converts an instant attack
- * into a delayed one. It is only a defence because something looks during the
- * window — see the portal signup-anomaly signal.
+ * into a delayed one. It is only a defence because the operator can review
+ * new companies during the window before their mail goes out.
  *
  * TWO CONDITIONS, and neither of them is "this code lives in OI":
  *
@@ -23,9 +23,9 @@
  * period, and what it no longer does is stop a person who has just passed a
  * challenge. A request that cannot present a token is refused as before.
  *
- * WHY THE COST IS DELIVERABILITY, NOT SENDS. `inspectorhub.io` publishes
- * `p=reject` with Resend and SES aligned. The damage from 50 free emails per
- * throwaway company is what it does to paying customers' report email, not
+ * WHY THE COST IS DELIVERABILITY, NOT SENDS. The sending domain's reputation
+ * is shared by every company on the deployment. The damage from a throwaway
+ * company's free emails is what it does to other customers' report email, not
  * the marginal cost of an SMTP call.
  *
  * ⚠️ There is deliberately NO SMS equivalent — see `../sms/managed-send-gate.ts`.
@@ -100,7 +100,7 @@ export const ACCOUNT_EMAIL_CLASSES: ReadonlySet<string> = new Set([
 /**
  * `undefined` is NOT exempt. A tenant-written automation rule reaches the send
  * boundary with no class id (`automationClassId` returns undefined for it), and
- * automations are one of the four surfaces spec §3.2 gates. Treating "unnamed"
+ * automations are one of the four surfaces the cooling window gates. Treating "unnamed"
  * as "account email" would exempt the largest gated surface there is.
  */
 export function isAccountEmailClass(classId: string | undefined): boolean {

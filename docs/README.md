@@ -76,6 +76,7 @@ conventions common to all of them: [`integrations/README.md`](integrations/READM
 | [`integrations/isn.md`](integrations/isn.md) | Report links on ISN orders, and which system holds the report |
 | [`integrations/estated.md`](integrations/estated.md) | Property facts by address, on an explicit button |
 | [`integrations/mcp.md`](integrations/mcp.md) | **Inbound** — connecting Claude or another MCP client over OAuth 2.1 |
+| [`integrations/push-notifications.md`](integrations/push-notifications.md) | Staff notifications to a closed app — FCM on Android, APNs on iOS; deployment-level credentials only |
 
 ## Developing
 

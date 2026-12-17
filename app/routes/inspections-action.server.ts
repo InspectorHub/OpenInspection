@@ -24,7 +24,7 @@ export async function action({ request, context }: Route.ActionArgs) {
     // fields to the create endpoint and bounce into the new inspection's
     // editor on success (which also refreshes the dashboard list — B-8).
     //
-    // portal #105 — the wizard's idempotency key arrives as a FORM FIELD
+    // duplicate-create guard — the wizard's idempotency key arrives as a FORM FIELD
     // (`fetcher.submit()` takes no headers and this is a BFF, so the browser
     // never talks to /api directly), while the server middleware keys off the
     // `Idempotency-Key` HEADER. This lift is the only thing joining the two:

@@ -22,7 +22,7 @@ import path from 'node:path';
  * nobody.
  */
 
-/** Where captures land. Gitignored — the published copies live in the CMS. */
+/** Where captures land. Gitignored — the published copies live with the user guide. */
 export const SHOT_ROOT = '.docs-shots';
 
 /**

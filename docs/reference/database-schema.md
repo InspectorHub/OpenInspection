@@ -959,7 +959,7 @@ neither is left blank. `[more]` marks a column whose source comment runs past
 
 <sub>server/lib/db/schema/idempotency.ts · 8 columns · primary key `tenant_id, key`</sub>
 
-> Generic idempotency store (portal #107). One row per (tenant, key).
+> Generic idempotency store. One row per (tenant, key).
 
 | Column | Type | Flags | Default | Values | Description |
 |---|---|---|---|---|---|

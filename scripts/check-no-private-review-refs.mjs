@@ -86,6 +86,16 @@ const RULES = [
             + 'it said, point at a public doc in this repository, or say "the hosted control plane".',
     },
     {
+        id: 'private-tracker-citation',
+        // "portal #98" and its kin: an issue number in a tracker that is not
+        // this repository's. The bare word "portal" is a product surface here
+        // (the client portal), so only the citation shape — the word followed
+        // by a hash and a number — is caught.
+        re: /\bportal\s+#\d+\b/gi,
+        why: 'Describe the mechanism instead of citing a tracker a reader here '
+            + 'cannot open: name what the change does, not where it was filed.',
+    },
+    {
         id: 'private-planning-path',
         // Two trees in the private repository: the planning one and the legal
         // archive. Neither exists here, so every mention is a dangling link as

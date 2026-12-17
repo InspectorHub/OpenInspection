@@ -48,7 +48,7 @@
  *   node scripts/check-migration-lag.mjs                       # resolved config, --remote
  *   node scripts/check-migration-lag.mjs --local               # local D1 (miniflare state)
  *   node scripts/check-migration-lag.mjs -c wrangler.saas.jsonc
- *   node scripts/check-migration-lag.mjs --env production      # named wrangler env (cms)
+ *   node scripts/check-migration-lag.mjs --env production      # named wrangler env
  *   node scripts/check-migration-lag.mjs --migrations-dir <dir>
  *   node scripts/check-migration-lag.mjs --label <name>        # baseline key + display name
  */

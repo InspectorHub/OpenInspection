@@ -4,11 +4,11 @@ The OpenInspection inspection-hub surfaces as an embeddable React package, so
 the web app and other hosts share one implementation of the work around an
 inspection: creating one (the new-inspection wizard), the contacts surfaces,
 the calendar views, the inspection detail cards, sending the report or a text
-to the people on the job, the message thread, and the invoice payment
-surfaces.
+to the people on the job, the message thread (with its attachment port),
+on-site agreement signing, and the invoice payment surfaces.
 
 **Status: pre-1.0.** While the version is below 1.0 a minor release can change
-the exported surface; pin a minor range such as `~0.1.0` until 1.0.
+the exported surface; pin a minor range such as `~0.3.0` until 1.0.
 
 ## What the build exports
 
@@ -27,10 +27,11 @@ sibling packages external):
 | Calendar | `DayView`, `WeekView`, `MonthView`, `CalendarNavBar`, `CalendarDatePicker`, `CalendarEventModal`, and the layout helpers (`layoutDayEvents`, `calendarItemHref`, …) |
 | Inspection detail | `BlockHeading`, `PublishNotice`, `GateToggle`, `ClientSmsConsent`, `RetractReportControl`, `LifecycleCard`, `ScheduleCard`, `ServicesCard`, `InvoiceCard`, `OrderDetailsCard`, `VisitsCard`, `AddVisitModal`, `ReportsCard` |
 | Send | `SendReportModal`, `SendSmsModal`, `SendReportAdHoc`, `SendDeliveryResult`, `DeliveryAnnouncement` |
-| Messages | `MessageThread` |
+| Messages | `MessageThread` (attachments leave through its `onAttach` port and download through `attachmentHref`; omit `onAttach` and no attach button renders) |
+| Agreement signing | `AgreementSignModal`, `SignaturePad` |
 | Invoices | `InvoiceStatusCell`, `InvoiceAmountCell`, `PaymentsModal`, `remainingCents`, `paymentMethodLabel` |
 | Host contract | `HubUiProvider`, `useHubMessages`, `HubMessages`, `HubSubmitPort` (a guarded submit the host implements), and the data/port types (`HubPerson`, `SendRecipient`, `DeliveryOutcome`, `RecordPaymentInput`, `WizardPorts`, …) |
-| Pure logic | `bucketMessages`, `dayKeyInZone`, `dayLabel`, `deliveryReasonText`, `keepNotReached`, `automationWarningsForSelected`, `civilToInstantISO`, `todayInZone`, `formatCurrency`, `formatDate`, `useSettledAfterShown`, `VerificationCancelledError` |
+| Pure logic | `bucketMessages`, `dayKeyInZone`, `dayLabel`, `deliveryReasonText`, `knownReasonText`, `reasonText`, `keepNotReached`, `automationWarningsForSelected`, `civilToInstantISO`, `todayInZone`, `formatCurrency`, `formatDate`, `useSettledAfterShown`, `useSubmitLatch`, `ConfirmDialog`, `VerificationCancelledError` |
 
 ## The host contract
 
@@ -40,7 +41,7 @@ The package is presentational. It imports no router and no i18n runtime:
   invoice and its payments.
 - **Mutations leave via callback ports** — `onSend(recipients)`,
   `onRecordPayment(input)`, `onCorrectPayment(input)`, `onSend(body)` on the
-  thread; the detail cards write through a `HubSubmitPort` (the host's guarded
+  thread (and `onAttach(file)` for a thread attachment); the detail cards write through a `HubSubmitPort` (the host's guarded
   submit plus its in-flight state and narrowed failure), and the wizard
   through its `WizardPorts` (searches, conflict/holiday checks, create). The
   host implements each port with its own transport (and any human check or

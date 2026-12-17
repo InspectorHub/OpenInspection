@@ -13,6 +13,7 @@ import { useUiLocale } from "~/hooks/useSessionContext";
 import { useGuardedSubmit } from "~/hooks/useGuardedSubmit";
 import { m } from "~/paraglide/messages";
 import { useTimezoneOptions } from "~/hooks/useTimezoneOptions";
+import { usePageOrigin } from "~/hooks/usePageOrigin";
 
 export function meta() {
   return [{ title: m.agent_portal_settings_meta_title() }];
@@ -177,8 +178,9 @@ export default function AgentSettingsProfilePage() {
     submitTz({ intent: "save-timezone", timezone: next }, { method: "post" });
   }
 
+  const origin = usePageOrigin();
   const previewLink = slug
-    ? `https://*.inspectorhub.io/book/<slug>?ref=${slug}`
+    ? `${origin}/book/<company>?ref=${slug}`
     : null;
 
   function saveSlug() {
