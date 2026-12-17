@@ -279,6 +279,27 @@ describe('IA-18 — ContactService.getContactDetail', () => {
         expect(detail.inspections.map(i => i.id)).toEqual(['insp-arch']);
     });
 
+    it('detail carries the stated language preference, and null when none was stated', async () => {
+        await testDb.insert(schema.contacts).values([
+            {
+                id: 'client-es', tenantId: TENANT, type: 'client', name: 'Ana Pérez',
+                email: 'ana@example.com', locale: 'es-419', createdAt: new Date(),
+            },
+            {
+                id: 'client-unset', tenantId: TENANT, type: 'client', name: 'No Preference',
+                email: 'unset@example.com', createdAt: new Date(),
+            },
+        ]);
+
+        const stated = await svc.getContactDetail('client-es', TENANT, ALL_INSPECTIONS);
+        if (!stated) throw new Error('unreachable');
+        expect(stated.contact.locale).toBe('es-419');
+
+        const unset = await svc.getContactDetail('client-unset', TENANT, ALL_INSPECTIONS);
+        if (!unset) throw new Error('unreachable');
+        expect(unset.contact.locale).toBeNull();
+    });
+
     it('cross-tenant id and unknown id both return null', async () => {
         await testDb.insert(schema.contacts).values({
             id: 'foreign-1', tenantId: OTHER, type: 'client', name: 'Foreign',
