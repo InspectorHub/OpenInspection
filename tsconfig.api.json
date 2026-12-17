@@ -52,6 +52,7 @@
       "@core/data-package": ["./packages/data-package/index.ts"],
       "@core/field-ui": ["./packages/field-ui/src/index.ts"],
       "@core/field-ui/*": ["./packages/field-ui/src/*"],
+      "@core/shared-ui/*": ["./packages/shared-ui/src/*"],
       "~/*": ["./app/*"]
     }
   },
@@ -75,6 +76,15 @@
     // Only the pure-logic subtree the server imports. The rest of field-ui is
     // React and belongs to the app project.
     "packages/field-ui/src/shared/**/*.ts",
+    // The pure-logic shared-ui modules the field-ui shared shims re-export
+    // (money/format/date helpers the server renders with). Deep imports only:
+    // the shared-ui index is React and belongs to the app project.
+    "packages/shared-ui/src/money.ts",
+    "packages/shared-ui/src/format.ts",
+    "packages/shared-ui/src/format-date.ts",
+    "packages/shared-ui/src/display-prefs.ts",
+    "packages/shared-ui/src/intl-cache.ts",
+    "packages/shared-ui/src/inspection-property-type.ts",
     "worker-configuration.d.ts"
   ],
   // The package build output, the staged copy and the build config sit under an included directory but are

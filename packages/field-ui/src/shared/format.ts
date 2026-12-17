@@ -10,4 +10,4 @@ export {
   formatTime,
   formatCurrency,
   type DateInput,
-} from "@core/shared-ui";
+} from "@core/shared-ui/format";

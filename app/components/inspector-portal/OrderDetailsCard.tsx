@@ -28,9 +28,12 @@ export function OrderDetailsCard(props: Props) {
         {...props}
         savePort={port}
         searchReferrers={async (query) => {
-          const data = await bridgeSearch(() =>
-            searchFetcher.submit({ intent: "search-contacts", search: query }, { method: "post" }),
-          );
+          const data = await bridgeSearch(() => {
+            void searchFetcher.submit(
+              { intent: "search-contacts", search: query },
+              { method: "post" },
+            );
+          });
           return data?.contacts;
         }}
       />

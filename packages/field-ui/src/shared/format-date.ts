@@ -8,4 +8,4 @@ export {
   formatShapedDate,
   formatShapedDateTime,
   type InspectionDateTimeFormat,
-} from "@core/shared-ui";
+} from "@core/shared-ui/format-date";

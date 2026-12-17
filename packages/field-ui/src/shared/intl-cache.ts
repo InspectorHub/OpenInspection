@@ -8,4 +8,4 @@ export {
   cachedNumberFormat,
   cachedRelativeTimeFormat,
   resetIntlCacheForTests,
-} from "@core/shared-ui";
+} from "@core/shared-ui/intl-cache";

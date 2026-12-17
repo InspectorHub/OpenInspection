@@ -13,4 +13,4 @@ export {
   type TimeFormat,
   type DisplayFormatPrefs,
   type DisplayFormatSource,
-} from "@core/shared-ui";
+} from "@core/shared-ui/display-prefs";

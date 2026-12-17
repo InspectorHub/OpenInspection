@@ -2,8 +2,10 @@
 
 The OpenInspection inspection-hub surfaces as an embeddable React package, so
 the web app and other hosts share one implementation of the work around an
-inspection: sending the report or a text to the people on the job, the message
-thread, and the invoice payment surfaces.
+inspection: creating one (the new-inspection wizard), the contacts surfaces,
+the calendar views, the inspection detail cards, sending the report or a text
+to the people on the job, the message thread, and the invoice payment
+surfaces.
 
 **Status: pre-1.0.** While the version is below 1.0 a minor release can change
 the exported surface; pin a minor range such as `~0.1.0` until 1.0.
@@ -20,10 +22,14 @@ sibling packages external):
 
 | Group | Exports |
 |---|---|
+| Create | `NewInspectionWizard` (with its `WizardPorts` host contract), `LoadFailedNotice`, `AllowanceResetNote` |
+| Contacts | `ContactModal`, `ContactsTable`, `ContactCardList`, `kindLabel` |
+| Calendar | `DayView`, `WeekView`, `MonthView`, `CalendarNavBar`, `CalendarDatePicker`, `CalendarEventModal`, and the layout helpers (`layoutDayEvents`, `calendarItemHref`, …) |
+| Inspection detail | `BlockHeading`, `PublishNotice`, `GateToggle`, `ClientSmsConsent`, `RetractReportControl`, `LifecycleCard`, `ScheduleCard`, `ServicesCard`, `InvoiceCard`, `OrderDetailsCard`, `VisitsCard`, `AddVisitModal`, `ReportsCard` |
 | Send | `SendReportModal`, `SendSmsModal`, `SendReportAdHoc`, `SendDeliveryResult`, `DeliveryAnnouncement` |
 | Messages | `MessageThread` |
 | Invoices | `InvoiceStatusCell`, `InvoiceAmountCell`, `PaymentsModal`, `remainingCents`, `paymentMethodLabel` |
-| Host contract | `HubUiProvider`, `useHubMessages`, `HubMessages`, and the data/port types (`HubPerson`, `SendRecipient`, `DeliveryOutcome`, `RecordPaymentInput`, …) |
+| Host contract | `HubUiProvider`, `useHubMessages`, `HubMessages`, `HubSubmitPort` (a guarded submit the host implements), and the data/port types (`HubPerson`, `SendRecipient`, `DeliveryOutcome`, `RecordPaymentInput`, `WizardPorts`, …) |
 | Pure logic | `bucketMessages`, `dayKeyInZone`, `dayLabel`, `deliveryReasonText`, `keepNotReached`, `automationWarningsForSelected`, `civilToInstantISO`, `todayInZone`, `formatCurrency`, `formatDate`, `useSettledAfterShown`, `VerificationCancelledError` |
 
 ## The host contract
@@ -34,9 +40,13 @@ The package is presentational. It imports no router and no i18n runtime:
   invoice and its payments.
 - **Mutations leave via callback ports** — `onSend(recipients)`,
   `onRecordPayment(input)`, `onCorrectPayment(input)`, `onSend(body)` on the
-  thread. The host implements each port with its own transport (and any human
-  check or duplicate-submit guard in front of it) and reports the outcome back
-  through props (`delivery`, `error`, `result`, `busy`).
+  thread; the detail cards write through a `HubSubmitPort` (the host's guarded
+  submit plus its in-flight state and narrowed failure), and the wizard
+  through its `WizardPorts` (searches, conflict/holiday checks, create). The
+  host implements each port with its own transport (and any human check or
+  duplicate-submit guard in front of it) and reports the outcome back through
+  props (`delivery`, `error`, `result`, `busy`). Navigation leaves the same
+  way: link slots the host renders, with button fallbacks.
 - **Words arrive as a dictionary** — every user-facing string is read from the
   `HubMessages` dictionary the host injects through `HubUiProvider`. Build it
   from the host's own message catalogue; the keys keep the catalogue's names.

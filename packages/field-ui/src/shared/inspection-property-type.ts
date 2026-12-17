@@ -6,4 +6,4 @@
 export {
   INSPECTION_PROPERTY_TYPES,
   type InspectionPropertyType,
-} from "@core/shared-ui";
+} from "@core/shared-ui/inspection-property-type";
