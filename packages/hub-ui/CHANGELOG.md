@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.1](https://github.com/InspectorHub/OpenInspection/compare/hub-ui-v0.2.0...hub-ui-v0.2.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **hub-ui:** require shared-ui ^0.2.0 as a peer ([64c1298](https://github.com/InspectorHub/OpenInspection/commit/64c1298f04db48bc0de4231bd6206cd4b6d47558))
+* **hub-ui:** require shared-ui ^0.2.0 as a peer ([0f2d903](https://github.com/InspectorHub/OpenInspection/commit/0f2d903522f5f92c44b6da8ff8556197ffc56722))
+
 ## [0.2.0](https://github.com/InspectorHub/OpenInspection/compare/hub-ui-v0.1.0...hub-ui-v0.2.0) (2026-12-17)
 
 
