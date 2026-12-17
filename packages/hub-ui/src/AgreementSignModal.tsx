@@ -45,7 +45,14 @@ export interface AgreementSignModalProps {
   disclosure?: ReactNode;
   submitting?: boolean;
   error?: string | null;
-  onSign: (payload: AgreementSignPayload) => void;
+  /**
+   * Records the signature. Return `false` when the host refuses the
+   * submit synchronously (offline, say) without ever raising
+   * `submitting`: the modal then unlocks its submit latch at once, so
+   * the signer can try again instead of facing a dead button. Any other
+   * return means the write is in flight and `submitting` governs.
+   */
+  onSign: (payload: AgreementSignPayload) => boolean | void;
   onClose: () => void;
 }
 
@@ -104,7 +111,7 @@ export function AgreementSignModal({
       if (name) payload.onBehalfOf = name;
       if (disclaimer) payload.onBehalfDisclaimer = disclaimer;
     }
-    onSign(payload);
+    if (onSign(payload) === false) inFlight.current = false;
   }
 
   return (
