@@ -60,3 +60,29 @@ export { kindLabel, type Contact, type RoleProfile, type MessageTemplateOption }
 export { ContactModal, type ContactModalProps, type ContactFormField } from "./ContactModal";
 export { ContactsTable, type ContactsTableProps } from "./ContactsTable";
 export { ContactCardList } from "./ContactCardList";
+export {
+  startOfWeek,
+  addDays,
+  defaultCalendarScope,
+  calendarItemToEvent,
+  calendarItemHref,
+  isEventDraggable,
+  isSameDay,
+  civilDateOf,
+  blockFormSeed,
+  isAllDayEvent,
+  eventStartHour,
+  bucketEventsByCivilDate,
+  eventColor,
+  type CalendarEvent,
+  type CalendarItem,
+  type CalendarScope,
+  type ViewMode,
+  type BlockFormSeed,
+} from "./calendar-helpers";
+export { DayView } from "./DayView";
+export { WeekView } from "./WeekView";
+export { MonthView } from "./MonthView";
+export { CalendarDatePicker } from "./CalendarDatePicker";
+export { CalendarNavBar } from "./CalendarNavBar";
+export { CalendarEventModal } from "./CalendarEventModal";

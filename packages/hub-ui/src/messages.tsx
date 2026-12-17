@@ -10,6 +10,38 @@ import { createContext, useContext, type ReactNode } from "react";
  * the dictionary is a mechanical projection of it, not a second vocabulary.
  */
 export interface HubMessages {
+  calendar_all_day: () => string;
+  calendar_datepicker_choose_year: () => string;
+  calendar_datepicker_next_year: () => string;
+  calendar_datepicker_next_years: () => string;
+  calendar_datepicker_open: () => string;
+  calendar_datepicker_prev_year: () => string;
+  calendar_datepicker_prev_years: () => string;
+  calendar_datepicker_year_range: (params: { start: string | number, end: string | number }) => string;
+  calendar_event_date_label: () => string;
+  calendar_event_external_busy: () => string;
+  calendar_event_move_button: () => string;
+  calendar_event_move_date_label: () => string;
+  calendar_event_move_title: () => string;
+  calendar_event_na: () => string;
+  calendar_event_open_inspection: () => string;
+  calendar_event_status_label: () => string;
+  calendar_event_status_results_received: () => string;
+  calendar_event_time_label: () => string;
+  calendar_event_time_range: (params: { start: string | number, end: string | number }) => string;
+  calendar_more_events: (params: { count: string | number }) => string;
+  calendar_nav_previous: () => string;
+  calendar_nav_today: () => string;
+  calendar_view_day: () => string;
+  calendar_view_month: () => string;
+  calendar_view_week: () => string;
+  calendar_weekday_fri: () => string;
+  calendar_weekday_mon: () => string;
+  calendar_weekday_sat: () => string;
+  calendar_weekday_sun: () => string;
+  calendar_weekday_thu: () => string;
+  calendar_weekday_tue: () => string;
+  calendar_weekday_wed: () => string;
   comm_attach_file: () => string;
   comm_attach_uploading: () => string;
   comm_day_today: () => string;
@@ -47,6 +79,7 @@ export interface HubMessages {
   common_close: () => string;
   common_edit: () => string;
   common_loading: () => string;
+  common_next: () => string;
   common_save: () => string;
   contacts_action_add: () => string;
   contacts_action_archive: () => string;
@@ -150,6 +183,9 @@ export interface HubMessages {
   invoices_payments_title: () => string;
   invoices_payments_total_label: () => string;
   label_hub_invoice_remaining: (params: { amount: string }) => string;
+  label_status_cancelled: () => string;
+  label_status_completed: () => string;
+  label_status_scheduled: () => string;
   portal_messages_compose_placeholder: () => string;
   portal_messages_send: () => string;
   portal_messages_send_pending: () => string;
