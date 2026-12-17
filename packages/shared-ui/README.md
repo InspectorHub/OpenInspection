@@ -5,11 +5,13 @@ the web app and other hosts share one set of controls: Button, IconButton,
 Pill, StatCard, Icon, Eyebrow, PageHeader, TabStrip, Input, Select, Textarea,
 Checkbox, Radio, RadioGroup, RadioCardGroup, EmptyState, Skeleton, Card,
 Banner, Modal, Drawer, Popover, Pagination, FileDropzone, Table,
-SegmentedControl, Avatar and MenuItem, plus the shared interaction hooks
-(`useActionLatch`, `useDialogBehavior`, the overlay-layer helpers) and `cn`.
+SegmentedControl, Avatar, MenuItem, MoneyInput and ConfirmDialog, plus the
+shared interaction hooks (`useActionLatch`, `useDialogBehavior`, the
+overlay-layer helpers), `cn`, and the shared formatting helpers (money,
+currency, date/time and display-preference formatting).
 
 **Status: pre-1.0.** While the version is below 1.0 a minor release can change
-the exported surface; pin a minor range such as `~0.1.0` until 1.0.
+the exported surface; pin a minor range such as `~0.4.0` until 1.0.
 
 ## What the build exports
 

@@ -80,13 +80,14 @@ together.
 | Workflow filename | publish-field-ui.yml |
 | Environment | (blank) |
 
-The first publish must succeed within 2 days of saving the trusted publisher
-configuration. Renaming the workflow file breaks publishing until the entry is
-edited to match.
+That entry is live and is how every release since the first has published.
+Renaming the workflow file breaks publishing until the entry is edited to
+match.
 
 ## Manual publish
 
-For the first publish, or any publish done by hand, use the helper from a clean
+For a publish done by hand (an emergency; the normal path is the OIDC workflow
+above), use the helper from a clean
 checkout of the release commit:
 
 ```bash

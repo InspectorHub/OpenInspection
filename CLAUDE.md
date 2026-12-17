@@ -81,7 +81,8 @@ applies the same config resolution to direct wrangler commands (db:migrate).
 
 The layout is conventional and discoverable — `server/` (api, lib/db, lib/middleware,
 lib/validations, services), `app/` (routes, components, hooks, lib), `packages/`
-(shared-ui, api-types), `migrations/`, `public/`. `workers/app.ts` is the single
+(shared-ui, hub-ui, field-ui, offline-package, data-package, api-types),
+`migrations/`, `public/`. `workers/app.ts` is the single
 worker entry; see Core Architecture below for what it does and why.
 
 ### Test Layout
@@ -154,7 +155,8 @@ OpenInspection runs as ONE Cloudflare Worker (cloudflare/react-router-hono-fulls
 - **`server/`** — Hono + Drizzle + D1. All business logic, authentication, and data access. Typed JSON API.
 - **`app/`** — React Router v8 + React 19 + Tailwind v4. Server-side renders the React UI on the edge.
 - **`packages/shared-ui/`** — Design System 0523 token-based React components, published as `@inspectorhub/shared-ui`; the web app imports the sources via the `@core/shared-ui` alias.
-- **`packages/hub-ui/`** — the inspection-hub surfaces (new-inspection wizard, contacts, calendar views, inspection detail cards, send report/SMS, message thread, invoice payments), published as `@inspectorhub/hub-ui`; presentational only — data via props, mutations via callback ports the host implements, words via the injected `HubMessages` dictionary (no router, no i18n runtime). The web app consumes the sources via the `@core/hub-ui` alias through thin adapters that own the fetcher. Library, Metrics, Team and Settings surfaces stay in `app/`.
+- **`packages/hub-ui/`** — the inspection-hub surfaces (new-inspection wizard, contacts, calendar views, inspection detail cards, send report/SMS, message thread with attachments, on-site agreement signing, invoice payments), published as `@inspectorhub/hub-ui`; presentational only — data via props, mutations via callback ports the host implements, words via the injected `HubMessages` dictionary (no router, no i18n runtime). The web app consumes the sources via the `@core/hub-ui` alias through thin adapters that own the fetcher. Library, Metrics, Team and Settings surfaces stay in `app/`.
+- **`packages/field-ui/`** — the field inspection editor and its host contract, published as `@inspectorhub/field-ui`; the web app and the native client mount the same editor. **`packages/offline-package/`** and **`packages/data-package/`** carry the zip formats those clients exchange with this engine.
 - **`packages/api-types/`** — Re-exports the Hono app type so `hono/client` gets full end-to-end type safety.
 
 **Token Relay BFF** pattern: the React Router v8 server holds the JWT cookie and forwards it to the in-process API on every request, so loaders and actions never hand the token to page code. The browser still holds the same JWT as an HttpOnly `__Host-inspector_token` cookie (`createSessionWithToken`), so a same-origin `fetch('/api/…')` from a component is authenticated; new code prefers an action + `useFetcher`, which keeps the typed client and error handling.
@@ -185,7 +187,7 @@ OpenInspection runs as ONE Cloudflare Worker (cloudflare/react-router-hono-fulls
 - **Styling**: Tailwind CSS v4 with Design System 0523 tokens (`packages/field-ui/src/theme.css`, imported by `app/styles/tailwind.css`). Tailwind is v4-only (via `@tailwindcss/vite`); no separate server-side CSS build.
 - **API calls**: `hono/client` with end-to-end type safety via `packages/api-types/`. RR v8 loader/action functions call the in-process API through the injected `API_WORKER` binding (`createApi(context)` in `app/lib/api-client.server.ts`) — no network hop.
 - **State management**: React hooks in `app/hooks/` — `useInspection`, `useFindings`, `useKeyboard`, `useCannedComments`, `usePresence`, `useTheme`, `useUnsavedChanges`, plus the `findings/` and `inspection/` sub-hook directories. (`useOfflineQueue` was RETIRED with the rest of the bespoke offline layer in #181; do not reach for it.)
-- **Component library**: `packages/shared-ui/` — `src/index.ts` is the authoritative list (Button, IconButton, MenuItem, Pill, StatCard, Icon, Eyebrow, PageHeader, TabStrip, Input, Select, Textarea, Checkbox, Radio, RadioGroup, RadioCardGroup, EmptyState, Skeleton, Card, Banner, Modal, Drawer, Popover, Pagination, FileDropzone, Table, SegmentedControl, Avatar). Do not maintain a count here — read the file. See `docs/develop/design-system.md`.
+- **Component library**: `packages/shared-ui/` — `src/index.ts` is the authoritative list (Button, IconButton, MenuItem, Pill, StatCard, Icon, Eyebrow, PageHeader, TabStrip, Input, Select, Textarea, Checkbox, Radio, RadioGroup, RadioCardGroup, EmptyState, Skeleton, Card, Banner, Modal, Drawer, Popover, Pagination, FileDropzone, Table, SegmentedControl, Avatar, MoneyInput, ConfirmDialog). Do not maintain a count here — read the file. See `docs/develop/design-system.md`.
 - **Dark mode**: `data-color-scheme` attribute on `<html>`, managed by `useTheme` hook (auto/light/dark).
 - **Offline**: Service Worker for the app shell; FIELD DATA is offline-capable through the Yjs results document, which `y-indexeddb` buffers locally and merges on reconnect (`docs/concepts/collab-editing.md`). Photo and video BINARY upload writes to R2 and therefore needs a connection — offline the editor declines it rather than queueing.
 

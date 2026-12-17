@@ -130,6 +130,12 @@ Submit a booking request. Creates an inspection request holding one inspection p
 
 ---
 
+## On-site agreement signing and related surfaces (auth required)
+
+These endpoints need a signed-in session — they are not public, whatever
+their path shape suggests. The one exception in this group is
+`GET /api/inspections/:id/report`, which is public and says so.
+
 ### `POST /api/inspections/:id/reports`
 Applies a template to an existing inspection as a new **ancillary** report — the
 inspection is not overwritten, and one inspection can carry several reports.
@@ -995,6 +1001,63 @@ Referral leaderboard — inspection counts grouped by `referredByAgentId`, desce
   ]
 }
 ```
+
+---
+
+### Contacts
+
+Owner, manager or inspector (staff is evaluated at the inspector tier);
+writes also need the `manageContacts` capability. A caller limited to their
+assigned inspections only sees contacts tied to those inspections.
+
+- `GET /api/contacts` — list the company's contacts (clients, agents and
+  other parties) with inspection counts and, for agents, referral counts.
+  Live contacts by default; `archived=only` lists archived ones. Paged with
+  `limit`/`offset`.
+- `GET /api/contacts/:id` — the contact record, its inspection history and
+  aggregate stats. `404` when the id is not in this company.
+- `POST /api/contacts` — create a contact. Does not email them. `409` when
+  an active contact already holds that email.
+- `PUT /api/contacts/:id` — partial update despite the verb: only fields
+  present are written, and a nullable field sent as `null` is cleared. An
+  agent contact's email is frozen and a new value is ignored.
+- `DELETE /api/contacts/:id` — a contact no inspection references is deleted;
+  one that appears on an inspection is archived instead.
+- `POST /api/contacts/:id/restore` — undo an archive. Report access is not
+  restored with it.
+- `GET /api/contacts/:id/access` and `POST /api/contacts/:id/access/revoke`
+  — which report links the contact holds, and revoking them.
+
+### Invoices and recording a payment
+
+Listing needs the `companyFinance` capability; creating, sending, marking
+paid and voiding are owner/manager. Amounts are integer cents.
+
+- `GET /api/invoices` — all of the company's invoices, newest first,
+  including voided ones. Not paged.
+- `POST /api/invoices` — create a draft invoice with a company-unique
+  number. Does not email the client.
+- `POST /api/invoices/:id/mark-sent` — stamp the sent time; nothing is
+  emailed.
+- `POST /api/invoices/:id/mark-paid` — mark paid and record the method.
+- `DELETE /api/invoices/:id` — void the invoice; the row is kept for the
+  audit trail. Repeating the call is harmless.
+- `POST /api/invoices/request-payment` — resolve or create the inspection's
+  invoice, mark it sent and email the client a link to the public payment
+  page. Needs the `inspectionFees` capability and the caller on the
+  inspection (or holding `scheduleOthers`).
+
+The payment ledger is append-only; money received outside the system is
+recorded, never edited:
+
+- `POST /api/invoices/:id/payments` — record an offline payment (cash,
+  cheque, other). The date the money moved comes from the caller; the
+  recording user comes from the session. `409` on a void invoice, `422`
+  when the amount exceeds the outstanding balance unconfirmed.
+- `GET /api/invoices/:id/payments` — the ledger rows, oldest movement first,
+  with the recording user resolved.
+- `POST /api/invoices/:id/payments/:paymentId/corrections` — correct a
+  mistyped payment by appending a reversing row; the original survives.
 
 ---
 

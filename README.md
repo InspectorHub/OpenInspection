@@ -27,7 +27,7 @@ OpenInspection is [open source home inspection software](https://inspectorhub.io
 - **API** (`server/`) — Hono + Drizzle + D1, handles all business logic
 - **Web** (`app/`) — React Router v8 + React 19 + Tailwind v4, SSR on CF Workers
 - **Shared UI** (`packages/shared-ui/`, published as `@inspectorhub/shared-ui`) — Design System 0523 token-based components
-- **Hub UI** (`packages/hub-ui/`, published as `@inspectorhub/hub-ui`) — the inspection-hub surfaces (send report/SMS, message thread, invoice payments) shared with other hosts; data via props, mutations via callback ports, words via an injected message dictionary
+- **Hub UI** (`packages/hub-ui/`, published as `@inspectorhub/hub-ui`) — the inspection-hub surfaces (new-inspection wizard, contacts, calendar views, inspection detail cards, send report/SMS, message thread with attachments, on-site agreement signing, invoice payments) shared with other hosts; data via props, mutations via callback ports, words via an injected message dictionary
 - One deployable; React Router loaders/actions call the API directly through an in-process `API_WORKER` self-binding (no network hop, no second worker)
 
 ### Inspector workflow
@@ -36,7 +36,8 @@ OpenInspection is [open source home inspection software](https://inspectorhub.io
 - Simultaneous editing — inspection results are a Yjs CRDT in a Durable Object
 - Installable PWA; field data is offline-capable (the results document buffers in IndexedDB and merges on reconnect). Item photos, crops and annotations taken offline are held in IndexedDB and upload when the connection returns. Photos attached to a defect queue the same way; only video upload in the web app needs a connection (the add-video control is disabled while offline)
 - Migrate through the import wizard — Spectora, Home Inspector Pro and generic CSV template importers, contacts/members spreadsheet import, and assisted conversion for other platforms' data — which shows what the conversion produced before anything is written
-- Native client: [OpenInspection-App](https://github.com/InspectorHub/OpenInspection-App) is the offline-first native client, built with Capacitor, in its own AGPL-3.0 repository; it talks to this engine through the generated API contract. Android (signed APK) and Windows (Electron installer) builds are published on its Releases page (v0.1.2); iOS is TestFlight/invite-only and not yet publicly available
+- Native client: [OpenInspection-App](https://github.com/InspectorHub/OpenInspection-App) is the native client, built with Capacitor, in its own AGPL-3.0 repository; it talks to this engine through the generated API contract. It is a mobile workbench, not only an offline field tool: owner, manager, inspector and staff sign in, and the day's work (calendar, contacts, messages, payments, on-site agreement signing) is there beside the offline-first editor. Android (signed APK) and Windows (Electron installer) builds are published on its Releases page (v0.1.2); iOS is TestFlight/invite-only and not yet publicly available
+- Push notifications: staff notices reach a closed app over FCM (Android) and APNs (iOS) when the deployment carries those credentials — see [Push notifications](docs/integrations/push-notifications.md)
 
 ### Customer experience
 - Company-level public booking widget (`/book/<slug>`) with auto-assignment, optional inspector choice, and Turnstile bot protection
