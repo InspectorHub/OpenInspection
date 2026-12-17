@@ -17,6 +17,10 @@ import { CreateReinspectionModal } from "~/components/inspector-portal/CreateRei
 import { SendReportModal } from "~/components/inspection/SendReportModal";
 import { SendSmsModal } from "~/components/inspection/SendSmsModal";
 import { COURTESY_TRANSLATION_LOCALE } from "~/lib/courtesy-locale";
+import { AgreementSignModal, HubUiProvider } from "@core/hub-ui";
+import { hubMessages } from "~/components/hub-ui-messages";
+import { SanitizedHtml } from "~/components/SanitizedHtml";
+import { AgreementLanguageDisclosure } from "~/components/agreements/AgreementLanguageDisclosure";
 import { m } from "~/paraglide/messages";
 import type { HubPageState } from "~/hooks/useInspectionHubPage";
 
@@ -40,6 +44,11 @@ export function HubModals({ page }: { page: HubPageState }) {
     setPreSigningId,
     preSignModal,
     submitPreSignature,
+    signOnSiteModal,
+    onSiteAgreement,
+    onSiteLoadError,
+    onSiteLoading,
+    submitOnSiteSignature,
     sendReportOpen,
     setSendReportOpen,
     setAddPersonSignal,
@@ -94,6 +103,45 @@ export function HubModals({ page }: { page: HubPageState }) {
         />
         {preSignModal.error && <p className="text-sm text-ih-bad-fg mt-3">{preSignModal.error}</p>}
       </Modal>
+
+      {/* On-site signing — hand the device to the signer. The surface is
+          loaded on open (find-or-create envelope); until it arrives, and
+          when there is no template to sign, the modal says so plainly. */}
+      {signOnSiteModal.open &&
+        (onSiteAgreement ? (
+          <HubUiProvider messages={hubMessages}>
+            <AgreementSignModal
+              open
+              agreementName={onSiteAgreement.name}
+              signers={onSiteAgreement.signers}
+              content={
+                <SanitizedHtml
+                  className="ih-agreement-prose max-w-none text-ih-fg-3 leading-relaxed"
+                  html={onSiteAgreement.content}
+                />
+              }
+              disclosure={<AgreementLanguageDisclosure className="rounded-lg" />}
+              submitting={signOnSiteModal.busy}
+              error={signOnSiteModal.error ?? null}
+              onSign={submitOnSiteSignature}
+              onClose={() => signOnSiteModal.setOpen(false)}
+            />
+          </HubUiProvider>
+        ) : (
+          <Modal
+            open
+            onClose={() => signOnSiteModal.setOpen(false)}
+            title={m.agreement_sign_on_site_title()}
+          >
+            <p className="text-sm text-ih-fg-3">
+              {onSiteLoading
+                ? m.common_loading()
+                : onSiteAgreement === null
+                  ? m.agreement_sign_no_template()
+                  : (onSiteLoadError ?? m.agreement_sign_load_failed())}
+            </p>
+          </Modal>
+        ))}
 
       {/* Request-payment modal — shared Modal primitive (no window.confirm) */}
       <RequestPaymentModal

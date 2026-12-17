@@ -70,6 +70,7 @@ export function SigningRequests({
   onSend,
   canSend = true,
   onPreSign,
+  onSignOnSite,
 }: {
   requests: HubAgreementRequest[];
   canManageSigners: boolean;
@@ -79,6 +80,8 @@ export function SigningRequests({
   canSend?: boolean;
   /** Inspector pre-sign, offered only while the envelope is still pending. */
   onPreSign: (requestId: string) => void;
+  /** Hand the device to the signer; offered under the same may-act gate as sending. */
+  onSignOnSite: () => void;
 }) {
   const fmt = useInspectionDateTimeFormat();
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -151,9 +154,14 @@ export function SigningRequests({
         <p className="text-[12px] text-ih-fg-3 mb-3">{m.inspections_hub_agreement_empty()}</p>
       )}
       {canSend && (
-        <Button variant="secondary" size="sm" onClick={onSend}>
-          {m.inspections_hub_agreement_send()}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" size="sm" onClick={onSend}>
+            {m.inspections_hub_agreement_send()}
+          </Button>
+          <Button variant="secondary" size="sm" onClick={onSignOnSite}>
+            {m.agreement_sign_on_site()}
+          </Button>
+        </div>
       )}
     </>
   );

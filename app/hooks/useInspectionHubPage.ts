@@ -25,6 +25,7 @@ import { useHubPickers } from "~/hooks/useHubPickers";
 import { canSendReportFor, hubAccess, mayActOnThisInspection } from "~/lib/hub-access";
 import { m } from "~/paraglide/messages";
 import { useModalFetcher } from "~/hooks/useModalFetcher";
+import { useSignOnSite } from "~/hooks/useSignOnSite";
 import { useEnsureHuman } from "~/components/OutboundVerification";
 import type { action } from "~/routes/inspector-portal";
 import type { HubLoaderData } from "~/lib/inspector-portal-loader.server";
@@ -175,6 +176,15 @@ export function useInspectionHubPage(data: HubLoaderData) {
       { method: "post" },
     ));
   };
+
+  const {
+    signOnSiteModal,
+    openSignOnSite,
+    onSiteAgreement,
+    onSiteLoadError,
+    onSiteLoading,
+    submitOnSiteSignature,
+  } = useSignOnSite();
 
   const [preSigningId, setPreSigningId] = useState<string | null>(null);
   const preSignModal = useModalFetcher<typeof action>("inspector-sign");
@@ -339,6 +349,12 @@ export function useInspectionHubPage(data: HubLoaderData) {
     preSigningId,
     preSignModal,
     submitPreSignature,
+    signOnSiteModal,
+    openSignOnSite,
+    onSiteAgreement,
+    onSiteLoadError,
+    onSiteLoading,
+    submitOnSiteSignature,
     submitReport,
     returnReport,
     submittingReport,

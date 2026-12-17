@@ -14,7 +14,6 @@
       "app/components/dispatch/dispatch-helpers.dst.test.ts",
       "app/components/documents-section.test.ts",
       "app/components/editor-shared/item-header.test.ts",
-      "app/components/media-studio/signature-pad-logic.test.ts",
       "app/components/modals/invite-overrides.test.ts",
       "app/components/portal/portal-hub.test.ts",
       "app/components/portal/sections/agreement-section.test.ts",

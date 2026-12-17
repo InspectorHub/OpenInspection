@@ -8,6 +8,21 @@
  * the dictionary is a mechanical projection of it, not a second vocabulary.
  */
 export interface HubMessagesFirstHalf {
+  agreement_onbehalf_checkbox: () => string;
+  agreement_onbehalf_disclaimer_label: () => string;
+  agreement_onbehalf_disclaimer_placeholder: () => string;
+  agreement_onbehalf_name_label: () => string;
+  agreement_onbehalf_name_placeholder: () => string;
+  agreement_sign_all_signed: () => string;
+  agreement_sign_done: () => string;
+  agreement_sign_load_failed: () => string;
+  agreement_sign_no_template: () => string;
+  agreement_sign_on_site: () => string;
+  agreement_sign_on_site_intro: () => string;
+  agreement_sign_on_site_title: () => string;
+  agreement_sign_signer_declined: (params: { name: string }) => string;
+  agreement_sign_signer_label: () => string;
+  agreement_sign_signer_signed: (params: { name: string }) => string;
   allowance_resets_local: (params: { when: string | number }) => string;
   allowance_resets_utc: (params: { date: string | number }) => string;
   calendar_all_day: () => string;
@@ -76,13 +91,16 @@ export interface HubMessagesFirstHalf {
   comm_send_failed_inline: () => string;
   common_back: () => string;
   common_cancel: () => string;
+  common_clear: () => string;
   common_close: () => string;
   common_delete: () => string;
   common_edit: () => string;
   common_loading: () => string;
   common_next: () => string;
+  common_redo: () => string;
   common_retry: () => string;
   common_save: () => string;
+  common_undo: () => string;
   contacts_action_add: () => string;
   contacts_action_archive: () => string;
   contacts_action_restore: () => string;

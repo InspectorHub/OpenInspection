@@ -13,6 +13,7 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { AppError } from '../../../server/lib/errors';
 import { inspectorDocumentsRoutes } from '../../../server/api/client-documents';
 import agreementSignRoutes from '../../../server/api/inspections/agreement-sign';
+import agreementsRoutes from '../../../server/api/inspections/agreements';
 import type { HonoConfig } from '../../../server/types/hono';
 
 function appFor(role: string | undefined) {
@@ -29,11 +30,14 @@ function appFor(role: string | undefined) {
     });
     app.route('/api/inspections', inspectorDocumentsRoutes);
     app.route('/api/inspections', agreementSignRoutes);
+    app.route('/api/inspections', agreementsRoutes);
     return app;
 }
 
 const WRITES: Array<[string, string, string]> = [
     ['client signature', 'POST', '/api/inspections/i1/sign'],
+    // Fetching the on-site surface find-or-creates the envelope, so it is gated like the signature it leads to.
+    ['on-site agreement surface', 'GET', '/api/inspections/i1/agreement'],
     ['document upload', 'PUT', '/api/inspections/i1/documents?filename=a.pdf&category=other'],
     ['document delete', 'DELETE', '/api/inspections/i1/documents/d1'],
 ];

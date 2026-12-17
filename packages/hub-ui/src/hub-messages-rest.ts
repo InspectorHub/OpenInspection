@@ -206,4 +206,15 @@ export interface HubMessagesSecondHalf {
   settings_event_types_duration_label: () => string;
   statutory_template_retired_superseded: (params: { date: string | number }) => string;
   statutory_template_retired_uninstalled: (params: { date: string | number }) => string;
+  media_signature_aria: () => string;
+  media_signature_heading: () => string;
+  media_signature_hint: () => string;
+  media_signature_pen_mouse_touch: () => string;
+  media_signature_pen_pressure: () => string;
+  media_signature_pen_touch: () => string;
+  portal_agreement_draw_prompt: () => string;
+  portal_agreement_error_draw_signature: () => string;
+  portal_agreement_error_sign_failed: () => string;
+  portal_agreement_sign_submit: () => string;
+  portal_agreement_signing_pending: () => string;
 }

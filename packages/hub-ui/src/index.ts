@@ -28,6 +28,20 @@ export { SendReportAdHoc } from "./SendReportAdHoc";
 export { SendDeliveryResult, DeliveryAnnouncement } from "./SendDeliveryResult";
 export { MessageThread, type MessageThreadProps, type ThreadMessage } from "./MessageThread";
 export {
+  AgreementSignModal,
+  type AgreementSignModalProps,
+  type AgreementSignPayload,
+  type AgreementSignerOption,
+} from "./AgreementSignModal";
+// Only the pad and its handle leave the package: the stroke data behind
+// them stays inside signature-pad/, so a host can read the rendered image
+// and nothing about how the mark was made.
+export {
+  SignaturePad,
+  type SignaturePadHandle,
+  type SignaturePadProps,
+} from "./signature-pad/SignaturePad";
+export {
   InvoiceStatusCell,
   InvoiceAmountCell,
   remainingCents,
