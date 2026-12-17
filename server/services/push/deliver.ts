@@ -38,7 +38,7 @@ import { pushContent } from './payload';
 type AnyDb = any;
 
 /** How long after a notice becomes due a push about it is still worth sending. */
-export const PUSH_WINDOW_MS = 2 * 60 * 60 * 1000;
+const PUSH_WINDOW_MS = 2 * 60 * 60 * 1000;
 /** How far back the sweep looks. Delayed rules can make a notice due days after it was written. */
 const PUSH_LOOKBACK_MS = 7 * 24 * 60 * 60 * 1000;
 /** A device not re-registered in this long is presumed gone; the app re-registers on every sign-in. */

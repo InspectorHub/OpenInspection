@@ -60,7 +60,7 @@ export function pushContent(notification: PushNotification): PushContent {
  * channel id must match the one the app creates — a notification naming a
  * channel the app never made is dropped by Android without a sound.
  */
-export const ANDROID_CHANNEL_ID = 'notifications';
+const ANDROID_CHANNEL_ID = 'notifications';
 
 export function fcmMessage(token: string, content: PushContent): Record<string, unknown> {
     return {

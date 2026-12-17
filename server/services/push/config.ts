@@ -41,7 +41,7 @@ export interface PushEnv {
 }
 
 /** The published app's bundle id, which is its APNs topic. */
-export const DEFAULT_APNS_TOPIC = 'io.inspectorhub.app';
+const DEFAULT_APNS_TOPIC = 'io.inspectorhub.app';
 
 export interface FcmConfig {
     projectId: string;
