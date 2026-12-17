@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.2](https://github.com/InspectorHub/OpenInspection/compare/hub-ui-v0.2.1...hub-ui-v0.2.2) (2026-12-17)
+
+
+### Bug Fixes
+
+* **hub-ui:** accept field-ui 0.15 and shared-ui 0.3 as peers ([cfaf0ff](https://github.com/InspectorHub/OpenInspection/commit/cfaf0ff5b033ba297e70d58571572233af3ca0a9))
+* **hub-ui:** accept field-ui 0.15 and shared-ui 0.3 as peers ([4ded77f](https://github.com/InspectorHub/OpenInspection/commit/4ded77f5a2965de9096db79eb9c1b6b3ce86fc2f))
+
 ## [0.2.1](https://github.com/InspectorHub/OpenInspection/compare/hub-ui-v0.2.0...hub-ui-v0.2.1) (2026-12-17)
 
 
