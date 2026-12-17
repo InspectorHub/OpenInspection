@@ -56,6 +56,9 @@ export { civilToInstantISO, todayInZone } from "./civil-time";
 export { formatCurrency, formatDate, cachedDateTimeFormat, cachedNumberFormat, type DateInput } from "./format";
 export { useSettledAfterShown } from "./useSettledAfterShown";
 export { VerificationCancelledError } from "./verification-cancelled";
+export { ConfirmDialog } from "./ConfirmDialog";
+export { useSubmitLatch } from "./useSubmitLatch";
+export type { HubSubmitPort } from "./types";
 export { kindLabel, type Contact, type RoleProfile, type MessageTemplateOption } from "./contacts";
 export { ContactModal, type ContactModalProps, type ContactFormField } from "./ContactModal";
 export { ContactsTable, type ContactsTableProps } from "./ContactsTable";
@@ -155,3 +158,34 @@ export { ReviewPanel } from "./wizard/ReviewPanel";
 export { TemplateCombobox } from "./wizard/TemplateCombobox";
 export { ContactSuggestions, type SuggestedContact } from "./wizard/ContactSuggestions";
 export { QuotaExceededPanel } from "./wizard/QuotaExceededPanel";
+export {
+  lifecycleState,
+  humanizeStatus,
+  statusTone,
+  capitalize,
+  toLocalInputValue,
+  fromLocalInputValue,
+  type PillTone,
+} from "./detail/detail-helpers";
+export { BlockHeading } from "./detail/BlockHeading";
+export { PublishNotice, type PublishNoticeChoice } from "./detail/PublishNotice";
+export { GateToggle } from "./detail/GateToggle";
+export { ClientSmsConsent } from "./detail/ClientSmsConsent";
+export { RetractReportControl, type RetractResult } from "./detail/RetractReportControl";
+export { LifecycleCard } from "./detail/LifecycleCard";
+export { ScheduleCard, type TeamMember } from "./detail/ScheduleCard";
+export { ServicesCard, type ServiceLine, type CatalogService } from "./detail/ServicesCard";
+export { InvoiceCard } from "./detail/InvoiceCard";
+export { OrderDetailsCard } from "./detail/OrderDetailsCard";
+export {
+  VisitsCard,
+  VisitRow,
+  visitActions,
+  type VisitStatus,
+  type VisitRowData,
+  type VisitTypeOption,
+  type VisitAction,
+  type VisitViewer,
+} from "./detail/VisitsCard";
+export { AddVisitModal } from "./detail/AddVisitModal";
+export { ReportsCard, type ReportRow } from "./detail/ReportsCard";

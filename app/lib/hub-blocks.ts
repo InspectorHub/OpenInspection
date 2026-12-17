@@ -11,8 +11,8 @@
  * en-US/USD (behavior-preserving) and callers thread the viewer values when known.
  */
 
-import { isReportPublished, INSPECTION_STATUS } from '~/lib/status';
-import { formatCurrency } from '@core/field-ui/shared/format';
+import { isReportPublished } from '~/lib/status';
+import { formatCents as formatCentsShared } from '@core/shared-ui';
 import { m } from '~/paraglide/messages';
 // Type-only — erased at build, so the API's zod module never reaches the client
 // bundle. This is the single source of truth for the hub payload's shape.
@@ -20,23 +20,14 @@ import type { z } from '@hono/zod-openapi';
 import type { InspectionHubSchema } from '../../server/lib/validations/inspection/read';
 import { remainingCents } from "@core/hub-ui";
 export { remainingCents };
+export { lifecycleState } from "@core/hub-ui";
 
 /**
- * Pill tone union — kept in sync with packages/shared-ui/src/Pill.tsx.
+ * Pill tone union — sourced from the shared Pill component.
  * @public — consumed via an inline `import("~/lib/hub-blocks").PillTone` type
  * reference in inspector-portal.tsx, which knip cannot trace (dynamic-import blind spot).
  */
-export type PillTone =
-    | 'sat'
-    | 'monitor'
-    | 'defect'
-    | 'ni'
-    | 'np'
-    | 'info'
-    | 'gen'
-    | 'primary'
-    | 'neutral'
-    | 'warning';
+export type PillTone = import('@core/shared-ui').PillTone;
 
 /**
  * A single derived status pill: a tone + a human-readable label, plus an
@@ -260,23 +251,7 @@ export function formatCents(
     cents: number | null | undefined,
     opts?: { locale?: string; currency?: string },
 ): string {
-    return formatCurrency(cents ?? 0, { locale: opts?.locale ?? 'en-US', currency: opts?.currency ?? 'USD' });
-}
-
-/**
- * What the hub's status card should say.
- *
- * `actionable` still offers "Mark fieldwork complete"; the two terminal states
- * do not, and used to render nothing in its place — leaving a card whose entire
- * content was a heading and a status pill above blank space. They are also not
- * the same statement: completed means the visit happened, cancelled means it will
- * not. An unrecognised status is treated as actionable rather than blank, so a
- * status added later cannot silently hide the only control on the card.
- */
-export function lifecycleState(status: string): "actionable" | "completed" | "cancelled" {
-    if (status === INSPECTION_STATUS.COMPLETED) return "completed";
-    if (status === INSPECTION_STATUS.CANCELLED) return "cancelled";
-    return "actionable";
+    return formatCentsShared(cents ?? 0, { locale: opts?.locale ?? 'en-US', currency: opts?.currency ?? 'USD' });
 }
 
 /**
