@@ -3,6 +3,6 @@
   "packages/field-ui": "0.14.1",
   "packages/offline-package": "0.3.0",
   "packages/data-package": "0.1.1",
-  "packages/shared-ui": "0.1.0",
+  "packages/shared-ui": "0.2.0",
   "packages/hub-ui": "0.1.0"
 }
