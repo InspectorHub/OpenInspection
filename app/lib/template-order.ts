@@ -2,5 +2,4 @@
 export {
   orderTemplatesForPicker,
   operatorStateFromRegion,
-  type OrderableTemplate,
 } from "@core/hub-ui";

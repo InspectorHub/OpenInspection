@@ -438,6 +438,11 @@ export default tseslint.config(
         //                                  convert one directory at a time, then delete.
         //                                  Do NOT baseline: a baseline freezes the
         //                                  ambiguity, a constant removes it.
+        // packages/hub-ui/src/**         — the extracted hub surfaces carry the
+        //                                  same non-RBAC contact-kind strings
+        //                                  ('agent'|'client') the app exemption
+        //                                  covers, and the package cannot import
+        //                                  server/lib/auth/roles.ts by design.
         files: [
             'server/lib/auth/roles.ts',
             'server/lib/db/schema/**/*.ts',
@@ -455,6 +460,8 @@ export default tseslint.config(
             'server/index.ts',
             'app/**/*.ts',
             'app/**/*.tsx',
+            'packages/hub-ui/src/**/*.ts',
+            'packages/hub-ui/src/**/*.tsx',
         ],
         rules: {
             // Turn off ONLY the role-literal restriction for these files; all other rules still apply.

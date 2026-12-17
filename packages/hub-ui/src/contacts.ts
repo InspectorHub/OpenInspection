@@ -59,7 +59,6 @@ export interface MessageTemplateOption {
 export function kindLabel(messages: HubMessages, kind: RoleKind): string {
   switch (kind) {
     case "client": return messages.contacts_roles_kind_client();
-    // eslint-disable-next-line no-restricted-syntax -- the contact-party kind axis, not an RBAC role; the package cannot import the server role module
     case "agent": return messages.contacts_roles_kind_agent();
     case "other": return messages.contacts_roles_kind_other();
   }

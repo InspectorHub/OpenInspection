@@ -1,7 +1,7 @@
 import type React from "react";
 import { Button, PageHeader } from "@inspectorhub/shared-ui";
 import type { WizardStepId } from "./wizard-steps";
-import { useHubMessages, type HubMessages } from "../messages";
+import { useHubMessages } from "../messages";
 
 /**
  * The page around a step.

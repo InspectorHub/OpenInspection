@@ -2,7 +2,5 @@
 export {
   matchTemplates,
   summariseNewInspection,
-  type NamedTemplate,
   type NewInspectionSummary,
-  type NewInspectionSummaryInput,
 } from "@core/hub-ui";

@@ -3,5 +3,4 @@ export {
   anchoredDropdownPlacement,
   DROPDOWN_GAP_PX,
   DROPDOWN_PREFERRED_MAX_PX,
-  type DropdownPlacement,
 } from "@core/hub-ui";

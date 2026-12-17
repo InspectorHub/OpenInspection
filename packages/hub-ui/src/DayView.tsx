@@ -6,7 +6,7 @@ import {
   isEventDraggable,
   type CalendarEvent,
 } from "./calendar-helpers";
-import { useHubMessages, type HubMessages } from "./messages";
+import { useHubMessages } from "./messages";
 
 export function DayView({
   hours,

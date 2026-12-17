@@ -29,6 +29,7 @@ export function OrderDetailsCard(props: Props) {
         savePort={port}
         searchReferrers={async (query) => {
           const data = await bridgeSearch(() => {
+            // busy-controls-allow: read, not a mutation — the referrer typeahead search, debounced in the package
             void searchFetcher.submit(
               { intent: "search-contacts", search: query },
               { method: "post" },

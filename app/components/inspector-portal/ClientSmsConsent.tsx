@@ -24,7 +24,10 @@ export function ClientSmsConsent({
         consent={consent}
         attesting={attesting}
         error={error}
-        onAttest={() => fetcher.submit({ intent: "attest-sms" }, { method: "post" })}
+        onAttest={() => {
+          // busy-controls-allow: the package form's submit latch closes the same-frame window before this fires
+          fetcher.submit({ intent: "attest-sms" }, { method: "post" });
+        }}
       />
     </HubUiProvider>
   );

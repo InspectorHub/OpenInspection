@@ -29,8 +29,6 @@ import { m } from "~/paraglide/messages";
 // Re-exported so existing import sites keep working: the wizard's shared
 // types live in hub-ui with the wizard itself.
 export type {
-  WizardTemplate,
-  WizardService,
   WizardTeamMember,
   AgentResult,
   ClientResult,
@@ -59,6 +57,7 @@ export function NewInspectionWizard(
   const clientFetcher = useFetcher<{ intent: "search-clients"; clients: ClientResult[] }>();
   const conflictFetcher = useFetcher<{ conflicts: ScheduleConflict[] }>();
   const holidayFetcher = useFetcher<HolidayCheck>();
+  // submit-guard-allow-no-busy: the package wizard's own creating state drives the Create button; this guard only contains the double submit.
   const { fetcher: createFetcher, submit: submitCreate } = useGuardedSubmit<WizardCreateResult>();
 
   const bridgeAgents = useFetcherBridge(agentFetcher);
@@ -81,6 +80,7 @@ export function NewInspectionWizard(
           holidayRegion: sessionCtx?.branding?.holidayRegion ?? null,
           searchAgents: async (query) => {
             const data = await bridgeAgents(() => {
+              // busy-controls-allow: read, not a mutation — a debounced contact search fired by typing, not a control
               agentFetcher.submit(
                 { intent: "search-agents", search: query },
                 { method: "post", action: "/inspections" },
@@ -90,6 +90,7 @@ export function NewInspectionWizard(
           },
           searchClients: async (query) => {
             const data = await bridgeClients(() => {
+              // busy-controls-allow: read, not a mutation — a debounced contact search fired by typing, not a control
               clientFetcher.submit(
                 { intent: "search-clients", search: query },
                 { method: "post", action: "/inspections" },

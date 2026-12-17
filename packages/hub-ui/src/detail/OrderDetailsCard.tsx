@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Card, Button, Modal } from "@inspectorhub/shared-ui";
 import { BlockHeading } from "./BlockHeading";
 import type { HubSubmitPort } from "../types";
-import { useHubMessages, type HubMessages } from "../messages";
+import { useHubMessages } from "../messages";
 
 const FIELD_CLASS =
     "mt-1 w-full h-10 px-3 rounded-md border border-ih-border bg-ih-bg-card text-ih-fg-1 text-[16px] font-medium focus:border-ih-primary focus:shadow-ih-focus outline-none";

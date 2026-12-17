@@ -9,5 +9,4 @@ export {
   formatRelativeTime,
   formatTime,
   formatCurrency,
-  type DateInput,
 } from "@core/shared-ui/format";

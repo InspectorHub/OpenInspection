@@ -12,19 +12,15 @@ export {
   addDays,
   calendarItemToEvent,
   calendarItemHref,
-  isEventDraggable,
-  isSameDay,
   civilDateOf,
   blockFormSeed,
   isAllDayEvent,
   eventStartHour,
   bucketEventsByCivilDate,
-  eventColor,
   type CalendarEvent,
   type CalendarItem,
   type CalendarScope,
   type ViewMode,
-  type BlockFormSeed,
 } from "@core/hub-ui";
 
 export function defaultCalendarScope(role: string | null | undefined): CalendarScope {

@@ -15,7 +15,10 @@ export function RetractReportControl() {
       <PackageRetractReportControl
         submitting={fetcher.state !== "idle"}
         result={fetcher.state === "idle" ? fetcher.data : undefined}
-        onRetract={() => fetcher.submit({ intent: "unpublish" }, { method: "post" })}
+        onRetract={() => {
+          // busy-controls-allow: the package form's submit latch closes the same-frame window before this fires
+          fetcher.submit({ intent: "unpublish" }, { method: "post" });
+        }}
       />
     </HubUiProvider>
   );

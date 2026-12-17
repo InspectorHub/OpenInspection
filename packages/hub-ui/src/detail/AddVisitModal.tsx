@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Button, Modal } from "@inspectorhub/shared-ui";
 import { fromLocalInputValue } from "./detail-helpers";
 import type { VisitTypeOption } from "./VisitsCard";
-import { useHubMessages, type HubMessages } from "../messages";
+import { useHubMessages } from "../messages";
 
 /**
  * Choosing the next visit on a job.

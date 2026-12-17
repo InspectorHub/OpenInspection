@@ -1,7 +1,7 @@
 import { formatPriceCents, type WizardStepId } from "./wizard-steps";
 import type { NewInspectionSummary } from "./wizard-review";
 import { formatInspectionDateTime, type InspectionDateTimeFormat } from "../format";
-import { useHubMessages, type HubMessages } from "../messages";
+import { useHubMessages } from "../messages";
 
 /**
  * What pressing Create will produce, stated while it is still being decided.
