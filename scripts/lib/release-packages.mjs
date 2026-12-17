@@ -42,6 +42,22 @@ export const PACKAGES = {
         tagPrefix: 'data-package-v',
         workflow: 'publish-data-package.yml',
     },
+    'shared-ui': {
+        slug: 'shared-ui',
+        name: '@inspectorhub/shared-ui',
+        dir: 'packages/shared-ui',
+        manifestKey: 'packages/shared-ui',
+        tagPrefix: 'shared-ui-v',
+        workflow: 'publish-shared-ui.yml',
+    },
+    'hub-ui': {
+        slug: 'hub-ui',
+        name: '@inspectorhub/hub-ui',
+        dir: 'packages/hub-ui',
+        manifestKey: 'packages/hub-ui',
+        tagPrefix: 'hub-ui-v',
+        workflow: 'publish-hub-ui.yml',
+    },
 };
 
 export const DEFAULT_PACKAGE = 'field-ui';

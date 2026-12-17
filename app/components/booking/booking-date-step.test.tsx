@@ -137,13 +137,21 @@ describe("public booking — the date field", () => {
 
     it("echoes the chosen date with its weekday, in the page's language", async () => {
         const field = await walkToScheduleStep();
-        setDate(field, "2026-12-16");
+        // A Wednesday at least a week out, computed rather than pinned: the
+        // pinned 2026-12-16 turned into a past date and the echo correctly
+        // refused it, which read as a rendering failure.
+        const wednesday = new Date();
+        wednesday.setDate(wednesday.getDate() + 7 + ((3 - wednesday.getDay() + 7) % 7));
+        const iso = wednesday.toISOString().slice(0, 10);
+        setDate(field, iso);
         await act(async () => { await vi.advanceTimersByTimeAsync(500); });
         // F44 — the native control renders its parts in the BROWSER's language;
         // this echo is the reading that is in the page's, and the weekday is what
         // makes a wrong day visible before the last step.
         expect(document.body.textContent).toMatch(/Wednesday/);
-        expect(document.body.textContent).toMatch(/December 16, 2026/);
+        expect(document.body.textContent).toMatch(
+            new RegExp(wednesday.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" })),
+        );
     });
 
     it("stops a date the company does not work, from the company's own answer", async () => {

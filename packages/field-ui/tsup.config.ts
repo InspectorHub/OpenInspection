@@ -1,4 +1,5 @@
 import { copyFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { defineConfig } from 'tsup';
 
 // One published artifact: @core/shared-ui is bundled in, React and Yjs stay
@@ -12,6 +13,12 @@ export default defineConfig({
   clean: true,
   external: ['react', 'react-dom', 'yjs'],
   noExternal: ['@core/shared-ui'],
+  // The primitives are published as @inspectorhub/shared-ui now; the editor's
+  // sources still import them by the workspace alias, resolved here to the
+  // sibling package's sources so they bundle in as before.
+  esbuildOptions(options) {
+    options.alias = { '@core/shared-ui': resolve(__dirname, '../shared-ui/src/index.ts') };
+  },
   // The theme layer is plain CSS that the host's Tailwind compiles (it holds
   // `@theme` blocks), so it ships as a file rather than going through esbuild.
   // `dist/theme.css` is the `./theme.css` export.

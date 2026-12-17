@@ -97,6 +97,8 @@ export default defineConfig({
       "@core/shared-ui": path.resolve(__dirname, "packages/shared-ui/src"),
       "@core/offline-package": path.resolve(__dirname, "packages/offline-package/index.ts"),
       "@core/field-ui": path.resolve(__dirname, "packages/field-ui/src"),
+      "@core/hub-ui": path.resolve(__dirname, "packages/hub-ui/src"),
+      "@inspectorhub/shared-ui": path.resolve(__dirname, "packages/shared-ui/src"),
     },
   },
   plugins: [

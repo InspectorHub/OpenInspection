@@ -7,7 +7,7 @@ OpenInspection ships with a small, opinionated design system ("Design System
    (`packages/field-ui/src/theme.css`, imported by `app/styles/tailwind.css`) that map semantic names (`bg-ih-bg-card`,
    `text-ih-fg-2`, `bg-ih-ok`) to real colors, and flip automatically for dark
    mode.
-2. **Component primitives** — `packages/shared-ui/src/` — a small set of
+2. **Component primitives** — `packages/shared-ui/src/` (published as `@inspectorhub/shared-ui`; hub surfaces built on them live in `packages/hub-ui/`, published as `@inspectorhub/hub-ui`) — a small set of
    token-based React components (Button, Card, Modal, Input, ...) shared by
    both the standalone engine and (via the package) any SaaS overlay.
 3. **Conformance tooling** — `npm run gate -- ds` (`scripts/check-ds-tokens.mjs`)

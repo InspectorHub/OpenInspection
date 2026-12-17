@@ -4,6 +4,8 @@
 @import "../../packages/field-ui/src/theme.css";
 /* Tailwind scans the package sources for utility classes. */
 @source "../../packages/field-ui/src";
+@source "../../packages/shared-ui/src";
+@source "../../packages/hub-ui/src";
 
 /* ============================================================
    App-only design tokens and classes. The shared token layer is in

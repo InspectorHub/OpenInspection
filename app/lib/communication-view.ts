@@ -2,28 +2,19 @@
  * Pure view logic for the Communication section (design §2/§3.3). No React, no
  * fetch — unit-testable shaping of the two payload arrays.
  */
-import { m } from "~/paraglide/messages";
-import { cachedDateTimeFormat } from "@core/field-ui/shared/intl-cache";
+import {
+  bucketMessages as hubBucketMessages,
+  dayKeyInZone as hubDayKeyInZone,
+  dayLabel as hubDayLabel,
+  deliveryReasonText as hubDeliveryReasonText,
+  reasonText as hubReasonText,
+  type DeliveryRow,
+  type MessageDay,
+  type MessageRow,
+} from "@core/hub-ui";
+import { hubMessages } from "~/components/hub-ui-messages";
 
-export interface DeliveryRow {
-  id: string;
-  channel: string;
-  recipient: string;
-  recipientContactId: string | null;
-  roleKey: string | null;
-  roleLabel: string | null;
-  status: "pending" | "sent" | "failed" | "skipped";
-  reasonCode: string | null;
-  source: "automation" | "manual";
-  /** Null for manual sends; the grouping key stringifies it, so a manual batch still groups on its shared sendAt. */
-  automationId: string | null;
-  automationName: string | null;
-  /** C1 — the notice header this attempt belongs to. The REAL grouping key;
-   *  null on legacy rows, which keep the interim (automationId, sendAt) key. */
-  noticeId: string | null;
-  sendAt: number;
-  deliveredAt: number | null;
-}
+export type { DeliveryRow, MessageDay, MessageRow };
 
 /**
  * OI #271 — one report-link recipient's delivery state. Mirrors
@@ -48,17 +39,6 @@ export interface ReportLinkRow {
   lastViewedAt: number | null;
   /** Art. 21 — a zero count here means "we stopped counting", not "nothing happened". */
   trackingObjected: boolean;
-}
-
-export interface MessageRow {
-  id: string;
-  direction: "in" | "out";
-  contactId: string;
-  fromRole: string;
-  fromName: string | null;
-  body: string;
-  attachments: Array<{ id: string; key?: string; name: string }>;
-  createdAt: number;
 }
 
 /* ------------------------------------------------------------------ */
@@ -137,51 +117,10 @@ export function groupDeliveries(rows: DeliveryRow[]): NoticeGroup[] {
 }
 
 /* ------------------------------------------------------------------ */
-/*  Reason mapping — raw stored string → words                         */
+/*  Reason mapping + message bucketing — the logic lives in            */
+/*  @inspectorhub/hub-ui with the surfaces that render it; these       */
+/*  wrappers bind this app's message dictionary.                       */
 /* ------------------------------------------------------------------ */
-
-/** The reasons a send path writes that this module can put into words, or null when it cannot. */
-function knownReasonText(reasonCode: string): string | null {
-  const norm = reasonCode.trim().toLowerCase();
-  switch (norm) {
-    case "no sms consent":          return m.comm_reason_no_sms_consent();
-    // Distinct from the above on purpose: "opted out" is an instruction from
-    // the recipient that the operator must not work around, while "never opted
-    // in" is a gap they may legitimately close by asking.
-    case "sms opt-out":             return m.comm_reason_sms_opt_out();
-    case "review_url not configured": return m.comm_reason_no_review_url();
-    case "sms not configured":      return m.comm_reason_sms_not_configured();
-    case "email not configured":    return m.comm_reason_email_not_configured();
-    case "no sms template":         return m.comm_reason_no_sms_template();
-    case "no email template":       return m.comm_reason_no_email_template();
-    case "managed_not_approved":    return m.comm_reason_managed_not_approved();
-    case "managed_quota_exceeded":  return m.comm_reason_managed_quota();
-    case "recipient switched this off": return m.comm_reason_recipient_muted();
-    // The manual-send routes' own reasons.
-    case "person is not on this inspection with that role": return m.comm_reason_not_on_inspection();
-    case "no phone on file for this recipient": return m.comm_reason_no_phone();
-    case "no email on file for this recipient": return m.comm_reason_no_email();
-    // The only reason here that is NOT a skip. The row is still pending and
-    // still owed, so the fallback's "Skipped — " prefix would be a plain
-    // untruth about a message that is going to arrive. The instant it arrives
-    // is the row's own `sendAt`, already on screen beside it.
-    case "waiting — new company, client email unlocks 24h after signup":
-      return m.comm_reason_cooling_window();
-    // The email provider's own limits (see the automation provider-deferral module).
-    // The first two are still owed and carry the same "waiting" meaning; the third
-    // is final for the month and says so.
-    case "waiting — email provider rate limit, retrying shortly":
-      return m.comm_reason_provider_rate_limit();
-    case "waiting — daily email sending limit reached, retrying after the next utc midnight":
-      return m.comm_reason_provider_daily_quota();
-    case "monthly email sending limit reached at the email provider; this message was not sent":
-      return m.comm_reason_provider_monthly_quota();
-  }
-  // Reasons that carry a place after a fixed opening.
-  if (norm.startsWith("express written consent required in")) return m.comm_reason_express_consent();
-  if (norm.startsWith("no messaging rule for")) return m.comm_reason_no_rule();
-  return null;
-}
 
 /**
  * The raw `error` strings the send paths write today, mapped to sentences.
@@ -190,80 +129,33 @@ function knownReasonText(reasonCode: string): string | null {
  * read to diagnose; a send dialog uses `deliveryReasonText` and never shows it.
  */
 export function reasonText(reasonCode: string | null): string | null {
-  if (!reasonCode) return null;
-  return knownReasonText(reasonCode) ?? m.comm_reason_fallback({ raw: reasonCode });
+  return hubReasonText(hubMessages, reasonCode);
 }
 
 /**
- * What a send dialog says about a recipient it did not reach. A reason this module does not know is
- * never echoed (it can be a provider's own wording, an account id, a statement from the database); the
- * outcome picks a generic sentence instead: "skipped" is a rule or a missing detail, "failed" means the
- * message was handed on and not delivered.
+ * What a send dialog says about a recipient it did not reach. A reason that is
+ * not known is never echoed (it can be a provider's own wording, an account id,
+ * a statement from the database); the outcome picks a generic sentence instead.
  */
 export function deliveryReasonText(reason: string | null | undefined, outcome: "skipped" | "failed" | undefined): string {
-  const known = reason ? knownReasonText(reason) : null;
-  if (known) return known;
-  return outcome === "failed" ? m.comm_reason_failed_generic() : m.comm_reason_skipped_generic();
-}
-
-/* ------------------------------------------------------------------ */
-/*  Messages — day separators + consecutive grouping                   */
-/* ------------------------------------------------------------------ */
-
-export interface MessageDay<T extends MessageRow = MessageRow> {
-  /** Civil date key in the viewer's zone (YYYY-MM-DD). */
-  dayKey: string;
-  /** Runs of consecutive messages from the same author. */
-  groups: Array<{ authorKey: string; messages: T[] }>;
+  return hubDeliveryReasonText(hubMessages, reason, outcome);
 }
 
 /** The civil date an instant falls on in a zone. */
 export function dayKeyInZone(epochMs: number, timeZone: string): string {
-  try {
-    // i18n-lint-ok: machine-readable parts, never displayed
-    const parts = cachedDateTimeFormat("en-CA", {
-      timeZone: timeZone || "UTC",
-      year: "numeric", month: "2-digit", day: "2-digit",
-    }).formatToParts(new Date(epochMs));
-    const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
-    return `${get("year")}-${get("month")}-${get("day")}`;
-  } catch {
-    return new Date(epochMs).toISOString().slice(0, 10); // tz-lint-ok: unknown-zone fallback only
-  }
+  return hubDayKeyInZone(epochMs, timeZone);
 }
 
 /**
  * Bucket messages (assumed oldest-first) into days, then into runs of
  * consecutive messages from one author, so each run renders under a single
- * name header. The author key includes the contact for inbound rows because
- * the inspector view merges several threads — two contacts must never group
- * even if their display names collide.
+ * name header.
  */
 export function bucketMessages<T extends MessageRow>(messages: T[], timeZone: string): MessageDay<T>[] {
-  const days: MessageDay<T>[] = [];
-  for (const msg of messages) {
-    const dayKey = dayKeyInZone(msg.createdAt, timeZone);
-    let day = days[days.length - 1];
-    if (!day || day.dayKey !== dayKey) {
-      day = { dayKey, groups: [] };
-      days.push(day);
-    }
-    const authorKey = msg.direction === "out" ? `staff:${msg.fromName ?? ""}` : `contact:${msg.contactId}`;
-    let group = day.groups[day.groups.length - 1];
-    if (!group || group.authorKey !== authorKey) {
-      group = { authorKey, messages: [] };
-      day.groups.push(group);
-    }
-    group.messages.push(msg);
-  }
-  return days;
+  return hubBucketMessages(messages, timeZone);
 }
 
 /** `Today` / `Yesterday` / a localized date, for the day separator. */
 export function dayLabel(dayKey: string, today: string, yesterday: string, locale: string): string {
-  if (dayKey === today) return m.comm_day_today();
-  if (dayKey === yesterday) return m.comm_day_yesterday();
-  const [y, mo, d] = dayKey.split("-").map(Number);
-  return cachedDateTimeFormat(locale, { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" })
-    .format(new Date(Date.UTC(y, mo - 1, d, 12)));
+  return hubDayLabel(hubMessages, dayKey, today, yesterday, locale);
 }

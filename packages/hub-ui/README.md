@@ -1,0 +1,77 @@
+# @inspectorhub/hub-ui
+
+The OpenInspection inspection-hub surfaces as an embeddable React package, so
+the web app and other hosts share one implementation of the work around an
+inspection: sending the report or a text to the people on the job, the message
+thread, and the invoice payment surfaces.
+
+**Status: pre-1.0.** While the version is below 1.0 a minor release can change
+the exported surface; pin a minor range such as `~0.1.0` until 1.0.
+
+## What the build exports
+
+Built with `npm run build -w @inspectorhub/hub-ui` (ESM only, React and the
+sibling packages external):
+
+| Entry | Contents |
+|---|---|
+| `@inspectorhub/hub-ui` | The surfaces and host contract listed below |
+| `@inspectorhub/hub-ui/theme.css` | The design-token layer, re-exported from `@inspectorhub/field-ui/theme.css` (see Theme) |
+
+| Group | Exports |
+|---|---|
+| Send | `SendReportModal`, `SendSmsModal`, `SendReportAdHoc`, `SendDeliveryResult`, `DeliveryAnnouncement` |
+| Messages | `MessageThread` |
+| Invoices | `InvoiceStatusCell`, `InvoiceAmountCell`, `PaymentsModal`, `remainingCents`, `paymentMethodLabel` |
+| Host contract | `HubUiProvider`, `useHubMessages`, `HubMessages`, and the data/port types (`HubPerson`, `SendRecipient`, `DeliveryOutcome`, `RecordPaymentInput`, …) |
+| Pure logic | `bucketMessages`, `dayKeyInZone`, `dayLabel`, `deliveryReasonText`, `keepNotReached`, `automationWarningsForSelected`, `civilToInstantISO`, `todayInZone`, `formatCurrency`, `formatDate`, `useSettledAfterShown`, `VerificationCancelledError` |
+
+## The host contract
+
+The package is presentational. It imports no router and no i18n runtime:
+
+- **Data arrives via props** — the people on the inspection, the messages, the
+  invoice and its payments.
+- **Mutations leave via callback ports** — `onSend(recipients)`,
+  `onRecordPayment(input)`, `onCorrectPayment(input)`, `onSend(body)` on the
+  thread. The host implements each port with its own transport (and any human
+  check or duplicate-submit guard in front of it) and reports the outcome back
+  through props (`delivery`, `error`, `result`, `busy`).
+- **Words arrive as a dictionary** — every user-facing string is read from the
+  `HubMessages` dictionary the host injects through `HubUiProvider`. Build it
+  from the host's own message catalogue; the keys keep the catalogue's names.
+
+```tsx
+import { HubUiProvider, SendReportModal } from '@inspectorhub/hub-ui';
+
+<HubUiProvider messages={myMessages}>
+  <SendReportModal
+    people={people}
+    submitting={sending}
+    delivery={delivery}
+    onSend={(recipients) => postSendReport(recipients)}
+    onDeliveryBack={clearDelivery}
+    onClose={close}
+    adHocRoles={adHocRoles}
+  />
+</HubUiProvider>
+```
+
+## Theme
+
+The surfaces paint with the same `ih-*` design tokens as the field editor.
+In the host's stylesheet, after Tailwind:
+
+```css
+@import "tailwindcss";
+@import "@inspectorhub/hub-ui/theme.css";
+@source "../node_modules/@inspectorhub/hub-ui/dist";
+@source "../node_modules/@inspectorhub/shared-ui/dist";
+```
+
+## Peer dependencies
+
+`react` and `react-dom` (19.x) and `@inspectorhub/shared-ui`.
+`@inspectorhub/field-ui` is an optional peer, needed only for the theme layer
+`theme.css` re-exports; a host that already imports the field-ui theme (or
+supplies the same tokens itself) does not need it for the JavaScript.

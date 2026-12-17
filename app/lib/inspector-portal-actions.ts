@@ -7,23 +7,10 @@ import type { ContactSearchResult } from "~/components/inspection/AddPersonModal
 import { m } from "~/paraglide/messages";
 
 import { toActionResult } from "~/lib/action-result";
+import type { DeliveryOutcome, SkippedRecipient } from "@core/hub-ui";
+export type { DeliveryOutcome };
 
 export { toActionResult };
-
-/** One recipient a send did not reach, as the send routes report it. */
-interface SkippedRecipient {
-  /** The contact id (or address) that identified the recipient in the request. */
-  recipient: string;
-  /** The server's own words; the dialogs never show them, they map them (`deliveryReasonText`). */
-  reason: string;
-  outcome?: "skipped" | "failed";
-}
-
-/** Who a send reached and who it did not. Present only when at least one recipient was not reached. */
-export interface DeliveryOutcome {
-  sent: number;
-  skipped: SkippedRecipient[];
-}
 
 /**
  * Result of a send that answers 200 with per-recipient outcomes (`data.sentTo`, `data.skipped`). Everyone
