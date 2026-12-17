@@ -1,5 +1,5 @@
 /**
- * Portal #98 item 3 — the chrome must be able to say the window is open
+ * Outbound cooling window — the chrome must be able to say the window is open
  * WITHOUT anyone attempting a send.
  *
  * The server decides open-vs-closed and ships only the unlock instant, so the

@@ -4,7 +4,7 @@ import { fingerprint } from '../idempotency/fingerprint';
 import { logger } from '../logger';
 
 /**
- * M1 of the idempotency programme (portal #107): outbound email dedupe.
+ * Outbound idempotency: outbound email dedupe.
  *
  * A duplicate send costs real money, reaches the client twice, and cannot be
  * recalled — strictly worse than the duplicate records that triggered this

@@ -181,14 +181,14 @@ export function assembleTenantEmailService(
     const unsubscribeLinks = meterTenantId
         ? buildUnsubscribeLinks(meterTenantId, env.JWT_SECRET, env.APP_BASE_URL)
         : undefined;
-    // M1 idempotency (portal #107) — outbound dedupe, under the SAME guard as
+    // Outbound idempotency — outbound dedupe, under the SAME guard as
     // `meter`: the key is tenant-scoped, so a send with no resolved tenant gets
     // no gate rather than a key in a shared namespace.
     const dedupe = meterTenantId
         ? buildEmailDedupe(drizzle(env.DB), meterTenantId)
         : undefined;
 
-    // Portal #98 §3.2 — the 24-hour outbound cooling window, under the SAME
+    // The 24-hour outbound cooling window, under the SAME
     // guard as `meter` (it needs a tenant to anchor the clock to) plus the two
     // conditions that decide whether the window applies at all.
     //

@@ -44,7 +44,7 @@ export interface ManagedSendGateResult {
 }
 
 /**
- * ⚠️ THERE IS DELIBERATELY NO 24-HOUR COOLING WINDOW ON SMS (portal #98 §3.2).
+ * ⚠️ THERE IS DELIBERATELY NO 24-HOUR COOLING WINDOW ON SMS (outbound cooling window).
  *
  * The email side gained one; this file is where somebody will come looking to
  * add the matching SMS rule, so the answer lives here rather than in a

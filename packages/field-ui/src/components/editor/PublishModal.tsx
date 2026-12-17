@@ -89,7 +89,7 @@ export function PublishModal({ open, inspectionId, progress, status, publishErro
  // independent). When the on-site work is not yet marked complete, offer an
  // advisory choice — do both, or just publish — but never block.
  const notCompleted = status !== INSPECTION_STATUS_COMPLETED;
- // Portal #98 — the outbound cooling window holds client email for a company's
+ // The outbound cooling window holds client email for a company's
  // first 24 hours. Said HERE, on the button that sets the expectation, because
  // the account-wide banner answers a different question: it says the window
  // exists, not that THIS publish is about to land in it. Publishing itself is

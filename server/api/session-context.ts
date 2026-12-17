@@ -31,7 +31,7 @@ import { unlockAtMs } from '../lib/email/outbound-cooling-window';
 import { resolveTurnstileSiteKey } from '../lib/middleware/bot-protection';
 
 /**
- * Portal #98 item 3 — is the outbound cooling window OPEN for this viewer, and
+ * Is the outbound cooling window OPEN for this viewer, and
  * when does it close?
  *
  * The server answers both, and ships only the instant. If the client also

@@ -1,5 +1,5 @@
 /**
- * Portal #98 item 2 — an automation refused by the cooling window must not
+ * Outbound cooling window — an automation refused by the cooling window must not
  * spend a terminal status on a clock.
  *
  * A `failed` row says the system broke. It did not. A `skipped` row says we

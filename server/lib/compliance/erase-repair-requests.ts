@@ -1,5 +1,5 @@
 /**
- * Track I-a GDPR (portal #88) — erasure executor for the repair-request lists.
+ * GDPR erasure — erasure executor for the repair-request lists.
  *
  * A repair request is a list a buyer or their agent builds from a published
  * report and shares with the seller's side. It is the one surface in the

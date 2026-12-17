@@ -399,7 +399,7 @@ describe('runErasure', () => {
 });
 
 /**
- * Portal #88 / roadmap §7.5 item 2 — the five PII residences the original
+ * Erasure coverage — the five PII residences the original
  * manifest could not see (its gate scanned only its own tables and exited 0).
  * Each case seeds the subject's PII in one of them plus a second party's row
  * that must remain untouched.
@@ -609,7 +609,7 @@ describe('runErasure — the residences the original manifest missed (#88)', () 
 });
 
 /**
- * Portal #88, the remaining half — the repair-request lists. These four columns
+ * Erasure coverage, the remaining half — the repair-request lists. These four columns
  * survived every earlier pass because the gate matches column NAMES, and
  * `created_by_ref` / `custom_intro` / `note` / `comment_snapshot` do not look
  * like PII while being exactly where a client types someone's name.

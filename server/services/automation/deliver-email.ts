@@ -256,7 +256,7 @@ export async function deliverTemplatedEmail(
                     .where(and(eq(automationLogs.id, log.id), eq(automationLogs.tenantId, log.tenantId)));
                 return;
             }
-            // Portal #98 — NOT a translation to another terminal status. A
+            // Outbound cooling window — NOT a translation to another terminal status. A
             // decline that undoes itself on a known clock is the one refusal
             // the message survives: the row is re-scheduled to the unlock
             // instant and stays pending. See ./cooling-window.

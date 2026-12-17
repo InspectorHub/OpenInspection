@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 /**
- * Portal #98 §3.4, said at the moment it changes an expectation.
+ * The outbound cooling window, said at the moment it changes an expectation.
  *
  * The account-wide banner answers "does this company have a window"; it does
  * not answer "is the thing I am about to press going to land in it". An

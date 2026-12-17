@@ -1,5 +1,5 @@
 /**
- * Portal #98 items 1 + 2 — the send-path gate and its NAMED refusal.
+ * Outbound cooling window — the send-path gate and its NAMED refusal.
  *
  * Asserted at the same boundary the free-tier quota gate is asserted at:
  * through `assembleTenantEmailService`, so the wiring is under test and not

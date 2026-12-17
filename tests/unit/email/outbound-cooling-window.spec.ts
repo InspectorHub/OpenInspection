@@ -1,5 +1,5 @@
 /**
- * Portal #98 §3.2 — the cooling-window POLICY, with no database in it.
+ * Outbound cooling window — the cooling-window POLICY, with no database in it.
  *
  * The load-bearing assertion is the first one. A typo in ACCOUNT_EMAIL_CLASSES
  * does not fail loudly: the id simply never matches, the class stays GATED, and

@@ -7,7 +7,7 @@ import { logger } from '../../lib/logger';
 /**
  * What the automation ledger does with the ONE refusal that undoes itself.
  *
- * Portal #98 §3.2 declines platform-funded client email for a company's first
+ * The outbound cooling window declines platform-funded client email for a company's first
  * 24 hours. Every other refusal the send boundary raises is a state of the
  * world that will still be true on the next tick — a dead provider, a bad key,
  * an exhausted plan. This one carries the exact instant it stops being true.

@@ -111,7 +111,7 @@ export function NewInspectionWizard(
               holidayFetcher.load(`/resources/holiday-check?date=${encodeURIComponent(date)}`);
             }),
           createInspection: async (payload) => {
-            // The create POST is guarded, not bare (portal #105): one
+            // The create POST is guarded, not bare (duplicate-create guard): one
             // in-flight submit at a time, carrying an idempotency key the
             // server dedupes on.
             let refused = false;

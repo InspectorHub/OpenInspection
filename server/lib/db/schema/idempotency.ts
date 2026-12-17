@@ -1,7 +1,7 @@
 import { sqliteTable, text, integer, primaryKey, index } from 'drizzle-orm/sqlite-core';
 
 /**
- * Generic idempotency store (portal #107).
+ * Generic idempotency store.
  *
  * One row per (tenant, key). The row IS the lock: `claim` inserts it, and a
  * concurrent request that fails to insert knows someone else owns the work.

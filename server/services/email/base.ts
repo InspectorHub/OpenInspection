@@ -74,7 +74,7 @@ export class EmailBaseService {
          */
         public preferences?: { isMuted(classId: string, email: string): Promise<boolean> },
         /**
-         * M1 of the idempotency programme (portal #107). When injected AND the
+         * Outbound idempotency. When injected AND the
          * caller names an `idempotencyKey`, a repeat of the same send is
          * skipped entirely — no provider call, no meter record. Absent (no
          * tenant to scope the key to, legacy callers) ⇒ no gate, behavior
@@ -83,7 +83,7 @@ export class EmailBaseService {
          */
         public dedupe?: EmailDedupePort,
         /**
-         * Portal #98 §3.2 — the first-24-hours cooling window on platform-funded
+         * The first-24-hours cooling window on platform-funded
          * outbound. Injected ONLY when the deployment is SaaS and the send is
          * funded by the platform (see `assembleTenantEmailService`); absent
          * otherwise, so standalone and BYO are exempt by construction rather
@@ -201,7 +201,7 @@ export class EmailBaseService {
              */
             classId?: string;
             /**
-             * M1 idempotency (portal #107). One key per INTENT, minted by the
+             * Outbound idempotency. One key per INTENT, minted by the
              * caller and held across a failure: an identical repeat is skipped
              * instead of delivered twice. Only honoured when a `dedupe` port
              * was injected (i.e. the send has a tenant to scope the key to).
