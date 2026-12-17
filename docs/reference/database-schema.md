@@ -9,11 +9,11 @@ from the Drizzle definitions in `server/lib/db/schema/` — the two that
 
 | | |
 |---|---|
-| Tables | 120 |
-| Columns | 1357 |
-| Indexes (excluding primary keys) | 266 |
+| Tables | 121 |
+| Columns | 1365 |
+| Indexes (excluding primary keys) | 269 |
 | Database foreign keys (all legacy, frozen) | 51 |
-| Columns carrying a source comment | 628 (46%) |
+| Columns carrying a source comment | 630 (46%) |
 
 **Tables without `tenant_id`.** Every table holding tenant data must carry it —
 `npm run gate -- tenant-scope` is the gate. These are the tables that are not *about*
@@ -21,10 +21,10 @@ a tenant, which is the only reason to be missing it:
 
 `agent_terms_acceptances` · `deployment_legal_versions` · `discovery_objections` · `marketplace_libraries` · `parked_cmd_events` · `processed_cmd_events` · `processed_webhook_events` · `session_invalidations` · `slug_reservations` · `sms_disclosure_versions` · `statutory_form_sightings` · `statutory_form_versions` · `sync_outbox` · `tenants` · `verify_export_attempts`
 
-That is 15 of 120. If a table you just added appears here,
+That is 15 of 121. If a table you just added appears here,
 that is the bug, not the list.
 
-**Timestamps.** 227 column(s) use `integer(..., { mode: 'timestamp_ms' })` —
+**Timestamps.** 230 column(s) use `integer(..., { mode: 'timestamp_ms' })` —
 epoch MILLISECONDS, with no legacy `mode: 'timestamp'` columns left.
 Seconds and milliseconds are one multiplication apart and the mistake reads as a
 date tens of thousands of years out, so the Schema Rules allow only the former for
@@ -1809,7 +1809,7 @@ neither is left blank. `[more]` marks a column whose source comment runs past
 
 ## `notifications`
 
-<sub>server/lib/db/schema/tenant/integration.ts · 14 columns · primary key `id`</sub>
+<sub>server/lib/db/schema/tenant/integration.ts · 15 columns · primary key `id`</sub>
 
 | Column | Type | Flags | Default | Values | Description |
 |---|---|---|---|---|---|
@@ -1827,6 +1827,7 @@ neither is left blank. `[more]` marks a column whose source comment runs past
 | `created_at` | integer | NN IX |  |  | *Creation time, epoch milliseconds.* |
 | `contact_id` | text | IX |  |  | Communication C1 (design §3.13) — this table is the NOTICE HEADER: one row per recipient x notice. **[more]** |
 | `inspection_id` | text |  |  |  | The inspection a notice concerns, when it concerns one. Soft reference. |
+| `pushed_at` | integer | IX |  |  | When push delivery for this row was SETTLED: sent to the recipient's devices, or decided against (already read, no device registered, the provider refused the token for good, or the row aged past the push window). **[more]** |
 
 **Indexes**
 
@@ -1834,6 +1835,7 @@ neither is left blank. `[more]` marks a column whose source comment runs past
 - `idx_notifications_tenant_id` (tenant_id, id)
 - `idx_notifications_tenant_user_created` (tenant_id, user_id, created_at)
 - `idx_notifications_tenant_user_unread` (tenant_id, user_id, read_at)
+- `idx_notifications_push_due` (pushed_at, created_at)
 
 ---
 
@@ -2005,6 +2007,27 @@ neither is left blank. `[more]` marks a column whose source comment runs past
 - `idx_psq_responses_tenant_id` (tenant_id, id)
 - **UNIQUE** `idx_psq_share_token` (share_token)
 - **UNIQUE** `uq_psq_inspection` (tenant_id, inspection_id)
+
+---
+
+## `push_devices`
+
+<sub>server/lib/db/schema/push-device.ts · 7 columns · primary key `id`</sub>
+
+| Column | Type | Flags | Default | Values | Description |
+|---|---|---|---|---|---|
+| `id` | text | PK NN |  |  | *Primary key — an application-generated string id.* |
+| `tenant_id` | text | NN IX |  |  | *Tenant isolation key. Every read and write must filter on it.* |
+| `user_id` | text | NN IX |  |  | *The staff user this belongs to (`users.id`). App-layer reference.* |
+| `platform` | text | NN |  | `android, ios` |  |
+| `token` | text | NN UQ |  |  |  |
+| `created_at` | integer | NN |  |  | *Creation time, epoch milliseconds.* |
+| `updated_at` | integer | NN |  |  | Refreshed on every registration, which the app repeats on each sign-in and whenever the system rotates the token. |
+
+**Indexes**
+
+- **UNIQUE** `uq_push_devices_token` (token)
+- `idx_push_devices_tenant_user` (tenant_id, user_id)
 
 ---
 

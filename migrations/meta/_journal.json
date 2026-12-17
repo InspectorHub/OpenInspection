@@ -15,6 +15,13 @@
       "when": 1797311149659,
       "tag": "0001_inspection_recycle_bin",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797525272147,
+      "tag": "0002_push_devices",
+      "breakpoints": true
     }
   ]
 }

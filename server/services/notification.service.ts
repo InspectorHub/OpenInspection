@@ -3,6 +3,9 @@ import { eq, and, desc, isNull, inArray, lt, sql } from 'drizzle-orm';
 import { notifications, users } from '../lib/db/schema';
 import { ROLE } from '../lib/auth/roles';
 import { nanoid } from 'nanoid';
+import { anyPushConfigured, type PushConfig } from './push/config';
+import { deliverPushForNotification } from './push/deliver';
+import type { PushFetch } from './push/api-base';
 
 type NotificationType =
     | 'inspection.created'
@@ -59,7 +62,26 @@ export async function insertNotificationRow(db: any, values: typeof notification
  * have a durable feed they can review later without searching their inbox.
  */
 export class NotificationService {
-    constructor(private db: D1Database) {}
+    /**
+     * `push` is the deployment's push configuration, when the caller has
+     * one (the DI middleware does; tests and cron paths that only read do
+     * not need it). With it, a notice written here is also pushed to the
+     * recipient's devices at once — a client message should not wait for
+     * the five-minute sweep. Notices written elsewhere (automation
+     * headers) are the sweep's job; the claim on `pushed_at` keeps the
+     * two from ever delivering the same row twice.
+     */
+    constructor(
+        private db: D1Database,
+        private push?: { config: PushConfig; fetchImpl?: PushFetch },
+    ) {}
+
+    private async pushNow(tenantId: string, ids: string[]): Promise<void> {
+        if (!this.push || !anyPushConfigured(this.push.config)) return;
+        for (const id of ids) {
+            await deliverPushForNotification(this.getDrizzle(), this.push, tenantId, id);
+        }
+    }
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     private getDrizzle() { return drizzle(this.db as any); }
@@ -80,6 +102,7 @@ export class NotificationService {
             archivedAt: null,
             createdAt:  new Date(),
         });
+        if (payload.userId) await this.pushNow(payload.tenantId, [id]);
         return id;
     }
 
@@ -100,8 +123,9 @@ export class NotificationService {
             ));
         if (admins.length === 0) return 0;
         const now = new Date();
-        await db.insert(notifications).values(admins.map(a => ({
-            id:         nanoid(),
+        const ids = admins.map(() => nanoid());
+        await db.insert(notifications).values(admins.map((a, i) => ({
+            id:         ids[i] as string,
             tenantId,
             userId:     a.id,
             type:       payload.type,
@@ -114,6 +138,7 @@ export class NotificationService {
             archivedAt: null,
             createdAt:  now,
         })));
+        await this.pushNow(tenantId, ids);
         return admins.length;
     }
 

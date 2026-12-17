@@ -72,6 +72,12 @@ This reference lists names declared by the committed Wrangler configuration and 
 | `PORTAL_API_URL` | Optional | Worker environment type | Deployment binding or Worker context |
 | `POSTMARK_SERVER_TOKEN` | Optional | Worker environment type | Tenant setting (request-injected) |
 | `PRIMARY_COLOR` | Optional | Worker environment type | Deployment binding or Worker context |
+| `PUSH_APNS_ENVIRONMENT` | Optional | Worker environment type | Deployment binding or Worker context |
+| `PUSH_APNS_KEY` | Optional | Worker environment type | Deployment binding or Worker context |
+| `PUSH_APNS_KEY_ID` | Optional | Worker environment type | Deployment binding or Worker context |
+| `PUSH_APNS_TEAM_ID` | Optional | Worker environment type | Deployment binding or Worker context |
+| `PUSH_APNS_TOPIC` | Optional | Worker environment type | Deployment binding or Worker context |
+| `PUSH_FCM_SERVICE_ACCOUNT` | Optional | Worker environment type | Deployment binding or Worker context |
 | `QBO_CLIENT_ID` | Optional | Worker environment type | Deployment default and tenant fallback (request-injected) |
 | `QBO_CLIENT_SECRET` | Optional | Worker environment type | Deployment default and tenant fallback (request-injected) |
 | `QBO_ENV` | Optional | Worker environment type | Deployment default and tenant fallback (request-injected) |

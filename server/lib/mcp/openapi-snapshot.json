@@ -22801,6 +22801,45 @@
     "description": "Invalidates all existing 2FA recovery codes and returns a fresh set of eight. Requires the current password plus a valid TOTP or recovery code."
   },
   {
+    "operationId": "registerPushDevice",
+    "method": "POST",
+    "pathTemplate": "/api/notifications/devices",
+    "scopes": [
+      "write"
+    ],
+    "tag": "notifications",
+    "tier": "extended",
+    "inputSchema": {
+      "parameters": [],
+      "body": {
+        "type": "object",
+        "properties": {
+          "platform": {
+            "type": "string",
+            "enum": [
+              "android",
+              "ios"
+            ],
+            "description": "Which push provider issued the token: FCM for android, APNs for ios."
+          },
+          "token": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 512,
+            "description": "The device push token the system issued this app. 16-512 characters."
+          }
+        },
+        "required": [
+          "platform",
+          "token"
+        ],
+        "description": "The platform and the push token the system issued this app."
+      }
+    },
+    "summary": "Register a device for push notifications",
+    "description": "Registers the calling user's device to receive push notifications for this company, or refreshes an existing registration. A token previously registered to another user or company moves to this sign-in, so the previous person's notifications stop arriving on the device. The answer's pushConfigured says whether this deployment can actually deliver to the platform; when it cannot, the registration is stored and nothing is sent. Requires a signed-in user."
+  },
+  {
     "operationId": "relockInspectionReport",
     "method": "POST",
     "pathTemplate": "/api/inspections/{id}/relock-report",
@@ -25859,6 +25898,36 @@
     },
     "summary": "Count unread notifications for current user",
     "description": "Returns the number of the calling user's own notifications in the current company that are unread and not archived, as data.count. Cheap enough for badge polling; other users' notifications are never counted. Read-only. Requires a signed-in user."
+  },
+  {
+    "operationId": "unregisterPushDevice",
+    "method": "POST",
+    "pathTemplate": "/api/notifications/devices/unregister",
+    "scopes": [
+      "write"
+    ],
+    "tag": "notifications",
+    "tier": "extended",
+    "inputSchema": {
+      "parameters": [],
+      "body": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 512,
+            "description": "The device push token to stop delivering to for this sign-in. 16-512 characters."
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "description": "The push token to stop delivering to."
+      }
+    },
+    "summary": "Unregister a device from push notifications",
+    "description": "Stops push delivery to the named device for the calling user's sign-in in this company, as the app does on sign-out. Only the caller's own registration is removed; an unknown token still answers ok. Requires a signed-in user."
   },
   {
     "operationId": "updateCalendarBlock",

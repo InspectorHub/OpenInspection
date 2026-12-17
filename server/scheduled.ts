@@ -1,9 +1,10 @@
 import type { BrowserRun } from './types/hono';
+import type { PushEnv } from './services/push/config';
 import type { SyncEnvelope } from './lib/sync-events/envelope';
 import { dispatchCron } from './cron/dispatch';
 import type { CronMessage } from './cron/consumer';
 
-export interface ScheduledEnv {
+export interface ScheduledEnv extends PushEnv {
     DB: D1Database;
     APP_MODE?: string;
     PHOTOS?: R2Bucket;

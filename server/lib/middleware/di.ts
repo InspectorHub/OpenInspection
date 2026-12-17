@@ -30,6 +30,7 @@ import { AutomationService } from '../../services/automation.service';
 import { MarketplaceService } from '../../services/marketplace.service';
 import { MessageService } from '../../services/message.service';
 import { NotificationService } from '../../services/notification.service';
+import { resolvePushConfig } from '../../services/push/config';
 import { WidgetService } from '../../services/widget.service';
 import { RecommendationService } from '../../services/recommendation.service';
 import { ContractorTypeService } from '../../services/contractor-type.service';
@@ -247,20 +248,20 @@ export async function diMiddleware(c: Context<HonoConfig>, next: Next) {
                 case 'automation':
                     target.automation = new AutomationService(
                         c.env.DB,
-                        new NotificationService(c.env.DB),
+                        new NotificationService(c.env.DB, { config: resolvePushConfig(c.env) }),
                     );
                     break;
                 case 'marketplace':
                     target.marketplace = new MarketplaceService(c.env.DB, c.get('tenantId'), c.env.PHOTOS);
                     break;
                 case 'message':
-                    target.message = new MessageService(c.env.DB, new NotificationService(c.env.DB));
+                    target.message = new MessageService(c.env.DB, new NotificationService(c.env.DB, { config: resolvePushConfig(c.env) }));
                     break;
                 case 'widget':
                     target.widget = new WidgetService(c.env.DB);
                     break;
                 case 'notification':
-                    target.notification = new NotificationService(c.env.DB);
+                    target.notification = new NotificationService(c.env.DB, { config: resolvePushConfig(c.env) });
                     break;
                 case 'recommendation':
                     target.recommendation = new RecommendationService(c.env.DB);
