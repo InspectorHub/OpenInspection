@@ -1,7 +1,8 @@
+import type { HubMessagesSecondHalf } from "@core/hub-ui";
 import { m } from "~/paraglide/messages";
 
 /** The rest of the hub-ui dictionary projection; see hub-ui-messages.ts. */
-export const hubMessagesRest = {
+export const hubMessagesRest: HubMessagesSecondHalf = {
   inspections_hub_send_report_adhoc_list_label: () => m.inspections_hub_send_report_adhoc_list_label(),
   inspections_hub_send_report_adhoc_remove: (params) => m.inspections_hub_send_report_adhoc_remove(params),
   inspections_hub_send_report_adhoc_role_label: () => m.inspections_hub_send_report_adhoc_role_label(),

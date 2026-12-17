@@ -47,6 +47,8 @@ export default defineConfig({
             '@core/offline-package': path.resolve(__dirname, 'packages/offline-package/index.ts'),
             '@core/data-package': path.resolve(__dirname, 'packages/data-package/index.ts'),
             '@core/field-ui': path.resolve(__dirname, 'packages/field-ui/src'),
+            // The pure helpers the field-ui shared shims re-export live in shared-ui now.
+            '@core/shared-ui': path.resolve(__dirname, 'packages/shared-ui/src'),
         },
     },
     plugins: [

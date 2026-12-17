@@ -115,7 +115,7 @@ export const BENIGN_MODULE_STATE = {
     'server/lib/api-app.ts': 'the loader is written once by the worker entry; a spec that imports the entry or installs a fake loader is kept out of the shared project by the worker entry import and api app loader registration rules',
     'server/index.ts': "the OpenAPI document memo is built from this module's own immutable app object, so every spec that reads it gets the same answer",
     'server/lib/openapi/enrich-facts.ts': 'compiled RegExp memo keyed by token',
-    'packages/field-ui/src/shared/intl-cache.ts': 'FormatterCache is a bounded memo of Intl formatters keyed by locale and options; a formatter is immutable, so every spec gets the same answer',
+    'packages/shared-ui/src/intl-cache.ts': 'FormatterCache is a bounded memo of Intl formatters keyed by locale and options; a formatter is immutable, so every spec gets the same answer',
 };
 
 /**
@@ -366,7 +366,7 @@ export const EXEMPT_STATE_PINS = {
     'server/lib/api-app.ts': 1,
     'server/index.ts': 1,
     'server/lib/openapi/enrich-facts.ts': 1,
-    'packages/field-ui/src/shared/intl-cache.ts': 3,
+    'packages/shared-ui/src/intl-cache.ts': 3,
     'server/lib/ai/credentials/google-service-account.ts': 3,
     'server/lib/middleware/touch-last-active.ts': 1,
     'server/lib/csp-report.ts': 3,

@@ -9,7 +9,7 @@
  * injected `HubMessages` dictionary — the package imports no i18n runtime and
  * no router. Mount `HubUiProvider` above the surfaces.
  */
-export { HubUiProvider, useHubMessages, type HubMessages } from "./messages";
+export { HubUiProvider, useHubMessages, type HubMessages, type HubMessagesSecondHalf } from "./messages";
 export {
   ROLE_KINDS,
   type RoleKind,

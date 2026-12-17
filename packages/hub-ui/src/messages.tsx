@@ -4,6 +4,7 @@ import type { HubMessagesSecondHalf } from "./hub-messages-rest";
 
 /** Every user-facing string the hub surfaces render; see hub-messages.ts. */
 export interface HubMessages extends HubMessagesFirstHalf, HubMessagesSecondHalf {}
+export type { HubMessagesSecondHalf } from "./hub-messages-rest";
 
 const HubMessagesContext = createContext<HubMessages | null>(null);
 

@@ -17,7 +17,10 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 /** Import aliases the schema files use for code shared with the browser. */
-const ALIASES = [['@core/field-ui/', join(ROOT, 'packages', 'field-ui', 'src')]];
+const ALIASES = [
+    ['@core/field-ui/', join(ROOT, 'packages', 'field-ui', 'src')],
+    ['@core/shared-ui/', join(ROOT, 'packages', 'shared-ui', 'src')],
+];
 
 /**
  * The array literal assigned to `name` in `text`, or null.
@@ -41,10 +44,13 @@ export function literalFor(name, text) {
  *
  * One hop only, matching the resolver's own contract: a vocabulary is either
  * declared where it is used or one import away, and chasing further would make
- * a wrong answer more likely rather than less.
+ * a wrong answer more likely rather than less. A re-export (`export { X } from
+ * '...'`) counts as that hop's landing file naming the next one, so the
+ * resolver follows it once more — the shared vocabularies moved behind
+ * re-export shims when their home package changed.
  */
 function importedSource(name, fileText, fileDir) {
-    const im = new RegExp(`import\\s*(?:type\\s*)?\\{[^}]*\\b${name}\\b[^}]*\\}\\s*from\\s*'([^']+)'`).exec(fileText);
+    const im = new RegExp(`(?:import|export)\\s*(?:type\\s*)?\\{[^}]*\\b${name}\\b[^}]*\\}\\s*from\\s*['"]([^'"]+)['"]`).exec(fileText);
     if (!im) return null;
     const alias = ALIASES.find(([prefix]) => im[1].startsWith(prefix));
     for (const ext of ['.ts', '/index.ts']) {
@@ -143,5 +149,9 @@ export function resolveEnum(expr, fileText, fileDir, seen = new Set()) {
     const src = importedSource(expr, fileText, fileDir);
     if (!src) return expr;
     const found = literalFor(expr, src[0]);
-    return found ? expandMembers(found, src[0], src[1], seen) : expr;
+    if (found) return expandMembers(found, src[0], src[1], seen);
+    const re = importedSource(expr, src[0], src[1]);
+    if (!re) return expr;
+    const refound = literalFor(expr, re[0]);
+    return refound ? expandMembers(refound, re[0], re[1], seen) : expr;
 }
