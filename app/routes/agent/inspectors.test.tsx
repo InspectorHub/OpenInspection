@@ -24,7 +24,7 @@ afterEach(cleanup);
 
 describe("agent inspectors booking link", () => {
   it("copies a booking link on this deployment's own origin", async () => {
-    const writeText = vi.fn(async () => {});
+    const writeText = vi.fn(async (_url: string) => {});
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
     const Stub = createRoutesStub([
       {
