@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.4.0](https://github.com/InspectorHub/OpenInspection/compare/shared-ui-v0.3.0...shared-ui-v0.4.0) (2026-12-17)
+
+
+### Features
+
+* **invoices:** name the unconfirmed-overpayment refusal with its own error code ([6c82def](https://github.com/InspectorHub/OpenInspection/commit/6c82def0fb1d9285426152fe8447b8943316f11e))
+
+
+### Bug Fixes
+
+* **shared-ui:** tie the Input label to its field when no id is passed ([2667b96](https://github.com/InspectorHub/OpenInspection/commit/2667b964f8079fd257a72cbe57754588e5a03b18))
+
 ## [0.3.0](https://github.com/InspectorHub/OpenInspection/compare/shared-ui-v0.2.0...shared-ui-v0.3.0) (2026-12-17)
 
 
