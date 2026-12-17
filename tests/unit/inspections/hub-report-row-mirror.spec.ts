@@ -21,7 +21,7 @@ import { InspectionHubSchema } from '../../../server/lib/validations/inspection/
  * Deleting the mirror in favour of `z.infer` would make this spec unnecessary —
  * that is the better end state, and this spec is what keeps the interim honest.
  */
-const CARD_PATH = fileURLToPath(new URL('../../../app/components/inspector-portal/ReportsCard.tsx', import.meta.url));
+const CARD_PATH = fileURLToPath(new URL('../../../packages/hub-ui/src/detail/ReportsCard.tsx', import.meta.url));
 
 function declaredReportRowFields(): string[] {
     const source = readFileSync(CARD_PATH, 'utf8');

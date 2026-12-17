@@ -165,8 +165,8 @@ describe('unit-isolation gate: state in imported modules', () => {
     it('lets the one named memo class through, and only by its path', () => {
         const klass =
             'class Memo {\n  private readonly entries = new Map<string, number>();\n  put(k: string) { this.entries.set(k, 1); }\n}\nconst memo = new Memo();\nexport const use = () => memo.put("k");\n';
-        const allowed = verdict('tests/unit/b/named.spec.ts', "import { use } from '../../../packages/field-ui/src/shared/intl-cache';\nit('x', () => use());\n", {
-            'packages/field-ui/src/shared/intl-cache.ts': klass,
+        const allowed = verdict('tests/unit/b/named.spec.ts', "import { use } from '../../../packages/shared-ui/src/intl-cache';\nit('x', () => use());\n", {
+            'packages/shared-ui/src/intl-cache.ts': klass,
         });
         expect(allowed).toEqual([]);
         const sameCodeElsewhere = verdict('tests/unit/b/named2.spec.ts', "import { use } from '../../../packages/field-ui/src/shared/other-cache';\nit('x', () => use());\n", {
