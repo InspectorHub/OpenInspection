@@ -200,13 +200,22 @@ describe.each([
     expect(publish.jobs.publish.permissions['id-token']).toBe('write');
   });
 
-  it('publish: exactly two jobs; the publish job checks nothing out and runs no npm ci, the build job does both', () => {
+  it('publish: exactly two jobs; the publish job checks out only .nvmrc and runs no npm ci, the build job does both', () => {
     expect(Object.keys(publish.jobs).sort()).toEqual(['build', 'publish']);
     const uses = (job: string) => publish.jobs[job].steps.map((s: { uses?: string }) => s.uses ?? '');
     const runs = (job: string) => publish.jobs[job].steps.map((s: { run?: string }) => s.run ?? '').join('\n');
     expect(uses('build').some((u: string) => u.startsWith('actions/checkout'))).toBe(true);
     expect(runs('build')).toContain('npm ci');
-    expect(uses('publish').some((u: string) => u.startsWith('actions/checkout'))).toBe(false);
+    // setup-node's node-version-file needs .nvmrc on disk; the publish job
+    // sparse-checks-out that one file and nothing else, so no repository or
+    // dependency code runs next to the publish identity.
+    const checkouts = publish.jobs.publish.steps.filter((s: { uses?: string }) => s.uses?.startsWith('actions/checkout'));
+    expect(checkouts).toHaveLength(1);
+    expect(checkouts[0].with).toMatchObject({
+      'persist-credentials': false,
+      'sparse-checkout': '.nvmrc',
+      'sparse-checkout-cone-mode': false,
+    });
     expect(runs('publish')).not.toContain('npm ci');
     expect(publish.jobs.publish.needs).toBe('build');
   });
