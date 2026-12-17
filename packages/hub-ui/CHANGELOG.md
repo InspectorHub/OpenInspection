@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.3.0](https://github.com/InspectorHub/OpenInspection/compare/hub-ui-v0.2.2...hub-ui-v0.3.0) (2026-12-17)
+
+
+### Features
+
+* **agreements:** sign the agreement on site from the inspection hub ([8285df2](https://github.com/InspectorHub/OpenInspection/commit/8285df2e2d6f115e3ec103d7bd0ed86c1a05f6f0))
+* **agreements:** sign the agreement on site from the inspection hub ([5051ace](https://github.com/InspectorHub/OpenInspection/commit/5051ace8a098e91dde55416fd12fb7ea0962ba4f))
+* **invoices:** name the unconfirmed-overpayment refusal with its own error code ([6c82def](https://github.com/InspectorHub/OpenInspection/commit/6c82def0fb1d9285426152fe8447b8943316f11e))
+* **invoices:** name the unconfirmed-overpayment refusal with its own error code ([c893483](https://github.com/InspectorHub/OpenInspection/commit/c893483e23c9af16f7d429210701c82034513556))
+
+
+### Bug Fixes
+
+* **agreements:** keep the signature pad inside its boundary ([d49f509](https://github.com/InspectorHub/OpenInspection/commit/d49f5098e8a4df8ef3f6964e275485bfb8812459))
+* **hub-ui:** accept shared-ui 0.4 and field-ui 0.16 as peers ([d62cbc6](https://github.com/InspectorHub/OpenInspection/commit/d62cbc663aee9cdd241e90493044ec0d9a0769a2))
+* **hub-ui:** accept shared-ui 0.4 as a peer and let signing retry after a refusal ([6dfdc8e](https://github.com/InspectorHub/OpenInspection/commit/6dfdc8edba2d7396bc286578bb93f110d53ba646))
+* **hub-ui:** let the signer retry after a synchronous refusal ([0e9af3d](https://github.com/InspectorHub/OpenInspection/commit/0e9af3dbf251cca6f66361952f946831d66e8284))
+
 ## [0.2.2](https://github.com/InspectorHub/OpenInspection/compare/hub-ui-v0.2.1...hub-ui-v0.2.2) (2026-12-17)
 
 
