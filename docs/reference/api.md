@@ -1042,6 +1042,15 @@ registration is stored and nothing is sent. `POST
 registration for that device. See
 [`docs/integrations/push-notifications.md`](../integrations/push-notifications.md).
 
+## Message thread attachments
+
+A contact thread carries attachments the same way a per-inspection thread
+does: `POST /api/messages/threads/:contactId/upload` (multipart) stores a
+file under the thread and answers with its descriptor, the send route
+accepts up to five such descriptors in `attachments`, and `GET
+/api/messages/threads/:contactId/attachments/:attachmentId` downloads one,
+scoped to messages the caller can see.
+
 ## Response envelope
 
 Both halves come from `server/lib/response.ts` (`sendSuccess` / `sendError`) and

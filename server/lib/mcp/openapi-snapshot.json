@@ -9550,6 +9550,45 @@
     "description": "Streams a message attachment from R2, scoped by inspection id + attachment id. Inspector-authenticated."
   },
   {
+    "operationId": "downloadMessageThreadAttachment",
+    "method": "GET",
+    "pathTemplate": "/api/messages/threads/{contactId}/attachments/{attachmentId}",
+    "scopes": [
+      "read"
+    ],
+    "tag": "messages",
+    "tier": "extended",
+    "inputSchema": {
+      "parameters": [
+        {
+          "name": "contactId",
+          "in": "path",
+          "required": true,
+          "description": "Contact whose thread holds the attachment.",
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Contact whose thread holds the attachment."
+          }
+        },
+        {
+          "name": "attachmentId",
+          "in": "path",
+          "required": true,
+          "description": "Attachment id within the thread.",
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Attachment id within the thread."
+          }
+        }
+      ],
+      "body": null
+    },
+    "summary": "Download an attachment from a contact thread",
+    "description": "Streams a message attachment from storage, scoped by contact thread and attachment id, across every inspection in the thread and the rows with none. An attachment on a message outside the caller's inspection scope answers as not found. Inspector-authenticated."
+  },
+  {
     "operationId": "downloadSignedAgreement",
     "method": "GET",
     "pathTemplate": "/api/admin/agreement-requests/{id}/pdf",
@@ -24641,6 +24680,52 @@
           "inspectionId": {
             "type": "string",
             "description": "Optional inspection mention — the nullable inspection_id column with a value, nothing more. No parser, no separate mention table."
+          },
+          "attachments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "maxLength": 64,
+                  "description": "Stable attachment identifier within the message. Up to 64 characters."
+                },
+                "key": {
+                  "type": "string",
+                  "maxLength": 300,
+                  "description": "R2 object key the attachment bytes are stored under. Up to 300 characters."
+                },
+                "name": {
+                  "type": "string",
+                  "maxLength": 255,
+                  "description": "Original uploaded filename. Up to 255 characters."
+                },
+                "size": {
+                  "type": "number",
+                  "description": "Attachment size in bytes."
+                },
+                "type": {
+                  "type": "string",
+                  "maxLength": 100,
+                  "description": "Detected MIME type of the attachment. Up to 100 characters."
+                },
+                "uploadedAt": {
+                  "type": "number",
+                  "description": "Epoch-ms timestamp the attachment was uploaded."
+                }
+              },
+              "required": [
+                "id",
+                "key",
+                "name",
+                "size",
+                "type",
+                "uploadedAt"
+              ]
+            },
+            "maxItems": 5,
+            "description": "Up to 5 attachments previously uploaded to this thread. Up to 5 items."
           }
         },
         "required": [
@@ -31386,6 +31471,34 @@
     },
     "summary": "Upload a message attachment (inspector)",
     "description": "Streams a multipart file into R2 and returns the attachment descriptor to attach to a subsequent message. Owner and manager, and inspectors assigned to the inspection or granted the scheduleOthers capability; other inspectors get 403."
+  },
+  {
+    "operationId": "uploadMessageThread",
+    "method": "POST",
+    "pathTemplate": "/api/messages/threads/{contactId}/upload",
+    "scopes": [
+      "write"
+    ],
+    "tag": "messages",
+    "tier": "extended",
+    "inputSchema": {
+      "parameters": [
+        {
+          "name": "contactId",
+          "in": "path",
+          "required": true,
+          "description": "Contact whose thread the attachment belongs to.",
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Contact whose thread the attachment belongs to."
+          }
+        }
+      ],
+      "body": null
+    },
+    "summary": "Upload an attachment into a contact thread",
+    "description": "Streams a multipart file into storage under this contact thread and returns the attachment descriptor to attach to a subsequent message in the same thread. The same assignment rule as sending applies: owner and manager, and inspectors who work an inspection the contact is on or hold scheduleOthers; other inspectors get 403."
   },
   {
     "operationId": "uploadMyProfilePhoto",
