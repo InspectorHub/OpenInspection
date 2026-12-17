@@ -1,23 +1,36 @@
 import { useEffect, useState } from "react";
-import { useFetcher } from "react-router";
-import { civilToInstantISO, todayInZone } from "~/lib/civil-time";
+import { civilToInstantISO, todayInZone } from "../civil-time";
+
+/** One overlapping inspection, as the host's conflict check reports it. */
+export interface ScheduleConflict {
+  inspectionId: string;
+  propertyAddress: string;
+  date: string;
+  startMs: number | null;
+  endMs: number | null;
+}
+
+export interface HolidayCheck {
+  effect: "none" | "block" | "advisory";
+  name: string | null;
+}
 
 /**
  * Schedule + team-assignment state (date/time/solo/inspector) with the
- * debounced conflict + holiday advisory fetches, split out of
- * ../NewInspectionWizard.tsx so that file stays under the large-file ceiling.
- * State and effects are verbatim.
+ * debounced conflict + holiday advisory checks. The checks are the host's
+ * ports; a check that resolves `undefined` leaves the previous answer
+ * standing, exactly as a fetcher whose data never arrived did.
  */
-export function useWizardSchedule(schedulingTz: string, initialDate?: string) {
-  // IA-6 — advisory schedule conflict detection (separate fetcher to avoid
-  // cancelling the submit fetcher; B-17 convention).
-  const conflictFetcher = useFetcher<{
-    conflicts: Array<{ inspectionId: string; propertyAddress: string; date: string; startMs: number | null; endMs: number | null }>;
-  }>();
-  const holidayFetcher = useFetcher<{
-    effect: "none" | "block" | "advisory";
-    name: string | null;
-  }>();
+export function useWizardSchedule(
+  schedulingTz: string,
+  initialDate: string | undefined,
+  ports: {
+    checkConflicts: (args: { dateIso: string; inspectorId: string }) => Promise<ScheduleConflict[] | undefined>;
+    checkHoliday: (date: string) => Promise<HolidayCheck | undefined>;
+  },
+) {
+  const [conflicts, setConflicts] = useState<ScheduleConflict[] | undefined>(undefined);
+  const [holiday, setHoliday] = useState<HolidayCheck | undefined>(undefined);
 
   // B-21: on-site creation is overwhelmingly same-day — default to today.
   // #500 — a deep link from the calendar may seed the date instead (the day
@@ -37,25 +50,34 @@ export function useWizardSchedule(schedulingTz: string, initialDate?: string) {
   useEffect(() => {
     if (!date) return;
     const combinedDate = civilToInstantISO(date, time, schedulingTz);
-    const params = new URLSearchParams({ date: combinedDate });
-    if (inspectorId) params.set("inspectorId", inspectorId);
     const t = setTimeout(() => {
-      conflictFetcher.load(`/resources/schedule-conflicts?${params.toString()}`);
+      ports.checkConflicts({ dateIso: combinedDate, inspectorId }).then(
+        (found) => {
+          if (found !== undefined) setConflicts(found);
+        },
+        () => {},
+      );
     }, 400);
     return () => clearTimeout(t);
-  // conflictFetcher is stable across renders — intentionally omitted per RR convention.
+  // The port is re-created every render but always functionally equivalent —
+  // intentionally omitted, mirroring the fetcher convention this replaced.
   }, [inspectorId, date, time]);
 
   // Company holiday advisory / block for the selected civil date.
   useEffect(() => {
     if (!date) return;
     const t = setTimeout(() => {
-      holidayFetcher.load(`/resources/holiday-check?date=${encodeURIComponent(date)}`);
+      ports.checkHoliday(date).then(
+        (found) => {
+          if (found !== undefined) setHoliday(found);
+        },
+        () => {},
+      );
     }, 300);
     return () => clearTimeout(t);
   }, [date]);
 
-  /** Reset the schedule fields, for the wizard’s close/reset effect. */
+  /** Reset the schedule fields, for the wizard's close/reset effect. */
   function resetSchedule() {
     setDate(seededDate ?? todayInZone(schedulingTz));
     setTime("09:00");
@@ -80,8 +102,8 @@ export function useWizardSchedule(schedulingTz: string, initialDate?: string) {
     setSoloMode,
     inspectorId,
     setInspectorId,
-    conflictFetcher,
-    holidayFetcher,
+    conflicts,
+    holiday,
     resetSchedule,
     restoreSchedule,
   };

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useContactSearch } from "~/hooks/useContactSearch";
+import { useContactSearch } from "./useContactSearch";
 import type { AgentResult, ClientResult } from "./wizard-types";
 
 /**
@@ -7,27 +7,24 @@ import type { AgentResult, ClientResult } from "./wizard-types";
  * handlers, split out of ../NewInspectionWizard.tsx so that file stays under
  * the large-file ceiling. State, handlers and derived flags are verbatim.
  */
-export function useWizardPeople() {
+export function useWizardPeople(ports: {
+  searchAgents: (query: string) => Promise<AgentResult[] | undefined>;
+  searchClients: (query: string) => Promise<ClientResult[] | undefined>;
+}) {
   // IA-1 agent typeahead, and (Batch D) the same search for the client — one
   // hook, two instances, each with its own fetcher.
   const [agentSearch, setAgentSearch] = useState("");
-  const agentSearchCtl = useContactSearch<{ intent: "search-agents"; agents: AgentResult[] }>(
-    "search-agents",
-    setAgentSearch,
-  );
+  const agentSearchCtl = useContactSearch<AgentResult>(ports.searchAgents, setAgentSearch);
   const [clientName, setClientName] = useState("");
   /** Set when the client fields were filled from a Contacts hit; cleared on any
    *  hand edit, since the values are then no longer that contact's. */
   const [pickedClientId, setPickedClientId] = useState<string | null>(null);
   // The client's search box IS the name field — there is no separate query to
   // keep, and typing a name nobody has on file is still a valid answer.
-  const clientSearchCtl = useContactSearch<{ intent: "search-clients"; clients: ClientResult[] }>(
-    "search-clients",
-    (value) => {
-      setClientName(value);
-      setPickedClientId(null);
-    },
-  );
+  const clientSearchCtl = useContactSearch<ClientResult>(ports.searchClients, (value) => {
+    setClientName(value);
+    setPickedClientId(null);
+  });
 
   // IA-1 People step state (clientName lives with its search hook above)
   const [clientEmail, setClientEmail] = useState("");

@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { summariseNewInspection, type NewInspectionSummary } from "~/lib/wizard-review";
+import { summariseNewInspection, type NewInspectionSummary } from "./wizard-review";
 import type { AgentResult } from "./wizard-types";
 import type { WizardService, WizardTeamMember, WizardTemplate } from "./wizard-types";
 

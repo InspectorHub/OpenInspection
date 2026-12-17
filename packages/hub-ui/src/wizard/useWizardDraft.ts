@@ -1,13 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import type { AddressSelection } from "~/routes/resources/places";
-import type { AgentResult } from "./wizard-types";
+import type { AddressSelection, AgentResult } from "./wizard-types";
 import {
-  clearWizardDraft,
   isWizardDraftEmpty,
-  loadWizardDraft,
-  saveWizardDraft,
+  localStorageWizardDraftStore,
   type WizardDraftState,
-} from "~/lib/wizard-draft";
+  type WizardDraftStore,
+} from "./wizard-draft";
 
 // Re-exported for the wizard: it types the draft the hook offers back.
 export type { WizardDraftState };
@@ -52,6 +50,7 @@ export function useWizardDraft(
   open: boolean,
   input: WizardDraftInput,
   applyDraft: (draft: WizardDraftState) => void,
+  store: WizardDraftStore = localStorageWizardDraftStore,
 ) {
   // A saved draft from an interrupted booking, offered on open until the
   // inspector resumes it or starts fresh. Null when there is no draft.
@@ -96,12 +95,12 @@ export function useWizardDraft(
     }
     // The wizard's state is fresh on open (reset on close), so a draft can
     // only be an earlier booking.
-    setDraftOffer(loadWizardDraft());
+    setDraftOffer(store.load());
   }, [open ]);
 
   useEffect(() => {
     if (!open || isWizardDraftEmpty(draftState)) return;
-    const t = setTimeout(() => saveWizardDraft(draftState), 500);
+    const t = setTimeout(() => store.save(draftState), 500);
     return () => clearTimeout(t);
   }, [open, draftState]);
 
@@ -115,7 +114,7 @@ export function useWizardDraft(
 
   /** Drop the saved draft and start with an empty form. */
   function discardDraft() {
-    clearWizardDraft();
+    store.clear();
     setDraftOffer(null);
   }
 

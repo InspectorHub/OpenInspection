@@ -86,3 +86,72 @@ export { MonthView } from "./MonthView";
 export { CalendarDatePicker } from "./CalendarDatePicker";
 export { CalendarNavBar } from "./CalendarNavBar";
 export { CalendarEventModal } from "./CalendarEventModal";
+export { LoadFailedNotice } from "./LoadFailedNotice";
+export { AllowanceResetNote } from "./AllowanceResetNote";
+export {
+  NewInspectionWizard,
+  type WizardPorts,
+} from "./wizard/NewInspectionWizard";
+export type {
+  WizardTemplate,
+  WizardService,
+  WizardTeamMember,
+  AgentResult,
+  ClientResult,
+  AddressSelection,
+} from "./wizard/wizard-types";
+export { stepLabel } from "./wizard/wizard-types";
+export {
+  buildWizardSteps,
+  stepBlockedReason,
+  todayLocalISO,
+  formatPriceCents,
+  type WizardStepId,
+  type StepGateState,
+} from "./wizard/wizard-steps";
+export {
+  matchTemplates,
+  summariseNewInspection,
+  type NamedTemplate,
+  type NewInspectionSummary,
+  type NewInspectionSummaryInput,
+} from "./wizard/wizard-review";
+export {
+  buildWizardCreatePayload,
+  INSPECTION_PROPERTY_TYPES,
+  type WizardCreateState,
+} from "./wizard/wizard-submit";
+export {
+  WIZARD_DRAFT_KEY,
+  WIZARD_DRAFT_MAX_AGE_MS,
+  loadWizardDraft,
+  saveWizardDraft,
+  clearWizardDraft,
+  isWizardDraftEmpty,
+  localStorageWizardDraftStore,
+  type WizardDraftState,
+  type WizardDraftStore,
+} from "./wizard/wizard-draft";
+export {
+  orderTemplatesForPicker,
+  operatorStateFromRegion,
+  type OrderableTemplate,
+} from "./wizard/template-order";
+export { conflictTimeRange } from "./wizard/conflict-time";
+export { anchoredDropdownPlacement, DROPDOWN_GAP_PX, DROPDOWN_PREFERRED_MAX_PX, type DropdownPlacement, type AnchorRect } from "./wizard/dropdown-position";
+export { useAnchoredDropdown } from "./wizard/useAnchoredDropdown";
+export { useContactSearch, type ContactSearchController } from "./wizard/useContactSearch";
+export type { ScheduleConflict, HolidayCheck } from "./wizard/useWizardSchedule";
+export type { WizardCreateResult } from "./wizard/useWizardCreate";
+export { WizardLayout } from "./wizard/WizardLayout";
+export { WizardNotices } from "./wizard/WizardNotices";
+export { PropertyStep } from "./wizard/PropertyStep";
+export { PeopleStep } from "./wizard/PeopleStep";
+export { ServicesStep } from "./wizard/ServicesStep";
+export { ScheduleStep } from "./wizard/ScheduleStep";
+export { TeamStep } from "./wizard/TeamStep";
+export { ConfirmStep } from "./wizard/ConfirmStep";
+export { ReviewPanel } from "./wizard/ReviewPanel";
+export { TemplateCombobox } from "./wizard/TemplateCombobox";
+export { ContactSuggestions, type SuggestedContact } from "./wizard/ContactSuggestions";
+export { QuotaExceededPanel } from "./wizard/QuotaExceededPanel";

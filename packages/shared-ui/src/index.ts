@@ -39,3 +39,4 @@ export { formatCurrency, formatDate, formatDateTime, formatNumber, formatRelativ
 export { formatInspectionDateTime, formatShapedDate, formatShapedDateTime, type InspectionDateTimeFormat } from "./format-date";
 export { DATE_FORMATS, TIME_FORMATS, DEFAULT_DISPLAY_PREFS, isDateFormat, isTimeFormat, resolveDisplayPrefs, type DateFormat, type TimeFormat, type DisplayFormatPrefs, type DisplayFormatSource } from "./display-prefs";
 export { cachedDateTimeFormat, cachedNumberFormat, cachedRelativeTimeFormat, resetIntlCacheForTests } from "./intl-cache";
+export { INSPECTION_PROPERTY_TYPES, type InspectionPropertyType } from "./inspection-property-type";
