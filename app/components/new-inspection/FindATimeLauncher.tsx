@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Button } from "@core/shared-ui";
 import { m } from "~/paraglide/messages";
 import { FindATimeModal } from "../dispatch/FindATimeModal";
-import type { WizardTeamMember } from "../NewInspectionWizard";
+import type { WizardTeamMember } from "@core/hub-ui";
 
 /**
  * The Schedule step's second question.

@@ -1,26 +1,14 @@
-/**
- * When a monthly allowance renews: the UTC date it is defined by, and the same
- * instant in the viewer's own zone, both visible (a hover-only hint is not
- * reachable on a phone). `resetsAt` is the ISO instant the server sends.
- */
-import { formatDate, formatDateTime } from "@core/field-ui/shared/format";
+import { HubUiProvider, AllowanceResetNote as HubAllowanceResetNote } from "@core/hub-ui";
 import { useDisplayLocale, useDisplayTimeZone } from "~/hooks/useSessionContext";
-import { m } from "~/paraglide/messages";
+import { hubMessages } from "~/components/hub-ui-messages";
 
+/** Web adapter: supplies the viewer's locale/zone and the message dictionary. */
 export function AllowanceResetNote({ resetsAt, className }: { resetsAt: string; className?: string }) {
   const locale = useDisplayLocale();
   const timeZone = useDisplayTimeZone();
-  const utcDate = formatDate(resetsAt, { locale, timeZone: "UTC", month: "short" });
-  if (!utcDate) return null;
   return (
-    <span className={className}>
-      {m.allowance_resets_utc({ date: utcDate })}
-      {timeZone !== "UTC" && (
-        <>
-          {" · "}
-          {m.allowance_resets_local({ when: formatDateTime(resetsAt, { locale, timeZone }) })}
-        </>
-      )}
-    </span>
+    <HubUiProvider messages={hubMessages}>
+      <HubAllowanceResetNote resetsAt={resetsAt} className={className} locale={locale} timeZone={timeZone} />
+    </HubUiProvider>
   );
 }

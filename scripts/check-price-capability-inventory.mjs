@@ -109,13 +109,13 @@ export const INVENTORY = [
     // ── CONTROLS: every screen with a money input ───────────────────────────
     { kind: "control", id: "packages/field-ui/src/components/editor/CostItemRow.tsx", disposition: "allowed",
       reason: "Commercial PCA cost table — assessor-authored, reviewed on its own terms. The MoneyInput render site moved here from CostItemsPanel.tsx in the file-size split; the panel still owns the rows." },
-    { kind: "control", id: "app/components/inspector-portal/InvoiceCard.tsx", disposition: "allowed",
+    { kind: "control", id: "packages/hub-ui/src/detail/InvoiceCard.tsx", disposition: "allowed",
       reason: "Invoicing: what the tenant bills their client." },
-    { kind: "control", id: "app/components/inspector-portal/ServicesCard.tsx", disposition: "allowed",
+    { kind: "control", id: "packages/hub-ui/src/detail/ServicesCard.tsx", disposition: "allowed",
       reason: "Service catalogue pricing on an inspection." },
     { kind: "control", id: "app/components/invoices/NewInvoiceModal.tsx", disposition: "allowed",
       reason: "Invoicing: creating an invoice for the engagement." },
-    { kind: "control", id: "app/components/new-inspection/ServicesStep.tsx", disposition: "allowed",
+    { kind: "control", id: "packages/hub-ui/src/wizard/ServicesStep.tsx", disposition: "allowed",
       reason: "Booking: the fee for the inspection being scheduled." },
     { kind: "control", id: "app/components/portal/sections/repair/RepairDefectRow.tsx", disposition: "allowed",
       reason: "The buyer's own credit request. This is the buyer typing their own number, which "

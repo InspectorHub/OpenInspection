@@ -39,6 +39,8 @@ export default defineConfig({
       '@inspectorhub/data-package': path.resolve(__dirname, 'packages/data-package/index.ts'),
       // Pure editor logic that the server also imports (`@core/field-ui/shared/*`).
       '@core/field-ui': path.resolve(__dirname, 'packages/field-ui/src'),
+      // The pure helpers the field-ui shared shims re-export live in shared-ui now.
+      '@core/shared-ui': path.resolve(__dirname, 'packages/shared-ui/src'),
     },
   },
   test: {

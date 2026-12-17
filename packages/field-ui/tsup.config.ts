@@ -17,7 +17,7 @@ export default defineConfig({
   // sources still import them by the workspace alias, resolved here to the
   // sibling package's sources so they bundle in as before.
   esbuildOptions(options) {
-    options.alias = { '@core/shared-ui': resolve(__dirname, '../shared-ui/src/index.ts') };
+    options.alias = { '@core/shared-ui': resolve(__dirname, '../shared-ui/src') };
   },
   // The theme layer is plain CSS that the host's Tailwind compiles (it holds
   // `@theme` blocks), so it ships as a file rather than going through esbuild.

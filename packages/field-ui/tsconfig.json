@@ -9,6 +9,7 @@
     "skipLibCheck": true,
     "paths": {
       "@core/shared-ui": ["../shared-ui/src/index.ts"],
+      "@core/shared-ui/*": ["../shared-ui/src/*"],
       "@core/field-ui": ["./src/index.ts"]
     }
   },

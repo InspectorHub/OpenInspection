@@ -1,361 +1,163 @@
-import { useEffect, useMemo, useState } from "react";
-import { buildWizardSteps, stepBlockedReason, type WizardStepId } from "~/lib/wizard-steps";
-import { useWizardCreate } from "./new-inspection/useWizardCreate";
-import { useWizardDraft, type WizardDraftState } from "./new-inspection/useWizardDraft";
-import { orderTemplatesForPicker } from "~/lib/template-order";
-import { buildWizardCreatePayload, INSPECTION_PROPERTY_TYPES } from "~/lib/wizard-submit";
-import { PropertyStep } from "./new-inspection/PropertyStep";
-import { PeopleStep } from "./new-inspection/PeopleStep";
-import { ServicesStep } from "./new-inspection/ServicesStep";
-import { ConfirmStep } from "./new-inspection/ConfirmStep";
-import { ReviewPanel } from "./new-inspection/ReviewPanel";
-import { WizardLayout } from "./new-inspection/WizardLayout";
+import type { ComponentProps } from "react";
+import { Link, useFetcher } from "react-router";
+import {
+  HubUiProvider,
+  NewInspectionWizard as HubNewInspectionWizard,
+  type AgentResult,
+  type ClientResult,
+  type HolidayCheck,
+  type ScheduleConflict,
+  type WizardCreateResult,
+} from "@core/hub-ui";
+import { useFetcherBridge } from "~/hooks/useFetcherBridge";
+import { useGuardedSubmit } from "~/hooks/useGuardedSubmit";
+import {
+  useDisplayLocale,
+  useDisplayTimeZone,
+  useInspectionDateTimeFormat,
+  useSchedulingTimeZone,
+  useSessionContext,
+  useViewerCanInspect,
+} from "~/hooks/useSessionContext";
+import { AddressAutocomplete, ADDRESS_DROPDOWN_OBSTACLE_ATTR } from "./address/AddressAutocomplete";
+import { GoogleMap } from "./address/GoogleMap";
 import { Breadcrumb } from "./Breadcrumb";
-import { stepLabel, type WizardTemplate, type WizardService, type WizardTeamMember } from "./new-inspection/wizard-types";
-import { useWizardPeople } from "./new-inspection/useWizardPeople";
-import { useWizardSchedule } from "./new-inspection/useWizardSchedule";
-import { useWizardServices } from "./new-inspection/useWizardServices";
-import { useWizardSummary } from "./new-inspection/useWizardSummary";
-import { WizardNotices } from "./new-inspection/WizardNotices";
-
-import { PageHeader } from "@core/shared-ui";
-import { civilToInstantISO } from "~/lib/civil-time";
-import { useSchedulingTimeZone, useSessionContext, useViewerCanInspect } from "~/hooks/useSessionContext";
-import { QuotaExceededPanel } from "./new-inspection/QuotaExceededPanel";
-import type { AddressSelection } from "~/routes/resources/places";
+import { FindATimeLauncher } from "./new-inspection/FindATimeLauncher";
+import { hubMessages } from "~/components/hub-ui-messages";
 import { m } from "~/paraglide/messages";
-// Re-exported so existing import sites keep working: the wizard’s shared types
-// live in ./new-inspection/wizard-types.ts with the step label.
-export type { WizardTemplate, WizardService, WizardTeamMember, AgentResult, ClientResult } from "./new-inspection/wizard-types";
 
+// Re-exported so existing import sites keep working: the wizard's shared
+// types live in hub-ui with the wizard itself.
+export type {
+  WizardTeamMember,
+  AgentResult,
+  ClientResult,
+} from "@core/hub-ui";
 
+/**
+ * Web adapter for the hub-ui New Inspection wizard: this app owns the
+ * session facts, the fetchers (contact search, conflict/holiday checks, the
+ * guarded create post) and the surfaces only the web has (Places typeahead,
+ * map, find-a-time, breadcrumb); the package owns the wizard.
+ */
+export function NewInspectionWizard(
+  props: Omit<ComponentProps<typeof HubNewInspectionWizard>, "ports">,
+) {
+  const schedulingTimeZone = useSchedulingTimeZone();
+  const sessionCtx = useSessionContext();
+  const viewerCanInspect = useViewerCanInspect();
+  const displayLocale = useDisplayLocale();
+  const displayTimeZone = useDisplayTimeZone();
+  const dateTimeFormat = useInspectionDateTimeFormat();
 
-/* ------------------------------------------------------------------ */
-/*  Component                                                          */
-/* ------------------------------------------------------------------ */
+  // Each search gets its OWN fetcher (B-17 convention): a shared one cancels
+  // its own in-flight request, so typing in one field would blank the
+  // other's results.
+  const agentFetcher = useFetcher<{ intent: "search-agents"; agents: AgentResult[] }>();
+  const clientFetcher = useFetcher<{ intent: "search-clients"; clients: ClientResult[] }>();
+  const conflictFetcher = useFetcher<{ conflicts: ScheduleConflict[] }>();
+  const holidayFetcher = useFetcher<HolidayCheck>();
+  // submit-guard-allow-no-busy: the package wizard's own creating state drives the Create button; this guard only contains the double submit.
+  const { fetcher: createFetcher, submit: submitCreate } = useGuardedSubmit<WizardCreateResult>();
 
-export function NewInspectionWizard({
-  open,
-  onClose,
-  templates = [],
-  services: serviceCatalog = [],
-  teamMembers = [],
-  templatesFailed = false,
-  servicesFailed = false,
-  onRetryLoad,
-  retryingLoad = false,
-  quotaExceededAtOpen,
-  quotaAllowance,
-  initialDate,
-}: {
-  open: boolean;
-  onClose: () => void;
-  templates?: WizardTemplate[];
-  services?: WizardService[];
-  /** B-21 — when empty (solo workspace) the Team step is skipped entirely. */
-  teamMembers?: WizardTeamMember[];
-  /**
-   * #502 — the loader's templates/services fetches failed (as opposed to
-   * returning empty): the wizard shows a retry notice instead of an empty
-   * picker / a silently missing step. `onRetryLoad` re-runs the loader.
-   */
-  templatesFailed?: boolean;
-  servicesFailed?: boolean;
-  onRetryLoad?: () => void;
-  retryingLoad?: boolean;
-  /**
-   * Optional at-open free-tier quota gate: a tenant already at the monthly
-   * inspection cap sees the panel the instant the wizard opens, instead of
-   * walking all four steps and hitting the 402 QUOTA_EXHAUSTED on Create.
-   * Tri-state, like the internal 402-driven `quotaExceeded` state below:
-   * `undefined` = no gate (the server 402 stays the backstop); `null` = at cap
-   * with no billing portal (CTA hidden); a string is the billingPortalUrl.
-   */
-  quotaExceededAtOpen?: string | null;
-  quotaAllowance?: { cap: number; resetsAt: string | null }; // month cap + ISO renewal, for the cap panel
-  /**
-   * #500 — the civil date (YYYY-MM-DD) the wizard opens on, e.g. the day
-   * tapped on the calendar. Defaults to today when omitted or malformed.
-   */
-  initialDate?: string;
-}) {
-  // The zone the Schedule step names, the zone the typed time is read in, and
-  // the zone "today" is counted in — one value, never UTC by default, which had
-  // this step scheduling 9:00 AM UTC while the home checklist still asked for one.
-  const schedulingTz = useSchedulingTimeZone();
-  const sessionCtx = useSessionContext(), viewerCanInspect = useViewerCanInspect();
-  const {
-    agentSearch, agentSearchCtl, clientName, pickedClientId, setPickedClientId,
-    clientSearchCtl, clientEmail, setClientEmail, clientPhone, setClientPhone,
-    selectedAgent, newAgentMode, setNewAgentMode, newAgentName, setNewAgentName,
-    newAgentEmail, setNewAgentEmail, selectClient, selectAgent, clearAgent,
-    enableNewAgentMode, clientNameMissing, resetPeople, restorePeople,
-  } = useWizardPeople();
-  const {
-    date, setDate, time, setTime, soloMode, setSoloMode, inspectorId,
-    setInspectorId, conflictFetcher, holidayFetcher, resetSchedule, restoreSchedule,
-  } = useWizardSchedule(schedulingTz, initialDate);
-  const {
-    services, priceOverrides, toggleService, handlePriceOverrideChange, resetServices, restoreServices,
-  } = useWizardServices();
-  const [stepIdx, setStepIdx] = useState(0);
-  const [propertyType, setPropertyType] = useState<string>(INSPECTION_PROPERTY_TYPES[0]);
-  const [address, setAddress] = useState("");
-  // #198 — structured, geocoded address captured when the inspector picks a
-  // Places suggestion. Cleared when they edit the text back to free-form, so we
-  // never persist stale coordinates against a hand-typed address.
-  const [addressSel, setAddressSel] = useState<AddressSelection | null>(null);
-  const [templateId, setTemplateId] = useState("");
-
-  const hasServiceCatalog = serviceCatalog.length > 0;
-
-  // B-21 — steps with nothing to decide are skipped instead of rendered as
-  // empty placeholders ("No services configured" + a mandatory Next click).
-  // Batch D — Schedule and Team merged into `confirm`, which also reviews.
-  const steps = useMemo(() => buildWizardSteps({ hasServiceCatalog }), [hasServiceCatalog]);
-  const step: WizardStepId = steps[Math.min(stepIdx, steps.length - 1)];
-
-  // What the final step states back before Create is pressed.
-  const summary = useWizardSummary({
-    address,
-    templates,
-    templateId,
-    clientName,
-    clientEmail,
-    clientPhone,
-    selectedAgent,
-    newAgentName,
-    serviceCatalog,
-    selectedServiceIds: [...services],
-    priceOverrides,
-    soloMode,
-    inspectorId,
-    teamMembers,
-    selfName: viewerCanInspect ? sessionCtx?.user.name ?? null : null,
-  });
-
-  // The Create submit: guarded submit, quota gate, failure reporting and
-  // close-on-success live in useWizardCreate; it needs the payload builder,
-  // which reads the form state above.
-  const { creating, quotaExceeded, quotaWindow, createError, handleSubmit, seedQuota, resetCreate } =
-    useWizardCreate(onClose, () =>
-      buildWizardCreatePayload({
-        propertyType,
-        address,
-        addressSel,
-        templateId,
-        serviceIds: [...services],
-        priceOverrides,
-        date,
-        time,
-        timeZone: schedulingTz,
-        soloMode,
-        inspectorId,
-        clientName,
-        clientEmail,
-        clientPhone,
-        selectedAgentId: selectedAgent?.id ?? null,
-        newAgentName,
-        newAgentEmail,
-      }),
-    );
-
-  useEffect(() => {
-    if (!open) {
-      setStepIdx(0);
-      setPropertyType("single_family");
-      setAddress("");
-      setAddressSel(null);
-      setTemplateId("");
-      resetServices();
-      resetSchedule();
-      resetPeople();
-      resetCreate();
-      return;
-    }
-    // At-open quota gate — seed quotaExceeded from the caller-supplied prop
-    // every time the modal opens, so a tenant already at cap sees the
-    // upgrade panel immediately instead of the property step. Deliberately
-    // NOT keyed on quotaExceededAtOpen (only on `open`): re-evaluating on
-    // every parent re-render while the modal is already open would let a
-    // background loader revalidation stomp on a 402 that just set
-    // quotaExceeded to a different value via the submit-fetcher effect below.
-    seedQuota(quotaExceededAtOpen, quotaAllowance);
-  }, [open]);
-
-  // #510 — the local draft: persist the in-progress booking while it is
-  // filled, offer it back on open. `applyDraft` writes a resumed draft into
-  // the form; the step list can be shorter than when the draft was saved (a
-  // service catalog that has since emptied drops the Services step).
-  const { draftOffer, resumeDraft, discardDraft } = useWizardDraft(
-    open,
-    {
-      stepIdx, propertyType, address, addressSel, templateId, clientName, clientEmail,
-      clientPhone, pickedClientId, selectedAgent, newAgentMode, newAgentName, newAgentEmail,
-      serviceIds: services, priceOverrides, date, time, soloMode, inspectorId,
-    },
-    (d: WizardDraftState) => {
-      setPropertyType(d.propertyType);
-      setAddress(d.address);
-      setAddressSel(d.addressSel);
-      setTemplateId(d.templateId);
-      restorePeople(d);
-      restoreServices(d.serviceIds, d.priceOverrides);
-      restoreSchedule(d);
-      setStepIdx(Math.min(d.stepIdx, steps.length - 1));
-    },
-  );
-
-  function handleAddressChange(v: string) {
-    setAddress(v);
-    if (addressSel) setAddressSel(null);
-  }
-  function handleAddressSelect(sel: AddressSelection) {
-    setAddressSel(sel);
-    setAddress(sel.formatted);
-  }
-
-  if (!open) return null;
-
-  // A single source for both "may we advance" and "why not" — the button was
-  // disabled with no explanation, twice in one wizard.
-  const blockedReason = stepBlockedReason(step, {
-    address,
-    templateId,
-    clientNameMissing,
-    date,
-    holidayBlocked: holidayFetcher.data?.effect === "block",
-    templatesFailed,
-  });
-
-  if (quotaExceeded !== undefined) {
-    return (
-      <div className="w-full">
-        <Breadcrumb items={[{ label: m.nav_item_inspections(), href: "/inspections" }, { label: m.new_inspection_title() }]} />
-        <div className="mt-1"><PageHeader title={m.new_inspection_title()} /></div>
-        <div className="mt-ih-list max-w-[720px] bg-ih-bg-card rounded-xl border border-ih-border">
-          <QuotaExceededPanel billingPortalUrl={quotaExceeded} cap={quotaWindow?.cap ?? 0} resetsAt={quotaWindow?.resetsAt ?? null} onClose={onClose} />
-        </div>
-      </div>
-    );
-  }
+  const bridgeAgents = useFetcherBridge(agentFetcher);
+  const bridgeClients = useFetcherBridge(clientFetcher);
+  const bridgeConflicts = useFetcherBridge(conflictFetcher);
+  const bridgeHoliday = useFetcherBridge(holidayFetcher);
+  const bridgeCreate = useFetcherBridge(createFetcher);
 
   return (
-    <WizardLayout
-      steps={steps}
-      stepIdx={stepIdx}
-      stepLabel={stepLabel}
-      blockedReason={blockedReason}
-      busy={creating}
-      isLastStep={stepIdx === steps.length - 1}
-      onBack={() => (stepIdx > 0 ? setStepIdx(stepIdx - 1) : onClose())}
-      onNext={() => (stepIdx < steps.length - 1 ? setStepIdx(stepIdx + 1) : handleSubmit())}
-      review={
-        <ReviewPanel
-          summary={summary}
-          scheduledIso={civilToInstantISO(date, time, schedulingTz)}
-          timeZone={schedulingTz}
-          currentStep={step} viewerCanInspect={viewerCanInspect}
-          holidayEffect={holidayFetcher.data?.effect ?? "none"}
-          holidayName={holidayFetcher.data?.name ?? null}
-          conflictCount={conflictFetcher.data?.conflicts?.length ?? 0}
-          onJump={(target) => {
-            const idx = steps.indexOf(target);
-            if (idx >= 0) setStepIdx(idx);
-          }}
-        />
-      }
-    >
-        <div>
-          <WizardNotices
-            draftOffer={draftOffer}
-            onResumeDraft={resumeDraft}
-            onDiscardDraft={discardDraft}
-            servicesFailed={servicesFailed}
-            onRetryLoad={onRetryLoad}
-            retryingLoad={retryingLoad}
-          />
-          {step === "property" && (
-            <PropertyStep
-              propertyType={propertyType}
-              setPropertyType={setPropertyType}
-              address={address}
-              setAddress={handleAddressChange}
-              onAddressSelect={handleAddressSelect}
-              addressLat={addressSel?.lat}
-              addressLng={addressSel?.lng}
-              // The picker highlights its first row and Enter takes it, so
-              // `created_at DESC` was deciding which template an inspection
-              // gets built from — see `template-order`. Ordered here, not in
-              // the loader: the region arrives with the session context,
-              // which the loader does not hold.
-              templates={orderTemplatesForPicker(templates, sessionCtx?.branding?.holidayRegion ?? null)}
-              templateId={templateId}
-              setTemplateId={setTemplateId}
-              templatesFailed={templatesFailed}
-              onRetryLoad={onRetryLoad}
-              retryingLoad={retryingLoad}
+    <HubUiProvider messages={hubMessages}>
+      <HubNewInspectionWizard
+        {...props}
+        ports={{
+          schedulingTimeZone,
+          displayLocale,
+          displayTimeZone,
+          dateTimeFormat,
+          viewerCanInspect,
+          selfName: sessionCtx?.user.name ?? null,
+          holidayRegion: sessionCtx?.branding?.holidayRegion ?? null,
+          searchAgents: async (query) => {
+            const data = await bridgeAgents(() => {
+              // busy-controls-allow: read, not a mutation — a debounced contact search fired by typing, not a control
+              agentFetcher.submit(
+                { intent: "search-agents", search: query },
+                { method: "post", action: "/inspections" },
+              );
+            });
+            return data?.agents;
+          },
+          searchClients: async (query) => {
+            const data = await bridgeClients(() => {
+              // busy-controls-allow: read, not a mutation — a debounced contact search fired by typing, not a control
+              clientFetcher.submit(
+                { intent: "search-clients", search: query },
+                { method: "post", action: "/inspections" },
+              );
+            });
+            return data?.clients;
+          },
+          checkConflicts: async ({ dateIso, inspectorId }) => {
+            const params = new URLSearchParams({ date: dateIso });
+            if (inspectorId) params.set("inspectorId", inspectorId);
+            const data = await bridgeConflicts(() => {
+              conflictFetcher.load(`/resources/schedule-conflicts?${params.toString()}`);
+            });
+            return data?.conflicts;
+          },
+          checkHoliday: (date) =>
+            bridgeHoliday(() => {
+              holidayFetcher.load(`/resources/holiday-check?date=${encodeURIComponent(date)}`);
+            }),
+          createInspection: async (payload) => {
+            // The create POST is guarded, not bare (portal #105): one
+            // in-flight submit at a time, carrying an idempotency key the
+            // server dedupes on.
+            let refused = false;
+            const data = await bridgeCreate(() => {
+              const started = submitCreate(payload, { method: "post", action: "/inspections" });
+              if (!started) refused = true;
+              return started;
+            });
+            // A refused submit never reached the server; report it as a
+            // failed create rather than a bodyless success.
+            return refused ? { intent: "create", ok: false } : data;
+          },
+          renderAddressField: ({ value, onValueChange, onSelect, placeholder }) => (
+            <AddressAutocomplete
+              value={value}
+              onValueChange={onValueChange}
+              onSelect={onSelect}
+              placeholder={placeholder}
             />
-          )}
-
-          {step === "people" && (
-            <PeopleStep
-              clientName={clientName}
-              clientSearch={clientSearchCtl}
-              selectClient={selectClient}
-              clientEmail={clientEmail}
-              setClientEmail={(v) => {
-                setClientEmail(v);
-                setPickedClientId(null);
-              }}
-              clientIsExistingContact={pickedClientId !== null}
-              clientPhone={clientPhone}
-              setClientPhone={setClientPhone}
-              clientNameMissing={clientNameMissing}
-              selectedAgent={selectedAgent}
-              newAgentMode={newAgentMode}
-              setNewAgentMode={setNewAgentMode}
-              newAgentName={newAgentName}
-              setNewAgentName={setNewAgentName}
-              newAgentEmail={newAgentEmail}
-              setNewAgentEmail={setNewAgentEmail}
-              agentSearch={agentSearch}
-              agentSearchCtl={agentSearchCtl}
-              selectAgent={selectAgent}
-              clearAgent={clearAgent}
-              enableNewAgentMode={enableNewAgentMode}
+          ),
+          renderAddressMap: (lat, lng) => (
+            <GoogleMap
+              lat={lat}
+              lng={lng}
+              className="w-full h-40 rounded-md border border-ih-border bg-ih-bg-muted overflow-hidden"
             />
-          )}
-
-          {step === "services" && (
-            <ServicesStep
-              serviceCatalog={serviceCatalog}
-              services={services}
-              priceOverrides={priceOverrides}
-              toggleService={toggleService}
-              handlePriceOverrideChange={handlePriceOverrideChange}
+          ),
+          renderFindATime: ({ date, teamMembers, onPick }) => (
+            <FindATimeLauncher date={date} teamMembers={teamMembers} onPick={onPick} />
+          ),
+          renderConflictLink: (conflict, className) => (
+            <Link to={`/inspections/${conflict.inspectionId}`} className={className}>
+              {conflict.propertyAddress}
+            </Link>
+          ),
+          breadcrumb: (
+            <Breadcrumb
+              items={[
+                { label: m.nav_item_inspections(), href: "/inspections" },
+                { label: m.new_inspection_title() },
+              ]}
             />
-          )}
-
-          {step === "confirm" && (
-            <ConfirmStep
-              createError={createError}
-              date={date}
-              setDate={setDate}
-              time={time}
-              setTime={setTime}
-              timeZone={schedulingTz}
-              conflictFetcher={conflictFetcher}
-              holidayFetcher={holidayFetcher}
-              showTeam={teamMembers.length > 0}
-              soloMode={soloMode}
-              setSoloMode={setSoloMode}
-              inspectorId={inspectorId}
-              setInspectorId={setInspectorId}
-              teamMembers={teamMembers}
-            />
-          )}
-        </div>
-    </WizardLayout>
+          ),
+          footerObstacleAttr: ADDRESS_DROPDOWN_OBSTACLE_ATTR,
+        }}
+      />
+    </HubUiProvider>
   );
 }

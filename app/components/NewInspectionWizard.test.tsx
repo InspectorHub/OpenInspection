@@ -469,20 +469,22 @@ describe('NewInspectionWizard — failed create keeps the form (#482)', () => {
         return view;
     }
 
-    it('stays open and shows the server message when the create fails', () => {
+    it('stays open and shows the server message when the create fails', async () => {
         mockFailedCreate({ code: 'VALIDATION_FAILED', message: 'The property address is invalid.' });
         const onClose = vi.fn();
-        const { getByText } = walkToConfirm(onClose);
+        const { getByText, findByText } = walkToConfirm(onClose);
+        fireEvent.click(getByText(/Create/));
+        expect(await findByText('The property address is invalid.')).toBeTruthy();
         expect(onClose).not.toHaveBeenCalled();
-        expect(getByText('The property address is invalid.')).toBeTruthy();
     });
 
-    it('falls back to a plain message when the server sends no message', () => {
+    it('falls back to a plain message when the server sends no message', async () => {
         mockFailedCreate({ code: 'INTERNAL_ERROR' });
         const onClose = vi.fn();
-        const { getByText } = walkToConfirm(onClose);
+        const { getByText, findByText } = walkToConfirm(onClose);
+        fireEvent.click(getByText(/Create/));
+        expect(await findByText(/Couldn't create the inspection/)).toBeTruthy();
         expect(onClose).not.toHaveBeenCalled();
-        expect(getByText(/Couldn't create the inspection/)).toBeTruthy();
     });
 });
 

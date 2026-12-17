@@ -83,3 +83,17 @@ export interface SendRecipient {
   email?: string;
   roleKey: string;
 }
+
+/**
+ * A guarded submit, as the host hands it to a hub surface: post the payload
+ * fields through the host's transport, refusing a second in-flight call.
+ * Returns false when the guard refused, so the surface can keep its dialog
+ * open instead of implying the write happened. `submitting` is the host's
+ * in-flight state; `error` is the last settled failure's message, when the
+ * surface asked the host to narrow it.
+ */
+export interface HubSubmitPort {
+  submit: (payload: Record<string, string>) => boolean;
+  submitting: boolean;
+  error?: string;
+}
