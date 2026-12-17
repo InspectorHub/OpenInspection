@@ -7,7 +7,7 @@ import type { ContactSearchResult } from "~/components/inspection/AddPersonModal
 import { m } from "~/paraglide/messages";
 
 import { toActionResult } from "~/lib/action-result";
-import type { DeliveryOutcome } from "@core/hub-ui";
+import type { DeliveryOutcome, SkippedRecipient } from "@core/hub-ui";
 export type { DeliveryOutcome };
 
 export { toActionResult };

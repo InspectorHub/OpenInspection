@@ -283,12 +283,14 @@ describe.each([
 });
 
 describe('workflows: ci', () => {
-  it('the build job runs all three release checks WITHOUT --require-extra', () => {
+  it('the build job runs all five release checks WITHOUT --require-extra', () => {
     const ci = loadWorkflow('ci.yml');
     const run = ci.jobs.build.steps.map((s: { run?: string }) => s.run ?? '').join('\n');
     expect(run).toContain('npm run release:check -- field-ui');
     expect(run).toContain('npm run release:check -- offline-package');
     expect(run).toContain('npm run release:check -- data-package');
+    expect(run).toContain('npm run release:check -- shared-ui');
+    expect(run).toContain('npm run release:check -- hub-ui');
     expect(run).not.toContain('--require-extra');
     expect(ci.jobs.verify.needs).toContain('build');
   });
@@ -297,9 +299,9 @@ describe('workflows: ci', () => {
 describe('release-please configuration', () => {
   const config = JSON.parse(readFileSync(join(ROOT, 'release-please-config.json'), 'utf8'));
 
-  it('the root package excludes all three published packages, and each has its own component and tag prefix', () => {
-    expect(config.packages['.']['exclude-paths']).toEqual(['packages/field-ui', 'packages/offline-package', 'packages/data-package']);
-    for (const slug of ['field-ui', 'offline-package', 'data-package']) {
+  it('the root package excludes all five published packages, and each has its own component and tag prefix', () => {
+    expect(config.packages['.']['exclude-paths']).toEqual(['packages/field-ui', 'packages/offline-package', 'packages/data-package', 'packages/shared-ui', 'packages/hub-ui']);
+    for (const slug of ['field-ui', 'offline-package', 'data-package', 'shared-ui', 'hub-ui']) {
       expect(config.packages[`packages/${slug}`]).toMatchObject({ component: slug, 'include-component-in-tag': true, 'bump-minor-pre-major': true });
     }
   });

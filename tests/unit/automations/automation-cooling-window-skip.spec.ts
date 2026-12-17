@@ -105,7 +105,7 @@ describe('automation delivery — cooling-window refusal', () => {
         // side of the app/server line this suite sits on.
         const { readFile } = await import('node:fs/promises');
         const src = await readFile(
-            new URL('../../../app/lib/communication-view.ts', import.meta.url), 'utf8');
+            new URL('../../../packages/hub-ui/src/communication.ts', import.meta.url), 'utf8');
         expect(src).toContain(`case "${COOLING_WINDOW_DEFER_REASON}":`);
     });
 });

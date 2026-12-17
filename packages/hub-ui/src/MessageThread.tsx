@@ -71,7 +71,9 @@ export interface MessageThreadProps {
 function roleLabel(messages: HubMessages, fromRole: string): string {
   switch (fromRole) {
     case "client": return messages.comm_role_client();
+    // eslint-disable-next-line no-restricted-syntax -- the message author role vocabulary, not an RBAC role; the package cannot import server/lib/auth/roles.ts
     case "agent":  return messages.comm_role_agent();
+    // eslint-disable-next-line no-restricted-syntax -- the message author role vocabulary, not an RBAC role; the package cannot import server/lib/auth/roles.ts
     case "inspector": return messages.comm_role_inspector();
     default: return messages.comm_role_other();
   }
