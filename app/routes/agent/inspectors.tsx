@@ -5,6 +5,7 @@ import { createApi } from "~/lib/api-client.server";
 import { PageHeader } from "@core/shared-ui";
 import { m } from "~/paraglide/messages";
 import { LoadFailedNotice } from "~/components/LoadFailedNotice";
+import { usePageOrigin } from "~/hooks/usePageOrigin";
 
 export function meta() {
   return [{ title: m.agent_portal_inspectors_meta_title() }];
@@ -39,6 +40,7 @@ function initials(name: string | null): string {
 
 export default function AgentInspectorsPage() {
   const { inspectors, loadFailed } = useLoaderData<typeof loader>();
+  const origin = usePageOrigin();
 
   return (
     <div className="space-y-6">
@@ -86,7 +88,10 @@ export default function AgentInspectorsPage() {
               {row.inspectorSlug ? (
                 <button
                   onClick={() => {
-                    const url = `https://${row.tenantSlug}.inspectorhub.io/book/${row.inspectorSlug}`;
+                    // Built on this deployment's own origin, like every other
+                    // booking link: a self-hosted deployment must hand out its
+                    // own address, never the hosted service's.
+                    const url = `${origin}/book/${row.tenantSlug}/${row.inspectorSlug}`;
                     navigator.clipboard.writeText(url);
                   }}
                   className="w-full h-9 rounded-md bg-ih-primary text-ih-fg-inverse font-bold text-[13px] hover:bg-ih-primary-600 transition-colors uppercase tracking-wide mt-auto"

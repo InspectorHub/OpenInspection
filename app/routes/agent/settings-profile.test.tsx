@@ -258,6 +258,15 @@ describe("AgentSettingsProfilePage rendering", () => {
     await findByDisplayValue("jane");
   });
 
+  it("previews the referral link on this deployment's own origin", async () => {
+    // A self-hosted deployment must not show its agents a hosted-service
+    // address: the preview is built on the page origin, like every other
+    // booking link in the app.
+    const { findByText, container } = renderPage();
+    await findByText(`${window.location.origin}/book/<company>?ref=jane`);
+    expect(container.textContent).not.toContain("inspectorhub.io");
+  });
+
   it("names the company whose settings are on screen", async () => {
     // The whole card is one company's answer. A reader who cannot see which
     // company they are editing is one click from silencing the wrong firm.
