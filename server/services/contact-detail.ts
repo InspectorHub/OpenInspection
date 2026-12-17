@@ -138,6 +138,10 @@ export async function buildContactDetail(
                 phone:      contact.phone,
                 agency:     contact.agency,
                 notes:      contact.notes,
+                // The stated language preference rides along so an edit form
+                // opened from the detail can show it — and send it back
+                // unchanged instead of clearing it by omission.
+                locale:     contact.locale,
                 createdAt:  safeISODate(contact.createdAt),
                 archivedAt: contact.archivedAt ? safeISODate(contact.archivedAt) : null,
             },

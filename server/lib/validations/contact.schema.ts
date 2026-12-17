@@ -74,6 +74,7 @@ const ContactDetailSchema = z.object({
         phone:      z.string().nullable().describe('Contact phone'),
         agency:     z.string().nullable().describe('Agency (agents only)'),
         notes:      z.string().nullable().describe('Free-text notes'),
+        locale:     z.string().nullable().describe("Contact's stated language preference (BCP-47), or null when they have not said."),
         createdAt:  z.string().describe('ISO creation timestamp'),
         archivedAt: z.string().nullable().describe('ISO soft-delete timestamp, null when active'),
     }).describe('The contact record'),
