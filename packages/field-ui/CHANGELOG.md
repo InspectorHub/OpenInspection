@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.16.0](https://github.com/InspectorHub/OpenInspection/compare/field-ui-v0.15.0...field-ui-v0.16.0) (2026-12-18)
+
+
+### Features
+
+* **agreements:** sign the agreement on site from the inspection hub ([8285df2](https://github.com/InspectorHub/OpenInspection/commit/8285df2e2d6f115e3ec103d7bd0ed86c1a05f6f0))
+
+
+### Bug Fixes
+
+* **agent:** booking links on this deployment's own origin, private-tracker citations removed, references updated ([423b9fc](https://github.com/InspectorHub/OpenInspection/commit/423b9fc109377fc28c185f11ddf45d9c770eb25f))
+* **agreements:** update the manifests the pad move left behind ([39254a9](https://github.com/InspectorHub/OpenInspection/commit/39254a9393bc9ced2a33a90099be698be6d44ba6))
+
 ## [0.15.0](https://github.com/InspectorHub/OpenInspection/compare/field-ui-v0.14.1...field-ui-v0.15.0) (2026-12-17)
 
 
