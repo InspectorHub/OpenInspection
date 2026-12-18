@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * Deploy-time D1 migration gate for OpenInspection SaaS.
+ * Deploy-time D1 migration gate.
  *
- * OpenInspection's deploy:saas used to apply migrations BEFORE deploying the
+ * The hosted deploy used to apply migrations BEFORE deploying the
  * code (build → migrate → deploy). That violates SOP §2.1 (code first,
  * migration second): a contract migration could run while the old code still
  * reads the column, which is the 2026-08-11 failure mode. This script moves
@@ -12,7 +12,7 @@
  *
  *   1. Lag: which committed migrations has the database NOT applied?
  *      (reuses the parser/diff from check-migration-lag.mjs — same source of
- *      truth as `npm run db:lag -- saas`.)
+ *      truth as `npm run db:lag`.)
  *   2. Ordering (SOP §3): for every pending migration, the commit that
  *      INTRODUCED it must already be present in the deployed worker. This is
  *      the Expand→Migrate→Contract guarantee stated as a check: contract-style
@@ -35,6 +35,13 @@
  * The workflow passes the SHA it just deployed; this script waits for /status
  * to report it before checking ordering, so a migration shipped in the same
  * deploy is judged against the correct (new) worker, not a stale one.
+ *
+ * The deployment it gates is named entirely by the caller — the DEPLOY_*
+ * environment variables the workflow's resolve step exports, or the matching
+ * --db-name/--status-url/--baseline-key/--wrangler-config/--migrate-cmd
+ * flags. There are no built-in defaults: a default db name or status URL
+ * baked in here would silently point a self-hosted run at somebody else's
+ * deployment, so a missing value is a clear error instead.
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -49,16 +56,14 @@ import {
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
-// All deployment-specific values are configurable so a fork deploying its own
-// instance can use this workflow. Defaults are the InspectorHub SaaS values,
-// so the maintainer's dispatch and local runs keep working unchanged. CLI
-// flags win over env vars (workflow passes inputs as flags); env vars let a
-// fork set values once as repository variables.
-let wranglerConfig = process.env.DEPLOY_WRANGLER_CONFIG || 'wrangler.saas.jsonc';
-let dbName = process.env.DEPLOY_DB_NAME || 'openinspection-db-saas-us';
-let statusUrl = process.env.DEPLOY_STATUS_URL || 'https://app.inspectorhub.io/status';
-let baselineKey = process.env.DEPLOY_BASELINE_KEY || 'saas';
-let migrateCmd = process.env.DEPLOY_MIGRATE_CMD || 'db:migrate -- saas-remote';
+// Deployment-specific values, filled in by resolveDeployConfig() in main().
+// No defaults: the caller (the deploy workflow's resolve step, via DEPLOY_*
+// env vars, or CLI flags) must name the deployment being gated.
+let wranglerConfig = '';
+let dbName = '';
+let statusUrl = '';
+let baselineKey = '';
+let migrateCmd = '';
 
 // ---------------------------------------------------------------------------
 // Pure helpers (exported for unit tests)
@@ -119,7 +124,7 @@ export function checkOrdering(pending, { introducedBy, isAncestor }) {
 export function renderPreflight({ pending, deployed, ordering, bookmark }) {
   const lines = [
     '',
-    'Guarded migration — OpenInspection SaaS',
+    'Guarded migration',
     `  deployed worker : ${deployed}`,
     `  pending         : ${pending.length}`,
     ...pending.map((f) => `      ${f}`),
@@ -162,7 +167,7 @@ function run(args, { allowFail = false, timeout = 120_000 } = {}) {
   return { status: r.status ?? 0, out: (r.stdout ?? '').trim(), err: (r.stderr ?? '').trim() };
 }
 
-/** Query applied migration names from the live SaaS D1 (same query as db:lag). */
+/** Query applied migration names from the live D1 (same query as db:lag). */
 function queryApplied() {
   if (!existsSync(join(ROOT, wranglerConfig))) {
     throw new Error(`${wranglerConfig} is missing — write it from the secret first`);
@@ -220,30 +225,50 @@ async function waitForDeployedCommit(expected) {
   }
 }
 
-function parseArgs(argv) {
-  let expectDeployed = null;
+const CONFIG_FIELDS = [
+  ['dbName', 'DEPLOY_DB_NAME', '--db-name'],
+  ['statusUrl', 'DEPLOY_STATUS_URL', '--status-url'],
+  ['baselineKey', 'DEPLOY_BASELINE_KEY', '--baseline-key'],
+  ['wranglerConfig', 'DEPLOY_WRANGLER_CONFIG', '--wrangler-config'],
+  ['migrateCmd', 'DEPLOY_MIGRATE_CMD', '--migrate-cmd'],
+];
+
+/**
+ * Resolve the deployment config from env vars, with CLI flags winning.
+ * Exported for unit tests. Every value is required and none has a built-in
+ * default — a default would silently target another deployment — so a
+ * missing or empty value throws naming exactly what to set.
+ */
+export function resolveDeployConfig(env = {}, argv = []) {
+  const config = { expectDeployed: null };
+  for (const [field, envName] of CONFIG_FIELDS) config[field] = env[envName] || '';
+  const flagToField = Object.fromEntries(CONFIG_FIELDS.map(([field, , flag]) => [flag, field]));
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === '--expect-deployed') expectDeployed = argv[++i];
-    else if (a === '--db-name') dbName = argv[++i];
-    else if (a === '--status-url') statusUrl = argv[++i];
-    else if (a === '--baseline-key') baselineKey = argv[++i];
-    else if (a === '--wrangler-config') wranglerConfig = argv[++i];
-    else if (a === '--migrate-cmd') migrateCmd = argv[++i];
+    if (a === '--expect-deployed') config.expectDeployed = argv[++i] ?? null;
+    else if (a in flagToField) config[flagToField[a]] = argv[++i] ?? '';
     else throw new Error(`unknown argument: ${a}`);
   }
-  // Fail closed on empty overrides — an empty DB name or status URL would
-  // otherwise silently target the wrong deployment.
-  if (!dbName || !statusUrl || !baselineKey || !wranglerConfig || !migrateCmd) {
-    throw new Error('deployment config (db-name/status-url/baseline-key/wrangler-config/migrate-cmd) must be non-empty');
+  const missing = CONFIG_FIELDS
+    .filter(([field]) => !config[field])
+    .map(([, envName, flag]) => `${envName} (or ${flag})`);
+  if (missing.length) {
+    throw new Error(
+      `missing deployment config: ${missing.join(', ')}. `
+      + 'Set the DEPLOY_* environment variables (the deploy workflow resolves them per target) '
+      + 'or pass the matching flags. There is no built-in default, so this gate cannot '
+      + 'silently run against another deployment.',
+    );
   }
-  return { expectDeployed };
+  return config;
 }
 
 async function main() {
-  const { expectDeployed } = parseArgs(process.argv.slice(2));
+  const config = resolveDeployConfig(process.env, process.argv.slice(2));
+  ({ wranglerConfig, dbName, statusUrl, baselineKey, migrateCmd } = config);
+  const { expectDeployed } = config;
 
-  // 1. Lag — reuse the same parser and diff as `npm run db:lag -- saas`.
+  // 1. Lag — reuse the same parser and diff as `npm run db:lag`.
   let applied;
   try {
     applied = queryApplied();

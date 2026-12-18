@@ -105,7 +105,17 @@ function fakeTelnyx(calls: string[], opts: FakeOpts = {}): TelnyxComplianceClien
     return client as unknown as TelnyxComplianceClient;
 }
 
-const INFO = { legalName: 'Acme Inspections', address: '1 Main, Austin, TX', repName: 'Bob', email: 'a@b.test' };
+const INFO = {
+    legalName: 'Acme Inspections',
+    address: '1 Main St',
+    repName: 'Bob Smith',
+    email: 'a@b.test',
+    city: 'Denver',
+    state: 'Colorado',
+    zip: '80202',
+    website: 'https://acme-inspections.example.com',
+    contactPhone: '+13035550100',
+};
 
 async function freshDb() {
     const fx = createTestDb();
@@ -315,6 +325,60 @@ describe('TelnyxComplianceProvider.provision (tollfree)', () => {
         expect(capturedTfv.body?.useCase).toBe('Real Estate Services');
         // phoneNumbers carries the bought toll-free E.164
         expect(capturedTfv.body?.phoneNumbers).toEqual([{ phoneNumber: '+15551110000' }]);
+        // The filing carries the tenant's own business details verbatim —
+        // no placeholder city/state/ZIP, website or contact values.
+        expect(capturedTfv.body?.businessAddr1).toBe('1 Main St');
+        expect(capturedTfv.body?.businessCity).toBe('Denver');
+        expect(capturedTfv.body?.businessState).toBe('Colorado');
+        expect(capturedTfv.body?.businessZip).toBe('80202');
+        expect(capturedTfv.body?.businessContactEmail).toBe('a@b.test');
+        expect(capturedTfv.body?.businessContactFirstName).toBe('Bob');
+        expect(capturedTfv.body?.businessContactLastName).toBe('Smith');
+        expect(capturedTfv.body?.businessContactPhone).toBe('+13035550100');
+        expect(capturedTfv.body?.corporateWebsite).toBe('https://acme-inspections.example.com');
+        fx.sqlite.close();
+    });
+
+    it('refuses incomplete business information before any carrier call', async () => {
+        const fx = await freshDb();
+        const calls: string[] = [];
+        const provider = new TelnyxComplianceProvider(fakeTelnyx(calls));
+        const store = new D1ComplianceStateStore(testD1.binding);
+        const sparse = { legalName: 'Acme Inspections', address: '1 Main St', repName: 'Bob Smith', email: 'a@b.test' };
+        await expect(provider.provision(
+            { tenantId: 'tf6', channel: 'tollfree', businessInfo: sparse }, store,
+        )).rejects.toThrow(/business information is incomplete \(missing city, state, ZIP code, contact phone, website\)/);
+        // Nothing created or bought, and no local row started.
+        expect(calls).toEqual([]);
+        expect(readRow(fx, 'tf6')).toBeUndefined();
+        fx.sqlite.close();
+    });
+
+    it('treats whitespace-only values and a single representative name as missing', async () => {
+        const fx = await freshDb();
+        const calls: string[] = [];
+        const provider = new TelnyxComplianceProvider(fakeTelnyx(calls));
+        const store = new D1ComplianceStateStore(testD1.binding);
+        await expect(provider.provision(
+            { tenantId: 'tf7', channel: 'tollfree', businessInfo: { ...INFO, city: '  ', repName: 'Bob' } }, store,
+        )).rejects.toThrow(/missing city, representative last name/);
+        expect(calls).toEqual([]);
+        fx.sqlite.close();
+    });
+
+    it('resume after submission is not re-checked against business information', async () => {
+        const fx = await freshDb();
+        const calls: string[] = [];
+        const provider = new TelnyxComplianceProvider(fakeTelnyx(calls));
+        const store = new D1ComplianceStateStore(testD1.binding);
+        await provider.provision({ tenantId: 'tf8', channel: 'tollfree', businessInfo: INFO }, store);
+        calls.length = 0;
+        const sparse = { legalName: 'Acme Inspections', address: '1 Main St', repName: 'Bob' };
+        const snap = await provider.provision(
+            { tenantId: 'tf8', channel: 'tollfree', businessInfo: sparse }, store,
+        );
+        expect(snap.complianceStatus).toBe('tfv_pending');
+        expect(calls).toEqual([]);
         fx.sqlite.close();
     });
 });

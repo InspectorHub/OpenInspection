@@ -7,37 +7,42 @@ on:
   workflow_dispatch:
     inputs:
       target:
-        description: 'Deployment target'
+        description: 'Deployment target (standalone = your own instance; saas = the hosted deployment)'
         type: choice
         options:
-          - saas
           - standalone
-        default: saas
-      # Forks deploying their own instance fill these in at dispatch time
-      # (db name, /status URL, baseline key, wrangler config, migrate script).
-      # Defaults are the InspectorHub SaaS values, so a maintainer dispatch
-      # needs no input changes. GitHub does not allow `vars` in input
-      # defaults, so forks must supply their values when dispatching.
+          - saas
+        default: standalone
+      # The five inputs below default blank and are resolved per target by
+      # the "Resolve deployment settings" step: a blank input takes the
+      # target's own value, so dispatching either target needs no input
+      # changes in the common case. The defaults live in that step rather
+      # than here because GitHub does not allow `vars` in input defaults,
+      # and a standalone fork's db name / status URL are its own — they
+      # come from the dispatch input or the DEPLOY_DB_NAME /
+      # DEPLOY_STATUS_URL repository variables, never from a value baked
+      # into this file. Fill an input in only to override the resolved
+      # value for one dispatch.
       db_name:
-        description: 'D1 database name bound as DB (your own instance)'
+        description: 'D1 database name bound as DB (blank: target default; standalone reads input or DEPLOY_DB_NAME variable)'
         type: string
-        default: 'openinspection-db-saas-us'
+        default: ''
       status_url:
-        description: 'Worker /status URL, used to confirm the deployed commit'
+        description: 'Worker /status URL, used to confirm the deployed commit (blank: target default; standalone reads input or DEPLOY_STATUS_URL variable)'
         type: string
-        default: 'https://app.inspectorhub.io/status'
+        default: ''
       baseline_key:
-        description: 'Key in scripts/migration-lag-baseline.json for this deployment. InspectorHub SaaS uses saas; a fresh fork must override to local-d1 (empty allowlist).'
+        description: 'Key in scripts/migration-lag-baseline.json for this deployment (blank: local-d1 for standalone, saas for the hosted deployment)'
         type: string
-        default: 'saas'
+        default: ''
       wrangler_config:
-        description: 'Wrangler config file written/used for this deploy'
+        description: 'Wrangler config file written/used for this deploy (blank: wrangler.local.jsonc for standalone, wrangler.saas.jsonc for the hosted deployment)'
         type: string
-        default: 'wrangler.saas.jsonc'
+        default: ''
       migrate_cmd:
-        description: 'npm script invocation that applies migrations for this target (script name, optionally followed by -- <args>)'
+        description: 'npm script invocation that applies migrations for this target (blank: db:migrate -- remote for standalone, db:migrate -- saas-remote for the hosted deployment)'
         type: string
-        default: 'db:migrate -- saas-remote'
+        default: ''
 
 permissions:
   contents: read
@@ -76,6 +81,69 @@ jobs:
             echo "::error::Refusing to deploy from $DISPATCH_REF; this workflow only deploys main."
             exit 1
           fi
+
+      - name: Resolve deployment settings
+        env:
+          # Inputs and variables arrive through env:, never interpolated
+          # into the script text (dispatcher-controlled values).
+          DEPLOY_TARGET: ${{ inputs.target }}
+          INPUT_DB_NAME: ${{ inputs.db_name }}
+          INPUT_STATUS_URL: ${{ inputs.status_url }}
+          INPUT_BASELINE_KEY: ${{ inputs.baseline_key }}
+          INPUT_WRANGLER_CONFIG: ${{ inputs.wrangler_config }}
+          INPUT_MIGRATE_CMD: ${{ inputs.migrate_cmd }}
+          VAR_DB_NAME: ${{ vars.DEPLOY_DB_NAME }}
+          VAR_STATUS_URL: ${{ vars.DEPLOY_STATUS_URL }}
+        run: |
+          # Blank inputs resolve per target. The hosted (saas) target
+          # resolves to its production values, so selecting it needs no
+          # other input. A standalone deploy resolves to the local config,
+          # the local-d1 baseline and the remote migrate command; its db
+          # name and status URL are the fork's own, taken from the dispatch
+          # input first and the repository variable second. There is no
+          # baked-in fallback for those two: guessing would point the
+          # migration gate at somebody else's database, so a standalone
+          # dispatch without them stops here, before anything is checked
+          # out, built or deployed.
+          if [ "$DEPLOY_TARGET" = "saas" ]; then
+            db_name="${INPUT_DB_NAME:-openinspection-db-saas-us}"
+            status_url="${INPUT_STATUS_URL:-https://app.inspectorhub.io/status}"
+            baseline_key="${INPUT_BASELINE_KEY:-saas}"
+            wrangler_config="${INPUT_WRANGLER_CONFIG:-wrangler.saas.jsonc}"
+            migrate_cmd="${INPUT_MIGRATE_CMD:-db:migrate -- saas-remote}"
+          else
+            db_name="${INPUT_DB_NAME:-$VAR_DB_NAME}"
+            status_url="${INPUT_STATUS_URL:-$VAR_STATUS_URL}"
+            baseline_key="${INPUT_BASELINE_KEY:-local-d1}"
+            wrangler_config="${INPUT_WRANGLER_CONFIG:-wrangler.local.jsonc}"
+            migrate_cmd="${INPUT_MIGRATE_CMD:-db:migrate -- remote}"
+            missing=""
+            [ -n "$db_name" ] || missing="db_name (or the DEPLOY_DB_NAME repository variable)"
+            [ -n "$status_url" ] || missing="${missing:+$missing; }status_url (or the DEPLOY_STATUS_URL repository variable)"
+            if [ -n "$missing" ]; then
+              echo "::error::Standalone deploy is missing: ${missing}. Fill the dispatch input(s), or set the repository variable(s) once under Settings > Secrets and variables > Actions > Variables. If you meant to deploy the hosted instance instead, re-run this workflow with target=saas."
+              exit 1
+            fi
+          fi
+          # The four single-token values are written to $GITHUB_ENV below;
+          # whitespace in one is always a typo (and a newline would inject
+          # extra environment entries), so refuse it here.
+          for value in "$db_name" "$status_url" "$baseline_key" "$wrangler_config"; do
+            case "$value" in
+              *[[:space:]]*)
+                echo "::error::Resolved deployment setting '$value' contains whitespace; check the dispatch inputs and repository variables."
+                exit 1
+                ;;
+            esac
+          done
+          {
+            echo "DEPLOY_DB_NAME=$db_name"
+            echo "DEPLOY_STATUS_URL=$status_url"
+            echo "DEPLOY_BASELINE_KEY=$baseline_key"
+            echo "DEPLOY_WRANGLER_CONFIG=$wrangler_config"
+            echo "DEPLOY_MIGRATE_CMD=$migrate_cmd"
+          } >> "$GITHUB_ENV"
+          echo "Resolved $DEPLOY_TARGET deploy: db=$db_name status=$status_url baseline=$baseline_key config=$wrangler_config migrate='$migrate_cmd'"
 
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -156,14 +224,14 @@ jobs:
           # script, so multi-line JSON with quotes is safe there.
           if [ "$DEPLOY_TARGET" = "saas" ]; then
             if [ -z "$WRANGLER_SAAS_JSONC" ]; then
-              echo "::error::WRANGLER_SAAS_JSONC secret is not set. Add it in repo/org Settings first (entire contents of the local gitignored wrangler.saas.jsonc)."
+              echo "::error::WRANGLER_SAAS_JSONC secret is not set. Add it in repo/org Settings first (entire contents of the local gitignored wrangler.saas.jsonc). If you meant to deploy your own standalone instance instead, re-run this workflow with target=standalone."
               exit 1
             fi
             printf '%s' "$WRANGLER_SAAS_JSONC" > wrangler.saas.jsonc
           elif [ -n "$WRANGLER_LOCAL_JSONC" ]; then
             printf '%s' "$WRANGLER_LOCAL_JSONC" > wrangler.local.jsonc
           else
-            echo "::error::WRANGLER_LOCAL_JSONC secret is not set. Standalone dispatches need it (entire contents of the local gitignored wrangler.local.jsonc holding your real D1/KV/R2 ids). The committed wrangler.jsonc placeholders are only provisioned at deploy time by the Deploy to Cloudflare button / Workers Builds, not by the plain wrangler deploy this workflow runs."
+            echo "::error::WRANGLER_LOCAL_JSONC secret is not set. Standalone dispatches need it (entire contents of the local gitignored wrangler.local.jsonc holding your real D1/KV/R2 ids). The committed wrangler.jsonc placeholders are only provisioned at deploy time by the Deploy to Cloudflare button / Workers Builds, not by the plain wrangler deploy this workflow runs. If you meant to deploy the hosted instance instead, re-run this workflow with target=saas."
             exit 1
           fi
 
@@ -196,19 +264,18 @@ jobs:
         env:
           # Public repo — keep wrangler from printing the live DB/binding table.
           WRANGLER_LOG: error
-          # Deployment-specific values from workflow inputs, which a fork
-          # supplies when dispatching. The script reads these env vars.
-          DEPLOY_DB_NAME: ${{ inputs.db_name }}
-          DEPLOY_STATUS_URL: ${{ inputs.status_url }}
-          DEPLOY_BASELINE_KEY: ${{ inputs.baseline_key }}
-          DEPLOY_WRANGLER_CONFIG: ${{ inputs.wrangler_config }}
-          DEPLOY_MIGRATE_CMD: ${{ inputs.migrate_cmd }}
+          # Deployment-specific values (DEPLOY_DB_NAME, DEPLOY_STATUS_URL,
+          # DEPLOY_BASELINE_KEY, DEPLOY_WRANGLER_CONFIG, DEPLOY_MIGRATE_CMD)
+          # were resolved per target by the "Resolve deployment settings"
+          # step and exported through $GITHUB_ENV; the script reads them
+          # from the environment and has no built-in defaults of its own.
         # Applies pending D1 migrations only after two fail-closed preflight
         # checks pass: lag (which committed migrations the DB has not applied)
         # and ordering (SOP §3 — the commit that introduced each pending
         # migration must already be in the deployed worker). The code was just
         # deployed, so /status reports the new commit; --expect-deployed makes
         # the script wait for it before judging, avoiding a stale worker read.
-        # No pending migrations is a no-op. Works for both SaaS and a fork's
-        # standalone instance via the inputs above.
+        # No pending migrations is a no-op. Works for both the hosted
+        # deployment and a fork's standalone instance via the resolved
+        # settings above.
         run: npm run db:migrate -- saas-guarded --expect-deployed "$GITHUB_SHA"

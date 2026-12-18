@@ -14,7 +14,22 @@ export function isComplianceChannel(v: string): v is ComplianceChannel {
 export interface ProvisionInput {
   tenantId: string;
   channel: ComplianceChannel;
-  businessInfo: { legalName: string; address: string; repName: string; areaCode?: string | undefined; email?: string | undefined };
+  businessInfo: {
+    legalName: string;
+    address: string;
+    repName: string;
+    areaCode?: string | undefined;
+    email?: string | undefined;
+    // Structured business details a carrier filing may require verbatim
+    // (Telnyx toll-free verification). Optional in the shape because not
+    // every channel needs them; a channel that does must refuse to submit
+    // without them rather than substitute placeholder values.
+    city?: string | undefined;
+    state?: string | undefined;
+    zip?: string | undefined;
+    website?: string | undefined;
+    contactPhone?: string | undefined;
+  };
   statusCallbackUrl?: string | undefined;
 }
 

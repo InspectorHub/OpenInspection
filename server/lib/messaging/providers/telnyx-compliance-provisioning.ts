@@ -61,6 +61,29 @@ export async function assignToCampaign(client: TelnyxComplianceClient, campaignI
 }
 
 /**
+ * Business details the toll-free verification filing requires, named for the
+ * error message. Empty or whitespace-only counts as missing, and the
+ * representative needs a last name because the filing carries first and last
+ * separately — duplicating the first name would file a name nobody supplied.
+ */
+function missingTollfreeBusinessInfo(businessInfo: ProvisionInput['businessInfo']): string[] {
+    const present = (v: string | undefined) => Boolean(v?.trim());
+    const missing: string[] = [];
+    if (!present(businessInfo.legalName)) missing.push('legal name');
+    if (!present(businessInfo.address)) missing.push('street address');
+    if (!present(businessInfo.city)) missing.push('city');
+    if (!present(businessInfo.state)) missing.push('state');
+    if (!present(businessInfo.zip)) missing.push('ZIP code');
+    if (!present(businessInfo.email)) missing.push('contact email');
+    if (!present(businessInfo.contactPhone)) missing.push('contact phone');
+    if (!present(businessInfo.website)) missing.push('website');
+    const repParts = (businessInfo.repName ?? '').trim().split(/\s+/).filter(Boolean);
+    if (repParts.length === 0) missing.push('representative name');
+    else if (repParts.length === 1) missing.push('representative last name');
+    return missing;
+}
+
+/**
  * Idempotent toll-free verification orchestrator. Step ordering:
  *
  *   messaging profile → toll-free number (buy) → TFV submission
@@ -70,14 +93,27 @@ export async function assignToCampaign(client: TelnyxComplianceClient, campaignI
  * complianceStatus after a full run = 'tfv_pending'. 'approved' is set
  * asynchronously by webhook / sync poll (Task 3), never here.
  *
- * NOTE: businessInfo is intentionally sparse for LIVE registration (no EIN /
- * full structured address / contact phone). Literal defaults are used where
- * businessInfo cannot supply the required fields — this is a tracked
- * LIVE-prerequisite gap, not a concern for orchestration correctness.
+ * The verification filing carries the tenant's own business details
+ * verbatim, so incomplete businessInfo refuses the run before anything is
+ * created or bought: no placeholder city/state/ZIP, website, contact email
+ * or phone is ever substituted for a value the tenant did not supply. A
+ * resume whose verification was already submitted (tfvSid persisted) is not
+ * re-checked — there is nothing left to submit.
  */
 export async function provisionTollfree(client: TelnyxComplianceClient, input: ProvisionInput, store: ComplianceStateStore): Promise<ComplianceSnapshot> {
     const { tenantId, businessInfo, statusCallbackUrl } = input;
-    let row = (await store.load(tenantId)) ?? (await store.init(tenantId, 'telnyx'));
+    let row = await store.load(tenantId);
+    if (!row?.tfvSid) {
+        const missing = missingTollfreeBusinessInfo(businessInfo);
+        if (missing.length) {
+            throw new Error(
+                `Telnyx toll-free verification not submitted: business information is incomplete `
+                + `(missing ${missing.join(', ')}). Complete the business details and retry; `
+                + `no placeholder values are sent to the carrier.`,
+            );
+        }
+    }
+    row ??= await store.init(tenantId, 'telnyx');
 
     // Step 1: messaging profile — the sending container the bought toll-free
     // number is ordered into. Same API call as sp10dlc Step 4.
@@ -105,26 +141,23 @@ export async function provisionTollfree(client: TelnyxComplianceClient, input: P
     // `VerificationRequestEgress.verificationRequestId` is absent from the
     // status/retrieve response, so it cannot be the match key).
     if (!row.tfvSid) {
-        const repParts = (businessInfo.repName ?? '').trim().split(/\s+/);
-        const firstName = repParts[0] ?? '';
-        const lastName = repParts.length > 1 ? repParts.slice(1).join(' ') : firstName;
+        // Completeness was checked before Step 1, so every field read here is
+        // present; the non-null assertions restate that check for the compiler.
+        const repParts = businessInfo.repName.trim().split(/\s+/);
+        const firstName = repParts[0]!;
+        const lastName = repParts.slice(1).join(' ');
 
         const tfv = await client.messagingTollfree.verification.requests.create({
-            businessName: businessInfo.legalName,
-            businessAddr1: businessInfo.address,
-            // Structured city/state/zip not available from businessInfo — literal
-            // defaults used here; LIVE registration requires enrichment before submit.
-            businessCity: 'Austin',
-            businessState: 'Texas',
-            businessZip: '78701',
-            businessContactEmail: businessInfo.email ?? '',
+            businessName: businessInfo.legalName.trim(),
+            businessAddr1: businessInfo.address.trim(),
+            businessCity: businessInfo.city!.trim(),
+            businessState: businessInfo.state!.trim(),
+            businessZip: businessInfo.zip!.trim(),
+            businessContactEmail: businessInfo.email!.trim(),
             businessContactFirstName: firstName,
             businessContactLastName: lastName,
-            // Use the bought toll-free line as the business contact number — the
-            // only E.164 we have at this stage. LIVE prerequisite: supply a direct
-            // contact phone via businessInfo enrichment.
-            businessContactPhone: row.provisionedNumber!,
-            corporateWebsite: 'https://inspectorhub.io',
+            businessContactPhone: businessInfo.contactPhone!.trim(),
+            corporateWebsite: businessInfo.website!.trim(),
             messageVolume: '10,000',
             useCase: 'Real Estate Services',
             useCaseSummary: 'Inspection scheduling, report delivery, and follow-up notifications for residential and commercial property inspections.',

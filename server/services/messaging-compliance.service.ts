@@ -6,7 +6,7 @@ import { logger } from '../lib/logger';
 import type { ComplianceEvent } from '../lib/sms/compliance-webhook';
 import type { UserSyncOutbox } from '../lib/integration/user-sync';
 import { D1ComplianceStateStore } from '../lib/messaging/compliance-state-store';
-import type { ComplianceProvider, ComplianceProviderId } from '../lib/messaging/compliance-provider';
+import type { ComplianceProvider, ComplianceProviderId, ProvisionInput } from '../lib/messaging/compliance-provider';
 import { resolveComplianceProvider, type ComplianceResolverEnv } from '../lib/sms/resolve-compliance-provider';
 import { persistWizardLegalName } from '../lib/sms/persist-legal-name';
 
@@ -120,13 +120,7 @@ export class MessagingComplianceService {
      */
     async provision(
         tenantId: string,
-        businessInfo: {
-            legalName: string;
-            address: string;
-            repName: string;
-            areaCode?: string | undefined;
-            email?: string | undefined;
-        },
+        businessInfo: ProvisionInput['businessInfo'],
         channel: 'sp10dlc' | 'tollfree',
         provider: ComplianceProvider,
         statusCallbackUrl?: string,

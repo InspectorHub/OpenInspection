@@ -52,10 +52,18 @@ export const SmsComplianceResponseSchema = z.object({
 export const SmsComplianceProvisionSchema = z.object({
     businessInfo: z.object({
         legalName: z.string().min(1).describe('Legal business name for TCR/TFV registration.'),
-        address: z.string().min(1).describe('Business address (street, city, state, ZIP).'),
-        repName: z.string().min(1).describe('Authorized representative name.'),
+        address: z.string().min(1).describe('Business street address.'),
+        repName: z.string().min(1).describe('Authorized representative name (first and last).'),
         areaCode: z.string().optional().describe('Preferred area code for number search (optional).'),
-        email: z.string().email().optional().describe('Contact email for Twilio notifications (optional).'),
+        email: z.string().email().optional().describe('Business contact email (required for toll-free verification).'),
+        // Structured details the Telnyx toll-free verification filing carries
+        // verbatim. Optional in the schema because the 10DLC channel does not
+        // need them; the tollfree path refuses to submit without them.
+        city: z.string().min(1).optional().describe('Business city (required for toll-free verification).'),
+        state: z.string().min(1).optional().describe('Business state (required for toll-free verification).'),
+        zip: z.string().min(1).optional().describe('Business ZIP code (required for toll-free verification).'),
+        website: z.string().url().optional().describe('Business website URL (required for toll-free verification).'),
+        contactPhone: z.string().min(1).optional().describe('Business contact phone in E.164 form (required for toll-free verification).'),
     }),
     channel: z.enum(['sp10dlc', 'tollfree']).describe('Registration channel: sp10dlc or tollfree.'),
 }).openapi('SmsComplianceProvision');
