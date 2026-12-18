@@ -887,7 +887,13 @@ describe('Managed compliance admin endpoints (Task 6)', () => {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify({
-                businessInfo: { legalName: 'Acme Inc', address: '1 Main St, City, ST 12345', repName: 'Jane Doe', email: 'jane@acme.com' },
+                // Complete business details: the Telnyx toll-free path refuses
+                // to submit (or buy anything) on incomplete information.
+                businessInfo: {
+                    legalName: 'Acme Inc', address: '1 Main St', repName: 'Jane Doe', email: 'jane@acme.com',
+                    city: 'Denver', state: 'Colorado', zip: '80202',
+                    website: 'https://acme.example.com', contactPhone: '+13035550100',
+                },
                 channel: 'tollfree',
             }),
         }, env, execCtx);
