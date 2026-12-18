@@ -158,10 +158,10 @@ npm run deploy
 only then deploys the Worker — see [Deploy the Worker](#deploy-the-worker). It
 is not a raw `wrangler deploy`.
 
-**GitHub Actions.** Trigger this repository's `Deploy` workflow in your fork
-with `target=standalone`. The next section covers the one-time secrets and the
-dispatch inputs a fork must supply; the workflow deploys the code first and
-applies migrations afterwards, behind safety gates.
+**GitHub Actions.** Trigger this repository's `Deploy` workflow in your fork;
+`target` defaults to `standalone`, your own instance. The next section covers
+the one-time secrets and variables a fork must supply; the workflow deploys
+the code first and applies migrations afterwards, behind safety gates.
 
 ### Deploy via GitHub Actions (fork-friendly)
 
@@ -175,18 +175,19 @@ This is the second way to deploy an update: run the build and deploy on GitHub's
 2. Add repository secrets (**Settings → Secrets and variables → Actions → Secrets**):
    - `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` — your own Cloudflare credentials. The token also needs to write Worker secrets, because the deploy chain's ensure steps put the JWT keyring (and, when missing, `SETUP_CODE`) through `wrangler secret put`.
    - `WRANGLER_LOCAL_JSONC` — required for a standalone dispatch, not optional: the full contents of the `wrangler.local.jsonc` holding your real D1/KV/R2 ids (generate it with the one local `npm run setup -- cloudflare` run above). The committed placeholder ids are only provisioned at deploy time by the Deploy to Cloudflare button, not by the plain `wrangler deploy` this workflow runs — a dispatch without this secret fails on the placeholder D1 id.
-3. Set the first-run gate on the Worker yourself, locally: `wrangler secret put SETUP_CODE`. **Never let a workflow generate one for you** — a public fork's Actions logs are world-readable, so a generated code would be exposed to anyone. The workflow deliberately never generates or prints it; until you set it, `/setup` stays closed. See [First-run setup code](#first-run-setup-code).
-4. Commit your config to `main` through a pull request and let CI go green. The workflow refuses commits with no merged PR or with any failing check run.
+3. Add repository variables (**Settings → Secrets and variables → Actions → Variables**) so dispatches need no input changes: `DEPLOY_DB_NAME` — your D1 database name bound as `DB` (e.g. `my-inspections-db`); `DEPLOY_STATUS_URL` — your deployed Worker's `/status`, e.g. `https://inspect.example.com/status`. These two are your instance's own values, so the workflow has no built-in default for them: a standalone dispatch that finds neither the variable nor the matching dispatch input stops immediately, before anything is built or deployed, and says which one is missing.
+4. Set the first-run gate on the Worker yourself, locally: `wrangler secret put SETUP_CODE`. **Never let a workflow generate one for you** — a public fork's Actions logs are world-readable, so a generated code would be exposed to anyone. The workflow deliberately never generates or prints it; until you set it, `/setup` stays closed. See [First-run setup code](#first-run-setup-code).
+5. Commit your config to `main` through a pull request and let CI go green. The workflow refuses commits with no merged PR or with any failing check run.
 
-**Dispatch** (*Actions → Deploy → Run workflow*) with `target=standalone` and these inputs:
+**Dispatch** (*Actions → Deploy → Run workflow*). `target` defaults to `standalone` (your own instance); the other choice, `saas`, is this project's hosted deployment and resolves to its production values with no further input. The five remaining inputs default blank and are resolved per target — fill one in only to override the resolved value for a single dispatch:
 
-| Input | What to put |
-|---|---|
-| `db_name` | Your D1 database name bound as `DB` (e.g. `my-inspections-db`) |
-| `status_url` | Your deployed Worker's `/status`, e.g. `https://inspect.example.com/status` |
-| `baseline_key` | `local-d1` — correct for a fresh database with only `0000_baseline.sql`. The workflow default is tuned for this project's own deployment; a fork must override it. |
-| `wrangler_config` | `wrangler.local.jsonc` |
-| `migrate_cmd` | `db:migrate -- remote` |
+| Input | Blank resolves to (standalone) | Override when |
+|---|---|---|
+| `db_name` | The `DEPLOY_DB_NAME` repository variable (required: input or variable) | Deploying a different database than the variable names |
+| `status_url` | The `DEPLOY_STATUS_URL` repository variable (required: input or variable) | The Worker's `/status` moved |
+| `baseline_key` | `local-d1` — correct for a fresh database with only `0000_baseline.sql` | Your database has its own entry in `scripts/migration-lag-baseline.json` (see below) |
+| `wrangler_config` | `wrangler.local.jsonc` | Your config file has another name |
+| `migrate_cmd` | `db:migrate -- remote` | Migrations apply through a different npm script invocation |
 
 **How this differs from `npm run deploy`:** the workflow deploys the code **first**, then a guarded migration step checks lag and SOP §3 ordering (the commit introducing each migration must already be in the deployed worker) before applying migrations. This avoids running a contract migration against old code. Local `npm run deploy` keeps the simpler build → migrate → deploy order for single-operator use.
 

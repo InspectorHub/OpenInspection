@@ -14,6 +14,13 @@ const renderPreflight = mod.renderPreflight as (a: {
     bookmark: string | null;
 }) => string;
 const matchesDeployed = mod.matchesDeployed as (seen: string, expected: string | null) => boolean;
+const resolveDeployConfig = mod.resolveDeployConfig as (
+    env?: Record<string, string>,
+    argv?: string[],
+) => {
+    dbName: string; statusUrl: string; baselineKey: string;
+    wranglerConfig: string; migrateCmd: string; expectDeployed: string | null;
+};
 
 describe('matchesDeployed', () => {
     it('matches a 7-char /status short SHA against the full workflow SHA', () => {
@@ -123,5 +130,49 @@ describe('renderPreflight', () => {
         expect(text).toContain('a.sql');
         expect(text).toContain('FAIL');
         expect(text).toContain('bm-123');
+    });
+});
+
+describe('resolveDeployConfig', () => {
+    const ENV = {
+        DEPLOY_DB_NAME: 'my-inspections-db',
+        DEPLOY_STATUS_URL: 'https://inspect.example.com/status',
+        DEPLOY_BASELINE_KEY: 'local-d1',
+        DEPLOY_WRANGLER_CONFIG: 'wrangler.local.jsonc',
+        DEPLOY_MIGRATE_CMD: 'db:migrate -- remote',
+    };
+
+    it('reads the deployment config from the DEPLOY_* env vars', () => {
+        expect(resolveDeployConfig(ENV, [])).toEqual({
+            dbName: 'my-inspections-db',
+            statusUrl: 'https://inspect.example.com/status',
+            baselineKey: 'local-d1',
+            wranglerConfig: 'wrangler.local.jsonc',
+            migrateCmd: 'db:migrate -- remote',
+            expectDeployed: null,
+        });
+    });
+
+    it('lets CLI flags win over env vars and carries --expect-deployed', () => {
+        const config = resolveDeployConfig(ENV, [
+            '--db-name', 'other-db', '--expect-deployed', 'abc1234',
+        ]);
+        expect(config.dbName).toBe('other-db');
+        expect(config.expectDeployed).toBe('abc1234');
+    });
+
+    it('has no built-in default: an empty env names every missing value', () => {
+        expect(() => resolveDeployConfig({}, [])).toThrow(
+            /missing deployment config: DEPLOY_DB_NAME \(or --db-name\), DEPLOY_STATUS_URL \(or --status-url\), DEPLOY_BASELINE_KEY \(or --baseline-key\), DEPLOY_WRANGLER_CONFIG \(or --wrangler-config\), DEPLOY_MIGRATE_CMD \(or --migrate-cmd\)/,
+        );
+    });
+
+    it('treats empty-string env values as missing, not as a target', () => {
+        expect(() => resolveDeployConfig({ ...ENV, DEPLOY_DB_NAME: '' }, []))
+            .toThrow(/missing deployment config: DEPLOY_DB_NAME/);
+    });
+
+    it('rejects unknown arguments', () => {
+        expect(() => resolveDeployConfig(ENV, ['--bogus'])).toThrow(/unknown argument: --bogus/);
     });
 });
