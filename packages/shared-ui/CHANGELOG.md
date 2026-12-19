@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.4.1](https://github.com/InspectorHub/OpenInspection/compare/shared-ui-v0.4.0...shared-ui-v0.4.1) (2026-12-18)
+## [0.4.1](https://github.com/InspectorHub/OpenInspection/compare/shared-ui-v0.4.0...shared-ui-v0.4.1) (2026-12-19)
 
 
 ### Bug Fixes
