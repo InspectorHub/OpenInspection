@@ -38,6 +38,63 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * Event types no longer show a default price of $0.00 to a manager who may not see company finances. The price is withheld from them, so the list now shows no price, the edit dialog hides the price field, and saving other changes leaves the stored price untouched instead of sending back a zero.
 * The delete dialogs no longer say signer records are erased with an inspection. Permanently deleting an inspection removes its agreements, but signer records and signing audit entries are kept; both the delete dialog and the recycle bin's permanent-delete confirmation now say so.
 
+## [2.12.0](https://github.com/InspectorHub/OpenInspection/compare/openinspection-v2.11.1...openinspection-v2.12.0) (2026-12-19)
+
+
+### Features
+
+* **agreements:** sign the agreement on site from the inspection hub ([8285df2](https://github.com/InspectorHub/OpenInspection/commit/8285df2e2d6f115e3ec103d7bd0ed86c1a05f6f0))
+* **agreements:** sign the agreement on site from the inspection hub ([5051ace](https://github.com/InspectorHub/OpenInspection/commit/5051ace8a098e91dde55416fd12fb7ea0962ba4f))
+* **hub-ui:** extract calendar helpers and views ([60c9121](https://github.com/InspectorHub/OpenInspection/commit/60c9121cc8352a6422220c04b4a94ece6fc71f42))
+* **hub-ui:** extract contacts surfaces ([5e075c7](https://github.com/InspectorHub/OpenInspection/commit/5e075c76b3318a2d7d3eca47beae206f0991abca))
+* **hub-ui:** extract inspection detail cards ([faee934](https://github.com/InspectorHub/OpenInspection/commit/faee934b299072b0930bbaf2c4f7338c6ee78511))
+* **hub-ui:** extract the new-inspection wizard ([f183ae1](https://github.com/InspectorHub/OpenInspection/commit/f183ae1e96f25f089d3ee06e70cbe53289872410))
+* **hub-ui:** extract wizard, contacts, calendar and inspection detail surfaces ([962f64b](https://github.com/InspectorHub/OpenInspection/commit/962f64b667d512def9823086a3d51f59aba41921))
+* **invoices:** name the unconfirmed-overpayment refusal with its own error code ([6c82def](https://github.com/InspectorHub/OpenInspection/commit/6c82def0fb1d9285426152fe8447b8943316f11e))
+* **invoices:** name the unconfirmed-overpayment refusal with its own error code ([c893483](https://github.com/InspectorHub/OpenInspection/commit/c893483e23c9af16f7d429210701c82034513556))
+* **messages:** attach files in contact conversations ([da121ec](https://github.com/InspectorHub/OpenInspection/commit/da121ec7190a84ef089a9933afe43be14417c1b1))
+* **notifications:** deliver staff notifications as push to registered devices ([d329b38](https://github.com/InspectorHub/OpenInspection/commit/d329b383e7688835ed379c2dd6722ed48c61188d))
+* **notifications:** push delivery to registered devices, and attachments in contact conversations ([0aa4f95](https://github.com/InspectorHub/OpenInspection/commit/0aa4f95795ebd222783134c1e2262049cf3a5bc9))
+* **packages:** publish shared-ui and extract hub-ui surfaces ([8110cdc](https://github.com/InspectorHub/OpenInspection/commit/8110cdc6f2698d794e15d161d72fa640c2635cb2))
+* **packages:** publish shared-ui and extract hub-ui surfaces ([d8869b7](https://github.com/InspectorHub/OpenInspection/commit/d8869b7c472e9c95a643d918434a1984dece9ce9))
+
+
+### Bug Fixes
+
+* **agent:** booking links on this deployment's own origin, private-tracker citations removed, references updated ([423b9fc](https://github.com/InspectorHub/OpenInspection/commit/423b9fc109377fc28c185f11ddf45d9c770eb25f))
+* **agent:** build booking links on this deployment's own origin ([dbd1524](https://github.com/InspectorHub/OpenInspection/commit/dbd15242758b6c2307d5e7c779b965de9dfcc0d0))
+* **agreements:** keep the hub page hook and gate baselines in bounds ([65c2610](https://github.com/InspectorHub/OpenInspection/commit/65c26105b8650f4702522260a51fdf71fe336caa))
+* **agreements:** keep the signature pad inside its boundary ([d49f509](https://github.com/InspectorHub/OpenInspection/commit/d49f5098e8a4df8ef3f6964e275485bfb8812459))
+* **agreements:** update the manifests the pad move left behind ([39254a9](https://github.com/InspectorHub/OpenInspection/commit/39254a9393bc9ced2a33a90099be698be6d44ba6))
+* **ci:** fetch .nvmrc in publish jobs so setup-node can read it ([ae97166](https://github.com/InspectorHub/OpenInspection/commit/ae97166ff3e3cd294e2d80910fac76fb878b61ae))
+* **ci:** fetch .nvmrc in publish jobs so setup-node can read it ([8443eda](https://github.com/InspectorHub/OpenInspection/commit/8443eda5d993d2d28a055095a1ed262992e6ed1a))
+* **contacts:** include the stated language in the contact detail ([7f44322](https://github.com/InspectorHub/OpenInspection/commit/7f44322012d272db9e54b42679fe60aceda7d0bf))
+* **contacts:** include the stated language in the contact detail ([a43033a](https://github.com/InspectorHub/OpenInspection/commit/a43033a562874dfedd70af30efd47e8ce6ace5b3))
+* **deploy:** avoid nested npm in deploy scripts on Windows ([a9e2606](https://github.com/InspectorHub/OpenInspection/commit/a9e2606127e6bdf16d64fe5cc8fe286a01cef444))
+* **deploy:** avoid nested npm in deploy scripts on Windows ([952e555](https://github.com/InspectorHub/OpenInspection/commit/952e55520c61271869696e5127789e1ee5b9bb43))
+* **deploy:** default deploys to standalone, and refuse Telnyx toll-free filings on placeholder business details ([f77f6c1](https://github.com/InspectorHub/OpenInspection/commit/f77f6c1d932d3ac21c02be0c03db34956370ec34))
+* **docs-shots:** do not reuse a stale dev server for captures ([7fb6794](https://github.com/InspectorHub/OpenInspection/commit/7fb6794b7fefc21b80f6d849b5454bedba6035a4))
+* **docs-shots:** do not reuse a stale dev server for captures ([5ee2f04](https://github.com/InspectorHub/OpenInspection/commit/5ee2f0403b57bb3e104801c874746ba82ae1ca50))
+* **docs-shots:** pin captures to the standalone config ([c4970bd](https://github.com/InspectorHub/OpenInspection/commit/c4970bd9f99d1a7e21d3494a045a7784fe4f42dc))
+* **docs-shots:** pin captures to the standalone config ([7b467c6](https://github.com/InspectorHub/OpenInspection/commit/7b467c68b9e7218fe5f376739d961b075357422c))
+* **docs-shots:** wait on readiness, not a transient save status ([1d63128](https://github.com/InspectorHub/OpenInspection/commit/1d63128c6d7fc101ebf6c9759067e449efa4e1e8))
+* **docs-shots:** wait on readiness, not a transient save status ([7b2912a](https://github.com/InspectorHub/OpenInspection/commit/7b2912a3a568489de05d513980e1095e0c2c684a))
+* **e2e:** seed tenants predate the outbound cooling window ([b26b6df](https://github.com/InspectorHub/OpenInspection/commit/b26b6dfe16dca532f9a907129e7e949da264af33))
+* **e2e:** seed tenants predate the outbound cooling window ([9605161](https://github.com/InspectorHub/OpenInspection/commit/96051610fcea53a7735ea12a98a0566b2b2d5944))
+* **hub-ui:** follow the moved helpers in gates and test resolvers ([cd180dd](https://github.com/InspectorHub/OpenInspection/commit/cd180dd006d40f8f56fedf1d7e5f1580a0c26bb6))
+* **hub-ui:** satisfy lint gates for the extracted surfaces ([974163f](https://github.com/InspectorHub/OpenInspection/commit/974163fcad823c633d720166210e9dad8d09712b))
+* **invoices:** keep the route file under the size ratchet ([eae63f3](https://github.com/InspectorHub/OpenInspection/commit/eae63f3699af7e5879e294746537a7a81c8f3fa5))
+* **messaging:** refuse Telnyx toll-free verification on incomplete business information ([5312bd3](https://github.com/InspectorHub/OpenInspection/commit/5312bd3ac138ac9e3960d89daee791cc73d123fd))
+* **notifications:** declare the push job, thread routes and device index ([a44a696](https://github.com/InspectorHub/OpenInspection/commit/a44a696c976ead1ebf409c50b9102134b09fe56b))
+* **notifications:** keep push constants module-private ([0951da2](https://github.com/InspectorHub/OpenInspection/commit/0951da225872134d25a2fb91f7f138d326569a6d))
+* **packages:** wire hub-ui into the release and submit-guard checks ([534f077](https://github.com/InspectorHub/OpenInspection/commit/534f07733164257a76859980c14885cc31dc3b4b))
+* **scripts:** resolve the Playwright bin and update script-name assertions ([2398893](https://github.com/InspectorHub/OpenInspection/commit/2398893e2e12f01571966d2c2fd34949277a8354))
+
+
+### Performance Improvements
+
+* **types:** lower tsc heap ceilings to measured cold-run floor ([#633](https://github.com/InspectorHub/OpenInspection/issues/633)) ([d240e85](https://github.com/InspectorHub/OpenInspection/commit/d240e85476d174a9e4d3d5b8e9676895de948eb3))
+
 ## [2.11.1](https://github.com/InspectorHub/OpenInspection/compare/openinspection-v2.11.0...openinspection-v2.11.1) (2026-12-15)
 
 
