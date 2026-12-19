@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.1](https://github.com/InspectorHub/OpenInspection/compare/shared-ui-v0.4.0...shared-ui-v0.4.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* **agent:** booking links on this deployment's own origin, private-tracker citations removed, references updated ([423b9fc](https://github.com/InspectorHub/OpenInspection/commit/423b9fc109377fc28c185f11ddf45d9c770eb25f))
+
 ## [0.4.0](https://github.com/InspectorHub/OpenInspection/compare/shared-ui-v0.3.0...shared-ui-v0.4.0) (2026-12-17)
 
 
