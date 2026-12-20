@@ -15,6 +15,11 @@ import { pendingProps, PENDING_CLASS } from "@core/shared-ui";
 import { m } from "~/paraglide/messages";
 import { useSubmitLatch } from "~/hooks/useSubmitLatch";
 import { StatusTimeline, type ManagedComplianceData } from "./ManagedComplianceStatusTimeline";
+import {
+  validateSmsComplianceBusinessFields,
+  type SmsComplianceBusinessField,
+} from "~/lib/sms-compliance-business-info";
+import { ManagedComplianceBusinessFields } from "./ManagedComplianceBusinessFields";
 
 // Re-exported so existing import sites keep working: the data type lives in
 // ./ManagedComplianceStatusTimeline.tsx with the timeline that reads it.
@@ -45,9 +50,6 @@ interface Props {
 // Helpers
 // ---------------------------------------------------------------------------
 
-const inputCls =
-  "w-full h-9 px-3 rounded-md border border-ih-border bg-ih-bg-card text-[16px] text-ih-fg-1 placeholder:text-ih-fg-4 focus:border-ih-primary focus:shadow-ih-focus outline-none";
-
 const labelCls = "block text-[10px] font-bold uppercase tracking-[0.2em] text-ih-fg-3 mb-1";
 
 // Main wizard
@@ -76,18 +78,28 @@ export function ManagedComplianceWizard({ compliance, legalName, managedProvider
     areaCode: "",
     repName: "",
     email: "",
+    city: "",
+    state: "",
+    zip: "",
+    website: "",
+    contactPhone: "",
     channel: "sp10dlc" as "sp10dlc" | "tollfree",
   });
+  const tollfree = fields.channel === "tollfree";
 
-  function fieldError(name: keyof typeof fields): string | undefined {
+  function fieldError(name: SmsComplianceBusinessField): string | undefined {
     if (!attempted) return undefined;
-    if (name === "legalName" && !fields.legalName.trim()) return "Required.";
-    if (name === "address" && !fields.address.trim()) return "Required.";
-    if (name === "repName" && !fields.repName.trim()) return "Required.";
-    if (name === "email" && fields.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fields.email)) {
-      return "Enter a valid email address.";
+    const { channel, ...businessFields } = fields;
+    const code = validateSmsComplianceBusinessFields(businessFields, channel)[name];
+    switch (code) {
+      case "required": return m.settings_mcw_required();
+      case "email": return m.settings_mcw_email_invalid();
+      case "rep_full_name": return m.settings_mcw_rep_full_name();
+      case "zip": return m.settings_mcw_zip_invalid();
+      case "website": return m.settings_mcw_website_invalid();
+      case "contact_phone": return m.settings_mcw_contact_phone_invalid();
+      default: return undefined;
     }
-    return undefined;
   }
 
   function onChange(name: keyof typeof fields) {
@@ -218,96 +230,12 @@ export function ManagedComplianceWizard({ compliance, legalName, managedProvider
             </div>
           </div>
 
-          {/* Fields: legal name + rep */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label htmlFor="mcw-legalName" className={labelCls}>{m.settings_mcw_legal_name_label()}</label>
-              <input
-                id="mcw-legalName"
-                name="legalName"
-                type="text" autoCapitalize="words"
-                value={fields.legalName}
-                onChange={onChange("legalName")}
-                placeholder={m.settings_mcw_legal_name_placeholder()}
-                autoComplete="organization"
-                className={`${inputCls}${fieldError("legalName") ? " border-ih-bad" : ""}`}
-              />
-              {fieldError("legalName") && (
-                <p className="text-[11px] text-ih-bad-fg mt-1">{fieldError("legalName")}</p>
-              )}
-            </div>
-            <div>
-              <label htmlFor="mcw-repName" className={labelCls}>{m.settings_mcw_rep_name_label()}</label>
-              <input
-                id="mcw-repName"
-                name="repName"
-                type="text" autoCapitalize="words"
-                value={fields.repName}
-                onChange={onChange("repName")}
-                placeholder={m.settings_mcw_rep_name_placeholder()}
-                autoComplete="name"
-                className={`${inputCls}${fieldError("repName") ? " border-ih-bad" : ""}`}
-              />
-              {fieldError("repName") && (
-                <p className="text-[11px] text-ih-bad-fg mt-1">{fieldError("repName")}</p>
-              )}
-            </div>
-          </div>
-
-          {/* Address */}
-          <div>
-            <label htmlFor="mcw-address" className={labelCls}>
-              {m.settings_mcw_address_label()}
-            </label>
-            <input
-              id="mcw-address"
-              name="address"
-              type="text"
-              value={fields.address}
-              onChange={onChange("address")}
-              placeholder={m.settings_mcw_address_placeholder()}
-              autoComplete="street-address"
-              className={`${inputCls}${fieldError("address") ? " border-ih-bad" : ""}`}
-            />
-            {fieldError("address") && (
-              <p className="text-[11px] text-ih-bad-fg mt-1">{fieldError("address")}</p>
-            )}
-          </div>
-
-          {/* Email + area code */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label htmlFor="mcw-email" className={labelCls}>{m.settings_mcw_email_label()}</label>
-              <input
-                id="mcw-email"
-                name="email"
-                type="email" inputMode="email" autoCapitalize="none" autoCorrect="off" spellCheck={false}
-                value={fields.email}
-                onChange={onChange("email")}
-                placeholder={m.settings_mcw_email_placeholder()}
-                autoComplete="email"
-                className={`${inputCls}${fieldError("email") ? " border-ih-bad" : ""}`}
-              />
-              {fieldError("email") && (
-                <p className="text-[11px] text-ih-bad-fg mt-1">{fieldError("email")}</p>
-              )}
-            </div>
-            <div>
-              <label htmlFor="mcw-areaCode" className={labelCls}>{m.settings_mcw_areacode_label()}</label>
-              <input
-                id="mcw-areaCode"
-                name="areaCode"
-                type="text" inputMode="numeric"
-                value={fields.areaCode}
-                onChange={onChange("areaCode")}
-                placeholder="415"
-                className={inputCls}
-              />
-              <p className="text-[11px] text-ih-fg-3 mt-1">
-                {m.settings_mcw_areacode_hint()}
-              </p>
-            </div>
-          </div>
+          <ManagedComplianceBusinessFields
+            fields={fields}
+            tollfree={tollfree}
+            onChange={onChange}
+            errorFor={fieldError}
+          />
 
           {/* Server-side action error */}
           {actionError && (

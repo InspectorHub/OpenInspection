@@ -255,7 +255,11 @@ describe("sms page action: no source choice", () => {
 });
 
 describe("sms page action: registration onboarding", () => {
-  const BUSINESS = { legalName: "Acme Inspection LLC", address: "123 Main St, Springfield, IL 62701", repName: "Jane Smith" };
+  const BUSINESS = { legalName: "Acme Inspection LLC", address: "123 Main St", repName: "Jane Smith" };
+  const TOLLFREE_FIELDS = {
+    email: "jane@acme.example.com", city: "Springfield", state: "IL", zip: "62701",
+    website: "acme.example.com", contactPhone: "(217) 555-0100",
+  };
 
   it("provision posts the business details and channel", async () => {
     const res = await action(actionArgs({ intent: "sms-compliance-provision", ...BUSINESS, email: "jane@acme.com", areaCode: "415", channel: "sp10dlc" }));
@@ -264,11 +268,57 @@ describe("sms page action: registration onboarding", () => {
   });
 
   it("leaves blank optional fields out", async () => {
-    await action(actionArgs({ intent: "sms-compliance-provision", ...BUSINESS, email: "", areaCode: "", channel: "tollfree" }));
+    await action(actionArgs({
+      intent: "sms-compliance-provision", ...BUSINESS, email: "", areaCode: "",
+      city: "", state: "", zip: "", website: "", contactPhone: "", channel: "sp10dlc",
+    }));
     const call = postProvision.mock.calls[0]![0] as { json: { businessInfo: Record<string, string>; channel: string } };
-    expect(call.json.businessInfo).not.toHaveProperty("email");
-    expect(call.json.businessInfo).not.toHaveProperty("areaCode");
-    expect(call.json.channel).toBe("tollfree");
+    expect(call.json.businessInfo).toEqual(BUSINESS);
+    expect(call.json.channel).toBe("sp10dlc");
+  });
+
+  it("provision for toll-free posts the structured business details, normalized", async () => {
+    const res = await action(actionArgs({ intent: "sms-compliance-provision", ...BUSINESS, ...TOLLFREE_FIELDS, channel: "tollfree" }));
+    expect(postProvision).toHaveBeenCalledWith({
+      json: {
+        businessInfo: {
+          ...BUSINESS, email: "jane@acme.example.com", city: "Springfield", state: "IL", zip: "62701",
+          website: "https://acme.example.com/", contactPhone: "+12175550100",
+        },
+        channel: "tollfree",
+      },
+    });
+    expect(res).toMatchObject({ intent: "sms-compliance-provision", ok: true });
+  });
+
+  it.each([["email"], ["city"], ["state"], ["zip"], ["website"], ["contactPhone"]])(
+    "refuses a toll-free registration missing %s without calling the API",
+    async (field) => {
+      const res = await action(actionArgs({
+        intent: "sms-compliance-provision", ...BUSINESS, ...TOLLFREE_FIELDS, [field]: "", channel: "tollfree",
+      }));
+      expect(postProvision).not.toHaveBeenCalled();
+      expect(res).toMatchObject({ ok: false, field });
+    },
+  );
+
+  it("refuses a single representative name for toll-free, but not for a local number", async () => {
+    const base = { intent: "sms-compliance-provision", ...BUSINESS, ...TOLLFREE_FIELDS, repName: "Jane" };
+    expect(await action(actionArgs({ ...base, channel: "tollfree" }))).toMatchObject({ ok: false, field: "repName" });
+    expect(postProvision).not.toHaveBeenCalled();
+    expect(await action(actionArgs({ ...base, channel: "sp10dlc" }))).toMatchObject({ ok: true });
+  });
+
+  it.each([
+    ["zip", "6270"],
+    ["website", "not a website"],
+    ["contactPhone", "555-0100"],
+  ])("refuses a malformed %s without calling the API", async (field, value) => {
+    const res = await action(actionArgs({
+      intent: "sms-compliance-provision", ...BUSINESS, ...TOLLFREE_FIELDS, [field]: value, channel: "sp10dlc",
+    }));
+    expect(postProvision).not.toHaveBeenCalled();
+    expect(res).toMatchObject({ ok: false, field });
   });
 
   it.each([["legalName"], ["address"], ["repName"]])("refuses a missing %s without calling the API", async (field) => {
@@ -298,12 +348,20 @@ describe("sms page action: registration onboarding", () => {
   });
 
   it("resubmit posts to the resubmit endpoint, and validates first", async () => {
-    const res = await action(actionArgs({ intent: "sms-compliance-resubmit", ...BUSINESS, channel: "tollfree" }));
-    expect(postResubmit).toHaveBeenCalledWith({ json: { businessInfo: BUSINESS, channel: "tollfree" } });
+    const res = await action(actionArgs({ intent: "sms-compliance-resubmit", ...BUSINESS, ...TOLLFREE_FIELDS, channel: "tollfree" }));
+    expect(postResubmit).toHaveBeenCalledWith({
+      json: {
+        businessInfo: {
+          ...BUSINESS, email: "jane@acme.example.com", city: "Springfield", state: "IL", zip: "62701",
+          website: "https://acme.example.com/", contactPhone: "+12175550100",
+        },
+        channel: "tollfree",
+      },
+    });
     expect(postProvision).not.toHaveBeenCalled();
     expect(res).toMatchObject({ ok: true });
     postResubmit.mockClear();
-    expect(await action(actionArgs({ intent: "sms-compliance-resubmit", ...BUSINESS, address: "", channel: "tollfree" }))).toMatchObject({ ok: false, field: "address" });
+    expect(await action(actionArgs({ intent: "sms-compliance-resubmit", ...BUSINESS, ...TOLLFREE_FIELDS, address: "", channel: "tollfree" }))).toMatchObject({ ok: false, field: "address" });
     expect(postResubmit).not.toHaveBeenCalled();
   });
 
