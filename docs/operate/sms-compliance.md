@@ -63,6 +63,8 @@ opted in, and nobody who says stop keeps getting texts.
 - **Toll-free:** TFV in your carrier console — business details, use case, opt-in flow, Privacy + Terms URLs.
 - **10DLC:** Brand + Campaign via TCR through your carrier — same policy URLs.
 
+Where a deployment files the registration for you, the Settings wizard collects the same details: legal name, street address, city, state, ZIP, website, contact email, contact phone and the authorized representative's full name. City, state, ZIP, website, contact email, contact phone and the representative's full name are required for toll-free verification, because the carrier filing carries them exactly as entered; a local 10DLC registration can leave them blank.
+
 **Sample use-case answer** (adapt to your brand):
 
 > We send transactional SMS about scheduled home inspections: appointment confirmations and reminders, report-ready notices, and related job updates. Consumers receive texts only after express opt-in and may reply STOP anytime. Business counterparties named on the inspection may receive transactional job texts based on an established business relationship; STOP is honored for all recipients. We retain consumer consent records. We do not sell or share mobile opt-in data.

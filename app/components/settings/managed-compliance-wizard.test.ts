@@ -113,3 +113,34 @@ describe('ManagedComplianceWizard render — carrier selector (Task 5)', () => {
     expect(buttonByText('Telnyx')?.getAttribute('aria-pressed')).toBe('false');
   });
 });
+
+describe('ManagedComplianceWizard render — structured business fields', () => {
+  it('collects city, state, ZIP, website and contact phone', () => {
+    mount('telnyx');
+    for (const name of ['city', 'state', 'zip', 'website', 'contactPhone']) {
+      expect(document.body.querySelector(`input[name="${name}"]`), name).not.toBeNull();
+    }
+    const labels = Array.from(document.body.querySelectorAll('label')).map((l) => (l.textContent ?? '').trim());
+    expect(labels).toContain('City');
+    expect(labels).toContain('State');
+    expect(labels).toContain('ZIP code');
+    expect(labels).toContain('Website');
+    expect(labels).toContain('Contact phone');
+    expect(labels).toContain('Contact email');
+  });
+
+  it('marks the toll-free fields required only while that channel is selected', () => {
+    mount('telnyx');
+    const tollfree = document.body.querySelector<HTMLInputElement>('input[name="channel"][value="tollfree"]');
+    expect(tollfree).not.toBeNull();
+    act(() => { tollfree!.click(); });
+    const labels = Array.from(document.body.querySelectorAll('label')).map((l) => (l.textContent ?? '').trim());
+    expect(labels).toContain('City *');
+    expect(labels).toContain('State *');
+    expect(labels).toContain('ZIP code *');
+    expect(labels).toContain('Website *');
+    expect(labels).toContain('Contact phone *');
+    expect(labels).toContain('Contact email *');
+    expect(document.body.textContent).toContain('Toll-free verification needs the fields marked *');
+  });
+});
