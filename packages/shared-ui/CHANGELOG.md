@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.2](https://github.com/InspectorHub/OpenInspection/compare/shared-ui-v0.4.1...shared-ui-v0.4.2) (2026-12-20)
+
+
+### Bug Fixes
+
+* **shared-ui:** keep Modal header and footer visible when the keyboard opens ([2f7ed36](https://github.com/InspectorHub/OpenInspection/commit/2f7ed36609c32228a9ee0a23cf70d9b2ce6ec78d))
+
 ## [0.4.1](https://github.com/InspectorHub/OpenInspection/compare/shared-ui-v0.4.0...shared-ui-v0.4.1) (2026-12-18)
 
 
