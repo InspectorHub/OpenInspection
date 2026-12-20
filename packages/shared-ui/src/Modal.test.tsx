@@ -25,6 +25,26 @@ describe("Modal", () => {
     expect(dialog.className).toContain("safe-area-inset-top");
   });
 
+  it("keeps header and footer fixed while the content area scrolls (keyboard-safe)", () => {
+    renderModal({ footer: <button type="button">save</button> });
+    const dialog = screen.getByRole("dialog");
+    expect(dialog.className).toContain("flex");
+    expect(dialog.className).toContain("flex-col");
+    expect(dialog.className).toContain("overflow-hidden");
+    expect(dialog.className).not.toContain("overflow-y-auto");
+    // header (contains title) and footer (contains save) must not scroll away;
+    // only the middle content region owns overflow-y-auto.
+    const title = screen.getByText("Test dialog");
+    const header = title.parentElement as HTMLElement;
+    expect(header.className).toContain("shrink-0");
+    const footer = screen.getByText("save").parentElement as HTMLElement;
+    expect(footer.className).toContain("shrink-0");
+    const content = screen.getByText("first").parentElement as HTMLElement;
+    expect(content.className).toContain("flex-1");
+    expect(content.className).toContain("min-h-0");
+    expect(content.className).toContain("overflow-y-auto");
+  });
+
   it("renders nothing when closed", () => {
     render(
       <Modal open={false} title="Hidden" onClose={() => {}}>

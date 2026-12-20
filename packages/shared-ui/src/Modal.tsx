@@ -40,9 +40,9 @@ export function Modal({ open, onClose, title, size = "md", children, footer, ini
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={`w-full ${sizeClasses[size]} bg-ih-bg-card rounded-t-ih-modal sm:rounded-ih-modal shadow-ih-popover border border-ih-border max-h-[min(90%,calc(100%_-_env(safe-area-inset-top,0px)))] overflow-y-auto`}
+        className={`w-full ${sizeClasses[size]} bg-ih-bg-card rounded-t-ih-modal sm:rounded-ih-modal shadow-ih-popover border border-ih-border max-h-[min(90%,calc(100%_-_env(safe-area-inset-top,0px)))] flex flex-col overflow-hidden`}
       >
-        <div className="flex items-center justify-between p-4 border-b border-ih-border">
+        <div className="shrink-0 flex items-center justify-between p-4 border-b border-ih-border">
           <h2 id={titleId} className="text-lg font-bold text-ih-fg-1">
             {title}
           </h2>
@@ -55,8 +55,8 @@ export function Modal({ open, onClose, title, size = "md", children, footer, ini
             &#x2715;
           </button>
         </div>
-        <div className="p-4">{children}</div>
-        {footer && <div className="flex flex-wrap justify-end gap-3 p-4 border-t border-ih-border">{footer}</div>}
+        <div className="flex-1 min-h-0 overflow-y-auto p-4">{children}</div>
+        {footer && <div className="shrink-0 flex flex-wrap justify-end gap-3 p-4 border-t border-ih-border">{footer}</div>}
       </div>
     </div>
   );
