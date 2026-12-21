@@ -13,7 +13,7 @@ import * as schema from '../../../server/lib/db/schema';
 
 
 // eslint-disable-next-line import/order
-import { applyBulk } from '../../../server/lib/notifications/preference-write';
+import { applyBulk, assertChoosable } from '../../../server/lib/notifications/preference-write';
 // eslint-disable-next-line import/order
 import { classesFor } from '../../../server/lib/notifications/screen-model';
 // eslint-disable-next-line import/order
@@ -119,5 +119,27 @@ describe('bulk preference changes', () => {
         expect(after.length).toBeLessThan(before);
         expect(after.some((r) => r.classId === 'agent-new-referral')).toBe(false);
         expect(after.some((r) => r.classId === 'agent-report-ready')).toBe(true);
+    });
+});
+
+describe('push channel choices', () => {
+    it('bulk push-off reaches required office alerts, and only their push cell', async () => {
+        await applyBulk(db, SUBJECT, 'staff', { action: 'disable', channel: 'push' });
+        const written = await rows();
+        expect(written.length).toBeGreaterThan(0);
+        expect(written.every((r) => r.channel === 'push' && r.enabled === false)).toBe(true);
+        const ids = new Set(written.map((r) => r.classId));
+        expect(ids.has('office-alert-new-booking')).toBe(true);
+        expect(ids.has('message-received')).toBe(true);
+        // Required classes with no push form are not written.
+        expect(ids.has('password-reset')).toBe(false);
+    });
+
+    it('a required class refuses every channel except push', () => {
+        expect(() => assertChoosable('office-alert-new-booking', 'staff', 'push')).not.toThrow();
+        expect(() => assertChoosable('office-alert-new-booking', 'staff', 'in_app')).toThrow();
+        expect(() => assertChoosable('password-reset', 'staff', 'push')).toThrow();
+        expect(() => assertChoosable('message-received', 'client', 'push')).toThrow();
+        expect(() => assertChoosable('message-received', 'staff', 'push')).not.toThrow();
     });
 });

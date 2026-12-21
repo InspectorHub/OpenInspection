@@ -50,6 +50,7 @@ const LABELS: Record<string, () => string> = {
   "admin-test-send": () => m.notif_class_admin_test_send(),
   "booking-confirmation": () => m.notif_class_booking_confirmation(),
   "message-notification": () => m.notif_class_message_notification(),
+  "message-received": () => m.notif_class_message_received(),
   "inspection-reminder": () => m.notif_class_inspection_reminder(),
   "inspection-cancelled": () => m.notif_class_inspection_cancelled(),
   "report-amended": () => m.notif_class_report_amended(),

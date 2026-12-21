@@ -1,7 +1,10 @@
 import { and, eq } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
 import { notificationPreferences } from '../db/schema';
-import { defaultEnabled, isSuppressible, notificationClass, type Audience } from './classes';
+import {
+    defaultEnabled, isSuppressible, notificationClass, preferenceChannelsFor,
+    type Audience, type PreferenceChannel,
+} from './classes';
 import { classesFor } from './screen-model';
 import { Errors } from '../errors';
 
@@ -17,16 +20,16 @@ import { Errors } from '../errors';
  * — nobody reports mail they did not receive.
  */
 
-/** Every channel the grid offers — see `buildScreenModel` for why it is not
- *  narrowed to what a class declares today. */
-const ALL_CHANNELS = ['email', 'sms', 'in_app'] as const;
+/** Every channel a grid can offer — see `buildScreenModel` for why it is not
+ *  narrowed to what a class declares today. Which of these a given reader
+ *  actually gets is `preferenceChannelsFor` (push is staff-only). */
 
 export interface PreferenceWrite {
     tenantId: string;
     subjectKind: 'user' | 'contact';
     subjectId: string;
     classId: string;
-    channel: 'email' | 'sms' | 'in_app';
+    channel: PreferenceChannel;
     enabled: boolean;
 }
 
@@ -41,10 +44,27 @@ export interface PreferenceWrite {
  * without it), then required, then the audience. Each throws a 400 with a
  * sentence a reader could act on rather than a code.
  */
-export function assertChoosable(classId: string, audience: Audience): void {
+export function assertChoosable(classId: string, audience: Audience, channel?: PreferenceChannel): void {
     const cls = notificationClass(classId);
     if (!cls) throw Errors.BadRequest('Unknown notification.');
-    if (!isSuppressible(classId)) throw Errors.BadRequest('This notification is always sent.');
+    // Push is staff-only: clients and agents have no registered device, so a
+    // push choice from them could never take effect.
+    if (channel === 'push' && audience !== 'staff') {
+        throw Errors.BadRequest('Push notifications are for staff devices.');
+    }
+    if (!isSuppressible(classId)) {
+        // Required means the notice itself always lands. Its push is still
+        // the reader's call — but only where a push can actually happen, so
+        // a required class with no push form refuses rather than storing a
+        // choice nothing will ever read.
+        if (channel === 'push' && cls.channels.includes('push')) {
+            if (!cls.audience.includes(audience) || cls.recipientFacing === false) {
+                throw Errors.BadRequest('This notification is not addressed to you.');
+            }
+            return;
+        }
+        throw Errors.BadRequest('This notification is always sent.');
+    }
     // NO channel check. The screen offers every channel for every notification,
     // because a preference is a statement of intent that is worth storing
     // before the content exists — see `buildScreenModel`. A row for a channel
@@ -126,7 +146,7 @@ export interface BulkChange {
     /** `reset` DELETES the rows in scope so each falls back to its default. */
     action: 'enable' | 'disable' | 'reset';
     /** Limit to one channel (a column). */
-    channel?: 'email' | 'sms' | 'in_app' | undefined;
+    channel?: PreferenceChannel | undefined;
     /** Limit to one notification (a row). */
     classId?: string | undefined;
 }
@@ -151,12 +171,21 @@ export async function applyBulk(
     audience: Audience,
     change: BulkChange,
 ): Promise<number> {
+    const offered = preferenceChannelsFor(audience);
     const targets = classesFor(audience)
-        .filter((c) => !c.required)
         .filter((c) => !change.classId || c.id === change.classId)
-        .flatMap((c) => ALL_CHANNELS
-            .filter((ch) => !change.channel || ch === change.channel)
-            .map((ch) => ({ cls: c, channel: ch })));
+        .flatMap((c) => {
+            // Required classes join a bulk change for their PUSH cell only:
+            // "stop buzzing my phone" must reach the office alerts too, or
+            // the column switch would half-work. Every other channel of a
+            // required class stays untouched, exactly as before.
+            const cells = c.required
+                ? (audience === 'staff' && c.channels.includes('push') ? ['push' as const] : [])
+                : offered;
+            return cells
+                .filter((ch) => !change.channel || ch === change.channel)
+                .map((ch) => ({ cls: c, channel: ch }));
+        });
 
     if (change.action === 'reset') {
         // Delete only the cells in scope, so resetting one row leaves the rest

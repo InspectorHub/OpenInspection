@@ -49,6 +49,29 @@ describe("bulk controls", () => {
     expect(boxes(c).filter((b) => (b.getAttribute("aria-label") ?? "").startsWith("Alpha"))).toHaveLength(3);
   });
 
+  it("offers a Push column when the staff screen asks for one", () => {
+    const c = setup({
+      channels: ["email", "sms", "in_app", "push"],
+      youChoose: rows.map((r) => ({ ...r, channels: { ...r.channels, push: "on" as const } })),
+    });
+    expect(byLabel(c, "Turn Push")).toBeTruthy();
+    const alphaPush = byLabel(c, "Alpha — Push");
+    expect(alphaPush.checked).toBe(true);
+    fireEvent.click(alphaPush);
+    expect(c.onChange).toHaveBeenCalledWith("a", "push", false);
+  });
+
+  it("lets a required notice silence only its push", () => {
+    const c = setup({
+      channels: ["email", "sms", "in_app", "push"],
+      alwaysSent: [{ id: "office", label: "Office alert", channels: ["in_app", "push"], push: "on" }],
+    });
+    const toggle = byLabel(c, "Office alert — Push");
+    expect(toggle.checked).toBe(true);
+    fireEvent.click(toggle);
+    expect(c.onChange).toHaveBeenCalledWith("office", "push", false);
+  });
+
   it("shows a partly-on column as indeterminate, not as unchecked", () => {
     // Alpha's email is on and Beta's is off. Rendering that as plain unchecked
     // would invite "select all" on a column that is already half selected.

@@ -5,10 +5,12 @@
  * client message, an office-alert automation, a manual send — already
  * writes one `notifications` row for them, with the recipient's in-app
  * preference already applied (a muted notice is never written). Push is a
- * second delivery of that same row, so it inherits the audience, the
- * wording and the preferences instead of restating them. Contact-addressed
- * rows (clients and agents) never push: they have no registered devices,
- * and the app is a staff surface.
+ * second delivery of that same row, so it inherits the audience and the
+ * wording instead of restating them. The one preference read here is the
+ * `push` channel itself: silencing push keeps the inbox notice and stops
+ * the buzz, including for required office alerts (whose inbox row is
+ * never optional). Contact-addressed rows (clients and agents) never
+ * push: they have no registered devices, and the app is a staff surface.
  *
  * ONCE, BY CLAIM. `pushed_at` is stamped before sending, conditionally on
  * still being NULL, so the immediate send (a client message pushes as it
@@ -26,12 +28,15 @@
  * backlog of unsettled rows ages out silently instead of blasting every
  * phone at once.
  */
-import { and, asc, eq, gt, gte, inArray, isNotNull, isNull, lt, notExists } from 'drizzle-orm';
-import { automationLogs, notifications, pushDevices } from '../../lib/db/schema';
+import { and, asc, eq, gt, gte, inArray, isNotNull, isNull, lt, notExists, sql } from 'drizzle-orm';
+import { automationLogs, automations, notifications, pushDevices, users } from '../../lib/db/schema';
 import { logger } from '../../lib/logger';
 import { sendPush, type PushFetch } from './api-base';
 import { anyPushConfigured, pushConfiguredFor, type PushConfig } from './config';
 import { pushContent } from './payload';
+import { isPreferenceMuted } from '../../lib/notifications/preference-port';
+import { automationClassId } from '../../lib/notifications/automation-classes';
+import { deletePushDevicesForUser } from './devices';
 
 // Accepts the D1 drizzle instance or the better-sqlite3 test db — same builder surface.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -116,6 +121,11 @@ export async function sweepDuePush(
     batch: number,
 ): Promise<number> {
     const now = deps.now?.() ?? new Date();
+    // Stale-device cleanup runs FIRST and unconditionally: registrations
+    // must not accumulate forever on a deployment that never configured
+    // push (or has no due notices), and the cron probe reports stale
+    // devices as work for exactly this reason.
+    await deleteStaleDevices(db, now);
     if (!anyPushConfigured(deps.config)) return 0;
     const rows = await db.select().from(notifications)
         .where(dueCondition(db, now))
@@ -130,13 +140,23 @@ export async function sweepDuePush(
                 err instanceof Error ? err : new Error(String(err)));
         }
     }
-    await deleteStaleDevices(db, now);
     return settled;
 }
 
+/** Is there a device past the stale horizon? The cron probe's second half. */
+export async function hasStalePushDevices(db: AnyDb, now: Date): Promise<boolean> {
+    const row = await db.select({ id: pushDevices.id }).from(pushDevices)
+        .where(lt(pushDevices.updatedAt, new Date(now.getTime() - DEVICE_STALE_MS)))
+        .limit(1).get();
+    return row !== undefined;
+}
+
 async function deleteStaleDevices(db: AnyDb, now: Date): Promise<void> {
+    // Oldest first, bounded: a backlog drains over successive ticks in a
+    // stable order instead of one unbounded delete.
     const stale = await db.select({ id: pushDevices.id }).from(pushDevices)
         .where(lt(pushDevices.updatedAt, new Date(now.getTime() - DEVICE_STALE_MS)))
+        .orderBy(asc(pushDevices.updatedAt))
         .limit(100) as Array<{ id: string }>;
     if (stale.length === 0) return;
     await db.delete(pushDevices)
@@ -181,6 +201,34 @@ async function settleOrSend(db: AnyDb, deps: PushDeliverDeps, row: NotificationR
     if (dueAtMs > now.getTime()) return retryLater(); // still in its delay; not a failure
     if (now.getTime() - dueAtMs > PUSH_WINDOW_MS) return settle();
 
+    // Membership is re-checked at delivery, not just at registration: a
+    // member removed after the notice was written (or whose devices a
+    // removal path missed) must not receive it. Their devices go with
+    // the check, so the stale registration cannot outlive the removal.
+    const member = await db.select({ id: users.id }).from(users).where(and(
+        eq(users.tenantId, row.tenantId),
+        eq(users.id, row.userId),
+        isNull(users.deletedAt),
+    )).get();
+    if (!member) {
+        await deletePushDevicesForUser(db, { tenantId: row.tenantId, userId: row.userId });
+        return settle();
+    }
+
+    // The push-channel preference: silenced means settle without sending,
+    // the inbox row untouched. Fail-open on a lookup error, like the
+    // in-app preference read — a failed query must not silence a notice.
+    const classId = await pushClassId(db, row);
+    if (classId) {
+        let muted = false;
+        try {
+            muted = await isPreferenceMuted(
+                db, row.tenantId, classId, 'push', [{ kind: 'user', id: row.userId }],
+            );
+        } catch { /* leave false */ }
+        if (muted) return settle();
+    }
+
     const devices = await db.select().from(pushDevices).where(and(
         eq(pushDevices.tenantId, row.tenantId),
         eq(pushDevices.userId, row.userId),
@@ -198,10 +246,25 @@ async function settleOrSend(db: AnyDb, deps: PushDeliverDeps, row: NotificationR
         inspectionId: row.inspectionId ?? (row.entityType === 'inspection' ? row.entityId : null),
     });
 
+    // The badge is the recipient's unread inbox count, and the provider
+    // TTL is what remains of the push window — both aligned with the
+    // inbox rather than with how many pushes happened to land.
+    const unread = await db.select({ c: sql<number>`count(*)` }).from(notifications)
+        .where(and(
+            eq(notifications.tenantId, row.tenantId),
+            eq(notifications.userId, row.userId),
+            isNull(notifications.readAt),
+            isNull(notifications.archivedAt),
+        )).get() as { c: number } | undefined;
+    const options = {
+        ttlSeconds: Math.max(0, Math.floor((dueAtMs + PUSH_WINDOW_MS - now.getTime()) / 1000)),
+        badge: unread?.c ?? 0,
+    };
+
     let needsRetry = false;
     for (const device of reachable) {
         const outcome = await sendPush(
-            deps.config, device.platform, device.token, content, deps.fetchImpl,
+            deps.config, device.platform, device.token, content, deps.fetchImpl, options,
         );
         if (outcome === 'dead-token') {
             await db.delete(pushDevices).where(and(eq(pushDevices.tenantId, device.tenantId), eq(pushDevices.id, device.id)));
@@ -213,4 +276,23 @@ async function settleOrSend(db: AnyDb, deps: PushDeliverDeps, row: NotificationR
     // received it replace the copy under the same collapse id rather than
     // stacking a second one.
     return needsRetry ? retryLater() : settle();
+}
+
+/**
+ * Which notification class a row is, for the push preference. A client
+ * message names its class directly; an automation notice carries the rule
+ * id in its metadata, and the rule's seed identity names the class (the
+ * same mapping the send boundary uses). Anything else is unclassified and
+ * cannot be muted — the fail-closed direction for a notice we cannot name.
+ */
+async function pushClassId(db: AnyDb, row: NotificationRow): Promise<string | undefined> {
+    if (row.type === 'message.received') return 'message-received';
+    const metadata = row.metadata as { automationId?: unknown; classId?: unknown } | null;
+    if (typeof metadata?.classId === 'string') return metadata.classId;
+    if (typeof metadata?.automationId !== 'string') return undefined;
+    const rule = await db.select({ name: automations.name, trigger: automations.trigger })
+        .from(automations)
+        .where(and(eq(automations.tenantId, row.tenantId), eq(automations.id, metadata.automationId)))
+        .get() as { name: string; trigger: string } | undefined;
+    return automationClassId(rule);
 }

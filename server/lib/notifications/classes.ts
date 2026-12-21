@@ -34,6 +34,23 @@
 import type { AutomationChannel } from '../../services/automation/shared';
 
 /**
+ * Every channel a recipient preference can name. `push` is deliberately NOT an
+ * automation channel: no rule sends "a push", push is a second delivery of the
+ * in-app notice to a registered device (services/push/deliver.ts). It is still
+ * a channel a person can silence without silencing the inbox, so it belongs
+ * in the preference vocabulary — and only there.
+ */
+export type PreferenceChannel = AutomationChannel | 'push';
+
+/** The channels each audience's screen offers. Push is staff-only: the app is
+ *  a staff surface, so a client or agent push switch could never take effect. */
+export function preferenceChannelsFor(audience: Audience): PreferenceChannel[] {
+    return audience === 'staff'
+        ? ['email', 'sms', 'in_app', 'push']
+        : ['email', 'sms', 'in_app'];
+}
+
+/**
  * The three values spec §3.1 fixes. This is a COMPLIANCE taxonomy — the
  * vocabulary CAN-SPAM and GDPR reason in — describing what the content IS.
  *
@@ -52,7 +69,7 @@ export interface NotificationClass {
     category: NotificationCategory;
     /** May this be switched off at all — by the operator OR the recipient? */
     required: boolean;
-    channels: AutomationChannel[];
+    channels: PreferenceChannel[];
     /**
      * Does anyone RECEIVE this by being someone? Default true; omitted
      * everywhere it is.
@@ -201,6 +218,11 @@ export const NOTIFICATION_CLASSES: NotificationClass[] = [
     // ─── your inspection (spec §2.2) — the recipient may switch these off
     { id: 'booking-confirmation', label: 'Booking confirmation',    category: 'transactional', required: false, channels: ['email', 'sms'], audience: ['client'] },
     { id: 'message-notification', label: 'New message from your inspector', category: 'transactional', required: false, channels: ['email', 'in_app'], audience: ['client'] },
+    // The staff side of the same conversation: a client wrote in. Written
+    // directly (message.service.ts), not by an automation rule, and the inbox
+    // row is always written — what the recipient chooses here is whether
+    // their phone also buzzes (the `push` channel, read in push delivery).
+    { id: 'message-received', label: 'A client sent a message', category: 'operational', required: false, channels: ['in_app', 'push'], audience: ['staff'] },
     { id: 'agent-share-link',     label: 'Shared report link',      category: 'transactional', required: false, channels: ['email'], audience: ['agent'] },
 
     // ─── agent notifications (spec §2.3). These were three booleans on `users`
@@ -253,23 +275,23 @@ export const NOTIFICATION_CLASSES: NotificationClass[] = [
     { id: 'review-request',               label: 'How did we do?',                  category: 'marketing',     required: false, channels: ['email'], audience: ['client'] },
 
     // Inspector work notifications — §2.5, Operator's call, not the individual's.
-    { id: 'inspector-payment-received',   label: 'A payment came in',               category: 'operational', required: true, channels: ['email'], audience: ['staff'] },
-    { id: 'inspector-agreement-signed',   label: 'A client signed the agreement',   category: 'operational', required: true, channels: ['email'], audience: ['staff'] },
-    { id: 'inspector-agreement-declined', label: 'A client declined the agreement', category: 'operational', required: true, channels: ['email'], audience: ['staff'] },
-    { id: 'inspector-agreement-viewed',   label: 'A client opened the agreement',   category: 'operational', required: true, channels: ['email'], audience: ['staff'] },
+    { id: 'inspector-payment-received',   label: 'A payment came in',               category: 'operational', required: true, channels: ['email', 'push'], audience: ['staff'] },
+    { id: 'inspector-agreement-signed',   label: 'A client signed the agreement',   category: 'operational', required: true, channels: ['email', 'push'], audience: ['staff'] },
+    { id: 'inspector-agreement-declined', label: 'A client declined the agreement', category: 'operational', required: true, channels: ['email', 'push'], audience: ['staff'] },
+    { id: 'inspector-agreement-viewed',   label: 'A client opened the agreement',   category: 'operational', required: true, channels: ['email', 'push'], audience: ['staff'] },
 
     // Office alerts — nine events, nine classes. §2.5 lists them as one row for
     // brevity; they are nine distinct things that happened, and collapsing them
     // would be the same mistake as keying on the trigger.
-    { id: 'office-alert-new-booking',             label: 'Office: a new booking arrived',      category: 'operational', required: true, channels: ['in_app'], audience: ['staff'] },
-    { id: 'office-alert-inspection-scheduled',    label: 'Office: an inspection was scheduled', category: 'operational', required: true, channels: ['in_app'], audience: ['staff'] },
-    { id: 'office-alert-inspection-confirmed',    label: 'Office: an inspection was confirmed', category: 'operational', required: true, channels: ['in_app'], audience: ['staff'] },
-    { id: 'office-alert-inspection-cancelled',    label: 'Office: an inspection was cancelled', category: 'operational', required: true, channels: ['in_app'], audience: ['staff'] },
-    { id: 'office-alert-inspection-completed',    label: 'Office: an inspection was completed', category: 'operational', required: true, channels: ['in_app'], audience: ['staff'] },
-    { id: 'office-alert-report-published',        label: 'Office: a report was published',      category: 'operational', required: true, channels: ['in_app'], audience: ['staff'] },
-    { id: 'office-alert-invoice-created',         label: 'Office: an invoice was created',      category: 'operational', required: true, channels: ['in_app'], audience: ['staff'] },
-    { id: 'office-alert-payment-received',        label: 'Office: a payment was received',      category: 'operational', required: true, channels: ['in_app'], audience: ['staff'] },
-    { id: 'office-alert-agreement-signed',        label: 'Office: an agreement was signed',     category: 'operational', required: true, channels: ['in_app'], audience: ['staff'] },
+    { id: 'office-alert-new-booking',             label: 'Office: a new booking arrived',      category: 'operational', required: true, channels: ['in_app', 'push'], audience: ['staff'] },
+    { id: 'office-alert-inspection-scheduled',    label: 'Office: an inspection was scheduled', category: 'operational', required: true, channels: ['in_app', 'push'], audience: ['staff'] },
+    { id: 'office-alert-inspection-confirmed',    label: 'Office: an inspection was confirmed', category: 'operational', required: true, channels: ['in_app', 'push'], audience: ['staff'] },
+    { id: 'office-alert-inspection-cancelled',    label: 'Office: an inspection was cancelled', category: 'operational', required: true, channels: ['in_app', 'push'], audience: ['staff'] },
+    { id: 'office-alert-inspection-completed',    label: 'Office: an inspection was completed', category: 'operational', required: true, channels: ['in_app', 'push'], audience: ['staff'] },
+    { id: 'office-alert-report-published',        label: 'Office: a report was published',      category: 'operational', required: true, channels: ['in_app', 'push'], audience: ['staff'] },
+    { id: 'office-alert-invoice-created',         label: 'Office: an invoice was created',      category: 'operational', required: true, channels: ['in_app', 'push'], audience: ['staff'] },
+    { id: 'office-alert-payment-received',        label: 'Office: a payment was received',      category: 'operational', required: true, channels: ['in_app', 'push'], audience: ['staff'] },
+    { id: 'office-alert-agreement-signed',        label: 'Office: an agreement was signed',     category: 'operational', required: true, channels: ['in_app', 'push'], audience: ['staff'] },
 
     // ─── concierge (spec §2.4)
     { id: 'concierge-client-confirm',    label: 'Booking confirmed',            category: 'transactional', required: false, channels: ['email'], audience: ['client'] },

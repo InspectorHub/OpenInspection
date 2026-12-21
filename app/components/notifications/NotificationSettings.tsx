@@ -1,6 +1,7 @@
 import {
     NotificationPreferences,
     type AlwaysSentItem,
+    type ChannelId,
     type ChoiceRow,
 } from "~/components/notifications/NotificationPreferences";
 import { SmsConsentBlock, type SmsConsent } from "~/components/notifications/SmsConsentBlock";
@@ -27,6 +28,8 @@ import { m } from "~/paraglide/messages";
 export interface NotificationSettingsProps {
     alwaysSent: AlwaysSentItem[];
     youChoose: ChoiceRow[];
+    /** Channel columns to offer; the staff screen adds `push`. */
+    channels?: ChannelId[];
     /** Null when this reader has no SMS identity to consent with. */
     smsConsent: SmsConsent | null;
     /** The read failed — distinct from "you have nothing", which renders empty. */
@@ -41,7 +44,7 @@ export interface NotificationSettingsProps {
 }
 
 export function NotificationSettings({
-    alwaysSent, youChoose, smsConsent, loadError = null,
+    alwaysSent, youChoose, channels, smsConsent, loadError = null,
     locale = "en-US", manageHref, intents, extraFields = {},
 }: NotificationSettingsProps) {
     // #106 - every row here writes a notification-channel preference, which
@@ -103,6 +106,7 @@ export function NotificationSettings({
                 <NotificationPreferences
                     alwaysSent={alwaysSent}
                     youChoose={youChoose}
+                    {...(channels ? { channels } : {})}
                     busy={busy}
                     status={status}
                     lockedChannels={smsUnavailable ? { sms: m.notif_prefs_sms_locked() } : {}}

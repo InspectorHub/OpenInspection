@@ -108,7 +108,7 @@ export async function action({ request, context }: Route.ActionArgs) {
     const res = await api.agentNotificationPrefs["notification-preferences"].$put({
       json: {
         classId: String(fd.get("classId") ?? ""),
-        channel: String(fd.get("channel") ?? "email") as ChannelId,
+        channel: String(fd.get("channel") ?? "email") as Exclude<ChannelId, "push">,
         enabled: fd.get("enabled") === "true",
         scope,
         ...(scope === "company" ? { companyId: String(fd.get("companyId") ?? "") } : {}),
@@ -124,7 +124,7 @@ export async function action({ request, context }: Route.ActionArgs) {
     const res = await api.agentNotificationPrefs["notification-preferences"].bulk.$put({
       json: {
         action: String(fd.get("action") ?? "enable") as "enable" | "disable" | "reset",
-        ...(channel ? { channel: channel as ChannelId } : {}),
+        ...(channel ? { channel: channel as Exclude<ChannelId, "push"> } : {}),
         ...(classId ? { classId } : {}),
         scope,
         ...(scope === "company" ? { companyId: String(fd.get("companyId") ?? "") } : {}),

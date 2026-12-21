@@ -341,6 +341,7 @@ export default function SettingsProfilePage() {
         <NotificationPreferencesCard
           alwaysSent={notifications.alwaysSent}
           youChoose={notifications.youChoose}
+          channels={notifications.channels}
           loadError={notifications.error}
           smsConsent={notifications.smsConsent}
         />

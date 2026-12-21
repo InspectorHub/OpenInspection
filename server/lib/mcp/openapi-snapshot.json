@@ -1078,9 +1078,10 @@
             "enum": [
               "email",
               "sms",
-              "in_app"
+              "in_app",
+              "push"
             ],
-            "description": "Limit to one channel (a column). Omit with classId for everything. One of: email, sms, in_app."
+            "description": "Limit to one channel (a column). Omit with classId for everything. One of: email, sms, in_app, push."
           },
           "classId": {
             "type": "string",
@@ -1093,7 +1094,7 @@
       }
     },
     "summary": "Change a whole row, column or the entire grid",
-    "description": "Applies one action to every cell in scope: a row (one notification), a column (one channel), or everything. Channels a notification never uses are skipped, and always-sent notifications are never touched."
+    "description": "Applies one action to every cell in scope: a row (one notification), a column (one channel), or everything. Always-sent notifications are touched only in their push cell, so switching the push column off also silences office alerts on the phone."
   },
   {
     "operationId": "cancelDataPackageJob",
@@ -24528,9 +24529,10 @@
             "enum": [
               "email",
               "sms",
-              "in_app"
+              "in_app",
+              "push"
             ],
-            "description": "Which channel this choice applies to: email, sms or in_app."
+            "description": "Which channel this choice applies to: email, sms, in_app or push. Push silences the phone only; the inbox notice still lands, including for always-sent office alerts."
           },
           "enabled": {
             "type": "boolean",
@@ -24545,7 +24547,7 @@
       }
     },
     "summary": "Switch one notification on or off for one channel",
-    "description": "Records one explicit choice. Turning something back ON deletes the row rather than storing a row that restates the default. A class that is always sent is refused."
+    "description": "Records one explicit choice. Turning something back ON deletes the row rather than storing a row that restates the default. A class that is always sent is refused, except its push channel: the notice still lands in the inbox, the phone just stops buzzing."
   },
   {
     "operationId": "saveUserDefaultSignature",

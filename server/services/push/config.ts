@@ -129,6 +129,16 @@ function resolveApns(env: PushEnv): ApnsConfig | null {
         });
         return null;
     }
+    const pem = normalizeApnsPem(keyPem as string);
+    if (pem === null) {
+        // A malformed key must fail HERE, at resolution, not as a refused
+        // send on every notice: off-with-a-log-line is the honest state,
+        // and the log names the field without ever quoting its value.
+        logger.warn('push: PUSH_APNS_KEY is not a PEM private key; iOS push is off', {
+            missing: 'PUSH_APNS_KEY (malformed PEM)',
+        });
+        return null;
+    }
     const environment = present(env.PUSH_APNS_ENVIRONMENT) ?? 'production';
     if (environment !== 'production' && environment !== 'sandbox') {
         // No guessed host: a development token sent to the production host
@@ -137,7 +147,7 @@ function resolveApns(env: PushEnv): ApnsConfig | null {
         return null;
     }
     return {
-        keyPem: keyPem as string,
+        keyPem: pem,
         keyId: keyId as string,
         teamId: teamId as string,
         topic: present(env.PUSH_APNS_TOPIC) ?? DEFAULT_APNS_TOPIC,
@@ -153,4 +163,31 @@ export function pushConfiguredFor(config: PushConfig, platform: 'android' | 'ios
 /** Whether either platform is configured — the sweep's cheap gate. */
 export function anyPushConfigured(config: PushConfig): boolean {
     return config.fcm !== null || config.apns !== null;
+}
+
+/**
+ * The .p8 contents, checked for PEM shape before anything tries to sign
+ * with them. Two operator realities are handled: a secret pasted through a
+ * shell or dashboard often arrives with literal `\n` escapes instead of
+ * newlines (normalised here, since that is the same key), and a truncated
+ * or wrong-file paste (a certificate, a bare base64 blob, half a key) is
+ * refused outright. The base64 body must decode and be long enough to be
+ * a P-256 PKCS#8 key; whether it truly is one is proven at first sign,
+ * which already fails soft.
+ */
+function normalizeApnsPem(raw: string): string | null {
+    const text = raw.replace(/\\n/g, '\n').trim();
+    const match = /^-----BEGIN PRIVATE KEY-----\s+([A-Za-z0-9+/=\s]+?)\s+-----END PRIVATE KEY-----$/.exec(text);
+    if (!match) return null;
+    const body = (match[1] as string).replace(/\s+/g, '');
+    if (body.length < 100) return null;
+    try {
+        const der = atob(body);
+        // A P-256 PKCS#8 private key is ~138 bytes; anything far shorter
+        // is not one, whatever its header claims.
+        if (der.length < 100) return null;
+    } catch {
+        return null;
+    }
+    return text;
 }

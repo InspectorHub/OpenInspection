@@ -1,5 +1,5 @@
 import { NotificationSettings } from "~/components/notifications/NotificationSettings";
-import type { AlwaysSentItem, ChoiceRow } from "~/components/notifications/NotificationPreferences";
+import type { AlwaysSentItem, ChannelId, ChoiceRow } from "~/components/notifications/NotificationPreferences";
 import type { SmsConsent } from "~/components/notifications/SmsConsentBlock";
 import { useDisplayLocale } from "~/hooks/useSessionContext";
 import { m } from "~/paraglide/messages";
@@ -18,10 +18,11 @@ import { m } from "~/paraglide/messages";
  * honest answer, not a bug.
  */
 export function NotificationPreferencesCard({
-  alwaysSent, youChoose, loadError, smsConsent,
+  alwaysSent, youChoose, channels, loadError, smsConsent,
 }: {
   alwaysSent: AlwaysSentItem[];
   youChoose: ChoiceRow[];
+  channels?: ChannelId[];
   /** The read failed. Distinct from "nothing to show". */
   loadError: string | null;
   /**
@@ -42,6 +43,7 @@ export function NotificationPreferencesCard({
       <NotificationSettings
         alwaysSent={alwaysSent}
         youChoose={youChoose}
+        {...(channels ? { channels } : {})}
         smsConsent={smsConsent}
         loadError={loadError}
         locale={locale}

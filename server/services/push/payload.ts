@@ -54,15 +54,35 @@ export function pushContent(notification: PushNotification): PushContent {
 }
 
 /**
- * The FCM HTTP v1 message for one device. `collapse_key` is the
- * notification id: if the same notice is ever sent twice (a retry after a
- * partial failure), the device replaces rather than stacks. The Android
- * channel id must match the one the app creates — a notification naming a
- * channel the app never made is dropped by Android without a sound.
+ * How a send is bounded in time and badged. `ttlSeconds` is the remainder
+ * of the delivery window: a phone that comes back online after it must not
+ * be buzzed about a notice whose moment has passed — the inbox still holds
+ * it. `badge` is the recipient's unread count at send time, so the app
+ * icon agrees with the inbox instead of counting pushes.
+ */
+export interface PushSendOptions {
+    ttlSeconds?: number;
+    badge?: number;
+}
+
+/**
+ * The FCM HTTP v1 message for one device. `collapse_key` and the Android
+ * notification `tag` are both the notification id: if the same notice is
+ * ever sent twice (a retry after a partial failure), the device replaces
+ * rather than stacks — collapse_key dedupes while queued at Google, tag
+ * dedupes what is already on the shade. `ttl` bounds how long Google
+ * holds it for an offline device, aligned with the delivery window.
+ * The Android channel id must match the one the app creates — a
+ * notification naming a channel the app never made is dropped by Android
+ * without a sound.
  */
 const ANDROID_CHANNEL_ID = 'notifications';
 
-export function fcmMessage(token: string, content: PushContent): Record<string, unknown> {
+export function fcmMessage(
+    token: string,
+    content: PushContent,
+    options: PushSendOptions = {},
+): Record<string, unknown> {
     return {
         message: {
             token,
@@ -74,7 +94,16 @@ export function fcmMessage(token: string, content: PushContent): Record<string, 
             android: {
                 priority: 'high',
                 collapse_key: content.data.notificationId,
-                notification: { channel_id: ANDROID_CHANNEL_ID },
+                ...(options.ttlSeconds !== undefined
+                    ? { ttl: `${Math.max(0, Math.floor(options.ttlSeconds))}s` }
+                    : {}),
+                notification: {
+                    channel_id: ANDROID_CHANNEL_ID,
+                    tag: content.data.notificationId,
+                    ...(options.badge !== undefined && options.badge > 0
+                        ? { notification_count: options.badge }
+                        : {}),
+                },
             },
         },
     };
@@ -86,7 +115,10 @@ export function fcmMessage(token: string, content: PushContent): Record<string, 
  * FCM's collapse key. The custom keys sit beside `aps`, which is where the
  * Capacitor plugin surfaces them to the app.
  */
-export function apnsPayload(content: PushContent): Record<string, unknown> {
+export function apnsPayload(
+    content: PushContent,
+    options: PushSendOptions = {},
+): Record<string, unknown> {
     return {
         aps: {
             alert: {
@@ -94,6 +126,10 @@ export function apnsPayload(content: PushContent): Record<string, unknown> {
                 ...(content.body ? { body: content.body } : {}),
             },
             sound: 'default',
+            // The unread count, not a push count: opening the app and
+            // reading the inbox is what clears it, and the next push
+            // restates the true number either way.
+            ...(options.badge !== undefined ? { badge: options.badge } : {}),
         },
         ...content.data,
     };

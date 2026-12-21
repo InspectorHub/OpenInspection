@@ -1,7 +1,7 @@
 import { drizzle } from 'drizzle-orm/d1';
 import { and, eq, inArray, or } from 'drizzle-orm';
 import { contacts, notificationPreferences, users } from '../db/schema';
-import { defaultEnabled, isSuppressible } from './classes';
+import { defaultEnabled, isSuppressible, notificationClass, type PreferenceChannel } from './classes';
 
 /**
  * The send-path preference port. `EmailService` asks it, per recipient, whether
@@ -42,10 +42,18 @@ export async function isPreferenceMuted(
     d: { select: (...args: any[]) => any },
     tenantId: string,
     classId: string,
-    channel: 'email' | 'sms' | 'in_app',
+    channel: PreferenceChannel,
     subjects: PreferenceSubject[],
 ): Promise<boolean> {
-    if (!isSuppressible(classId)) return false;
+    // PUSH IS THE ONE EXCEPTION TO REQUIRED. `required` means the notice
+    // itself must reach the person — the inbox row (and any email) still
+    // does. Whether their phone also buzzes is an interruption choice, and
+    // silencing it hides nothing: the notice is waiting in the inbox. So a
+    // required office alert defaults to pushing, and an explicit push mute
+    // is honoured. An UNKNOWN class still fails closed on every channel.
+    if (channel === 'push') {
+        if (!notificationClass(classId)) return false;
+    } else if (!isSuppressible(classId)) return false;
     // No subject to consult: fall back to what the class itself defaults to.
     if (subjects.length === 0) return !defaultEnabled(classId);
 

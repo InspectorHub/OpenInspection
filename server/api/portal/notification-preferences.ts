@@ -46,13 +46,16 @@ const SmsConsentSchema = z.object({
 const ScreenResponseSchema = z.object({
     success: z.literal(true),
     data: z.object({
+        channels: z.array(z.enum(['email', 'sms', 'in_app', 'push']))
+            .describe('The channel columns this reader is offered, in order. Push is staff-only and never appears here.'),
         alwaysSent: z.array(z.object({
             id: z.string(), label: z.string(), channels: z.array(z.string()),
+            push: z.enum(['on', 'off']).optional(),
         })),
         youChoose: z.array(z.object({
             id: z.string(),
             label: z.string(),
-            channels: z.object({ email: z.string(), sms: z.string(), in_app: z.string() }),
+            channels: z.object({ email: z.string(), sms: z.string(), in_app: z.string(), push: z.string() }),
         })),
         smsConsent: SmsConsentSchema,
     }),

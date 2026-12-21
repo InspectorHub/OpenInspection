@@ -28,19 +28,23 @@ import { SmsConsentService } from '../services/sms-consent.service';
  * A client has no account at all and authenticates by token.
  */
 
-const ChannelSchema = z.enum(['email', 'sms', 'in_app']);
+const ChannelSchema = z.enum(['email', 'sms', 'in_app', 'push']);
 
 const ScreenResponseSchema = z.object({
     success: z.literal(true),
     data: z.object({
+        channels: z.array(z.enum(['email', 'sms', 'in_app', 'push']))
+            .describe('The channel columns this reader is offered, in order.'),
         alwaysSent: z.array(z.object({
             id: z.string(), label: z.string(), channels: z.array(z.string()),
+            push: z.enum(['on', 'off']).optional()
+                .describe('For a required notice that can push: whether the phone buzzes. The notice itself always lands in the inbox.'),
         })),
         youChoose: z.array(z.object({
             id: z.string(),
             label: z.string(),
             channels: z.object({
-                email: z.string(), sms: z.string(), in_app: z.string(),
+                email: z.string(), sms: z.string(), in_app: z.string(), push: z.string(),
             }),
         })),
         smsConsent: z.object({
@@ -58,14 +62,14 @@ const ScreenResponseSchema = z.object({
 const BulkSchema = z.object({
     action: z.enum(['enable', 'disable', 'reset'])
         .describe('enable/disable every cell in scope; reset clears them back to defaults.'),
-    channel: z.enum(['email', 'sms', 'in_app']).optional()
+    channel: z.enum(['email', 'sms', 'in_app', 'push']).optional()
         .describe('Limit to one channel (a column). Omit with classId for everything.'),
     classId: z.string().optional().describe('Limit to one notification (a row).'),
 });
 
 const SaveSchema = z.object({
     classId: z.string().describe('The notification class being changed, e.g. review-request.'),
-    channel: ChannelSchema.describe('Which channel this choice applies to: email, sms or in_app.'),
+    channel: ChannelSchema.describe('Which channel this choice applies to: email, sms, in_app or push. Push silences the phone only; the inbox notice still lands, including for always-sent office alerts.'),
     enabled: z.boolean().describe('True to receive it again (clears the row); false to switch it off.'),
 });
 
@@ -103,7 +107,8 @@ const saveRoute = createRoute(withMcpMetadata({
     operationId: 'saveNotificationPreference',
     description:
         'Records one explicit choice. Turning something back ON deletes the row rather than ' +
-        'storing a row that restates the default. A class that is always sent is refused.',
+        'storing a row that restates the default. A class that is always sent is refused, ' +
+        'except its push channel: the notice still lands in the inbox, the phone just stops buzzing.',
 }, { scopes: ['write'], tier: 'extended' }));
 
 const bulkRoute = createRoute(withMcpMetadata({
@@ -121,8 +126,8 @@ const bulkRoute = createRoute(withMcpMetadata({
     operationId: 'bulkSaveNotificationPreferences',
     description:
         'Applies one action to every cell in scope: a row (one notification), a column (one ' +
-        'channel), or everything. Channels a notification never uses are skipped, and ' +
-        'always-sent notifications are never touched.',
+        'channel), or everything. Always-sent notifications are touched only in their push ' +
+        'cell, so switching the push column off also silences office alerts on the phone.',
 }, { scopes: ['write'], tier: 'extended' }));
 
 const grantRoute = createRoute(withMcpMetadata({
@@ -184,7 +189,7 @@ app.openapi(saveRoute, async (c) => {
     // Refused at the edge as well as at the send boundary. The boundary is
     // what makes it true; this is what makes it HONEST — a screen that
     // accepts the change and then ignores it is worse than one that says no.
-    assertChoosable(classId, 'staff');
+    assertChoosable(classId, 'staff', channel);
 
     await writeChoice(getDrizzle(c), {
         tenantId, subjectKind: 'user', subjectId: userId, classId, channel, enabled,

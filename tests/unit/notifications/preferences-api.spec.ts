@@ -172,7 +172,7 @@ describe('GET /api/notification-preferences', () => {
             data: { alwaysSent: Array<{ id: string }>; youChoose: Array<{ id: string }> };
         };
         expect(body.data.alwaysSent.map((r) => r.id)).toContain('workspace-invitation');
-        expect(body.data.youChoose.map((r) => r.id)).toEqual([MUTABLE]);
+        expect(body.data.youChoose.map((r) => r.id)).toEqual(['message-received', MUTABLE]);
         expect(body.data.youChoose.map((r) => r.id)).not.toContain('agent-new-referral');
     });
 });

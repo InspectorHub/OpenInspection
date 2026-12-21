@@ -6,8 +6,11 @@
  * is what carries it to a closed app, within one tick. The rules (claim,
  * delay, window, dead-token cleanup) live in services/push/deliver.ts.
  *
- * On a deployment with no push credentials the probe answers 0 without
- * touching the database: unconfigured is a normal state, not a backlog.
+ * On a deployment with no push credentials there is no delivery work —
+ * but stale-device cleanup still runs: registrations must not accumulate
+ * forever just because push was never switched on. The probe therefore
+ * reports work when either a notice is due (configured deployments only)
+ * or a device is past the stale horizon (every deployment).
  */
 import { drizzle } from 'drizzle-orm/d1';
 import { TICK, type CronJob } from '../types';
@@ -29,9 +32,11 @@ export const pushDeliveryJob: CronJob = {
     probe: async (env) => {
         const { resolvePushConfig, anyPushConfigured } = await import('../../services/push/config');
         const config = resolvePushConfig(env);
-        if (!anyPushConfigured(config)) return 0;
-        const { hasDuePush } = await import('../../services/push/deliver');
-        return (await hasDuePush(drizzle(env.DB), config, new Date())) ? 1 : 0;
+        const { hasDuePush, hasStalePushDevices } = await import('../../services/push/deliver');
+        const db = drizzle(env.DB);
+        const now = new Date();
+        if (anyPushConfigured(config) && await hasDuePush(db, config, now)) return 1;
+        return (await hasStalePushDevices(db, now)) ? 1 : 0;
     },
     run: async (env) => {
         const { resolvePushConfig } = await import('../../services/push/config');
