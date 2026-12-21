@@ -86,3 +86,20 @@ export async function unregisterPushDevice(
         eq(pushDevices.token, input.token),
     ));
 }
+
+/**
+ * Delete every device registered to one user (optionally within one
+ * workspace). Called wherever the person's sessions end for good — logout
+ * (which revokes every session), member removal, account deletion, and any
+ * session invalidation — because a phone that is no longer signed in must
+ * not keep receiving the workspace's notices. Signing back in re-registers
+ * the device, so nothing is lost by deleting eagerly.
+ */
+export async function deletePushDevicesForUser(
+    db: AnyDb,
+    input: { userId: string; tenantId?: string },
+): Promise<void> {
+    await db.delete(pushDevices).where(input.tenantId
+        ? and(eq(pushDevices.tenantId, input.tenantId), eq(pushDevices.userId, input.userId))
+        : eq(pushDevices.userId, input.userId));
+}

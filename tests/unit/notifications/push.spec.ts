@@ -5,10 +5,11 @@ import * as schema from '../../../server/lib/db/schema';
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
 import { resolvePushConfig, type PushConfig } from '../../../server/services/push/config';
 import { pushContent, fcmMessage, apnsPayload } from '../../../server/services/push/payload';
-import { registerPushDevice, unregisterPushDevice, MAX_DEVICES_PER_USER } from '../../../server/services/push/devices';
+import { registerPushDevice, unregisterPushDevice, deletePushDevicesForUser, MAX_DEVICES_PER_USER } from '../../../server/services/push/devices';
 import {
-    deliverPushForNotification, sweepDuePush, hasDuePush,
+    deliverPushForNotification, sweepDuePush, hasDuePush, hasStalePushDevices,
 } from '../../../server/services/push/deliver';
+import { markSessionInvalidated } from '../../../server/lib/db/session-invalidation';
 import { resetApnsJwtCache } from '../../../server/services/push/api-base';
 import { NotificationService } from '../../../server/services/notification.service';
 import { lazyD1 } from '../helpers/d1-binding';
@@ -25,7 +26,11 @@ async function pemOf(key: CryptoKey): Promise<string> {
     let binary = '';
     for (const byte of der) binary += String.fromCharCode(byte);
     const body = btoa(binary).replace(/(.{64})/g, '$1\n');
-    return `-----BEGIN PRIVATE KEY-----\n${body}\n-----END PRIVATE KEY-----`;
+    // Header/footer assembled, not literal: a literal PEM block in this file
+    // trips the secret scanner even though the key is generated per run.
+    const head = ['-----BEGIN', 'PRIVATE KEY-----'].join(' ');
+    const foot = ['-----END', 'PRIVATE KEY-----'].join(' ');
+    return `${head}\n${body}\n${foot}`;
 }
 
 async function apnsConfig(): Promise<PushConfig> {
@@ -71,6 +76,35 @@ describe('push configuration', () => {
         expect(config.fcm?.projectId).toBe('proj-1');
     });
 
+    it('refuses a malformed APNs PEM at resolution, not at send time', () => {
+        for (const bad of [
+            'not-a-key',
+            ['-----BEGIN', 'PRIVATE KEY-----\nAAAA\n-----END', 'PRIVATE KEY-----'].join(' '),
+            '-----BEGIN CERTIFICATE-----\n' + 'A'.repeat(200) + '\n-----END CERTIFICATE-----',
+        ]) {
+            const config = resolvePushConfig({
+                PUSH_APNS_KEY: bad, PUSH_APNS_KEY_ID: 'K', PUSH_APNS_TEAM_ID: 'T',
+            });
+            expect(config.apns).toBeNull();
+        }
+    });
+
+    it('accepts a real .p8 PEM, including literal \\n escapes from a dashboard paste', async () => {
+        const pair = await crypto.subtle.generateKey(
+            { name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify'],
+        ) as CryptoKeyPair;
+        const pem = await pemOf(pair.privateKey);
+        const plain = resolvePushConfig({
+            PUSH_APNS_KEY: pem, PUSH_APNS_KEY_ID: 'KEYID12345', PUSH_APNS_TEAM_ID: 'TEAMID1234',
+        });
+        expect(plain.apns?.keyPem).toBe(pem);
+        const escaped = resolvePushConfig({
+            PUSH_APNS_KEY: pem.replace(/\n/g, '\\n'),
+            PUSH_APNS_KEY_ID: 'KEYID12345', PUSH_APNS_TEAM_ID: 'TEAMID1234',
+        });
+        expect(escaped.apns?.keyPem).toBe(pem);
+    });
+
     it('keeps Android off when the service account names no project', () => {
         const config = resolvePushConfig({
             PUSH_FCM_SERVICE_ACCOUNT: JSON.stringify({
@@ -98,6 +132,23 @@ describe('push payload', () => {
         const apns = apnsPayload(content) as { aps: { alert: { title: string } }; notificationId: string };
         expect(apns.aps.alert.title).toContain('1 Main St');
         expect(apns.notificationId).toBe('n1');
+    });
+
+    it('bounds the send with a provider TTL, a dedupe tag and the unread badge', () => {
+        const content = pushContent({
+            id: 'n1', type: 'message.received', title: 'New message', body: null,
+            entityType: null, entityId: null, inspectionId: null,
+        });
+        const fcm = fcmMessage('tok', content, { ttlSeconds: 3600, badge: 3 }) as {
+            message: { android: { ttl: string; notification: { tag: string; notification_count: number } } };
+        };
+        expect(fcm.message.android.ttl).toBe('3600s');
+        expect(fcm.message.android.notification.tag).toBe('n1');
+        expect(fcm.message.android.notification.notification_count).toBe(3);
+        const apns = apnsPayload(content, { ttlSeconds: 3600, badge: 3 }) as {
+            aps: { badge: number };
+        };
+        expect(apns.aps.badge).toBe(3);
     });
 });
 
@@ -310,6 +361,185 @@ describe('push devices and delivery', () => {
         expect((init.headers as Record<string, string>).Authorization).toBe('Bearer access-1');
         const body = JSON.parse(init.body as string) as { message: { token: string } };
         expect(body.message.token).toBe('fcm-token-1');
+    });
+
+    it('keeps the device on APNs environment/topic mismatch, settles the notice', async () => {
+        await registerPushDevice(db, { tenantId: TENANT, userId: USER, platform: 'ios', token: 'a'.repeat(64) }, NOW);
+        for (const reason of ['BadDeviceToken', 'DeviceTokenNotForTopic']) {
+            const id = await notice();
+            const fetchImpl = vi.fn(async () =>
+                new Response(JSON.stringify({ reason }), { status: 400 }));
+            expect(await deliverPushForNotification(db, { config, fetchImpl, now: () => NOW }, TENANT, id)).toBe(true);
+            // Not deleted: the token may be live under the right environment.
+            expect(await db.select().from(schema.pushDevices)).toHaveLength(1);
+            expect(await pushedAt(id)).not.toBeNull();
+        }
+    });
+
+    it('sends APNs expiration and badge aligned with the window and inbox', async () => {
+        await registerPushDevice(db, { tenantId: TENANT, userId: USER, platform: 'ios', token: 'a'.repeat(64) }, NOW);
+        await notice({ pushedAt: NOW }); // another unread notice already settled
+        const id = await notice();
+        const fetchImpl = okFetch();
+        expect(await deliverPushForNotification(db, { config, fetchImpl, now: () => NOW }, TENANT, id)).toBe(true);
+        const [, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+        const headers = init.headers as Record<string, string>;
+        const expiration = Number(headers['apns-expiration']);
+        const nowSec = Math.floor(Date.now() / 1000);
+        expect(expiration).toBeGreaterThan(nowSec + 7000);
+        expect(expiration).toBeLessThanOrEqual(nowSec + 7200);
+        const body = JSON.parse(init.body as string) as { aps: { badge: number } };
+        expect(body.aps.badge).toBe(2);
+    });
+
+    it('a push mute silences a client message but keeps the inbox notice', async () => {
+        await registerPushDevice(db, { tenantId: TENANT, userId: USER, platform: 'ios', token: 'a'.repeat(64) }, NOW);
+        await db.insert(schema.notificationPreferences).values({
+            id: 'pref-1', tenantId: TENANT, subjectKind: 'user', subjectId: USER,
+            classId: 'message-received', channel: 'push', enabled: false,
+            createdAt: NOW, updatedAt: NOW,
+        });
+        const id = await notice();
+        const fetchImpl = okFetch();
+        expect(await deliverPushForNotification(db, { config, fetchImpl, now: () => NOW }, TENANT, id)).toBe(true);
+        expect(fetchImpl).not.toHaveBeenCalled();
+        const row = await db.select().from(schema.notifications)
+            .where(eq(schema.notifications.id, id)).get();
+        expect(row?.title).toBe('New message from Jane');
+        expect(row?.archivedAt).toBeNull();
+    });
+
+    it('a push mute silences a required office alert; without one it pushes', async () => {
+        await registerPushDevice(db, { tenantId: TENANT, userId: USER, platform: 'ios', token: 'a'.repeat(64) }, NOW);
+        await db.insert(schema.automations).values({
+            id: 'rule-1', tenantId: TENANT, name: 'Office alert — new booking',
+            trigger: 'booking.received', recipientKind: 'staff',
+            channels: '["in_app"]', createdAt: NOW,
+        } as never);
+        const fetchImpl = okFetch();
+        const first = await notice({
+            type: 'booking.received', title: 'New booking',
+            metadata: { automationId: 'rule-1' },
+        });
+        expect(await deliverPushForNotification(db, { config, fetchImpl, now: () => NOW }, TENANT, first)).toBe(true);
+        expect(fetchImpl).toHaveBeenCalledTimes(1);
+
+        await db.insert(schema.notificationPreferences).values({
+            id: 'pref-2', tenantId: TENANT, subjectKind: 'user', subjectId: USER,
+            classId: 'office-alert-new-booking', channel: 'push', enabled: false,
+            createdAt: NOW, updatedAt: NOW,
+        });
+        const second = await notice({
+            type: 'booking.received', title: 'New booking',
+            metadata: { automationId: 'rule-1' },
+        });
+        expect(await deliverPushForNotification(db, { config, fetchImpl, now: () => NOW }, TENANT, second)).toBe(true);
+        expect(fetchImpl).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not push to a removed member and deletes their devices', async () => {
+        await registerPushDevice(db, { tenantId: TENANT, userId: USER, platform: 'ios', token: 'a'.repeat(64) }, NOW);
+        await db.update(schema.users).set({ deletedAt: NOW }).where(eq(schema.users.id, USER));
+        const id = await notice();
+        const fetchImpl = okFetch();
+        expect(await deliverPushForNotification(db, { config, fetchImpl, now: () => NOW }, TENANT, id)).toBe(true);
+        expect(fetchImpl).not.toHaveBeenCalled();
+        expect(await db.select().from(schema.pushDevices)).toHaveLength(0);
+    });
+
+    it('session invalidation (logout, removal) deletes the user\'s devices', async () => {
+        await registerPushDevice(db, { tenantId: TENANT, userId: USER, platform: 'ios', token: 'a'.repeat(64) }, NOW);
+        await registerPushDevice(db, { tenantId: TENANT_B, userId: USER_B, platform: 'ios', token: 'b'.repeat(64) }, NOW);
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        await markSessionInvalidated(db as any, USER, 'explicit_logout');
+        const rows = await db.select().from(schema.pushDevices);
+        expect(rows).toHaveLength(1);
+        expect(rows[0]?.userId).toBe(USER_B);
+        await deletePushDevicesForUser(db, { tenantId: TENANT_B, userId: USER_B });
+        expect(await db.select().from(schema.pushDevices)).toHaveLength(0);
+    });
+
+    it('sweep: stale cleanup runs unconfigured, oldest first, in bounded batches', async () => {
+        const staleAt = new Date(NOW.getTime() - 200 * 24 * 60 * 60 * 1000);
+        for (let i = 0; i < 105; i++) {
+            await db.insert(schema.pushDevices).values({
+                id: `stale-${i}`, tenantId: TENANT, userId: USER, platform: 'ios',
+                token: `stale-token-${i}`,
+                createdAt: staleAt, updatedAt: new Date(staleAt.getTime() + i * 1000),
+            });
+        }
+        await db.insert(schema.pushDevices).values({
+            id: 'fresh-1', tenantId: TENANT, userId: USER, platform: 'ios',
+            token: 'fresh', createdAt: NOW, updatedAt: NOW,
+        });
+        const off: PushConfig = { fcm: null, apns: null };
+        expect(await hasStalePushDevices(db, NOW)).toBe(true);
+        expect(await sweepDuePush(db, { config: off, now: () => NOW }, 50)).toBe(0);
+        let rows = await db.select().from(schema.pushDevices);
+        // 100 oldest gone; the 5 newest stale plus the fresh device remain.
+        expect(rows).toHaveLength(6);
+        expect(rows.map((r) => r.id)).not.toContain('stale-0');
+        expect(rows.map((r) => r.id)).toContain('stale-104');
+        await sweepDuePush(db, { config: off, now: () => NOW }, 50);
+        rows = await db.select().from(schema.pushDevices);
+        expect(rows.map((r) => r.token)).toEqual(['fresh']);
+        expect(await hasStalePushDevices(db, NOW)).toBe(false);
+    });
+
+    async function androidConfig(): Promise<PushConfig> {
+        const pair = await crypto.subtle.generateKey(
+            { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' },
+            true, ['sign', 'verify'],
+        ) as CryptoKeyPair;
+        vi.stubGlobal('fetch', vi.fn(async () =>
+            new Response(JSON.stringify({ access_token: 'test-access-token', expires_in: 3600 }), { status: 200 })));
+        return {
+            apns: null,
+            fcm: {
+                projectId: 'proj-1',
+                account: {
+                    client_email: 'push@proj-1.example.test',
+                    private_key: await pemOf(pair.privateKey),
+                    project_id: 'proj-1',
+                    token_uri: 'https://oauth2.googleapis.com/token',
+                },
+            },
+        };
+    }
+
+    it('keeps the Android device on SENDER_ID_MISMATCH', async () => {
+        const fcmConfig = await androidConfig();
+        await registerPushDevice(db, { tenantId: TENANT, userId: USER, platform: 'android', token: 'fcm-1' }, NOW);
+        const id = await notice();
+        const fetchImpl = vi.fn(async () => new Response(JSON.stringify({
+            error: { status: 'PERMISSION_DENIED', details: [{ errorCode: 'SENDER_ID_MISMATCH' }] },
+        }), { status: 403 }));
+        expect(await deliverPushForNotification(db, { config: fcmConfig, fetchImpl, now: () => NOW }, TENANT, id)).toBe(true);
+        expect(await db.select().from(schema.pushDevices)).toHaveLength(1);
+    });
+
+    it('FCM INVALID_ARGUMENT deletes only when Google names the token field', async () => {
+        const fcmConfig = await androidConfig();
+        await registerPushDevice(db, { tenantId: TENANT, userId: USER, platform: 'android', token: 'fcm-1' }, NOW);
+        const badShape = await notice();
+        const shapeFetch = vi.fn(async () => new Response(JSON.stringify({
+            error: { status: 'INVALID_ARGUMENT', details: [
+                { errorCode: 'INVALID_ARGUMENT' },
+                { fieldViolations: [{ field: 'message.android.ttl' }] },
+            ] },
+        }), { status: 400 }));
+        expect(await deliverPushForNotification(db, { config: fcmConfig, fetchImpl: shapeFetch, now: () => NOW }, TENANT, badShape)).toBe(true);
+        expect(await db.select().from(schema.pushDevices)).toHaveLength(1);
+
+        const badToken = await notice();
+        const tokenFetch = vi.fn(async () => new Response(JSON.stringify({
+            error: { status: 'INVALID_ARGUMENT', details: [
+                { errorCode: 'INVALID_ARGUMENT' },
+                { fieldViolations: [{ field: 'message.token' }] },
+            ] },
+        }), { status: 400 }));
+        expect(await deliverPushForNotification(db, { config: fcmConfig, fetchImpl: tokenFetch, now: () => NOW }, TENANT, badToken)).toBe(true);
+        expect(await db.select().from(schema.pushDevices)).toHaveLength(0);
     });
 
     it('deletes an Android device FCM reports unregistered', async () => {

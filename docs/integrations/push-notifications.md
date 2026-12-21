@@ -6,11 +6,17 @@ when the app is closed. Android goes through Firebase Cloud Messaging (FCM),
 iOS through the Apple Push Notification service (APNs) directly.
 
 Push is a second delivery of the same notice the in-app inbox already holds:
-the audience, the wording and the recipient's notification preferences are
-decided when the notice is written, and push inherits them. A notice the
-recipient muted is never written, so it is never pushed. A notice already
-read is not pushed. Client- and agent-addressed notices never push — the app
-is a staff surface and they have no registered devices.
+the audience and the wording are decided when the notice is written, and push
+inherits them. A notice the recipient muted in-app is never written, so it is
+never pushed. A notice already read is not pushed. Client- and
+agent-addressed notices never push — the app is a staff surface and they have
+no registered devices.
+
+Each staff member controls the buzz separately from the inbox: Settings →
+Profile → Notifications has a **Push** column (and a Push switch on the
+always-sent office alerts). Switching push off for a notification keeps the
+inbox notice and stops the phone buzzing — including for required office
+alerts, whose inbox notice is never optional. Push defaults to on.
 
 ## Why the credentials are deployment-level
 
@@ -46,7 +52,11 @@ configure one, both, or neither.
 2. Project settings → Service accounts → **Generate new private key**. That
    downloads the JSON document.
 3. Set it as the `PUSH_FCM_SERVICE_ACCOUNT` secret, whole. The project id
-   is read from the document; there is no separate setting for it.
+   is read from the document; there is no separate setting for it:
+
+   ```sh
+   wrangler secret put PUSH_FCM_SERVICE_ACCOUNT < service-account.json
+   ```
 
 ### iOS (APNs)
 
@@ -66,7 +76,19 @@ configure one, both, or neither.
    file — it can be downloaded once — and note the key id.
 3. Set the three secrets above. The key is not tied to one app, so the same
    key serves every app the team publishes; the topic says which one a
-   given send is for.
+   given send is for:
+
+   ```sh
+   wrangler secret put PUSH_APNS_KEY < AuthKey_YOURKEYID.p8
+   wrangler secret put PUSH_APNS_KEY_ID
+   wrangler secret put PUSH_APNS_TEAM_ID
+   # Optional, only when they differ from the defaults:
+   wrangler secret put PUSH_APNS_TOPIC
+   wrangler secret put PUSH_APNS_ENVIRONMENT
+   ```
+
+   A `PUSH_APNS_KEY` that is not a PEM private key resolves iOS push to off
+   with a log line naming the field, rather than failing every send.
 
 ## How it is used
 
@@ -81,9 +103,21 @@ configure one, both, or neither.
   the inbox still holds it. That window is what makes switching push on
   safe on a live deployment: the backlog ages out instead of blasting
   every phone at once.
-- When a provider reports a token dead (app uninstalled, token rotated),
-  the device row is deleted. Devices not re-registered for 180 days are
-  dropped by the sweep.
+- When a provider reports a token dead (app uninstalled — APNs
+  `410 Unregistered`, FCM `UNREGISTERED`), the device row is deleted.
+  Environment or identity mismatches (`BadDeviceToken`,
+  `DeviceTokenNotForTopic`, FCM `SENDER_ID_MISMATCH`) do **not** delete the
+  device: it may be alive under the right configuration. Devices not
+  re-registered for 180 days are dropped by the sweep, which runs that
+  cleanup even on a deployment with no push credentials.
+- Signing out, being removed from the team, deleting the account, or any
+  other session invalidation deletes the person's device registrations;
+  signing back in re-registers. Delivery also re-checks that the
+  recipient is still a member before sending.
+- Sends carry the remainder of the two-hour window as the provider TTL
+  (FCM `android.ttl`, APNs `apns-expiration`), the notification id as the
+  dedupe tag/collapse id, and the recipient's unread inbox count as the
+  badge.
 - The push carries the notice's own title and body, in the recipient's
   language, plus ids the app uses to open the right inspection. The title
   and body therefore transit Apple and Google, exactly as the same
@@ -94,7 +128,7 @@ configure one, both, or neither.
 Nothing breaks and nothing errors. Devices may still register — the
 registration answer's `pushConfigured` says whether this deployment can
 actually deliver to that platform — notifications still land in the in-app
-inbox, and the sweep's probe answers without touching the database. A
+inbox, and the sweep still drops devices not seen for 180 days. A
 half-configured platform (an APNs key with no key id, a service account
 with no project id) resolves to off for that platform, with one log line
 naming the missing fields.
@@ -103,12 +137,14 @@ naming the missing fields.
 
 A refused send is logged with the provider's status and reason code —
 `push: FCM refused a send` / `push: APNs refused a send` — never the token
-or the payload. The notice stays unsettled and the sweep retries inside
-the two-hour window, so fixing a wrong credential lets the queued pushes
-go out. `BadDeviceToken` on every iOS send usually means the environment
-is wrong: development-build tokens belong to `sandbox`, TestFlight and
-App Store tokens to `production`. `SENDER_ID_MISMATCH` from FCM means the
-service account's project is not the project the app build was made with.
+or the payload. Transient failures leave the notice unsettled and the sweep
+retries inside the two-hour window, so fixing a wrong credential lets the
+queued pushes go out. `BadDeviceToken` on every iOS send usually means the
+environment is wrong: development-build tokens belong to `sandbox`,
+TestFlight and App Store tokens to `production`; the device registrations
+are kept, so correcting `PUSH_APNS_ENVIRONMENT` is enough.
+`SENDER_ID_MISMATCH` from FCM means the service account's project is not the
+project the app build was made with; those registrations are kept too.
 
 ## Where the code lives
 

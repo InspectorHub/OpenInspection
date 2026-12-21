@@ -29,23 +29,34 @@ import { notificationClassLabel } from "~/lib/notification-class-label";
  */
 
 type ChannelState = "on" | "off";
-export type ChannelId = "email" | "sms" | "in_app";
+export type ChannelId = "email" | "sms" | "in_app" | "push";
 
 export interface AlwaysSentItem {
     id: string;
     label: string;
     channels: string[];
+    /**
+     * Present only where this required notice can also push to a staff
+     * device. The notice itself cannot be switched off, but the buzz can —
+     * it still lands in the inbox either way.
+     */
+    push?: ChannelState;
 }
 
 export interface ChoiceRow {
     id: string;
     label: string;
-    channels: Record<ChannelId, ChannelState>;
+    // `push` is optional in the shape because only the staff screen offers
+    // that column; the server always sends its state.
+    channels: Record<"email" | "sms" | "in_app", ChannelState> & { push?: ChannelState };
 }
 
 export interface NotificationPreferencesProps {
     alwaysSent: AlwaysSentItem[];
     youChoose: ChoiceRow[];
+    /** Channel columns to offer, in order. Defaults to the three every
+     *  audience gets; the staff screen adds `push` (the app is staff-only). */
+    channels?: ChannelId[];
     /** Called when a switch moves. The caller owns persistence and optimism. */
     onChange: (classId: string, channel: ChannelId, enabled: boolean) => void;
     /** Disables every control while a save is in flight. */
@@ -89,13 +100,14 @@ type BulkState = "all" | "none" | "some";
 function bulkStateOf(
     rows: ChoiceRow[],
     scope: { channel?: ChannelId; classId?: string },
+    channels: ReadonlyArray<{ id: ChannelId }>,
 ): BulkState | null {
     const cells: ChannelState[] = [];
     for (const r of rows) {
         if (scope.classId && r.id !== scope.classId) continue;
-        for (const c of CHANNELS) {
+        for (const c of channels) {
             if (scope.channel && c.id !== scope.channel) continue;
-            cells.push(r.channels[c.id]);
+            cells.push(r.channels[c.id] ?? "on");
         }
     }
     if (cells.length === 0) return null;
@@ -131,7 +143,10 @@ const CHANNELS: ReadonlyArray<{ id: ChannelId; label: () => string }> = [
     { id: "email", label: () => m.notif_prefs_channel_email() },
     { id: "sms", label: () => m.notif_prefs_channel_sms() },
     { id: "in_app", label: () => m.notif_prefs_channel_in_app() },
+    { id: "push", label: () => m.notif_prefs_channel_push() },
 ];
+
+const DEFAULT_CHANNELS: ChannelId[] = ["email", "sms", "in_app"];
 
 function ChannelCell({
     row, channel, channelLabel, onChange, busy, lockedReason,
@@ -162,9 +177,15 @@ function ChannelCell({
 }
 
 export function NotificationPreferences({
-    alwaysSent, youChoose, onChange, busy = false, status = "idle", onBulk,
+    alwaysSent, youChoose, channels: offered = DEFAULT_CHANNELS,
+    onChange, busy = false, status = "idle", onBulk,
     lockedChannels = {},
 }: NotificationPreferencesProps) {
+    const channels = CHANNELS.filter((c) => offered.includes(c.id));
+    // Both templates are written out so the utility scanner sees them.
+    const gridCols = channels.length > 3
+        ? "sm:grid-cols-[1fr_repeat(4,6rem)]"
+        : "sm:grid-cols-[1fr_repeat(3,6rem)]";
     // With one row there is nothing to batch: the row, the column and the grid
     // all resolve to the same single cell, and three extra controls saying so
     // is noise.
@@ -193,12 +214,27 @@ export function NotificationPreferences({
                         </summary>
                         <ul className="mt-3 divide-y divide-ih-border">
                             {alwaysSent.map((item) => (
-                                <li key={item.id} className="py-2 flex items-baseline justify-between gap-4">
+                                <li key={item.id} className="py-2 flex items-center justify-between gap-4">
                                     <span className="text-[13px] text-ih-fg-1">{notificationClassLabel(item.id, item.label)}</span>
-                                    <span className="text-[12px] text-ih-fg-3 shrink-0">
-                                        {item.channels
-                                            .map((c) => CHANNELS.find((x) => x.id === c)?.label() ?? c)
-                                            .join(" · ")}
+                                    <span className="flex items-center gap-3 shrink-0">
+                                        <span className="text-[12px] text-ih-fg-3">
+                                            {item.channels
+                                                .filter((c) => c !== "push")
+                                                .map((c) => CHANNELS.find((x) => x.id === c)?.label() ?? c)
+                                                .join(" · ")}
+                                        </span>
+                                        {item.push !== undefined && (
+                                            <label className="flex items-center gap-1.5 text-[12px] text-ih-fg-3">
+                                                {m.notif_prefs_channel_push()}
+                                                <Checkbox
+                                                    bare
+                                                    checked={item.push === "on"}
+                                                    disabled={busy}
+                                                    aria-label={`${notificationClassLabel(item.id, item.label)} — ${m.notif_prefs_channel_push()}`}
+                                                    onChange={(e) => onChange(item.id, "push", e.currentTarget.checked)}
+                                                />
+                                            </label>
+                                        )}
                                     </span>
                                 </li>
                             ))}
@@ -236,12 +272,12 @@ export function NotificationPreferences({
                             electrónico" measures 85px — it outgrew a 5rem column
                             and bled into the next one. Sized for the label, not
                             for the English word "Email". */}
-                        <div role="row" className="hidden sm:grid grid-cols-[1fr_repeat(3,6rem)] gap-2 pb-2 border-b border-ih-border">
+                        <div role="row" className={`hidden sm:grid ${gridCols} gap-2 pb-2 border-b border-ih-border`}>
                             <span role="columnheader" className="flex items-center gap-2">
-                                {bulk && bulkStateOf(youChoose, {}) && (
+                                {bulk && bulkStateOf(youChoose, {}, channels) && (
                                     <>
                                         <BulkBox
-                                            state={bulkStateOf(youChoose, {})!}
+                                            state={bulkStateOf(youChoose, {}, channels)!}
                                             label={m.notif_prefs_bulk_all()}
                                             disabled={busy}
                                             onToggle={(enabled) => bulk(enabled, {})}
@@ -252,14 +288,14 @@ export function NotificationPreferences({
                                     </>
                                 )}
                             </span>
-                            {CHANNELS.map((c) => (
+                            {channels.map((c) => (
                                 <span key={c.id} role="columnheader" className="flex flex-col items-center gap-1">
                                     <span className="text-[11px] font-bold text-ih-fg-3 uppercase tracking-wider">
                                         {c.label()}
                                     </span>
-                                    {bulk && !lockedChannels[c.id] && bulkStateOf(youChoose, { channel: c.id }) && (
+                                    {bulk && !lockedChannels[c.id] && bulkStateOf(youChoose, { channel: c.id }, channels) && (
                                         <BulkBox
-                                            state={bulkStateOf(youChoose, { channel: c.id })!}
+                                            state={bulkStateOf(youChoose, { channel: c.id }, channels)!}
                                             label={m.notif_prefs_bulk_column({ channel: c.label() })}
                                             disabled={busy}
                                             onToggle={(enabled) => bulk(enabled, { channel: c.id })}
@@ -273,12 +309,12 @@ export function NotificationPreferences({
                                 <div
                                     key={row.id}
                                     role="row"
-                                    className="py-3 grid grid-cols-1 gap-2 sm:grid-cols-[1fr_repeat(3,6rem)] sm:items-center"
+                                    className={`py-3 grid grid-cols-1 gap-2 ${gridCols} sm:items-center`}
                                 >
                                     <span role="rowheader" className="text-[13px] text-ih-fg-1 flex items-center gap-2">
-                                        {bulk && bulkStateOf(youChoose, { classId: row.id }) && (
+                                        {bulk && bulkStateOf(youChoose, { classId: row.id }, channels) && (
                                             <BulkBox
-                                                state={bulkStateOf(youChoose, { classId: row.id })!}
+                                                state={bulkStateOf(youChoose, { classId: row.id }, channels)!}
                                                 label={m.notif_prefs_bulk_row({ notification: notificationClassLabel(row.id, row.label) })}
                                                 disabled={busy}
                                                 onToggle={(enabled) => bulk(enabled, { classId: row.id })}
@@ -286,7 +322,7 @@ export function NotificationPreferences({
                                         )}
                                         {notificationClassLabel(row.id, row.label)}
                                     </span>
-                                    {CHANNELS.map((c) => (
+                                    {channels.map((c) => (
                                         <ChannelCell
                                             key={c.id}
                                             row={row}

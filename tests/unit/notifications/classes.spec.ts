@@ -81,7 +81,7 @@ const NEVER_OFF = [
 
 /** Spec §2.2-§2.4 — the recipient's call. */
 const RECIPIENT_MAY_MUTE = [
-    'booking-confirmation', 'message-notification', 'agent-share-link',
+    'booking-confirmation', 'message-notification', 'message-received', 'agent-share-link',
     'agent-new-referral', 'agent-report-ready', 'agent-invoice-paid',
     'concierge-client-confirm', 'concierge-inspector-review',
     'concierge-confirmed-agent', 'concierge-cancelled-agent',

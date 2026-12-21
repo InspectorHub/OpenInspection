@@ -1,4 +1,7 @@
-import { NOTIFICATION_CLASSES, defaultEnabled, type Audience, type NotificationClass } from './classes';
+import {
+    NOTIFICATION_CLASSES, defaultEnabled, preferenceChannelsFor,
+    type Audience, type NotificationClass, type PreferenceChannel,
+} from './classes';
 
 /**
  * What one reader sees on the notifications screen (spec §4).
@@ -25,17 +28,26 @@ interface ScreenRow {
      * Every channel, always — see `buildScreenModel` for why the screen does
      * not narrow this to what the class or the tenant can send today.
      */
-    channels: Record<'email' | 'sms' | 'in_app', ChannelState>;
+    channels: Record<PreferenceChannel, ChannelState>;
 }
 
 export interface ScreenModel {
-    /** Cannot be switched off by anyone. §4 shows these collapsed, with a reason. */
-    alwaysSent: Array<{ id: string; label: string; channels: string[] }>;
+    /** The channel columns this reader's screen offers, in order. Staff get
+     *  `push` as a fourth column; clients and agents do not (no app). */
+    channels: PreferenceChannel[];
+    /**
+     * Cannot be switched off by anyone. §4 shows these collapsed, with a
+     * reason. The one exception is `push`: a required notice still lands in
+     * the inbox, but whether the phone buzzes is the reader's call, so a
+     * required class that can push carries its push state here for the one
+     * switch that section offers.
+     */
+    alwaysSent: Array<{ id: string; label: string; channels: string[]; push?: ChannelState }>;
     /** The reader's call. */
     youChoose: ScreenRow[];
 }
 
-const CHANNELS = ['email', 'sms', 'in_app'] as const;
+const CHANNELS = ['email', 'sms', 'in_app', 'push'] as const;
 
 /** Classes this reader can actually receive, in vocabulary order. */
 export function classesFor(audience: Audience): NotificationClass[] {
@@ -69,9 +81,20 @@ export function classesFor(audience: Audience): NotificationClass[] {
 export function buildScreenModel(audience: Audience, chosen: ReadonlyMap<string, boolean>): ScreenModel {
     const visible = classesFor(audience);
     return {
+        channels: preferenceChannelsFor(audience),
         alwaysSent: visible
             .filter((c) => c.required)
-            .map((c) => ({ id: c.id, label: c.label, channels: [...c.channels] })),
+            .map((c) => ({
+                id: c.id,
+                label: c.label,
+                channels: [...c.channels],
+                // Only where a push can actually happen: staff, and a class
+                // whose notice reaches a device. Default is on — an office
+                // alert is worth a buzz until its reader says otherwise.
+                ...(audience === 'staff' && c.channels.includes('push')
+                    ? { push: ((chosen.get(`${c.id}:push`) ?? defaultEnabled(c.id)) ? 'on' : 'off') as ChannelState }
+                    : {}),
+            })),
         youChoose: visible
             .filter((c) => !c.required)
             .map((c) => ({

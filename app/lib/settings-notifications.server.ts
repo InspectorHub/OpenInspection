@@ -1,4 +1,4 @@
-import type { AlwaysSentItem, ChoiceRow } from "~/components/notifications/NotificationPreferences";
+import type { AlwaysSentItem, ChannelId, ChoiceRow } from "~/components/notifications/NotificationPreferences";
 import type { SmsConsent } from "~/components/notifications/SmsConsentBlock";
 import type { Api as CoreApi } from "~/lib/api-client.server";
 import { m } from "~/paraglide/messages";
@@ -14,6 +14,7 @@ import { m } from "~/paraglide/messages";
 export interface NotificationScreen {
     alwaysSent: AlwaysSentItem[];
     youChoose: ChoiceRow[];
+    channels: ChannelId[];
     /** Set when the read failed. NOT the same as "you have nothing". */
     error: string | null;
     smsConsent: SmsConsent | null;
@@ -28,7 +29,7 @@ export interface NotificationScreen {
  * Chrome; every unit test called it green because they all stubbed a 200.
  */
 const FAILED = (): NotificationScreen =>
-    ({ alwaysSent: [], youChoose: [], smsConsent: null, error: m.settings_notifications_unavailable() });
+    ({ alwaysSent: [], youChoose: [], channels: [], smsConsent: null, error: m.settings_notifications_unavailable() });
 
 /**
  * Only the one client this module touches. Typing it as `any` would be the
@@ -50,7 +51,7 @@ export async function loadNotificationScreen(api: Api): Promise<NotificationScre
         const res = await api.notificationPrefs["notification-preferences"].$get();
         if (!res.ok) return FAILED();
         const body = (await res.json()) as { data?: Omit<NotificationScreen, "error"> };
-        return body.data ? { ...body.data, smsConsent: body.data.smsConsent ?? null, error: null } : FAILED();
+        return body.data ? { ...body.data, channels: body.data.channels ?? [], smsConsent: body.data.smsConsent ?? null, error: null } : FAILED();
     } catch {
         return FAILED();
     }
@@ -72,7 +73,7 @@ export async function saveNotificationChoice(
     const res = await api.notificationPrefs["notification-preferences"].$put({
         json: {
             classId: String(fd.get("classId") ?? ""),
-            channel: String(fd.get("channel") ?? "email") as "email" | "sms" | "in_app",
+            channel: String(fd.get("channel") ?? "email") as ChannelId,
             enabled: fd.get("enabled") === "true",
         },
     });
@@ -97,7 +98,7 @@ export async function bulkNotificationChoice(
     const res = await api.notificationPrefs["notification-preferences"].bulk.$put({
         json: {
             action: String(fd.get("action") ?? "enable") as "enable" | "disable" | "reset",
-            ...(channel ? { channel: channel as "email" | "sms" | "in_app" } : {}),
+            ...(channel ? { channel: channel as ChannelId } : {}),
             ...(classId ? { classId } : {}),
         },
     });

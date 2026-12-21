@@ -6,6 +6,12 @@
  * - `sent` — the provider accepted it.
  * - `dead-token` — the provider says this token will never work again
  *   (app uninstalled, token rotated away). The caller deletes the device.
+ * - `refused` — the provider rejected THIS send for a reason retrying
+ *   inside the window cannot fix and deleting the device must not follow:
+ *   an environment or topic/sender mismatch (a sandbox token sent to the
+ *   production host, a token issued to another app identity). The device
+ *   may be perfectly alive under the right configuration, so it stays
+ *   registered; the notice settles.
  * - `retry` — anything else: a provider 5xx, a network failure, a refused
  *   credential. The caller leaves the notice unsettled and the sweep tries
  *   again inside its window. A bad credential lands here deliberately: the
@@ -22,9 +28,9 @@ import { createServiceAccountTokenSource } from '../../lib/ai/credentials/google
 import { pemToBuf, base64UrlEncodeBytes, base64UrlEncodeString } from '../../lib/jwt-keyring';
 import { logger } from '../../lib/logger';
 import type { ApnsConfig, FcmConfig, PushConfig } from './config';
-import { apnsPayload, fcmMessage, type PushContent } from './payload';
+import { apnsPayload, fcmMessage, type PushContent, type PushSendOptions } from './payload';
 
-export type PushSendOutcome = 'sent' | 'dead-token' | 'retry' | 'unconfigured';
+export type PushSendOutcome = 'sent' | 'dead-token' | 'refused' | 'retry' | 'unconfigured';
 
 export type PushFetch = (url: string, init: RequestInit) => Promise<Response>;
 
@@ -43,13 +49,14 @@ export async function sendPush(
     token: string,
     content: PushContent,
     fetchImpl: PushFetch = defaultFetch,
+    options: PushSendOptions = {},
 ): Promise<PushSendOutcome> {
     if (platform === 'android') {
         if (config.fcm === null) return 'unconfigured';
-        return sendFcm(config.fcm, token, content, fetchImpl);
+        return sendFcm(config.fcm, token, content, fetchImpl, options);
     }
     if (config.apns === null) return 'unconfigured';
-    return sendApns(config.apns, token, content, fetchImpl);
+    return sendApns(config.apns, token, content, fetchImpl, options);
 }
 
 async function sendFcm(
@@ -57,6 +64,7 @@ async function sendFcm(
     token: string,
     content: PushContent,
     fetchImpl: PushFetch,
+    options: PushSendOptions,
 ): Promise<PushSendOutcome> {
     let accessToken: string;
     try {
@@ -82,7 +90,7 @@ async function sendFcm(
                     Authorization: `Bearer ${accessToken}`,
                     'Content-Type': 'application/json',
                 },
-                body: JSON.stringify(fcmMessage(token, content)),
+                body: JSON.stringify(fcmMessage(token, content, options)),
             },
         );
     } catch {
@@ -90,9 +98,29 @@ async function sendFcm(
         return 'retry';
     }
     if (res.ok) return 'sent';
-    const errorCode = await fcmErrorCode(res);
-    if (res.status === 404 || errorCode === 'UNREGISTERED') return 'dead-token';
-    logger.warn('push: FCM refused a send', { status: res.status, errorCode: errorCode ?? 'none' });
+    const error = await fcmError(res);
+    if (res.status === 404 || error.code === 'UNREGISTERED') return 'dead-token';
+    // SENDER_ID_MISMATCH: the token belongs to another Firebase project —
+    // a deployment configuration fact, not a dead device. Deleting the
+    // registration would punish the phone for the operator's mismatch and
+    // lose it for when the configuration is corrected.
+    if (error.code === 'SENDER_ID_MISMATCH') {
+        logger.warn('push: FCM sender id mismatch; device kept, check the service account project', {
+            status: res.status, errorCode: error.code,
+        });
+        return 'refused';
+    }
+    // INVALID_ARGUMENT is a malformed request. When Google names the token
+    // field, the token itself is unusable and the device goes; when it
+    // names anything else (our payload), the device is innocent.
+    if (error.code === 'INVALID_ARGUMENT') {
+        if (error.tokenField) return 'dead-token';
+        logger.warn('push: FCM rejected the message shape; device kept', {
+            status: res.status, errorCode: error.code,
+        });
+        return 'refused';
+    }
+    logger.warn('push: FCM refused a send', { status: res.status, errorCode: error.code ?? 'none' });
     return 'retry';
 }
 
@@ -101,14 +129,26 @@ async function sendFcm(
  * `SENDER_ID_MISMATCH`, …), or null. Only the code is read out — the
  * message beside it can quote the token.
  */
-async function fcmErrorCode(res: Response): Promise<string | null> {
+async function fcmError(res: Response): Promise<{ code: string | null; tokenField: boolean }> {
     const body = await res.json().catch(() => null) as {
-        error?: { details?: Array<{ errorCode?: unknown }> };
+        error?: {
+            details?: Array<{
+                errorCode?: unknown;
+                fieldViolations?: Array<{ field?: unknown }>;
+            }>;
+        };
     } | null;
+    let code: string | null = null;
+    let tokenField = false;
     for (const detail of body?.error?.details ?? []) {
-        if (typeof detail.errorCode === 'string') return detail.errorCode;
+        if (typeof detail.errorCode === 'string') code = detail.errorCode;
+        for (const violation of detail.fieldViolations ?? []) {
+            if (typeof violation.field === 'string' && violation.field.includes('token')) {
+                tokenField = true;
+            }
+        }
     }
-    return null;
+    return { code, tokenField };
 }
 
 async function sendApns(
@@ -116,6 +156,7 @@ async function sendApns(
     token: string,
     content: PushContent,
     fetchImpl: PushFetch,
+    options: PushSendOptions,
 ): Promise<PushSendOutcome> {
     let jwt: string;
     try {
@@ -137,9 +178,14 @@ async function sendApns(
                 'apns-priority': '10',
                 // Replace, never stack, if this notice is sent twice.
                 'apns-collapse-id': content.data.notificationId ?? '',
+                // Bound Apple's offline holding to the delivery window,
+                // the same bound FCM gets as its ttl.
+                ...(options.ttlSeconds !== undefined
+                    ? { 'apns-expiration': String(Math.floor(Date.now() / 1000) + Math.max(0, Math.floor(options.ttlSeconds))) }
+                    : {}),
                 'content-type': 'application/json',
             },
-            body: JSON.stringify(apnsPayload(content)),
+            body: JSON.stringify(apnsPayload(content, options)),
         });
     } catch {
         logger.warn('push: APNs send did not reach the provider', {});
@@ -147,10 +193,20 @@ async function sendApns(
     }
     if (res.ok) return 'sent';
     const reason = await apnsReason(res);
-    // 410 Unregistered and BadDeviceToken both mean the token is finished:
-    // the app is gone, or the token was never this topic's to begin with.
-    if (res.status === 410 || reason === 'BadDeviceToken' || reason === 'Unregistered') {
+    // ONLY 410/Unregistered means the token is finished (app uninstalled).
+    // BadDeviceToken and DeviceTokenNotForTopic usually mean the token was
+    // issued for the other environment (sandbox vs production) or another
+    // topic — a configuration mismatch. Deleting the device for that
+    // would destroy a live registration the moment an operator flips the
+    // environment, so it settles and stays.
+    if (res.status === 410 || reason === 'Unregistered') {
         return 'dead-token';
+    }
+    if (reason === 'BadDeviceToken' || reason === 'DeviceTokenNotForTopic' || reason === 'BadTopic') {
+        logger.warn('push: APNs token/topic mismatch; device kept, check PUSH_APNS_ENVIRONMENT and topic', {
+            status: res.status, reason,
+        });
+        return 'refused';
     }
     logger.warn('push: APNs refused a send', { status: res.status, reason: reason ?? 'none' });
     return 'retry';

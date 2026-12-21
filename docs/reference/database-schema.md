@@ -1795,7 +1795,7 @@ neither is left blank. `[more]` marks a column whose source comment runs past
 | `subject_kind` | text | NN UQ |  | `user, contact` | Which id space `subjectId` belongs to. |
 | `subject_id` | text | NN UQ |  |  | *App-layer reference to another row — no database foreign key.* |
 | `class_id` | text | NN UQ |  |  | A `NOTIFICATION_CLASSES` id. Not a template trigger — those are a subset. |
-| `channel` | text | NN UQ |  | `email, sms, in_app` | Which delivery channel this answer covers. The screen offers all three and `assertChoosable` deliberately has NO channel check, so a row may exist for a channel nothing sends yet. |
+| `channel` | text | NN UQ |  | `email, sms, in_app, push` | Which delivery channel this answer covers. The staff screen offers all four (push is staff-only — the app is a staff surface) and `assertChoosable` deliberately has almost no channel check, so a row may exist for a channel nothing sends yet. **[more]** |
 | `is_enabled` | integer | NN |  |  | DB column is `is_enabled` per the naming rule; the drizzle property stays `enabled` so every call site and the API field keep reading as the plain English question they answer. |
 | `created_at` | integer | NN |  |  | *Creation time, epoch milliseconds.* |
 | `updated_at` | integer | NN |  |  | *Last write time, epoch milliseconds.* |

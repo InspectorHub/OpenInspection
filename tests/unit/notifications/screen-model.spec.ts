@@ -88,6 +88,29 @@ describe('notifications screen model', () => {
         expect(off.channels.sms).toBe('on');
     });
 
+    it('offers the push column to staff only', () => {
+        expect(buildScreenModel('staff', noChoices).channels).toEqual(['email', 'sms', 'in_app', 'push']);
+        expect(buildScreenModel('client', noChoices).channels).toEqual(['email', 'sms', 'in_app']);
+        expect(buildScreenModel('agent', noChoices).channels).toEqual(['email', 'sms', 'in_app']);
+        const row = buildScreenModel('staff', new Map([['message-received:push', false]]))
+            .youChoose.find((r) => r.id === 'message-received')!;
+        expect(row.channels.push).toBe('off');
+        expect(row.channels.in_app).toBe('on');
+    });
+
+    it('carries a push switch on required office alerts, defaulting on', () => {
+        const on = buildScreenModel('staff', noChoices).alwaysSent
+            .find((r) => r.id === 'office-alert-new-booking')!;
+        expect(on.push).toBe('on');
+        const off = buildScreenModel('staff', new Map([['office-alert-new-booking:push', false]]))
+            .alwaysSent.find((r) => r.id === 'office-alert-new-booking')!;
+        expect(off.push).toBe('off');
+        // A required class with no push form carries no switch to lie with.
+        const password = buildScreenModel('staff', noChoices).alwaysSent
+            .find((r) => r.id === 'password-reset')!;
+        expect(password.push).toBeUndefined();
+    });
+
     it('cannot be talked into switching off something required', () => {
         // Even with a mute row present. `alwaysSent` carries no state at all,
         // so there is nothing for a stale row to flip.

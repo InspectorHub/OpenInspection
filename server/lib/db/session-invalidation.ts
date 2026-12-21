@@ -18,10 +18,19 @@
  *    permanent old marker can never wrongly invalidate a newer session;
  *  - reads FAIL CLOSED: a thrown read rejects/ends the session rather than
  *    silently allowing a possibly-revoked token.
+ *
+ * Writing a marker also deletes the subject's push devices. Every reason
+ * here ends all of the person's sessions (logout, removal, password
+ * change, role change), and a phone that is no longer signed in must not
+ * keep receiving the workspace's notices. Signing back in re-registers
+ * the device, so deleting eagerly loses nothing — and doing it here, in
+ * the one place every invalidation passes through, is what keeps a future
+ * invalidation path from forgetting.
  */
 import type { DrizzleD1Database } from 'drizzle-orm/d1';
 import { eq } from 'drizzle-orm';
 import { sessionInvalidations } from './schema/tenant/user';
+import { pushDevices } from './schema/push-device';
 
 type Db = DrizzleD1Database<Record<string, never>>;
 
@@ -46,6 +55,7 @@ export async function markSessionInvalidated(
         target: sessionInvalidations.subject,
         set: { invalidatedAt: atSeconds, reason },
     });
+    await db.delete(pushDevices).where(eq(pushDevices.userId, subject));
 }
 
 /**

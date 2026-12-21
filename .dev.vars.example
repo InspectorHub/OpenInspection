@@ -118,3 +118,19 @@ APP_BASE_URL=http://127.0.0.1:8787
 # are stored encrypted in calendar_connections (not on the users row).
 # For integration tests, set INTEGRATION_GOOGLE_REFRESH_TOKEN directly (see core.integration.spec.ts).
 INTEGRATION_GOOGLE_REFRESH_TOKEN=your_test_google_refresh_token_here
+
+# Optional: push notifications to the mobile app (deployment-level only —
+# a device token only accepts delivery from the app identity that issued
+# it, so there is no per-company setting). Each platform is independent;
+# leave unset and devices may register but no push is sent, while the
+# in-app inbox works as before. See docs/integrations/push-notifications.md.
+# Android: the whole Firebase service-account JSON document, as one value.
+# PUSH_FCM_SERVICE_ACCOUNT={"type":"service_account","project_id":"...","private_key":"...","client_email":"..."}
+# iOS: the APNs .p8 auth key contents (PEM), its key id, and the team id.
+# PUSH_APNS_KEY=<contents of the .p8 file, PEM form>
+# PUSH_APNS_KEY_ID=your-apns-key-id
+# PUSH_APNS_TEAM_ID=your-apple-team-id
+# Optional: APNs topic (the app's bundle id; defaults to io.inspectorhub.app)
+# and environment: production (default, includes TestFlight) or sandbox.
+# PUSH_APNS_TOPIC=io.inspectorhub.app
+# PUSH_APNS_ENVIRONMENT=production

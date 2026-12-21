@@ -68,6 +68,10 @@ describe('automation seed classes', () => {
             if (seedChannels.includes('email')) deliverable.add('email');
             if (s.smsBody) deliverable.add('sms');
             if (seedChannels.includes('in_app') || s.inAppTitle) deliverable.add('in_app');
+            // Push is a second delivery of the staff notice itself, so a
+            // seed addressed to staff can deliver it whenever it writes one.
+            const seedAudience = (seed as { recipientKind?: string }).recipientKind;
+            if (seedAudience === 'staff' || seedAudience === 'inspector') deliverable.add('push');
             for (const ch of cls.channels) {
                 // A class may be shared with a non-automation path that has the
                 // channel, so only flag a channel NO path can deliver.

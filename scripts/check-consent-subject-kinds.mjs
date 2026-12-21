@@ -87,6 +87,8 @@ const READS_USERS = /\.from\(\s*users\s*\)/;
 const KNOWN_ONE_SIDED = new Map([
     ['server/lib/compliance/erasure-orchestrator.ts',
         'DELIBERATE and argued at the delete site: it erases `contact` subjects only because a staff member\'s own preferences are not a consumer data subject\'s. Listed rather than skipped so the asymmetry is a recorded decision instead of an oversight.'],
+    ['server/services/push/deliver.ts',
+        'DELIBERATE: push recipients are staff `users` rows by construction — contact-addressed notices never push and have no registered devices — so the push preference subject is the notice\'s own user id, and the `users` read is the active-membership re-check, not a subject resolution.'],
     ['server/services/subject-data.assembler.ts',
         'OPEN: it resolves subjects in the contact space only, and unlike the erasure path states no reason where it does so. What a subject access request returns is a scope decision and is not settled here — changing it would change what a person receives about themselves.'],
 ]);

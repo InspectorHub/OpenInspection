@@ -37,13 +37,17 @@ export const notificationPreferences = sqliteTable('notification_preferences', {
     /** A `NOTIFICATION_CLASSES` id. Not a template trigger — those are a subset. */
     classId:     text('class_id').notNull(),
     /**
-     * Which delivery channel this answer covers. The screen offers all three and
-     * `assertChoosable` deliberately has NO channel check, so a row may exist for
-     * a channel nothing sends yet. The send boundary consults `email`
-     * (`buildNotificationPreferences`) and `in_app` (notice headers); an `sms`
-     * row is stored and inert until an SMS path asks the same question.
+     * Which delivery channel this answer covers. The staff screen offers all
+     * four (push is staff-only — the app is a staff surface) and
+     * `assertChoosable` deliberately has almost no channel check, so a row may
+     * exist for a channel nothing sends yet. The send boundary consults
+     * `email` (`buildNotificationPreferences`), `in_app` (notice headers) and
+     * `push` (push delivery, which silences the phone without touching the
+     * inbox row); an `sms` row is stored and inert until an SMS path asks the
+     * same question. No migration was needed for `push`: the column is plain
+     * text with no CHECK constraint.
      */
-    channel:     text('channel', { enum: ['email', 'sms', 'in_app'] }).notNull(),
+    channel:     text('channel', { enum: ['email', 'sms', 'in_app', 'push'] }).notNull(),
     // DB column is `is_enabled` per the naming rule; the drizzle property stays
     // `enabled` so every call site and the API field keep reading as the plain
     // English question they answer.
