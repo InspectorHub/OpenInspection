@@ -36,6 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+* Push credentials that are malformed — a service account whose private key is not PEM, or a credential value that is not a string — now resolve that platform's push to off with one log line, instead of failing requests and the cron sweep or retrying every notice. With no credentials configured, the Worker, device registration, the in-app inbox and the sweep behave exactly as before, with no push sent.
 * Sending a report no longer hangs in "Sending…" when the PDF render session never answers; after 45 seconds the render is treated as failed and the email goes out text-only, as it already did for other render failures.
 * Event types no longer show a default price of $0.00 to a manager who may not see company finances. The price is withheld from them, so the list now shows no price, the edit dialog hides the price field, and saving other changes leaves the stored price untouched instead of sending back a zero.
 * The delete dialogs no longer say signer records are erased with an inspection. Permanently deleting an inspection removes its agreements, but signer records and signing audit entries are kept; both the delete dialog and the recycle bin's permanent-delete confirmation now say so.

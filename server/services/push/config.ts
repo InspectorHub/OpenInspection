@@ -61,8 +61,19 @@ export interface PushConfig {
     apns: ApnsConfig | null;
 }
 
-const present = (value: string | undefined): string | null =>
-    value !== undefined && value.trim() !== '' ? value.trim() : null;
+/**
+ * A credential value that is actually there. Typed as a string, but a vars
+ * binding can carry a number, boolean or object where a secret string was
+ * meant — that is a malformed credential, and it must read as absent here
+ * (the platform resolves off below) rather than throw on every request
+ * that touches notifications, device registration, or the cron probe.
+ */
+const present = (value: unknown): string | null =>
+    typeof value === 'string' && value.trim() !== '' ? value.trim() : null;
+
+/** Set, but not a string: present-and-malformed, as opposed to absent. */
+const malformed = (value: unknown): boolean =>
+    value !== undefined && value !== null && typeof value !== 'string';
 
 /**
  * Read the deployment's push credentials. Never throws and never logs a
@@ -83,18 +94,30 @@ export function resetPushConfigMemo(): void {
     memo = null;
 }
 
-export function resolvePushConfig(env: PushEnv): PushConfig {
+export function resolvePushConfig(env: PushEnv | null | undefined): PushConfig {
+    // The never-throws contract covers the container too: no env object at
+    // all is the same state as an env object with no push bindings.
+    const source: PushEnv = env ?? {};
+    // Type-tagged, so a malformed numeric key id can never memo-collide
+    // with the same digits supplied correctly as a string.
     const key = [
-        env.PUSH_FCM_SERVICE_ACCOUNT, env.PUSH_APNS_KEY, env.PUSH_APNS_KEY_ID,
-        env.PUSH_APNS_TEAM_ID, env.PUSH_APNS_TOPIC, env.PUSH_APNS_ENVIRONMENT,
-    ].join('\0');
+        source.PUSH_FCM_SERVICE_ACCOUNT, source.PUSH_APNS_KEY, source.PUSH_APNS_KEY_ID,
+        source.PUSH_APNS_TEAM_ID, source.PUSH_APNS_TOPIC, source.PUSH_APNS_ENVIRONMENT,
+    ].map((value: unknown) => (typeof value === 'string' ? `s:${value}` : value === undefined ? '' : `x:${typeof value}`))
+        .join('\0');
     if (memo?.key === key) return memo.config;
-    const config = { fcm: resolveFcm(env), apns: resolveApns(env) };
+    const config = { fcm: resolveFcm(source), apns: resolveApns(source) };
     memo = { key, config };
     return config;
 }
 
 function resolveFcm(env: PushEnv): FcmConfig | null {
+    if (malformed(env.PUSH_FCM_SERVICE_ACCOUNT)) {
+        logger.warn('push: PUSH_FCM_SERVICE_ACCOUNT is not a string; Android push is off', {
+            missing: 'PUSH_FCM_SERVICE_ACCOUNT (not a string)',
+        });
+        return null;
+    }
     const raw = present(env.PUSH_FCM_SERVICE_ACCOUNT);
     if (raw === null) return null;
     const parsed = parseServiceAccountJson(raw);
@@ -110,7 +133,20 @@ function resolveFcm(env: PushEnv): FcmConfig | null {
         });
         return null;
     }
-    return { projectId: parsed.account.project_id, account: parsed.account };
+    const privateKey = normalizePrivateKeyPem(parsed.account.private_key);
+    if (privateKey === null) {
+        // Same posture as the APNs key: a private key that is not PEM
+        // shaped fails HERE, once, instead of resolving as configured and
+        // retrying every notice at send time until its window closes.
+        logger.warn('push: FCM service account private_key is not a PEM private key; Android push is off', {
+            missing: 'private_key (malformed PEM)',
+        });
+        return null;
+    }
+    return {
+        projectId: parsed.account.project_id,
+        account: { ...parsed.account, private_key: privateKey },
+    };
 }
 
 function resolveApns(env: PushEnv): ApnsConfig | null {
@@ -129,7 +165,7 @@ function resolveApns(env: PushEnv): ApnsConfig | null {
         });
         return null;
     }
-    const pem = normalizeApnsPem(keyPem as string);
+    const pem = normalizePrivateKeyPem(keyPem as string);
     if (pem === null) {
         // A malformed key must fail HERE, at resolution, not as a refused
         // send on every notice: off-with-a-log-line is the honest state,
@@ -137,6 +173,13 @@ function resolveApns(env: PushEnv): ApnsConfig | null {
         logger.warn('push: PUSH_APNS_KEY is not a PEM private key; iOS push is off', {
             missing: 'PUSH_APNS_KEY (malformed PEM)',
         });
+        return null;
+    }
+    if (malformed(env.PUSH_APNS_ENVIRONMENT) || malformed(env.PUSH_APNS_TOPIC)) {
+        // Present but not a string is a malformed setting, not an absent
+        // one: defaulting the host or topic would guess, and a guessed
+        // host fails looking exactly like a bad credential.
+        logger.warn('push: PUSH_APNS_ENVIRONMENT or PUSH_APNS_TOPIC is not a string; iOS push is off', {});
         return null;
     }
     const environment = present(env.PUSH_APNS_ENVIRONMENT) ?? 'production';
@@ -166,16 +209,17 @@ export function anyPushConfigured(config: PushConfig): boolean {
 }
 
 /**
- * The .p8 contents, checked for PEM shape before anything tries to sign
- * with them. Two operator realities are handled: a secret pasted through a
- * shell or dashboard often arrives with literal `\n` escapes instead of
- * newlines (normalised here, since that is the same key), and a truncated
- * or wrong-file paste (a certificate, a bare base64 blob, half a key) is
- * refused outright. The base64 body must decode and be long enough to be
- * a P-256 PKCS#8 key; whether it truly is one is proven at first sign,
- * which already fails soft.
+ * A private key's PEM contents — the APNs .p8, or the FCM service
+ * account's `private_key` — checked for shape before anything tries to
+ * sign with them. Two operator realities are handled: a secret pasted
+ * through a shell or dashboard often arrives with literal `\n` escapes
+ * instead of newlines (normalised here, since that is the same key), and
+ * a truncated or wrong-file paste (a certificate, a bare base64 blob,
+ * half a key) is refused outright. The base64 body must decode and be
+ * long enough to be a PKCS#8 key; whether it truly is one is proven at
+ * first sign, which already fails soft.
  */
-function normalizeApnsPem(raw: string): string | null {
+function normalizePrivateKeyPem(raw: string): string | null {
     const text = raw.replace(/\\n/g, '\n').trim();
     const match = /^-----BEGIN PRIVATE KEY-----\s+([A-Za-z0-9+/=\s]+?)\s+-----END PRIVATE KEY-----$/.exec(text);
     if (!match) return null;
@@ -183,8 +227,9 @@ function normalizeApnsPem(raw: string): string | null {
     if (body.length < 100) return null;
     try {
         const der = atob(body);
-        // A P-256 PKCS#8 private key is ~138 bytes; anything far shorter
-        // is not one, whatever its header claims.
+        // The shortest key either provider uses (a P-256 PKCS#8 key) is
+        // ~138 bytes; anything far shorter is not one, whatever its
+        // header claims.
         if (der.length < 100) return null;
     } catch {
         return null;

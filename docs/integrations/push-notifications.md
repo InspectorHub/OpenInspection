@@ -129,9 +129,11 @@ Nothing breaks and nothing errors. Devices may still register — the
 registration answer's `pushConfigured` says whether this deployment can
 actually deliver to that platform — notifications still land in the in-app
 inbox, and the sweep still drops devices not seen for 180 days. A
-half-configured platform (an APNs key with no key id, a service account
-with no project id) resolves to off for that platform, with one log line
-naming the missing fields.
+half-configured or malformed platform (an APNs key with no key id, a
+service account with no project id, a private key that is not PEM, a
+credential value that is not a string) resolves to off for that platform
+only, with one log line naming the missing or malformed field; the other
+platform, requests, and the cron sweep carry on as normal.
 
 ## When it breaks
 

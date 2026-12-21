@@ -3,14 +3,17 @@ import { eq } from 'drizzle-orm';
 import { createTestDb, setupSchema } from '../db';
 import * as schema from '../../../server/lib/db/schema';
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
-import { resolvePushConfig, type PushConfig } from '../../../server/services/push/config';
+import {
+    resolvePushConfig, pushConfiguredFor, anyPushConfigured, type PushConfig,
+} from '../../../server/services/push/config';
 import { pushContent, fcmMessage, apnsPayload } from '../../../server/services/push/payload';
 import { registerPushDevice, unregisterPushDevice, deletePushDevicesForUser, MAX_DEVICES_PER_USER } from '../../../server/services/push/devices';
 import {
     deliverPushForNotification, sweepDuePush, hasDuePush, hasStalePushDevices,
 } from '../../../server/services/push/deliver';
 import { markSessionInvalidated } from '../../../server/lib/db/session-invalidation';
-import { resetApnsJwtCache } from '../../../server/services/push/api-base';
+import { resetApnsJwtCache, sendPush } from '../../../server/services/push/api-base';
+import { pushDeliveryJob } from '../../../server/cron/jobs/push';
 import { NotificationService } from '../../../server/services/notification.service';
 import { lazyD1 } from '../helpers/d1-binding';
 
@@ -31,6 +34,20 @@ async function pemOf(key: CryptoKey): Promise<string> {
     const head = ['-----BEGIN', 'PRIVATE KEY-----'].join(' ');
     const foot = ['-----END', 'PRIVATE KEY-----'].join(' ');
     return `${head}\n${body}\n${foot}`;
+}
+
+/** A PEM-shaped body long enough to pass shape checks; not a real key. */
+function fakePem(): string {
+    const head = ['-----BEGIN', 'PRIVATE KEY-----'].join(' ');
+    const foot = ['-----END', 'PRIVATE KEY-----'].join(' ');
+    return `${head}\n${'A'.repeat(200)}\n${foot}`;
+}
+
+function fcmDocument(overrides: Record<string, unknown> = {}): string {
+    return JSON.stringify({
+        client_email: 'push@example.test', private_key: fakePem(), project_id: 'proj-1',
+        ...overrides,
+    });
 }
 
 async function apnsConfig(): Promise<PushConfig> {
@@ -68,11 +85,7 @@ describe('push configuration', () => {
     });
 
     it('reads the FCM project id from the service-account document', () => {
-        const config = resolvePushConfig({
-            PUSH_FCM_SERVICE_ACCOUNT: JSON.stringify({
-                client_email: 'push@example.test', private_key: 'pem', project_id: 'proj-1',
-            }),
-        });
+        const config = resolvePushConfig({ PUSH_FCM_SERVICE_ACCOUNT: fcmDocument() });
         expect(config.fcm?.projectId).toBe('proj-1');
     });
 
@@ -107,11 +120,98 @@ describe('push configuration', () => {
 
     it('keeps Android off when the service account names no project', () => {
         const config = resolvePushConfig({
-            PUSH_FCM_SERVICE_ACCOUNT: JSON.stringify({
-                client_email: 'push@example.test', private_key: 'pem',
-            }),
+            PUSH_FCM_SERVICE_ACCOUNT: fcmDocument({ project_id: undefined }),
         });
         expect(config.fcm).toBeNull();
+    });
+
+    it('treats empty and whitespace-only credentials as unconfigured', () => {
+        const config = resolvePushConfig({
+            PUSH_FCM_SERVICE_ACCOUNT: '  ',
+            PUSH_APNS_KEY: '',
+            PUSH_APNS_KEY_ID: ' ',
+            PUSH_APNS_TEAM_ID: '\n\t',
+            PUSH_APNS_TOPIC: ' ',
+            PUSH_APNS_ENVIRONMENT: '',
+        });
+        expect(config).toEqual({ fcm: null, apns: null });
+        expect(anyPushConfigured(config)).toBe(false);
+        expect(pushConfiguredFor(config, 'android')).toBe(false);
+        expect(pushConfiguredFor(config, 'ios')).toBe(false);
+    });
+
+    it('resolves a malformed FCM document to off instead of failing at send time', () => {
+        for (const bad of [
+            'not json',
+            '[]',
+            '"a string"',
+            '123',
+            'null',
+            fcmDocument({ client_email: undefined }),
+            fcmDocument({ client_email: 123 }),
+            fcmDocument({ private_key: undefined }),
+            fcmDocument({ private_key: 123 }),
+            // Present but not a PEM private key: this must resolve off here,
+            // like a malformed APNs key, not retry every notice at send time.
+            fcmDocument({ private_key: 'pem' }),
+            fcmDocument({
+                private_key: '-----BEGIN CERTIFICATE-----\n' + 'A'.repeat(200)
+                    + '\n-----END CERTIFICATE-----',
+            }),
+        ]) {
+            expect(resolvePushConfig({ PUSH_FCM_SERVICE_ACCOUNT: bad }).fcm).toBeNull();
+        }
+    });
+
+    it('normalises literal \\n escapes in the FCM private key', () => {
+        const pem = fakePem();
+        const config = resolvePushConfig({
+            PUSH_FCM_SERVICE_ACCOUNT: fcmDocument({ private_key: pem.replace(/\n/g, '\\n') }),
+        });
+        expect(config.fcm?.account.private_key).toBe(pem);
+    });
+
+    it('never throws on non-string credential values', () => {
+        // A vars binding can carry a number, boolean or object where a secret
+        // string was meant. That is a malformed credential, and it must
+        // resolve the platform off — not fail every request that touches
+        // notifications, the registration endpoint, or the cron probe.
+        const asEnv = (value: Record<string, unknown>) => value as never;
+        expect(resolvePushConfig(asEnv({ PUSH_FCM_SERVICE_ACCOUNT: 123 })).fcm).toBeNull();
+        expect(resolvePushConfig(asEnv({ PUSH_FCM_SERVICE_ACCOUNT: { project_id: 'p' } })).fcm)
+            .toBeNull();
+        expect(resolvePushConfig(asEnv({
+            PUSH_APNS_KEY: fakePem(), PUSH_APNS_KEY_ID: 123, PUSH_APNS_TEAM_ID: 'T',
+        })).apns).toBeNull();
+        expect(resolvePushConfig(asEnv({
+            PUSH_APNS_KEY: fakePem(), PUSH_APNS_KEY_ID: 'K', PUSH_APNS_TEAM_ID: 'T',
+            PUSH_APNS_ENVIRONMENT: true,
+        })).apns).toBeNull();
+        expect(resolvePushConfig(asEnv({
+            PUSH_APNS_KEY: fakePem(), PUSH_APNS_KEY_ID: 'K', PUSH_APNS_TEAM_ID: 'T',
+            PUSH_APNS_TOPIC: { bundle: 'io.example.app' },
+        })).apns).toBeNull();
+        expect(resolvePushConfig(undefined as never)).toEqual({ fcm: null, apns: null });
+        expect(resolvePushConfig(null as never)).toEqual({ fcm: null, apns: null });
+    });
+
+    it('keeps the healthy platform live when the other is malformed', async () => {
+        const pair = await crypto.subtle.generateKey(
+            { name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify'],
+        ) as CryptoKeyPair;
+        const pem = await pemOf(pair.privateKey);
+        const androidOnly = resolvePushConfig({
+            PUSH_FCM_SERVICE_ACCOUNT: fcmDocument(),
+            PUSH_APNS_KEY: 'not-a-key', PUSH_APNS_KEY_ID: 'K', PUSH_APNS_TEAM_ID: 'T',
+        });
+        expect(androidOnly.fcm?.projectId).toBe('proj-1');
+        expect(androidOnly.apns).toBeNull();
+        const iosOnly = resolvePushConfig({
+            PUSH_FCM_SERVICE_ACCOUNT: 'not json',
+            PUSH_APNS_KEY: pem, PUSH_APNS_KEY_ID: 'KEYID12345', PUSH_APNS_TEAM_ID: 'TEAMID1234',
+        });
+        expect(iosOnly.fcm).toBeNull();
+        expect(iosOnly.apns?.keyId).toBe('KEYID12345');
     });
 });
 
@@ -319,6 +419,91 @@ describe('push devices and delivery', () => {
         const off: PushConfig = { fcm: null, apns: null };
         expect(await hasDuePush(db, off, NOW)).toBe(false);
         expect(await sweepDuePush(db, { config: off, now: () => NOW }, 50)).toBe(0);
+    });
+
+    it('unconfigured: a notice still lands in the inbox and nothing is sent', async () => {
+        await registerPushDevice(db, { tenantId: TENANT, userId: USER, platform: 'ios', token: 'a'.repeat(64) }, NOW);
+        await registerPushDevice(db, { tenantId: TENANT, userId: USER, platform: 'android', token: 'fcm-token' }, NOW);
+        const fetchImpl = okFetch();
+        // Both the absent-credentials deployment and one whose credentials
+        // are malformed resolve to the same off state, and the write path
+        // behaves identically: inbox row written, no send attempted, and
+        // pushed_at left unset so configuring push later can still deliver
+        // inside the window.
+        for (const off of [
+            resolvePushConfig({}),
+            resolvePushConfig({
+                PUSH_FCM_SERVICE_ACCOUNT: 'not json',
+                PUSH_APNS_KEY: 'not-a-key', PUSH_APNS_KEY_ID: 'K',
+            }),
+        ]) {
+            const svc = new NotificationService(testD1.binding, { config: off, fetchImpl });
+            const id = await svc.create({
+                tenantId: TENANT, userId: USER, type: 'message.received', title: 'New message from Jane',
+            });
+            const row = await db.select().from(schema.notifications)
+                .where(eq(schema.notifications.id, id)).get();
+            expect(row?.title).toBe('New message from Jane');
+            expect(row?.pushedAt).toBeNull();
+        }
+        expect(fetchImpl).not.toHaveBeenCalled();
+        // Registration is stored while unconfigured; the answer the endpoint
+        // composes from this config says delivery is off for both platforms.
+        expect(await db.select().from(schema.pushDevices)).toHaveLength(2);
+        const off = resolvePushConfig({});
+        expect(pushConfiguredFor(off, 'ios')).toBe(false);
+        expect(pushConfiguredFor(off, 'android')).toBe(false);
+    });
+
+    it('unconfigured: sendPush is a no-op for both platforms', async () => {
+        const fetchImpl = okFetch();
+        const content = pushContent({
+            id: 'n1', type: 'message.received', title: 'New message', body: null,
+            entityType: null, entityId: null, inspectionId: null,
+        });
+        const off: PushConfig = { fcm: null, apns: null };
+        expect(await sendPush(off, 'android', 'fcm-token', content, fetchImpl)).toBe('unconfigured');
+        expect(await sendPush(off, 'ios', 'a'.repeat(64), content, fetchImpl)).toBe('unconfigured');
+        expect(fetchImpl).not.toHaveBeenCalled();
+    });
+
+    it('cron: probe and run are quiet without credentials, even with a due notice', async () => {
+        const id = await notice({ createdAt: new Date() });
+        await registerPushDevice(db,
+            { tenantId: TENANT, userId: USER, platform: 'ios', token: 'a'.repeat(64) }, new Date());
+        // No PUSH_* bindings at all, then malformed ones: neither may make
+        // the probe or the run throw, enqueue delivery work, or settle the
+        // notice.
+        for (const env of [
+            { DB: testD1.binding },
+            {
+                DB: testD1.binding,
+                PUSH_FCM_SERVICE_ACCOUNT: 'not json',
+                PUSH_APNS_KEY_ID: 123,
+            },
+        ]) {
+            expect(await pushDeliveryJob.probe(env as never)).toBe(0);
+            expect(await pushDeliveryJob.run(env as never, null))
+                .toEqual({ processed: 0, nextCursor: null });
+        }
+        expect(await pushedAt(id)).toBeNull();
+        expect(await db.select().from(schema.pushDevices)).toHaveLength(1);
+
+        // Stale-device cleanup is the one job an unconfigured deployment
+        // still owes, and the probe reports exactly that work.
+        await db.insert(schema.pushDevices).values({
+            id: 'stale-cron', tenantId: TENANT, userId: USER, platform: 'ios',
+            token: 'stale-token',
+            createdAt: new Date(Date.now() - 200 * 24 * 60 * 60 * 1000),
+            updatedAt: new Date(Date.now() - 200 * 24 * 60 * 60 * 1000),
+        });
+        const env = { DB: testD1.binding };
+        expect(await pushDeliveryJob.probe(env as never)).toBe(1);
+        expect(await pushDeliveryJob.run(env as never, null))
+            .toEqual({ processed: 0, nextCursor: null });
+        const rows = await db.select().from(schema.pushDevices);
+        expect(rows.map((r) => r.id)).not.toContain('stale-cron');
+        expect(rows).toHaveLength(1);
     });
 
     it('a notice written through NotificationService pushes at once', async () => {
