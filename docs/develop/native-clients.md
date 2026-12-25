@@ -707,11 +707,16 @@ separator into a zip entry name or a storage key.
 ### Import semantics
 
 A package that names an inspection the server already has, without carrying an
-`inspection.create` for it, must state the id of that inspection's primary
-report in the manifest (`inspections[].reportId`), or the whole package is
-refused. `GET /api/inspections/{id}` returns that id as `primaryReportId` (a
-string, or `null` when the inspection has no primary report yet). Write it into
-the manifest when exporting.
+`inspection.create` for it, must state in the manifest
+(`inspections[].reportId`) the id of the report its document belongs to — the
+primary report, or an ancillary report of the same inspection. The results and
+photos import into that report's document, never a sibling's. A claimed id that
+names no report of that inspection refuses the whole package.
+`GET /api/inspections/{id}` returns the primary id as `primaryReportId` (a
+string, or `null` when the inspection has no primary report yet). Write the
+exported report's id into the manifest when exporting. One package carries one
+report document per inspection; export each report as its own package entry in
+separate packages.
 
 An import has two phases and the line between them is the point.
 

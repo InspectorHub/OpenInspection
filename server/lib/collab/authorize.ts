@@ -38,8 +38,9 @@ export type AuthResult =
  * the id explicitly, because it has no such parameter. `namedReportId` is
  * the report whose document is being opened (the collab routes read it from
  * their `reportId` query parameter); absent means the primary report. The
- * offline import names none, because a package is the primary report's
- * document and is refused when it claims another.
+ * offline import names the report its manifest claims, once it has proven
+ * that report is on the inspection; a package creating its inspection names
+ * none, because the device cannot know the new report's id.
  */
 export async function authorizeCollab(
     c: Context<HonoConfig>,

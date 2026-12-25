@@ -499,6 +499,21 @@ describe('POST /api/client/import', () => {
         expect(ok.status, await ok.clone().text()).toBe(200);
     });
 
+    it('imports a package exported from an ancillary report into that report, not the primary', async () => {
+        const insp = await createInspection(author);
+        const ancillaryId = fresh('rep-ancillary');
+        await b.DB.prepare(
+            "INSERT INTO reports (id, tenant_id, inspection_id, kind, title, status, created_at) VALUES (?, ?, ?, 'ancillary', 'Radon Report', 'in_progress', ?)",
+        ).bind(ancillaryId, TENANT, insp.id, Date.now()).run();
+        const ancillary = { id: insp.id, reportId: ancillaryId };
+
+        const res = await importPackage(manager.token, buildPackage(pkg({ exportedBy: author.id }, ancillary)));
+        expect(res.status, await res.clone().text()).toBe(200);
+        expect(await ratingOf(ancillary)).toBe('RR');
+        // The primary report's document is untouched: the two documents never merge.
+        expect(await ratingOf(insp)).toBeUndefined();
+    });
+
     // ── 7. A queued write that fails ──────────────────────────────────────────
 
     it('imports the results and photos even when a queued write is refused, and reports the entry', async () => {

@@ -44,6 +44,7 @@ import { signedPhotoExtFor, sniffedPhotoExt, storePhotoAtKey } from '../lib/medi
 import { HEAD_BYTES, sniffPhotoType } from '../lib/media/sniff';
 import { authorizeCollab, collabStub, type AuthResult } from '../lib/collab/authorize';
 import { resolveInspectionScope } from '../lib/inspection/visibility';
+import { resolveAddressedReport } from '../lib/inspection/reports';
 import { importUpdateIntoDo } from '../lib/collab/import-route';
 import { resolvePendingInDo } from '../lib/collab/resolve-pending-route';
 import {
@@ -233,20 +234,19 @@ async function validate(c: Context<HonoConfig>, zip: Uint8Array, limits: ImportL
     const identities = new Map<string, CollabIdentity>();
     const scopedToAssigned = (await resolveInspectionScope(c)).kind === 'assigned';
     for (const id of existing) {
-        const auth = await authorizeCollab(c, id);
-        if (!auth.ok) throw refusal(auth, id, scopedToAssigned);
-        // The device's document belongs to one report. If the server's primary report
-        // for this inspection is a different one, importing would merge two documents.
-        // A package that creates the inspection itself carries a placeholder: the device
-        // cannot know the id the server gives the report, and a repeat import must pass too.
-        // That is safe because the manifest's reportId is only ever COMPARED here, never used as an
-        // address: the document object is opened with the report id `authorizeCollab` read from
-        // the server's own primary report (see `collabStub` below), so whatever a package claims for
-        // a created inspection, its document can only land in that inspection's own report.
+        // The manifest names the report its document belongs to — primary or
+        // ancillary — and imports land in that report, never a sibling. The
+        // claimed id is used as an address only after the server proves that
+        // report is on this inspection; a claim naming no such report is the
+        // different-report refusal the client splits on. A package creating
+        // its inspection carries a placeholder, so it addresses the primary.
         const claimed = manifest.inspections.find((i) => i.id === id)?.reportId;
-        if (!creates.has(id) && claimed !== auth.reportId) {
+        const named = creates.has(id) ? undefined : claimed;
+        if (named && !(await resolveAddressedReport(getDrizzle(c), tenantId, id, named))) {
             throw Errors.BadRequest(`Invalid offline package: inspection ${id} was exported from a different report`, { inspectionId: id });
         }
+        const auth = await authorizeCollab(c, id, named);
+        if (!auth.ok) throw refusal(auth, id, scopedToAssigned);
         identities.set(id, auth);
     }
     // A published report takes no edits until the inspector chooses "Edit and republish": the package is refused whole,
