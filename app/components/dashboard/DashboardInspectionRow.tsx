@@ -114,7 +114,10 @@ export function DashboardInspectionRow({
           )}
           <div className="flex items-center gap-2 mt-0.5 flex-wrap">
             {isColumnVisible("clientName") && (
-              <span className="text-[11px] text-ih-fg-3">
+              <span
+                className="text-[11px] text-ih-fg-3 min-w-0 max-w-full truncate"
+                title={insp.clientName || undefined}
+              >
                 {insp.clientName || m.dashboard_row_no_client()}
               </span>
             )}

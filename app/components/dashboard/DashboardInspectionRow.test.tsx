@@ -89,6 +89,8 @@ describe("DashboardInspectionRow — price scale", () => {
     const { findByText, queryByText } = renderRow(null);
     expect(await findByText("742 Evergreen Terrace")).toBeTruthy();
     expect(queryByText("$0")).toBeNull();
+    // No amount of any kind: an invented $450 would pass the $0 check above.
+    expect(queryByText(/\$\d/)).toBeNull();
   });
 
   it("aligns the checkbox with the first line and lets the address truncate", async () => {
