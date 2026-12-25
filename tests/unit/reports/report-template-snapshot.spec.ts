@@ -7,7 +7,8 @@
  */
 import { describe, it, expect, beforeEach } from 'vitest';
 
-import { lazyD1 } from '../helpers/d1-binding';
+import { lazyD1, toD1Binding } from '../helpers/d1-binding';
+import { drizzle } from 'drizzle-orm/d1';
 const testD1 = lazyD1();
 import { createTestDb, setupSchema } from '../db';
 import * as schema from '../../../server/lib/db/schema';
@@ -32,12 +33,15 @@ const SCHEMA_B = {
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 let db: any;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+let sqlite: any;
 let service: InspectionReportService;
 
 beforeEach(async () => {
     const created = createTestDb();
     await setupSchema(created.sqlite);
     db = created.db;
+    sqlite = created.sqlite;
     testD1.use(db);
 
     await db.insert(schema.tenants).values({
@@ -130,7 +134,7 @@ describe('getReportData with an applied-template report (#519)', () => {
 
 describe('createReportFromTemplate (#519)', () => {
     it('freezes the saved template schema onto the new ancillary report', async () => {
-        const reportId = await createReportFromTemplate(db, {
+        const reportId = await createReportFromTemplate(drizzle(toD1Binding(sqlite)), {
             tenantId: TENANT, inspectionId: INSPECTION, templateId: 'tpl-b', title: 'Template B',
             embedStandard: async (_t, _tpl, schema) => ({
                 ...(schema as object),
@@ -139,7 +143,7 @@ describe('createReportFromTemplate (#519)', () => {
         });
         expect(reportId).toBeTruthy();
         const row = await db.select().from(schema.reports)
-            .where(eq(schema.reports.id, reportId)).get();
+            .where(eq(schema.reports.id, reportId as string)).get();
         expect(row).toMatchObject({ kind: 'ancillary', templateId: 'tpl-b', title: 'Template B' });
         expect(row.templateSnapshot).toEqual({
             ...SCHEMA_B,
@@ -147,14 +151,63 @@ describe('createReportFromTemplate (#519)', () => {
         });
         // Its own empty findings row, so it never reads the primary's.
         const results = await db.select().from(schema.inspectionResults)
-            .where(eq(schema.inspectionResults.reportId, reportId)).all();
+            .where(eq(schema.inspectionResults.reportId, reportId as string)).all();
         expect(results).toHaveLength(1);
         expect(results[0].data).toEqual({});
     });
 
+    it('orders the applied report after the existing ones', async () => {
+        await db.update(schema.reports).set({ sortOrder: 2 })
+            .where(eq(schema.reports.id, APPLIED));
+        const reportId = await createReportFromTemplate(drizzle(toD1Binding(sqlite)), {
+            tenantId: TENANT, inspectionId: INSPECTION, templateId: 'tpl-b',
+            embedStandard: async (_t, _tpl, schema) => schema,
+        });
+        const row = await db.select().from(schema.reports)
+            .where(eq(schema.reports.id, reportId as string)).get();
+        expect(row.sortOrder).toBe(3);
+    });
+
+    it('strips retired settings from the frozen snapshot copy', async () => {
+        await db.insert(schema.templates).values({
+            id: 'tpl-legacy', tenantId: TENANT, name: 'Legacy',
+            schema: {
+                schemaVersion: 2,
+                sections: [{
+                    id: 'roof', title: 'Roof', icon: 'home', identifier: 'R',
+                    items: [{ id: 'covering', label: 'Covering', type: 'rich', icon: 'x', number: '1' }],
+                }],
+            },
+            createdAt: new Date(), updatedAt: new Date(),
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        } as any);
+        const reportId = await createReportFromTemplate(drizzle(toD1Binding(sqlite)), {
+            tenantId: TENANT, inspectionId: INSPECTION, templateId: 'tpl-legacy',
+            embedStandard: async (_t, _tpl, schema) => schema,
+        });
+        const row = await db.select().from(schema.reports)
+            .where(eq(schema.reports.id, reportId as string)).get();
+        expect(row.templateSnapshot).toEqual({
+            schemaVersion: 2,
+            sections: [{ id: 'roof', title: 'Roof', items: [{ id: 'covering', label: 'Covering', type: 'rich' }] }],
+        });
+    });
+
+    it('leaves no report behind when the results row cannot be created', async () => {
+        sqlite.exec(`CREATE TRIGGER fail_results_insert
+            BEFORE INSERT ON inspection_results
+            BEGIN SELECT RAISE(ABORT, 'forced failure'); END;`);
+        const before = await db.select().from(schema.reports).all();
+        await expect(createReportFromTemplate(drizzle(toD1Binding(sqlite)), {
+            tenantId: TENANT, inspectionId: INSPECTION, templateId: 'tpl-b',
+            embedStandard: async (_t, _tpl, schema) => schema,
+        })).rejects.toThrow();
+        expect(await db.select().from(schema.reports).all()).toHaveLength(before.length);
+    });
+
     it('answers null for a template outside the workspace and writes nothing', async () => {
         const before = await db.select().from(schema.reports).all();
-        const reportId = await createReportFromTemplate(db, {
+        const reportId = await createReportFromTemplate(drizzle(toD1Binding(sqlite)), {
             tenantId: TENANT, inspectionId: INSPECTION, templateId: 'tpl-elsewhere',
             embedStandard: async (_t, _tpl, schema) => schema,
         });

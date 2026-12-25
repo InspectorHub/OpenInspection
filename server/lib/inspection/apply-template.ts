@@ -9,11 +9,12 @@
  * snapshot, so a report applied from template B showed template A's
  * checklist under B's title.
  */
-import { and, eq } from 'drizzle-orm';
+import { and, eq, max } from 'drizzle-orm';
 import type { DrizzleD1Database } from 'drizzle-orm/d1';
 import { inspectionResults, reports, templates } from '../db/schema';
 import { REPORT_STATUS } from '../status/report-status';
 import { normalizeStoredJson } from '../stored-json';
+import { stripRetiredTemplateKeys } from '../validations/template-retired-keys';
 
 export async function createReportFromTemplate(
     db: DrizzleD1Database,
@@ -41,31 +42,45 @@ export async function createReportFromTemplate(
         .get();
     if (!tpl) return null;
 
-    const rawSchema = normalizeStoredJson(tpl.schema) ?? tpl.schema;
+    // Strip retired settings (#523) from the frozen copy as well: ingress
+    // stripping covers create/update/import, but a stored document that
+    // predates the 2026-12-08 cleanup migration must not copy its retired
+    // keys into every report applied from it.
+    const rawSchema = stripRetiredTemplateKeys(normalizeStoredJson(tpl.schema) ?? tpl.schema).value;
     const templateSnapshot = await embedStandard(tenantId, templateId, rawSchema, tpl.ratingSystemId);
+    // After the existing reports, not at the default 0 ahead of generated
+    // reports carrying a positive order.
+    const [{ nextOrder }] = await db.select({ nextOrder: max(reports.sortOrder) }).from(reports)
+        .where(and(eq(reports.inspectionId, inspectionId), eq(reports.tenantId, tenantId)));
     const reportId = crypto.randomUUID();
     const now = new Date();
-    await db.insert(reports).values({
-        id: reportId,
-        tenantId,
-        inspectionId,
-        kind: 'ancillary',
-        inspectionServiceId: null,
-        templateId,
-        title: title ?? 'Template report',
-        status: REPORT_STATUS.IN_PROGRESS,
-        createdAt: now,
-        templateSnapshot,
-    });
+    // One batch: the report and its results row land together or not at all.
     // Findings are written by UPDATEing a results row keyed to this report;
-    // without one the new report would read the primary report's findings.
-    await db.insert(inspectionResults).values({
-        id: crypto.randomUUID(),
-        tenantId,
-        inspectionId,
-        reportId,
-        data: {},
-        lastSyncedAt: now,
-    });
+    // without one the new report would read the primary report's findings,
+    // and a report committed alone would be visible but uneditable, with a
+    // retry minting a second one.
+    await db.batch([
+        db.insert(reports).values({
+            id: reportId,
+            tenantId,
+            inspectionId,
+            kind: 'ancillary',
+            inspectionServiceId: null,
+            templateId,
+            title: title ?? 'Template report',
+            status: REPORT_STATUS.IN_PROGRESS,
+            createdAt: now,
+            sortOrder: (nextOrder ?? -1) + 1,
+            templateSnapshot,
+        }),
+        db.insert(inspectionResults).values({
+            id: crypto.randomUUID(),
+            tenantId,
+            inspectionId,
+            reportId,
+            data: {},
+            lastSyncedAt: now,
+        }),
+    ]);
     return reportId;
 }

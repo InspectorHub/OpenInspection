@@ -1,6 +1,6 @@
 import { eq, and } from 'drizzle-orm';
 import { normalizeStoredObject } from '../../lib/stored-json';
-import { inspections, inspectionResults } from '../../lib/db/schema';
+import { inspections, inspectionResults, reports } from '../../lib/db/schema';
 import { DEFAULT_FIVE_RATING_LEVELS } from '../../lib/report-utils';
 import { Errors } from '../../lib/errors';
 import { sanitizeDefectStates, type PropertyFacts, type PropertyFactFoundation, type UpdatePropertyFactsInput } from './shared';
@@ -206,12 +206,30 @@ export class InspectionResultsService extends InspectionSubService {
      * Zod boundary, so by the time we land here `snapshot` is a parsed v2
      * schema object; the JSON-mode column serialises it on write.
      */
-    async updateTemplateSnapshot(id: string, tenantId: string, snapshot: unknown) {
+    async updateTemplateSnapshot(id: string, tenantId: string, snapshot: unknown, reportId?: string) {
         const db = this.getDrizzle();
         const row = await db.select({ id: inspections.id }).from(inspections)
             .where(and(eq(inspections.id, id), eq(inspections.tenantId, tenantId)))
             .get();
         if (!row) throw Errors.NotFound('Inspection not found or access denied');
+        if (reportId) {
+            // #519 — a named report carries its own snapshot; structural edits
+            // made while editing it land there, never on the inspection's
+            // (primary) snapshot. The report must belong to this inspection
+            // in this tenant, or the write is refused outright.
+            const report = await db.select({ id: reports.id }).from(reports)
+                .where(and(
+                    eq(reports.id, reportId),
+                    eq(reports.inspectionId, id),
+                    eq(reports.tenantId, tenantId),
+                ))
+                .get();
+            if (!report) throw Errors.NotFound('Report not found or access denied');
+            await db.update(reports)
+                .set({ templateSnapshot: snapshot })
+                .where(and(eq(reports.id, reportId), eq(reports.tenantId, tenantId)));
+            return;
+        }
         await db.update(inspections)
             .set({ templateSnapshot: snapshot })
             .where(and(eq(inspections.id, id), eq(inspections.tenantId, tenantId)));

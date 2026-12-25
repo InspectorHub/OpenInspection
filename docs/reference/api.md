@@ -145,7 +145,11 @@ saved template schema is frozen onto the new report
 (`reports.template_snapshot`, rating standard embedded), so the report's
 checklist is the applied template's even when the inspection was created from
 another template; `GET /api/inspections/:id/report-data?reportId=...` renders
-that report instead of the primary one.
+that report instead of the primary one, and
+`PATCH /api/inspections/:id/template-snapshot` with `{ "snapshot": ...,
+"reportId": "..." }` replaces that report's snapshot instead of the
+inspection's, so structural edits while editing an applied-template report
+never overwrite the primary structure.
 Returns `{ "success": true, "data": { "reportId": "..." } }`. Available to
 owner, manager and inspector; a restricted inspector cannot reach an
 inspection outside their scope.

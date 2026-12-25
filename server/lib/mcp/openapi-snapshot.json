@@ -2675,7 +2675,7 @@
       }
     },
     "summary": "Apply a template to an existing inspection as a new report",
-    "description": "Creates an additional (ancillary) report on an existing inspection from a template. Nothing is overwritten: one inspection can carry several reports. The new report starts in progress with the template id recorded; findings are not copied."
+    "description": "Creates an additional (ancillary) report on an existing inspection from a template. Nothing is overwritten: one inspection can carry several reports. The new report starts in progress with the template id recorded and the saved template schema frozen onto it as its template snapshot, so its checklist is the applied template’s even when the inspection was created from another template; findings are not copied."
   },
   {
     "operationId": "createInspectionRequest",
@@ -14897,12 +14897,23 @@
             "type": "string",
             "description": "Inspection id."
           }
+        },
+        {
+          "name": "reportId",
+          "in": "query",
+          "required": false,
+          "description": "Which report of the inspection to render; absent means the primary report. A report applied from its own template renders that template’s snapshot.",
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Which report of the inspection to render; absent means the primary report. A report applied from its own template renders that template’s snapshot."
+          }
         }
       ],
       "body": null
     },
     "summary": "Get structured report data",
-    "description": "Return the structured report payload of an inspection: header facts, rating levels, rating counts and sections with their items."
+    "description": "Return the structured report payload of an inspection: header facts, rating levels, rating counts and sections with their items. Pass reportId to render a specific report of the inspection instead of the primary one."
   },
   {
     "operationId": "listInspectionRequests",
@@ -21349,7 +21360,12 @@
               "sections"
             ],
             "additionalProperties": false,
-            "description": "Full v2 template structure to overwrite the inspection snapshot with"
+            "description": "Full v2 template structure to overwrite the snapshot with"
+          },
+          "reportId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "When set, the snapshot of this report of the inspection is replaced instead of the inspection snapshot. The report must belong to the inspection."
           }
         },
         "required": [
@@ -21358,7 +21374,7 @@
       }
     },
     "summary": "Replace the per-inspection template snapshot",
-    "description": "Replaces the templateSnapshot JSON wholesale. Validated against TemplateSchemaV2. Used by the inspection editor for inline structural edits (rating system swap, add/remove section/item). Refused with 403 when the inspection was made from a template that produces an official form supplied with the software: its structure is read-only."
+    "description": "Replaces the templateSnapshot JSON wholesale. Validated against TemplateSchemaV2. Used by the inspection editor for inline structural edits (rating system swap, add/remove section/item). With reportId, replaces that report's own snapshot instead of the inspection snapshot, so editing an applied-template report never overwrites the primary structure. Refused with 403 when the inspection was made from a template that produces an official form supplied with the software: its structure is read-only."
   },
   {
     "operationId": "patchInspectionUnit",

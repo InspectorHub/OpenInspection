@@ -64,6 +64,11 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
  ]);
  // 404/403 means no editor (an empty 200 shell got kept by the service worker); other failures stay tolerant.
  if ([403, 404].includes(inspRes.status)) throw new Response("Inspection not found", { status: inspRes.status });
+ // A NAMED report that cannot be loaded must fail, never fall through to the
+ // primary snapshot/results below: opening a different report than the link
+ // named, with no warning, is worse than an error page. The unnamed path
+ // keeps its tolerant fallback (report-data is an overlay there).
+ if (reportId && !reportRes.ok) throw new Response("Report not found", { status: reportRes.status });
  const resultsBody = resultsRes.ok ? await resultsRes.json() : {};
  const reportBody = reportRes.ok ? await reportRes.json() : {};
 

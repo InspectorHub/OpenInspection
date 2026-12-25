@@ -125,4 +125,22 @@ describe('stored shape of template documents', () => {
         await new InspectionResultsService(d1).updateTemplateSnapshot('insp', TENANT, V2);
         expect(shapes('inspections', 'template_snapshot', "id='insp'")).toEqual({ object: 1 });
     });
+
+    it('updateTemplateSnapshot with a reportId writes that report only', async () => {
+        sqlite.prepare('INSERT INTO inspections (id, tenant_id, property_address, date, created_at) VALUES (?,?,?,?,?)')
+            .run('insp', TENANT, '1 Main', '2026-01-01', Date.now());
+        sqlite.prepare(`INSERT INTO reports (id, tenant_id, inspection_id, kind, title, status, created_at)
+            VALUES (?,?,?,?,?,?,?)`)
+            .run('rep-b', TENANT, 'insp', 'ancillary', 'Template B', 'in_progress', Date.now());
+        const svc2 = new InspectionResultsService(d1);
+        await svc2.updateTemplateSnapshot('insp', TENANT, V2, 'rep-b');
+        expect(shapes('reports', 'template_snapshot', "id='rep-b'")).toEqual({ object: 1 });
+        // The inspection (primary) snapshot is untouched.
+        const row = sqlite.prepare("SELECT template_snapshot AS snap FROM inspections WHERE id='insp'")
+            .get() as { snap: string | null };
+        expect(row.snap).toBeNull();
+        // A report that is not on this inspection is refused, not written.
+        await expect(svc2.updateTemplateSnapshot('insp', TENANT, V2, 'rep-elsewhere'))
+            .rejects.toThrow(/not found/i);
+    });
 });

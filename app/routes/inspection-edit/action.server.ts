@@ -233,7 +233,12 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   const id = params.id;
   let snapshot: ReturnType<typeof JSON.parse>;
   try { snapshot = JSON.parse(String(formData.get("snapshot") ?? "{}")); } catch { return { ok: false as const, intent: "restructure", error: "The structure could not be read, so nothing was saved." }; }
-  const stored = await attempt(() => api.inspections[":id"]["template-snapshot"].$patch({ param: { id }, json: { snapshot } }));
+  // #519 — editing a named report (`?reportId=` on the editor URL, carried
+  // into the form by the command encoder) writes THAT report's snapshot;
+  // without the scope this PATCH would overwrite the primary structure
+  // with the ancillary report's.
+  const reportId = String(formData.get("reportId") ?? "") || new URL(request.url).searchParams.get("reportId") || undefined;
+  const stored = await attempt(() => api.inspections[":id"]["template-snapshot"].$patch({ param: { id }, json: reportId ? { snapshot, reportId } : { snapshot } }));
   const notStored = "The structure could not be saved.";
   if (!stored?.ok) return { ok: false as const, intent: "restructure", error: stored ? await refusalMessage(stored, notStored) : notStored };
   if (formData.get("collab") === "1") {

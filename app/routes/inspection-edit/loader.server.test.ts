@@ -170,6 +170,18 @@ describe('editor loader — a deleted or missing inspection has no editor', () =
     it('CONTROL - an existing inspection loads', async () => {
         expect(await thrownStatus()).toBe('returned');
     });
+
+    it('a named report that cannot be loaded fails instead of opening the primary', async () => {
+        reportDataGet.mockResolvedValue(new Response(JSON.stringify({ success: false }), { status: 404 }));
+        const request = new Request('https://acme.example.com/inspections/insp-1/edit?reportId=rep-elsewhere');
+        await expect(loader(routeArgs(request, { params: { id: 'insp-1' }, context: CONTEXT })))
+            .rejects.toMatchObject({ status: 404 });
+    });
+
+    it('CONTROL - the unnamed path still tolerates a failed report-data overlay', async () => {
+        reportDataGet.mockResolvedValue(new Response('boom', { status: 500 }));
+        expect(await thrownStatus()).toBe('returned');
+    });
 });
 
 describe('editor loader — item attributes survive the report-data overlay', () => {

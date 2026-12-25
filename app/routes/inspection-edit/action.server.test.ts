@@ -422,6 +422,15 @@ describe('editor action: restructure honours the snapshot write', () => {
         expect(res).toMatchObject({ ok: false, intent: 'restructure', error: expect.stringContaining('live sync did not converge') });
     });
 
+    it('scopes the snapshot write to the named report when editing one', async () => {
+        const res = await post({ intent: 'restructure', snapshot, reportId: 'rep-applied' });
+        expect(res).toEqual({ ok: true, intent: 'restructure' });
+        expect(snapshotPatch).toHaveBeenCalledWith({
+            param: { id: 'insp-1' },
+            json: { snapshot: JSON.parse(snapshot), reportId: 'rep-applied' },
+        });
+    });
+
     it('keeps tolerating 501 from collab', async () => {
         collabRestructure.mockResolvedValue(new Response(null, { status: 501 }));
         const res = await post({ intent: 'restructure', snapshot, collab: '1' });

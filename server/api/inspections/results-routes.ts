@@ -181,14 +181,15 @@ export const getResultsRoute = createRoute(withMcpMetadata({
  * and save-as-new-template come in later phases.)
  */
 const PatchTemplateSnapshotBodySchema = z.object({
-    snapshot: TemplateSchemaV2Schema.describe('Full v2 template structure to overwrite the inspection snapshot with'),
+    snapshot: TemplateSchemaV2Schema.describe('Full v2 template structure to overwrite the snapshot with'),
+    reportId: z.string().trim().min(1).optional().describe('When set, the snapshot of this report of the inspection is replaced instead of the inspection snapshot. The report must belong to the inspection.'),
 });
 export const updateTemplateSnapshotRoute = createRoute(withMcpMetadata({
     method: 'patch',
     path: '/{id}/template-snapshot',
     tags: ["inspections"],
     summary: 'Replace the per-inspection template snapshot',
-    description: 'Replaces the templateSnapshot JSON wholesale. Validated against TemplateSchemaV2. Used by the inspection editor for inline structural edits (rating system swap, add/remove section/item). Refused with 403 when the inspection was made from a template that produces an official form supplied with the software: its structure is read-only.',
+    description: 'Replaces the templateSnapshot JSON wholesale. Validated against TemplateSchemaV2. Used by the inspection editor for inline structural edits (rating system swap, add/remove section/item). With reportId, replaces that report\'s own snapshot instead of the inspection snapshot, so editing an applied-template report never overwrites the primary structure. Refused with 403 when the inspection was made from a template that produces an official form supplied with the software: its structure is read-only.',
     // Ahead of the body validator: the editor round-trips the whole snapshot,
     // and `stripRuntimeKeys` does not filter top-level keys, so a statutory
     // declaration would otherwise be answered by `.strict()` as an unknown key.

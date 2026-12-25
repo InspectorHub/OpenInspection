@@ -217,8 +217,8 @@ export class InspectionServiceBase {
         return this.results.updateResults(id, tenantId, data);
     }
 
-    async updateTemplateSnapshot(id: string, tenantId: string, snapshot: unknown) {
-        return this.results.updateTemplateSnapshot(id, tenantId, snapshot);
+    async updateTemplateSnapshot(id: string, tenantId: string, snapshot: unknown, reportId?: string) {
+        return this.results.updateTemplateSnapshot(id, tenantId, snapshot, reportId);
     }
 
     async switchRatingSystem(

@@ -97,11 +97,11 @@ app.openapi(getResultsRoute, async (c) => {
 });
 app.openapi(updateTemplateSnapshotRoute, async (c) => {
     const { id } = c.req.valid('param');
-    const { snapshot } = c.req.valid('json');
-    await c.var.services.inspection.updateTemplateSnapshot(id, c.get('tenantId'), snapshot);
+    const { snapshot, reportId } = c.req.valid('json');
+    await c.var.services.inspection.updateTemplateSnapshot(id, c.get('tenantId'), snapshot, reportId);
     auditFromContext(c, 'inspection.template_snapshot.update', 'inspection', {
         entityId: id,
-        metadata: { sectionCount: snapshot.sections?.length ?? 0 },
+        metadata: { sectionCount: snapshot.sections?.length ?? 0, ...(reportId ? { reportId } : {}) },
     });
     return c.json({ success: true }, 200);
 });
