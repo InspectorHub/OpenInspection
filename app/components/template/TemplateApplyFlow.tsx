@@ -29,6 +29,10 @@ export function useTemplateApplyFlow(input: {
   // sitting in `saveResult` while `onSave` opens the route's cleanup dialog
   // without submitting, and treating that stale error as this save's failure
   // dropped the intent — the template then saved and Apply never opened.
+  // Arming while a save is already in flight is the opposite case: the
+  // result on show may BE that save's error (the fetcher stays busy through
+  // revalidation after the action answers), so it must not be recorded as
+  // stale — arm with `undefined` and whatever settles counts as its result.
   const armedSaveResult = useRef<typeof saveResult>(undefined);
 
   function requestApply() {
@@ -37,7 +41,7 @@ export function useTemplateApplyFlow(input: {
   }
   function saveThenApply() {
     setDirtyPrompt(false);
-    armedSaveResult.current = saveResult;
+    armedSaveResult.current = saving ? undefined : saveResult;
     setApplyAfterSave(true);
     if (!saving) onSave();
   }

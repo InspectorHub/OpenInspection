@@ -52,6 +52,23 @@ describe("useTemplateApplyFlow", () => {
     expect(result.current.applyModalOpen).toBe(false);
   });
 
+  it("a save already in flight failing cancels the intent, even if its error is already on show", () => {
+    // The action answered with an error but the fetcher is still busy
+    // revalidating, so saveResult already holds THIS save's failure while
+    // saving is true. Recording it as the stale baseline would keep the
+    // intent armed past the failure.
+    const inFlightError = { error: "in-flight save failed" };
+    const { result, rerender, onSave } = harness({ dirty: true, saving: true, saveResult: inFlightError });
+    act(() => result.current.requestApply());
+    act(() => result.current.saveThenApply());
+    expect(onSave).not.toHaveBeenCalled();
+    rerender({ dirty: true, saving: false, saveResult: inFlightError });
+    expect(result.current.applyModalOpen).toBe(false);
+    // A later unrelated clean save must not open Apply on the dead intent.
+    rerender({ dirty: false, saving: false, saveResult: { ok: true } });
+    expect(result.current.applyModalOpen).toBe(false);
+  });
+
   it("opens directly when the editor is already clean", () => {
     const { result } = harness({ dirty: false, saving: false, saveResult: undefined });
     act(() => result.current.requestApply());
