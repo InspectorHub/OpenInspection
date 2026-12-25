@@ -43,7 +43,7 @@
  */
 
 import { drizzle } from 'drizzle-orm/d1';
-import { and, eq, isNotNull } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull } from 'drizzle-orm';
 import {
     templates,
     agreements,
@@ -158,11 +158,21 @@ export async function seedStarterContent(
             const row = existingByName.get(seed.name);
             if (!row || row.ratingSystemId) continue;
             if (!isPristinePreRatingSystemCopy(row.schema, seed.schema)) continue;
-            await d.update(templates)
+            // Conditional on the row still being the one just checked: every
+            // template save increments `version`, so an edit (or a rating
+            // system choice) landing between the read above and this write
+            // makes the predicate miss instead of being overwritten.
+            const upgraded = await d.update(templates)
                 .set({ schema: seed.schema, version: (row.version as number) + 1 })
-                .where(and(eq(templates.id, row.id), eq(templates.tenantId, tenantId)))
-                .run();
-            inspectionTemplatesUpgraded++;
+                .where(and(
+                    eq(templates.id, row.id),
+                    eq(templates.tenantId, tenantId),
+                    eq(templates.version, row.version as number),
+                    isNull(templates.ratingSystemId),
+                ))
+                .returning({ id: templates.id })
+                .all();
+            if (upgraded.length > 0) inspectionTemplatesUpgraded++;
         }
     }
 
