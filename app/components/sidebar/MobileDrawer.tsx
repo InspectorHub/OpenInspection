@@ -59,11 +59,11 @@ export function MobileDrawer({ open, onClose }: { open: boolean; onClose: () => 
         className="relative w-80 max-w-[85vw] h-full bg-ih-bg-card shadow-ih-popover flex flex-col outline-none"
       >
         <div className="p-4 flex items-center justify-between border-b border-ih-border">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 min-w-0">
             <img src={logoUrl} alt="" className="w-7 h-7 shrink-0" width={28} height={28} />
-            <span className="text-sm font-bold text-ih-fg-1 tracking-tight">{companyName}</span>
+            <span className="text-sm font-bold text-ih-fg-1 tracking-tight min-w-0 truncate" title={companyName}>{companyName}</span>
           </div>
-          <button onClick={onClose} className="p-2 rounded-ih-button text-ih-fg-4 hover:bg-ih-bg-muted hover:text-ih-fg-2 transition-colors" aria-label={m.nav_action_close_menu()}>
+          <button onClick={onClose} className="p-2 shrink-0 rounded-ih-button text-ih-fg-4 hover:bg-ih-bg-muted hover:text-ih-fg-2 transition-colors" aria-label={m.nav_action_close_menu()}>
             <Icon name="x" className="w-5 h-5" />
           </button>
         </div>
