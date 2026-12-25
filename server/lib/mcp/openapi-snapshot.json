@@ -21374,7 +21374,7 @@
       }
     },
     "summary": "Replace the per-inspection template snapshot",
-    "description": "Replaces the templateSnapshot JSON wholesale. Validated against TemplateSchemaV2. Used by the inspection editor for inline structural edits (rating system swap, add/remove section/item). With reportId, replaces that report's own snapshot instead of the inspection snapshot, so editing an applied-template report never overwrites the primary structure; naming the primary report writes the inspection snapshot, which is its structure. Refused with 403 when the snapshot being replaced was made from a template that produces an official form supplied with the software: its structure is read-only."
+    "description": "Replaces the templateSnapshot JSON wholesale. Validated against TemplateSchemaV2. Used by the inspection editor for inline structural edits (rating system swap, add/remove section/item). With reportId, replaces that report's own snapshot instead of the inspection snapshot, so editing an applied-template report never overwrites the primary structure; naming the primary report writes the inspection snapshot, which is its structure. Refused with 403 when the snapshot being replaced — or, for a report with no structure of its own, the inspection snapshot it renders — was made from a template that produces an official form supplied with the software: its structure is read-only."
   },
   {
     "operationId": "patchInspectionUnit",

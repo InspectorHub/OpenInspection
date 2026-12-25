@@ -152,7 +152,9 @@ inspection's, so structural edits while editing an applied-template report
 never overwrite the primary structure; naming the primary report writes the
 inspection snapshot, which is its structure. A snapshot that declares an
 official (statutory) form is read-only: the write is refused with 403 based
-on the stored snapshot being replaced, whichever report it belongs to.
+on the stored snapshot being replaced, whichever report it belongs to; a
+report with no structure of its own renders the inspection snapshot, so that
+inherited snapshot decides for it.
 Returns `{ "success": true, "data": { "reportId": "..." } }`. Available to
 owner, manager and inspector; a restricted inspector cannot reach an
 inspection outside their scope.

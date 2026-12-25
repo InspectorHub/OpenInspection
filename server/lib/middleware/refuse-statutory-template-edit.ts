@@ -32,28 +32,44 @@ const STATUTORY_TEMPLATE_READ_ONLY =
     + 'so its structure is read-only. Duplicate it to build your own version.';
 
 /**
- * Does this stored template declare that it produces a statutory form?
- *
  * Takes `unknown` on purpose. The column is declared as text on one table and
  * as json mode on another, so what arrives is a string in one case and an
  * already-parsed object in the other. Narrowing here keeps both callers honest
  * instead of putting a cast at each call site.
  */
+function parseStoredSnapshot(raw: unknown): unknown {
+    if (typeof raw !== 'string') return raw;
+    try {
+        return JSON.parse(raw) as unknown;
+    } catch {
+        return null;
+    }
+}
+
+/** Does this stored template declare that it produces a statutory form? */
 function declaresStatutoryForm(raw: unknown): boolean {
     if (raw === null || raw === undefined) return false;
-    let parsed: unknown = raw;
-    if (typeof raw === 'string') {
-        try {
-            parsed = JSON.parse(raw);
-        } catch {
-            // A row we cannot parse is not a row we can call platform-supplied.
-            // Let the ordinary path deal with it rather than refusing on a guess.
-            return false;
-        }
-    }
+    const parsed = parseStoredSnapshot(raw);
+    // A row we cannot parse is not a row we can call platform-supplied.
+    // Let the ordinary path deal with it rather than refusing on a guess.
     if (typeof parsed !== 'object' || parsed === null) return false;
     const declaration = (parsed as { statutoryForm?: unknown }).statutoryForm;
     return declaration !== undefined && declaration !== null;
+}
+
+/**
+ * Does this stored snapshot carry a structure of its own?
+ *
+ * Mirrors the render choice (`preferReportTemplateSnapshot`): only an object
+ * with a `sections` array wins over the inspection snapshot. Anything else —
+ * null on a service-generated ancillary report, or an unreadable value —
+ * renders the inspection's structure, so that inherited structure is the
+ * one a structural edit would in effect replace.
+ */
+function hasOwnStructure(raw: unknown): boolean {
+    const parsed = parseStoredSnapshot(raw);
+    return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
+        && Array.isArray((parsed as { sections?: unknown }).sections);
 }
 
 /**
@@ -92,13 +108,19 @@ export function refuseStatutoryTemplateEdit(): MiddlewareHandler<HonoConfig> {
  * — and produces the same unhelpful `unrecognized_keys`.
  *
  * WHICH stored snapshot depends on the body (#519): with a `reportId` naming
- * an ancillary report, the write replaces THAT report's snapshot, so that is
- * the row whose declaration decides — an official form applied to an
- * ordinary inspection is protected, and an ordinary applied report on a
- * statutory inspection stays editable. Without one — or naming the primary
- * report, whose structure is the inspection snapshot — the inspection copy
- * decides. Checking the inspection copy unconditionally would get both
- * named cases wrong, one of them fail-open.
+ * an ancillary report that carries its own structure, the write replaces
+ * THAT report's snapshot, so that is the row whose declaration decides — an
+ * official form applied to an ordinary inspection is protected, and an
+ * ordinary applied report on a statutory inspection stays editable. An
+ * ancillary report with NO structure of its own (service-generated reports
+ * share the inspection's) renders the inspection snapshot, so the inherited
+ * copy decides there: letting the write through on the report's empty
+ * column would let a caller replace the rendered official form with an
+ * ordinary snapshot of their own. Without a `reportId` — or naming the
+ * primary report, whose structure is the inspection snapshot — the
+ * inspection copy likewise decides. Checking the inspection copy
+ * unconditionally would get the applied-report cases wrong, one of them
+ * fail-open.
  *
  * The body is read here, ahead of the validator, for the same reason the
  * guard itself runs there. `c.req.json()` caches its result, so the
@@ -137,11 +159,14 @@ export function refuseStatutorySnapshotEdit(): MiddlewareHandler<HonoConfig> {
                 if (declaresStatutoryForm(report.snapshot)) {
                     throw Errors.Forbidden(STATUTORY_TEMPLATE_READ_ONLY);
                 }
-                return next();
+                if (hasOwnStructure(report.snapshot)) return next();
+                // No structure of its own: fall through to the inherited
+                // inspection snapshot this report renders.
             }
             if (!report) return next();
-            // Primary: fall through to the inspection snapshot, which is
-            // the structure a named-primary edit replaces.
+            // Primary, or an ancillary report inheriting the inspection
+            // structure: fall through to the inspection snapshot, which is
+            // the structure the edit in effect replaces.
         }
 
         const row = await db
