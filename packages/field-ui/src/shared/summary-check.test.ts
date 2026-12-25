@@ -180,6 +180,14 @@ describe('computeSummaryCheck (§4)', () => {
         }]);
     });
 
+    it('a when-satisfactory default defect does not cover a defect rating', () => {
+        const out = run(
+            [item('a', { tabs: { defects: [{ id: 'd1', category: 'safety', default: true, defaultWhen: 'when-satisfactory' }] } })],
+            { a: { rating: 'Defect' } },
+        );
+        expect(out.pending).toEqual([{ itemId: 'a', sectionId: 's1', label: 'Item a', kind: 'no-comment' }]);
+    });
+
     it('a non-defect rating is in neither list', () => {
         const out = run([item('a')], { a: { rating: 'Satisfactory' } });
         expect(out.pending).toEqual([]);
@@ -220,6 +228,21 @@ describe('hasIncludedDrivingDefectComment (§3 leave-defect prompt)', () => {
         expect(hasIncludedDrivingDefectComment(driving, { rating: 'Defect' }, CATEGORIES)).toBe(true);
         const nonDriving = item('a', { tabs: { defects: [{ id: 'd1', category: 'maintenance', default: true }] } });
         expect(hasIncludedDrivingDefectComment(nonDriving, { rating: 'Defect' }, CATEGORIES)).toBe(false);
+    });
+
+    it('a when-satisfactory default defect counts only at the rating moved to', () => {
+        const gated = item('a', { tabs: { defects: [{ id: 'd1', category: 'safety', default: true, defaultWhen: 'when-satisfactory' }] } });
+        // Still rated Defect, moving to Monitor: the gated default is not
+        // included, so no leave-defect prompt.
+        expect(hasIncludedDrivingDefectComment(gated, { rating: 'Defect' }, CATEGORIES, LEVELS, 'Monitor')).toBe(false);
+        // Moving to Satisfactory includes it by default: prompt.
+        expect(hasIncludedDrivingDefectComment(gated, { rating: 'Defect' }, CATEGORIES, LEVELS, 'Satisfactory')).toBe(true);
+        // An explicit switch-off is never revived by the good rating.
+        expect(hasIncludedDrivingDefectComment(
+            gated,
+            { rating: 'Defect', tabs: { defects: [{ cannedId: 'd1', included: false }] } },
+            CATEGORIES, LEVELS, 'Satisfactory',
+        )).toBe(false);
     });
 
     it('an unknown category drives the summary, so it fires', () => {

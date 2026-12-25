@@ -3,6 +3,7 @@
 /* ------------------------------------------------------------------ */
 
 import type { ItemChoice } from '@core/field-ui/shared/template-schema';
+import type { DefaultWhen } from '@core/field-ui/shared/default-inclusion';
 
 export type PropertyType = 'single-family' | 'multi-unit' | 'commercial';
 
@@ -17,6 +18,8 @@ export interface CannedComment {
   title: string;
   comment: string;
   default?: boolean;
+  /** Author-chosen scope for the default; absent means `always`. */
+  defaultWhen?: DefaultWhen;
   category?: string;
   location?: string;
   photos?: string[];

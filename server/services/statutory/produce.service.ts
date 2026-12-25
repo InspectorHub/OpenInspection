@@ -64,6 +64,7 @@ import {
 import type { SignatureImage } from '../../lib/statutory/render-signature';
 import { r2Keys } from '../../lib/r2-keys';
 import type { StatutoryFormDeclaration, TemplateSchemaV2 } from '@core/field-ui/shared/template-schema';
+import type { EditorRatingLevel } from '@core/field-ui/shared/rating-levels';
 
 export interface ProduceStatutoryFormInput {
     /** The form the template declares. */
@@ -85,6 +86,8 @@ export interface ProduceStatutoryFormInput {
      * than being required.
      */
     instances?: StatutoryGroupInstances;
+    /** Rating levels the report resolved; see `collectStatutoryValues`. */
+    ratingLevels?: readonly EditorRatingLevel[];
     /**
      * The signatures the declaration's `from: 'signature'` bindings resolve to,
      * keyed by our field name. Resolved by the caller, which is the layer that
@@ -217,7 +220,7 @@ export async function produceStatutoryForm(
     //    renderer ever stops checking.
 
     const values = collectStatutoryValues(
-        input.declaration, input.snapshot, input.results, input.facts, input.instances ?? {},
+        input.declaration, input.snapshot, input.results, input.facts, input.instances ?? {}, input.ratingLevels,
     );
     const rendered = await renderStatutoryForm(bytes, map, values, input.signatures);
     return { version, bytes: rendered };

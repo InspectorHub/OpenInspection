@@ -104,14 +104,14 @@ export function useEditorInteraction(ctx: {
   const result = state.getResult(leavePrompt.itemId, leavePrompt.sectionId);
   const refs = includedDefectRefs(
   { id: leavePrompt.itemId, sectionId: leavePrompt.sectionId, label: "", tabs: (item?.tabs ?? {}) as SummaryCheckItem["tabs"] },
-  result,
+  result, resolveItemLevels(state.ratingLevels, item ?? {}),
   );
   for (const ref of refs) {
   if (ref.kind === "canned") findings.toggleCannedComment(leavePrompt.sectionId, leavePrompt.itemId, "defects", ref.id, false);
   else findings.toggleCustomDefect(leavePrompt.sectionId, leavePrompt.itemId, ref.id, false);
   }
   setLeavePrompt(null);
-  }, [leavePrompt, state.findItemById, state.getResult, findings]);
+  }, [leavePrompt, state.findItemById, state.getResult, state.ratingLevels, findings]);
   const dismissLeavePrompt = useCallback(() => setLeavePrompt(null), []);
 
   /**
@@ -131,10 +131,10 @@ export function useEditorInteraction(ctx: {
   const level = findRatingLevel(itemLevels, newRating);
   if (prevLevel?.isDefect !== true || level?.isDefect === true) return false;
   const prevResult = state.getResult(itemId, sectionId);
+  // Inclusion is judged at the rating being moved TO (a when-satisfactory default joins then).
   return hasIncludedDrivingDefectComment(
   { id: itemId, sectionId, label: item?.label ?? "", tabs: (item?.tabs ?? {}) as SummaryCheckItem["tabs"] },
-  prevResult,
-  defectCategories ?? [],
+  prevResult, defectCategories ?? [], itemLevels, newRating,
   );
   }, [state.findItemById, state.ratingLevels, state.getResult, defectCategories]);
 

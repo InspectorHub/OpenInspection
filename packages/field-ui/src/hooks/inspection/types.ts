@@ -5,6 +5,7 @@
  * re-exports them, so existing import sites are unchanged.
  */
 import type { RatingCustom } from "../../shared/template-schema";
+import type { DefaultWhen } from "../../shared/default-inclusion";
 
 export interface RatingLevel {
   id: string;
@@ -39,6 +40,7 @@ interface CannedComment {
   title: string;
   comment: string;
   default: boolean;
+  defaultWhen?: DefaultWhen;
 }
 
 interface CannedDefect {
@@ -49,6 +51,7 @@ interface CannedDefect {
   location: string;
   photos: string[];
   default: boolean;
+  defaultWhen?: DefaultWhen;
 }
 
 export interface SchemaSection {

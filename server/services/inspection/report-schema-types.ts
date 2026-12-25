@@ -16,11 +16,12 @@
  * composite project cannot reference a function-local interface (TS4053/TS4055).
  */
 import type { RatingLevel } from '../../lib/report-utils';
+import type { DefaultWhen } from '@core/field-ui/shared/default-inclusion';
 
 /** Spec 5B — v2 template-schema comment shapes. */
-export interface CannedInfoComment { id: string; title: string; comment: string; default: boolean }
+export interface CannedInfoComment { id: string; title: string; comment: string; default: boolean; defaultWhen?: DefaultWhen }
 /** @declarationEmit see CannedInfoComment. */
-export interface CannedDefect      { id: string; title: string; category: string; location: string; comment: string; photos: string[]; default: boolean }
+export interface CannedDefect      { id: string; title: string; category: string; location: string; comment: string; photos: string[]; default: boolean; defaultWhen?: DefaultWhen }
 /** @declarationEmit see CannedInfoComment. */
 export interface ItemTabs          { information: CannedInfoComment[]; limitations: CannedInfoComment[]; defects: CannedDefect[] }
 

@@ -4,10 +4,11 @@ import { renderTemplate } from "../../shared/mustache";
 import { DEFECT_TRADE_LABELS, DEFECT_DEADLINE_LABELS, DEFECT_TIMEFRAME_LABELS } from "../../shared/defect-fields";
 import { findRatingLevel, resolveItemLevels, hasRatingCustom, type EditorRatingLevel } from "../../shared/rating-levels";
 import type { RatingCustom } from "../../shared/template-schema";
+import { ratingIsGood, resolveCannedIncluded, type DefaultWhen } from "../../shared/default-inclusion";
 import { ItemPhotoStrip, type StripPhoto, type StripVideoRef } from "../media-studio/ItemPhotoStrip";
 import { ItemHeading } from "./ItemHeading";
 
-type Entry = { id: string; title?: string; comment?: string; default?: boolean; location?: string };
+type Entry = { id: string; title?: string; comment?: string; default?: boolean; defaultWhen?: DefaultWhen; location?: string };
 type StateRow = { cannedId: string; included?: boolean; comment?: string; location?: string | null; trade?: string | null; deadline?: string | null; timeframe?: string | null };
 type Line = { id: string; title: string; body: string };
 
@@ -45,7 +46,7 @@ function attributeVars(attrs: unknown): Record<string, string | null> {
  * on, or when nobody touched it and the template has it on by default (the editor's own rule), plus the custom defects.
  * Each prints its title and its prose, with the item's attributes and the defect fields filled in as the editor does.
  */
-function includedByTab(item: NonNullable<ReadOnlyItemViewProps["item"]>, result: Record<string, unknown>) {
+function includedByTab(item: NonNullable<ReadOnlyItemViewProps["item"]>, result: Record<string, unknown>, ratingGood: boolean) {
   const tabs = (item.tabs ?? {}) as Record<string, Entry[] | undefined>;
   const state = (result.tabs ?? {}) as Record<string, StateRow[] | undefined>;
   const attrs = attributeVars(result.attributes);
@@ -55,7 +56,7 @@ function includedByTab(item: NonNullable<ReadOnlyItemViewProps["item"]>, result:
     const lines: Line[] = [];
     for (const e of tabs[tab] ?? []) {
       const row = rows.get(e.id);
-      if (!(row && row.included !== undefined ? row.included : e.default)) continue;
+      if (!resolveCannedIncluded(e, row?.included, ratingGood)) continue;
       // The text is the inspector's own wording when there is one, else the template's (as the report). Only a defect's
       // prose is filled in (location, trade, deadline, timeframe, then the item's attributes), in the editor and the report alike.
       const text = row && typeof row.comment === "string" && row.comment.length > 0 ? row.comment : e.comment ?? "";
@@ -95,7 +96,7 @@ export function ReadOnlyItemView({ item, sectionTitle, result, ratingLevels, ins
   const isCustom = hasRatingCustom(item);
   const notes = typeof result.notes === "string" ? result.notes : "";
   const value = result.value === undefined || result.value === null || result.value === "" ? null : String(result.value);
-  const groups = includedByTab(item, result);
+  const groups = includedByTab(item, result, ratingIsGood(itemLevels, rating));
   return (
     <div className="max-w-2xl space-y-6" data-testid="read-only-item">
       <ItemHeading sectionTitle={sectionTitle} label={item.label ?? item.name ?? ""} description={item.description} />

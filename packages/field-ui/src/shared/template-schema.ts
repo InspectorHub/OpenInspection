@@ -32,8 +32,8 @@ export interface CannedInfoComment {
     title: string;
     /** Comment body (plain text). */
     comment: string;
-    /** When true, this entry is auto-included on new inspections. */
-    default: boolean;
+    /** When true, auto-included subject to `defaultWhen` (see `default-inclusion.ts`). */
+    default: boolean; defaultWhen?: 'always' | 'when-satisfactory';
     /** Optional shortcode typed in the editor to fill this comment (≤ 12 chars). */
     abbrev?: string;
 }
@@ -49,7 +49,7 @@ export interface CannedDefect {
     /** R2 keys captured at template-level (rare); inspection-side defects
      *  store their own photos in InspectionItemState. */
     photos: string[];
-    default: boolean;
+    default: boolean; defaultWhen?: 'always' | 'when-satisfactory';
     /** Optional shortcode typed in the editor to fill this comment (≤ 12 chars). */
     abbrev?: string;
 }

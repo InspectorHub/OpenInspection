@@ -13,6 +13,7 @@ import type { CustomCommentEntry } from "../../shared/results-doc.types";
 import { LimitationsPanel } from "../editor-shared/LimitationsPanel";
 import { MobileBottomDrawer } from "../MobileBottomDrawer";
 import { assessItemSummary } from "../../shared/summary-check";
+import { ratingIsGood, resolveCannedIncluded } from "../../shared/default-inclusion";
 import { findRatingContradictions } from "../../shared/contradiction-lint";
 import type { CustomDefect } from "../../shared/custom-defects";
 import { ItemHeading } from "./ItemHeading";
@@ -152,7 +153,7 @@ export function ItemEditor({
  // assessment: the Defect prompt, the Monitor ignore and the C-14b
  // priority all read this one derivation (same as the header count).
  const summaryAssessment = assessItemSummary(
-  { id: item?.id ?? '', sectionId: sectionId ?? '', label: item?.label ?? '', ratingOptions: item?.ratingOptions, ratingCustom: item?.ratingCustom, tabs: (item?.tabs ?? {}) as { defects?: Array<{ id: string; category?: string; default?: boolean }> } },
+  { id: item?.id ?? '', sectionId: sectionId ?? '', label: item?.label ?? '', ratingOptions: item?.ratingOptions, ratingCustom: item?.ratingCustom, tabs: (item?.tabs ?? {}) as { defects?: Array<{ id: string; category?: string; default?: boolean; defaultWhen?: "always" | "when-satisfactory" }> } },
   result,
   levels,
   defectCategories ?? [],
@@ -173,13 +174,12 @@ export function ItemEditor({
   !summaryAssessment.hasAnyDefect &&
   summaryAssessment.defectIgnored;
 
- // NI reason (phone-ni-reason, NCHILLC's fork): a Not Inspected rating
- // needs a recorded limitation, or the report prints a bare "Not
- // inspected" the inspector cannot defend later. Template limitations the
- // inspector included count, as do custom ones; an absent `included`
- // reads as included.
+ // NI reason: Not Inspected needs a recorded limitation (included template/custom count).
  const customLimitations = ((result.customComments as { limitations?: CustomCommentEntry[] } | undefined)?.limitations ?? []);
- const templateLimitationsIncluded = ((result.tabs as { limitations?: Array<{ included?: boolean }> } | undefined)?.limitations ?? []).filter((l) => l.included).length;
+ const limitationState = new Map((((result.tabs as { limitations?: Array<{ cannedId: string; included?: boolean }> } | undefined)?.limitations) ?? []).map((l) => [l.cannedId, l.included] as const));
+ const templateLimitations = (((item?.tabs as ItemTabs | undefined)?.limitations ?? []) as Array<{ id: string; default?: boolean; defaultWhen?: "always" | "when-satisfactory" }>);
+ // An explicit included state whose canned entry left the template still counts.
+ const templateLimitationsIncluded = templateLimitations.filter((l) => resolveCannedIncluded(l, limitationState.get(l.id), ratingIsGood(levels, (result.rating as string) || null))).length + [...limitationState].filter(([id, included]) => included === true && !templateLimitations.some((l) => l.id === id)).length;
  const needsNiReason = requiresLimitation(activeLevel) && includedLimitationCount(templateLimitationsIncluded, customLimitations) === 0;
  const [niSheetOpen, setNiSheetOpen] = useState(false);
 
@@ -231,7 +231,7 @@ export function ItemEditor({
  // The result may store canned state as `result.tabs[tabName]` (array of { cannedId, included }).
  const getIncludedSet = (tabName: CannedTabId): Set<string> => {
  const included = new Set<string>();
- const templateEntries = (tabs[tabName] || []) as Array<{ id: string; default: boolean }>;
+ const templateEntries = (tabs[tabName] || []) as Array<{ id: string; default: boolean; defaultWhen?: "always" | "when-satisfactory" }>;
  const stateEntries = ((result.tabs as Record<string, Array<{ cannedId: string; included: boolean }>> | undefined)?.[tabName]) || [];
  const stateMap = new Map<string, boolean>();
  for (const s of stateEntries) {
@@ -239,8 +239,8 @@ export function ItemEditor({
  }
  for (const entry of templateEntries) {
  const stateVal = stateMap.get(entry.id);
- // If there is a state override, use it; otherwise use the template default
- const isIncluded = stateVal !== undefined ? stateVal : entry.default;
+ // Explicit switch wins; untouched entries follow the shared default rule.
+ const isIncluded = resolveCannedIncluded(entry, stateVal, ratingIsGood(levels, (result.rating as string) || null));
  if (isIncluded) included.add(entry.id);
  }
  return included;

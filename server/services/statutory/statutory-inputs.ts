@@ -18,7 +18,9 @@ import { CredentialService } from '../credential.service';
 import { itemResultsFor } from '../../lib/statutory/item-results';
 import { calendarDayForForm } from '../../lib/statutory/value-parts';
 import { decodeSignatureDataUri, type SignatureImage } from '../../lib/statutory/signature-image';
-import type { StatutoryFormDeclaration } from '@core/field-ui/shared/template-schema';
+import type { StatutoryFormDeclaration, TemplateSchemaV2 } from '@core/field-ui/shared/template-schema';
+import { resolveReportLevels } from '../inspection/inspection-report-sections';
+import type { RatingLevel } from '../../lib/report-utils';
 import type { StatutoryInspectionFacts } from '../../lib/statutory/values';
 import type { StatutoryItemResult } from '../../lib/statutory/resolve-source';
 
@@ -50,6 +52,12 @@ export interface StatutoryInputs {
     signatures: Map<string, SignatureImage>;
     /** Items answered ONLY under a non-default unit; the caller reports them. */
     skippedNonDefaultUnits: string[];
+    /**
+     * The rating levels the report resolves for this inspection, so a
+     * when-satisfactory default comment is judged the same way on the
+     * form as in the report even when the snapshot embeds no standard.
+     */
+    ratingLevels: RatingLevel[];
 }
 
 /**
@@ -125,14 +133,20 @@ export async function gatherStatutoryInputs(
     inspectionDay: string,
     /** The template's declaration — read for its signature bindings only. */
     declaration: StatutoryFormDeclaration,
+    /** The snapshot the inspection ran against, for rating-level resolution. */
+    snapshot?: TemplateSchemaV2 | null,
 ): Promise<StatutoryInputs> {
     // Re-keyed by item id, because that is what a binding names and NOT what
     // the column stores -- see `lib/statutory/item-results.ts`. Reading the raw
     // object here is how the whole form came out blank with every gate green.
-    const storedResults = (await db.select()
+    const resultsRow = await db.select()
         .from(schema.inspectionResults)
         .where(eq(schema.inspectionResults.inspectionId, inspection.id))
-        .get())?.data;
+        .get();
+    const storedResults = resultsRow?.data;
+    const ratingLevels = snapshot
+        ? resolveReportLevels({ resultsRow, inspectionSnapshot: snapshot, schemaData: snapshot as never })
+        : [];
     const { results, skippedNonDefaultUnits } = itemResultsFor(
         typeof storedResults === 'string' ? JSON.parse(storedResults) : storedResults,
     );
@@ -252,5 +266,5 @@ export async function gatherStatutoryInputs(
     // Last, because it is the only read here that can REFUSE, and a refusal
     // naming a missing signature is more useful once everything else resolved.
     const signatures = await resolveSignatures(db, tenantId, inspection.inspectorId, declaration);
-    return { results, facts, signatures, skippedNonDefaultUnits };
+    return { results, facts, signatures, skippedNonDefaultUnits, ratingLevels };
 }

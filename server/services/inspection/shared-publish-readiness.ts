@@ -6,7 +6,8 @@ import { DEFECT_TRADE_LABELS, DEFECT_DEADLINE_LABELS, DEFECT_TIMEFRAME_LABELS } 
 import { listUnresolved } from '../../lib/mustache';
 import { readItemEntry } from '../../lib/read-item-defects';
 import { computeSummaryCheck, type SummaryCheckCategory, type SummaryCheckResult } from '@core/field-ui/shared/summary-check';
-import type { EditorRatingLevel } from '@core/field-ui/shared/rating-levels';
+import { resolveItemLevels, type EditorRatingLevel } from '@core/field-ui/shared/rating-levels';
+import { ratingIsGood, resolveCannedIncluded } from '@core/field-ui/shared/default-inclusion';
 import type { ResultsProjection } from '@core/field-ui/shared/results-doc.types';
 import type { DefectCommentState } from '@core/field-ui/shared/inspection-item-state';
 import type { CannedDefect, TemplateSchemaV2 } from '@core/field-ui/shared/template-schema';
@@ -129,7 +130,7 @@ export function computePublishReadinessFromState(
             // itemId read nothing in the live path, so the canned-defect
             // gate below never blocked (and the summary check never saw a
             // rating either).
-            const entry = readItemEntry(results as ResultsProjection, section.id, item.id) as unknown as { tabs?: { defects?: DefectCommentState[] }; attributes?: Record<string, unknown> } | undefined;
+            const entry = readItemEntry(results as ResultsProjection, section.id, item.id) as unknown as { rating?: string; tabs?: { defects?: DefectCommentState[] }; attributes?: Record<string, unknown> } | undefined;
             const stateRows = entry?.tabs?.defects ?? [];
             const stateById = new Map(stateRows.map(d => [d.cannedId, d]));
             const itemAttrVars: Record<string, string | null> = {};
@@ -138,9 +139,13 @@ export function computePublishReadinessFromState(
                     itemAttrVars[k] = stringifyAttributeValue(v);
                 }
             }
+            const ratingGood = ratingIsGood(
+                resolveItemLevels(summaryInput?.levels ?? schema.ratingSystem?.levels ?? [], item),
+                entry?.rating ?? null,
+            );
             for (const d of defectsTpl) {
                 const st = stateById.get(d.id);
-                const included = st ? !!st.included : !!d.default;
+                const included = resolveCannedIncluded(d, st ? !!st.included : undefined, ratingGood);
                 if (!included) continue;
                 const missing: Array<'location' | 'trade'> = [];
                 const hasLocation = (typeof st?.location === 'string' && st.location.length > 0)
@@ -192,7 +197,7 @@ export function computePublishReadinessFromState(
                         ...(item.ratingOptions ? { ratingOptions: item.ratingOptions } : {}),
                         ...(item.ratingCustom ? { ratingCustom: item.ratingCustom } : {}),
                         ...(item.tabs
-                            ? { tabs: { defects: item.tabs.defects.map((d) => ({ id: d.id, category: d.category, default: d.default })) } }
+                            ? { tabs: { defects: item.tabs.defects.map((d) => ({ id: d.id, category: d.category, default: d.default, ...(d.defaultWhen ? { defaultWhen: d.defaultWhen } : {}) })) } }
                             : {}),
                     })),
             ),

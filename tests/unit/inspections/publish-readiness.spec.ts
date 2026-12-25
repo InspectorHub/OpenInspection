@@ -339,3 +339,33 @@ describe('computePublishReadinessFromState', () => {
         });
     });
 });
+
+describe('computePublishReadinessFromState — default comment scope', () => {
+    const gatedSchema = {
+        ratingSystem: { levels: [
+            { id: 'S', label: 'Satisfactory', severity: 'good', isDefect: false },
+            { id: 'D', label: 'Defect', severity: 'significant', isDefect: true },
+        ] },
+        sections: [{
+            id: 'sec1', title: 'Roof', items: [{
+                id: 'item1', label: 'Roof Covering', type: 'rich',
+                tabs: { information: [], limitations: [], defects: [
+                    { id: 'rd1', title: 'Missing shingles', category: 'safety', location: '', comment: 'Repair promptly.', photos: [], default: true, defaultWhen: 'when-satisfactory' },
+                ] },
+            }],
+        }],
+    } as any;
+
+    it('a when-satisfactory default defect does not block an unrated or defect-rated item', () => {
+        expect(computePublishReadinessFromState(gatedSchema, {}).ready).toBe(true);
+        const defectRated = { '_default:sec1:item1': { rating: 'D' } };
+        expect(computePublishReadinessFromState(gatedSchema, defectRated).ready).toBe(true);
+    });
+
+    it('the same defect blocks once the item is rated satisfactory', () => {
+        const good = { '_default:sec1:item1': { rating: 'S' } };
+        const r = computePublishReadinessFromState(gatedSchema, good);
+        expect(r.ready).toBe(false);
+        expect(r.blockingDefects).toHaveLength(1);
+    });
+});

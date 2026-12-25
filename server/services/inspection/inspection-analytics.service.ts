@@ -10,6 +10,8 @@ import { zeroCounts, countCustomDefects, type DefectCategory, type DefectCounts 
 import { buildRepairList } from './inspection-analytics-repair';
 import { buildDashboardBuckets } from './inspection-analytics-dashboard';
 import { resolveAddressedResultsRow } from '../../lib/inspection/reports';
+import { resolveItemLevels, type EditorRatingLevel } from '@core/field-ui/shared/rating-levels';
+import { ratingIsGood, resolveCannedIncluded, type DefaultWhen } from '@core/field-ui/shared/default-inclusion';
 
 /**
  * Dashboard + report analytics aggregation. Defect stats, repair list,
@@ -184,7 +186,7 @@ export class InspectionAnalyticsService extends InspectionSubService {
             if (r.kind === 'primary') dataById.set(r.inspectionId as string, r.data);
         }
 
-        interface CannedDefect { id: string; category: DefectCategory; default: boolean }
+        interface CannedDefect { id: string; category: DefectCategory; default: boolean; defaultWhen?: DefaultWhen }
         interface DefectState  { cannedId: string; included?: boolean; category?: DefectCategory }
         interface CustomDefect { included?: boolean; category?: DefectCategory }
 
@@ -193,20 +195,23 @@ export class InspectionAnalyticsService extends InspectionSubService {
             const rawTpl = tplById.get(id);
             const tpl = rawTpl ? (typeof rawTpl === 'string' ? JSON.parse(rawTpl) : rawTpl) : null;
             const rawData = dataById.get(id);
-            const data: Record<string, { tabs?: { defects?: DefectState[] }; customComments?: { defects?: CustomDefect[] } }> =
+            const data: Record<string, { rating?: string; tabs?: { defects?: DefectState[] }; customComments?: { defects?: CustomDefect[] } }> =
                 rawData ? (typeof rawData === 'string' ? JSON.parse(rawData) : rawData) : {};
 
             // Walk template canned defects, applying state overrides.
             if (tpl && Array.isArray((tpl as { sections?: unknown }).sections)) {
-                const sections = (tpl as { sections: Array<{ items?: Array<{ id: string; tabs?: { defects?: CannedDefect[] } }> }> }).sections;
+                const sections = (tpl as { sections: Array<{ id?: string; items?: Array<{ id: string; ratingOptions?: string[]; tabs?: { defects?: CannedDefect[] } }> }> }).sections;
+                const standardLevels = ((tpl as { ratingSystem?: { levels?: EditorRatingLevel[] } }).ratingSystem?.levels ?? []);
                 for (const sec of sections) {
                     for (const item of (sec.items ?? [])) {
                         const canned = item.tabs?.defects ?? [];
                         const stateMap = new Map<string, DefectState>();
-                        for (const s of (data[item.id]?.tabs?.defects ?? [])) stateMap.set(s.cannedId, s);
+                        const entry = data[`_default:${sec.id ?? ''}:${item.id}`] ?? data[item.id];
+                        for (const s of (entry?.tabs?.defects ?? [])) stateMap.set(s.cannedId, s);
+                        const ratingGood = ratingIsGood(resolveItemLevels(standardLevels, item), entry?.rating ?? null);
                         for (const c of canned) {
                             const st = stateMap.get(c.id);
-                            const included = st ? !!st.included : !!c.default;
+                            const included = resolveCannedIncluded(c, st ? !!st.included : undefined, ratingGood);
                             if (!included) continue;
                             const cat = (st?.category ?? c.category ?? 'maintenance') as keyof typeof stats;
                             if (cat in stats) stats[cat]++;

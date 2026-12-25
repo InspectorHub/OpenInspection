@@ -3138,7 +3138,15 @@
                                                 },
                                                 "default": {
                                                   "type": "boolean",
-                                                  "description": "When true the entry is included automatically on new inspections; when false the inspector must switch it on."
+                                                  "description": "When true the entry is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                                },
+                                                "defaultWhen": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "always",
+                                                    "when-satisfactory"
+                                                  ],
+                                                  "description": "When a default entry is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                                 },
                                                 "abbrev": {
                                                   "type": "string",
@@ -3177,7 +3185,15 @@
                                                 },
                                                 "default": {
                                                   "type": "boolean",
-                                                  "description": "When true the entry is included automatically on new inspections; when false the inspector must switch it on."
+                                                  "description": "When true the entry is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                                },
+                                                "defaultWhen": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "always",
+                                                    "when-satisfactory"
+                                                  ],
+                                                  "description": "When a default entry is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                                 },
                                                 "abbrev": {
                                                   "type": "string",
@@ -3232,7 +3248,15 @@
                                                 },
                                                 "default": {
                                                   "type": "boolean",
-                                                  "description": "When true the defect is included automatically on new inspections; when false the inspector must switch it on."
+                                                  "description": "When true the defect is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                                },
+                                                "defaultWhen": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "always",
+                                                    "when-satisfactory"
+                                                  ],
+                                                  "description": "When a default defect is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                                 },
                                                 "abbrev": {
                                                   "type": "string",
@@ -3347,7 +3371,15 @@
                                             },
                                             "default": {
                                               "type": "boolean",
-                                              "description": "When true the entry is included automatically on new inspections; when false the inspector must switch it on."
+                                              "description": "When true the entry is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                            },
+                                            "defaultWhen": {
+                                              "type": "string",
+                                              "enum": [
+                                                "always",
+                                                "when-satisfactory"
+                                              ],
+                                              "description": "When a default entry is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                             },
                                             "abbrev": {
                                               "type": "string",
@@ -3386,7 +3418,15 @@
                                             },
                                             "default": {
                                               "type": "boolean",
-                                              "description": "When true the entry is included automatically on new inspections; when false the inspector must switch it on."
+                                              "description": "When true the entry is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                            },
+                                            "defaultWhen": {
+                                              "type": "string",
+                                              "enum": [
+                                                "always",
+                                                "when-satisfactory"
+                                              ],
+                                              "description": "When a default entry is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                             },
                                             "abbrev": {
                                               "type": "string",
@@ -3441,7 +3481,15 @@
                                             },
                                             "default": {
                                               "type": "boolean",
-                                              "description": "When true the defect is included automatically on new inspections; when false the inspector must switch it on."
+                                              "description": "When true the defect is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                            },
+                                            "defaultWhen": {
+                                              "type": "string",
+                                              "enum": [
+                                                "always",
+                                                "when-satisfactory"
+                                              ],
+                                              "description": "When a default defect is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                             },
                                             "abbrev": {
                                               "type": "string",
@@ -3692,7 +3740,15 @@
                                                 },
                                                 "default": {
                                                   "type": "boolean",
-                                                  "description": "When true the entry is included automatically on new inspections; when false the inspector must switch it on."
+                                                  "description": "When true the entry is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                                },
+                                                "defaultWhen": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "always",
+                                                    "when-satisfactory"
+                                                  ],
+                                                  "description": "When a default entry is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                                 },
                                                 "abbrev": {
                                                   "type": "string",
@@ -3731,7 +3787,15 @@
                                                 },
                                                 "default": {
                                                   "type": "boolean",
-                                                  "description": "When true the entry is included automatically on new inspections; when false the inspector must switch it on."
+                                                  "description": "When true the entry is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                                },
+                                                "defaultWhen": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "always",
+                                                    "when-satisfactory"
+                                                  ],
+                                                  "description": "When a default entry is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                                 },
                                                 "abbrev": {
                                                   "type": "string",
@@ -3786,7 +3850,15 @@
                                                 },
                                                 "default": {
                                                   "type": "boolean",
-                                                  "description": "When true the defect is included automatically on new inspections; when false the inspector must switch it on."
+                                                  "description": "When true the defect is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                                },
+                                                "defaultWhen": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "always",
+                                                    "when-satisfactory"
+                                                  ],
+                                                  "description": "When a default defect is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                                 },
                                                 "abbrev": {
                                                   "type": "string",
@@ -4094,7 +4166,15 @@
                                                 },
                                                 "default": {
                                                   "type": "boolean",
-                                                  "description": "When true the entry is included automatically on new inspections; when false the inspector must switch it on."
+                                                  "description": "When true the entry is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                                },
+                                                "defaultWhen": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "always",
+                                                    "when-satisfactory"
+                                                  ],
+                                                  "description": "When a default entry is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                                 },
                                                 "abbrev": {
                                                   "type": "string",
@@ -4133,7 +4213,15 @@
                                                 },
                                                 "default": {
                                                   "type": "boolean",
-                                                  "description": "When true the entry is included automatically on new inspections; when false the inspector must switch it on."
+                                                  "description": "When true the entry is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                                },
+                                                "defaultWhen": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "always",
+                                                    "when-satisfactory"
+                                                  ],
+                                                  "description": "When a default entry is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                                 },
                                                 "abbrev": {
                                                   "type": "string",
@@ -4188,7 +4276,15 @@
                                                 },
                                                 "default": {
                                                   "type": "boolean",
-                                                  "description": "When true the defect is included automatically on new inspections; when false the inspector must switch it on."
+                                                  "description": "When true the defect is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                                },
+                                                "defaultWhen": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "always",
+                                                    "when-satisfactory"
+                                                  ],
+                                                  "description": "When a default defect is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                                 },
                                                 "abbrev": {
                                                   "type": "string",
@@ -4454,7 +4550,15 @@
                                                 },
                                                 "default": {
                                                   "type": "boolean",
-                                                  "description": "When true the entry is included automatically on new inspections; when false the inspector must switch it on."
+                                                  "description": "When true the entry is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                                },
+                                                "defaultWhen": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "always",
+                                                    "when-satisfactory"
+                                                  ],
+                                                  "description": "When a default entry is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                                 },
                                                 "abbrev": {
                                                   "type": "string",
@@ -4493,7 +4597,15 @@
                                                 },
                                                 "default": {
                                                   "type": "boolean",
-                                                  "description": "When true the entry is included automatically on new inspections; when false the inspector must switch it on."
+                                                  "description": "When true the entry is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                                },
+                                                "defaultWhen": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "always",
+                                                    "when-satisfactory"
+                                                  ],
+                                                  "description": "When a default entry is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                                 },
                                                 "abbrev": {
                                                   "type": "string",
@@ -4548,7 +4660,15 @@
                                                 },
                                                 "default": {
                                                   "type": "boolean",
-                                                  "description": "When true the defect is included automatically on new inspections; when false the inspector must switch it on."
+                                                  "description": "When true the defect is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                                },
+                                                "defaultWhen": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "always",
+                                                    "when-satisfactory"
+                                                  ],
+                                                  "description": "When a default defect is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                                 },
                                                 "abbrev": {
                                                   "type": "string",
@@ -4856,7 +4976,15 @@
                                                 },
                                                 "default": {
                                                   "type": "boolean",
-                                                  "description": "When true the entry is included automatically on new inspections; when false the inspector must switch it on."
+                                                  "description": "When true the entry is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                                },
+                                                "defaultWhen": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "always",
+                                                    "when-satisfactory"
+                                                  ],
+                                                  "description": "When a default entry is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                                 },
                                                 "abbrev": {
                                                   "type": "string",
@@ -4895,7 +5023,15 @@
                                                 },
                                                 "default": {
                                                   "type": "boolean",
-                                                  "description": "When true the entry is included automatically on new inspections; when false the inspector must switch it on."
+                                                  "description": "When true the entry is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                                },
+                                                "defaultWhen": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "always",
+                                                    "when-satisfactory"
+                                                  ],
+                                                  "description": "When a default entry is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                                 },
                                                 "abbrev": {
                                                   "type": "string",
@@ -4950,7 +5086,15 @@
                                                 },
                                                 "default": {
                                                   "type": "boolean",
-                                                  "description": "When true the defect is included automatically on new inspections; when false the inspector must switch it on."
+                                                  "description": "When true the defect is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                                },
+                                                "defaultWhen": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "always",
+                                                    "when-satisfactory"
+                                                  ],
+                                                  "description": "When a default defect is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                                 },
                                                 "abbrev": {
                                                   "type": "string",
@@ -5258,7 +5402,15 @@
                                                 },
                                                 "default": {
                                                   "type": "boolean",
-                                                  "description": "When true the entry is included automatically on new inspections; when false the inspector must switch it on."
+                                                  "description": "When true the entry is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                                },
+                                                "defaultWhen": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "always",
+                                                    "when-satisfactory"
+                                                  ],
+                                                  "description": "When a default entry is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                                 },
                                                 "abbrev": {
                                                   "type": "string",
@@ -5297,7 +5449,15 @@
                                                 },
                                                 "default": {
                                                   "type": "boolean",
-                                                  "description": "When true the entry is included automatically on new inspections; when false the inspector must switch it on."
+                                                  "description": "When true the entry is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                                },
+                                                "defaultWhen": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "always",
+                                                    "when-satisfactory"
+                                                  ],
+                                                  "description": "When a default entry is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                                 },
                                                 "abbrev": {
                                                   "type": "string",
@@ -5352,7 +5512,15 @@
                                                 },
                                                 "default": {
                                                   "type": "boolean",
-                                                  "description": "When true the defect is included automatically on new inspections; when false the inspector must switch it on."
+                                                  "description": "When true the defect is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                                },
+                                                "defaultWhen": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "always",
+                                                    "when-satisfactory"
+                                                  ],
+                                                  "description": "When a default defect is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                                 },
                                                 "abbrev": {
                                                   "type": "string",
@@ -5660,7 +5828,15 @@
                                                 },
                                                 "default": {
                                                   "type": "boolean",
-                                                  "description": "When true the entry is included automatically on new inspections; when false the inspector must switch it on."
+                                                  "description": "When true the entry is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                                },
+                                                "defaultWhen": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "always",
+                                                    "when-satisfactory"
+                                                  ],
+                                                  "description": "When a default entry is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                                 },
                                                 "abbrev": {
                                                   "type": "string",
@@ -5699,7 +5875,15 @@
                                                 },
                                                 "default": {
                                                   "type": "boolean",
-                                                  "description": "When true the entry is included automatically on new inspections; when false the inspector must switch it on."
+                                                  "description": "When true the entry is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                                },
+                                                "defaultWhen": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "always",
+                                                    "when-satisfactory"
+                                                  ],
+                                                  "description": "When a default entry is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                                 },
                                                 "abbrev": {
                                                   "type": "string",
@@ -5754,7 +5938,15 @@
                                                 },
                                                 "default": {
                                                   "type": "boolean",
-                                                  "description": "When true the defect is included automatically on new inspections; when false the inspector must switch it on."
+                                                  "description": "When true the defect is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                                },
+                                                "defaultWhen": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "always",
+                                                    "when-satisfactory"
+                                                  ],
+                                                  "description": "When a default defect is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                                 },
                                                 "abbrev": {
                                                   "type": "string",
@@ -6062,7 +6254,15 @@
                                                 },
                                                 "default": {
                                                   "type": "boolean",
-                                                  "description": "When true the entry is included automatically on new inspections; when false the inspector must switch it on."
+                                                  "description": "When true the entry is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                                },
+                                                "defaultWhen": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "always",
+                                                    "when-satisfactory"
+                                                  ],
+                                                  "description": "When a default entry is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                                 },
                                                 "abbrev": {
                                                   "type": "string",
@@ -6101,7 +6301,15 @@
                                                 },
                                                 "default": {
                                                   "type": "boolean",
-                                                  "description": "When true the entry is included automatically on new inspections; when false the inspector must switch it on."
+                                                  "description": "When true the entry is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                                },
+                                                "defaultWhen": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "always",
+                                                    "when-satisfactory"
+                                                  ],
+                                                  "description": "When a default entry is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                                 },
                                                 "abbrev": {
                                                   "type": "string",
@@ -6156,7 +6364,15 @@
                                                 },
                                                 "default": {
                                                   "type": "boolean",
-                                                  "description": "When true the defect is included automatically on new inspections; when false the inspector must switch it on."
+                                                  "description": "When true the defect is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                                },
+                                                "defaultWhen": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "always",
+                                                    "when-satisfactory"
+                                                  ],
+                                                  "description": "When a default defect is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                                 },
                                                 "abbrev": {
                                                   "type": "string",
@@ -6422,7 +6638,15 @@
                                                 },
                                                 "default": {
                                                   "type": "boolean",
-                                                  "description": "When true the entry is included automatically on new inspections; when false the inspector must switch it on."
+                                                  "description": "When true the entry is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                                },
+                                                "defaultWhen": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "always",
+                                                    "when-satisfactory"
+                                                  ],
+                                                  "description": "When a default entry is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                                 },
                                                 "abbrev": {
                                                   "type": "string",
@@ -6461,7 +6685,15 @@
                                                 },
                                                 "default": {
                                                   "type": "boolean",
-                                                  "description": "When true the entry is included automatically on new inspections; when false the inspector must switch it on."
+                                                  "description": "When true the entry is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                                },
+                                                "defaultWhen": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "always",
+                                                    "when-satisfactory"
+                                                  ],
+                                                  "description": "When a default entry is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                                 },
                                                 "abbrev": {
                                                   "type": "string",
@@ -6516,7 +6748,15 @@
                                                 },
                                                 "default": {
                                                   "type": "boolean",
-                                                  "description": "When true the defect is included automatically on new inspections; when false the inspector must switch it on."
+                                                  "description": "When true the defect is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                                },
+                                                "defaultWhen": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "always",
+                                                    "when-satisfactory"
+                                                  ],
+                                                  "description": "When a default defect is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                                 },
                                                 "abbrev": {
                                                   "type": "string",
@@ -17854,7 +18094,15 @@
                                             },
                                             "default": {
                                               "type": "boolean",
-                                              "description": "When true the entry is included automatically on new inspections; when false the inspector must switch it on."
+                                              "description": "When true the entry is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                            },
+                                            "defaultWhen": {
+                                              "type": "string",
+                                              "enum": [
+                                                "always",
+                                                "when-satisfactory"
+                                              ],
+                                              "description": "When a default entry is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                             },
                                             "abbrev": {
                                               "type": "string",
@@ -17893,7 +18141,15 @@
                                             },
                                             "default": {
                                               "type": "boolean",
-                                              "description": "When true the entry is included automatically on new inspections; when false the inspector must switch it on."
+                                              "description": "When true the entry is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                            },
+                                            "defaultWhen": {
+                                              "type": "string",
+                                              "enum": [
+                                                "always",
+                                                "when-satisfactory"
+                                              ],
+                                              "description": "When a default entry is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                             },
                                             "abbrev": {
                                               "type": "string",
@@ -17948,7 +18204,15 @@
                                             },
                                             "default": {
                                               "type": "boolean",
-                                              "description": "When true the defect is included automatically on new inspections; when false the inspector must switch it on."
+                                              "description": "When true the defect is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                            },
+                                            "defaultWhen": {
+                                              "type": "string",
+                                              "enum": [
+                                                "always",
+                                                "when-satisfactory"
+                                              ],
+                                              "description": "When a default defect is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                             },
                                             "abbrev": {
                                               "type": "string",
@@ -18063,7 +18327,15 @@
                                         },
                                         "default": {
                                           "type": "boolean",
-                                          "description": "When true the entry is included automatically on new inspections; when false the inspector must switch it on."
+                                          "description": "When true the entry is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                        },
+                                        "defaultWhen": {
+                                          "type": "string",
+                                          "enum": [
+                                            "always",
+                                            "when-satisfactory"
+                                          ],
+                                          "description": "When a default entry is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                         },
                                         "abbrev": {
                                           "type": "string",
@@ -18102,7 +18374,15 @@
                                         },
                                         "default": {
                                           "type": "boolean",
-                                          "description": "When true the entry is included automatically on new inspections; when false the inspector must switch it on."
+                                          "description": "When true the entry is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                        },
+                                        "defaultWhen": {
+                                          "type": "string",
+                                          "enum": [
+                                            "always",
+                                            "when-satisfactory"
+                                          ],
+                                          "description": "When a default entry is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                         },
                                         "abbrev": {
                                           "type": "string",
@@ -18157,7 +18437,15 @@
                                         },
                                         "default": {
                                           "type": "boolean",
-                                          "description": "When true the defect is included automatically on new inspections; when false the inspector must switch it on."
+                                          "description": "When true the defect is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                        },
+                                        "defaultWhen": {
+                                          "type": "string",
+                                          "enum": [
+                                            "always",
+                                            "when-satisfactory"
+                                          ],
+                                          "description": "When a default defect is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                         },
                                         "abbrev": {
                                           "type": "string",
@@ -18408,7 +18696,15 @@
                                             },
                                             "default": {
                                               "type": "boolean",
-                                              "description": "When true the entry is included automatically on new inspections; when false the inspector must switch it on."
+                                              "description": "When true the entry is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                            },
+                                            "defaultWhen": {
+                                              "type": "string",
+                                              "enum": [
+                                                "always",
+                                                "when-satisfactory"
+                                              ],
+                                              "description": "When a default entry is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                             },
                                             "abbrev": {
                                               "type": "string",
@@ -18447,7 +18743,15 @@
                                             },
                                             "default": {
                                               "type": "boolean",
-                                              "description": "When true the entry is included automatically on new inspections; when false the inspector must switch it on."
+                                              "description": "When true the entry is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                            },
+                                            "defaultWhen": {
+                                              "type": "string",
+                                              "enum": [
+                                                "always",
+                                                "when-satisfactory"
+                                              ],
+                                              "description": "When a default entry is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                             },
                                             "abbrev": {
                                               "type": "string",
@@ -18502,7 +18806,15 @@
                                             },
                                             "default": {
                                               "type": "boolean",
-                                              "description": "When true the defect is included automatically on new inspections; when false the inspector must switch it on."
+                                              "description": "When true the defect is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                            },
+                                            "defaultWhen": {
+                                              "type": "string",
+                                              "enum": [
+                                                "always",
+                                                "when-satisfactory"
+                                              ],
+                                              "description": "When a default defect is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                             },
                                             "abbrev": {
                                               "type": "string",
@@ -18810,7 +19122,15 @@
                                             },
                                             "default": {
                                               "type": "boolean",
-                                              "description": "When true the entry is included automatically on new inspections; when false the inspector must switch it on."
+                                              "description": "When true the entry is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                            },
+                                            "defaultWhen": {
+                                              "type": "string",
+                                              "enum": [
+                                                "always",
+                                                "when-satisfactory"
+                                              ],
+                                              "description": "When a default entry is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                             },
                                             "abbrev": {
                                               "type": "string",
@@ -18849,7 +19169,15 @@
                                             },
                                             "default": {
                                               "type": "boolean",
-                                              "description": "When true the entry is included automatically on new inspections; when false the inspector must switch it on."
+                                              "description": "When true the entry is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                            },
+                                            "defaultWhen": {
+                                              "type": "string",
+                                              "enum": [
+                                                "always",
+                                                "when-satisfactory"
+                                              ],
+                                              "description": "When a default entry is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                             },
                                             "abbrev": {
                                               "type": "string",
@@ -18904,7 +19232,15 @@
                                             },
                                             "default": {
                                               "type": "boolean",
-                                              "description": "When true the defect is included automatically on new inspections; when false the inspector must switch it on."
+                                              "description": "When true the defect is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                            },
+                                            "defaultWhen": {
+                                              "type": "string",
+                                              "enum": [
+                                                "always",
+                                                "when-satisfactory"
+                                              ],
+                                              "description": "When a default defect is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                             },
                                             "abbrev": {
                                               "type": "string",
@@ -19170,7 +19506,15 @@
                                             },
                                             "default": {
                                               "type": "boolean",
-                                              "description": "When true the entry is included automatically on new inspections; when false the inspector must switch it on."
+                                              "description": "When true the entry is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                            },
+                                            "defaultWhen": {
+                                              "type": "string",
+                                              "enum": [
+                                                "always",
+                                                "when-satisfactory"
+                                              ],
+                                              "description": "When a default entry is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                             },
                                             "abbrev": {
                                               "type": "string",
@@ -19209,7 +19553,15 @@
                                             },
                                             "default": {
                                               "type": "boolean",
-                                              "description": "When true the entry is included automatically on new inspections; when false the inspector must switch it on."
+                                              "description": "When true the entry is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                            },
+                                            "defaultWhen": {
+                                              "type": "string",
+                                              "enum": [
+                                                "always",
+                                                "when-satisfactory"
+                                              ],
+                                              "description": "When a default entry is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                             },
                                             "abbrev": {
                                               "type": "string",
@@ -19264,7 +19616,15 @@
                                             },
                                             "default": {
                                               "type": "boolean",
-                                              "description": "When true the defect is included automatically on new inspections; when false the inspector must switch it on."
+                                              "description": "When true the defect is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                            },
+                                            "defaultWhen": {
+                                              "type": "string",
+                                              "enum": [
+                                                "always",
+                                                "when-satisfactory"
+                                              ],
+                                              "description": "When a default defect is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                             },
                                             "abbrev": {
                                               "type": "string",
@@ -19572,7 +19932,15 @@
                                             },
                                             "default": {
                                               "type": "boolean",
-                                              "description": "When true the entry is included automatically on new inspections; when false the inspector must switch it on."
+                                              "description": "When true the entry is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                            },
+                                            "defaultWhen": {
+                                              "type": "string",
+                                              "enum": [
+                                                "always",
+                                                "when-satisfactory"
+                                              ],
+                                              "description": "When a default entry is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                             },
                                             "abbrev": {
                                               "type": "string",
@@ -19611,7 +19979,15 @@
                                             },
                                             "default": {
                                               "type": "boolean",
-                                              "description": "When true the entry is included automatically on new inspections; when false the inspector must switch it on."
+                                              "description": "When true the entry is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                            },
+                                            "defaultWhen": {
+                                              "type": "string",
+                                              "enum": [
+                                                "always",
+                                                "when-satisfactory"
+                                              ],
+                                              "description": "When a default entry is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                             },
                                             "abbrev": {
                                               "type": "string",
@@ -19666,7 +20042,15 @@
                                             },
                                             "default": {
                                               "type": "boolean",
-                                              "description": "When true the defect is included automatically on new inspections; when false the inspector must switch it on."
+                                              "description": "When true the defect is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                            },
+                                            "defaultWhen": {
+                                              "type": "string",
+                                              "enum": [
+                                                "always",
+                                                "when-satisfactory"
+                                              ],
+                                              "description": "When a default defect is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                             },
                                             "abbrev": {
                                               "type": "string",
@@ -19974,7 +20358,15 @@
                                             },
                                             "default": {
                                               "type": "boolean",
-                                              "description": "When true the entry is included automatically on new inspections; when false the inspector must switch it on."
+                                              "description": "When true the entry is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                            },
+                                            "defaultWhen": {
+                                              "type": "string",
+                                              "enum": [
+                                                "always",
+                                                "when-satisfactory"
+                                              ],
+                                              "description": "When a default entry is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                             },
                                             "abbrev": {
                                               "type": "string",
@@ -20013,7 +20405,15 @@
                                             },
                                             "default": {
                                               "type": "boolean",
-                                              "description": "When true the entry is included automatically on new inspections; when false the inspector must switch it on."
+                                              "description": "When true the entry is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                            },
+                                            "defaultWhen": {
+                                              "type": "string",
+                                              "enum": [
+                                                "always",
+                                                "when-satisfactory"
+                                              ],
+                                              "description": "When a default entry is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                             },
                                             "abbrev": {
                                               "type": "string",
@@ -20068,7 +20468,15 @@
                                             },
                                             "default": {
                                               "type": "boolean",
-                                              "description": "When true the defect is included automatically on new inspections; when false the inspector must switch it on."
+                                              "description": "When true the defect is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                            },
+                                            "defaultWhen": {
+                                              "type": "string",
+                                              "enum": [
+                                                "always",
+                                                "when-satisfactory"
+                                              ],
+                                              "description": "When a default defect is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                             },
                                             "abbrev": {
                                               "type": "string",
@@ -20376,7 +20784,15 @@
                                             },
                                             "default": {
                                               "type": "boolean",
-                                              "description": "When true the entry is included automatically on new inspections; when false the inspector must switch it on."
+                                              "description": "When true the entry is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                            },
+                                            "defaultWhen": {
+                                              "type": "string",
+                                              "enum": [
+                                                "always",
+                                                "when-satisfactory"
+                                              ],
+                                              "description": "When a default entry is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                             },
                                             "abbrev": {
                                               "type": "string",
@@ -20415,7 +20831,15 @@
                                             },
                                             "default": {
                                               "type": "boolean",
-                                              "description": "When true the entry is included automatically on new inspections; when false the inspector must switch it on."
+                                              "description": "When true the entry is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                            },
+                                            "defaultWhen": {
+                                              "type": "string",
+                                              "enum": [
+                                                "always",
+                                                "when-satisfactory"
+                                              ],
+                                              "description": "When a default entry is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                             },
                                             "abbrev": {
                                               "type": "string",
@@ -20470,7 +20894,15 @@
                                             },
                                             "default": {
                                               "type": "boolean",
-                                              "description": "When true the defect is included automatically on new inspections; when false the inspector must switch it on."
+                                              "description": "When true the defect is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                            },
+                                            "defaultWhen": {
+                                              "type": "string",
+                                              "enum": [
+                                                "always",
+                                                "when-satisfactory"
+                                              ],
+                                              "description": "When a default defect is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                             },
                                             "abbrev": {
                                               "type": "string",
@@ -20778,7 +21210,15 @@
                                             },
                                             "default": {
                                               "type": "boolean",
-                                              "description": "When true the entry is included automatically on new inspections; when false the inspector must switch it on."
+                                              "description": "When true the entry is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                            },
+                                            "defaultWhen": {
+                                              "type": "string",
+                                              "enum": [
+                                                "always",
+                                                "when-satisfactory"
+                                              ],
+                                              "description": "When a default entry is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                             },
                                             "abbrev": {
                                               "type": "string",
@@ -20817,7 +21257,15 @@
                                             },
                                             "default": {
                                               "type": "boolean",
-                                              "description": "When true the entry is included automatically on new inspections; when false the inspector must switch it on."
+                                              "description": "When true the entry is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                            },
+                                            "defaultWhen": {
+                                              "type": "string",
+                                              "enum": [
+                                                "always",
+                                                "when-satisfactory"
+                                              ],
+                                              "description": "When a default entry is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                             },
                                             "abbrev": {
                                               "type": "string",
@@ -20872,7 +21320,15 @@
                                             },
                                             "default": {
                                               "type": "boolean",
-                                              "description": "When true the defect is included automatically on new inspections; when false the inspector must switch it on."
+                                              "description": "When true the defect is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                            },
+                                            "defaultWhen": {
+                                              "type": "string",
+                                              "enum": [
+                                                "always",
+                                                "when-satisfactory"
+                                              ],
+                                              "description": "When a default defect is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                             },
                                             "abbrev": {
                                               "type": "string",
@@ -21138,7 +21594,15 @@
                                             },
                                             "default": {
                                               "type": "boolean",
-                                              "description": "When true the entry is included automatically on new inspections; when false the inspector must switch it on."
+                                              "description": "When true the entry is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                            },
+                                            "defaultWhen": {
+                                              "type": "string",
+                                              "enum": [
+                                                "always",
+                                                "when-satisfactory"
+                                              ],
+                                              "description": "When a default entry is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                             },
                                             "abbrev": {
                                               "type": "string",
@@ -21177,7 +21641,15 @@
                                             },
                                             "default": {
                                               "type": "boolean",
-                                              "description": "When true the entry is included automatically on new inspections; when false the inspector must switch it on."
+                                              "description": "When true the entry is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                            },
+                                            "defaultWhen": {
+                                              "type": "string",
+                                              "enum": [
+                                                "always",
+                                                "when-satisfactory"
+                                              ],
+                                              "description": "When a default entry is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                             },
                                             "abbrev": {
                                               "type": "string",
@@ -21232,7 +21704,15 @@
                                             },
                                             "default": {
                                               "type": "boolean",
-                                              "description": "When true the defect is included automatically on new inspections; when false the inspector must switch it on."
+                                              "description": "When true the defect is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                            },
+                                            "defaultWhen": {
+                                              "type": "string",
+                                              "enum": [
+                                                "always",
+                                                "when-satisfactory"
+                                              ],
+                                              "description": "When a default defect is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                             },
                                             "abbrev": {
                                               "type": "string",
@@ -27098,7 +27578,15 @@
                                                 },
                                                 "default": {
                                                   "type": "boolean",
-                                                  "description": "When true the entry is included automatically on new inspections; when false the inspector must switch it on."
+                                                  "description": "When true the entry is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                                },
+                                                "defaultWhen": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "always",
+                                                    "when-satisfactory"
+                                                  ],
+                                                  "description": "When a default entry is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                                 },
                                                 "abbrev": {
                                                   "type": "string",
@@ -27137,7 +27625,15 @@
                                                 },
                                                 "default": {
                                                   "type": "boolean",
-                                                  "description": "When true the entry is included automatically on new inspections; when false the inspector must switch it on."
+                                                  "description": "When true the entry is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                                },
+                                                "defaultWhen": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "always",
+                                                    "when-satisfactory"
+                                                  ],
+                                                  "description": "When a default entry is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                                 },
                                                 "abbrev": {
                                                   "type": "string",
@@ -27192,7 +27688,15 @@
                                                 },
                                                 "default": {
                                                   "type": "boolean",
-                                                  "description": "When true the defect is included automatically on new inspections; when false the inspector must switch it on."
+                                                  "description": "When true the defect is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                                },
+                                                "defaultWhen": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "always",
+                                                    "when-satisfactory"
+                                                  ],
+                                                  "description": "When a default defect is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                                 },
                                                 "abbrev": {
                                                   "type": "string",
@@ -27307,7 +27811,15 @@
                                             },
                                             "default": {
                                               "type": "boolean",
-                                              "description": "When true the entry is included automatically on new inspections; when false the inspector must switch it on."
+                                              "description": "When true the entry is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                            },
+                                            "defaultWhen": {
+                                              "type": "string",
+                                              "enum": [
+                                                "always",
+                                                "when-satisfactory"
+                                              ],
+                                              "description": "When a default entry is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                             },
                                             "abbrev": {
                                               "type": "string",
@@ -27346,7 +27858,15 @@
                                             },
                                             "default": {
                                               "type": "boolean",
-                                              "description": "When true the entry is included automatically on new inspections; when false the inspector must switch it on."
+                                              "description": "When true the entry is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                            },
+                                            "defaultWhen": {
+                                              "type": "string",
+                                              "enum": [
+                                                "always",
+                                                "when-satisfactory"
+                                              ],
+                                              "description": "When a default entry is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                             },
                                             "abbrev": {
                                               "type": "string",
@@ -27401,7 +27921,15 @@
                                             },
                                             "default": {
                                               "type": "boolean",
-                                              "description": "When true the defect is included automatically on new inspections; when false the inspector must switch it on."
+                                              "description": "When true the defect is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                            },
+                                            "defaultWhen": {
+                                              "type": "string",
+                                              "enum": [
+                                                "always",
+                                                "when-satisfactory"
+                                              ],
+                                              "description": "When a default defect is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                             },
                                             "abbrev": {
                                               "type": "string",
@@ -27652,7 +28180,15 @@
                                                 },
                                                 "default": {
                                                   "type": "boolean",
-                                                  "description": "When true the entry is included automatically on new inspections; when false the inspector must switch it on."
+                                                  "description": "When true the entry is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                                },
+                                                "defaultWhen": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "always",
+                                                    "when-satisfactory"
+                                                  ],
+                                                  "description": "When a default entry is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                                 },
                                                 "abbrev": {
                                                   "type": "string",
@@ -27691,7 +28227,15 @@
                                                 },
                                                 "default": {
                                                   "type": "boolean",
-                                                  "description": "When true the entry is included automatically on new inspections; when false the inspector must switch it on."
+                                                  "description": "When true the entry is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                                },
+                                                "defaultWhen": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "always",
+                                                    "when-satisfactory"
+                                                  ],
+                                                  "description": "When a default entry is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                                 },
                                                 "abbrev": {
                                                   "type": "string",
@@ -27746,7 +28290,15 @@
                                                 },
                                                 "default": {
                                                   "type": "boolean",
-                                                  "description": "When true the defect is included automatically on new inspections; when false the inspector must switch it on."
+                                                  "description": "When true the defect is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                                },
+                                                "defaultWhen": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "always",
+                                                    "when-satisfactory"
+                                                  ],
+                                                  "description": "When a default defect is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                                 },
                                                 "abbrev": {
                                                   "type": "string",
@@ -28054,7 +28606,15 @@
                                                 },
                                                 "default": {
                                                   "type": "boolean",
-                                                  "description": "When true the entry is included automatically on new inspections; when false the inspector must switch it on."
+                                                  "description": "When true the entry is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                                },
+                                                "defaultWhen": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "always",
+                                                    "when-satisfactory"
+                                                  ],
+                                                  "description": "When a default entry is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                                 },
                                                 "abbrev": {
                                                   "type": "string",
@@ -28093,7 +28653,15 @@
                                                 },
                                                 "default": {
                                                   "type": "boolean",
-                                                  "description": "When true the entry is included automatically on new inspections; when false the inspector must switch it on."
+                                                  "description": "When true the entry is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                                },
+                                                "defaultWhen": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "always",
+                                                    "when-satisfactory"
+                                                  ],
+                                                  "description": "When a default entry is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                                 },
                                                 "abbrev": {
                                                   "type": "string",
@@ -28148,7 +28716,15 @@
                                                 },
                                                 "default": {
                                                   "type": "boolean",
-                                                  "description": "When true the defect is included automatically on new inspections; when false the inspector must switch it on."
+                                                  "description": "When true the defect is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                                },
+                                                "defaultWhen": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "always",
+                                                    "when-satisfactory"
+                                                  ],
+                                                  "description": "When a default defect is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                                 },
                                                 "abbrev": {
                                                   "type": "string",
@@ -28414,7 +28990,15 @@
                                                 },
                                                 "default": {
                                                   "type": "boolean",
-                                                  "description": "When true the entry is included automatically on new inspections; when false the inspector must switch it on."
+                                                  "description": "When true the entry is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                                },
+                                                "defaultWhen": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "always",
+                                                    "when-satisfactory"
+                                                  ],
+                                                  "description": "When a default entry is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                                 },
                                                 "abbrev": {
                                                   "type": "string",
@@ -28453,7 +29037,15 @@
                                                 },
                                                 "default": {
                                                   "type": "boolean",
-                                                  "description": "When true the entry is included automatically on new inspections; when false the inspector must switch it on."
+                                                  "description": "When true the entry is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                                },
+                                                "defaultWhen": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "always",
+                                                    "when-satisfactory"
+                                                  ],
+                                                  "description": "When a default entry is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                                 },
                                                 "abbrev": {
                                                   "type": "string",
@@ -28508,7 +29100,15 @@
                                                 },
                                                 "default": {
                                                   "type": "boolean",
-                                                  "description": "When true the defect is included automatically on new inspections; when false the inspector must switch it on."
+                                                  "description": "When true the defect is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                                },
+                                                "defaultWhen": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "always",
+                                                    "when-satisfactory"
+                                                  ],
+                                                  "description": "When a default defect is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                                 },
                                                 "abbrev": {
                                                   "type": "string",
@@ -28816,7 +29416,15 @@
                                                 },
                                                 "default": {
                                                   "type": "boolean",
-                                                  "description": "When true the entry is included automatically on new inspections; when false the inspector must switch it on."
+                                                  "description": "When true the entry is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                                },
+                                                "defaultWhen": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "always",
+                                                    "when-satisfactory"
+                                                  ],
+                                                  "description": "When a default entry is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                                 },
                                                 "abbrev": {
                                                   "type": "string",
@@ -28855,7 +29463,15 @@
                                                 },
                                                 "default": {
                                                   "type": "boolean",
-                                                  "description": "When true the entry is included automatically on new inspections; when false the inspector must switch it on."
+                                                  "description": "When true the entry is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                                },
+                                                "defaultWhen": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "always",
+                                                    "when-satisfactory"
+                                                  ],
+                                                  "description": "When a default entry is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                                 },
                                                 "abbrev": {
                                                   "type": "string",
@@ -28910,7 +29526,15 @@
                                                 },
                                                 "default": {
                                                   "type": "boolean",
-                                                  "description": "When true the defect is included automatically on new inspections; when false the inspector must switch it on."
+                                                  "description": "When true the defect is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                                },
+                                                "defaultWhen": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "always",
+                                                    "when-satisfactory"
+                                                  ],
+                                                  "description": "When a default defect is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                                 },
                                                 "abbrev": {
                                                   "type": "string",
@@ -29218,7 +29842,15 @@
                                                 },
                                                 "default": {
                                                   "type": "boolean",
-                                                  "description": "When true the entry is included automatically on new inspections; when false the inspector must switch it on."
+                                                  "description": "When true the entry is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                                },
+                                                "defaultWhen": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "always",
+                                                    "when-satisfactory"
+                                                  ],
+                                                  "description": "When a default entry is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                                 },
                                                 "abbrev": {
                                                   "type": "string",
@@ -29257,7 +29889,15 @@
                                                 },
                                                 "default": {
                                                   "type": "boolean",
-                                                  "description": "When true the entry is included automatically on new inspections; when false the inspector must switch it on."
+                                                  "description": "When true the entry is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                                },
+                                                "defaultWhen": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "always",
+                                                    "when-satisfactory"
+                                                  ],
+                                                  "description": "When a default entry is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                                 },
                                                 "abbrev": {
                                                   "type": "string",
@@ -29312,7 +29952,15 @@
                                                 },
                                                 "default": {
                                                   "type": "boolean",
-                                                  "description": "When true the defect is included automatically on new inspections; when false the inspector must switch it on."
+                                                  "description": "When true the defect is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                                },
+                                                "defaultWhen": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "always",
+                                                    "when-satisfactory"
+                                                  ],
+                                                  "description": "When a default defect is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                                 },
                                                 "abbrev": {
                                                   "type": "string",
@@ -29620,7 +30268,15 @@
                                                 },
                                                 "default": {
                                                   "type": "boolean",
-                                                  "description": "When true the entry is included automatically on new inspections; when false the inspector must switch it on."
+                                                  "description": "When true the entry is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                                },
+                                                "defaultWhen": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "always",
+                                                    "when-satisfactory"
+                                                  ],
+                                                  "description": "When a default entry is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                                 },
                                                 "abbrev": {
                                                   "type": "string",
@@ -29659,7 +30315,15 @@
                                                 },
                                                 "default": {
                                                   "type": "boolean",
-                                                  "description": "When true the entry is included automatically on new inspections; when false the inspector must switch it on."
+                                                  "description": "When true the entry is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                                },
+                                                "defaultWhen": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "always",
+                                                    "when-satisfactory"
+                                                  ],
+                                                  "description": "When a default entry is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                                 },
                                                 "abbrev": {
                                                   "type": "string",
@@ -29714,7 +30378,15 @@
                                                 },
                                                 "default": {
                                                   "type": "boolean",
-                                                  "description": "When true the defect is included automatically on new inspections; when false the inspector must switch it on."
+                                                  "description": "When true the defect is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                                },
+                                                "defaultWhen": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "always",
+                                                    "when-satisfactory"
+                                                  ],
+                                                  "description": "When a default defect is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                                 },
                                                 "abbrev": {
                                                   "type": "string",
@@ -30022,7 +30694,15 @@
                                                 },
                                                 "default": {
                                                   "type": "boolean",
-                                                  "description": "When true the entry is included automatically on new inspections; when false the inspector must switch it on."
+                                                  "description": "When true the entry is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                                },
+                                                "defaultWhen": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "always",
+                                                    "when-satisfactory"
+                                                  ],
+                                                  "description": "When a default entry is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                                 },
                                                 "abbrev": {
                                                   "type": "string",
@@ -30061,7 +30741,15 @@
                                                 },
                                                 "default": {
                                                   "type": "boolean",
-                                                  "description": "When true the entry is included automatically on new inspections; when false the inspector must switch it on."
+                                                  "description": "When true the entry is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                                },
+                                                "defaultWhen": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "always",
+                                                    "when-satisfactory"
+                                                  ],
+                                                  "description": "When a default entry is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                                 },
                                                 "abbrev": {
                                                   "type": "string",
@@ -30116,7 +30804,15 @@
                                                 },
                                                 "default": {
                                                   "type": "boolean",
-                                                  "description": "When true the defect is included automatically on new inspections; when false the inspector must switch it on."
+                                                  "description": "When true the defect is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                                },
+                                                "defaultWhen": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "always",
+                                                    "when-satisfactory"
+                                                  ],
+                                                  "description": "When a default defect is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                                 },
                                                 "abbrev": {
                                                   "type": "string",
@@ -30382,7 +31078,15 @@
                                                 },
                                                 "default": {
                                                   "type": "boolean",
-                                                  "description": "When true the entry is included automatically on new inspections; when false the inspector must switch it on."
+                                                  "description": "When true the entry is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                                },
+                                                "defaultWhen": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "always",
+                                                    "when-satisfactory"
+                                                  ],
+                                                  "description": "When a default entry is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                                 },
                                                 "abbrev": {
                                                   "type": "string",
@@ -30421,7 +31125,15 @@
                                                 },
                                                 "default": {
                                                   "type": "boolean",
-                                                  "description": "When true the entry is included automatically on new inspections; when false the inspector must switch it on."
+                                                  "description": "When true the entry is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                                },
+                                                "defaultWhen": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "always",
+                                                    "when-satisfactory"
+                                                  ],
+                                                  "description": "When a default entry is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                                 },
                                                 "abbrev": {
                                                   "type": "string",
@@ -30476,7 +31188,15 @@
                                                 },
                                                 "default": {
                                                   "type": "boolean",
-                                                  "description": "When true the defect is included automatically on new inspections; when false the inspector must switch it on."
+                                                  "description": "When true the defect is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on."
+                                                },
+                                                "defaultWhen": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "always",
+                                                    "when-satisfactory"
+                                                  ],
+                                                  "description": "When a default defect is included untouched: always, or only while the item is rated satisfactory. Absent means always. One of: always, when-satisfactory."
                                                 },
                                                 "abbrev": {
                                                   "type": "string",

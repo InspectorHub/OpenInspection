@@ -116,7 +116,7 @@ if (!published?.publishedAt) {
         + 'files nothing.',
     );
 }
-const { results, facts, signatures } = inputs;
+const { results, facts, signatures, ratingLevels } = inputs;
 
 const produced = await refusalToUser(() => produceStatutoryForm({
     formId: declaration.formId,
@@ -126,6 +126,7 @@ const produced = await refusalToUser(() => produceStatutoryForm({
     results: results ?? {},
     facts,
     instances,
+    ratingLevels,
     signatures,
     bucket: c.env.PHOTOS,
 }));
@@ -180,6 +181,7 @@ app.openapi(statutoryPreviewRoute, async (c) => {
         results: inputs.results ?? {},
         facts: inputs.facts,
         instances,
+        ratingLevels: inputs.ratingLevels,
         signatures: inputs.signatures,
         bucket: c.env.PHOTOS,
     }));

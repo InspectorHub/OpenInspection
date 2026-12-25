@@ -22,6 +22,8 @@ import type {
 import type { StatutoryValue } from './field-map';
 import { composeItemComments } from './item-comments';
 import type { ItemCommentStates, ItemCommentTabs } from './item-comments';
+import { resolveItemLevels, type EditorRatingLevel } from '@core/field-ui/shared/rating-levels';
+import { ratingIsGood } from '@core/field-ui/shared/default-inclusion';
 
 /** One item's stored answers. Rich items answer on `rating`, everything else on
  *  `value`; attribute answers are keyed by attribute id. */
@@ -122,6 +124,7 @@ export function resolve(
     items: Map<string, TemplateItem>,
     results: Record<string, StatutoryItemResult>,
     facts: StatutoryInspectionFacts,
+    standardLevels: readonly EditorRatingLevel[] = [],
 ): StatutoryValue {
     switch (source.from) {
         case 'item': {
@@ -143,6 +146,10 @@ export function resolve(
                 result?.tabs,
                 result?.notes,
                 result?.attributes,
+                ratingIsGood(
+                    resolveItemLevels(standardLevels, item),
+                    typeof result?.rating === 'string' ? result.rating : null,
+                ),
             );
         }
         case 'item_attribute': {

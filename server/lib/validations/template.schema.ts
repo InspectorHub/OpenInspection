@@ -32,7 +32,7 @@ const CannedInfoCommentSchema = z.object({
     id:      z.string().min(1).describe('Stable id of the canned information or limitation entry within the template; an inspection records which entries are included by this id.'),
     title:   z.string().min(1).describe('Short heading shown above the comment text in the editor.'),
     comment: z.string().describe('Plain-text body of the canned comment, inserted into the report when the entry is included on an inspection.'),
-    default: z.boolean().describe('When true the entry is included automatically on new inspections; when false the inspector must switch it on.'),
+    default: z.boolean().describe('When true the entry is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on.'), defaultWhen: z.enum(['always', 'when-satisfactory']).optional().describe('When a default entry is included untouched: always, or only while the item is rated satisfactory. Absent means always.'),
     abbrev:  z.string().max(12).optional().describe('Optional shortcode of up to 12 characters that the inspector types in the editor to fill in this comment.'),
 }).strict();
 
@@ -43,7 +43,7 @@ const CannedDefectSchema = z.object({
     location: z.string().describe('Free-text location of the defect in the property, for example the northeast corner; empty in a template and filled in by the inspector.'),
     comment:  z.string().describe('Plain-text narrative describing the defect, inserted into the report when the entry is included.'),
     photos:   z.array(z.string()).describe('Storage keys of photos attached to the canned defect at template level. Rarely used: photos taken during an inspection are stored with that inspection instead.'),
-    default:  z.boolean().describe('When true the defect is included automatically on new inspections; when false the inspector must switch it on.'),
+    default:  z.boolean().describe('When true the defect is included automatically on new inspections, subject to defaultWhen; when false the inspector must switch it on.'), defaultWhen: z.enum(['always', 'when-satisfactory']).optional().describe('When a default defect is included untouched: always, or only while the item is rated satisfactory. Absent means always.'),
     abbrev:   z.string().max(12).optional().describe('Optional shortcode of up to 12 characters that the inspector types in the editor to fill in this defect.'),
 }).strict();
 

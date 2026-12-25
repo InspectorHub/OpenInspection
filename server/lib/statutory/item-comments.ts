@@ -30,9 +30,10 @@ import { renderTemplate } from '../mustache';
 import { resolveDefectMustacheVars } from '../../services/inspection/shared';
 import type { CannedDefect } from '../../services/inspection/report-schema-types';
 import type { DefectCommentState } from '@core/field-ui/shared/inspection-item-state';
+import { resolveCannedIncluded, type DefaultWhen } from '@core/field-ui/shared/default-inclusion';
 
 /** One canned info/limitation entry as a template carries it. */
-interface CannedEntry { id: string; comment: string; default: boolean }
+interface CannedEntry { id: string; comment: string; default: boolean; defaultWhen?: DefaultWhen }
 
 /** What an inspection recorded about one canned entry. */
 interface EntryState { cannedId: string; included?: boolean; comment?: string }
@@ -59,8 +60,8 @@ export interface ItemCommentStates {
  * is non-empty, because an empty override is how "cleared the box" looks and
  * clearing a box is not the same as asking for the canned text back.
  */
-function includedText(entry: CannedEntry, state: EntryState | undefined): string | null {
-    const included = state ? state.included === true : entry.default === true;
+function includedText(entry: CannedEntry, state: EntryState | undefined, ratingGood: boolean): string | null {
+    const included = resolveCannedIncluded(entry, state ? state.included === true : undefined, ratingGood);
     if (!included) return null;
     const override = typeof state?.comment === 'string' && state.comment.length > 0
         ? state.comment
@@ -77,11 +78,12 @@ function statesById(states: readonly EntryState[] | undefined): Map<string, Entr
 function collectPlain(
     entries: readonly CannedEntry[] | undefined,
     states: readonly EntryState[] | undefined,
+    ratingGood: boolean,
 ): string[] {
     const byId = statesById(states);
     const out: string[] = [];
     for (const e of entries ?? []) {
-        const text = includedText(e, byId.get(e.id));
+        const text = includedText(e, byId.get(e.id), ratingGood);
         if (text !== null && text.length > 0) out.push(text);
     }
     return out;
@@ -91,12 +93,13 @@ function collectDefects(
     entries: readonly CannedDefect[] | undefined,
     states: readonly EntryState[] | undefined,
     attributes: Record<string, unknown> | undefined,
+    ratingGood: boolean,
 ): string[] {
     const byId = statesById(states);
     const out: string[] = [];
     for (const d of entries ?? []) {
         const state = byId.get(d.id);
-        const text = includedText(d as unknown as CannedEntry, state);
+        const text = includedText(d as unknown as CannedEntry, state, ratingGood);
         if (text === null || text.length === 0) continue;
         // The report renders through exactly this call. See the header.
         out.push(renderTemplate(
@@ -129,11 +132,12 @@ export function composeItemComments(
     states: ItemCommentStates | undefined,
     notes: unknown,
     attributes: Record<string, unknown> | undefined,
+    ratingGood = false,
 ): string {
     const parts = [
-        ...collectPlain(tabs?.information, states?.information),
-        ...collectPlain(tabs?.limitations, states?.limitations),
-        ...collectDefects(tabs?.defects, states?.defects, attributes),
+        ...collectPlain(tabs?.information, states?.information, ratingGood),
+        ...collectPlain(tabs?.limitations, states?.limitations, ratingGood),
+        ...collectDefects(tabs?.defects, states?.defects, attributes, ratingGood),
     ];
     if (typeof notes === 'string' && notes.length > 0) parts.push(notes);
     return parts.join(' ');
