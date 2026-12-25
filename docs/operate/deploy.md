@@ -201,7 +201,7 @@ First-run `/setup` is gated **solely** on the `SETUP_CODE` secret — the server
 - **Zero setup**: the wizard reads `.dev.vars.example` and surfaces `SETUP_CODE` as a secret field you fill in during deploy.
 - **GitHub Actions**: set the secret yourself with `wrangler secret put SETUP_CODE` before the first dispatch. The workflow's ensure step never generates or prints a code — a public fork's Actions logs are world-readable, so an auto-generated code would publish the gate — it only respects a value that already exists. Until you set one, `/setup` stays closed.
 
-Then visit `https://<your-worker>.workers.dev/setup` and enter that value to bootstrap your first admin account.
+Then visit `https://<your-worker>.workers.dev/setup` and enter that value to bootstrap your first admin account. Until setup is done, visiting the site root or `/login` sends you to `/setup` on its own — there is no account to sign in with yet.
 
 By default a new workspace is given the starter content: sample inspection
 templates, canned comments, an agreement template and services. Tick **Start

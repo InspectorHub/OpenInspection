@@ -169,6 +169,26 @@ describe("sign-in action - where a successful sign-in lands", () => {
         expect(await locationOf(`https://x/login?app=1&returnTo=${encodeURIComponent(CONSENT)}`)).toBe(CONSENT);
     });
 
+    it("does not log a wrong password as a server error, but still logs other failures", async () => {
+        const error = vi.spyOn(console, "error").mockImplementation(() => {});
+        try {
+            loginPost.mockResolvedValue(new Response(
+                JSON.stringify({ success: false, error: { message: "Invalid email or password" } }),
+                { status: 401, headers: { "content-type": "application/json" } },
+            ));
+            await post({ ...CREDS });
+            expect(error).not.toHaveBeenCalled();
+
+            // Control: a real failure still reaches the error log, so the
+            // assertion above is not passing because nothing logs at all.
+            loginPost.mockResolvedValue(new Response("boom", { status: 500 }));
+            await post({ ...CREDS });
+            expect(error).toHaveBeenCalled();
+        } finally {
+            error.mockRestore();
+        }
+    });
+
     it("hands the app flag to the second-factor step", async () => {
         loginPost.mockResolvedValue(apiReply({ requires2fa: true, challengeToken: "ch" }));
         const out = await post({ ...CREDS, returnTo: CONSENT });

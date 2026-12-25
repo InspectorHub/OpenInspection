@@ -14,6 +14,7 @@ import { m } from "~/paraglide/messages";
 import { useSubmitLatch } from "~/hooks/useSubmitLatch";
 import { getCloudflareEnv } from "~/lib/load-context";
 import { getDeploymentProfile } from "../../server/lib/deployment-profile";
+import { needsFirstRunSetup } from "~/lib/first-run-setup.server";
 
 const SSO_FAILURES = ["expired", "invalid", "unavailable"] as const;
 
@@ -56,6 +57,11 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   // An expired token is no session: following returnTo with it would bounce between here and the
   // page that sent the visitor to sign in (the OAuth authorize endpoint does exactly this).
   if (token && !isTokenExpired(token, Date.now())) return redirect(safeReturnTo(returnTo, "/inspections"));
+  // A fresh standalone deployment has no account to sign in with yet, so the
+  // form is a dead end. Send the visitor to first-run setup instead. The
+  // check fails open (see needsFirstRunSetup): SaaS never reaches it, and a
+  // failed status read renders the form rather than bouncing /login ↔ /setup.
+  if (await needsFirstRunSetup(context)) return redirect("/setup");
   return { returnTo, app };
 }
 
@@ -150,7 +156,13 @@ export async function action({ request, context }: Route.ActionArgs) {
 
     if (!res.ok) {
       const text = await res.text().catch(() => "");
-      console.error("[login] API error:", res.status, res.statusText, text.slice(0, 500));
+      // A 401 is a wrong password — an expected answer the form already
+      // reports to the person typing. Logging it as an error made every
+      // mistyped password look like a server fault in the console and in
+      // error monitoring. Anything else is still an error worth seeing.
+      if (res.status !== 401) {
+        console.error("[login] API error:", res.status, res.statusText, text.slice(0, 500));
+      }
       let parsedErr: Record<string, unknown> = {};
       try { parsedErr = JSON.parse(text); } catch { /* response wasn't JSON — fall through to default error */ }
       const message =
