@@ -44,6 +44,7 @@ export function isPristinePreRatingSystemCopy(storedSchema: unknown, seedSchema:
     const seed = seedSchema as Record<string, unknown>;
     if (!('ratingSystem' in seed)) return false;
     if ('ratingSystem' in (storedSchema as Record<string, unknown>)) return false;
-    const { ratingSystem: _embedded, ...previousSeed } = seed;
+    const previousSeed = { ...seed };
+    delete previousSeed.ratingSystem;
     return canonical(storedSchema) === canonical(previousSeed);
 }
