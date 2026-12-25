@@ -47,7 +47,7 @@ async function seedDatabase(): Promise<void> {
     await b.DB.exec('DELETE FROM inspections;');
     await b.DB.exec('DELETE FROM reports;');
     await b.DB.prepare('INSERT INTO inspections (id, tenant_id, template_snapshot) VALUES (?, ?, ?)').bind(INSPECTION, TENANT, null).run();
-    await b.DB.prepare('INSERT INTO reports (id, tenant_id, inspection_id, kind) VALUES (?, ?, ?, 'primary')').bind(REPORT, TENANT, INSPECTION).run();
+    await b.DB.prepare('INSERT INTO reports (id, tenant_id, inspection_id, kind) VALUES (?, ?, ?, ?)').bind(REPORT, TENANT, INSPECTION, 'primary').run();
     await b.DB
         .prepare('INSERT INTO inspection_results (id, tenant_id, inspection_id, data, last_synced_at, report_id) VALUES (?, ?, ?, ?, ?, ?)')
         .bind('row-1', TENANT, INSPECTION, JSON.stringify(projectResults(builtDoc())), Date.now(), REPORT)

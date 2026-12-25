@@ -71,7 +71,7 @@ async function legacyInspection(blob: object = LEGACY_BLOB): Promise<Fixture> {
     const reportId = `rpt-${suffix}`;
     await b.DB.prepare('INSERT INTO inspections (id, tenant_id, template_snapshot) VALUES (?, ?, ?)')
         .bind(inspectionId, TENANT, JSON.stringify({ sections: [{ id: 's1', items: [{ id: 'roof' }, { id: 'attic' }] }] })).run();
-    await b.DB.prepare('INSERT INTO reports (id, tenant_id, inspection_id, kind) VALUES (?, ?, ?, 'primary')').bind(reportId, TENANT, inspectionId).run();
+    await b.DB.prepare('INSERT INTO reports (id, tenant_id, inspection_id, kind) VALUES (?, ?, ?, ?)').bind(reportId, TENANT, inspectionId, 'primary').run();
     await b.DB.prepare('INSERT INTO inspection_results (id, tenant_id, inspection_id, report_id, data, last_synced_at) VALUES (?, ?, ?, ?, ?, ?)')
         .bind(crypto.randomUUID(), TENANT, inspectionId, reportId, JSON.stringify(blob), Date.now()).run();
     return {
