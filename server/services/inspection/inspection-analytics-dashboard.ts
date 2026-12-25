@@ -134,6 +134,7 @@ getDefectStatsBatch: (
     // set and threw past ~95 inspections, breaking the dashboard (#258 review).
     const listingAgentNameByInspection = new Map<string, string>();
     const buyerAgentNameByInspection   = new Map<string, string>();
+    const clientNameByInspection       = new Map<string, string>();
 
     // Round-2 backlog #2 — Inspector name lookup so the "Inspector" column
     // (Customize Columns) can render the assigned inspector without a
@@ -147,7 +148,7 @@ getDefectStatsBatch: (
     // The second group of reads: everything that needs the inspection set. Defect counts take the
     // template snapshots from `all` instead of reading them again.
     const snapshotById = new Map<string, unknown>(all.map(i => [i.id as string, i.templateSnapshot]));
-    const [statsMap, agentRoleChunks, inspectorChunks, publishedStates] = await Promise.all([
+    const [statsMap, agentRoleChunks, clientChunks, inspectorChunks, publishedStates] = await Promise.all([
         getDefectStatsBatch(tenantId, uniqueIds, snapshotById),
         Promise.all(chunkIds(uniqueIds).map((chunk) => db.select({
             inspectionId: inspectionPeople.inspectionId,
@@ -169,6 +170,30 @@ getDefectStatsBatch: (
                 eq(inspectionPeople.tenantId, tenantId),
                 inArray(inspectionPeople.inspectionId, chunk),
             )))),
+        // The primary client, resolved the way PeopleService.getPrimaryClient
+        // resolves it — the `client` role profile, with no active-profile
+        // filter — batched over the rendered rows. The list renders this name
+        // and the list search matches on it; without it every row read
+        // "No client" and searching a client's name found nothing, because
+        // the legacy inspections.client_name column is long dropped.
+        Promise.all(chunkIds(uniqueIds).map((chunk) => db.select({
+            inspectionId: inspectionPeople.inspectionId,
+            contactName:  contacts.name,
+        })
+            .from(inspectionPeople)
+            .innerJoin(contactRoleProfiles, and(
+                eq(contactRoleProfiles.id, inspectionPeople.roleProfileId),
+                eq(contactRoleProfiles.tenantId, tenantId),
+                eq(contactRoleProfiles.key, 'client'),
+            ))
+            .innerJoin(contacts, and(
+                eq(contacts.id, inspectionPeople.contactId),
+                eq(contacts.tenantId, tenantId),
+            ))
+            .where(and(
+                eq(inspectionPeople.tenantId, tenantId),
+                inArray(inspectionPeople.inspectionId, chunk),
+            )))),
         Promise.all(chunkIds(Array.from(inspectorIdSet)).map((chunk) => db
             .select({ id: users.id, name: users.name, email: users.email })
             .from(users)
@@ -180,6 +205,9 @@ getDefectStatsBatch: (
         if (!r.contactName) continue;
         const map = r.roleKey === 'listing_agent' ? listingAgentNameByInspection : buyerAgentNameByInspection;
         map.set(r.inspectionId as string, r.contactName as string);
+    }
+    for (const r of clientChunks.flat()) {
+        if (r.contactName) clientNameByInspection.set(r.inspectionId as string, r.contactName as string);
     }
     for (const r of inspectorChunks.flat()) {
         // Recorded names only; a nameless account is left out of the map.
@@ -227,10 +255,12 @@ getDefectStatsBatch: (
 
     const decorate = <T extends { id: unknown; status?: unknown; inspectorId?: unknown; price?: unknown; requestId?: unknown }>(rows: T[]): Array<T & {
         defectStats:    DefectCounts;
-        // These four are ALWAYS PRESENT, null when they do not apply — NOT
+        // These are ALWAYS PRESENT, null when they do not apply — NOT
         // optional. Why that is load-bearing rather than a style choice is
         // written on `InspectionListItemSchema` in validations/inspection/read.ts.
         agentName:      string | null;
+        clientName:     string | null;
+        price:          number | null;
         inspectorName:  string | null;
         requestId:      string | null;
         siblingCount:   number | null;
@@ -244,17 +274,33 @@ getDefectStatsBatch: (
             const siblingCount = reqId ? (requestSiblingCounts.get(reqId) ?? 1) : 1;
             const inspectorId = r.inspectorId as string | null;
             const inspectorName = inspectorId ? inspectorNameMap.get(inspectorId) : undefined;
+            // No invoice, no service lines and a cached price of 0 (or none)
+            // means no price has been set yet — not a free job. Reporting 0
+            // there rendered "$0" beside every freshly created inspection
+            // whose services were not chosen yet. Null is the "unknown" the
+            // row already knows how to skip. A zero-value INVOICE (or a
+            // service bundle that sums to zero) is a price somebody set, so
+            // it stays 0 and renders "$0".
+            const invoiceAmount = invoiceAmountByInspection.get(id);
+            const serviceLines  = serviceLinesByInspection.get(id);
+            const cachedPrice   = (r.price as number | null) ?? null;
+            const price = invoiceAmount === undefined
+                && (serviceLines === undefined || serviceLines.length === 0)
+                && (cachedPrice === null || cachedPrice === 0)
+                ? null
+                : getEffectivePriceCents({
+                    invoiceAmountCents:   invoiceAmount ?? null,
+                    serviceLines:         serviceLines ?? null,
+                    inspectionPriceCents: cachedPrice,
+                });
             return {
                 ...r,
                 // IA-131 — overrides the row's cached `price` with the
                 // authority chain. Placed after the spread so it wins.
-                price: getEffectivePriceCents({
-                    invoiceAmountCents:   invoiceAmountByInspection.get(id) ?? null,
-                    serviceLines:         serviceLinesByInspection.get(id) ?? null,
-                    inspectionPriceCents: (r.price as number | null) ?? null,
-                }),
+                price,
                 defectStats: statsMap.get(id) ?? zeroCounts(),
                 agentName:     agentName ?? null,
+                clientName:    clientNameByInspection.get(id) ?? null,
                 inspectorName: inspectorName ?? null,
                 // null, not 1: an inspection in no request has no sibling group.
                 requestId:    reqId ?? null,
