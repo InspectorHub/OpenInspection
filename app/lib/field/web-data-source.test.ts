@@ -128,4 +128,23 @@ describe("createWebFieldDataSource", () => {
         await make({ transport }).execute("insp-1", { type: "complete" } as never, { idempotencyKey: "k" });
         expect(transport).toHaveBeenCalledWith("insp-1", { type: "complete" }, { idempotencyKey: "k" });
     });
+
+    it("execute addresses the open report, but never retargets a write that captured its destination", async () => {
+        const transport = vi.fn(async () => ({ ok: true })) as unknown as WebExecute;
+        // The editor now has the ancillary report open.
+        const ancillary = { ...editorDataFromLoader(loaderPayload()), reportId: "rep-sewer" };
+        const ds = make({ transport, current: () => ancillary });
+        const annotate = { type: "annotate", itemId: "i1", photoIndex: 0, nodes: "[]", image: new Blob(["x"]) } as never;
+        // No captured destination: the open report is addressed.
+        await ds.execute("insp-1", annotate, { idempotencyKey: "a" });
+        // Captured on the primary report before the switch: null stays null, the open report is not injected.
+        await ds.execute("insp-1", annotate, { idempotencyKey: "b", reportId: null });
+        // Captured on another ancillary report: that report stays addressed.
+        await ds.execute("insp-1", annotate, { idempotencyKey: "c", reportId: "rep-radon" });
+        expect(vi.mocked(transport).mock.calls.map((call) => call[2])).toEqual([
+            { idempotencyKey: "a", reportId: "rep-sewer" },
+            { idempotencyKey: "b", reportId: null },
+            { idempotencyKey: "c", reportId: "rep-radon" },
+        ]);
+    });
 });

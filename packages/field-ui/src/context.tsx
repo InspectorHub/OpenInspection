@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { ReactNode } from 'react';
 import type { CommandData, CommandResult, FieldCommand } from './commands';
-import type { FieldDataSource, FieldHostSlots } from './data-source';
+import type { ExecuteOptions, FieldDataSource, FieldHostSlots } from './data-source';
 import { m } from './i18n';
 
 const DataSourceContext = createContext<FieldDataSource | null>(null);
@@ -114,7 +114,8 @@ export function isIgnored<D>(result: FieldRunResult<D>): result is IgnoredRun {
 }
 
 export interface FieldCommandRunner {
-  run<C extends FieldCommand>(cmd: C): Promise<FieldRunResult<CommandData<C>>>;
+  /** `opts.reportId` is the write's captured destination (see `ExecuteOptions`); it also separates the idempotency identity. */
+  run<C extends FieldCommand>(cmd: C, opts?: Pick<ExecuteOptions, 'reportId'>): Promise<FieldRunResult<CommandData<C>>>;
   /** True from the call until the answer settles. Render state only; the guard is synchronous and separate. */
   busy: boolean;
   /**
@@ -132,11 +133,14 @@ export interface FieldCommandRunner {
  * a timed-out delete) mints its own, so it can never read as a replay of the failed one. A payload that cannot
  * be serialised falls back to `type` (or `type:op`), which only widens what counts as "the same request".
  */
-function requestIdentity(inspectionId: string, cmd: FieldCommand): string {
+function requestIdentity(inspectionId: string, cmd: FieldCommand, reportId?: string | null): string {
+  // The destination is part of the request: the same write aimed at two reports is two requests, and a
+  // held key from one must never make the other read as its replay. Absent and explicit-primary differ.
+  const destination = reportId === undefined ? '' : `|report:${reportId ?? ''}`;
   try {
-    return `${inspectionId}|${JSON.stringify(cmd, blobReplacer)}`;
+    return `${inspectionId}|${JSON.stringify(cmd, blobReplacer)}${destination}`;
   } catch {
-    return `${inspectionId}|${'op' in cmd ? `${cmd.type}:${cmd.op}` : cmd.type}`;
+    return `${inspectionId}|${'op' in cmd ? `${cmd.type}:${cmd.op}` : cmd.type}${destination}`;
   }
 }
 
@@ -207,19 +211,19 @@ export function useFieldCommand(inspectionId: string): FieldCommandRunner {
   }, []);
 
   const run = useCallback(
-    async <C extends FieldCommand>(cmd: C): Promise<FieldRunResult<CommandData<C>>> => {
+    async <C extends FieldCommand>(cmd: C, opts?: Pick<ExecuteOptions, 'reportId'>): Promise<FieldRunResult<CommandData<C>>> => {
       if (inFlight.current) return { ok: false, ignored: true };
       inFlight.current = true;
       if (mounted.current) setBusy(true);
       let result: FieldRunResult<CommandData<C>>;
       try {
-        const identity = requestIdentity(inspectionId, cmd);
+        const identity = requestIdentity(inspectionId, cmd, opts?.reportId);
         if (heldKey.current === null || heldKey.current.command !== identity) {
           heldKey.current = { key: mintKey(), command: identity };
         }
         const idempotencyKey = heldKey.current.key;
         // busy-controls-allow: this hook IS the guard - inFlight above is set before this line, so a second same-frame call returned already
-        result = await dataSource.execute(inspectionId, cmd, { idempotencyKey });
+        result = await dataSource.execute(inspectionId, cmd, { idempotencyKey, ...(opts?.reportId !== undefined ? { reportId: opts.reportId } : {}) });
         // Rotate BEFORE releasing the guard, as useGuardedSubmit does.
         if (result.ok) heldKey.current = null;
       } catch (err) {

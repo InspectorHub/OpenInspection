@@ -101,7 +101,7 @@ export function useEditorMedia(ctx: {
   );
   // DB-16 — set/clear report cover, the baked cover crop and the annotation fallback: each its own guarded
   // command channel, and a refused save is reported.
-  const coverWrites = useReportCoverWrites(String(state.inspection.id));
+  const coverWrites = useReportCoverWrites(String(state.inspection.id), reportId);
 
   /* ---------------------------------------------------------------- */
   /* Photo / media operations (extracted hook) */

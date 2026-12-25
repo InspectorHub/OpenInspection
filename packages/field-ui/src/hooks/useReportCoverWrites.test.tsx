@@ -23,24 +23,34 @@ function parked() {
   const fake = createFakeDataSource({ data: createEmptyEditorData() });
   const pending: Array<(r: CommandResult<undefined>) => void> = [];
   const sent: FieldCommand[] = [];
-  vi.spyOn(fake, 'execute').mockImplementation(((_id: string, cmd: FieldCommand) => {
+  const destinations: Array<string | null | undefined> = [];
+  vi.spyOn(fake, 'execute').mockImplementation(((_id: string, cmd: FieldCommand, opts?: { reportId?: string | null }) => {
     sent.push(cmd);
+    destinations.push(opts?.reportId);
     return new Promise<CommandResult<undefined>>((resolve) => pending.push(resolve));
   }) as FakeDataSource['execute']);
-  return { fake, sent, settle: (i: number, r: CommandResult<undefined>) => pending[i]?.(r) };
+  return { fake, sent, destinations, settle: (i: number, r: CommandResult<undefined>) => pending[i]?.(r) };
 }
 
 let writes: ReportCoverWrites;
-function Harness() {
-  writes = useReportCoverWrites('insp-1');
+function Harness({ reportId }: { reportId?: string }) {
+  writes = useReportCoverWrites('insp-1', reportId);
   return null;
 }
-function mount(ds: FieldDataSource) {
-  return render(
+function mount(ds: FieldDataSource, reportId?: string) {
+  const view = render(
     <FieldDataSourceProvider dataSource={ds}>
-      <Harness />
+      <Harness reportId={reportId} />
     </FieldDataSourceProvider>,
   );
+  return {
+    ...view,
+    switchReport: (next?: string) => view.rerender(
+      <FieldDataSourceProvider dataSource={ds}>
+        <Harness reportId={next} />
+      </FieldDataSourceProvider>,
+    ),
+  };
 }
 
 const image = () => new Blob(['x'], { type: 'image/jpeg' });
@@ -164,6 +174,38 @@ describe('useReportCoverWrites', () => {
       writes.annotate({ itemId: 'i1', photoIndex: 0, nodes: '[]', image: image() });
     });
     expect(sent).toHaveLength(1);
+  });
+
+  it('a queued annotation keeps the report it was made on when the editor switches reports before it dispatches', async () => {
+    const { fake, sent, destinations, settle } = parked();
+    const view = mount(fake, 'rep-sewer');
+    act(() => {
+      writes.annotate({ itemId: 'i1', photoIndex: 0, nodes: '[]', image: image() });
+      writes.annotate({ itemId: 'i1', photoIndex: 1, nodes: '[]', image: image() });
+    });
+    // The second save is queued behind the first; the editor then switches to the primary report.
+    view.switchReport(undefined);
+    await act(async () => { settle(0, { ok: true }); });
+    await flush();
+    expect(sent).toHaveLength(2);
+    expect(destinations).toEqual(['rep-sewer', 'rep-sewer']);
+    await act(async () => { settle(1, { ok: true }); });
+  });
+
+  it('a queued annotation made on the primary report names it explicitly, so a switch to an ancillary report cannot retarget it', async () => {
+    const { fake, destinations, settle } = parked();
+    const view = mount(fake, undefined);
+    act(() => {
+      writes.annotate({ itemId: 'i1', photoIndex: 0, nodes: '[]', image: image() });
+      writes.annotate({ itemId: 'i1', photoIndex: 1, nodes: '[]', image: image() });
+      writes.setCover('photo-1');
+    });
+    view.switchReport('rep-sewer');
+    await act(async () => { settle(0, { ok: true }); });
+    await flush();
+    // null is the explicit primary destination, distinct from "the host chooses".
+    expect(destinations).toEqual([null, null, null]);
+    await act(async () => { settle(1, { ok: true }); settle(2, { ok: true }); });
   });
 });
 

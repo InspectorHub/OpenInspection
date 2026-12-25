@@ -171,7 +171,13 @@ export interface NotifyOptions {
  */
 export interface ExecuteOptions {
   idempotencyKey?: string;
-  reportId?: string; // the addressed report; absent means the primary report
+  /**
+   * The addressed report, captured when the write was made: a queued write may only dispatch after the
+   * editor has switched reports, so its destination travels with it instead of being read back from
+   * whichever report is open at dispatch time. A string names that report; `null` names the primary
+   * report explicitly; absent leaves the choice to the host (the report it has open, else the primary).
+   */
+  reportId?: string | null;
 }
 
 export type {

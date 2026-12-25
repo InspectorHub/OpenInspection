@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CommandData, FieldCommand } from '../commands';
 import { useFieldCommand } from '../context';
 import type { FieldRunResult, IgnoredRun } from '../context';
+import type { ExecuteOptions } from '../data-source';
 
 /** What `submit` answers for a request that was replaced by a newer one: nothing of it was (or will be) reported. */
 const SUPERSEDED: IgnoredRun = { ok: false, ignored: true };
@@ -13,7 +14,12 @@ export interface LatestWinsRunner {
    * or `{ ok: false, ignored: true }` (check `isIgnored`) when a newer request superseded it: its answer, if
    * one arrived, is discarded, as an aborted submit never delivered one.
    */
-  submit<C extends FieldCommand>(cmd: C): Promise<FieldRunResult<CommandData<C>>>;
+  /**
+   * `opts.reportId` is the destination captured when the request was made (a string names that report,
+   * `null` the primary report explicitly): it is held with the queued entry and handed to the dispatch,
+   * so switching reports while the request waits cannot retarget it.
+   */
+  submit<C extends FieldCommand>(cmd: C, opts?: Pick<ExecuteOptions, 'reportId'>): Promise<FieldRunResult<CommandData<C>>>;
   /** True from the first request until the last one settles. Render state only. */
   busy: boolean;
 }
@@ -24,6 +30,8 @@ interface Waiter {
 
 interface Entry {
   cmd: FieldCommand;
+  /** The captured destination report (null = the primary report explicitly); undefined leaves it to the host. */
+  reportId?: string | null;
   /** The inspection this request was made for: a queued request is never sent to another one. */
   inspectionId: string;
   /** `JSON.stringify(cmd)`, or null when the payload cannot be serialised (then no two requests compare equal). */
@@ -31,9 +39,10 @@ interface Entry {
   waiters: Waiter[];
 }
 
-function identityOf(cmd: FieldCommand): string | null {
+function identityOf(cmd: FieldCommand, reportId?: string | null): string | null {
   try {
-    return JSON.stringify(cmd);
+    // The destination is part of the request: the same write aimed at two reports never joins the other.
+    return JSON.stringify([cmd, reportId === undefined ? null : { reportId }]);
   } catch {
     return null;
   }
@@ -76,7 +85,7 @@ export function useLatestWinsCommand(inspectionId: string): LatestWinsRunner {
     let current: Entry | null = first;
     while (current !== null) {
       inFlight.current = current;
-      const result: FieldRunResult<unknown> = await runRef.current(current.cmd);
+      const result: FieldRunResult<unknown> = await runRef.current(current.cmd, current.reportId !== undefined ? { reportId: current.reportId } : undefined);
       let next: Entry | null = queued.current;
       queued.current = null;
       if (next !== null && next.inspectionId !== inspectionIdRef.current) {
@@ -94,14 +103,14 @@ export function useLatestWinsCommand(inspectionId: string): LatestWinsRunner {
   }, []);
 
   const submit = useCallback(
-    <C extends FieldCommand>(cmd: C): Promise<FieldRunResult<CommandData<C>>> =>
+    <C extends FieldCommand>(cmd: C, opts?: Pick<ExecuteOptions, 'reportId'>): Promise<FieldRunResult<CommandData<C>>> =>
       new Promise((resolve) => {
         const waiter: Waiter = { resolve: resolve as Waiter['resolve'] };
-        const identity = identityOf(cmd);
+        const identity = identityOf(cmd, opts?.reportId);
         const running = inFlight.current;
         if (running === null) {
           // Taken before this call returns, so a second same-frame call meets a busy channel.
-          const entry: Entry = { cmd, inspectionId: inspectionIdRef.current, identity, waiters: [waiter] };
+          const entry: Entry = { cmd, reportId: opts?.reportId, inspectionId: inspectionIdRef.current, identity, waiters: [waiter] };
           inFlight.current = entry;
           if (mounted.current) setBusy(true);
           void drain(entry);
@@ -118,7 +127,7 @@ export function useLatestWinsCommand(inspectionId: string): LatestWinsRunner {
           // Replace the queued request; keep its callers' promises settling (as superseded).
           for (const w of queued.current.waiters) w.resolve(SUPERSEDED);
         }
-        queued.current = { cmd, inspectionId: inspectionIdRef.current, identity, waiters: [waiter] };
+        queued.current = { cmd, reportId: opts?.reportId, inspectionId: inspectionIdRef.current, identity, waiters: [waiter] };
       }),
     [drain],
   );
