@@ -42,6 +42,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * The delete dialogs no longer say signer records are erased with an inspection. Permanently deleting an inspection removes its agreements, but signer records and signing audit entries are kept; both the delete dialog and the recycle bin's permanent-delete confirmation now say so.
 * The inspections list now shows each job's client name, and searching by client name finds the job. A job with no invoice and no services chosen yet no longer shows a $0 price; a zero-value invoice still shows $0.
 * The bundled starter templates now carry their own rating words (Inspected / Not Inspected / Not Present / Repair / Safety Hazard) as their rating system, so opening one in the template editor no longer asks for a review of words the template shipped with. Repair and Safety Hazard remain the defect ratings that feed the report summary.
+* The template editor's item preview now shows the same rating words as the full preview. Renaming the rating standard's words no longer leaves the side preview showing the old words, and an item with its own custom words keeps them.
 
 ## [2.11.1](https://github.com/InspectorHub/OpenInspection/compare/openinspection-v2.11.0...openinspection-v2.11.1) (2026-12-15)
 
