@@ -162,6 +162,14 @@ describe('stale skips and retired keys (#523)', () => {
         expect(retiredKeyHits('for (const x of /}/.source) { const o = { icon: 1 }; }')).toHaveLength(1);
         expect(retiredKeyHits('for (const of of xs) { base.icon = 1; }')).toHaveLength(1);
         expect(retiredKeyHits('for await (const x of xs) /}/.test(s); const o = { icon: 1 };')).toHaveLength(1);
+        // Destructuring bindings too: after a pattern's `]` or `}` the
+        // `of` is still the keyword, so a regex after it is data -- and a
+        // declaration after that regex is still seen.
+        expect(retiredKeyHits('for (const [a] of /{ icon: 1 }/.source) {}')).toEqual([]);
+        expect(retiredKeyHits('for (const { a } of /{ icon: 1 }/.source) {}')).toEqual([]);
+        expect(retiredKeyHits('for ([a] of /}/.source) { const o = { icon: 1 }; }')).toHaveLength(1);
+        // Comments may sit between `for`, `await` and the head's `(`.
+        expect(retiredKeyHits('for /*c*/ await /*c*/ (const [a] of /{ icon: 1 }/.source) {}')).toEqual([]);
     });
 
     it('retiredKeyHits tells a non-null assertion from prefix negation', () => {

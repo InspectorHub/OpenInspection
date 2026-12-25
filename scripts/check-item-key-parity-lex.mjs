@@ -32,6 +32,32 @@ const REGEX_AFTER_KEYWORD = new Set([
 const CONTROL_PAREN_KEYWORD = new Set(['catch', 'for', 'if', 'switch', 'while', 'with']);
 
 /**
+ * Whether `src[from..to]` is only whitespace and comments. A hand scan,
+ * not a regex: the obvious pattern (alternating whitespace runs and
+ * comments under a `*`) backtracks exponentially on a long comment-like
+ * gap that ultimately fails to match (CodeQL js/redos).
+ */
+function onlyWhitespaceOrComments(src, from, to) {
+    let i = from;
+    while (i < to) {
+        if (/\s/.test(src[i])) { i += 1; continue; }
+        if (src[i] === '/' && src[i + 1] === '/') {
+            i += 2;
+            while (i < to && src[i] !== '\n') i += 1;
+            continue;
+        }
+        if (src[i] === '/' && src[i + 1] === '*') {
+            const end = src.indexOf('*/', i + 2);
+            if (end === -1 || end + 2 > to) return false;
+            i = end + 2;
+            continue;
+        }
+        return false;
+    }
+    return true;
+}
+
+/**
  * Source with comments and string-literal contents blanked (length and
  * newlines preserved, so line numbers hold). Template-literal `${...}`
  * expressions are code and stay. The one string kept verbatim is a quoted
@@ -220,11 +246,10 @@ export function withoutCommentsOrStringContents(src, keepKeys) {
             continue;
         }
         if (ch === '(') {
-            const gapOnly = (from, to) => /^(?:\s|\/\/[^\n]*|\/\*[\s\S]*?\*\/)*$/.test(src.slice(from, to));
             const forHead = prevIdentifier === 'for'
                 || (prevIdentifier === 'await' && prevPrevIdentifier === 'for'
-                    && gapOnly(prevPrevIdentifierEnd, prevIdentifierStart)
-                    && gapOnly(prevIdentifierEnd, i));
+                    && onlyWhitespaceOrComments(src, prevPrevIdentifierEnd, prevIdentifierStart)
+                    && onlyWhitespaceOrComments(src, prevIdentifierEnd, i));
             parenStack.push({
                 control: forHead
                     || (prevIdentifier !== null && CONTROL_PAREN_KEYWORD.has(prevIdentifier)),
@@ -257,7 +282,9 @@ export function withoutCommentsOrStringContents(src, keepKeys) {
         }
         if (ch === ']') {
             regexAllowed = false;
-            prevToken = 'value';
+            // Not plain 'value': the `of` check above must tell a binding
+            // pattern's `]` (`for (const [a] of ...)`) from other values.
+            prevToken = ']';
             prevIdentifier = null;
             expectProperty = false;
             i += 1;
@@ -274,7 +301,11 @@ export function withoutCommentsOrStringContents(src, keepKeys) {
             const afterOfKeyword = prevIdentifier === 'of'
                 && frame?.forHead && !frame.sawSemicolon;
             const block = prevIdentifier !== null
-                ? !(REGEX_AFTER_KEYWORD.has(prevIdentifier) || afterOfKeyword)
+                ? !(REGEX_AFTER_KEYWORD.has(prevIdentifier) || afterOfKeyword
+                    // `const {a} = ...` / `for (const {a} of ...)`: a
+                    // destructuring pattern, whose `}` is a value -- as a
+                    // block it left the following `of` unrecognised.
+                    || ['const', 'let', 'var'].includes(prevIdentifier))
                     || ['do', 'else'].includes(prevIdentifier)
                 : ['start', ')', '=>', ';', '{block', '}block'].includes(prevToken);
             braceStack.push(block ? 'block' : 'object');
