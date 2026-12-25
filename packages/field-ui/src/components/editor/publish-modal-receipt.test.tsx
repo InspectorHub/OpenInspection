@@ -82,8 +82,8 @@ describe("PublishModal — what the dialog claims publishing does", () => {
     const { container } = render(<PM {...props()} />);
     const text = container.textContent ?? "";
     expect(text).toContain("records a new version");
-    expect(text).toContain("does not send the report itself");
-    expect(text).toContain("send it from the inspection");
+    expect(text).toContain("does not email the report itself");
+    expect(text).toContain("Send report");
   });
 });
 
@@ -100,7 +100,7 @@ describe("PublishModal — the receipt", () => {
     expect(screen.getByText("Report published")).toBeTruthy();
     expect(screen.getByText(/Nothing has been emailed by this step/)).toBeTruthy();
     // The same sentence the dialog showed before the click.
-    expect(screen.getByText(/does not send the report itself/)).toBeTruthy();
+    expect(screen.getByText(/does not email the report itself/)).toBeTruthy();
   });
 
   it("an UNCHANGED publish prints only the unchanged sentence: no 'final / new version' line, no 'nothing emailed' line", () => {
