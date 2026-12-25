@@ -94,7 +94,7 @@ export async function loadRenderedReportTemplate(
 ): Promise<RenderedReportTemplate | null> {
     if (!reportId) return null;
     const row = await db
-        .select({ templateId: reports.templateId, templateSnapshot: reports.templateSnapshot })
+        .select({ kind: reports.kind, templateId: reports.templateId, templateSnapshot: reports.templateSnapshot })
         .from(reports)
         .where(and(
             eq(reports.tenantId, tenantId),
@@ -102,7 +102,14 @@ export async function loadRenderedReportTemplate(
             eq(reports.id, reportId),
         ))
         .get();
-    return row ?? null;
+    if (!row) return null;
+    // The primary report's structure is the inspection snapshot — that is
+    // the copy the unnamed editor and live sync read and write. A snapshot
+    // stored on the primary row itself (a named-primary edit once wrote
+    // there) must not win at render time, or ordinary edits would save
+    // without ever changing the rendered report.
+    if (row.kind === 'primary') return { templateId: row.templateId, templateSnapshot: null };
+    return { templateId: row.templateId, templateSnapshot: row.templateSnapshot };
 }
 
 /**

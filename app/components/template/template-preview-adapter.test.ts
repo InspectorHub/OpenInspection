@@ -140,6 +140,21 @@ describe("templateDraftToReportSections (#519)", () => {
     expect(annotations.get(previewAnnotationKey("b", "x"))).toMatchObject({ required: false, type: "text" });
   });
 
+  it("keeps annotations apart when ids contain the separator character", () => {
+    // Ids are only min(1) strings, so a NUL can sit inside one: joining
+    // section and item with NUL would key ("a", "b\u0000c") and
+    // ("a\u0000b", "c") identically and one annotation would win.
+    expect(previewAnnotationKey("a", "b\u0000c")).not.toBe(previewAnnotationKey("a\u0000b", "c"));
+    const sections: TemplateSection[] = [
+      { id: "a", title: "A", items: [{ id: "b\u0000c", label: "One", type: "rich", required: true }] },
+      { id: "a\u0000b", title: "B", items: [{ id: "c", label: "Two", type: "text" }] },
+    ];
+    const { annotations } = templateDraftToReportSections(sections, RATING_SYSTEM);
+    expect(annotations.size).toBe(2);
+    expect(annotations.get(previewAnnotationKey("a", "b\u0000c"))).toMatchObject({ required: true });
+    expect(annotations.get(previewAnnotationKey("a\u0000b", "c"))).toMatchObject({ required: false, type: "text" });
+  });
+
   it("matches a custom item's default level by the standard default's label", () => {
     // Custom words are the level ids, so id "S" never matches; the label
     // "Satisfactory" does, and it is not the first option here.

@@ -15,6 +15,7 @@ import * as schema from '../../../server/lib/db/schema';
 import { InspectionReportService } from '../../../server/services/inspection/inspection-report.service';
 import { preferReportTemplateSnapshot } from '../../../server/services/inspection/report-grain';
 import { createReportFromTemplate } from '../../../server/lib/inspection/apply-template';
+import { InspectionResultsService } from '../../../server/services/inspection/inspection-results.service';
 import { eq } from 'drizzle-orm';
 
 const TENANT = 't-snap';
@@ -213,5 +214,57 @@ describe('createReportFromTemplate (#519)', () => {
         });
         expect(reportId).toBeNull();
         expect(await db.select().from(schema.reports).all()).toHaveLength(before.length);
+    });
+});
+
+describe('updateTemplateSnapshot naming the primary report (#519)', () => {
+    const SCHEMA_C = {
+        schemaVersion: 2,
+        sections: [{ id: 'attic', title: 'Attic', items: [{ id: 'insulation', label: 'Insulation', type: 'rich' }] }],
+    };
+
+    it('writes the inspection snapshot, not a fork on the primary row', async () => {
+        // A forked primary copy from an earlier named edit.
+        await db.update(schema.reports).set({ templateSnapshot: SCHEMA_B })
+            .where(eq(schema.reports.id, PRIMARY));
+        await new InspectionResultsService(testD1.binding)
+            .updateTemplateSnapshot(INSPECTION, TENANT, SCHEMA_C, PRIMARY);
+        const insp = await db.select().from(schema.inspections)
+            .where(eq(schema.inspections.id, INSPECTION)).get();
+        expect(insp.templateSnapshot).toEqual(SCHEMA_C);
+        const primary = await db.select().from(schema.reports)
+            .where(eq(schema.reports.id, PRIMARY)).get();
+        expect(primary.templateSnapshot).toBeNull();
+        // Named and unnamed renders agree on the edited structure.
+        for (const reportId of [PRIMARY, undefined]) {
+            const data = await service.getReportData(INSPECTION, TENANT, (k) => k, undefined, undefined, reportId);
+            expect(data.sections.map((sec) => sec.title)).toEqual(['Attic']);
+        }
+    });
+
+    it('an ordinary edit after a forked named edit changes the rendered report', async () => {
+        await db.update(schema.reports).set({ templateSnapshot: SCHEMA_B })
+            .where(eq(schema.reports.id, PRIMARY));
+        // Even before any healing write, the primary copy must not win.
+        const forked = await service.getReportData(INSPECTION, TENANT, (k) => k);
+        expect(forked.sections.map((sec) => sec.title)).toEqual(['Roof']);
+        await new InspectionResultsService(testD1.binding)
+            .updateTemplateSnapshot(INSPECTION, TENANT, SCHEMA_C);
+        const data = await service.getReportData(INSPECTION, TENANT, (k) => k);
+        expect(data.sections.map((sec) => sec.title)).toEqual(['Attic']);
+        const primary = await db.select().from(schema.reports)
+            .where(eq(schema.reports.id, PRIMARY)).get();
+        expect(primary.templateSnapshot).toBeNull();
+    });
+
+    it('CONTROL - naming the ancillary report still writes only its snapshot', async () => {
+        await new InspectionResultsService(testD1.binding)
+            .updateTemplateSnapshot(INSPECTION, TENANT, SCHEMA_C, APPLIED);
+        const applied = await db.select().from(schema.reports)
+            .where(eq(schema.reports.id, APPLIED)).get();
+        expect(applied.templateSnapshot).toEqual(SCHEMA_C);
+        const insp = await db.select().from(schema.inspections)
+            .where(eq(schema.inspections.id, INSPECTION)).get();
+        expect(insp.templateSnapshot).toEqual(SCHEMA_A);
     });
 });

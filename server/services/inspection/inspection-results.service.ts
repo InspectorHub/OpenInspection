@@ -213,11 +213,19 @@ export class InspectionResultsService extends InspectionSubService {
             .get();
         if (!row) throw Errors.NotFound('Inspection not found or access denied');
         if (reportId) {
-            // #519 — a named report carries its own snapshot; structural edits
-            // made while editing it land there, never on the inspection's
-            // (primary) snapshot. The report must belong to this inspection
-            // in this tenant, or the write is refused outright.
-            const report = await db.select({ id: reports.id }).from(reports)
+            // #519 — a named ANCILLARY report carries its own snapshot;
+            // structural edits made while editing it land there, never on
+            // the inspection's (primary) snapshot. The report must belong to
+            // this inspection in this tenant, or the write is refused
+            // outright.
+            //
+            // The PRIMARY report is the exception: its structure IS the
+            // inspection snapshot — the unnamed editor and live sync read
+            // that copy — so a named-primary edit writes there too. Writing
+            // `reports.templateSnapshot` for the primary would fork the two:
+            // rendering prefers the report copy, so later ordinary edits
+            // would save successfully yet never change the rendered report.
+            const report = await db.select({ id: reports.id, kind: reports.kind }).from(reports)
                 .where(and(
                     eq(reports.id, reportId),
                     eq(reports.inspectionId, id),
@@ -225,14 +233,34 @@ export class InspectionResultsService extends InspectionSubService {
                 ))
                 .get();
             if (!report) throw Errors.NotFound('Report not found or access denied');
+            if (report.kind !== 'primary') {
+                await db.update(reports)
+                    .set({ templateSnapshot: snapshot })
+                    .where(and(eq(reports.id, reportId), eq(reports.tenantId, tenantId)));
+                return;
+            }
+            // Clear any forked primary copy an earlier named edit left
+            // behind, so rendering falls back to the inspection snapshot
+            // this write is about to replace.
             await db.update(reports)
-                .set({ templateSnapshot: snapshot })
+                .set({ templateSnapshot: null })
                 .where(and(eq(reports.id, reportId), eq(reports.tenantId, tenantId)));
-            return;
         }
         await db.update(inspections)
             .set({ templateSnapshot: snapshot })
             .where(and(eq(inspections.id, id), eq(inspections.tenantId, tenantId)));
+        if (!reportId) {
+            // Same fork, healed from the ordinary path: a primary report
+            // copy left by a named edit would keep winning at render time
+            // over the inspection snapshot just written.
+            await db.update(reports)
+                .set({ templateSnapshot: null })
+                .where(and(
+                    eq(reports.inspectionId, id),
+                    eq(reports.tenantId, tenantId),
+                    eq(reports.kind, 'primary'),
+                ));
+        }
     }
 
     /**

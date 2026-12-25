@@ -149,7 +149,10 @@ that report instead of the primary one, and
 `PATCH /api/inspections/:id/template-snapshot` with `{ "snapshot": ...,
 "reportId": "..." }` replaces that report's snapshot instead of the
 inspection's, so structural edits while editing an applied-template report
-never overwrite the primary structure.
+never overwrite the primary structure; naming the primary report writes the
+inspection snapshot, which is its structure. A snapshot that declares an
+official (statutory) form is read-only: the write is refused with 403 based
+on the stored snapshot being replaced, whichever report it belongs to.
 Returns `{ "success": true, "data": { "reportId": "..." } }`. Available to
 owner, manager and inspector; a restricted inspector cannot reach an
 inspection outside their scope.

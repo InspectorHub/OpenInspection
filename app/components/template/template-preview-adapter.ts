@@ -55,9 +55,14 @@ export interface PreviewAnnotation {
   defaultRecommendation: string | null;
 }
 
-/** Item ids are section-local, so annotations key on section + item. */
+/**
+ * Item ids are section-local, so annotations key on section + item.
+ * JSON-encoded pair, not a separator join: ids are only `min(1)` strings,
+ * so any separator character can occur inside an id and two different
+ * (section, item) pairs would collide on one annotation.
+ */
 export function previewAnnotationKey(sectionId: string, itemId: string): string {
-  return `${sectionId}\u0000${itemId}`;
+  return JSON.stringify([sectionId, itemId]);
 }
 
 export interface TemplatePreviewData {

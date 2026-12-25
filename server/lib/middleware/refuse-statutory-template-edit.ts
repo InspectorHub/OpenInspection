@@ -21,7 +21,7 @@
 import type { Context, MiddlewareHandler } from 'hono';
 import { eq, and } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/d1';
-import { templates, inspections } from '../db/schema';
+import { templates, inspections, reports } from '../db/schema';
 import { Errors } from '../errors';
 import type { HonoConfig } from '../../types/hono';
 
@@ -83,17 +83,32 @@ export function refuseStatutoryTemplateEdit(): MiddlewareHandler<HonoConfig> {
 }
 
 /**
- * The same rule, on the inspection's own copy.
+ * The same rule, on the snapshot a structural edit is about to replace.
  *
- * The editor does structural edits against `inspections.template_snapshot` and
- * PATCHes the whole document back. `stripRuntimeKeys` rebuilds sections and
- * items from allowlists but does NOT filter top-level keys, so a declaration on
- * that snapshot survives the round trip and reaches the same `.strict()` schema
+ * The editor does structural edits against a stored snapshot and PATCHes the
+ * whole document back. `stripRuntimeKeys` rebuilds sections and items from
+ * allowlists but does NOT filter top-level keys, so a declaration on that
+ * snapshot survives the round trip and reaches the same `.strict()` schema
  * — and produces the same unhelpful `unrecognized_keys`.
  *
- * Two guards rather than one because the two routes key off different rows: one
- * names a template, the other names an inspection. A single guard would have to
- * guess which, and guessing wrong fails open.
+ * WHICH stored snapshot depends on the body (#519): with a `reportId` naming
+ * an ancillary report, the write replaces THAT report's snapshot, so that is
+ * the row whose declaration decides — an official form applied to an
+ * ordinary inspection is protected, and an ordinary applied report on a
+ * statutory inspection stays editable. Without one — or naming the primary
+ * report, whose structure is the inspection snapshot — the inspection copy
+ * decides. Checking the inspection copy unconditionally would get both
+ * named cases wrong, one of them fail-open.
+ *
+ * The body is read here, ahead of the validator, for the same reason the
+ * guard itself runs there. `c.req.json()` caches its result, so the
+ * downstream validator re-reads the cache rather than a consumed stream; a
+ * body that is not JSON, or whose `reportId` is not a non-empty string,
+ * names no report and falls to the inspection check, and the validator
+ * still answers for the malformed body itself. A `reportId` naming no
+ * report on this inspection also passes through: the handler refuses it
+ * as not found, and refusing here on the inspection's declaration would
+ * block (and describe) a report that is not being edited.
  */
 export function refuseStatutorySnapshotEdit(): MiddlewareHandler<HonoConfig> {
     return async (c: Context<HonoConfig>, next) => {
@@ -101,7 +116,35 @@ export function refuseStatutorySnapshotEdit(): MiddlewareHandler<HonoConfig> {
         const tenantId = c.get('tenantId');
         if (!id || !tenantId) return next();
 
-        const row = await drizzle(c.env.DB)
+        const db = drizzle(c.env.DB);
+        const body: unknown = await c.req.json().catch(() => null);
+        const rawReportId = (body as { reportId?: unknown } | null)?.reportId;
+        const reportId = typeof rawReportId === 'string' && rawReportId.trim()
+            ? rawReportId.trim()
+            : undefined;
+
+        if (reportId) {
+            const report = await db
+                .select({ kind: reports.kind, snapshot: reports.templateSnapshot })
+                .from(reports)
+                .where(and(
+                    eq(reports.id, reportId),
+                    eq(reports.inspectionId, id),
+                    eq(reports.tenantId, tenantId),
+                ))
+                .get();
+            if (report && report.kind !== 'primary') {
+                if (declaresStatutoryForm(report.snapshot)) {
+                    throw Errors.Forbidden(STATUTORY_TEMPLATE_READ_ONLY);
+                }
+                return next();
+            }
+            if (!report) return next();
+            // Primary: fall through to the inspection snapshot, which is
+            // the structure a named-primary edit replaces.
+        }
+
+        const row = await db
             .select({ snapshot: inspections.templateSnapshot })
             .from(inspections)
             .where(and(eq(inspections.id, id), eq(inspections.tenantId, tenantId)))

@@ -109,13 +109,16 @@ const RETIRED_KEY_SURFACES = [
 
 /**
  * Retired keys declared in one source text, as `key (line N)` strings.
- * Comments are blanked first: prose may still explain the deletion, only a
- * declaration is a regression. The ingress strip list is the one allowed
+ * Comments and string contents are blanked first: prose may still explain
+ * the deletion, and member-shaped text inside a string literal
+ * (`"{ icon: value }"`) is data, not a declaration. A quoted retired key
+ * itself is kept when it sits where a key sits (followed by `:`, `?`, `]`
+ * or `,`), so quoted/computed/allowlist declarations still count. The ingress strip list is the one allowed
  * declaration, so its two lines are removed before scanning that file.
  * Exported so a spec can prove it rejects and accepts.
  */
 export function retiredKeyHits(src) {
-    const clean = withoutComments(src)
+    const clean = withoutCommentsOrStringContents(src)
         .replace(/const RETIRED_(?:SECTION|ITEM)_KEYS = \[[^\]]*\] as const;/g, '');
     const hits = [];
     for (const key of RETIRED_KEYS) {
@@ -148,6 +151,77 @@ function withoutComments(src) {
     return src
         .replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '))
         .replace(/\/\/[^\n]*/g, (m) => ' '.repeat(m.length));
+}
+
+/**
+ * Source with comments and string-literal contents blanked (length and
+ * newlines preserved, so line numbers hold). Template-literal `${...}`
+ * expressions are code and stay. The one string kept verbatim is a quoted
+ * retired key in key position — blanking it would blind the scan to
+ * `'icon':`, `['icon']` and allowlist entries, which are declarations.
+ */
+function withoutCommentsOrStringContents(src) {
+    const out = src.split('');
+    const blank = (i) => { if (out[i] !== '\n') out[i] = ' '; };
+    // Stack of template-literal expression brace depths; empty = plain code.
+    const templateExprDepths = [];
+    // Blank template text from `i` (just past a backtick or a closed
+    // `${...}`) up to the closing backtick, or to the next `${`, whose
+    // expression is code: push its depth and return just past the `${`.
+    const blankTemplateText = (i) => {
+        while (i < src.length && src[i] !== '`') {
+            if (src[i] === '\\') { blank(i); blank(i + 1); i += 2; continue; }
+            if (src[i] === '$' && src[i + 1] === '{') {
+                blank(i); blank(i + 1);
+                templateExprDepths.push(0);
+                return i + 2;
+            }
+            blank(i); i += 1;
+        }
+        return i + 1; // past the closing backtick (or EOF)
+    };
+    let i = 0;
+    while (i < src.length) {
+        const ch = src[i];
+        const next = src[i + 1] ?? '';
+        if (ch === '/' && next === '/') {
+            while (i < src.length && src[i] !== '\n') { blank(i); i += 1; }
+            continue;
+        }
+        if (ch === '/' && next === '*') {
+            blank(i); blank(i + 1); i += 2;
+            while (i < src.length && !(src[i] === '*' && src[i + 1] === '/')) { blank(i); i += 1; }
+            if (i < src.length) { blank(i); blank(i + 1); i += 2; }
+            continue;
+        }
+        if (ch === "'" || ch === '"') {
+            let j = i + 1;
+            while (j < src.length && src[j] !== ch && src[j] !== '\n') {
+                if (src[j] === '\\') j += 1;
+                j += 1;
+            }
+            const content = src.slice(i + 1, j);
+            const after = /^\s*(\S)/.exec(src.slice(j + 1))?.[1] ?? '';
+            const keep = RETIRED_KEYS.includes(content) && '?:],'.includes(after);
+            if (!keep) for (let k = i + 1; k < j; k += 1) blank(k);
+            i = j + 1;
+            continue;
+        }
+        if (ch === '`') { i = blankTemplateText(i + 1); continue; }
+        if (templateExprDepths.length > 0 && (ch === '{' || ch === '}')) {
+            const top = templateExprDepths.length - 1;
+            if (ch === '{') templateExprDepths[top] += 1;
+            else if (templateExprDepths[top] > 0) templateExprDepths[top] -= 1;
+            else {
+                templateExprDepths.pop();
+                blank(i);
+                i = blankTemplateText(i + 1);
+                continue;
+            }
+        }
+        i += 1;
+    }
+    return out.join('');
 }
 
 /**

@@ -114,4 +114,16 @@ describe('stale skips and retired keys (#523)', () => {
         expect(retiredKeyHits("const x = { type: 'number', label: 'Age' };")).toEqual([]);
         expect(retiredKeyHits("switch (t) { case 'number': break; }")).toEqual([]);
     });
+
+    it('retiredKeyHits ignores member-shaped text inside string literals', () => {
+        // Data, not a declaration — in every quote style, and with a
+        // comment marker inside the string. A quoted retired key in key
+        // position is still a declaration (asserted above).
+        expect(retiredKeyHits('const text = "{ icon: value }";')).toEqual([]);
+        expect(retiredKeyHits("const text = '{ icon: value }';")).toEqual([]);
+        expect(retiredKeyHits('const text = `{ icon: value }`;')).toEqual([]);
+        expect(retiredKeyHits('const text = "a // icon: b"; const o = { label: 1 };')).toEqual([]);
+        // But code inside a template expression is code.
+        expect(retiredKeyHits('const text = `x ${ { icon: 1 } } y`;')).toHaveLength(1);
+    });
 });
