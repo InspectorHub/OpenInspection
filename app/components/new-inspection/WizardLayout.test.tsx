@@ -63,5 +63,6 @@ describe("WizardLayout — next label", () => {
         cleanup();
         const last = renderLayout({ nextLabel: "Continue without services", isLastStep: true });
         expect(createButton(last.container).textContent).not.toContain("Continue without services");
+        expect(createButton(last.container).textContent).toContain("Create");
     });
 });

@@ -39,8 +39,12 @@ describe("ScheduleStep — undeclared timezone", () => {
         const link = screen.getByRole("link", { name: "Set timezone" });
         expect(link.getAttribute("href")).toBe("/settings/workspace?setup=timezone");
         // Not a block: the date and time fields stay usable.
-        expect(container.querySelector('input[type="date"]')).toBeTruthy();
-        expect(container.querySelector('input[type="time"]')).toBeTruthy();
+        const date = container.querySelector<HTMLInputElement>('input[type="date"]');
+        const time = container.querySelector<HTMLInputElement>('input[type="time"]');
+        expect(date?.disabled).toBe(false);
+        expect(date?.readOnly).toBe(false);
+        expect(time?.disabled).toBe(false);
+        expect(time?.readOnly).toBe(false);
     });
 
     it("CONTROL - a declared zone shows no warning", () => {

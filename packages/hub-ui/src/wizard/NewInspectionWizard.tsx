@@ -252,7 +252,7 @@ export function NewInspectionWizard({
       breadcrumb={ports.breadcrumb}
       footerObstacleAttr={ports.footerObstacleAttr}
       blockedReason={blockedReason}
-      nextLabel={step === "services" && services.size === 0 ? messages.newinsp_services_continue_without() : undefined}
+      nextLabel={step === "services" && !summary.services ? messages.newinsp_services_continue_without() : undefined}
       busy={creating}
       isLastStep={stepIdx === steps.length - 1}
       onBack={() => (stepIdx > 0 ? setStepIdx(stepIdx - 1) : onClose())}
@@ -266,7 +266,7 @@ export function NewInspectionWizard({
           holidayEffect={holiday?.effect ?? "none"}
           holidayName={holiday?.name ?? null}
           conflictCount={conflicts?.length ?? 0}
-          servicesEmpty={hasServiceCatalog && services.size === 0}
+          servicesEmpty={hasServiceCatalog && !summary.services}
           servicesTotalVisible={serviceCatalog.some((s) => typeof s.price === "number")}
           dateTimeFormat={ports.dateTimeFormat}
           onJump={(target) => {
