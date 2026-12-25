@@ -83,7 +83,13 @@ export const OfflinePackageManifestSchema = z.object({
     deviceId: z.string().min(1).max(128),
     exportedBy: IdSchema,
     exportedAt: z.string().datetime(),
-    inspections: z.array(z.object({ id: IdSchema, reportId: z.string().min(1).max(128) }))
+    // A reportId that is only whitespace names no report: judged here, before any authorization, because
+    // downstream a blank claim would be trimmed to "no report named" and land in the primary report's
+    // document instead of being refused as the different-report claim it is.
+    inspections: z.array(z.object({
+        id: IdSchema,
+        reportId: z.string().min(1).max(128).refine((value) => value.trim().length > 0, { message: 'reportId must name a report' }),
+    }))
         .min(1)
         .max(MAX_PACKAGE_INSPECTIONS)
         .refine((rows) => new Set(rows.map((r) => r.id)).size === rows.length, { message: 'duplicate inspection id' }),

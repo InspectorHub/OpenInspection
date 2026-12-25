@@ -488,6 +488,10 @@ describe('POST /api/client/import', () => {
         const wrongReport = await importPackage(manager.token, buildPackage({ ...base, inspections: [{ id: insp.id, reportId: 'some-other-report' }] }));
         expect(wrongReport.status).toBe(400);
 
+        // A blank claim names no report: refused, never trimmed into the primary report.
+        const blankReport = await importPackage(manager.token, buildPackage({ ...base, inspections: [{ id: insp.id, reportId: ' ' }] }));
+        expect(blankReport.status).toBe(400);
+
         const notZip = await importPackage(manager.token, new TextEncoder().encode('definitely not a zip archive'));
         expect(notZip.status).toBe(400);
 
