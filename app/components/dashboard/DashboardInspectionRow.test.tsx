@@ -101,7 +101,7 @@ describe("DashboardInspectionRow — price scale", () => {
     expect(address.getAttribute("title")).toBe("742 Evergreen Terrace");
     const checkbox = container.querySelector('input[type="checkbox"]');
     expect(checkbox?.parentElement?.className).toContain("items-start");
-    expect(checkbox?.className).toContain("mt-[3px]");
+    expect(checkbox?.className).toContain("mt-1");
   });
 });
 

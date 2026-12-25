@@ -97,7 +97,7 @@ export function DashboardInspectionRow({
         type="checkbox"
         checked={isSelected}
         onChange={() => toggleSelect(insp.id)}
-        className="accent-ih-primary shrink-0 mt-[3px] sm:mt-0"
+        className="accent-ih-primary shrink-0 mt-1 sm:mt-0"
       />
       <Link
         to={`/inspections/${insp.id}`}
