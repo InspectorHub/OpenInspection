@@ -87,9 +87,9 @@ export function useEditorOffline(ctx: {
        setOfflineDownloading(false);
      }
    }, [inspectionIdForOffline, offlineDownloading, notify]);
-   const downloadButton = online ? (
+   const downloadButton = (variant: "primary" | "ghost") => online ? (
      <Button
-       variant="primary"
+       variant={variant}
        size="sm"
        onClick={() => void handleOfflineDownload()}
        disabled={offlineDownloading}
@@ -109,7 +109,7 @@ export function useEditorOffline(ctx: {
        if (!online) return null;
        return (
          <div data-testid="offline-download-state" data-state="dismissed" className="mb-4 flex justify-end">
-           {downloadButton}
+           {downloadButton("ghost")}
          </div>
        );
      }
@@ -122,7 +122,7 @@ export function useEditorOffline(ctx: {
              writeOfflineBannerDismissal(inspectionIdForOffline, bannerState);
              setDismissedState(bannerState);
            }}
-           actions={downloadButton}
+           actions={downloadButton("primary")}
            className="text-[12px]"
          >
            {online ? m.editor_offline_not_downloaded() : m.editor_offline_not_downloaded_offline()}
