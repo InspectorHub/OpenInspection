@@ -103,8 +103,14 @@ describe('publish lock conformance', { timeout: 60_000 }, () => {
         a.on(route.method, route.path, (c) => { reached = true; return c.json({ ok: true }); });
         return {
             reached: () => reached,
-            call: async (method = route.method) => {
-                const res = await a.request(concrete(route.path), { method }, { DB: binding });
+            call: async (method = route.method, body?: unknown) => {
+                const res = await a.request(concrete(route.path), {
+                    method,
+                    ...(body === undefined ? {} : {
+                        headers: { 'content-type': 'application/json' },
+                        body: JSON.stringify(body),
+                    }),
+                }, { DB: binding });
                 return { status: res.status, body: await res.json() as { error?: { code?: string; message?: string; details?: { inspectionId?: string } } } };
             },
         };
@@ -208,6 +214,31 @@ describe('publish lock conformance', { timeout: 60_000 }, () => {
         // Control: the same report row with its order published IS locked.
         await db.update(schema.inspections).set({ reportStatus: 'published' }).where(eq(schema.inspections.id, 'abc'));
         expect((await stub(route).call()).status).toBe(409);
+    });
+
+    it('a template-snapshot write is locked by the report its body names, not the primary', async () => {
+        const route = guarded.find((r) => r.path === '/api/inspections/:id/template-snapshot') as RouteEntry;
+        await db.insert(schema.reports).values({
+            id: 'sewer', tenantId: 't1', inspectionId: 'abc', kind: 'ancillary', title: 'Sewer', status: 'in_progress', createdAt: new Date(),
+        });
+        // Primary published, ancillary still a draft: editing the ancillary
+        // structure is allowed, the unnamed (primary) write is refused.
+        await setState('published');
+        const draftAncillary = stub(route);
+        expect((await draftAncillary.call(route.method, { snapshot: {}, reportId: 'sewer' })).status).toBe(200);
+        expect(draftAncillary.reached()).toBe(true);
+        expect((await stub(route).call(route.method, { snapshot: {} })).status).toBe(409);
+        // Primary reopened for editing (the order stays published), ancillary
+        // published: now the ancillary write is the refused one.
+        await setState('editing');
+        await db.update(schema.reports).set({ status: 'published', publishedAt: new Date() })
+            .where(eq(schema.reports.id, 'sewer'));
+        const publishedAncillary = stub(route);
+        const refused = await publishedAncillary.call(route.method, { snapshot: {}, reportId: 'sewer' });
+        expect(refused.status).toBe(409);
+        expect(refused.body.error?.code).toBe('REPORT_PUBLISHED');
+        expect(publishedAncillary.reached()).toBe(false);
+        expect((await stub(route).call(route.method, { snapshot: {} })).status).toBe(200);
     });
 
     it('an inspection with no report row falls back to the order status', async () => {
