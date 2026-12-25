@@ -3,13 +3,17 @@
  * offers one tap to fetch the editor payload + photos while online.
  */
 import { useState, useCallback, useMemo, useEffect, useRef } from "react";
+import { Banner, Button } from "@core/shared-ui";
 import type { FieldDataSource } from "../data-source";
 import { useInspectionState } from "../hooks/useInspection";
 import {
   collectPhotoKeys,
   coreOfflineUrls,
   downloadForOffline,
+  offlineBannerState,
   offlineCopyStatus,
+  readOfflineBannerDismissal,
+  writeOfflineBannerDismissal,
   type OfflineCopyStatus,
 } from "../offline/download-for-offline";
 import { m } from "../i18n";
@@ -22,12 +26,17 @@ export function useEditorOffline(ctx: {
   const { dataSource, state, notify } = ctx;
    // #476 — "Download for offline use". The service worker only caches what
    // the device has already fetched, so an inspection opened for the first
-   // time in a dead zone opens nothing. This banner states the cached state
-   // (checked against the worker's per-user cache) and, while online, offers
-   // one tap to fetch the editor page + loader payload + photos now. The
-   // check re-runs when the photo count changes and when the device comes
-   // back online; while offline with no cached copy it says so, without a
-   // button that could not work.
+   // time in a dead zone opens nothing. While online the banner offers one
+   // tap to fetch the editor page + loader payload + photos now. The check
+   // re-runs when the photo count changes and when the device comes back
+   // online; while offline with no cached copy it says so, without a button
+   // that could not work.
+   //
+   // A downloaded inspection gets no standing banner: success is a toast
+   // that goes away, and reopening an already-downloaded inspection says
+   // nothing. The not-downloaded banner can be dismissed; the dismissal is
+   // remembered per inspection for the state it was made in, so it returns
+   // when the state changes, and the download entry itself stays.
    const inspectionIdForOffline = String(state.inspection.id);
    const offlinePhotoKeys = useMemo(() => collectPhotoKeys(state.results), [state.results]);
    const offlinePhotoUrls = useMemo(
@@ -39,6 +48,12 @@ export function useEditorOffline(ctx: {
    const [offlineStatus, setOfflineStatus] = useState<OfflineCopyStatus | null>(null);
    const [offlineDownloading, setOfflineDownloading] = useState(false);
    const [online, setOnline] = useState(() => dataSource.isOnline());
+   const [dismissedState, setDismissedState] = useState<string | null>(() =>
+     readOfflineBannerDismissal(inspectionIdForOffline),
+   );
+   useEffect(() => {
+     setDismissedState(readOfflineBannerDismissal(inspectionIdForOffline));
+   }, [inspectionIdForOffline]);
    useEffect(() => dataSource.onOnlineChange((isOnline) => setOnline(isOnline)), [dataSource]);
    useEffect(() => {
      let alive = true;
@@ -60,40 +75,58 @@ export function useEditorOffline(ctx: {
        setOfflineStatus(status);
        if (!result.ok || result.cached !== result.total) {
          notify(m.editor_offline_download_failed(), "error", { durationMs: 8000 });
+       } else {
+         notify(
+           status.photosTotal > 0
+             ? `${m.editor_offline_downloaded()} ${m.editor_offline_photos_cached({ cached: status.photosCached, total: status.photosTotal })}`
+             : m.editor_offline_downloaded(),
+           "success",
+         );
        }
      } finally {
        setOfflineDownloading(false);
      }
    }, [inspectionIdForOffline, offlineDownloading, notify]);
+   const downloadButton = online ? (
+     <Button
+       variant="primary"
+       size="sm"
+       onClick={() => void handleOfflineDownload()}
+       disabled={offlineDownloading}
+       pending={offlineDownloading}
+     >
+       {offlineDownloading ? m.editor_offline_downloading() : m.editor_offline_download()}
+     </Button>
+   ) : null;
    const offlineBannerEl = (() => {
      if (!offlineStatus || !offlineStatus.supported) return null;
      const fullyCached = offlineStatus.inspectionCached && offlineStatus.photosCached === offlineStatus.photosTotal;
-     if (fullyCached) {
+     if (fullyCached) return null;
+     const bannerState = offlineBannerState(offlineStatus, online);
+     if (dismissedState === bannerState) {
+       // The banner is dismissed for this state, but the way to download is
+       // not: a quiet entry stays while online.
+       if (!online) return null;
        return (
-         <div data-testid="offline-download-state" data-state="cached" className="mb-4 flex items-center gap-2 rounded-md border border-ih-border bg-ih-bg-muted px-3 py-2 text-[12px] text-ih-fg-2">
-           <svg className="w-3.5 h-3.5 shrink-0 text-ih-ok-fg" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-           </svg>
-           <span>{m.editor_offline_downloaded()}</span>
-           {offlineStatus.photosTotal > 0 && (
-             <span className="text-ih-fg-3">{m.editor_offline_photos_cached({ cached: offlineStatus.photosCached, total: offlineStatus.photosTotal })}</span>
-           )}
+         <div data-testid="offline-download-state" data-state="dismissed" className="mb-4 flex justify-end">
+           {downloadButton}
          </div>
        );
      }
      return (
-       <div data-testid="offline-download-state" data-state={online ? "not-cached" : "not-cached-offline"} className="mb-4 flex flex-wrap items-center gap-2 rounded-md border border-ih-watch bg-ih-watch-bg px-3 py-2 text-[12px] text-ih-watch-fg">
-         <span className="flex-1 min-w-40">{online ? m.editor_offline_not_downloaded() : m.editor_offline_not_downloaded_offline()}</span>
-         {online && (
-           <button
-             type="button"
-             onClick={() => void handleOfflineDownload()}
-             disabled={offlineDownloading}
-             className="shrink-0 px-3 py-1.5 rounded-md bg-ih-primary text-ih-fg-inverse text-[12px] font-bold hover:bg-ih-primary-600 disabled:opacity-60"
-           >
-             {offlineDownloading ? m.editor_offline_downloading() : m.editor_offline_download()}
-           </button>
-         )}
+       <div data-testid="offline-download-state" data-state={online ? "not-cached" : "not-cached-offline"} className="mb-4">
+         <Banner
+           tone="warn"
+           dismissible
+           onDismiss={() => {
+             writeOfflineBannerDismissal(inspectionIdForOffline, bannerState);
+             setDismissedState(bannerState);
+           }}
+           actions={downloadButton}
+           className="text-[12px]"
+         >
+           {online ? m.editor_offline_not_downloaded() : m.editor_offline_not_downloaded_offline()}
+         </Banner>
        </div>
      );
    })();
