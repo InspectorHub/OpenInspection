@@ -5,7 +5,21 @@
 //
 // Also covers B3: the standalone login loader honors a same-origin `returnTo`
 // (the OAuth consent loader bounces unauthenticated users here with it).
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+
+// The standalone loader asks whether first-run setup is still needed; these
+// cases are about an already-set-up deployment, so answer yes-set-up instead
+// of letting the loader reach the network.
+vi.mock('~/lib/api-client.server', () => ({
+    createApi: () => ({
+        auth: {
+            'setup-status': {
+                $get: async () => new Response(JSON.stringify({ data: { isSetUp: true } }), { status: 200 }),
+            },
+        },
+    }),
+}));
+
 import { loader } from '~/routes/login';
 import { createLoadContext } from "~/lib/load-context";
 

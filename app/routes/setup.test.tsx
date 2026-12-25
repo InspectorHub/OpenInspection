@@ -36,7 +36,7 @@ function renderSetup() {
         {
             path: "/setup",
             Component: SetupPage,
-            loader: () => ({ ready: true }),
+            loader: () => ({ ready: true, returnTo: '', app: false }),
             action: async () => ({}),
         },
     ]);

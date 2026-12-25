@@ -61,7 +61,17 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   // form is a dead end. Send the visitor to first-run setup instead. The
   // check fails open (see needsFirstRunSetup): SaaS never reaches it, and a
   // failed status read renders the form rather than bouncing /login ↔ /setup.
-  if (await needsFirstRunSetup(context)) return redirect("/setup");
+  if (await needsFirstRunSetup(context)) {
+    // Carry a same-origin post-login destination (and the native-app marker)
+    // through setup, so an authorization started before first-run setup
+    // resumes after the owner account is created instead of being dropped.
+    const dest = safeReturnTo(returnTo, "");
+    const qs = new URLSearchParams();
+    if (dest) qs.set("returnTo", dest);
+    if (app) qs.set("app", "1");
+    const suffix = qs.toString();
+    return redirect(suffix ? `/setup?${suffix}` : "/setup");
+  }
   return { returnTo, app };
 }
 
