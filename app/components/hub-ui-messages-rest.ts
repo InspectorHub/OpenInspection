@@ -196,6 +196,7 @@ export const hubMessagesRest: HubMessagesSecondHalf = {
   newinsp_services_total: () => m.newinsp_services_total(),
   newinsp_team_inspector_label: () => m.newinsp_team_inspector_label(),
   newinsp_team_inspector_ph: () => m.newinsp_team_inspector_ph(),
+  newinsp_template_recommended: () => m.newinsp_template_recommended(),
   newinsp_team_mode_label: () => m.newinsp_team_mode_label(),
   newinsp_team_select_option: () => m.newinsp_team_select_option(),
   newinsp_team_solo: () => m.newinsp_team_solo(),

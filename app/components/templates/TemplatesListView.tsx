@@ -6,6 +6,7 @@ import { countItems, type Template } from "./types";
 import { EntityAuditTrail } from "~/components/audit/EntityAuditTrail";
 import { importEntryHref } from "~/lib/import-entry-points";
 import { m } from "~/paraglide/messages";
+import { isRecommendedTemplate } from "~/lib/template-order";
 
 interface TemplatesListViewProps {
   filtered: Template[];
@@ -96,6 +97,9 @@ export function TemplatesListView({
                     {t.name}
                   </Link>
                   <TemplateRatingReviewBadge template={t} />
+                  {isRecommendedTemplate(t) && (
+                    <span className="ml-2 text-[9px] font-bold uppercase tracking-widest text-ih-primary-text bg-ih-primary-tint px-1.5 py-0.5 rounded">{m.newinsp_template_recommended()}</span>
+                  )}
                   {t.source === "marketplace" && (
                     <span className="ml-2 text-[9px] font-bold uppercase tracking-widest text-ih-info-fg bg-ih-info-bg px-1.5 py-0.5 rounded">{m.templates_badge_marketplace()}</span>
                   )}

@@ -22,6 +22,8 @@ export interface WizardTemplate {
   /** State or country this template is written to, null for none. Decides which
    *  is offered FIRST, never which are available — `template-order.ts`. */
   jurisdiction?: string | null;
+  /** Epoch ms created, for the picker's deterministic order — `template-order.ts`. */
+  createdAt?: number | null;
 }
 
 export interface WizardService {

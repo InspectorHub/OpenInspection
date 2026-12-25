@@ -1,6 +1,6 @@
 import { drizzle } from 'drizzle-orm/d1';
 import type { DrizzleD1Database } from 'drizzle-orm/d1';
-import { eq, and, desc, sql, like } from 'drizzle-orm';
+import { eq, and, asc, desc, sql, like } from 'drizzle-orm';
 import { templates, inspections, services, reports, marketplaceLibraries, tenantLibraryImports } from '../lib/db/schema';
 import { Errors } from '../lib/errors';
 import { normalizeStoredJson } from '../lib/stored-json';
@@ -270,10 +270,13 @@ export class TemplateService {
                 .from(templates)
                 .where(where)
                 .get(),
-            db.select({ id: templates.id, name: templates.name, version: templates.version, schema: templates.schema, retiredAt: templates.retiredAt })
+            db.select({ id: templates.id, name: templates.name, version: templates.version, schema: templates.schema, retiredAt: templates.retiredAt, createdAt: templates.createdAt })
                 .from(templates)
                 .where(where)
-                .orderBy(desc(templates.createdAt))
+                // Newest first, with name and id breaking same-millisecond
+                // ties: seed templates install together, and an order the
+                // database picks for tied rows is not an order anyone chose.
+                .orderBy(desc(templates.createdAt), asc(templates.name), asc(templates.id))
                 .limit(pageSize)
                 .offset((page - 1) * pageSize)
                 .all(),
@@ -295,10 +298,13 @@ export class TemplateService {
             // The state or country this template is written to, or null for one
             // written to none. The New Inspection picker orders on it so that a
             // workspace is not offered another state's statutory form first —
-            // `app/lib/template-order.ts` states the rule. The ORDER here stays
-            // `created_at DESC`: which template to offer first is a question
-            // about one picker, not a property of the list.
+            // `app/lib/template-order.ts` states the rule. Which template to
+            // offer first is a question about one picker, not a property of
+            // the list; the list order itself is only made deterministic.
             jurisdiction: jurisdictionByLocalId.get(row.id as string) ?? null,
+            // Epoch ms, so the picker can keep the same deterministic order
+            // inside its groups instead of trusting arrival order.
+            createdAt: row.createdAt instanceof Date ? row.createdAt.getTime() : Number(row.createdAt),
             ...retirementOf(row.retiredAt, uninstalledLocalIds.has(row.id as string)),
         }));
         return { rows: mapped, total };

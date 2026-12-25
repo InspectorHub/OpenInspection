@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { operatorStateFromRegion, orderTemplatesForPicker } from "./template-order";
+import { isRecommendedTemplate, operatorStateFromRegion, orderTemplatesForPicker } from "./template-order";
 
 /**
  * What this pins down is the FIRST row of the template picker, because that row
@@ -40,24 +40,24 @@ describe("operatorStateFromRegion", () => {
 });
 
 describe("orderTemplatesForPicker", () => {
-    it("leads with a general template when the workspace's state is unknown", () => {
+    it("leads with the recommended standard template when the workspace's state is unknown", () => {
         const ordered = orderTemplatesForPicker(AS_THE_API_ORDERS_THEM, null);
-        expect(ids(ordered)[0]).toBe("radon");
-        // Both general templates come before EITHER statutory form — not just
-        // one general row hoisted above the Texas one.
-        expect(ids(ordered)).toEqual(["radon", "standard", "trec", "4point"]);
+        // Enter takes row 0: it is the standard template, never whichever
+        // seed template happened to surface first (the radon form here).
+        expect(ids(ordered)[0]).toBe("standard");
+        expect(ids(ordered)).toEqual(["standard", "radon", "4point", "trec"]);
     });
 
     it("leads with the statutory form of the state the workspace works in", () => {
         expect(ids(orderTemplatesForPicker(AS_THE_API_ORDERS_THEM, "US-TX")))
-            .toEqual(["trec", "radon", "standard", "4point"]);
+            .toEqual(["trec", "standard", "radon", "4point"]);
         expect(ids(orderTemplatesForPicker(AS_THE_API_ORDERS_THEM, "US-FL")))
-            .toEqual(["4point", "radon", "standard", "trec"]);
+            .toEqual(["4point", "standard", "radon", "trec"]);
     });
 
     it("sinks another state's form below the general ones", () => {
         const ordered = ids(orderTemplatesForPicker(AS_THE_API_ORDERS_THEM, "US-OH"));
-        expect(ordered[0]).toBe("radon");
+        expect(ordered[0]).toBe("standard");
         expect(ordered.indexOf("standard")).toBeLessThan(ordered.indexOf("trec"));
     });
 
@@ -76,13 +76,23 @@ describe("orderTemplatesForPicker", () => {
         expect(ids(orderTemplatesForPicker(rows, null))).toEqual(["standard", "trec", "trec-old"]);
     });
 
-    it("keeps the API's own order inside each group, so the result is one re-bucketing and not a re-sort", () => {
+    it("orders inside a group deterministically: newest first, name then id breaking same-millisecond ties", () => {
         const rows = [
-            { id: "a", name: "A", jurisdiction: null },
-            { id: "b", name: "B", jurisdiction: null },
-            { id: "c", name: "C", jurisdiction: null },
+            { id: "c", name: "C", jurisdiction: null, createdAt: 1000 },
+            { id: "b", name: "B", jurisdiction: null, createdAt: 1000 },
+            { id: "a", name: "A", jurisdiction: null, createdAt: 2000 },
+            { id: "b2", name: "B", jurisdiction: null, createdAt: 1000 },
         ];
-        expect(ids(orderTemplatesForPicker(rows, "US-TX"))).toEqual(["a", "b", "c"]);
+        // Same input in a different arrival order, same answer: seed installs
+        // share a millisecond and must not shuffle between loads.
+        expect(ids(orderTemplatesForPicker(rows, "US-TX"))).toEqual(["a", "b", "b2", "c"]);
+        expect(ids(orderTemplatesForPicker([...rows].reverse(), "US-TX"))).toEqual(["a", "b", "b2", "c"]);
+    });
+
+    it("marks only the standard template as recommended, and never a retired one", () => {
+        expect(isRecommendedTemplate({ name: "Standard Residential Inspection" })).toBe(true);
+        expect(isRecommendedTemplate({ name: "Radon Measurement Report" })).toBe(false);
+        expect(isRecommendedTemplate({ name: "Standard Residential Inspection", retiredAt: 1 })).toBe(false);
     });
 
     it("does not mutate the array it was given", () => {

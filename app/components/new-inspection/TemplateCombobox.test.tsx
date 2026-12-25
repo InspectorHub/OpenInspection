@@ -60,6 +60,15 @@ describe("TemplateCombobox", () => {
         expect(old).toHaveTextContent(/reinstall/i);
     });
 
+    it("badges the standard template as Recommended, and no other", () => {
+        open([
+            { id: "a", name: "Standard Residential Inspection" },
+            { id: "b", name: "Radon Measurement Report" },
+        ]);
+        expect(screen.getByRole("option", { name: /Standard Residential/ })).toHaveTextContent("Recommended");
+        expect(screen.getByRole("option", { name: /Radon/ })).not.toHaveTextContent("Recommended");
+    });
+
     it("refuses to select a retired template even when it is clicked", () => {
         const { setTemplateId } = open([
             { id: "a", name: "TREC REI 7-6", retiredAt: RETIRED_AT, retiredReason: "superseded" },

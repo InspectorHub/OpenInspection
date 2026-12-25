@@ -193,6 +193,7 @@ export interface HubMessagesSecondHalf {
   newinsp_services_total: () => string;
   newinsp_team_inspector_label: () => string;
   newinsp_team_inspector_ph: () => string;
+  newinsp_template_recommended: () => string;
   newinsp_team_mode_label: () => string;
   newinsp_team_select_option: () => string;
   newinsp_team_solo: () => string;

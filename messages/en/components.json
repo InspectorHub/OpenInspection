@@ -65,6 +65,7 @@
   "newinsp_people_no_agents": "No agents found.",
   "newinsp_people_add_agent": "+ New agent",
   "newinsp_property_type_label": "Property Type",
+  "newinsp_template_recommended": "Recommended",
   "newinsp_property_type_single_family": "Single Family",
   "newinsp_property_type_multi_unit": "Multi-Unit",
   "newinsp_property_type_commercial": "Commercial",

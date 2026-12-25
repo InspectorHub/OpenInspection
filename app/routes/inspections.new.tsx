@@ -80,6 +80,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
         // with a general template unless this workspace's own state is known.
         // See `app/lib/template-order.ts`.
         jurisdiction: t.jurisdiction ?? null,
+        createdAt: t.createdAt ?? null,
       }));
     }
 

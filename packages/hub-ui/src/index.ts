@@ -152,6 +152,8 @@ export {
 export {
   orderTemplatesForPicker,
   operatorStateFromRegion,
+  isRecommendedTemplate,
+  RECOMMENDED_TEMPLATE_NAME,
   type OrderableTemplate,
 } from "./wizard/template-order";
 export { conflictTimeRange } from "./wizard/conflict-time";

@@ -26,9 +26,12 @@
  *      permission — but a row nobody may select must never be the row Enter
  *      takes)
  *
- * Inside a group the order the API gave is kept. This is a RE-BUCKETING, not a
- * re-sort: alphabetising or recency-sorting within a group would be a second
- * opinion nobody asked for, and the API's order is at least consistent.
+ * Inside a group the order is deterministic, never the API's accident: the
+ * recommended general template first (below), then newest first, then name,
+ * then id. Seed templates are installed in the same millisecond, so
+ * `created_at DESC` alone left their order to the database — and Enter took
+ * whichever of them happened to surface, a radon form as readily as the
+ * standard residential one.
  *
  * ── Where "the workspace's own state" comes from ────────────────────────────
  * `tenant_configs.holiday_region`, surfaced as `branding.holidayRegion` on the
@@ -53,6 +56,20 @@ export interface OrderableTemplate {
     jurisdiction?: string | null;
     /** Epoch ms, when this template stopped being offered for new inspections. */
     retiredAt?: number | null;
+    /** Epoch ms the template was created, for the deterministic order inside a group. */
+    createdAt?: number | null;
+}
+
+/**
+ * The one general template offered as the recommended starting point, by the
+ * name it ships under. There is deliberately no stored default flag: a
+ * workspace that renames or replaces it simply stops getting the badge and
+ * the first slot, and the deterministic order below still applies.
+ */
+export const RECOMMENDED_TEMPLATE_NAME = "Standard Residential Inspection";
+
+export function isRecommendedTemplate(template: { name: string; retiredAt?: number | null }): boolean {
+    return !template.retiredAt && template.name.trim() === RECOMMENDED_TEMPLATE_NAME;
 }
 
 /**
@@ -95,11 +112,12 @@ function groupOf(template: OrderableTemplate, operatorState: string | null): 0 |
 }
 
 /**
- * Re-bucket the picker's templates. Returns a new array; the input is untouched.
+ * Order the picker's templates. Returns a new array; the input is untouched.
  *
- * The index tiebreak is explicit rather than leaning on `Array.prototype.sort`
- * being stable: the guarantee is real, and a reader checking that groups keep
- * the API's order should not have to go and look it up.
+ * Group first (own state, general, other state, retired), then the
+ * recommended template, then newest first with name and id breaking the
+ * same-millisecond ties seed installs create. The index is the last tiebreak,
+ * explicit rather than leaning on `Array.prototype.sort` being stable.
  */
 export function orderTemplatesForPicker<T extends OrderableTemplate>(
     templates: readonly T[],
@@ -108,6 +126,12 @@ export function orderTemplatesForPicker<T extends OrderableTemplate>(
     const operatorState = operatorStateFromRegion(region);
     return templates
         .map((template, index) => ({ template, index, group: groupOf(template, operatorState) }))
-        .sort((a, b) => (a.group - b.group) || (a.index - b.index))
+        .sort((a, b) =>
+            (a.group - b.group)
+            || (Number(isRecommendedTemplate(b.template)) - Number(isRecommendedTemplate(a.template)))
+            || ((b.template.createdAt ?? 0) - (a.template.createdAt ?? 0))
+            || a.template.name.localeCompare(b.template.name)
+            || a.template.id.localeCompare(b.template.id)
+            || (a.index - b.index))
         .map((row) => row.template);
 }

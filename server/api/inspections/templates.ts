@@ -52,6 +52,8 @@ const listTemplatesRoute = createRoute(withMcpMetadata({
                             // written to it. See app/lib/template-order.ts.
                             jurisdiction: z.string().nullable()
                                 .describe('The state or country whose rules this template is written to, or null when it is written to none'),
+                            createdAt: z.number()
+                                .describe('When this template was created, epoch ms. Rows are newest first, with name and id breaking same-millisecond ties'),
                             marketplaceLibraryId: z.string().nullable().optional()
                                 .describe('Id of the marketplace library this template was installed from, or null for a template the company wrote'),
                             // Rating-model scheme v11.6, §9 — the list badge's

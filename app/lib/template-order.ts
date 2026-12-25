@@ -2,4 +2,5 @@
 export {
   orderTemplatesForPicker,
   operatorStateFromRegion,
+  isRecommendedTemplate,
 } from "@core/hub-ui";
