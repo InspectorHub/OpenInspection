@@ -96,6 +96,15 @@ export function withoutCommentsOrStringContents(src, keepKeys) {
     let prevIdentifierEnd = -1;
     let prevPrevIdentifierEnd = -1;
     let expectProperty = false;
+    // Record a consumed token: whether a regex may follow it, what it was,
+    // and that it was not an identifier a control head could still claim.
+    // `property` marks a dot, whose next identifier is a property name.
+    const record = (token, regexNext, property = false) => {
+        regexAllowed = regexNext;
+        prevToken = token;
+        prevIdentifier = null;
+        expectProperty = property;
+    };
     // One entry per open `(`: `control` for a control-flow head, whose `)`
     // is followed by a statement rather than continuing an expression;
     // `forHead` for a `for` head, where `of` may be the keyword (until a
@@ -118,19 +127,13 @@ export function withoutCommentsOrStringContents(src, keepKeys) {
             if (src[i] === '$' && src[i + 1] === '{') {
                 blank(i); blank(i + 1);
                 templateExprFrames.push(braceStack.length);
-                regexAllowed = true;
-                prevToken = '${';
-                prevIdentifier = null;
-                expectProperty = false;
+                record('${', true);
                 return i + 2;
             }
             blank(i); i += 1;
         }
         // A closed template literal is a value: a following `/` divides.
-        regexAllowed = false;
-        prevToken = 'value';
-        prevIdentifier = null;
-        expectProperty = false;
+        record('value', false);
         return i + 1; // past the closing backtick (or EOF)
     };
     let i = 0;
@@ -161,10 +164,7 @@ export function withoutCommentsOrStringContents(src, keepKeys) {
             const keep = keepKeys.includes(content) && '?:],'.includes(after);
             if (!keep) for (let k = i + 1; k < j; k += 1) blank(k);
             i = j + 1;
-            regexAllowed = false;
-            prevToken = 'value';
-            prevIdentifier = null;
-            expectProperty = false;
+            record('value', false);
             continue;
         }
         if (ch === '`') { i = blankTemplateText(i + 1); continue; }
@@ -186,20 +186,14 @@ export function withoutCommentsOrStringContents(src, keepKeys) {
                     while (j < src.length && /[a-zA-Z]/.test(src[j])) j += 1; // flags
                     for (let k = i; k < j; k += 1) blank(k);
                     i = j;
-                    regexAllowed = false;
-                    prevToken = 'value';
-                    prevIdentifier = null;
-                    expectProperty = false;
+                    record('value', false);
                     continue;
                 }
                 // No closing slash on the line: not a regex after all, so
                 // fall through and read it as the division operator.
             }
             i += next === '=' ? 2 : 1;
-            regexAllowed = true;
-            prevToken = 'operator';
-            prevIdentifier = null;
-            expectProperty = false;
+            record('operator', true);
             continue;
         }
         if (/[A-Za-z_$]/.test(ch)) {
@@ -239,10 +233,7 @@ export function withoutCommentsOrStringContents(src, keepKeys) {
                 while (j < src.length && /[0-9A-Za-z_]/.test(src[j])) j += 1;
             }
             i = j;
-            regexAllowed = false;
-            prevToken = 'value';
-            prevIdentifier = null;
-            expectProperty = false;
+            record('value', false);
             continue;
         }
         if (ch === '(') {
@@ -257,36 +248,24 @@ export function withoutCommentsOrStringContents(src, keepKeys) {
                 braceDepth: braceStack.length,
                 sawSemicolon: false,
             });
-            regexAllowed = true;
-            prevToken = '(';
-            prevIdentifier = null;
-            expectProperty = false;
+            record('(', true);
             i += 1;
             continue;
         }
         if (ch === ')') {
-            regexAllowed = parenStack.pop()?.control ?? false;
-            prevToken = ')';
-            prevIdentifier = null;
-            expectProperty = false;
+            record(')', parenStack.pop()?.control ?? false);
             i += 1;
             continue;
         }
         if (ch === '[') {
-            regexAllowed = true;
-            prevToken = '[';
-            prevIdentifier = null;
-            expectProperty = false;
+            record('[', true);
             i += 1;
             continue;
         }
         if (ch === ']') {
-            regexAllowed = false;
             // Not plain 'value': the `of` check above must tell a binding
             // pattern's `]` (`for (const [a] of ...)`) from other values.
-            prevToken = ']';
-            prevIdentifier = null;
-            expectProperty = false;
+            record(']', false);
             i += 1;
             continue;
         }
@@ -309,10 +288,7 @@ export function withoutCommentsOrStringContents(src, keepKeys) {
                     || ['do', 'else'].includes(prevIdentifier)
                 : ['start', ')', '=>', ';', '{block', '}block'].includes(prevToken);
             braceStack.push(block ? 'block' : 'object');
-            regexAllowed = true;
-            prevToken = block ? '{block' : '{object';
-            prevIdentifier = null;
-            expectProperty = false;
+            record(block ? '{block' : '{object', true);
             i += 1;
             continue;
         }
@@ -325,52 +301,34 @@ export function withoutCommentsOrStringContents(src, keepKeys) {
                 continue;
             }
             const kind = braceStack.pop();
-            regexAllowed = kind !== 'object';
-            prevToken = kind === 'object' ? '}object' : '}block';
-            prevIdentifier = null;
-            expectProperty = false;
+            record(kind === 'object' ? '}object' : '}block', kind !== 'object');
             i += 1;
             continue;
         }
         if ((ch === '+' && next === '+') || (ch === '-' && next === '-')) {
             // Prefix or postfix, the next token is an operand or an
             // operator, never a regex: `x++ / y` divides.
-            regexAllowed = false;
-            prevToken = 'value';
-            prevIdentifier = null;
-            expectProperty = false;
+            record('value', false);
             i += 2;
             continue;
         }
         if (ch === '.' && next === '.' && src[i + 2] === '.') {
-            regexAllowed = true; // spread: `[.../re/.source]`
-            prevToken = 'operator';
-            prevIdentifier = null;
-            expectProperty = false;
+            record('operator', true); // spread: `[.../re/.source]`
             i += 3;
             continue;
         }
         if (ch === '?' && next === '.' && !/[0-9]/.test(src[i + 2] ?? '')) {
-            regexAllowed = false;
-            prevToken = '.';
-            prevIdentifier = null;
-            expectProperty = true;
+            record('.', false, true);
             i += 2;
             continue;
         }
         if (ch === '.') {
-            regexAllowed = false;
-            prevToken = '.';
-            prevIdentifier = null;
-            expectProperty = true;
+            record('.', false, true);
             i += 1;
             continue;
         }
         if (ch === '=' && next === '>') {
-            regexAllowed = true;
-            prevToken = '=>';
-            prevIdentifier = null;
-            expectProperty = false;
+            record('=>', true);
             i += 2;
             continue;
         }
@@ -383,10 +341,7 @@ export function withoutCommentsOrStringContents(src, keepKeys) {
             if (frame?.forHead && braceStack.length === frame.braceDepth) {
                 frame.sawSemicolon = true;
             }
-            regexAllowed = true;
-            prevToken = ';';
-            prevIdentifier = null;
-            expectProperty = false;
+            record(';', true);
             i += 1;
             continue;
         }
@@ -398,19 +353,13 @@ export function withoutCommentsOrStringContents(src, keepKeys) {
             // operators either way, so an expression may follow them.
             const postfix = next !== '=' && !regexAllowed
                 && ['identifier', 'value', ')', ']', '}object'].includes(prevToken);
-            regexAllowed = !postfix;
-            prevToken = postfix ? 'value' : 'operator';
-            prevIdentifier = null;
-            expectProperty = false;
+            record(postfix ? 'value' : 'operator', !postfix);
             i += 1;
             continue;
         }
         // Any other punctuation is an operator (or `#`/`@`, whose name
         // follows): an expression, so a regex, may come next.
-        regexAllowed = true;
-        prevToken = 'operator';
-        prevIdentifier = null;
-        expectProperty = ch === '#' || ch === '@';
+        record('operator', true, ch === '#' || ch === '@');
         i += 1;
     }
     return out.join('');
