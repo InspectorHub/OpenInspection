@@ -92,7 +92,6 @@ export function useEditorOffline(ctx: {
        variant={variant}
        size="sm"
        onClick={() => void handleOfflineDownload()}
-       disabled={offlineDownloading}
        pending={offlineDownloading}
      >
        {offlineDownloading ? m.editor_offline_downloading() : m.editor_offline_download()}

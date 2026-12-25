@@ -65,11 +65,15 @@ export function EditorOverlays({ page }: { page: EditorPage }) {
   onViewWaitingUploads={slots.viewWaitingUploads}
   isAmendment={data.nextPublishIsAmendment}
   noticeChoice={data.reopenedForEditing === true} unchangedSinceVersion={publishFlow.unchangedSinceVersion}
-  reportViewHref={previewReportUrl} publishedReportUrl={publishFlow.publishedReportUrl}
+  // A named (non-primary) report has no report-view or send channel of its
+  // own yet: both would open or email the primary deliverable, so the
+  // receipt offers neither until they can carry the report id.
+  reportViewHref={data.reportId ? null : previewReportUrl}
+  publishedReportUrl={data.reportId ? null : publishFlow.publishedReportUrl}
   // A publish that just succeeded was made by someone the server let publish
   // this inspection, which is the same standing Send report asks for; the
   // inspection page re-checks before opening its send dialog.
-  canSendReport
+  canSendReport={!data.reportId}
   coolingUnlockAtMs={data.outboundCoolingWindow?.unlockAtMs ?? null}
   onClose={() => { publishFlow.clearPublishError(); state.setShowPublishModal(false); }}
   onPublish={(markComplete, extras) => { void publishFlow.publish(markComplete, extras, autoSign); }}
