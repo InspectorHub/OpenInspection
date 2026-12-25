@@ -77,8 +77,6 @@ export async function applyResultsBatch(
     patches: ResultPatch[],
     opts: { tenantId: string; userId?: string; reportId?: string },
 ): Promise<ResultsBatchOutcome> {
-    if (patches.length === 0) return { applied: 0 };
-
     const { tenantId, userId = 'batch', reportId } = opts;
 
     // Verify the inspection exists and is owned by the caller's tenant before
@@ -96,6 +94,11 @@ export async function applyResultsBatch(
     // the driver hands over first, and never a sibling report's row. A named
     // report that is not on this inspection throws 404.
     const { report, row: existing } = await resolveAddressedResultsRow(db, tenantId, inspectionId, reportId);
+
+    // An empty batch writes nothing — no row created, no timestamp touched —
+    // but only after the addressing above has run, so a named report that is
+    // not on this inspection still answers 404 instead of silent success.
+    if (patches.length === 0) return { applied: 0 };
 
     const data: Record<string, Record<string, unknown>> = existing?.data
         ? (typeof existing.data === 'string' ? JSON.parse(existing.data) : existing.data) as Record<string, Record<string, unknown>>
