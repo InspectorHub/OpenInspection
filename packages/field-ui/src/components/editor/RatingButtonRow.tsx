@@ -44,17 +44,24 @@ export function RatingButtonRow({ levels, activeLevel, onRating }: RatingButtonR
 
   return (
     // FE-4 — gap-3 (12px) between rating buttons: adjacent mis-taps were the
-    // top field complaint. One row from `sm` up, same as the pre-migration
-    // flex-1 tile row. On a phone the tiles fill a grid with a 7rem minimum,
-    // so a long label ("Satisfactory", "Not inspected") has room to show
-    // whole instead of being cut to "Sat..." in a quarter of the screen.
+    // top field complaint. The grid keeps its 7rem minimum at EVERY width
+    // and wraps instead of squeezing: a tile is therefore always wide
+    // enough for the full label ("Satisfactory", "Not Inspected") on
+    // desktop and phone alike, never the abbreviation. The old `sm:flex
+    // sm:flex-nowrap` row forced five tiles into whatever width the
+    // editor column had — in a narrow drawer each tile fell under
+    // RatingSegment's 6.5rem full-label threshold and the desktop showed
+    // abbreviations. That threshold is unchanged: it is what keeps a
+    // tile that somehow ends up narrow from painting its label over its
+    // neighbour, and the wrapping grid is what keeps tiles from ending
+    // up narrow in the first place.
     <div data-shortcut-scope>
       <RatingSegment
         ratings={ratings}
         value={activeLevel?.id ?? null}
         onChange={onRating}
         ariaLabel={m.editor_rating_aria()}
-        className="grid grid-cols-[repeat(auto-fit,minmax(7rem,1fr))] gap-3 sm:flex sm:flex-nowrap"
+        className="grid grid-cols-[repeat(auto-fit,minmax(7rem,1fr))] gap-3"
       />
     </div>
   );
