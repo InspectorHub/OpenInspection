@@ -5153,7 +5153,7 @@
                         "additionalProperties": false
                       }
                     ],
-                    "description": "Template checklist definition in the v2 schema format, sent as an object or as a JSON string that is parsed and validated."
+                    "description": "Template checklist definition in the v2 schema format, sent as an object or as a JSON string that is parsed and validated. Settings retired from the format are removed on arrival and counted in the response; any other unrecognised key is refused."
                   }
                 },
                 "required": [
@@ -5183,8 +5183,16 @@
                       "properties": {
                         "template": {
                           "nullable": true
+                        },
+                        "retiredSettingsRemoved": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "How many settings retired from the template format were removed from the submitted document on arrival; 0 when the document carried none."
                         }
                       },
+                      "required": [
+                        "retiredSettingsRemoved"
+                      ],
                       "description": "Response payload"
                     },
                     "error": {
@@ -9237,7 +9245,7 @@
                         "additionalProperties": false
                       }
                     ],
-                    "description": "Template checklist definition in the v2 schema format, sent as an object or as a JSON string that is parsed and validated."
+                    "description": "Template checklist definition in the v2 schema format, sent as an object or as a JSON string that is parsed and validated. Settings retired from the format are removed on arrival and counted in the response; any other unrecognised key is refused."
                   }
                 },
                 "description": "The template fields to change; omitted fields are left as they are."
@@ -9263,8 +9271,16 @@
                       "properties": {
                         "template": {
                           "nullable": true
+                        },
+                        "retiredSettingsRemoved": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "How many settings retired from the template format were removed from the submitted document on arrival; 0 when the document carried none or no schema was sent."
                         }
                       },
+                      "required": [
+                        "retiredSettingsRemoved"
+                      ],
                       "description": "Response payload"
                     },
                     "error": {
@@ -25328,11 +25344,6 @@
                 "title": {
                   "type": "string",
                   "description": "Section title."
-                },
-                "icon": {
-                  "type": "string",
-                  "nullable": true,
-                  "description": "Icon name for the section, or null."
                 },
                 "defectCount": {
                   "type": "number",

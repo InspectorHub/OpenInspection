@@ -743,6 +743,14 @@ Create a new template. **Roles:** `owner`, `manager`
 #### `PUT /api/inspections/templates/:id`
 Update a template name or schema. Bumps `version`. **Roles:** `owner`, `manager`
 
+On both create and update, settings retired from the template format
+(section applicability, section/item icons, a section identifier, an
+author-written item display number) are removed from an older document on
+arrival instead of being refused; the response reports how many as
+`data.retiredSettingsRemoved`. Any other unrecognised key is still a `400`.
+A section may carry `alwaysPageBreak: true` to start on a new page in the
+published report; the template editor authors it from the section header.
+
 A rich item in the schema may carry a `ratingCustom` marker saying the item
 uses its own rating words instead of following the template standard:
 `defectOptions` (words that count as defect), `pendingDefectReview` (guessed

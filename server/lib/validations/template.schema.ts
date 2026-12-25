@@ -1,5 +1,6 @@
 import { z } from '@hono/zod-openapi';
 import { hasCycle, itemDepths, MAX_ITEM_DEPTH } from '@core/field-ui/shared/template-hierarchy';
+import { stripRetiredKeysForIngress } from './template-retired-keys';
 
 /**
  * Spec 5B — Template schema (v2) validation.
@@ -376,29 +377,26 @@ export const TemplateSchemaV2Schema = z.object({
     summaryPage:       z.boolean().optional().describe('True when reports from this template carry the generic summary page first. Absent or false means no summary page.'),
 }).strict();
 
-/**
- * Validation schema for inspection templates (create).
- *
- * Schema must be valid v2. Either pass the parsed object or a JSON string
- * — string form is parsed and re-validated to give a clean error path.
- */
+// Create/update ingress: retired keys stripped in the preprocess, ahead of
+// the strict union; the published schema stays the plain union.
+const TemplateSchemaIngress = z.preprocess(stripRetiredKeysForIngress, z.union([
+    z.string().transform((s, ctx) => {
+        try {
+            return JSON.parse(s) as unknown;
+        } catch {
+            ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'schema is not valid JSON' });
+            return z.NEVER;
+        }
+    }).pipe(TemplateSchemaV2Schema),
+    TemplateSchemaV2Schema,
+]));
+
+// Create: schema must be valid v2, as an object or a JSON string.
 export const CreateTemplateSchema = z.object({
     name: z.string().min(1, 'Template name is required').max(100).describe('Template name shown in template pickers.'),
     defaultProfileId: z.string().nullable().optional().describe('Default report appearance profile id for inspections from this template; null inherits the tenant default'),
-    schema: z.union([
-        z.string().transform((s, ctx) => {
-            try {
-                return JSON.parse(s) as unknown;
-            } catch {
-                ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'schema is not valid JSON' });
-                return z.NEVER;
-            }
-        }).pipe(TemplateSchemaV2Schema),
-        TemplateSchemaV2Schema,
-    ]).describe('Template checklist definition in the v2 schema format, sent as an object or as a JSON string that is parsed and validated.'),
+    schema: TemplateSchemaIngress.describe('Template checklist definition in the v2 schema format, sent as an object or as a JSON string that is parsed and validated. Settings retired from the format are removed on arrival and counted in the response; any other unrecognised key is refused.'),
 });
 
-/**
- * Validation schema for updating a template.
- */
+// Update: same ingress as create — an older document is stripped, not refused.
 export const UpdateTemplateSchema = CreateTemplateSchema.partial();

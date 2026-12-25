@@ -1426,7 +1426,7 @@ neither is left blank. `[more]` marks a column whose source comment runs past
 | `cover_crop` | text |  |  |  | Media Studio (cover crop) — the crop transform applied to the SOURCE image (cover_photo_id), in source-pixel coords. **[more]** |
 | `cover_image_key` | text |  |  |  | Media Studio (cover crop) — R2 key of the baked cropped derivative (JPEG, 2048px long edge). |
 | `unit` | text |  |  |  | Suite / unit designation of the ONE subject property ("Suite 200"). Not a link to `inspection_units` and nothing to do with per-unit mode. |
-| `property_type` | text |  |  | `single_family, multi_unit, commercial` | Decides what the report becomes: resolveReportTier() reads it to tell commercial from residential, section applicability filters on it, and the editor's Property Info preset resolves only when it is 'commercial'. **[more]** |
+| `property_type` | text |  |  | `single_family, multi_unit, commercial` | Decides what the report becomes: resolveReportTier() reads it to tell commercial from residential, and the editor's Property Info preset resolves only when it is 'commercial'. **[more]** |
 | `commercial_subtype` | text |  |  |  | Plain text because org-custom subtypes live alongside the platform ids. Meaningful only when property_type = 'commercial': it selects the editor's metadata preset (`commercial:<id>`). |
 | `report_tier` | text |  |  | `light_commercial, full_pca` | Commercial PCA Phase T — report tier. Meaningful only for commercial inspections (NULL on residential/multi-unit). |
 | `county` | text |  |  |  | The county as the Property Facts strip edits it — written ONLY by updatePropertyFacts, never at intake. |
@@ -2756,7 +2756,7 @@ neither is left blank. `[more]` marks a column whose source comment runs past
 | `tenant_id` | text | NN IX FK→`tenants.id` |  |  | *Tenant isolation key. Every read and write must filter on it.* |
 | `name` | text | NN |  |  |  |
 | `version` | integer | NN | `1` |  | *An integer value.* |
-| `schema` | text | NN |  |  | The LIVE authoring structure (TemplateSchemaV2 — sections, items, rating system, applicability), revalidated on every save. **[more]** |
+| `schema` | text | NN |  |  | The LIVE authoring structure (TemplateSchemaV2 — sections, items, rating system), revalidated on every save. **[more]** |
 | `created_at` | integer | NN |  |  | *Creation time, epoch milliseconds.* |
 | `rating_system_id` | text | IX |  |  | Sprint 2 S2-1 — selects the active rating system. Null = use tenant default. |
 | `property_type` | text |  |  |  | MIRRORS of `schema.propertyType` / `schema.commercialSubtype`, recomputed by deriveTemplateMirrorColumns on every create and every schema-bearing update — the schema is the source of truth, these can never be edited apart from it, and the subtype is forced NULL unless the type is 'commercial'. **[more]** |

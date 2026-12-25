@@ -57,7 +57,7 @@ function templateWithItemOptions(options: Record<string, unknown>) {
  * rather than a loosening of this check: each described a per-TEMPLATE
  * multi-unit model that lost to a per-INSPECTION one.
  *
- *   sectionAssignments      restated the section-level `defaultScope`
+ *   sectionAssignments      restated a section-level scope (also deleted, #523)
  *   itemAssignments         put item scope in a map outside the items
  *   propertyMetadataFields  superseded by the commercial subtype presets
  *   structure               superseded by UnitsManager's bulk-create form

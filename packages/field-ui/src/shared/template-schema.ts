@@ -369,9 +369,9 @@ export interface TemplateSchemaV2 {
      * It took `TemplateBuilding` and `TemplateUnit` with it; nothing imported
      * either.
      *
-     * `sectionAssignments` restated, as two arrays of ids, exactly what the
-     * section-level `defaultScope: 'common' | 'unit'` already says per section —
-     * and that one is accepted by the validator and read by the editor.
+     * `sectionAssignments` restated, as two arrays of ids, exactly what a
+     * section-level scope would say per section. That field is gone too
+     * (#523): per-unit structure lives on the inspection, not the template.
      *
      * `itemAssignments` was a `Record<sectionId, itemIds[]>` map living outside
      * the items it described. Item-level scope belongs on the item, in the same

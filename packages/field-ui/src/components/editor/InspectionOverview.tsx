@@ -105,8 +105,7 @@ export function InspectionOverview({
                 />
             </div>
             {/* Commercial PCA Phase T — subtype + report tier selectors. Gated on
-                the same propertyType === 'commercial' flag section-applicability.ts
-                uses to decide PCA-only sections apply. Sits above the narrative
+                propertyType === 'commercial'. Sits above the narrative
                 panel so the subtype (which the Building Profile / cost tables key
                 off) is set before the inspector writes narrative for a tier. */}
             {isCommercial ? (

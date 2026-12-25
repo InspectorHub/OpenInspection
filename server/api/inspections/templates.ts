@@ -8,6 +8,7 @@ import { requireCapability } from '../../lib/middleware/require-capability';
 import { auditFromContext } from '../../lib/audit';
 import { paginationQuerySchema, PaginatedMetaSchema, buildMeta } from '../../lib/validations/pagination.schema';
 import { CreateTemplateSchema, UpdateTemplateSchema } from '../../lib/validations/template.schema';
+import { countRetiredTemplateKeys } from '../../lib/validations/template-retired-keys';
 import { createApiResponseSchema, SuccessResponseSchema } from '../../lib/validations/shared.schema';
 import { withMcpMetadata } from '../../lib/route-metadata-standards';
 import { getDrizzle } from '../../lib/route-helpers';
@@ -181,7 +182,10 @@ const createTemplateRoute = createRoute(withMcpMetadata({
         201: {
             content: {
                 'application/json': {
-                    schema: createApiResponseSchema(z.object({ template: z.unknown() })),
+                    schema: createApiResponseSchema(z.object({
+                        template: z.unknown(),
+                        retiredSettingsRemoved: z.number().int().min(0).describe('How many settings retired from the template format were removed from the submitted document on arrival; 0 when the document carried none.'),
+                    })),
                 },
             },
             description: 'Created',
@@ -218,7 +222,10 @@ const updateTemplateRoute = createRoute(withMcpMetadata({
         200: {
             content: {
                 'application/json': {
-                    schema: createApiResponseSchema(z.object({ template: z.unknown() })),
+                    schema: createApiResponseSchema(z.object({
+                        template: z.unknown(),
+                        retiredSettingsRemoved: z.number().int().min(0).describe('How many settings retired from the template format were removed from the submitted document on arrival; 0 when the document carried none or no schema was sent.'),
+                    })),
                 },
             },
             description: 'Success',
@@ -291,24 +298,30 @@ app.openapi(getTemplateRoute, async (c) => {
 });
 app.openapi(createTemplateRoute, async (c) => {
     const body = c.req.valid('json');
+    // Validation stripped any retired settings from the document; recount
+    // them on the raw body so the response can say what was removed.
+    const raw = await c.req.json().catch(() => null) as { schema?: unknown } | null;
+    const retiredSettingsRemoved = countRetiredTemplateKeys(raw?.schema);
     const service = c.var.services.template;
     const template = await service.createTemplate(c.get('tenantId'), body.name, body.schema);
     auditFromContext(c, 'template.create', 'template', {
         entityId: template.id,
         metadata: { name: template.name },
     });
-    return c.json({ success: true, data: { template } }, 201);
+    return c.json({ success: true, data: { template, retiredSettingsRemoved } }, 201);
 });
 app.openapi(updateTemplateRoute, async (c) => {
     const { id } = c.req.valid('param');
     const body = c.req.valid('json');
+    const raw = await c.req.json().catch(() => null) as { schema?: unknown } | null;
+    const retiredSettingsRemoved = countRetiredTemplateKeys(raw?.schema);
     const service = c.var.services.template;
     const template = await service.updateTemplate(id, c.get('tenantId'), body.name, body.schema, body.defaultProfileId);
     auditFromContext(c, 'template.update', 'template', {
         entityId: id,
         metadata: { name: template.name },
     });
-    return c.json({ success: true, data: { template } }, 200);
+    return c.json({ success: true, data: { template, retiredSettingsRemoved } }, 200);
 });
 app.openapi(deleteTemplateRoute, async (c) => {
     const { id } = c.req.valid('param');

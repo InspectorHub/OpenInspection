@@ -145,8 +145,8 @@ export const inspections = sqliteTable('inspections', {
     // the inspection read schema — the report's facts banner does not carry it.
     unit:                text('unit'),
     // Decides what the report becomes: resolveReportTier() reads it to tell
-    // commercial from residential, section applicability filters on it, and the
-    // editor's Property Info preset resolves only when it is 'commercial'.
+    // commercial from residential, and the editor's Property Info preset
+    // resolves only when it is 'commercial'.
     // Every writer validates against this list and null means unclassified. The enum is type-level only (no DDL), so a row written
     // before the lists were unified can still hold another value: readers compare with equality and must not assume the enum.
     propertyType:        text('property_type', { enum: [...INSPECTION_PROPERTY_TYPES] }),

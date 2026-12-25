@@ -82,7 +82,8 @@ Both draw the same picture. They differ on the questions that are not about draw
 
 What `parentId` cannot express is decorative indentation — *visually deeper but not
 belonging to the row above*. That is a layout concern, it belongs with things like
-`TemplateSection.alwaysPageBreak`, and no product surface asks for it.
+`TemplateSection.alwaysPageBreak` (authored from the section header in the
+template editor), and no product surface asks for decorative indentation.
 
 A third field distinguishing a sub-component from a qualifier (`relation: 'component'
 | 'qualifier'`) was considered and deliberately **not** added: nothing renders or
@@ -242,9 +243,10 @@ one.
   correct without a second code path.
   **Assert computed width, not the presence of a class**: "the row has `pl-6`" is green
   for an implementation whose `pl-6` is being overridden.
-- **Outline numbers (`A`, `A.1`, `A.1.a`) are derived and never stored.**
-  `TemplateItem.number` is a separate, author-written field, and the two must not
-  compete. The derived badge is suppressed when a label *already prints that exact
+- **Outline numbers (`A`, `A.1`, `A.1.a`) are derived and never stored.** There
+  is no author-written display number to compete with them — that field was
+  deleted with the other retired template settings (#523), and an older
+  document still carrying one has it stripped on arrival. The derived badge is suppressed when a label *already prints that exact
   enumerator* — a statutory item's text is the authority's printed wording and is not
   ours to edit, so a derived `A` beside `A. Foundations` would read `AA. Foundations` on
   every row at once. Suppression is conditional on equality, so a label whose own

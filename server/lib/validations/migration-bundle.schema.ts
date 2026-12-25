@@ -19,6 +19,7 @@ import {
     type MigrationBundleV1,
 } from '../migration-intake/bundle';
 import { TemplateSchemaV2Schema } from './template.schema';
+import { stripRetiredTemplateKeys } from './template-retired-keys';
 
 const droppedEntrySchema = z.object({
     /** A path into the source, e.g. `sections[3].items[7]`. */
@@ -175,9 +176,47 @@ const MigrationBundleV1Schema = z.object({
  */
 export function parseMigrationBundle(
     input: unknown,
-): { ok: true; bundle: MigrationBundleV1 } | { ok: false; issues: string[] } {
-    const parsed = MigrationBundleV1Schema.safeParse(input);
-    if (parsed.success) return { ok: true, bundle: parsed.data as MigrationBundleV1 };
+): { ok: true; bundle: MigrationBundleV1; retiredSettingsRemoved: number } | { ok: false; issues: string[] } {
+    // A bundle converted from an older export can carry template settings
+    // retired from the format (#523). Strip exactly those keys from each
+    // template document before the strict validation, and carry the count
+    // as a manifest warning: the warning is stored with the batch and shown
+    // on the import preview, which is where the operator decides whether
+    // the conversion is acceptable. Any other unrecognised key still fails.
+    let retiredSettingsRemoved = 0;
+    let candidate: unknown = input;
+    if (typeof input === 'object' && input !== null && !Array.isArray(input)) {
+        const record = input as Record<string, unknown>;
+        if (Array.isArray(record.templates)) {
+            let changed = false;
+            const templates = record.templates.map((template) => {
+                if (typeof template !== 'object' || template === null || Array.isArray(template)) return template;
+                const entry = template as Record<string, unknown>;
+                const { value, removed } = stripRetiredTemplateKeys(entry.schema);
+                if (removed === 0) return template;
+                retiredSettingsRemoved += removed;
+                changed = true;
+                return { ...entry, schema: value };
+            });
+            if (changed) candidate = { ...record, templates };
+        }
+    }
+    const parsed = MigrationBundleV1Schema.safeParse(candidate);
+    if (parsed.success) {
+        const bundle = parsed.data as MigrationBundleV1;
+        if (retiredSettingsRemoved > 0) {
+            bundle.manifest.warnings = [
+                ...bundle.manifest.warnings,
+                {
+                    code: 'retired-template-settings-removed',
+                    message: retiredSettingsRemoved === 1
+                        ? '1 retired template setting was removed during import. It is no longer part of the template format and nothing reads it.'
+                        : `${retiredSettingsRemoved} retired template settings were removed during import. They are no longer part of the template format and nothing reads them.`,
+                },
+            ];
+        }
+        return { ok: true, bundle, retiredSettingsRemoved };
+    }
     return {
         ok: false,
         issues: parsed.error.issues.map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`),

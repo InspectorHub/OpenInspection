@@ -53,3 +53,37 @@ test("typing in the disclaimer input calls updateSections", () => {
   });
   expect(updateSections).toHaveBeenCalledTimes(1);
 });
+
+test("the page-break toggle reflects alwaysPageBreak and writes it through updateSections", () => {
+  const updateSections = vi.fn();
+  render(
+    <SectionAuthorHeader
+      section={{ ...section, alwaysPageBreak: true }}
+      activeSection={0}
+      renameSection={() => {}}
+      updateSections={updateSections}
+    />
+  );
+  const toggle = screen.getByLabelText("Page break before this section") as HTMLInputElement;
+  expect(toggle.checked).toBe(true);
+  fireEvent.click(toggle);
+  expect(updateSections).toHaveBeenCalledTimes(1);
+  // The updater mutates the active section in place, like the disclaimer
+  // editor above it; run it the way the parent does and read the result.
+  const sections = [{ ...section, alwaysPageBreak: true }];
+  updateSections.mock.calls[0][0](sections);
+  expect(sections[0].alwaysPageBreak).toBe(false);
+});
+
+test("the page-break toggle is unchecked when the section does not carry the flag", () => {
+  render(
+    <SectionAuthorHeader
+      section={section}
+      activeSection={0}
+      renameSection={() => {}}
+      updateSections={() => {}}
+    />
+  );
+  const toggle = screen.getByLabelText("Page break before this section") as HTMLInputElement;
+  expect(toggle.checked).toBe(false);
+});

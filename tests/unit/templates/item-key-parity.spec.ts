@@ -10,7 +10,7 @@
 import { describe, it, expect } from 'vitest';
 // @ts-expect-error -- a gate script is plain .mjs and ships no declarations;
 // the comparator under test is the whole reason it is importable at all.
-import { compareKeySets } from '../../../scripts/check-item-key-parity.mjs';
+import { compareKeySets, retiredKeyHits } from '../../../scripts/check-item-key-parity.mjs';
 
 describe('compareKeySets', () => {
     it('reports a key the mirror is missing and did not declare skipped', () => {
@@ -63,5 +63,41 @@ describe('compareKeySets', () => {
             authority: ['id'],
             mirror: { name: 'SchemaItem', keys: [], skips: {} },
         })).toThrow(/key set is empty/i);
+    });
+});
+
+describe('stale skips and retired keys (#523)', () => {
+    it('reports a declared skip for a key the authority no longer has', () => {
+        // How the retired `number`/`icon` skips outlived the fields: the
+        // authority dropped them, the excuse stayed, and nothing complained.
+        const problems = compareKeySets({
+            authority: ['id', 'label'],
+            mirror: { name: 'FormField', keys: ['id', 'label'], skips: { ghost: 'drawn elsewhere' } },
+        });
+        expect(problems.some((p: string) => p.includes('stale skip'))).toBe(true);
+    });
+
+    it('reports a retired key even when every mirror agrees on it', () => {
+        const problems = compareKeySets({
+            authority: ['id', 'label', 'number'],
+            mirror: { name: 'ITEM_KEYS', keys: ['id', 'label', 'number'], skips: {} },
+        });
+        expect(problems.some((p: string) => p.includes('retired'))).toBe(true);
+    });
+
+    it('retiredKeyHits flags member, allowlist and assignment declarations', () => {
+        expect(retiredKeyHits('interface S {\n  icon?: string;\n}')).toHaveLength(1);
+        expect(retiredKeyHits("const SECTION_KEYS = [\n    'applicableTo',\n];")).toHaveLength(1);
+        expect(retiredKeyHits('base.number = item.number;')).toHaveLength(1);
+        expect(retiredKeyHits('  defaultScope: z.string(),')).toHaveLength(1);
+    });
+
+    it('retiredKeyHits accepts prose, the strip list, and the numeric item type', () => {
+        // The deletion may be explained in comments; the ingress strip list
+        // is the one allowed declaration; 'number' as an item TYPE is live.
+        expect(retiredKeyHits('// icon and number were deleted in #523\nconst x = 1;')).toEqual([]);
+        expect(retiredKeyHits("const RETIRED_SECTION_KEYS = ['applicableTo', 'icon'] as const;")).toEqual([]);
+        expect(retiredKeyHits("type: z.literal('number'),")).toEqual([]);
+        expect(retiredKeyHits("const ITEM_TYPES = ['rich', 'number'] as const;")).toEqual([]);
     });
 });

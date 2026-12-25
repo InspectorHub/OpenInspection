@@ -6745,7 +6745,7 @@
                 "additionalProperties": false
               }
             ],
-            "description": "Template checklist definition in the v2 schema format, sent as an object or as a JSON string that is parsed and validated."
+            "description": "Template checklist definition in the v2 schema format, sent as an object or as a JSON string that is parsed and validated. Settings retired from the format are removed on arrival and counted in the response; any other unrecognised key is refused."
           }
         },
         "required": [
@@ -30535,7 +30535,7 @@
                 "additionalProperties": false
               }
             ],
-            "description": "Template checklist definition in the v2 schema format, sent as an object or as a JSON string that is parsed and validated."
+            "description": "Template checklist definition in the v2 schema format, sent as an object or as a JSON string that is parsed and validated. Settings retired from the format are removed on arrival and counted in the response; any other unrecognised key is refused."
           }
         },
         "description": "The template fields to change; omitted fields are left as they are."

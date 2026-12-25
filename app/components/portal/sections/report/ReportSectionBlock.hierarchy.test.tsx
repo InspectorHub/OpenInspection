@@ -10,7 +10,7 @@ const item = (id: string, label: string, parentId: string | null): ReportItem =>
 });
 
 const sectionOf = (items: ReportItem[]): ReportSection => ({
-  id: 's1', title: 'Roof', icon: null, defectCount: 0,
+  id: 's1', title: 'Roof', defectCount: 0,
   disclaimerText: null, alwaysPageBreak: false, items,
 });
 
