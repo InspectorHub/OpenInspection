@@ -340,8 +340,34 @@ describe('InspectionService — Media Center (Round-2 backlog #9)', () => {
         // Control: a valid reorder of the keyed photos works and the clip keeps its place.
         await svc.reorderItemPhotos(INSPECTION_ID, TENANT, 'item-cover', ['b', 'a']);
         const row = await testDb.select().from(schema.inspectionResults).get();
-        const data = typeof row!.data === 'string' ? JSON.parse(row!.data) : row!.data;
-        expect((data['item-cover'].photos as Array<{ key: string; mediaId?: string }>).map(p => p.mediaId ?? p.key)).toEqual(['b', 'm1', 'a']);
+        // The column is mode:'json', so the stored value reads back as the map itself, never a string.
+        expect(typeof row!.data).toBe('object');
+        const data = row!.data as Record<string, { photos: Array<{ key: string; mediaId?: string }> }>;
+        expect(data['item-cover']!.photos.map(p => p.mediaId ?? p.key)).toEqual(['b', 'm1', 'a']);
+    });
+
+    it('photo mutations store the results map itself, and a legacy double-encoded row is read and rewritten as the map', async () => {
+        // The shape the old stringify-then-Drizzle write left behind: the JSON column
+        // holds a string, so the row reads back as a string holding the map.
+        const legacy = { 'item-cover': { photos: [{ key: 'a' }, { key: 'b' }] }, 'item-panel': { photos: [] } };
+        await testDb.insert(schema.inspectionResults).values({
+            id: 'res-legacy', tenantId: TENANT, inspectionId: INSPECTION_ID,
+            data: JSON.stringify(legacy) as never, lastSyncedAt: new Date(),
+        });
+        const seeded = await testDb.select().from(schema.inspectionResults).get();
+        expect(typeof seeded!.data).toBe('string');
+
+        await svc.reorderItemPhotos(INSPECTION_ID, TENANT, 'item-cover', ['b', 'a']);
+        let row = await testDb.select().from(schema.inspectionResults).get();
+        expect(typeof row!.data).toBe('object');
+        expect((row!.data as typeof legacy)['item-cover'].photos.map(p => p.key)).toEqual(['b', 'a']);
+
+        await svc.moveItemPhoto(INSPECTION_ID, TENANT, 'item-cover', 0, 'item-panel');
+        row = await testDb.select().from(schema.inspectionResults).get();
+        expect(typeof row!.data).toBe('object');
+        const data = row!.data as typeof legacy;
+        expect(data['item-cover'].photos.map(p => p.key)).toEqual(['a']);
+        expect(data['item-panel'].photos.map(p => p.key)).toEqual(['b']);
     });
 
     it('tenant isolation — pool rows for another tenant are invisible to attach/list/delete', async () => {

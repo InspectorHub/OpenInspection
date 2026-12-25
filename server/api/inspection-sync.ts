@@ -15,6 +15,7 @@ import { resolvePrimaryReportId } from '../lib/inspection/reports';
 import { r2Delete } from '../lib/r2/objects';
 import { loadFrozenFileKeys } from '../lib/report-snapshot';
 import { normalizeStoredJson } from '../lib/stored-json';
+import { parseResultData } from '../lib/inspection/results-data';
 import type { DrizzleD1Database } from 'drizzle-orm/d1';
 
 /**
@@ -134,7 +135,7 @@ if (!insp) throw Errors.NotFound('Inspection not found');
 const { row } = await primaryResults(db, tenantId, id);
 if (!row) throw Errors.NotFound('Results not found');
 
-const data = row.data as Record<string, { photos?: Array<{ key: string }> }>;
+const data = parseResultData<Record<string, { photos?: Array<{ key: string }> }>>(row.data);
 const photos = data[itemId]?.photos ?? [];
 if (photoIndex >= photos.length) throw Errors.NotFound('Photo index out of range');
 
@@ -168,7 +169,7 @@ const insp = await db.select().from(inspections)
 if (!insp) throw Errors.NotFound('Inspection not found');
 
 const { reportId, row } = await primaryResults(db, tenantId, id);
-const data = (row?.data as Record<string, unknown>) ?? {};
+const data = parseResultData<Record<string, unknown>>(row?.data);
 data['_inspector_signature'] = { signatureBase64, signedAt, updatedAt: signedAt };
 
 if (row) {

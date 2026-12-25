@@ -13,7 +13,7 @@ import type { ScopedDB } from '../../lib/db/scoped';
 import { InspectionSubService } from './base';
 import type { InspectionService } from '../inspection.service';
 import { r2Keys, photoMediaId } from '../../lib/r2-keys';
-import { parseResultData } from './inspection-photo-pool.service';
+import { parseResultData } from '../../lib/inspection/results-data';
 import { isExistingDerivative } from '../../lib/media/derivative-key';
 
 
@@ -178,16 +178,14 @@ export class InspectionPhotoService extends InspectionSubService {
         const db = this.getDrizzle();
         const { row } = await resolveAddressedResultsRow(db, tenantId, inspectionId, reportId);
         if (!row) throw Errors.NotFound('Results not found');
-        const data: Record<string, { photos?: { key: string }[] }> = typeof row.data === 'string'
-            ? JSON.parse(row.data)
-            : (row.data as Record<string, { photos?: { key: string }[] }>);
+        const data = parseResultData<Record<string, { photos?: { key: string }[] }>>(row.data);
         const key = sectionId ? findingKey(DEFAULT_UNIT, sectionId, itemId) : itemId;
         const entry = data[key] ?? data[itemId];
         if (!entry?.photos) throw Errors.BadRequest('no photos for item');
         entry.photos = transform(entry.photos);
         data[key] = entry;
         await db.update(inspectionResults)
-            .set({ data: JSON.stringify(data), lastSyncedAt: new Date() })
+            .set({ data: data as unknown as object, lastSyncedAt: new Date() })
             .where(and(eq(inspectionResults.id, row.id), eq(inspectionResults.tenantId, tenantId)));
     }
 
@@ -264,9 +262,7 @@ export class InspectionPhotoService extends InspectionSubService {
         const db = this.getDrizzle();
         const { row: rowSel } = await resolveAddressedResultsRow(db, tenantId, inspectionId, reportId);
         if (!rowSel) throw Errors.NotFound('Results not found');
-        const data: Record<string, { photos?: PhotoEntry[] }> = typeof rowSel.data === 'string'
-            ? JSON.parse(rowSel.data)
-            : (rowSel.data as Record<string, { photos?: PhotoEntry[] }>);
+        const data = parseResultData<Record<string, { photos?: PhotoEntry[] }>>(rowSel.data);
         const fromKey = fromSectionId ? findingKey(DEFAULT_UNIT, fromSectionId, fromItemId) : fromItemId;
         const toKey   = toSectionId   ? findingKey(DEFAULT_UNIT, toSectionId, toItemId)     : toItemId;
         const fromEntry = data[fromKey] ?? data[fromItemId];
@@ -276,7 +272,7 @@ export class InspectionPhotoService extends InspectionSubService {
         data[fromKey] = { ...fromEntry, photos: moved.from };
         data[toKey]   = { ...toEntry,   photos: moved.to };
         await db.update(inspectionResults)
-            .set({ data: JSON.stringify(data), lastSyncedAt: new Date() })
+            .set({ data: data as unknown as object, lastSyncedAt: new Date() })
             .where(and(eq(inspectionResults.id, rowSel.id), eq(inspectionResults.tenantId, tenantId)));
         return { toItemId, photoIndex: moved.to.length - 1 };
     }

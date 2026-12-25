@@ -21,6 +21,7 @@ import { createTestDb, setupSchema } from '../db';
 import * as schema from '../../../server/lib/db/schema';
 import { inspectionResults } from '../../../server/lib/db/schema';
 import { findingsForUnit } from '@core/field-ui/shared/finding-key';
+import { parseResultData } from '../../../server/lib/inspection/results-data';
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
 
 const TENANT = '00000000-0000-0000-0000-000000000099';
@@ -65,7 +66,7 @@ describe('GET /inspections/:id/results — ?scope read-slicing (Phase U C-lazy)'
         const row = await testDb.select().from(inspectionResults)
             .where(and(eq(inspectionResults.inspectionId, INSPECTION), eq(inspectionResults.tenantId, TENANT)))
             .get();
-        const data = (row?.data || {}) as Record<string, unknown>;
+        const data = parseResultData<Record<string, unknown>>(row?.data);
         return scope ? findingsForUnit(data, scope) : data;
     }
 
@@ -90,5 +91,14 @@ describe('GET /inspections/:id/results — ?scope read-slicing (Phase U C-lazy)'
         const out = await readResults();
         expect(Object.keys(out).sort()).toEqual(['_default:s1:i1', 'u1:s1:i1', 'u2:s1:i1']);
         expect(out).toEqual(DATA);
+    });
+
+    it('a legacy double-encoded row still answers the map, not a string', async () => {
+        // The shape the old photo-mutation write left: the JSON column holds a string.
+        await testDb.update(inspectionResults).set({ data: JSON.stringify(DATA) as never });
+        const row = await testDb.select().from(inspectionResults).get();
+        expect(typeof row!.data).toBe('string');
+        expect(await readResults()).toEqual(DATA);
+        expect(Object.keys(await readResults('_default'))).toEqual(['_default:s1:i1']);
     });
 });

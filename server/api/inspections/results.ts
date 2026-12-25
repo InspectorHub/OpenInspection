@@ -12,6 +12,7 @@ import { findingsForUnit } from '@core/field-ui/shared/finding-key';
 import { applyResultsBatch } from '../../services/inspection-results.service';
 import { resolveAddressedResultsRow } from '../../lib/inspection/reports';
 import { getDrizzle } from '../../lib/route-helpers';
+import { parseResultData } from '../../lib/inspection/results-data';
 import {
     getPropertyFactsRoute, updatePropertyFactsRoute, updatePcaNarrativeRoute, autofillPropertyFactsRoute, getResultsRoute, updateTemplateSnapshotRoute,
     switchRatingSystemRoute, aggregateRecommendationsRoute, preflightRoute, resultsBatchRoute,
@@ -90,7 +91,8 @@ app.openapi(getResultsRoute, async (c) => {
     // The addressed report's findings (the named report, or the primary):
     // an inspection-keyed read returns whichever report row comes first.
     const { row: results } = await resolveAddressedResultsRow(db, c.get('tenantId'), id, reportId);
-    const data = (results?.data || {}) as Record<string, unknown>;
+    // A row a photo mutation once wrote double-encoded reads back as a string; answer the map either way.
+    const data = parseResultData<Record<string, unknown>>(results?.data);
     // Phase U — read-slice to one scope's findings when requested; no scope
     // ⇒ full map, unchanged. Write model (Yjs/DO) is untouched.
     const sliced = scope ? findingsForUnit(data, scope) : data;
@@ -123,7 +125,7 @@ app.openapi(aggregateRecommendationsRoute, async (c) => {
 
     const db = getDrizzle(c);
     const { row } = await resolveAddressedResultsRow(db, tenantId, id, reportId);
-    const { items, totals } = aggregateAttachedRecommendations(row?.data as Record<string, unknown> | undefined);
+    const { items, totals } = aggregateAttachedRecommendations(parseResultData<Record<string, unknown>>(row?.data));
     return c.json({ success: true as const, data: { items, totals } }, 200);
 });
 app.openapi(preflightRoute, async (c) => {

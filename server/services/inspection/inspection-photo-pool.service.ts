@@ -12,13 +12,9 @@ import { templateSnapshotSectionsOrNone } from './shared';
 import type { InspectionService } from '../inspection.service';
 import { r2Keys } from '../../lib/r2-keys';
 import { loadFrozenFileKeys } from '../../lib/report-snapshot';
+import { parseResultData } from '../../lib/inspection/results-data';
 
-/** D1's JSON column comes back as a string (D1) or a parsed object (driver
- *  cache). Normalize either into a record; an empty object when absent. */
-export function parseResultData<T = Record<string, never>>(data: unknown): T {
-    if (!data) return {} as T;
-    return (typeof data === 'string' ? JSON.parse(data) : data) as T;
-}
+export { parseResultData };
 
 /**
  * Loose-pool + Media Center slice of the inspection photo service.
