@@ -16,6 +16,7 @@ import { isKnownCmd } from '../../server/lib/sync-events/cmd-envelope';
 vi.mock('../../server/services/starter-content.service', () => ({
     seedStarterContent: vi.fn(async () => ({
         inspectionTemplatesSeeded: 7,
+        inspectionTemplatesUpgraded: 0,
         agreementTemplatesSeeded: 1,
         cannedCommentsSeeded: 254,
         eventTypesSeeded: 3,

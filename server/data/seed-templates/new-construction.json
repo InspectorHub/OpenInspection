@@ -28,7 +28,7 @@
                   "id": "ri_lot_grading_ok",
                   "title": "Condition",
                   "comment": "Lot Grading & Drainage was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -78,7 +78,7 @@
                   "id": "ri_foundation_walls_ok",
                   "title": "Condition",
                   "comment": "Foundation Walls (visible) was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -128,7 +128,7 @@
                   "id": "ri_waterproofing_ok",
                   "title": "Condition",
                   "comment": "Foundation Waterproofing was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -178,7 +178,7 @@
                   "id": "ri_anchor_bolts_ok",
                   "title": "Condition",
                   "comment": "Anchor Bolts / Hold-downs was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -234,7 +234,7 @@
                   "id": "ri_floor_joists_ok",
                   "title": "Condition",
                   "comment": "Floor Joists & Subfloor was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -284,7 +284,7 @@
                   "id": "ri_wall_framing_ok",
                   "title": "Condition",
                   "comment": "Wall Studs & Plates was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -334,7 +334,7 @@
                   "id": "ri_headers_ok",
                   "title": "Condition",
                   "comment": "Headers & Lintels was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -384,7 +384,7 @@
                   "id": "ri_roof_framing_ok",
                   "title": "Condition",
                   "comment": "Roof Trusses / Rafters was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -434,7 +434,7 @@
                   "id": "ri_sheathing_ok",
                   "title": "Condition",
                   "comment": "Wall & Roof Sheathing was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -484,7 +484,7 @@
                   "id": "ri_fasteners_ok",
                   "title": "Condition",
                   "comment": "Nail Patterns & Fasteners was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -540,7 +540,7 @@
                   "id": "ri_house_wrap_ok",
                   "title": "Condition",
                   "comment": "House Wrap / Weather Barrier was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -590,7 +590,7 @@
                   "id": "ri_window_flashing_ok",
                   "title": "Condition",
                   "comment": "Window Rough Openings & Flashing was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -640,7 +640,7 @@
                   "id": "ri_door_flashing_ok",
                   "title": "Condition",
                   "comment": "Door Rough Openings & Flashing was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -690,7 +690,7 @@
                   "id": "ri_roof_underlay_ok",
                   "title": "Condition",
                   "comment": "Roof Underlayment / Ice & Water was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -746,7 +746,7 @@
                   "id": "ri_supply_lines_ok",
                   "title": "Condition",
                   "comment": "Supply Line Materials & Routing was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -796,7 +796,7 @@
                   "id": "ri_dwv_ok",
                   "title": "Condition",
                   "comment": "Drain / Waste / Vent (DWV) was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -846,7 +846,7 @@
                   "id": "ri_pressure_test_ok",
                   "title": "Condition",
                   "comment": "Pressure Test Verification was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -896,7 +896,7 @@
                   "id": "ri_shut_offs_ok",
                   "title": "Condition",
                   "comment": "Shut-off Valve Locations was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -952,7 +952,7 @@
                   "id": "ri_panel_location_ok",
                   "title": "Condition",
                   "comment": "Service Panel Location & Size was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -1002,7 +1002,7 @@
                   "id": "ri_wire_routing_ok",
                   "title": "Condition",
                   "comment": "Wire Routing & Stapling was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -1052,7 +1052,7 @@
                   "id": "ri_box_install_ok",
                   "title": "Condition",
                   "comment": "Receptacle / Switch Box Install was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -1102,7 +1102,7 @@
                   "id": "ri_grounding_ok",
                   "title": "Condition",
                   "comment": "Grounding & Bonding was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -1158,7 +1158,7 @@
                   "id": "ri_duct_install_ok",
                   "title": "Condition",
                   "comment": "Ductwork Installation & Sealing was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -1208,7 +1208,7 @@
                   "id": "ri_register_loc_ok",
                   "title": "Condition",
                   "comment": "Register / Return Locations was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -1258,7 +1258,7 @@
                   "id": "ri_equip_pad_ok",
                   "title": "Condition",
                   "comment": "Equipment Pad / Platform was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -1314,7 +1314,7 @@
                   "id": "ri_air_seal_ok",
                   "title": "Condition",
                   "comment": "Air Sealing at Penetrations was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -1364,7 +1364,7 @@
                   "id": "ri_fire_caulk_ok",
                   "title": "Condition",
                   "comment": "Fire Caulk at Plates / Penetrations was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -1414,7 +1414,7 @@
                   "id": "ri_blocking_ok",
                   "title": "Condition",
                   "comment": "Blocking for Fixtures was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [

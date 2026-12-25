@@ -27,7 +27,7 @@
                   "id": "ri_install_year_ok",
                   "title": "Condition",
                   "comment": "Original Installation Year was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -77,7 +77,7 @@
                   "id": "ri_last_pump_ok",
                   "title": "Condition",
                   "comment": "Last Pump-Out Date was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -127,7 +127,7 @@
                   "id": "ri_permit_records_ok",
                   "title": "Condition",
                   "comment": "Permit / As-Built Records was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -183,7 +183,7 @@
                   "id": "ri_tank_material_ok",
                   "title": "Condition",
                   "comment": "Tank Material (Concrete/Plastic/Steel) was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -233,7 +233,7 @@
                   "id": "ri_tank_capacity_ok",
                   "title": "Condition",
                   "comment": "Tank Capacity (gal) was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -283,7 +283,7 @@
                   "id": "ri_tank_lid_ok",
                   "title": "Condition",
                   "comment": "Lid Condition & Risers was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -333,7 +333,7 @@
                   "id": "ri_baffles_ok",
                   "title": "Condition",
                   "comment": "Inlet / Outlet Baffles was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -383,7 +383,7 @@
                   "id": "ri_scum_layer_ok",
                   "title": "Condition",
                   "comment": "Scum Layer Depth was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -433,7 +433,7 @@
                   "id": "ri_sludge_depth_ok",
                   "title": "Condition",
                   "comment": "Sludge Depth Measurement was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -489,7 +489,7 @@
                   "id": "ri_dbox_ok",
                   "title": "Condition",
                   "comment": "Distribution Box Condition was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -539,7 +539,7 @@
                   "id": "ri_d_lines_ok",
                   "title": "Condition",
                   "comment": "Distribution Lines / Headers was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -589,7 +589,7 @@
                   "id": "ri_pump_chamber_ok",
                   "title": "Condition",
                   "comment": "Pump Chamber (if applicable) was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -645,7 +645,7 @@
                   "id": "ri_field_visible_ok",
                   "title": "Condition",
                   "comment": "Field Surface Condition was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -695,7 +695,7 @@
                   "id": "ri_ponding_ok",
                   "title": "Condition",
                   "comment": "Ponding / Surface Effluent was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -745,7 +745,7 @@
                   "id": "ri_vegetation_ok",
                   "title": "Condition",
                   "comment": "Unusual Vegetation Patterns was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -795,7 +795,7 @@
                   "id": "ri_setback_ok",
                   "title": "Condition",
                   "comment": "Setback from Wells/Property Lines was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -851,7 +851,7 @@
                   "id": "ri_flow_test_ok",
                   "title": "Condition",
                   "comment": "Hydraulic Loading / Flow Test was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -901,7 +901,7 @@
                   "id": "ri_house_drain_ok",
                   "title": "Condition",
                   "comment": "House-to-Tank Sewer Drain Flow was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -951,7 +951,7 @@
                   "id": "ri_alarm_panel_ok",
                   "title": "Condition",
                   "comment": "Alarm Panel (advanced systems) was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -1007,7 +1007,7 @@
                   "id": "ri_pump_due_ok",
                   "title": "Condition",
                   "comment": "Pump-Out Recommended Within was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -1057,7 +1057,7 @@
                   "id": "ri_repairs_needed_ok",
                   "title": "Condition",
                   "comment": "Repairs Needed Before Sale was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [

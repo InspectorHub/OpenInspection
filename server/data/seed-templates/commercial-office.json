@@ -27,7 +27,7 @@
                   "id": "ri_site_grading_ok",
                   "title": "Condition",
                   "comment": "Grading & Drainage was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -68,7 +68,7 @@
                   "id": "ri_parking_ok",
                   "title": "Condition",
                   "comment": "Parking & Paving was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -109,7 +109,7 @@
                   "id": "ri_landscaping_ok",
                   "title": "Condition",
                   "comment": "Landscaping was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -156,7 +156,7 @@
                   "id": "ri_roof_c_ok",
                   "title": "Condition",
                   "comment": "Roof was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -197,7 +197,7 @@
                   "id": "ri_facade_ok",
                   "title": "Condition",
                   "comment": "Facade / Cladding was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -238,7 +238,7 @@
                   "id": "ri_windows_c_ok",
                   "title": "Condition",
                   "comment": "Windows & Glazing was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -285,7 +285,7 @@
                   "id": "ri_foundation_c_ok",
                   "title": "Condition",
                   "comment": "Foundation was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -326,7 +326,7 @@
                   "id": "ri_frame_c_ok",
                   "title": "Condition",
                   "comment": "Structural Frame was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -373,7 +373,7 @@
                   "id": "ri_hvac_c_ok",
                   "title": "Condition",
                   "comment": "HVAC was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -414,7 +414,7 @@
                   "id": "ri_elec_c_ok",
                   "title": "Condition",
                   "comment": "Electrical Service was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -455,7 +455,7 @@
                   "id": "ri_plumbing_c_ok",
                   "title": "Condition",
                   "comment": "Plumbing was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -496,7 +496,7 @@
                   "id": "ri_fire_ok",
                   "title": "Condition",
                   "comment": "Fire Protection was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -537,7 +537,7 @@
                   "id": "ri_elevator_ok",
                   "title": "Condition",
                   "comment": "Vertical Transportation was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -584,7 +584,7 @@
                   "id": "ri_data_cabling_ok",
                   "title": "Condition",
                   "comment": "Data cabling infrastructure was inspected and appears in serviceable condition. Cable management and labeling are adequate.",
-                  "default": true
+                  "default": false
                 },
                 {
                   "id": "ri_data_cabling_cat6",
@@ -640,7 +640,7 @@
                   "id": "ri_telco_room_ok",
                   "title": "Condition",
                   "comment": "Telecommunications room was inspected and appears in serviceable condition. Demarcation point and patch panels are organized.",
-                  "default": true
+                  "default": false
                 },
                 {
                   "id": "ri_telco_room_ventilated",
@@ -696,7 +696,7 @@
                   "id": "ri_server_cooling_ok",
                   "title": "Condition",
                   "comment": "Server room cooling system was inspected and appears in serviceable condition. Temperature and humidity levels are within acceptable ranges.",
-                  "default": true
+                  "default": false
                 },
                 {
                   "id": "ri_server_cooling_redundant",
@@ -758,7 +758,7 @@
                   "id": "ri_floors_c_ok",
                   "title": "Condition",
                   "comment": "Floors was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -799,7 +799,7 @@
                   "id": "ri_ceilings_c_ok",
                   "title": "Condition",
                   "comment": "Ceilings was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -840,7 +840,7 @@
                   "id": "ri_restrooms_ok",
                   "title": "Condition",
                   "comment": "Restrooms was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -887,7 +887,7 @@
                   "id": "ri_ada_parking_ok",
                   "title": "Condition",
                   "comment": "Accessible Parking was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -928,7 +928,7 @@
                   "id": "ri_ada_entry_ok",
                   "title": "Condition",
                   "comment": "Building Entry was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -975,7 +975,7 @@
                   "id": "ri_vt_cert",
                   "title": "Inspection certificate",
                   "comment": "Current elevator inspection certificate was observed and within its valid period.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -1022,7 +1022,7 @@
                   "id": "ri_sf_flatwork_ok",
                   "title": "Condition",
                   "comment": "Sidewalks, curbs, and drive aisles were inspected and appear in serviceable condition; stormwater drains freely toward designed collection points.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [

@@ -212,7 +212,7 @@
   "settings_data_import_choose_file": "Choose CSV file",
   "settings_data_import_file_hint": "Max 5 MB, UTF-8 encoded",
   "settings_data_bundled_heading": "Install what's new",
-  "settings_data_bundled_subtitle": "Adds the templates, comments, repair items and other starter content this release ships that this workspace does not have yet. Nothing you already have is changed.",
+  "settings_data_bundled_subtitle": "Adds the templates, comments, repair items and other starter content this release ships that this workspace does not have yet. Starter templates you have not edited are refreshed to this release; anything you changed is left as it is.",
   "settings_data_bundled_rename_note": "Items are matched by name. A template you renamed no longer matches, so it comes back as a second copy under its original name.",
   "settings_data_bundled_button": "Install what's new",
   "settings_data_bundled_button_busy": "Installing…",

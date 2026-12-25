@@ -28,7 +28,7 @@
                   "id": "ri_co_loc",
                   "title": "Location",
                   "comment": "Cleanout located and accessed for camera entry.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -69,7 +69,7 @@
                   "id": "ri_cap_ok",
                   "title": "Cap intact",
                   "comment": "Cleanout cap is intact and properly sealed.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [],
@@ -109,7 +109,7 @@
                   "id": "ri_pm_id",
                   "title": "Material identified",
                   "comment": "Sewer line material visually identified during scope.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -150,7 +150,7 @@
                   "id": "ri_root_none",
                   "title": "None observed",
                   "comment": "No root intrusion observed during camera inspection.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [],
@@ -193,7 +193,7 @@
                   "id": "ri_belly_none",
                   "title": "No belly",
                   "comment": "No significant belly or sag observed.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [],
@@ -227,7 +227,7 @@
                   "id": "ri_brk_none",
                   "title": "Intact",
                   "comment": "Pipe walls appear intact with no significant breaks observed.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [],
@@ -261,7 +261,7 @@
                   "id": "ri_blk_clear",
                   "title": "Clear flow",
                   "comment": "Line appears clear with normal flow characteristics.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [],
@@ -301,7 +301,7 @@
                   "id": "ri_ia_none",
                   "title": "None",
                   "comment": "No immediate action required at this time.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [],
@@ -335,7 +335,7 @@
                   "id": "ri_mon_ok",
                   "title": "Re-scope",
                   "comment": "Recommend re-scoping line in 2-3 years to monitor changes.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [],

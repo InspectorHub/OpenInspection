@@ -106,6 +106,42 @@
         "server/services/starter-content/fixtures/services.ts": "0b772d630f3fdb51ec318e12081d474ad0606a59dc94d6a8c1d2aa9806b21fe8",
         "server/services/starter-content/fixtures/tags.ts": "8781790524172b03c54cb18430631411bef99f56309f34a0b654f85c8c5124e6"
       }
+    },
+    "c4": {
+      "combined": "9fa40908aed9b6e293e3cf614e50222ae3391e72c86e0842bff4f45fbd34404f",
+      "files": {
+        "server/data/rating-system-seeds.ts": "e57db466b078548efb35f8b0ea9be83d4d9971593f4676d932bb0afdfed25cc5",
+        "server/data/seed-templates/commercial-hospitality.json": "811246e07583c70bf2d439580821d3e3511d1423c3014c9fc2a30a131bea3207",
+        "server/data/seed-templates/commercial-industrial.json": "aee9d70263c136c5e9871df45bd896c18e457b21ef13667bf5336e8a7c215c54",
+        "server/data/seed-templates/commercial-office.json": "baed746f26471dc7e79ae9f9dff97951d1e3861c41131e40d6d53d8d32d7db94",
+        "server/data/seed-templates/commercial-retail.json": "d569f3a741021303fc525d722f6b2c715bccb9a5a889eb7a041a803dc85bc6df",
+        "server/data/seed-templates/commercial.json": "99a045e53bc39f529889d7f2b7b731f80c947a700113617513ebb1fd648bb9bf",
+        "server/data/seed-templates/condo.json": "eb64ae94d393da3b2e05974fbc7a4175fc33729292c19da11303128f86c8b846",
+        "server/data/seed-templates/fl-citizens-4point-insp4pt.json": "6b7e83468ce4450b63238c4e63af3b5213c57c6dfb6da7a9a5925bf138699fb5",
+        "server/data/seed-templates/fl-citizens-roof-rcf-1.json": "b5c3c249cf7f720feef5c3bd8ae306842451bdfd371899f7d4d78b5d13de316e",
+        "server/data/seed-templates/fl-oir-b1-1802-rev-04-26.json": "5f5cc5bf9387c0f59f6e709e5a2045c8d77f31c58654880a4bdbadede18e80bd",
+        "server/data/seed-templates/internachi-13.json": "53c0ceaf1579ae850174d226d4b01d7e0fe0927b415ceebd2870c2d2fca09b7c",
+        "server/data/seed-templates/mold-inspection.json": "c733b4c7e06ab086b4584ca4d18f2fa71ba5cf6a5f274cb9bf1af417824a1a97",
+        "server/data/seed-templates/new-construction-final.json": "3f7fdc2eb3bf69adc9a49a5b3bc596be58e8cda9439414eef7bdfc108b4ed453",
+        "server/data/seed-templates/new-construction.json": "8d0ff84a49729d30e5a368df1f40620f9043b01c3fc032265ffc301904bd548a",
+        "server/data/seed-templates/pre-listing.json": "44e154f2f2706ce738157f2a0d00a8a9315081e912cb7728a08bf98cc4a7a2c6",
+        "server/data/seed-templates/radon.json": "cd7865b3d5aba404a8096dedc60704f36425d77c1467f32be57f3d781ac17bd4",
+        "server/data/seed-templates/residential.json": "67c23e0d719687a9902ec4defc89d6f10ab22d8078481e143775ebdfe33a4745",
+        "server/data/seed-templates/septic.json": "48d998d94d5644ecbc3356299c3317b1b2edf3f328e657bcc843fea842948a33",
+        "server/data/seed-templates/sewer-scope.json": "9ae1dc965cf60406588c603b160b2bb595b242549c21a74a8db086def92b3c31",
+        "server/data/seed-templates/trec-rei-7-6.json": "d3280f74e9e27184ac6d606206eec156881f821799433f632c815b1f5ee32d6e",
+        "server/data/seed-templates/wind-mitigation.json": "e7cc290531f3a5da2a6271cd52e34d28c9d1b8ccc49b46e5def3dad95b7bdc71",
+        "server/lib/people/default-role-profiles.ts": "8146ee5b5068d3e96ab23998db5b34abe72e455d25b9896ce6e064515c1ff55e",
+        "server/services/starter-content/fixtures/agreement-template.ts": "cb50e1a56238612e8c98f05f725e6e06cd58b4b534e5061c05427921ab0a36c1",
+        "server/services/starter-content/fixtures/canned-comments.ts": "0fe2055871fe14a0ce1d56085992a09d2710e2e29c344d48bbb564abac6e038a",
+        "server/services/starter-content/fixtures/contractor-types.ts": "b9b31ab9f9d29a41fe175ff5768b869fb3d718acf8dec5d95786ebf841cd05c0",
+        "server/services/starter-content/fixtures/event-types.ts": "270fb8fff04e1df7df47b282a8987e63750937461c29d8faa174fd64a0930bb1",
+        "server/services/starter-content/fixtures/marketplace.ts": "33ec6f278ebd04f6ba8c498cdc4652686a89767e9c63f7f70fbc0d4148ce27d9",
+        "server/services/starter-content/fixtures/rating-systems.ts": "47e5d6a16f4a46269d9eb5d94fbd62e394d3fe8ea9580051e2b9e027a48e4208",
+        "server/services/starter-content/fixtures/recommendations.ts": "e19b88f60ec8a48136c6fb7027cfd8b9dfb79744b53711b6998ec50999768236",
+        "server/services/starter-content/fixtures/services.ts": "0b772d630f3fdb51ec318e12081d474ad0606a59dc94d6a8c1d2aa9806b21fe8",
+        "server/services/starter-content/fixtures/tags.ts": "8781790524172b03c54cb18430631411bef99f56309f34a0b654f85c8c5124e6"
+      }
     }
   }
 }
