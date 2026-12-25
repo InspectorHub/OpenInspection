@@ -94,10 +94,10 @@ describe("encoder agrees with the real editor action", () => {
 
     it("set-followup sends null for a cleared status and the note when given", async () => {
         expect(await roundTrip(SAMPLES["set-followup"])).toEqual({ ok: true });
-        expect(followupPost).toHaveBeenCalledWith({ param: { id: "insp-1" }, json: { itemId: "i1", status: null, notes: "n" } });
+        expect(followupPost).toHaveBeenCalledWith({ param: { id: "insp-1" }, query: {}, json: { itemId: "i1", status: null, notes: "n" } });
         followupPost.mockClear();
         await roundTrip({ type: "set-followup", itemId: "i1", status: "ok" });
-        expect(followupPost).toHaveBeenCalledWith({ param: { id: "insp-1" }, json: { itemId: "i1", status: "ok" } });
+        expect(followupPost).toHaveBeenCalledWith({ param: { id: "insp-1" }, query: {}, json: { itemId: "i1", status: "ok" } });
     });
 
     it("compliance:psq-status answers its status as data", async () => {

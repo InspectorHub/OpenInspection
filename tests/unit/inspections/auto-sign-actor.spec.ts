@@ -119,6 +119,7 @@ describe('applyAutoSignatureOnPublish results row', () => {
         const now = new Date();
         // The foreign row goes in FIRST, so an unfiltered read-by-inspection picks it.
         await db.insert(schema.inspectionResults).values({ id: 'res-foreign', tenantId: OTHER_T, inspectionId: JOB, data: { foreign: true }, reportId: 'rep-foreign', lastSyncedAt: now });
+        await db.insert(schema.reports).values({ id: 'rep-own', tenantId: T, inspectionId: JOB, kind: 'primary', title: 'Inspection report', status: 'in_progress', createdAt: now });
         await db.insert(schema.inspectionResults).values({ id: 'res-own', tenantId: T, inspectionId: JOB, data: { own: true }, reportId: 'rep-own', lastSyncedAt: now });
         await run({ userId: OWNER, role: 'owner' });
         const foreign = await db.select().from(schema.inspectionResults).where(eq(schema.inspectionResults.id, 'res-foreign')).get();
