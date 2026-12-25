@@ -597,7 +597,7 @@ same-millisecond ties, so the order is deterministic. Each row carries
 ```json
 {
   "templates": [
-    { "id": "template-id", "name": "Standard Home Inspection", "version": 1 }
+    { "id": "template-id", "name": "Standard Home Inspection", "version": 1, "createdAt": 1767225600000 }
   ]
 }
 ```

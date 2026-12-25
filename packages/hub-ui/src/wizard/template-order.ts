@@ -73,6 +73,24 @@ export function isRecommendedTemplate(template: { name: string; retiredAt?: numb
 }
 
 /**
+ * Which row actually carries the recommendation. Names are not unique — a
+ * workspace can create or duplicate its way to a second template with the
+ * Standard's name — so the badge and the first slot go to the earliest such
+ * row (the one that shipped with the workspace), never to a newer namesake.
+ */
+export function recommendedTemplateId(
+    templates: readonly { id: string; name: string; retiredAt?: number | null; createdAt?: number | string | null }[],
+): string | null {
+    const created = (t: { createdAt?: number | string | null }) => {
+        const value = typeof t.createdAt === "string" ? Date.parse(t.createdAt) : t.createdAt;
+        return typeof value === "number" && Number.isFinite(value) ? value : Number.POSITIVE_INFINITY;
+    };
+    const candidates = templates.filter(isRecommendedTemplate);
+    candidates.sort((a, b) => (created(a) - created(b)) || a.id.localeCompare(b.id));
+    return candidates[0]?.id ?? null;
+}
+
+/**
  * The STATE a workspace region names, or null.
  *
  * `US-TX` → `TX`. `US` → null, because a country is not a state and treating it
@@ -124,11 +142,12 @@ export function orderTemplatesForPicker<T extends OrderableTemplate>(
     region: string | null | undefined,
 ): T[] {
     const operatorState = operatorStateFromRegion(region);
+    const recommendedId = recommendedTemplateId(templates);
     return templates
         .map((template, index) => ({ template, index, group: groupOf(template, operatorState) }))
         .sort((a, b) =>
             (a.group - b.group)
-            || (Number(isRecommendedTemplate(b.template)) - Number(isRecommendedTemplate(a.template)))
+            || (Number(b.template.id === recommendedId) - Number(a.template.id === recommendedId))
             || ((b.template.createdAt ?? 0) - (a.template.createdAt ?? 0))
             || a.template.name.localeCompare(b.template.name)
             || a.template.id.localeCompare(b.template.id)

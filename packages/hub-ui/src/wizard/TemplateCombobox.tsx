@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { Icon } from "@inspectorhub/shared-ui";
 import type { WizardTemplate } from "./wizard-types";
 import { matchTemplates } from "./wizard-review";
-import { isRecommendedTemplate } from "./template-order";
+import { recommendedTemplateId } from "./template-order";
 import { useAnchoredDropdown } from "./useAnchoredDropdown";
 import { useHubMessages } from "../messages";
 
@@ -197,7 +197,7 @@ export function TemplateCombobox({
                                     }`}
                                 >
                                     <span className={t.id === templateId ? "font-bold" : "font-medium"}>{t.name}</span>
-                                    {isRecommendedTemplate(t) && (
+                                    {t.id === recommendedTemplateId(templates) && (
                                         <span className="ml-2 text-[9px] font-bold uppercase tracking-widest text-ih-primary-text bg-ih-primary-tint px-1.5 py-0.5 rounded">{messages.newinsp_template_recommended()}</span>
                                     )}
                                     {note === null && typeof t.itemCount === "number" && (

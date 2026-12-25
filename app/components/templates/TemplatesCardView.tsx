@@ -5,7 +5,7 @@ import { TemplateRatingReviewBadge } from "./TemplateRatingReviewBadge";
 import { countItems, type Template } from "./types";
 import { importEntryHref } from "~/lib/import-entry-points";
 import { m } from "~/paraglide/messages";
-import { isRecommendedTemplate } from "~/lib/template-order";
+import { recommendedTemplateId } from "~/lib/template-order";
 
 interface TemplatesCardViewProps {
   filtered: Template[];
@@ -91,7 +91,7 @@ export function TemplatesCardView({
                   {t.name}
                 </Link>
                 <TemplateRatingReviewBadge template={t} />
-                {isRecommendedTemplate(t) && (
+                {t.id === recommendedTemplateId(filtered) && (
                   <span className="ml-2 text-[9px] font-bold uppercase tracking-widest text-ih-primary-text bg-ih-primary-tint px-1.5 py-0.5 rounded">{m.newinsp_template_recommended()}</span>
                 )}
                 {t.description && (

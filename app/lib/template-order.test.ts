@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { isRecommendedTemplate, operatorStateFromRegion, orderTemplatesForPicker } from "./template-order";
+import { isRecommendedTemplate, operatorStateFromRegion, orderTemplatesForPicker, recommendedTemplateId } from "./template-order";
 
 /**
  * What this pins down is the FIRST row of the template picker, because that row
@@ -93,6 +93,16 @@ describe("orderTemplatesForPicker", () => {
         expect(isRecommendedTemplate({ name: "Standard Residential Inspection" })).toBe(true);
         expect(isRecommendedTemplate({ name: "Radon Measurement Report" })).toBe(false);
         expect(isRecommendedTemplate({ name: "Standard Residential Inspection", retiredAt: 1 })).toBe(false);
+    });
+
+    it("gives the recommendation to the earliest Standard, not a newer namesake", () => {
+        const rows = [
+            { id: "namesake", name: "Standard Residential Inspection", jurisdiction: null, createdAt: 9000 },
+            { id: "shipped", name: "Standard Residential Inspection", jurisdiction: null, createdAt: 1000 },
+            { id: "radon", name: "Radon Measurement Report", jurisdiction: null, createdAt: 5000 },
+        ];
+        expect(recommendedTemplateId(rows)).toBe("shipped");
+        expect(ids(orderTemplatesForPicker(rows, null))).toEqual(["shipped", "namesake", "radon"]);
     });
 
     it("does not mutate the array it was given", () => {
