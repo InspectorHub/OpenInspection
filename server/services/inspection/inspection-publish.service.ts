@@ -300,7 +300,7 @@ export class InspectionPublishService extends InspectionSubService {
         // rows on first use).
         const resolvedLevels = resolveReportLevels({
             resultsRow,
-            inspectionSnapshot: inspection.templateSnapshot,
+            inspectionSnapshot: addressedSnapshot ?? inspection.templateSnapshot,
             // Same cast the report service uses: the snapshot IS the schema,
             // and the report's RatingLevel spells `abbreviation` required
             // where the template schema spells it optional.
