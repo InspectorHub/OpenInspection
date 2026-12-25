@@ -57,6 +57,21 @@ export class PermanentUploadError extends Error {
     }
 }
 
+/**
+ * Thrown by `onUploaded` / `onRejected` when the document the swap belongs in is no longer live (the
+ * editor switched reports and remounted, destroying it, while the upload was in flight). The record
+ * stays queued — deleting it would strand the pending entry with nothing to re-link it — and the drain
+ * stops: every later record's swap would land in the same dead document. Unlike a swap that threw for
+ * any other reason, this is not held for the session: the next drain for that report (when it is opened
+ * again) uploads and swaps it then.
+ */
+export class SwapDeferredError extends Error {
+    constructor() {
+        super('the results document is no longer live');
+        this.name = 'SwapDeferredError';
+    }
+}
+
 export interface DrainDeps {
     inspectionId: string;
     /** The report whose document the drain swaps into; absent means the primary report. Records queued for another report stay queued. */
@@ -83,6 +98,12 @@ export interface DrainDeps {
      * tells the person. Such a record is not counted in `failed`.
      */
     onRejected?: (rec: PendingMediaRecord, reason: string) => void;
+    /**
+     * Asked before each record is uploaded: false stops the drain with the remaining records still
+     * queued. The caller answers false once the document the swaps belong in is gone, so no further
+     * bytes go up for a swap that cannot land.
+     */
+    shouldDrain?: () => boolean;
 }
 
 export interface DrainSummary {
@@ -159,6 +180,7 @@ export async function drainMediaQueue(deps: DrainDeps): Promise<DrainSummary> {
             .filter((rec) => (rec.reportId ?? undefined) === (reportId ?? undefined))
             .sort((a, b) => a.createdAt - b.createdAt);
         for (const rec of pending) {
+            if (deps.shouldDrain && !deps.shouldDrain()) break;
             if (swapFailed.has(rec.pendingId)) continue;
             if (!swapped.has(rec.pendingId) && !refused.has(rec.pendingId)) {
                 let result: UploadResult | undefined;
@@ -170,7 +192,15 @@ export async function drainMediaQueue(deps: DrainDeps): Promise<DrainSummary> {
                         refused.add(rec.pendingId);
                         try {
                             deps.onRejected?.(rec, error.message);
-                        } catch {
+                        } catch (rejectionError) {
+                            if (rejectionError instanceof SwapDeferredError) {
+                                // The pending entry could not be dropped from a live document, so the
+                                // record stays queued and is judged again when that report is next
+                                // opened; deleting it here would strand the entry pending forever.
+                                refused.delete(rec.pendingId);
+                                failed += 1;
+                                break;
+                            }
                             // A throwing host callback must not wedge the queue: the record is already refused, so it is
                             // still deleted below and the drain moves on. Fixed wording only; the host's error text is
                             // not echoed.
@@ -186,7 +216,14 @@ export async function drainMediaQueue(deps: DrainDeps): Promise<DrainSummary> {
                     // Upload succeeded — swap the doc entry, then drop the local blob.
                     try {
                         onUploaded(rec, result);
-                    } catch {
+                    } catch (swapError) {
+                        if (swapError instanceof SwapDeferredError) {
+                            // The document is gone (a report switch destroyed it mid-upload): the swap
+                            // did not land anywhere durable, so the record stays queued for the next
+                            // drain of that report, and the drain stops. Not held for the session.
+                            failed += 1;
+                            break;
+                        }
                         // The bytes ARE on the server but the doc entry was not swapped, so it still says "pending". The
                         // record is KEPT: deleting it would strand a placeholder with nothing to re-link it, and a photo
                         // must never be lost. Held for this session so it is not uploaded again here; a later session

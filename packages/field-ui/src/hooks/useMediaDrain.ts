@@ -13,7 +13,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type * as Y from 'yjs';
-import { drainMediaQueue, PermanentUploadError } from '../collab/media-upload-queue';
+import { drainMediaQueue, PermanentUploadError, SwapDeferredError } from '../collab/media-upload-queue';
 import type { MediaUploader as DrainUploader, UploadResult } from '../collab/media-upload-queue';
 import { clearPendingDerivative, dropPendingPhoto } from '../collab/pending-photo-drop';
 import { dropPendingDefectPhoto, resolvePendingDefectPhoto } from '../collab/defect-photo-binding';
@@ -69,6 +69,18 @@ export function useMediaDrain(
     const dataSource = useFieldDataSource();
     const docRef = useRef<Y.Doc | null>(doc);
     docRef.current = doc;
+    const inspectionIdRef = useRef(inspectionId);
+    inspectionIdRef.current = inspectionId;
+    const reportIdRef = useRef(reportId);
+    reportIdRef.current = reportId;
+    // Switching reports remounts the editor and destroys this report's document; an upload that
+    // completes afterwards must not swap into the dead document (the swap would reach neither
+    // persistence nor the server, and the queue would delete the record: the photo would be lost).
+    const mountedRef = useRef(true);
+    useEffect(() => {
+        mountedRef.current = true;
+        return () => { mountedRef.current = false; };
+    }, []);
     const revokeRef = useRef(revokePendingUrl);
     revokeRef.current = revokePendingUrl;
     const [status, setStatus] = useState<MediaDrainStatus>(IDLE_DRAIN_STATUS);
@@ -91,12 +103,30 @@ export function useMediaDrain(
         // Photo outcomes of this drain, announced once afterwards with the fixed wording (never host text). Crops and
         // annotations are not photos: they never enter the tally, so they cannot change a photo count.
         const outcomes: MediaFileResult[] = [];
+        // The document this drain may swap into, judged at completion time: this editor still mounted,
+        // still on the same inspection and report, with a live document (a version restore replaces
+        // the document object; the replacement is the same report's, so the swap goes there). Anything
+        // else defers: the record stays queued for the next drain of this report.
+        const liveTargetDoc = (): Y.Doc => {
+            const target = docRef.current;
+            if (!mountedRef.current || inspectionIdRef.current !== inspectionId
+                || (reportIdRef.current ?? undefined) !== (reportId ?? undefined) || target === null) {
+                throw new SwapDeferredError();
+            }
+            return target;
+        };
         void drainMediaQueue({
             inspectionId,
             ...(reportId ? { reportId } : {}),
             store: dataSource.media.store,
-            uploader: asDrainUploader(dataSource.media.uploader(inspectionId, liveDoc)),
+            // The uploader is built per record with the document live at that moment, so a crop or
+            // annotation resolves its photo index in the current document, not a replaced one.
+            uploader: { upload: (rec) => asDrainUploader(dataSource.media.uploader(inspectionId, docRef.current)).upload(rec) },
+            shouldDrain: () => {
+                try { liveTargetDoc(); return true; } catch { return false; }
+            },
             onUploaded: (rec, result) => {
+                const targetDoc = liveTargetDoc();
                 // Swap the pending doc entry to the real key + clear pending fields.
                 // #475 — a defect-targeted photo swaps into the DEFECT's
                 // photos array, not the item's; the queue record's meta says
@@ -104,7 +134,7 @@ export function useMediaDrain(
                 if (rec.kind === 'photo' && rec.meta.targetType === 'defect') {
                     if (result.key) {
                         resolvePendingDefectPhoto(
-                            liveDoc,
+                            targetDoc,
                             rec.meta.findingKey,
                             { kind: rec.meta.defectKind, id: rec.meta.customId },
                             rec.pendingId,
@@ -113,7 +143,7 @@ export function useMediaDrain(
                     }
                 } else {
                     resolvePendingPhoto(
-                        liveDoc,
+                        targetDoc,
                         rec.meta.findingKey,
                         rec.pendingId,
                         rec.kind,
@@ -128,6 +158,7 @@ export function useMediaDrain(
                 }
             },
             onRejected: (rec, reason) => {
+                const targetDoc = liveTargetDoc();
                 // The host will never take these bytes: the tile goes, the local copy goes, and the person is told why.
                 // Only a brand-new photo has a tile of its own; a crop or annotation sits on a photo that stays, and its
                 // refusal is not a photo count and is not announced (the editor checks the image before it queues one, so
@@ -139,16 +170,16 @@ export function useMediaDrain(
                     // #475 — drop the pending entry from the array it lives in.
                     if (rec.meta.targetType === 'defect') {
                         dropPendingDefectPhoto(
-                            liveDoc,
+                            targetDoc,
                             rec.meta.findingKey,
                             { kind: rec.meta.defectKind, id: rec.meta.customId },
                             rec.pendingId,
                         );
                     } else {
-                        dropPendingPhoto(liveDoc, rec.meta.findingKey, rec.pendingId);
+                        dropPendingPhoto(targetDoc, rec.meta.findingKey, rec.pendingId);
                     }
                 } else {
-                    clearPendingDerivative(liveDoc, rec.meta.findingKey, rec.meta.photoKey, rec.pendingId);
+                    clearPendingDerivative(targetDoc, rec.meta.findingKey, rec.meta.photoKey, rec.pendingId);
                 }
                 revokeRef.current?.(rec.pendingId);
             },
