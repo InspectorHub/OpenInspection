@@ -15,6 +15,7 @@ import { useSubmitLatch } from "~/hooks/useSubmitLatch";
 import { getCloudflareEnv } from "~/lib/load-context";
 import { getDeploymentProfile } from "../../server/lib/deployment-profile";
 import { needsFirstRunSetup } from "~/lib/first-run-setup.server";
+import { logger } from "../../server/lib/logger";
 
 const SSO_FAILURES = ["expired", "invalid", "unavailable"] as const;
 
@@ -171,7 +172,7 @@ export async function action({ request, context }: Route.ActionArgs) {
       // mistyped password look like a server fault in the console and in
       // error monitoring. Anything else is still an error worth seeing.
       if (res.status !== 401) {
-        console.error("[login] API error:", res.status, res.statusText, text.slice(0, 500));
+        logger.error("login_api_error", { status: res.status, statusText: res.statusText, body: text.slice(0, 500) });
       }
       let parsedErr: Record<string, unknown> = {};
       try { parsedErr = JSON.parse(text); } catch { /* response wasn't JSON — fall through to default error */ }
