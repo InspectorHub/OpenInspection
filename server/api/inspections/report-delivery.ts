@@ -101,8 +101,9 @@ reportDeliveryRoutes.openapi(sendReportPdfRoute, async (c) => {
 reportDeliveryRoutes.openapi(getReportDataRoute, async (c) => {
     const tenantId = c.get('tenantId') as string;
     const { id } = c.req.valid('param');
+    const { reportId } = c.req.valid('query');
     const service = c.var.services.inspection;
-    const data = await service.getReportData(id, tenantId);
+    const data = await service.getReportData(id, tenantId, undefined, undefined, undefined, reportId);
     // The inspection row carries the fee fields; this route follows the same rule as GET /api/inspections/{id}.
     return c.json({ success: true, data: { ...data, inspection: await moneyView(c, toInspectionRecord(data.inspection), 'inspectionFees') } }, 200);
 });

@@ -39,7 +39,7 @@ export const templates = sqliteTable('templates', {
     name: text('name').notNull(),
     version: integer('version').notNull().default(1),
     // The LIVE authoring structure (TemplateSchemaV2 — sections, items, rating
-    // system, applicability), revalidated on every save. It is not what any
+    // system), revalidated on every save. It is not what any
     // report renders: an inspection freezes its own snapshot at creation, and
     // reading this column instead would silently re-derive a published report
     // from today's template. `server/services/inspection/shared.ts` is the only

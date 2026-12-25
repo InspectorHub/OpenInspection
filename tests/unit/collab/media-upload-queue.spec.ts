@@ -14,6 +14,7 @@ import {
     enqueueMedia,
     drainMediaQueue,
     PermanentUploadError,
+    SwapDeferredError,
     type MediaUploader,
     type UploadResult,
 } from '@core/field-ui/collab/media-upload-queue';
@@ -37,12 +38,13 @@ function memoryStore(): PendingMediaStore & { rows: Map<string, PendingMediaReco
 let seq = 0;
 
 /** Build a photo record with a unique id + monotonically increasing createdAt. */
-function makeRecord(overrides: { pendingId?: string; inspectionId?: string; createdAt?: number } = {}): PendingMediaRecord {
+function makeRecord(overrides: { pendingId?: string; inspectionId?: string; createdAt?: number; reportId?: string } = {}): PendingMediaRecord {
     seq += 1;
     return {
         kind: 'photo',
         pendingId: overrides.pendingId ?? `p-${seq}`,
         inspectionId: overrides.inspectionId ?? 'insp-1',
+        ...(overrides.reportId ? { reportId: overrides.reportId } : {}),
         blob: new Blob([`bytes-${seq}`], { type: 'image/jpeg' }),
         createdAt: overrides.createdAt ?? seq,
         meta: { targetType: 'item', findingKey: '_default:s1:i1', itemId: 'i1' },
@@ -211,6 +213,33 @@ describe('media-upload-queue', () => {
         expect(await store.list('insp-2')).toHaveLength(1);
     });
 
+    it('drains only the target report, leaving a sibling report queued for its own editor', async () => {
+        await enqueueMedia(store, makeRecord({ pendingId: 'primary-photo' }));
+        await enqueueMedia(store, makeRecord({ pendingId: 'sewer-photo', reportId: 'rep-sewer' }));
+        await enqueueMedia(store, makeRecord({ pendingId: 'radon-photo', reportId: 'rep-radon' }));
+
+        // The ancillary editor drains its own report only: swapping a sibling
+        // report's photo into this document is the cross-report write.
+        const sewer = okUploader();
+        const sewerSummary = await drainMediaQueue({
+            inspectionId: 'insp-1', reportId: 'rep-sewer', store,
+            uploader: sewer.uploader, onUploaded: () => { /* noop */ },
+        });
+        expect(sewerSummary.uploaded).toBe(1);
+        expect(sewer.calls.map((r) => r.pendingId)).toEqual(['sewer-photo']);
+
+        // The primary editor (no report named) drains the unnamed records
+        // only; the radon record stays queued for the radon editor.
+        const primary = okUploader();
+        const primarySummary = await drainMediaQueue({
+            inspectionId: 'insp-1', store,
+            uploader: primary.uploader, onUploaded: () => { /* noop */ },
+        });
+        expect(primarySummary.uploaded).toBe(1);
+        expect(primary.calls.map((r) => r.pendingId)).toEqual(['primary-photo']);
+        expect((await store.list('insp-1')).map((r) => r.pendingId)).toEqual(['radon-photo']);
+    });
+
     it('a failed store.delete after a good upload does not wedge or fail the drain', async () => {
         await enqueueMedia(store, makeRecord());
         const flakyDelete: PendingMediaStore = { ...store, delete: async () => { throw new Error('idb'); } };
@@ -262,15 +291,43 @@ describe('media-upload-queue', () => {
         const deps = { inspectionId: 'insp-1', store, uploader: slow, onUploaded: () => { /* noop */ } };
         const first = drainMediaQueue(deps);
         await Promise.resolve();
-        const second = await drainMediaQueue(deps);
-        expect(second).toEqual({ uploaded: 0, failed: 0 });
+        // Asked for while the first runs: it waits, then runs once the key is free and
+        // finds the queue already emptied — the record is still uploaded only once.
+        const second = drainMediaQueue(deps);
         release();
         expect(await first).toEqual({ uploaded: 1, failed: 0 });
+        expect(await second).toEqual({ uploaded: 0, failed: 0 });
         expect(calls).toHaveLength(1);
         // The guard is released afterwards: a later drain runs again.
         await enqueueMedia(store, makeRecord());
         const third = await drainMediaQueue({ ...deps, uploader: okUploader().uploader });
         expect(third.uploaded).toBe(1);
+    });
+
+    it('a drain asked for while a deferred drain runs still lands the photo (leaving and returning mid-upload)', async () => {
+        const rec = makeRecord();
+        await enqueueMedia(store, rec);
+        let release: () => void = () => { /* replaced below */ };
+        const gate = new Promise<void>((r) => { release = r; });
+        // The first editor's document is destroyed mid-upload: its swap defers.
+        const first = drainMediaQueue({
+            inspectionId: 'insp-1', store,
+            uploader: { upload: async () => { await gate; return { key: 'k1' }; } },
+            onUploaded: () => { throw new SwapDeferredError(); },
+        });
+        await Promise.resolve();
+        // The reopened report's editor asks to drain while the old drain still holds the key.
+        const swaps: string[] = [];
+        const second = drainMediaQueue({
+            inspectionId: 'insp-1', store,
+            uploader: okUploader({ key: 'k2' }).uploader,
+            onUploaded: (r) => { swaps.push(r.pendingId); },
+        });
+        release();
+        expect(await first).toEqual({ uploaded: 0, failed: 1 });
+        expect(await second).toEqual({ uploaded: 1, failed: 0 });
+        expect(swaps).toEqual([rec.pendingId]);
+        expect(await store.list('insp-1')).toHaveLength(0);
     });
     describe('a permanent rejection', () => {
         it('is reported once, dropped from the queue and never uploaded again; transient failures and the rest of the queue are unaffected', async () => {

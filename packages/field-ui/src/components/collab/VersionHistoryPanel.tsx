@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type * as Y from "yjs";
 import { Modal, pendingProps, PENDING_CLASS, useActionLatch } from "@core/shared-ui";
 import type { ResultsProjection } from "../../shared/results-doc.types";
@@ -20,7 +20,7 @@ export { compositeKeysOnly, formatRelativeTime } from "./version-history-helpers
 /**
  * #181 — Version history panel (collab Phase 4 / PR-D, Task 12a).
  *
- * Lists the Durable-Object version snapshots for an inspection, lets the
+ * Lists the Durable-Object version snapshots for one report of an inspection, lets the
  * inspector capture an on-demand version, and restore the report content to a
  * prior snapshot (behind a custom confirm modal — repo rule forbids
  * `window.confirm`). All of it goes through the data source's
@@ -35,6 +35,8 @@ export interface VersionHistoryPanelProps {
     open: boolean;
     onClose: () => void;
     inspectionId: string;
+    /** The report whose document history this is; absent means the primary report. */
+    reportId?: string;
     /** Called after a restore succeeds (Task 12b will use this to trigger resync;
      *  for now the editor just revalidates / shows a toast). */
     onRestored?: (seq: number) => void;
@@ -60,6 +62,7 @@ export function VersionHistoryPanel({
     open,
     onClose,
     inspectionId,
+    reportId,
     onRestored,
     doc,
     currentResults,
@@ -110,7 +113,7 @@ export function VersionHistoryPanel({
             setCompareOpen(true);
             setCompareDiffs([]);
             try {
-                const got = await versionHistory?.get(inspectionId, seq);
+                const got = await versionHistory?.get(inspectionId, seq, reportId);
                 if (!got?.ok || !got.data) throw new Error(got?.error ?? "snapshot has no projection");
                 setCompareDiffs(
                     diffProjections(got.data.projection, compositeKeysOnly(currentResults)),
@@ -123,7 +126,7 @@ export function VersionHistoryPanel({
                 setCompareBusy(false);
             }
         },
-        [versionHistory, inspectionId, currentResults],
+        [versionHistory, inspectionId, reportId, currentResults],
     );
 
     // #181 PR-H — recover a single OLD scalar into the LIVE doc. The finding key
@@ -144,18 +147,24 @@ export function VersionHistoryPanel({
         [recoverField, currentResults],
     );
 
+    // A list answer for a report the panel no longer shows must not land:
+    // its rows would offer restores against the newly addressed report.
+    const loadToken = useRef(0);
     const loadSnapshots = useCallback(async () => {
+        const token = ++loadToken.current;
         setLoadState("loading");
         try {
-            const listed = await versionHistory?.list(inspectionId);
+            const listed = await versionHistory?.list(inspectionId, reportId);
+            if (token !== loadToken.current) return;
             if (!listed?.ok || !listed.data) throw new Error(listed?.error ?? "versions could not be read");
             setSnapshots(listed.data);
             setLoadState("ready");
         } catch (e) {
+            if (token !== loadToken.current) return;
             console.error("Version history load failed:", e);
             setLoadState("error");
         }
-    }, [versionHistory, inspectionId]);
+    }, [versionHistory, inspectionId, reportId]);
 
     // Fetch the list each time the panel transitions to open.
     useEffect(() => {
@@ -170,7 +179,7 @@ export function VersionHistoryPanel({
         if (saving) return;
         setSaving(true);
         try {
-            const captured = await versionHistory?.capture(inspectionId);
+            const captured = await versionHistory?.capture(inspectionId, reportId);
             if (!captured?.ok) throw new Error(captured?.error ?? "version was not captured");
             await loadSnapshots();
         } catch (e) {
@@ -186,7 +195,7 @@ export function VersionHistoryPanel({
         setRestoring(true);
         setRestoreError(null);
         try {
-            const restored = await versionHistory?.restore(inspectionId, confirmSeq);
+            const restored = await versionHistory?.restore(inspectionId, confirmSeq, reportId);
             if (!restored?.ok) throw new Error(restored?.error || m.editor_collab_restore_failed());
             const restoredSeq = confirmSeq;
             setConfirmSeq(null);

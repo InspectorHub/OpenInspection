@@ -186,7 +186,7 @@ function FieldEditorInner({ data, pageReadOnly, liveWhenReadOnly, onServerLocked
     onBulkDetachPhotos, moveTargets, onBulkMovePhotos, onViewerAction, getItemPhotos,
     performPhotoCropSave, performPhotoAnnotationSave, setAddMediaChooser, setVideoCaptureTarget,
   } = useEditorMedia({
-  state, findings, dataSource, photoUpload, notify, writeDoc, readOnly, activeUnitId, caps,
+  state, findings, dataSource, photoUpload, notify, writeDoc, reportId: data.reportId, readOnly, activeUnitId, caps,
   videoProvider, streamCustomerSubdomain,
  });
 
@@ -323,6 +323,9 @@ export function FieldEditor({ data, readOnly = false, liveWhenReadOnly = true, i
  // The live document can close because the report was published from another tab or device: from then on the editor is read-only too.
  const [serverLocked, setServerLocked] = useState(false);
  // The latch describes a connection, and the page changing between read-only and editable replaces that connection.
- useEffect(() => { setServerLocked(false); }, [readOnly]);
- return <ReadOnlyScope readOnly={readOnly || serverLocked}><FieldEditorInner data={data} pageReadOnly={readOnly} liveWhenReadOnly={liveWhenReadOnly} onServerLocked={setServerLocked} initialJump={initialJump} /></ReadOnlyScope>;
+ useEffect(() => { setServerLocked(false); }, [readOnly, data.inspection.id, data.reportId]);
+ // One editor instance per report: switching reports remounts, so no
+ // queued finding, discarded-copy backup or version comparison from the
+ // previous report can land in the next one's document.
+ return <ReadOnlyScope readOnly={readOnly || serverLocked}><FieldEditorInner key={`${data.inspection.id}:${data.reportId ?? ""}`} data={data} pageReadOnly={readOnly} liveWhenReadOnly={liveWhenReadOnly} onServerLocked={setServerLocked} initialJump={initialJump} /></ReadOnlyScope>;
 }

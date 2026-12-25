@@ -37,6 +37,7 @@ export function loaderPayload(over: Partial<EditorLoaderData> = {}): EditorLoade
         courtesyTranslationLocale: "es-419",
         clientLocale: null,
         reportState: { publishedVersionNumber: null, editingAgain: false, readOnly: false },
+        reportId: null,
         initialLayout: "desktop" as const,
     };
     return { ...base, ...over };

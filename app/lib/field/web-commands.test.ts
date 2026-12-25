@@ -99,6 +99,15 @@ describe("encodeCommand golden FormData", () => {
         }
     });
 
+    it("encodes the restructure's own reportId, and leaves it out for the primary report", () => {
+        // The identity rides the command: a queued restructure may execute
+        // after navigation away from the editor URL that named the report.
+        expect(enc({ type: "restructure", snapshot: { schemaVersion: 2, sections: [] }, collab: false, reportId: "rep-ancillary" }))
+            .toEqual([["intent", "restructure"], ["snapshot", SNAP], ["collab", "0"], ["reportId", "rep-ancillary"]]);
+        expect(enc({ type: "restructure", snapshot: { schemaVersion: 2, sections: [] }, collab: false }))
+            .toEqual([["intent", "restructure"], ["snapshot", SNAP], ["collab", "0"]]);
+    });
+
     it("binaries are File instances", () => {
         expect(encodeCommand(SAMPLES["upload-cover"]).form.get("file")).toBeInstanceOf(File);
         expect(encodeCommand(SAMPLES["crop-cover"]).form.get("image")).toBeInstanceOf(File);

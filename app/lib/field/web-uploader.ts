@@ -97,6 +97,7 @@ export function createWebUploader(inspectionId: string, doc: Y.Doc | null): Medi
             const fd = new FormData();
             fd.append("kind", rec.kind);
             fd.append("inspectionId", inspectionId);
+            if (rec.reportId) fd.append("reportId", rec.reportId);
             fd.append("itemId", rec.meta.itemId);
 
             if (rec.kind === "photo") {

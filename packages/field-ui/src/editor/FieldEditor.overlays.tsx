@@ -133,6 +133,7 @@ export function EditorOverlays({ page }: { page: EditorPage }) {
   statutoryGroups={statutoryGroups}
   collabDoc={writeDoc}
   inspectionId={String(state.inspection.id)}
+  reportId={data.reportId}
   phone={isMobile}
   streamCustomerSubdomain={streamCustomerSubdomain}
   onReload={() => dataSource.reload()}

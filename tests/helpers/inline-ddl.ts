@@ -64,7 +64,11 @@ export const ACCOUNT_ACCEPTANCES_TEST_INDEX_DDL =
     'CREATE UNIQUE INDEX IF NOT EXISTS uq_account_acceptances_user_doc_version ON account_acceptances (user_id, doc, version);';
 
 export const INSPECTION_RESULTS_TEST_DDL =
-    'CREATE TABLE IF NOT EXISTS inspection_results (id TEXT PRIMARY KEY NOT NULL, tenant_id TEXT NOT NULL, inspection_id TEXT NOT NULL, data TEXT NOT NULL, ydoc_state BLOB, last_synced_at INTEGER NOT NULL, rating_system_id TEXT, rating_system_snapshot TEXT, report_id TEXT);';
+    'CREATE TABLE IF NOT EXISTS inspection_results (id TEXT PRIMARY KEY NOT NULL, tenant_id TEXT NOT NULL, inspection_id TEXT NOT NULL, data TEXT NOT NULL, ydoc_state BLOB, last_synced_at INTEGER NOT NULL, rating_system_id TEXT, rating_system_snapshot TEXT, report_id TEXT);'
+    // Hydration resolves the addressed report (its structure and its row)
+    // through `reports`, so a document spec needs the table even when it
+    // seeds no report rows.
+    + 'CREATE TABLE IF NOT EXISTS reports (id TEXT PRIMARY KEY NOT NULL, tenant_id TEXT NOT NULL, inspection_id TEXT NOT NULL, kind TEXT NOT NULL, template_snapshot TEXT);';
 
 /**
  * The assisted-import tables, added for the workers spec that drives the three

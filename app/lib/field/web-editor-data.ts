@@ -54,6 +54,7 @@ export function editorDataFromLoader(d: EditorLoaderData): EditorData {
         clientLocale: d.clientLocale,
         outboundCoolingWindow: d.outboundCoolingWindow,
         resultId: d.resultId,
+        reportId: d.reportId ?? undefined,
         initialLayout: d.initialLayout,
     };
 }

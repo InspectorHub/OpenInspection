@@ -84,7 +84,6 @@ const ReportItemSchema = z.object({
 const ReportSectionSchema = z.object({
   id: z.string().describe('Section id.'),
   title: z.string().describe('Section title.'),
-  icon: z.string().nullable().optional().describe('Icon name for the section, or null.'),
   defectCount: z.number().describe('Number of items in the section rated as defects.'),
   disclaimerText: z.string().nullable().optional().describe('Disclaimer printed under the section heading, or null when the template sets none.'),
   alwaysPageBreak: z.boolean().optional().describe('True when the section always starts on a new page.'),

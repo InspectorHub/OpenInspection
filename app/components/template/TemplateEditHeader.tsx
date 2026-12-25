@@ -68,7 +68,10 @@ export function TemplateEditHeader(props: TemplateEditHeaderProps) {
         </Banner>
       ) : null}
       {/* Toolbar */}
-      <header className="flex items-center justify-between h-12 px-4 border-b border-ih-border bg-ih-bg-card shrink-0">
+      {/* #522 — wrap instead of overflowing: at phone/tablet widths the name
+          and the actions cannot share one 48px row. min-h keeps the desktop
+          row exactly as tall as before when everything fits on one line. */}
+      <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 min-h-12 px-4 py-1 border-b border-ih-border bg-ih-bg-card shrink-0">
         <div className="flex items-center gap-3 min-w-0 flex-1">
           <Link to="/library/templates" className="inline-flex items-center gap-1 shrink-0 text-ih-fg-3 hover:text-ih-fg-2 text-[13px]"><Icon name="chevL" size={14} /> {m.templates_breadcrumb_current()}</Link>
           {/* F38 — this was `w-48`: a 192px box for a name that is routinely
@@ -92,8 +95,9 @@ export function TemplateEditHeader(props: TemplateEditHeaderProps) {
           />
           <span className="text-[10px] font-mono text-ih-fg-3">v{version}</span>
         </div>
-        <div className="flex items-center gap-2">
-          {/* Shared theme control (xl+; this bare route has no mobile drawer). */}
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
+          {/* Shared theme control (xl+; the phone/tablet drawers are for sections
+              and items, not theme — #522). */}
           <ThemeSegmentControl className="hidden xl:flex" />
           {/* Bespoke: active "watch" tone would fight Button's ghost hover/selected treatment. */}
           <button
@@ -127,7 +131,7 @@ export function TemplateEditHeader(props: TemplateEditHeaderProps) {
         </div>
       </header>
 
-      <div className="flex items-center h-10 px-4 border-b border-ih-border bg-ih-bg-card shrink-0 gap-4">
+      <div className="flex flex-wrap items-center min-h-10 px-4 py-1 border-b border-ih-border bg-ih-bg-card shrink-0 gap-x-4 gap-y-1 overflow-x-auto">
         <TemplatePropertyTypePanel
           propertyType={propertyType}
           commercialSubtype={commercialSubtype}
@@ -159,12 +163,12 @@ export function TemplateEditHeader(props: TemplateEditHeaderProps) {
           />
           {m.templates_edit_summary_page_label()}
         </label>
-        <label className="flex items-center gap-2 text-[12px] text-ih-fg-3 whitespace-nowrap" title={m.templates_edit_appearance_help()}>
+        <label className="flex min-w-0 max-w-full items-center gap-2 text-[12px] text-ih-fg-3" title={m.templates_edit_appearance_help()}>
           {m.templates_edit_appearance_label()}
           <select
             value={defaultProfileId}
             onChange={(e) => onDefaultProfileIdChange(e.target.value)}
-            className="h-7 px-2 rounded-md border border-ih-border bg-ih-bg-card text-ih-fg-1 text-[16px] focus:border-ih-primary focus:shadow-ih-focus outline-none"
+            className="h-7 min-w-0 max-w-full px-2 rounded-md border border-ih-border bg-ih-bg-card text-ih-fg-1 text-[16px] focus:border-ih-primary focus:shadow-ih-focus outline-none"
             data-testid="template-default-profile"
           >
             <option value="">{m.templates_edit_appearance_inherit()}</option>

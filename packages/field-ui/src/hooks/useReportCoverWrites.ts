@@ -40,7 +40,7 @@ export interface ReportCoverWrites {
  * the moment the person saves, so a request must never be dropped for being the second: the final state on the
  * server is the last one the person made. A superseded request is silent (its answer is discarded with it).
  */
-export function useReportCoverWrites(inspectionId: string): ReportCoverWrites {
+export function useReportCoverWrites(inspectionId: string, reportId?: string): ReportCoverWrites {
   const dataSource = useFieldDataSource();
   const dataSourceRef = useRef(dataSource);
   dataSourceRef.current = dataSource;
@@ -55,25 +55,30 @@ export function useReportCoverWrites(inspectionId: string): ReportCoverWrites {
     }
   }, []);
 
+  // The destination is captured when the write is made, the primary report included (`null`): these
+  // writes queue behind one another, and a queued one may only dispatch after the editor has switched
+  // reports — it must still land on the report it was made on, never the one now open.
+  const destination = useCallback(() => ({ reportId: reportId ?? null }), [reportId]);
+
   const setCover = useCallback(
     (coverPhotoId: string, onResult?: (ok: boolean | null) => void) => {
-      void submitCover({ type: 'set-cover', coverPhotoId }).then((res) => { report(res); onResult?.(isIgnored(res) ? null : res.ok); });
+      void submitCover({ type: 'set-cover', coverPhotoId }, destination()).then((res) => { report(res); onResult?.(isIgnored(res) ? null : res.ok); });
     },
-    [submitCover, report],
+    [submitCover, report, destination],
   );
 
   const cropCover = useCallback(
     (input: { sourceKey: string; crop: string; image: Blob }) => {
-      void submitCrop({ type: 'crop-cover', sourceKey: input.sourceKey, crop: input.crop, image: input.image }).then(report);
+      void submitCrop({ type: 'crop-cover', sourceKey: input.sourceKey, crop: input.crop, image: input.image }, destination()).then(report);
     },
-    [submitCrop, report],
+    [submitCrop, report, destination],
   );
 
   const annotate = useCallback(
     (input: { itemId: string; photoIndex: number; nodes: string; image: Blob; sectionId?: string }) => {
-      void submitAnnotate({ type: 'annotate', ...input }).then(report);
+      void submitAnnotate({ type: 'annotate', ...input }, destination()).then(report);
     },
-    [submitAnnotate, report],
+    [submitAnnotate, report, destination],
   );
 
   const cropCoverChecked = useCallback(

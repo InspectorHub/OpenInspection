@@ -93,6 +93,17 @@ export const reports = sqliteTable('reports', {
     // `artifact_type = 'report'` and this row's id — see `schema/ai.ts`.
     // Appended at table end for D1 rebuild safety.
     inspectorNarrative: text('inspector_narrative'),
+    // #519 — the template structure THIS report was created from, frozen at
+    // apply time (the saved template schema with its rating standard
+    // embedded, mirroring `inspections.template_snapshot` for the primary
+    // report). Without it an ancillary report applied from template B to an
+    // inspection created from template A rendered A's checklist under B's
+    // title, because report rendering read the inspection's snapshot.
+    // Nullable: primary reports and service-generated ancillary reports
+    // share the inspection's structure and carry none — readers prefer this
+    // column when present and fall back to the inspection's snapshot.
+    // Appended at table end for D1 rebuild safety.
+    templateSnapshot: text('template_snapshot', { mode: 'json' }),
 }, (t) => [
     index('idx_reports_inspection').on(t.inspectionId),
     // Exactly one primary per inspection, enforced by the database rather than

@@ -1,6 +1,7 @@
 import { eq, and } from 'drizzle-orm';
 import { normalizeStoredObject } from '../../lib/stored-json';
-import { inspections, inspectionResults } from '../../lib/db/schema';
+import { inspections, inspectionResults, reports } from '../../lib/db/schema';
+import { resolveAddressedResultsRow } from '../../lib/inspection/reports';
 import { DEFAULT_FIVE_RATING_LEVELS } from '../../lib/report-utils';
 import { Errors } from '../../lib/errors';
 import { sanitizeDefectStates, type PropertyFacts, type PropertyFactFoundation, type UpdatePropertyFactsInput } from './shared';
@@ -158,7 +159,8 @@ export class InspectionResultsService extends InspectionSubService {
         // without rejecting the entire write on a single bad row.
         sanitizeDefectStates(data);
 
-        const existing = await db.select().from(inspectionResults).where(and(eq(inspectionResults.inspectionId, id), eq(inspectionResults.tenantId, tenantId))).get();
+        // Unnamed means the primary report: its row, never a sibling's.
+        const { report, row: existing } = await resolveAddressedResultsRow(db, tenantId, id);
 
         if (existing) {
             const mergedData = { ...(existing.data as Record<string, unknown>), ...data };
@@ -187,6 +189,7 @@ export class InspectionResultsService extends InspectionSubService {
                 id: crypto.randomUUID(),
                 inspectionId: id,
                 tenantId,
+                ...(report ? { reportId: report.id } : {}),
                 data,
                 lastSyncedAt: new Date(),
                 ratingSystemId: null,
@@ -206,15 +209,61 @@ export class InspectionResultsService extends InspectionSubService {
      * Zod boundary, so by the time we land here `snapshot` is a parsed v2
      * schema object; the JSON-mode column serialises it on write.
      */
-    async updateTemplateSnapshot(id: string, tenantId: string, snapshot: unknown) {
+    async updateTemplateSnapshot(id: string, tenantId: string, snapshot: unknown, reportId?: string) {
         const db = this.getDrizzle();
         const row = await db.select({ id: inspections.id }).from(inspections)
             .where(and(eq(inspections.id, id), eq(inspections.tenantId, tenantId)))
             .get();
         if (!row) throw Errors.NotFound('Inspection not found or access denied');
+        if (reportId) {
+            // #519 — a named ANCILLARY report carries its own snapshot;
+            // structural edits made while editing it land there, never on
+            // the inspection's (primary) snapshot. The report must belong to
+            // this inspection in this tenant, or the write is refused
+            // outright.
+            //
+            // The PRIMARY report is the exception: its structure IS the
+            // inspection snapshot — the unnamed editor and live sync read
+            // that copy — so a named-primary edit writes there too. Writing
+            // `reports.templateSnapshot` for the primary would fork the two:
+            // rendering prefers the report copy, so later ordinary edits
+            // would save successfully yet never change the rendered report.
+            const report = await db.select({ id: reports.id, kind: reports.kind }).from(reports)
+                .where(and(
+                    eq(reports.id, reportId),
+                    eq(reports.inspectionId, id),
+                    eq(reports.tenantId, tenantId),
+                ))
+                .get();
+            if (!report) throw Errors.NotFound('Report not found or access denied');
+            if (report.kind !== 'primary') {
+                await db.update(reports)
+                    .set({ templateSnapshot: snapshot })
+                    .where(and(eq(reports.id, reportId), eq(reports.tenantId, tenantId)));
+                return;
+            }
+            // Clear any forked primary copy an earlier named edit left
+            // behind, so rendering falls back to the inspection snapshot
+            // this write is about to replace.
+            await db.update(reports)
+                .set({ templateSnapshot: null })
+                .where(and(eq(reports.id, reportId), eq(reports.tenantId, tenantId)));
+        }
         await db.update(inspections)
             .set({ templateSnapshot: snapshot })
             .where(and(eq(inspections.id, id), eq(inspections.tenantId, tenantId)));
+        if (!reportId) {
+            // Same fork, healed from the ordinary path: a primary report
+            // copy left by a named edit would keep winning at render time
+            // over the inspection snapshot just written.
+            await db.update(reports)
+                .set({ templateSnapshot: null })
+                .where(and(
+                    eq(reports.inspectionId, id),
+                    eq(reports.tenantId, tenantId),
+                    eq(reports.kind, 'primary'),
+                ));
+        }
     }
 
     /**
@@ -289,10 +338,9 @@ export class InspectionResultsService extends InspectionSubService {
             .set({ templateSnapshot: newSnapshot })
             .where(and(eq(inspections.id, id), eq(inspections.tenantId, tenantId)));
 
-        // Rewrite per-item ratings on inspection_results
-        const existing = await db.select().from(inspectionResults)
-            .where(and(eq(inspectionResults.inspectionId, id), eq(inspectionResults.tenantId, tenantId)))
-            .get();
+        // Rewrite per-item ratings on the primary report's results row (this
+        // switch rewrites the inspection snapshot, which is its structure).
+        const { row: existing } = await resolveAddressedResultsRow(db, tenantId, id);
         let remapped = 0, cleared = 0, total = 0;
         if (existing) {
             const data = { ...(existing.data as Record<string, Record<string, unknown>>) };

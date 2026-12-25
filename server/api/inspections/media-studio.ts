@@ -228,8 +228,9 @@ mediaStudioRoutes.openapi(saveAnnotationRoute, async (c) => {
     // #181 — under collab the doc owns results.data; bake to R2 + return the
     // key, but skip the metadata write (the client mirrors it into the doc).
     const skipResultsWrite = await isCollabEditingEnabled(c.env.DB, tenantId);
+    const reportId = c.req.query('reportId')?.trim() || undefined;
     const result = await c.var.services.inspection.saveAnnotation(
-        id, tenantId, itemId, photoIndex, bytes, nodesJson, sectionId, { skipResultsWrite },
+        id, tenantId, itemId, photoIndex, bytes, nodesJson, sectionId, { skipResultsWrite, ...(reportId ? { reportId } : {}) },
     );
     return c.json({ success: true, data: result }, 200);
 });
@@ -257,8 +258,9 @@ mediaStudioRoutes.openapi(cropItemPhotoRoute, async (c) => {
     // #181 — under collab the doc owns results.data; bake to R2 + return the
     // key, but skip the metadata write (the client mirrors it into the doc).
     const skipResultsWrite = await isCollabEditingEnabled(c.env.DB, tenantId);
+    const reportId = c.req.query('reportId')?.trim() || undefined;
     const result = await c.var.services.inspection.saveCroppedItemPhoto(
-        id, tenantId, itemId, photoIndex, bytes, crop, sectionId, { skipResultsWrite },
+        id, tenantId, itemId, photoIndex, bytes, crop, sectionId, { skipResultsWrite, ...(reportId ? { reportId } : {}) },
     );
     return c.json({ success: true, data: result }, 200);
 });

@@ -488,6 +488,10 @@ describe('POST /api/client/import', () => {
         const wrongReport = await importPackage(manager.token, buildPackage({ ...base, inspections: [{ id: insp.id, reportId: 'some-other-report' }] }));
         expect(wrongReport.status).toBe(400);
 
+        // A blank claim names no report: refused, never trimmed into the primary report.
+        const blankReport = await importPackage(manager.token, buildPackage({ ...base, inspections: [{ id: insp.id, reportId: ' ' }] }));
+        expect(blankReport.status).toBe(400);
+
         const notZip = await importPackage(manager.token, new TextEncoder().encode('definitely not a zip archive'));
         expect(notZip.status).toBe(400);
 
@@ -497,6 +501,21 @@ describe('POST /api/client/import', () => {
         expect(await ratingOf(insp)).toBeUndefined();
         const ok = await importPackage(manager.token, buildPackage(base));
         expect(ok.status, await ok.clone().text()).toBe(200);
+    });
+
+    it('imports a package exported from an ancillary report into that report, not the primary', async () => {
+        const insp = await createInspection(author);
+        const ancillaryId = fresh('rep-ancillary');
+        await b.DB.prepare(
+            "INSERT INTO reports (id, tenant_id, inspection_id, kind, title, status, created_at) VALUES (?, ?, ?, 'ancillary', 'Radon Report', 'in_progress', ?)",
+        ).bind(ancillaryId, TENANT, insp.id, Date.now()).run();
+        const ancillary = { id: insp.id, reportId: ancillaryId };
+
+        const res = await importPackage(manager.token, buildPackage(pkg({ exportedBy: author.id }, ancillary)));
+        expect(res.status, await res.clone().text()).toBe(200);
+        expect(await ratingOf(ancillary)).toBe('RR');
+        // The primary report's document is untouched: the two documents never merge.
+        expect(await ratingOf(insp)).toBeUndefined();
     });
 
     // ── 7. A queued write that fails ──────────────────────────────────────────

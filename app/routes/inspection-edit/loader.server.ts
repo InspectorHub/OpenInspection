@@ -20,6 +20,9 @@ import { readOptional } from "./loader-optional.server";
 export async function loader({ request, params, context }: Route.LoaderArgs) {
  const token = await requireToken(context, request);
  const id = params.id;
+ // #519 — `?reportId=` opens a specific report of the inspection (one applied
+ // from its own template carries its own snapshot); absent means primary.
+ const reportId = new URL(request.url).searchParams.get("reportId") || undefined;
 
  const api = createApi(context, { token });
  // What every inspection needs starts at once. The optional reads (units,
@@ -27,7 +30,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
  // the moment that row arrives (`optionalP` below) and overlap the other reads
  // instead of running as a second wave after all of them. Their start still waits
  // for the row itself: unmeasured, but one inspection read ahead of them at most.
- const inspP = api.inspections[":id"].$get({ param: { id } });
+ const inspP = api.inspections[":id"].$get({ param: { id }, query: reportId ? { reportId } : {} });
  const inspBodyP = inspP.then(async (r) => (r.ok ? await r.json() : {}));
  const optionalP = inspBodyP.then((body) => readOptional(api, id, body as Record<string, unknown>));
  // loader-budget-allow: seven independent reads plus two derivations of the inspection read (its parsed body and the optional reads started from it), which add no calls of their own
@@ -40,8 +43,8 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
  // findings from first paint — they load on demand when a unit is selected
  // (Batch C2, not this batch). The optional `scope` query flows through
  // hono/client once the route declares it.
- api.inspections[":id"].results.$get({ param: { id }, query: { scope: '_default' } }),
- api.inspections[":id"]["report-data"].$get({ param: { id } }),
+ api.inspections[":id"].results.$get({ param: { id }, query: { scope: '_default', ...(reportId ? { reportId } : {}) } }),
+ api.inspections[":id"]["report-data"].$get({ param: { id }, query: reportId ? { reportId } : {} }),
  // Track H (C-12): tag library moved off the client-side fetch into the loader.
  api.tags.index.$get().catch(() => null),
  // tenantSlug for the "Preview full report" link (/report-view/:slug/:id).
@@ -61,6 +64,11 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
  ]);
  // 404/403 means no editor (an empty 200 shell got kept by the service worker); other failures stay tolerant.
  if ([403, 404].includes(inspRes.status)) throw new Response("Inspection not found", { status: inspRes.status });
+ // A NAMED report that cannot be loaded must fail, never fall through to the
+ // primary snapshot/results below: opening a different report than the link
+ // named, with no warning, is worse than an error page. The unnamed path
+ // keeps its tolerant fallback (report-data is an overlay there).
+ if (reportId && !reportRes.ok) throw new Response("Report not found", { status: reportRes.status });
  const resultsBody = resultsRes.ok ? await resultsRes.json() : {};
  const reportBody = reportRes.ok ? await reportRes.json() : {};
 
@@ -80,7 +88,15 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
  // per-inspection column; fall back to the source template only for legacy
  // inspections that pre-date the snapshot column.
  // (May arrive as a JSON string — parsed below.)
- const rawSchema = (data?.inspection as Record<string, unknown>)?.templateSnapshot ||
+ // #519 — for a named report, report-data carries the snapshot that shaped
+ // its sections (the applied template's, when it has one); that wins over
+ // the inspection's own, or the editor would overlay B's sections onto A's
+ // attributes and descriptions.
+ const reportSnapshot = reportId
+ ? (((reportBody as Record<string, unknown>).data as Record<string, unknown> | undefined)?.inspection as Record<string, unknown> | undefined)?.templateSnapshot
+ : undefined;
+ const rawSchema = reportSnapshot ||
+ (data?.inspection as Record<string, unknown>)?.templateSnapshot ||
  data?.templateSnapshot ||
  (data?.template as Record<string, unknown>)?.schema;
  const snapshot = parseSnapshot(rawSchema);
@@ -366,5 +382,8 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
  // Returned values are written into the page source: the snapshot goes once (top-level), and no token.
  const inspectionRow: Record<string, unknown> = { ...inspection };
  delete inspectionRow.templateSnapshot;
- return { inspection: inspectionRow, schema, results, resultId, ratingLevels, tagLibrary, tenantSlug, streamCustomerSubdomain, videoProvider, collabEditing, viewer, outboundCoolingWindow, templateSnapshot, revisionStatus, pcaNarrative, defectCategories, units, unitProgress, unitInspectionMode, compliance, relianceText, commercialPresets, statutoryDetails, statutoryCoverage, nextPublishIsAmendment, courtesyTranslationEnabled, courtesyTranslationLocale: COURTESY_TRANSLATION_LOCALE, clientLocale, reportState: deriveReportState(data), initialLayout: layoutFromCookieHeader(request.headers.get("cookie")) };
+ return { inspection: inspectionRow, schema, results, resultId, ratingLevels, tagLibrary, tenantSlug, streamCustomerSubdomain, videoProvider, collabEditing, viewer, outboundCoolingWindow, templateSnapshot, revisionStatus, pcaNarrative, defectCategories, units, unitProgress, unitInspectionMode, compliance, relianceText, commercialPresets, statutoryDetails, statutoryCoverage, nextPublishIsAmendment, courtesyTranslationEnabled, courtesyTranslationLocale: COURTESY_TRANSLATION_LOCALE, clientLocale, reportState: deriveReportState(data), // Naming the primary report explicitly is the unnamed editor: keeping
+ // the id would switch the offline document store to a second name and
+ // orphan unsynced primary edits held under the historical one.
+ reportId: reportId && reportId !== data?.primaryReportId ? reportId : null, initialLayout: layoutFromCookieHeader(request.headers.get("cookie")) };
 }

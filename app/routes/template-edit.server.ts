@@ -6,6 +6,7 @@ import { requireToken } from "~/lib/session.server";
 import { createApi } from "~/lib/api-client.server";
 import { m } from "~/paraglide/messages";
 import type { TemplateSchema } from "~/components/template/types";
+import { layoutFromCookieHeader } from "~/lib/field/editor-layout-cookie";
 
 export async function loader({ request, params, context }: Route.LoaderArgs) {
   const token = await requireToken(context, request);
@@ -116,7 +117,10 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   const statutoryFormId =
     (schema as unknown as { statutoryForm?: { formId?: string } })?.statutoryForm?.formId ?? null;
 
-  return { id, name, version, schema, token, defectCategories, defaultProfileId, statutoryFormId };
+  // #522 — the remembered layout band, so a phone/tablet is server-rendered
+  // in its own layout instead of hydrating the desktop tree and swapping it
+  // (the same cookie the inspection editor reads).
+  return { id, name, version, schema, token, defectCategories, defaultProfileId, statutoryFormId, initialLayout: layoutFromCookieHeader(request.headers.get("cookie")) };
 }
 
 export async function action({ request, params, context }: Route.ActionArgs) {

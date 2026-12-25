@@ -19,6 +19,7 @@ import { PcaNarrativePatchSchema } from '../../lib/validations/pca-narrative.sch
 import { TemplateSchemaV2Schema } from '../../lib/validations/template.schema';
 import { AggregatedRecommendationsResponseSchema } from '../../lib/validations/recommendation.schema';
 import { withMcpMetadata } from '../../lib/route-metadata-standards';
+import { addressedReportQuery } from '../../lib/validations/inspection/addressed-report.schema';
 import { refuseStatutorySnapshotEdit } from '../../lib/middleware/refuse-statutory-template-edit';
 
 /**
@@ -140,6 +141,7 @@ export const getResultsRoute = createRoute(withMcpMetadata({
         // omitted ⇒ full map, backward compatible for every existing caller.
         query: z.object({
             scope: z.string().min(1).optional().describe('Optional per-unit scope to slice the results map (unit id, or "_default" for the common scope). Omit for the full map.'),
+            reportId: z.string().trim().min(1).optional().describe('Which report of the inspection to read; absent means the primary report. A report that is not on this inspection answers 404.'),
         }),
     },
     responses: {
@@ -166,9 +168,10 @@ export const getResultsRoute = createRoute(withMcpMetadata({
             },
             description: 'Success',
         },
+        404: { description: 'Inspection not found in this tenant, or the named report is not on this inspection' },
     },
     operationId: "listInspectionResults",
-    description: "Return the saved findings of an inspection as a map keyed by item id. Pass scope to read the slice for one unit."
+    description: "Return the saved findings of one report of an inspection as a map keyed by item id: the report named by reportId, or the primary report when none is named. Pass scope to read the slice for one unit."
 }, { scopes: ['read'], tier: 'extended' }));
 
 /**
@@ -181,14 +184,15 @@ export const getResultsRoute = createRoute(withMcpMetadata({
  * and save-as-new-template come in later phases.)
  */
 const PatchTemplateSnapshotBodySchema = z.object({
-    snapshot: TemplateSchemaV2Schema.describe('Full v2 template structure to overwrite the inspection snapshot with'),
+    snapshot: TemplateSchemaV2Schema.describe('Full v2 template structure to overwrite the snapshot with'),
+    reportId: z.string().trim().min(1).optional().describe('When set, the snapshot of this report of the inspection is replaced instead of the inspection snapshot, except for the primary report, whose structure is the inspection snapshot. The report must belong to the inspection.'),
 });
 export const updateTemplateSnapshotRoute = createRoute(withMcpMetadata({
     method: 'patch',
     path: '/{id}/template-snapshot',
     tags: ["inspections"],
     summary: 'Replace the per-inspection template snapshot',
-    description: 'Replaces the templateSnapshot JSON wholesale. Validated against TemplateSchemaV2. Used by the inspection editor for inline structural edits (rating system swap, add/remove section/item). Refused with 403 when the inspection was made from a template that produces an official form supplied with the software: its structure is read-only.',
+    description: 'Replaces the templateSnapshot JSON wholesale. Validated against TemplateSchemaV2. Used by the inspection editor for inline structural edits (rating system swap, add/remove section/item). With reportId, replaces that report\'s own snapshot instead of the inspection snapshot, so editing an applied-template report never overwrites the primary structure; naming the primary report writes the inspection snapshot, which is its structure. Refused with 403 when the snapshot being replaced — or, for a report with no structure of its own, the inspection snapshot it renders — was made from a template that produces an official form supplied with the software: its structure is read-only.',
     // Ahead of the body validator: the editor round-trips the whole snapshot,
     // and `stripRuntimeKeys` does not filter top-level keys, so a statutory
     // declaration would otherwise be answered by `.strict()` as an unknown key.
@@ -249,12 +253,16 @@ export const aggregateRecommendationsRoute = createRoute(withMcpMetadata({
     tags: ["inspections"],
     summary: 'Aggregate all attached recommendations + totals for repair list',
     middleware: [requireRole('owner', 'manager', 'inspector')] as const,
-    request: { params: z.object({ id: z.string().trim().min(1).describe('Id of the inspection whose attached recommendations to aggregate.') }) },
+    request: {
+        params: z.object({ id: z.string().trim().min(1).describe('Id of the inspection whose attached recommendations to aggregate.') }),
+        query: addressedReportQuery('Report whose findings to aggregate; absent means the primary report.'),
+    },
     responses: {
         200: { content: { 'application/json': { schema: AggregatedRecommendationsResponseSchema } }, description: 'Aggregated recommendations' },
+        404: { description: 'The named report is not on this inspection' },
     },
     operationId: "listInspectionRecommendations",
-    description: "Flattens every repair item (recommendation) attached to the inspection's findings into one list, with each item's recommendation id, summary, contractor type, attach time, the finding it is attached to, and the stored low and high estimates (null when none), plus totals: the count and the sums of the low and high estimates. The same recommendation attached to the same finding is listed once; attached to two findings it is listed twice. Unlike the repair list this includes every attached recommendation and ignores whether the related defect is marked included. Not paginated. An inspection with no results, or an id not in this company, returns an empty list with zero totals rather than 404. Read-only. Available to owner, manager and inspector roles."
+    description: "Flattens every repair item (recommendation) attached to the inspection's findings into one list, with each item's recommendation id, summary, contractor type, attach time, the finding it is attached to, and the stored low and high estimates (null when none), plus totals: the count and the sums of the low and high estimates. The same recommendation attached to the same finding is listed once; attached to two findings it is listed twice. Unlike the repair list this includes every attached recommendation and ignores whether the related defect is marked included. Not paginated. With no report named, an inspection with no results, or an id not in this company, returns an empty list with zero totals rather than 404; a named report that is not on the inspection answers 404. Read-only. Available to owner, manager and inspector roles."
 }, { scopes: ['read'], tier: 'extended' }));
 
 // Design System 0520 subsystem E P1.3 — Publish pre-flight gates.
@@ -294,8 +302,8 @@ export const resultsBatchRoute = createRoute(withMcpMetadata({
             content: { 'application/json': { schema: ResultsBatchResponseSchema } },
             description: 'Batch applied',
         },
-        404: { description: 'Inspection not found in this tenant' },
+        404: { description: 'Inspection not found in this tenant, or the named report is not on this inspection' },
     },
     operationId: 'batchPatchInspectionResults',
-    description: 'Folds an array of { itemId, sectionId, field, value } patches into inspection_results.data using the same composite findingKey, with forced last-writer-wins per field.',
+    description: 'Folds an array of { itemId, sectionId, field, value } patches into the addressed report\'s inspection_results.data (the report named by reportId, or the primary report when none is named) using the same composite findingKey, with forced last-writer-wins per field. No other report of the inspection is touched.',
 }, { scopes: ['write'], tier: 'extended' }));

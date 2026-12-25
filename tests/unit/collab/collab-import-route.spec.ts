@@ -28,6 +28,9 @@ vi.mock('../../../server/lib/inspection/roster', () => ({
 const resolvePrimaryReportId = vi.fn();
 vi.mock('../../../server/lib/inspection/reports', () => ({
     resolvePrimaryReportId: (...args: unknown[]) => resolvePrimaryReportId(...args),
+    // The addressed report: the named one, or the primary the mock above names.
+    resolveAddressedReport: async (_db: unknown, _tenantId: unknown, _inspectionId: unknown, named?: string) =>
+        ({ id: named ?? 'rpt-insp1', kind: named ? 'ancillary' : 'primary' }),
 }));
 
 const auditFromContext = vi.fn();

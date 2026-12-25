@@ -283,9 +283,9 @@ export const InspectionListResponseSchema = createApiResponseSchema(z.array(Insp
 export const GetInspectionResponseSchema = createApiResponseSchema(z.object({
     inspection: InspectionRecordSchema.extend(INSPECTION_COMPUTED_FIELDS).describe('The inspection record.'),
     template: z.unknown().openapi({ description: 'The associated template schema' }),
-    publishedVersionNumber: z.number().int().nullable().describe('The version of the primary report that clients read, or null while clients see none (never published, or retracted).'),
-    editingAgain: z.boolean().describe('True while the published primary report is open for "Edit and republish": clients still read publishedVersionNumber and the inspector has unpublished edits.'),
-    contentLocked: z.boolean().describe('True when a write to the primary report content is refused (409 REPORT_PUBLISHED): the report and the order are both published. The editor opens read-only exactly then.'),
+    publishedVersionNumber: z.number().int().nullable().describe('The version of the addressed report (the one named by reportId, or the primary) that clients read, or null while clients see none (never published, or retracted).'),
+    editingAgain: z.boolean().describe('True while the published addressed report (the one named by reportId, or the primary) is open for "Edit and republish": clients still read publishedVersionNumber and the inspector has unpublished edits.'),
+    contentLocked: z.boolean().describe('True when a write to the addressed report content (the one named by reportId, or the primary) is refused (409 REPORT_PUBLISHED): the report and the order are both published. The editor opens read-only exactly then.'),
     primaryReportId: z.string().nullable().describe('Id of the primary report of this inspection, or null when it has none yet. A native device writes it into the manifest of an exported package; the importer refuses a package for an existing inspection whose report id differs from this one. The key is always present on a server that supports it; a missing key means an older server.'),
     revisionStatus: RevisionStatusSchema.optional().describe('How the inspection date sits against the statutory form revision its template produces. Present only for an inspection whose template declares a statutory form and names its revision; absent means there is nothing to say, never that nobody looked. It changes with the date and with the current time, so a cached copy can show an earlier answer.'),
 }));

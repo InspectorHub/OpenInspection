@@ -15,10 +15,11 @@
  *      the inspection's roster) — 403 otherwise.
  *
  * The WS upgrade route adds the `Upgrade: websocket` (426) check on top. All
- * routes forward to the INSPECTION_DOC DO keyed by `${tenantId}:${id}`,
- * passing tenantId + inspectionId (+ userId) as request headers (the DO reads
- * them for persistence/attribution; it trusts the route as the sole trust
- * boundary).
+ * routes forward to the INSPECTION_DOC DO keyed by `${tenantId}:${reportId}`
+ * — the report named by the `reportId` query parameter, or the primary
+ * report when none is named — passing tenantId + inspectionId + reportId
+ * (+ userId) as request headers (the DO reads them for
+ * persistence/attribution; it trusts the route as the sole trust boundary).
  *
  * The route is mounted at `/` in the inspections aggregator
  * (server/api/inspections.ts), same as the other sub-routers.
@@ -45,6 +46,15 @@ import { mayEditReports } from '../../lib/inspection/report-authoring-guard';
 import {
     collabFollowupRoute, collabRestoreRoute, collabRestructureRoute, collabSnapshotCaptureRoute, collabSnapshotGetRoute, collabSnapshotListRoute,
 } from './collab-route-defs';
+
+/**
+ * Authorize the document this request addresses: the report named by the
+ * `reportId` query parameter, or the primary report when none is named.
+ * Every collab route but the ticket carries it — the ticket only proves who
+ * is asking, and the socket upgrade it opens names its report itself.
+ */
+const authorizeAddressed = (c: Parameters<typeof authorizeCollab>[0]) =>
+    authorizeCollab(c, undefined, c.req.query('reportId')?.trim() || undefined);
 
 const issueCollabTicketRoute = createRoute(withMcpMetadata({
     method: 'post', path: '/{id}/collab/ticket', operationId: 'issueCollabTicket', tags: ['client'],
@@ -80,7 +90,7 @@ collabRoutes.openapi(issueCollabTicketRoute, async (c) => {
     });
 // ── GET /:id/collab/snapshots — list version history ──────────────────────
 collabRoutes.openapi(collabSnapshotListRoute, async (c) => {
-        const auth = await authorizeCollab(c);
+        const auth = await authorizeAddressed(c);
         if (!auth.ok) return auth.response;
 
         const stub = collabStub(c, auth.tenantId, auth.reportId);
@@ -101,7 +111,7 @@ collabRoutes.openapi(collabSnapshotListRoute, async (c) => {
 // tenant-scoped DO addressing; the :seq param is Zod-validated as a
 // non-negative int before it is forwarded (the DO re-guards as well).
 collabRoutes.openapi(collabSnapshotGetRoute, async (c) => {
-        const auth = await authorizeCollab(c);
+        const auth = await authorizeAddressed(c);
         if (!auth.ok) return auth.response;
 
         const parsedParam = CollabSnapshotParamSchema.safeParse({ seq: c.req.param('seq') });
@@ -123,7 +133,7 @@ collabRoutes.openapi(collabSnapshotGetRoute, async (c) => {
     });
 // ── POST /:id/collab/snapshots — capture an on-demand snapshot ─────────────
 collabRoutes.openapi(collabSnapshotCaptureRoute, async (c) => {
-        const auth = await authorizeCollab(c);
+        const auth = await authorizeAddressed(c);
         if (!auth.ok) return auth.response;
 
         const stub = collabStub(c, auth.tenantId, auth.reportId);
@@ -140,7 +150,7 @@ collabRoutes.openapi(collabSnapshotCaptureRoute, async (c) => {
     });
 // ── POST /:id/collab/restore — doc-replacement restore to a snapshot ───────
 collabRoutes.openapi(collabRestoreRoute, async (c) => {
-        const auth = await authorizeCollab(c);
+        const auth = await authorizeAddressed(c);
         if (!auth.ok) return auth.response;
 
         // Zod-validate the body (repo rule — schema lives in the validations module).
@@ -176,7 +186,7 @@ collabRoutes.openapi(collabRestoreRoute, async (c) => {
 // connected client drops its local state and resyncs. Reuses the same
 // fail-closed auth as /restore (no additional permission check needed).
 collabRoutes.openapi(collabRestructureRoute, async (c) => {
-        const auth = await authorizeCollab(c);
+        const auth = await authorizeAddressed(c);
         if (!auth.ok) return auth.response;
 
         const stub = collabStub(c, auth.tenantId, auth.reportId);
@@ -202,7 +212,7 @@ collabRoutes.openapi(collabRestructureRoute, async (c) => {
 // Same fail-closed auth as /restore: whoever may edit the document may
 // record the verdict, which is the same permission the rating buttons carry.
 collabRoutes.openapi(collabFollowupRoute, async (c) => {
-        const auth = await authorizeCollab(c);
+        const auth = await authorizeAddressed(c);
         if (!auth.ok) return auth.response;
 
         let parsedBody: unknown;
@@ -259,7 +269,7 @@ collabRoutes.get('/:id/collab/ws', async (c) => {
             return new Response('expected websocket upgrade', { status: 426 });
         }
 
-        const auth = await authorizeCollab(c);
+        const auth = await authorizeAddressed(c);
         if (!auth.ok) return auth.response;
         // The socket is the live editor: opening it needs `editReports`. A socket
         // that is already open is not closed when the capability is withdrawn.
@@ -293,7 +303,7 @@ collabRoutes.get('/:id/collab/ws', async (c) => {
 // Idempotent by construction: re-applying a Yjs update changes nothing, so
 // a retry after any failure is safe without an Idempotency-Key.
 collabRoutes.post('/:id/collab/import', async (c) => {
-        const auth = await authorizeCollab(c);
+        const auth = await authorizeAddressed(c);
         if (!auth.ok) return auth.response;
         return forwardCollabImport(c, { ...auth, stub: collabStub(c, auth.tenantId, auth.reportId) });
     });

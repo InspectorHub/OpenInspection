@@ -16,6 +16,9 @@ import {
     MovePhotoSchema,
 } from '../../lib/validations/inspection.schema';
 import { withMcpMetadata } from '../../lib/route-metadata-standards';
+import { addressedReportQuery } from '../../lib/validations/inspection/addressed-report.schema';
+import { resolveAddressedReport } from '../../lib/inspection/reports';
+import { getDrizzle } from '../../lib/route-helpers';
 /**
  * Photo Upload
  *
@@ -32,6 +35,7 @@ const uploadPhotoRoute = createRoute(withMcpMetadata({
     summary: "Upload inspection for current tenant",
     request: {
         params: z.object({ id: z.string().trim().min(1).describe('Inspection the photo is stored under.') }),
+        query: addressedReportQuery('Which report of the inspection the photo belongs to; absent means the primary report.'),
         body: {
             content: {
                 'multipart/form-data': {
@@ -110,6 +114,7 @@ const itemPhotosReorderRoute = createRoute(withMcpMetadata({
             id:     z.string().trim().min(1).describe('Inspection the item belongs to.'),
             itemId: z.string().min(1).describe('Id of the checklist item whose photos are reordered.'),
         }),
+        query: addressedReportQuery('Which report of the inspection the photo belongs to; absent means the primary report.'),
         body: { content: { 'application/json': { schema: ReorderPhotosSchema.describe('The full list of the item photo keys in the desired order, plus an optional section id.') } } },
     },
     responses: {
@@ -136,6 +141,7 @@ const itemPhotoDetachRoute = createRoute(withMcpMetadata({
             itemId:     z.string().min(1).describe('Id of the checklist item the photo is removed from.'),
             photoIndex: z.coerce.number().int().nonnegative().describe('Index of the photo within the item\'s photos[] array'),
         }),
+        query: addressedReportQuery('Which report of the inspection the photo belongs to; absent means the primary report.'),
         body: { content: { 'application/json': { schema: ItemPhotoMutationSchema.describe('Optional section id used to locate the item when it is addressed within a section.') } } },
     },
     responses: {
@@ -162,6 +168,7 @@ const itemPhotoRevertRoute = createRoute(withMcpMetadata({
             itemId:     z.string().min(1).describe('Id of the checklist item whose photo is reverted.'),
             photoIndex: z.coerce.number().int().nonnegative().describe('Index of the photo within the item\'s photos[] array'),
         }),
+        query: addressedReportQuery('Which report of the inspection the photo belongs to; absent means the primary report.'),
         body: { content: { 'application/json': { schema: ItemPhotoMutationSchema.describe('Optional section id used to locate the item when it is addressed within a section.') } } },
     },
     responses: {
@@ -188,6 +195,7 @@ const itemPhotoMoveRoute = createRoute(withMcpMetadata({
             itemId:     z.string().min(1).describe('Id of the source checklist item the photo is taken from.'),
             photoIndex: z.coerce.number().int().nonnegative().describe('Index of the photo within the source item\'s photos[] array'),
         }),
+        query: addressedReportQuery('Which report of the inspection the photo belongs to; absent means the primary report.'),
         body: { content: { 'application/json': { schema: MovePhotoSchema.describe('The target item, plus optional section ids for the source and target items.') } } },
     },
     responses: {
@@ -242,6 +250,10 @@ app.openapi(uploadPhotoRoute, async (c) => {
     if (!file || !itemId) throw Errors.BadRequest('File and Item ID are required');
     if (targetType === 'defect' && !customId) throw Errors.BadRequest('customId is required when targetType=defect');
 
+    const { reportId } = c.req.valid('query');
+    if (reportId && !await resolveAddressedReport(getDrizzle(c), c.get('tenantId'), id, reportId)) {
+        throw Errors.NotFound('Report not found');
+    }
     const service = c.var.services.inspection;
     const key = await service.uploadPhoto(id, c.get('tenantId'), itemId, file);
     return c.json({ success: true, data: { key, targetType, itemId, customId } }, 200);
@@ -285,7 +297,7 @@ app.openapi(mediaUploadRoute, async (c) => {
 app.openapi(mediaAttachRoute, async (c) => {
     const { id } = c.req.valid('param');
     const { poolId, itemId, sectionId } = c.req.valid('json');
-    const result = await c.var.services.inspection.attachPoolPhoto(id, c.get('tenantId'), poolId, itemId, sectionId);
+    const result = await c.var.services.inspection.attachPoolPhoto(id, c.get('tenantId'), poolId, itemId, sectionId, c.req.valid('query').reportId);
     auditFromContext(c, 'inspection.media.attach', 'inspection', {
         entityId: id,
         metadata: { poolId, itemId, sectionId },
@@ -300,26 +312,26 @@ app.openapi(mediaPoolDeleteRoute, async (c) => {
 app.openapi(itemPhotosReorderRoute, async (c) => {
     const { id, itemId } = c.req.valid('param');
     const { order, sectionId } = c.req.valid('json');
-    await c.var.services.inspection.reorderItemPhotos(id, c.get('tenantId'), itemId, order, sectionId);
+    await c.var.services.inspection.reorderItemPhotos(id, c.get('tenantId'), itemId, order, sectionId, c.req.valid('query').reportId);
     return c.json({ success: true as const }, 200);
 });
 app.openapi(itemPhotoDetachRoute, async (c) => {
     const { id, itemId, photoIndex } = c.req.valid('param');
     const { sectionId } = c.req.valid('json');
-    await c.var.services.inspection.detachItemPhoto(id, c.get('tenantId'), itemId, Number(photoIndex), sectionId);
+    await c.var.services.inspection.detachItemPhoto(id, c.get('tenantId'), itemId, Number(photoIndex), sectionId, c.req.valid('query').reportId);
     return c.json({ success: true as const }, 200);
 });
 app.openapi(itemPhotoRevertRoute, async (c) => {
     const { id, itemId, photoIndex } = c.req.valid('param');
     const { sectionId } = c.req.valid('json');
-    await c.var.services.inspection.revertPhotoEdits(id, c.get('tenantId'), itemId, Number(photoIndex), sectionId);
+    await c.var.services.inspection.revertPhotoEdits(id, c.get('tenantId'), itemId, Number(photoIndex), sectionId, c.req.valid('query').reportId);
     return c.json({ success: true as const }, 200);
 });
 app.openapi(itemPhotoMoveRoute, async (c) => {
     const { id, itemId, photoIndex } = c.req.valid('param');
     const { toItemId, toSectionId, fromSectionId } = c.req.valid('json');
     await c.var.services.inspection.moveItemPhoto(
-        id, c.get('tenantId'), itemId, Number(photoIndex), toItemId, fromSectionId, toSectionId,
+        id, c.get('tenantId'), itemId, Number(photoIndex), toItemId, fromSectionId, toSectionId, c.req.valid('query').reportId,
     );
     return c.json({ success: true as const }, 200);
 });

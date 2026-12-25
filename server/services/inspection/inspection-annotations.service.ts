@@ -1,5 +1,6 @@
 import { eq, and } from 'drizzle-orm';
 import { inspections, inspectionResults, inspectionMediaPool } from '../../lib/db/schema';
+import { resolveAddressedResultsRow } from '../../lib/inspection/reports';
 import { Errors } from '../../lib/errors';
 import { findingKey, DEFAULT_UNIT } from '@core/field-ui/shared/finding-key';
 import type { CoverCrop, PhotoCrop } from '../../lib/validations/inspection.schema';
@@ -100,16 +101,16 @@ export class InspectionAnnotationsService extends InspectionSubService {
         compositeBytes: ArrayBuffer,
         nodesJson: string,
         sectionId?: string,
-        opts?: { skipResultsWrite?: boolean },
+        opts?: { skipResultsWrite?: boolean; reportId?: string },
     ): Promise<{ annotatedKey: string }> {
         assertPhotoSize(compositeBytes.byteLength);
         if (!this.r2) throw Errors.BadRequest('Storage not available');
         await this.facade.getInspection(inspectionId, tenantId);
 
         const db = this.getDrizzle();
-        const [row] = await db.select().from(inspectionResults)
-            .where(and(eq(inspectionResults.inspectionId, inspectionId), eq(inspectionResults.tenantId, tenantId)))
-            .limit(1);
+        // The addressed report's row (named, or the primary): the photo
+        // entry being annotated lives in that report's findings.
+        const { report, row } = await resolveAddressedResultsRow(db, tenantId, inspectionId, opts?.reportId);
 
         interface ResultEntry {
             rating?: string;
@@ -152,6 +153,7 @@ export class InspectionAnnotationsService extends InspectionSubService {
                 id: crypto.randomUUID(),
                 tenantId,
                 inspectionId,
+                ...(report ? { reportId: report.id } : {}),
                 data,
                 lastSyncedAt: new Date(),
             });
@@ -243,16 +245,16 @@ export class InspectionAnnotationsService extends InspectionSubService {
         bakedBytes: ArrayBuffer,
         crop: PhotoCrop,
         sectionId?: string,
-        opts?: { skipResultsWrite?: boolean },
+        opts?: { skipResultsWrite?: boolean; reportId?: string },
     ): Promise<{ croppedKey: string }> {
         assertPhotoSize(bakedBytes.byteLength);
         if (!this.r2) throw Errors.BadRequest('Storage not available');
         await this.facade.getInspection(inspectionId, tenantId);
 
         const db = this.getDrizzle();
-        const [row] = await db.select().from(inspectionResults)
-            .where(and(eq(inspectionResults.inspectionId, inspectionId), eq(inspectionResults.tenantId, tenantId)))
-            .limit(1);
+        // The addressed report's row (named, or the primary): the photo
+        // entry being annotated lives in that report's findings.
+        const { report, row } = await resolveAddressedResultsRow(db, tenantId, inspectionId, opts?.reportId);
 
         interface ResultEntry { rating?: string; notes?: string; photos?: PhotoEntry[] }
         const data: Record<string, ResultEntry> = (typeof row?.data === 'string' ? JSON.parse(row.data) : row?.data) ?? {};
@@ -285,7 +287,7 @@ export class InspectionAnnotationsService extends InspectionSubService {
         if (row) {
             await db.update(inspectionResults).set({ data, lastSyncedAt: new Date() }).where(and(eq(inspectionResults.id, row.id), eq(inspectionResults.tenantId, tenantId)));
         } else {
-            await db.insert(inspectionResults).values({ id: crypto.randomUUID(), tenantId, inspectionId, data, lastSyncedAt: new Date() });
+            await db.insert(inspectionResults).values({ id: crypto.randomUUID(), tenantId, inspectionId, ...(report ? { reportId: report.id } : {}), data, lastSyncedAt: new Date() });
         }
         return { croppedKey };
     }

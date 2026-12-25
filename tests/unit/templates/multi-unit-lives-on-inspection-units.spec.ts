@@ -19,8 +19,8 @@
  *   editor   `UnitsManager`, mounted in `packages/field-ui/src/editor/SharedOverlays.tsx`
  *            (the editor lives in the field-ui package; the route only hosts it)
  *   report   `PerUnitReportBlock`, rendered from `ReportView.tsx`
- *   template section-level `defaultScope: 'common' | 'unit'`, already accepted
- *            by the validator
+ *   (no template-level scope at all: the section scope field was deleted
+ *            with the rest of the retired settings, #523)
  *
  * So this pins two different kinds of fact. The schema half is ordinary. The
  * MOUNT half is the one that matters: a component that exists and is rendered

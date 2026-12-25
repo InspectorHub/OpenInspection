@@ -17,9 +17,9 @@ export function createWebPublishReadiness(
     fetchImpl: typeof fetch = (input, init) => fetch(input, init),
 ): PublishReadinessCheck {
     return {
-        async check(inspectionId: string): Promise<PublishReadiness | null> {
+        async check(inspectionId: string, reportId?: string): Promise<PublishReadiness | null> {
             try {
-                const res = await fetchImpl(`${PUBLISH_READINESS_ROUTE}?id=${encodeURIComponent(inspectionId)}`, {
+                const res = await fetchImpl(`${PUBLISH_READINESS_ROUTE}?id=${encodeURIComponent(inspectionId)}${reportId ? `&reportId=${encodeURIComponent(reportId)}` : ""}`, {
                     credentials: "include",
                 });
                 if (!res.ok || res.redirected) return null;

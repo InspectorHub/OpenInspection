@@ -725,6 +725,17 @@
             "minLength": 1,
             "description": "Inspection the pool photo and the item belong to."
           }
+        },
+        {
+          "name": "reportId",
+          "in": "query",
+          "required": false,
+          "description": "Which report of the inspection the photo belongs to; absent means the primary report.",
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Which report of the inspection the photo belongs to; absent means the primary report."
+          }
         }
       ],
       "body": {
@@ -900,7 +911,7 @@
       }
     },
     "summary": "Apply a batch of result patches to an inspection in one round-trip",
-    "description": "Folds an array of { itemId, sectionId, field, value } patches into inspection_results.data using the same composite findingKey, with forced last-writer-wins per field."
+    "description": "Folds an array of { itemId, sectionId, field, value } patches into the addressed report's inspection_results.data (the report named by reportId, or the primary report when none is named) using the same composite findingKey, with forced last-writer-wins per field. No other report of the inspection is touched."
   },
   {
     "operationId": "beginTotpEnrollment",
@@ -1198,12 +1209,23 @@
             "type": "string",
             "description": "Id of the inspection whose report document is addressed."
           }
+        },
+        {
+          "name": "reportId",
+          "in": "query",
+          "required": false,
+          "description": "Id of the report whose document is addressed; absent means the primary report.",
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Id of the report whose document is addressed; absent means the primary report."
+          }
         }
       ],
       "body": null
     },
     "summary": "Capture a snapshot of a report document",
-    "description": "Takes a snapshot of the inspection report document now, for the version history. No body. Callers on the inspection roster only."
+    "description": "Takes a snapshot of the addressed report document now (the primary report, unless reportId names another report of the inspection), for the version history. No body. Callers on the inspection roster only."
   },
   {
     "operationId": "changeMyPassword",
@@ -2593,6 +2615,17 @@
             "minimum": 0,
             "description": "Zero-based position of the photo within the item photo list. Integer, at least 0."
           }
+        },
+        {
+          "name": "reportId",
+          "in": "query",
+          "required": false,
+          "description": "Which report of the inspection the photo belongs to; absent means the primary report.",
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Which report of the inspection the photo belongs to; absent means the primary report."
+          }
         }
       ],
       "body": null
@@ -2675,7 +2708,7 @@
       }
     },
     "summary": "Apply a template to an existing inspection as a new report",
-    "description": "Creates an additional (ancillary) report on an existing inspection from a template. Nothing is overwritten: one inspection can carry several reports. The new report starts in progress with the template id recorded; findings are not copied."
+    "description": "Creates an additional (ancillary) report on an existing inspection from a template. Nothing is overwritten: one inspection can carry several reports. The new report starts in progress with the template id recorded and the saved template schema frozen onto it as its template snapshot, so its checklist is the applied template’s even when the inspection was created from another template; findings are not copied."
   },
   {
     "operationId": "createInspectionRequest",
@@ -6745,7 +6778,7 @@
                 "additionalProperties": false
               }
             ],
-            "description": "Template checklist definition in the v2 schema format, sent as an object or as a JSON string that is parsed and validated."
+            "description": "Template checklist definition in the v2 schema format, sent as an object or as a JSON string that is parsed and validated. Settings retired from the format are removed on arrival and counted in the response; any other unrecognised key is refused."
           }
         },
         "required": [
@@ -8012,6 +8045,17 @@
             "nullable": true,
             "minimum": 0,
             "description": "Index into the item/defect photos array. Integer, at least 0."
+          }
+        },
+        {
+          "name": "reportId",
+          "in": "query",
+          "required": false,
+          "description": "Which report of the inspection the photo belongs to; absent means the primary report.",
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Which report of the inspection the photo belongs to; absent means the primary report."
           }
         }
       ],
@@ -9291,6 +9335,17 @@
             "minimum": 0,
             "description": "Index of the photo within the item's photos[] array. Integer, at least 0."
           }
+        },
+        {
+          "name": "reportId",
+          "in": "query",
+          "required": false,
+          "description": "Which report of the inspection the photo belongs to; absent means the primary report.",
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Which report of the inspection the photo belongs to; absent means the primary report."
+          }
         }
       ],
       "body": {
@@ -10300,6 +10355,17 @@
             "type": "string",
             "description": "Snapshot sequence number, a whole number of zero or more."
           }
+        },
+        {
+          "name": "reportId",
+          "in": "query",
+          "required": false,
+          "description": "Id of the report whose document is addressed; absent means the primary report.",
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Id of the report whose document is addressed; absent means the primary report."
+          }
         }
       ],
       "body": null
@@ -10749,12 +10815,23 @@
             "example": "550e8400-e29b-41d4-a716-446655440000",
             "description": "Inspection id."
           }
+        },
+        {
+          "name": "reportId",
+          "in": "query",
+          "required": false,
+          "description": "Which report the published-state fields describe; absent means the primary report.",
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Which report the published-state fields describe; absent means the primary report."
+          }
         }
       ],
       "body": null
     },
     "summary": "Get inspection for current tenant",
-    "description": "Retrieve detailed information about a single inspection."
+    "description": "Retrieve detailed information about a single inspection. The publishedVersionNumber, editingAgain and contentLocked fields describe the report named by reportId, or the primary report when none is named; a report that is not on this inspection answers 404."
   },
   {
     "operationId": "getInspectionCommunication",
@@ -10927,6 +11004,17 @@
             "type": "string",
             "minLength": 1,
             "description": "Inspection identifier to evaluate for publish readiness"
+          }
+        },
+        {
+          "name": "reportId",
+          "in": "query",
+          "required": false,
+          "description": "Report whose readiness to evaluate; absent means the primary report.",
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Report whose readiness to evaluate; absent means the primary report."
           }
         }
       ],
@@ -14070,12 +14158,23 @@
             "type": "string",
             "description": "Id of the inspection whose report document is addressed."
           }
+        },
+        {
+          "name": "reportId",
+          "in": "query",
+          "required": false,
+          "description": "Id of the report whose document is addressed; absent means the primary report.",
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Id of the report whose document is addressed; absent means the primary report."
+          }
         }
       ],
       "body": null
     },
     "summary": "List the version history of a report document",
-    "description": "Lists the snapshots kept for the inspection report document, taken automatically and on demand, without their contents. Callers on the inspection roster only; the response is the Durable Object answer unchanged."
+    "description": "Lists the snapshots kept for the addressed report document (the primary report, unless reportId names another report of the inspection), taken automatically and on demand, without their contents. Callers on the inspection roster only; the response is the Durable Object answer unchanged."
   },
   {
     "operationId": "listComplianceAiAssurance",
@@ -14843,12 +14942,23 @@
             "minLength": 1,
             "description": "Id of the inspection whose attached recommendations to aggregate."
           }
+        },
+        {
+          "name": "reportId",
+          "in": "query",
+          "required": false,
+          "description": "Report whose findings to aggregate; absent means the primary report.",
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Report whose findings to aggregate; absent means the primary report."
+          }
         }
       ],
       "body": null
     },
     "summary": "Aggregate all attached recommendations + totals for repair list",
-    "description": "Flattens every repair item (recommendation) attached to the inspection's findings into one list, with each item's recommendation id, summary, contractor type, attach time, the finding it is attached to, and the stored low and high estimates (null when none), plus totals: the count and the sums of the low and high estimates. The same recommendation attached to the same finding is listed once; attached to two findings it is listed twice. Unlike the repair list this includes every attached recommendation and ignores whether the related defect is marked included. Not paginated. An inspection with no results, or an id not in this company, returns an empty list with zero totals rather than 404. Read-only. Available to owner, manager and inspector roles."
+    "description": "Flattens every repair item (recommendation) attached to the inspection's findings into one list, with each item's recommendation id, summary, contractor type, attach time, the finding it is attached to, and the stored low and high estimates (null when none), plus totals: the count and the sums of the low and high estimates. The same recommendation attached to the same finding is listed once; attached to two findings it is listed twice. Unlike the repair list this includes every attached recommendation and ignores whether the related defect is marked included. Not paginated. With no report named, an inspection with no results, or an id not in this company, returns an empty list with zero totals rather than 404; a named report that is not on the inspection answers 404. Read-only. Available to owner, manager and inspector roles."
   },
   {
     "operationId": "listInspectionRepairList",
@@ -14897,12 +15007,23 @@
             "type": "string",
             "description": "Inspection id."
           }
+        },
+        {
+          "name": "reportId",
+          "in": "query",
+          "required": false,
+          "description": "Which report of the inspection to render; absent means the primary report. A report applied from its own template renders that template’s snapshot.",
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Which report of the inspection to render; absent means the primary report. A report applied from its own template renders that template’s snapshot."
+          }
         }
       ],
       "body": null
     },
     "summary": "Get structured report data",
-    "description": "Return the structured report payload of an inspection: header facts, rating levels, rating counts and sections with their items."
+    "description": "Return the structured report payload of an inspection: header facts, rating levels, rating counts and sections with their items. Pass reportId to render a specific report of the inspection instead of the primary one."
   },
   {
     "operationId": "listInspectionRequests",
@@ -15016,12 +15137,23 @@
             "minLength": 1,
             "description": "Optional per-unit scope to slice the results map (unit id, or \"_default\" for the common scope). Omit for the full map."
           }
+        },
+        {
+          "name": "reportId",
+          "in": "query",
+          "required": false,
+          "description": "Which report of the inspection to read; absent means the primary report. A report that is not on this inspection answers 404.",
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Which report of the inspection to read; absent means the primary report. A report that is not on this inspection answers 404."
+          }
         }
       ],
       "body": null
     },
     "summary": "List inspection results for current tenant",
-    "description": "Return the saved findings of an inspection as a map keyed by item id. Pass scope to read the slice for one unit."
+    "description": "Return the saved findings of one report of an inspection as a map keyed by item id: the report named by reportId, or the primary report when none is named. Pass scope to read the slice for one unit."
   },
   {
     "operationId": "listInspections",
@@ -17141,6 +17273,17 @@
             "nullable": true,
             "minimum": 0,
             "description": "Index of the photo within the source item's photos[] array. Integer, at least 0."
+          }
+        },
+        {
+          "name": "reportId",
+          "in": "query",
+          "required": false,
+          "description": "Which report of the inspection the photo belongs to; absent means the primary report.",
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Which report of the inspection the photo belongs to; absent means the primary report."
           }
         }
       ],
@@ -21349,7 +21492,12 @@
               "sections"
             ],
             "additionalProperties": false,
-            "description": "Full v2 template structure to overwrite the inspection snapshot with"
+            "description": "Full v2 template structure to overwrite the snapshot with"
+          },
+          "reportId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "When set, the snapshot of this report of the inspection is replaced instead of the inspection snapshot, except for the primary report, whose structure is the inspection snapshot. The report must belong to the inspection."
           }
         },
         "required": [
@@ -21358,7 +21506,7 @@
       }
     },
     "summary": "Replace the per-inspection template snapshot",
-    "description": "Replaces the templateSnapshot JSON wholesale. Validated against TemplateSchemaV2. Used by the inspection editor for inline structural edits (rating system swap, add/remove section/item). Refused with 403 when the inspection was made from a template that produces an official form supplied with the software: its structure is read-only."
+    "description": "Replaces the templateSnapshot JSON wholesale. Validated against TemplateSchemaV2. Used by the inspection editor for inline structural edits (rating system swap, add/remove section/item). With reportId, replaces that report's own snapshot instead of the inspection snapshot, so editing an applied-template report never overwrites the primary structure; naming the primary report writes the inspection snapshot, which is its structure. Refused with 403 when the snapshot being replaced — or, for a report with no structure of its own, the inspection snapshot it renders — was made from a template that produces an official form supplied with the software: its structure is read-only."
   },
   {
     "operationId": "patchInspectionUnit",
@@ -22686,6 +22834,17 @@
             "type": "string",
             "description": "Id of the inspection whose report document is addressed."
           }
+        },
+        {
+          "name": "reportId",
+          "in": "query",
+          "required": false,
+          "description": "Id of the report whose document is addressed; absent means the primary report.",
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Id of the report whose document is addressed; absent means the primary report."
+          }
         }
       ],
       "body": null
@@ -23204,6 +23363,17 @@
             "type": "string",
             "minLength": 1,
             "description": "Id of the checklist item whose photos are reordered."
+          }
+        },
+        {
+          "name": "reportId",
+          "in": "query",
+          "required": false,
+          "description": "Which report of the inspection the photo belongs to; absent means the primary report.",
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Which report of the inspection the photo belongs to; absent means the primary report."
           }
         }
       ],
@@ -23915,6 +24085,17 @@
             "type": "string",
             "description": "Id of the inspection whose report document is addressed."
           }
+        },
+        {
+          "name": "reportId",
+          "in": "query",
+          "required": false,
+          "description": "Id of the report whose document is addressed; absent means the primary report.",
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Id of the report whose document is addressed; absent means the primary report."
+          }
         }
       ],
       "body": null
@@ -23996,12 +24177,23 @@
             "type": "string",
             "description": "Id of the inspection whose report document is addressed."
           }
+        },
+        {
+          "name": "reportId",
+          "in": "query",
+          "required": false,
+          "description": "Id of the report whose document is addressed; absent means the primary report.",
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Id of the report whose document is addressed; absent means the primary report."
+          }
         }
       ],
       "body": null
     },
     "summary": "Converge a report document after a template change",
-    "description": "Called after the template snapshot of the inspection changed: the live document is diffed against the new snapshot, added items are seeded, removed ones are dropped, and every connected editor resyncs. No body. Callers on the inspection roster only."
+    "description": "Called after the template snapshot of the addressed report changed (the primary report, unless reportId names another report of the inspection): the live document is diffed against the new snapshot, added items are seeded, removed ones are dropped, and every connected editor resyncs. No body. Callers on the inspection roster only."
   },
   {
     "operationId": "resubmitSmsCompliance",
@@ -24196,6 +24388,17 @@
             "nullable": true,
             "minimum": 0,
             "description": "Index of the photo within the item's photos[] array. Integer, at least 0."
+          }
+        },
+        {
+          "name": "reportId",
+          "in": "query",
+          "required": false,
+          "description": "Which report of the inspection the photo belongs to; absent means the primary report.",
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Which report of the inspection the photo belongs to; absent means the primary report."
           }
         }
       ],
@@ -30535,7 +30738,7 @@
                 "additionalProperties": false
               }
             ],
-            "description": "Template checklist definition in the v2 schema format, sent as an object or as a JSON string that is parsed and validated."
+            "description": "Template checklist definition in the v2 schema format, sent as an object or as a JSON string that is parsed and validated. Settings retired from the format are removed on arrival and counted in the response; any other unrecognised key is refused."
           }
         },
         "description": "The template fields to change; omitted fields are left as they are."
@@ -31383,6 +31586,17 @@
             "type": "string",
             "minLength": 1,
             "description": "Inspection the photo is stored under."
+          }
+        },
+        {
+          "name": "reportId",
+          "in": "query",
+          "required": false,
+          "description": "Which report of the inspection the photo belongs to; absent means the primary report.",
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Which report of the inspection the photo belongs to; absent means the primary report."
           }
         }
       ],

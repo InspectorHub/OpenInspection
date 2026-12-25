@@ -105,6 +105,8 @@ export interface EditorData {
   outboundCoolingWindow: OutboundCoolingWindow | null;
   /** Null on legacy inspections created before every inspection got a results row. */
   resultId: string | null;
+  /** Named report open in the editor (absent = primary); structural edits and the findings document carry it. */
+  reportId?: string;
   /** The layout band this device showed last time, if the host remembers it: the first frame renders in it, then the viewport decides. Absent means 'desktop'. */
   initialLayout?: 'phone' | 'tablet' | 'desktop';
 }
@@ -169,6 +171,7 @@ export interface NotifyOptions {
  */
 export interface ExecuteOptions {
   idempotencyKey?: string;
+  reportId?: string | null; // captured destination: a string names it, null is the primary report explicitly, absent leaves it to the host
 }
 
 export type {
@@ -206,8 +209,8 @@ export interface ResultsDocHandle {
 }
 
 export interface CollabConnector {
-  /** Open a results document: local persistence first, then the network. */
-  connect(inspectionId: string, opts: { onChange?: () => void; onSynced?: () => void; onDiscarded?: (notice: DiscardedCopyNotice) => void }): ResultsDocHandle;
+  /** Open one report's results document (the primary report's when no reportId is named): local persistence first, then the network. */
+  connect(inspectionId: string, opts: { reportId?: string; onChange?: () => void; onSynced?: () => void; onDiscarded?: (notice: DiscardedCopyNotice) => void }): ResultsDocHandle;
   purge(inspectionId: string): Promise<void>;
   /**
    * #478 — read the one backup slot the lineage guard kept for the last
@@ -215,7 +218,7 @@ export interface CollabConnector {
    * or null when the slot is empty. Absent on a host whose lineage store has
    * no readable slot: the editor then offers no review/restore path.
    */
-  readDiscardedBackup?: (inspectionId: string) => Promise<{ update: Uint8Array; atMs: number } | null>;
+  readDiscardedBackup?: (inspectionId: string, reportId?: string) => Promise<{ update: Uint8Array; atMs: number } | null>;
   /**
    * #478 — delete the one backup slot for the last discarded copy (see
    * `readDiscardedBackup`). The editor's discarded-copy notice calls it once
@@ -225,7 +228,7 @@ export interface CollabConnector {
    * a host with no clearable slot: the notice then only dismisses itself.
    * Best-effort: a rejection never fails the restore or the dismiss.
    */
-  clearDiscardedBackup?: (inspectionId: string) => Promise<void> | void;
+  clearDiscardedBackup?: (inspectionId: string, reportId?: string) => Promise<void> | void;
 }
 
 export type { FieldUrls, PhotoSize } from './field-urls';
@@ -301,7 +304,7 @@ export interface FieldResources {
    * pre-flight. A non-null answer is the host's verdict, ready or not. Absent means the host has no
    * pre-flight and the publish dialog opens directly.
    */
-  publishReadiness?: { check(inspectionId: string): Promise<PublishReadiness | null> };
+  publishReadiness?: { check(inspectionId: string, reportId?: string): Promise<PublishReadiness | null> };
   /** The template picker's search. Typed from the existing route loader (see `TemplateSearchResult`). */
   templateSearch?: { search(input: { q: string; page: number }): Promise<TemplateSearchResult> };
   /**
@@ -310,11 +313,11 @@ export interface FieldResources {
    * caller owns the same-frame guard: `capture` and `restore` each store a version row.
    */
   versionHistory?: {
-    list(inspectionId: string): Promise<CommandResult<VersionSnapshotEntry[]>>;
-    get(inspectionId: string, seq: number): Promise<CommandResult<VersionSnapshotContent>>;
-    restore(inspectionId: string, seq: number): Promise<CommandResult>;
+    list(inspectionId: string, reportId?: string): Promise<CommandResult<VersionSnapshotEntry[]>>;
+    get(inspectionId: string, seq: number, reportId?: string): Promise<CommandResult<VersionSnapshotContent>>;
+    restore(inspectionId: string, seq: number, reportId?: string): Promise<CommandResult>;
     /** The "Save version now" POST. */
-    capture(inspectionId: string): Promise<CommandResult>;
+    capture(inspectionId: string, reportId?: string): Promise<CommandResult>;
   };
   /**
    * The video upload flow, in the order the capture sheet calls it: `createUpload`, `uploadFile`, (r2)

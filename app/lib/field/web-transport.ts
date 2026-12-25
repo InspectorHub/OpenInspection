@@ -87,7 +87,10 @@ export function createWebExecute({
             const send = async () => {
                 const signal = signalFor(timeoutMs ?? (hasBinary ? UPLOAD_TIMEOUT_MS : COMMAND_TIMEOUT_MS));
                 // busy-controls-allow: the guard is useFieldCommand (packages/field-ui/src/context.tsx), the only sanctioned caller of this function; it drops an overlapping call before it reaches here, and a re-send of a refused-as-still-running command carries the same idempotency key, so it can never run twice
-                const res = await fetchImpl(endpoint(inspectionId), { method: "POST", credentials: "include", body: form, ...(signal ? { signal } : {}) });
+                const url = opts?.reportId
+                    ? `${endpoint(inspectionId)}?reportId=${encodeURIComponent(opts.reportId)}`
+                    : endpoint(inspectionId);
+                const res = await fetchImpl(url, { method: "POST", credentials: "include", body: form, ...(signal ? { signal } : {}) });
                 const contentType = res.headers.get("content-type");
                 const body: unknown = contentType?.toLowerCase().includes("json") ? await res.json().catch(() => null) : null;
                 return { res, contentType, body };

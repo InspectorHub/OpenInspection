@@ -71,6 +71,7 @@ async function legacyInspection(blob: object = LEGACY_BLOB): Promise<Fixture> {
     const reportId = `rpt-${suffix}`;
     await b.DB.prepare('INSERT INTO inspections (id, tenant_id, template_snapshot) VALUES (?, ?, ?)')
         .bind(inspectionId, TENANT, JSON.stringify({ sections: [{ id: 's1', items: [{ id: 'roof' }, { id: 'attic' }] }] })).run();
+    await b.DB.prepare('INSERT INTO reports (id, tenant_id, inspection_id, kind) VALUES (?, ?, ?, ?)').bind(reportId, TENANT, inspectionId, 'primary').run();
     await b.DB.prepare('INSERT INTO inspection_results (id, tenant_id, inspection_id, report_id, data, last_synced_at) VALUES (?, ?, ?, ?, ?, ?)')
         .bind(crypto.randomUUID(), TENANT, inspectionId, reportId, JSON.stringify(blob), Date.now()).run();
     return {
@@ -417,6 +418,7 @@ describe('the divergence log line on an inspection with several reports', () => 
         const reportId = `rpt-mine-${suffix}`;
         await b.DB.prepare('INSERT INTO inspections (id, tenant_id, template_snapshot) VALUES (?, ?, ?)')
             .bind(inspectionId, TENANT, JSON.stringify({ sections: [{ id: 's1', items: [{ id: 'roof' }, { id: 'attic' }] }] })).run();
+        await b.DB.prepare("INSERT INTO reports (id, tenant_id, inspection_id, kind) VALUES (?, ?, ?, 'ancillary')").bind(reportId, TENANT, inspectionId).run();
         // The sibling's row is inserted first, so it is the one an inspection-wide read reaches.
         await b.DB.prepare('INSERT INTO inspection_results (id, tenant_id, inspection_id, report_id, data, last_synced_at) VALUES (?, ?, ?, ?, ?, ?)')
             .bind(crypto.randomUUID(), TENANT, inspectionId, `rpt-sibling-${suffix}`, JSON.stringify({ attic: { rating: 'S', notes: 'belongs to the other report' } }), Date.now()).run();

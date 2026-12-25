@@ -120,9 +120,16 @@ describe('applyResultsBatch', () => {
         expect(typeof data['_default:sec-1:item-a']?._lastWriteAt).toBe('number');
     });
 
-    it('returns applied=0 for an empty patch list without touching the DB', async () => {
+    it('returns applied=0 for an empty patch list without writing a row', async () => {
         const result = await applyResultsBatch(asD1Db(db), 'i-1', [], { tenantId: 't-1' });
         expect(result.applied).toBe(0);
+        const rows = await db.select().from(inspectionResults).all();
+        expect(rows).toHaveLength(0);
+    });
+
+    it('an empty patch list naming a report that is not on the inspection still answers 404', async () => {
+        await expect(applyResultsBatch(asD1Db(db), 'i-1', [], { tenantId: 't-1', reportId: 'no-such-report' }))
+            .rejects.toMatchObject({ status: 404 });
         const rows = await db.select().from(inspectionResults).all();
         expect(rows).toHaveLength(0);
     });

@@ -23,6 +23,8 @@ describe('InspectionDocDO purge preconditions', () => {
     beforeAll(async () => {
         await b.DB.exec(INSPECTION_RESULTS_TEST_DDL);
         await b.DB.exec('CREATE TABLE IF NOT EXISTS inspections (id TEXT PRIMARY KEY NOT NULL, tenant_id TEXT NOT NULL, template_snapshot TEXT);');
+        await b.DB.prepare('INSERT OR IGNORE INTO inspections (id, tenant_id) VALUES (?, ?)').bind('insp-pre', 'pre-tenant').run();
+        await b.DB.prepare('INSERT OR IGNORE INTO reports (id, tenant_id, inspection_id, kind) VALUES (?, ?, ?, ?)').bind('rep-ws', 'pre-tenant', 'insp-pre', 'primary').run();
     });
 
     const fresh = () => b.INSPECTION_DOC.get(b.INSPECTION_DOC.idFromName(`pre-tenant:${crypto.randomUUID()}`));

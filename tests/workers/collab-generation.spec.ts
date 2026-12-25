@@ -51,7 +51,9 @@ async function seedDatabase(): Promise<void> {
     await b.DB.exec('CREATE TABLE IF NOT EXISTS inspections (id TEXT PRIMARY KEY NOT NULL, tenant_id TEXT NOT NULL, template_snapshot TEXT);');
     await b.DB.exec('DELETE FROM inspection_results;');
     await b.DB.exec('DELETE FROM inspections;');
+    await b.DB.exec('DELETE FROM reports;');
     await b.DB.prepare('INSERT INTO inspections (id, tenant_id, template_snapshot) VALUES (?, ?, ?)').bind(INSPECTION, TENANT, null).run();
+    await b.DB.prepare('INSERT INTO reports (id, tenant_id, inspection_id, kind) VALUES (?, ?, ?, ?)').bind(REPORT, TENANT, INSPECTION, 'primary').run();
     const seed = new Y.Doc();
     seedResultsDoc(seed, [{ findingKey: KEY }]);
     await b.DB

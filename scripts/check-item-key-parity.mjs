@@ -9,10 +9,14 @@
  * key strips out in `stripRuntimeKeys`, never gets serialized on save, or is
  * simply not read by the report projection, and nothing anywhere says so.
  *
- * That is not hypothetical. `number` is on the authority type, in the Zod base
+ * That is not hypothetical. `number` was on the authority type, in the Zod base
  * fields, in ITEM_KEYS and in SchemaItem -- and was NOT in the editor's own type
  * nor in the editor's save serializer. So authoring a `number` used to lose it,
  * with no error. This gate exists so the next key added does not repeat that.
+ * (`number` itself was later deleted with the other retired template
+ * settings, #523; RETIRED_KEYS below keeps it, and its section-level
+ * siblings, from quietly coming back, and a declared skip naming a key the
+ * authority no longer has is now a failure rather than a stale excuse.)
  *
  * -- WHY IT DOES NOT DEMAND BYTE-IDENTICAL MIRRORS --------------------------
  * `SchemaItem` reads a handful of the keys on purpose; the report does not need
@@ -36,6 +40,7 @@
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { withoutComments, withoutCommentsOrStringContents } from './check-item-key-parity-lex.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(join(root, p), 'utf8');
@@ -59,10 +64,8 @@ const DECLARED_SKIPS = {
     'packages/field-ui/src/components/form/FormField.tsx': {
         attributes:            'the field renderer draws one control; attributes are a panel',
         source:                'import provenance is an editor concern, not a render one',
-        number:                'the author-written display number is rendered by ItemList',
         defaultRecommendation: 'rendered by the report, never by the input control',
         parentId:              'nesting is drawn by ItemList; a single field has no depth',
-        icon:                  'drawn by ItemList',
         ratingCustom:          'only rich items carry it; FormField returns null for rich items',
         richStash:             'parked rich data on a non-rich item; never drawn by the input control',
     },
@@ -78,11 +81,70 @@ const DECLARED_SKIPS = {
     },
 };
 
-/** Source with comments blanked, so a brace inside prose cannot move the depth. */
-function withoutComments(src) {
-    return src
-        .replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '))
-        .replace(/\/\/[^\n]*/g, (m) => ' '.repeat(m.length));
+/**
+ * Template settings deleted in #523. They may not reappear as keys on any
+ * authority surface: the only place these names still belong is the ingress
+ * strip list in server/lib/validations/template-retired-keys.ts, which removes
+ * them from older documents on arrival. `defaultScope` is deliberately not
+ * scanned as a bare word across the repo -- the clone-last control has a
+ * live prop of that name -- so the scan below is scoped to the files that
+ * declare what keys a template section or item has, and to member-shaped
+ * declarations inside them (see retiredKeyHits).
+ */
+export const RETIRED_KEYS = ['applicableTo', 'defaultScope', 'identifier', 'icon', 'number'];
+
+const RETIRED_KEY_SURFACES = [
+    'packages/field-ui/src/shared/template-schema.ts',
+    'packages/field-ui/src/shared/structure-ops.ts',
+    'packages/field-ui/src/data-source-types.ts',
+    'packages/field-ui/src/hooks/inspection/types.ts',
+    'app/components/template/types.ts',
+    'app/lib/editor/serialize-template.ts',
+    'app/lib/editor/template-edit-payload.ts',
+    'app/components/portal/sections/report/types.ts',
+    'server/lib/validations/template.schema.ts',
+    'server/lib/validations/template-retired-keys.ts',
+    'server/lib/validations/inspection/report-data.schema.ts',
+    'server/services/inspection/report-schema-types.ts',
+];
+
+/**
+ * Retired keys declared in one source text, as `key (line N)` strings.
+ * Comments and string contents are blanked first: prose may still explain
+ * the deletion, and member-shaped text inside a string literal
+ * (`"{ icon: value }"`) is data, not a declaration. A quoted retired key
+ * itself is kept when it sits where a key sits (followed by `:`, `?`, `]`
+ * or `,`), so quoted/computed/allowlist declarations still count. The ingress strip list is the one allowed
+ * declaration, so its two lines are removed before scanning that file.
+ * Exported so a spec can prove it rejects and accepts.
+ */
+export function retiredKeyHits(src) {
+    const clean = withoutCommentsOrStringContents(src, RETIRED_KEYS)
+        .replace(/const RETIRED_(?:SECTION|ITEM)_KEYS = \[[^\]]*\] as const;/g, '');
+    const hits = [];
+    for (const key of RETIRED_KEYS) {
+        // Member-shaped only, wherever the member sits: an interface/zod
+        // member or object key (quoted or not) after a brace, semicolon,
+        // comma or line start — `{ ...; icon?: string }` and an inline
+        // spread `{ icon: s.icon }` count, not just line-start members —
+        // a computed key (`['icon'] =`, `["icon"]:`), an allowlist entry
+        // alone on its line, or a serializer assignment. A bare quoted
+        // 'number' is the numeric item TYPE, not the retired display-number
+        // key, and must not trip this: it is a VALUE (`type: 'number'`,
+        // `z.literal('number')`), never followed by the colon a key carries.
+        const declaration = new RegExp(
+            `(?:^|[{;,(])[ \\t]*['"]?${key}['"]?\\??[ \\t]*:`
+            + `|\\[[ \\t]*['"]${key}['"][ \\t]*\\][ \\t]*[:=]`
+            + `|^[ \\t]*['"]${key}['"],[ \\t]*$`
+            + `|\\.${key}[ \\t]*=`,
+            'gm',
+        );
+        for (const match of clean.matchAll(declaration)) {
+            const line = clean.slice(0, match.index).split('\n').length;
+            hits.push(`'${key}' (line ${line})`);
+        }
+    }
+    return hits;
 }
 
 /**
@@ -178,6 +240,19 @@ export function compareKeySets({ authority, mirror }) {
     for (const key of mirror.keys) {
         if (!known.has(key)) problems.push(`${mirror.name}: has '${key}', which TemplateItem does not`);
     }
+    // A skip for a key the authority no longer has is a stale excuse: it
+    // reads as a reviewed decision and decides nothing. That is how the
+    // retired `number`/`icon` skips outlived the fields they excused (#523).
+    for (const key of Object.keys(skips)) {
+        if (!known.has(key)) {
+            problems.push(`${mirror.name}: declares a skip for '${key}', which TemplateItem does not have -- remove the stale skip`);
+        }
+    }
+    for (const key of [...authority, ...mirror.keys, ...Object.keys(skips)]) {
+        if (RETIRED_KEYS.includes(key)) {
+            problems.push(`${mirror.name}: '${key}' is a retired template setting (#523) and must not come back`);
+        }
+    }
     return problems;
 }
 
@@ -204,8 +279,25 @@ function main() {
             problems.push(err.message);
         }
     }
+    let retiredSurfaces = 0;
+    for (const file of RETIRED_KEY_SURFACES) {
+        let src;
+        try {
+            src = read(file);
+        } catch (err) {
+            problems.push(`${file}: could not be read for the retired-key scan -- ${err.message}`);
+            continue;
+        }
+        retiredSurfaces += 1;
+        for (const hit of retiredKeyHits(src)) {
+            problems.push(`${file}: retired template setting ${hit} is declared again (#523)`);
+        }
+    }
+    if (retiredSurfaces !== RETIRED_KEY_SURFACES.length) {
+        problems.push(`retired-key scan read ${retiredSurfaces} of ${RETIRED_KEY_SURFACES.length} surfaces`);
+    }
     // BOTH numbers, side by side, every run.
-    console.log(`item-key-parity: ${authority.length} authority keys × ${compared} mirrors compared`);
+    console.log(`item-key-parity: ${authority.length} authority keys × ${compared} mirrors compared, ${retiredSurfaces} surfaces scanned for retired keys`);
     for (const p of problems) console.error(`FAIL: ${p}`);
     // A mirror that could not be read is its own failure, and a separate one:
     // "five of six agree" is not a pass, it is five sixths of an answer.

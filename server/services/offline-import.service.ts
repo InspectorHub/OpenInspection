@@ -233,19 +233,19 @@ async function validate(c: Context<HonoConfig>, zip: Uint8Array, limits: ImportL
     const identities = new Map<string, CollabIdentity>();
     const scopedToAssigned = (await resolveInspectionScope(c)).kind === 'assigned';
     for (const id of existing) {
-        const auth = await authorizeCollab(c, id);
-        if (!auth.ok) throw refusal(auth, id, scopedToAssigned);
-        // The device's document belongs to one report. If the server's primary report
-        // for this inspection is a different one, importing would merge two documents.
-        // A package that creates the inspection itself carries a placeholder: the device
-        // cannot know the id the server gives the report, and a repeat import must pass too.
-        // That is safe because the manifest's reportId is only ever COMPARED here, never used as an
-        // address: the document object is opened with the report id `authorizeCollab` read from
-        // the server's own primary report (see `collabStub` below), so whatever a package claims for
-        // a created inspection, its document can only land in that inspection's own report.
+        // The manifest names the report its document belongs to — primary or ancillary —
+        // and imports land there, never in a sibling. A creating package addresses the primary.
         const claimed = manifest.inspections.find((i) => i.id === id)?.reportId;
-        if (!creates.has(id) && claimed !== auth.reportId) {
-            throw Errors.BadRequest(`Invalid offline package: inspection ${id} was exported from a different report`, { inspectionId: id });
+        const named = creates.has(id) ? undefined : claimed;
+        const auth = await authorizeCollab(c, id, named);
+        if (!auth.ok) {
+            // A claim naming no report of this inspection is the different-report
+            // refusal — but only once the importer is proven able to edit it, or a
+            // restricted importer could tell an unassigned inspection from a missing one.
+            if (named && auth.response.status === 404 && (await authorizeCollab(c, id)).ok) {
+                throw Errors.BadRequest(`Invalid offline package: inspection ${id} was exported from a different report`, { inspectionId: id });
+            }
+            throw refusal(auth, id, scopedToAssigned);
         }
         identities.set(id, auth);
     }

@@ -8,6 +8,7 @@ import { answerUnchangedPublish } from '../../lib/middleware/publish-unchanged';
 import { createApiResponseSchema, SuccessResponseSchema } from '../../lib/validations/shared.schema';
 import { PublishInspectionSchema, CreateReinspectionSchema } from '../../lib/validations/inspection.schema';
 import { withMcpMetadata } from '../../lib/route-metadata-standards';
+import { addressedReportQuery } from '../../lib/validations/inspection/addressed-report.schema';
 import { guardActOnJob } from './act-guard';
 /**
  * POST /api/inspections/:id/complete
@@ -75,6 +76,7 @@ export const publishReadinessRoute = createRoute(withMcpMetadata({
     summary: 'Check whether an inspection is ready to publish (required defect fields filled)',
     request: {
         params: z.object({ id: z.string().min(1).describe('Inspection identifier to evaluate for publish readiness') }),
+        query: addressedReportQuery('Report whose readiness to evaluate; absent means the primary report.'),
     },
     responses: {
         200: {

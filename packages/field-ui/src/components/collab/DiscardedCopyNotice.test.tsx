@@ -193,7 +193,7 @@ describe("DiscardedCopyNotice (#478)", () => {
         click(buttonByText(/keep current version/i));
         await flush();
         expect(clear).toHaveBeenCalledTimes(1);
-        expect(clear).toHaveBeenCalledWith("insp-1");
+        expect(clear).toHaveBeenCalledWith("insp-1", undefined);
         expect(onDismiss).toHaveBeenCalledTimes(1);
     });
 
@@ -210,7 +210,7 @@ describe("DiscardedCopyNotice (#478)", () => {
         click(confirmButtons.at(-1) ?? null);
         await flush();
         expect(clear).toHaveBeenCalledTimes(1);
-        expect(clear).toHaveBeenCalledWith("insp-1");
+        expect(clear).toHaveBeenCalledWith("insp-1", undefined);
         expect(onDismiss).toHaveBeenCalledTimes(1);
     });
 

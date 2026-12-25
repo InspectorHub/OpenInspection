@@ -15,8 +15,8 @@ function readOnlyResources(r: FieldResources): FieldResources {
   if (r.aiAssist) out.aiAssist = { run: refuse };
   if (r.versionHistory) {
     out.versionHistory = {
-      list: (id) => r.versionHistory!.list(id),
-      get: (id, seq) => r.versionHistory!.get(id, seq),
+      list: (id, reportId) => r.versionHistory!.list(id, reportId),
+      get: (id, seq, reportId) => r.versionHistory!.get(id, seq, reportId),
       restore: refuse,
       capture: refuse,
     };

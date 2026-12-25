@@ -14,7 +14,7 @@ import { and, eq, desc } from 'drizzle-orm';
 import { reports, reportVersions, inspections, inspectionUnits, users, inspectionInspectors, templates, tenantConfigs } from '../lib/db/schema';
 import { loadLatestPublishedRef } from '../lib/report-snapshot';
 import { assertSnapshotSize, CheckBuilds, commercialSnapshotParts, presentationSnapshotPart, retryOnce } from '../lib/report-snapshot-build';
-import { resolveResultsRow } from './inspection/report-grain';
+import { loadRenderedReportTemplate, preferReportTemplateSnapshot, resolveResultsRow } from './inspection/report-grain';
 import { computeDiff, SNAPSHOT_SCHEMA_VERSION, type Snapshot, type SnapshotInspector, type DiffPayload } from '../lib/version-diff';
 import { CredentialService } from './credential.service';
 import { resolveProfile } from '../lib/report-style/resolve';
@@ -75,7 +75,21 @@ export class ReportVersionService {
             .where(and(eq(inspections.id, inspectionId), eq(inspections.tenantId, tenantId)))
             .get();
         if (!ins) throw new Error('Inspection not found');
-        const results = await resolveResultsRow(db, tenantId, inspectionId, reportId ?? await this.resolveReportId(db, tenantId, inspectionId));
+        const targetReportId = reportId ?? await this.resolveReportId(db, tenantId, inspectionId);
+        const results = await resolveResultsRow(db, tenantId, inspectionId, targetReportId);
+        // #519 — a report applied from its own template freezes THAT
+        // template's snapshot as the frozen inspection copy's structure, so a
+        // pinned render of this version shows the checklist that was
+        // delivered, not the inspection's original template.
+        const reportTemplate = await loadRenderedReportTemplate(db, tenantId, inspectionId, targetReportId);
+        const frozenSnapshot = preferReportTemplateSnapshot({
+            pinned: false,
+            reportSnapshot: reportTemplate?.templateSnapshot,
+            inspectionSnapshot: ins.templateSnapshot,
+        });
+        const frozenInspection = frozenSnapshot === ins.templateSnapshot
+            ? ins
+            : { ...ins, templateSnapshot: frozenSnapshot, templateId: reportTemplate?.templateId ?? ins.templateId };
         const data = parseResultsData(results?.data);
         const units = await db.select().from(inspectionUnits)
             .where(and(eq(inspectionUnits.tenantId, tenantId), eq(inspectionUnits.inspectionId, inspectionId)))
@@ -83,14 +97,14 @@ export class ReportVersionService {
 
         const snapshot: Snapshot = {
             schemaVersion: SNAPSHOT_SCHEMA_VERSION,
-            inspection: ins as unknown as Record<string, unknown>,
+            inspection: frozenInspection as unknown as Record<string, unknown>,
             data,
             units,
             // Spec B §1: the report freezes credentials + resolved layout at publish, so an
             // inspector who later leaves an association cannot rewrite the cover of a report
             // already delivered.
             inspectors: await this.resolveInspectors(tenantId, inspectionId, ins),
-            styleProfile: await this.resolveStyleProfile(tenantId, ins),
+            styleProfile: await this.resolveStyleProfile(tenantId, frozenInspection),
             ratingSystemSnapshot: (results as { ratingSystemSnapshot?: unknown } | undefined)?.ratingSystemSnapshot ?? null,
             presentation: await presentationSnapshotPart(this.db, tenantId),
             ...(await commercialSnapshotParts(this.db, this.encryptionSecret, this.previousSecrets, tenantId, inspectionId, ins)),

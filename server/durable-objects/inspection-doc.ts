@@ -195,7 +195,7 @@ export class InspectionDocDO extends InspectionDocPersistence {
             if (!tenantId || !inspectionId) return new Response('missing tenant/inspection identity', { status: 400 });
             return renameLegacyKeysResponse(this.doc, {
                 inspectionId,
-                loadSnapshot: () => loadTemplateSnapshot(this.env.DB, tenantId, inspectionId),
+                loadSnapshot: () => loadTemplateSnapshot(this.env.DB, tenantId, inspectionId, this.reportId),
                 hydrate:      () => this.hydrateFromD1Once(),
                 snapshot:     () => this.captureSnapshot(null, 'pre-rename'),
                 persist:      () => this.persist(),

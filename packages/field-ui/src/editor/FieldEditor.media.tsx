@@ -38,6 +38,8 @@ export function useEditorMedia(ctx: {
   photoUpload: ReturnType<typeof usePhotoBatchUpload>;
   notify: FieldDataSource["notify"];
   writeDoc: Y.Doc | null;
+  /** The named report open in the editor; absent means the primary report. */
+  reportId?: string;
   readOnly: boolean;
   activeUnitId: string | null;
   caps: ReturnType<typeof useEditorCapabilities>;
@@ -45,7 +47,7 @@ export function useEditorMedia(ctx: {
   streamCustomerSubdomain: ReturnType<FieldDataSource["session"]>["streamCustomerSubdomain"];
 }) {
   const {
-    state, findings, dataSource, photoUpload, notify, writeDoc, readOnly, activeUnitId, caps,
+    state, findings, dataSource, photoUpload, notify, writeDoc, reportId, readOnly, activeUnitId, caps,
     videoProvider, streamCustomerSubdomain,
   } = ctx;
   // Task 16 — split the single photo input into a camera capture input
@@ -99,7 +101,7 @@ export function useEditorMedia(ctx: {
   );
   // DB-16 — set/clear report cover, the baked cover crop and the annotation fallback: each its own guarded
   // command channel, and a refused save is reported.
-  const coverWrites = useReportCoverWrites(String(state.inspection.id));
+  const coverWrites = useReportCoverWrites(String(state.inspection.id), reportId);
 
   /* ---------------------------------------------------------------- */
   /* Photo / media operations (extracted hook) */
@@ -136,6 +138,7 @@ export function useEditorMedia(ctx: {
    streamCustomerSubdomain,
    // #181 — photo array ops route through the Y.Doc (the DO persists it to D1).
    collabDoc: writeDoc,
+   reportId,
    // Phase U (Batch C2a) — scope photo composite keys to the active unit.
    activeUnitId,
    setPhotoStudioUrl,
@@ -211,7 +214,7 @@ export function useEditorMedia(ctx: {
    const fk = findingKey(activeUnitId, sid, itemId);
    // The host's store may reject a file; the rest of the batch still goes through and the user hears once, with the
    // count. It is a photo that was not added, not a save failure, so the save state is left alone.
-   const batch = await addOfflinePhotos(dataSource.media.store, doc, { inspectionId: String(state.inspection.id), findingKey: fk, itemId, source, ...(target ? { defectTarget: target, sectionId: sid } : {}) }, bakedFiles);
+   const batch = await addOfflinePhotos(dataSource.media.store, doc, { inspectionId: String(state.inspection.id), ...(reportId ? { reportId } : {}), findingKey: fk, itemId, source, ...(target ? { defectTarget: target, sectionId: sid } : {}) }, bakedFiles);
    for (const message of offlinePhotoRejectionMessages(batch, bakedFiles.length)) notify(message, "error", { durationMs: 8000 });
   } else {
    // A file input's change event fires once per file-chooser selection (the chooser is modal) and the input
@@ -256,7 +259,7 @@ export function useEditorMedia(ctx: {
   // instead of taking the online uploader and vanishing with no tile.
   if (!dataSource.isOnline() && writeDoc && sid) {
    const fk = findingKey(activeUnitId, sid, itemId);
-   const batch = await addOfflinePhotos(dataSource.media.store, writeDoc, { inspectionId: String(state.inspection.id), findingKey: fk, itemId, source: "burst" }, files);
+   const batch = await addOfflinePhotos(dataSource.media.store, writeDoc, { inspectionId: String(state.inspection.id), ...(reportId ? { reportId } : {}), findingKey: fk, itemId, source: "burst" }, files);
    for (const message of offlinePhotoRejectionMessages(batch, files.length)) notify(message, "error", { durationMs: 8000 });
    return;
   }

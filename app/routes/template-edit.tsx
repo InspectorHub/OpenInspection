@@ -9,10 +9,7 @@ import { findOrderDeviation, resolveItemLevels } from "@core/field-ui/shared/rat
 import { RATING_PRESETS } from "~/components/template/types";
 import type { RatingSystem } from "~/components/template/types";
 import { toEditorLevel, fromEditorLevel } from "~/lib/editor/rating-level-adapter";
-import { SectionAuthorHeader } from "~/components/template/SectionAuthorHeader";
-import { TemplateFullPreview } from "~/components/template/TemplateFullPreview";
-import { SectionRail } from "@core/field-ui/components/editor-shared/SectionRail";
-import { ItemList } from "@core/field-ui/components/editor-shared/ItemList";
+import { TemplatePreviewPane } from "~/components/template/TemplateFullPreview";
 import type { PropertyType, TemplateItem, TemplateSection } from "~/components/template/types";
 import { useCannedComments } from "@core/field-ui/hooks/useCannedComments";
 import { buildCannedFromText, TAB_SEVERITY, type CannedTab } from "~/lib/editor/canned-from-library";
@@ -28,11 +25,14 @@ import { useTemplateEditStructure } from "./template-edit-structure";
 import { deleteConfirmCopy, useTemplateDeletes } from "./template-edit-delete";
 import { ConfirmDialog } from "@core/field-ui/components/ConfirmDialog";
 import { AddItemTypeModal } from "@core/field-ui/components/editor/AddItemTypeModal";
-import { ApplyTemplateModal } from "~/components/template/ApplyTemplateModal";
+import { TemplateApplyDialogs, useTemplateApplyFlow } from "~/components/template/TemplateApplyFlow";
 import { TemplateEditHeader } from "~/components/template/TemplateEditHeader";
-import { TemplateEditRightRail } from "~/components/template/TemplateEditRightRail";
 import { TemplateEditOverlays } from "~/components/template/TemplateEditOverlays";
 import { FakeCustomCleanupDialog, type CleanupCandidate } from "~/components/template/FakeCustomCleanupDialog";
+import { useEditorLayout } from "@core/field-ui/hooks/useBreakpoint";
+import { rememberEditorLayout } from "~/lib/field/editor-layout-cookie";
+import { TemplateEditLayout, type TemplateEditDrawer } from "~/components/template/TemplateEditLayout";
+import { TemplateSectionRail, TemplateItemList, TemplateEditorSurface, type TemplateItemListVariant } from "~/components/template/TemplateEditSurfaces";
 
 export function meta() {
   return [{ title: m.templates_edit_meta_title() }];
@@ -42,7 +42,13 @@ export function meta() {
 
 export default function TemplateEditPage() { return <TemplateFieldHost><TemplateEditPageBody /></TemplateFieldHost>; }
 function TemplateEditPageBody() {
-  const { id, name: initialName, version: initialVersion, schema: initial, defectCategories, defaultProfileId: initialDefaultProfileId, statutoryFormId } = useLoaderData<typeof loader>();
+  const { id, name: initialName, version: initialVersion, schema: initial, defectCategories, defaultProfileId: initialDefaultProfileId, statutoryFormId, initialLayout } = useLoaderData<typeof loader>();
+  // #522 — responsive bands, shared with the inspection editor: desktop
+  // three columns, tablet item pane + sections drawer, phone editor + bottom
+  // trigger bar. The loader hands over the remembered band so the server
+  // render matches; matchMedia has the last word after mount.
+  const layout = useEditorLayout(initialLayout, rememberEditorLayout);
+  const [drawer, setDrawer] = useState<TemplateEditDrawer>(null);
   // #106 - Save writes the whole template schema and bumps its version.
   const { fetcher, submit, busy: saving } = useGuardedSubmit();
 
@@ -81,7 +87,6 @@ function TemplateEditPageBody() {
   // #518 — adding an item asks for label and type in one gesture, using the
   // same modal the inspection editor already ships.
   const [addModalOpen, setAddModalOpen] = useState(false);
-  const [applyModalOpen, setApplyModalOpen] = useState(false);
   const [ratingModalOpen, setRatingModalOpen] = useState(false);
   // Per-item rating editor (rating-model scheme v11.6, §8) — the modal
   // state lives here so both entries (item card ⋯ menu, "Custom items"
@@ -227,6 +232,12 @@ function TemplateEditPageBody() {
       commercialSubtype,
       ratingSystem,
       sections: currentSections,
+      // Both summary flags ride the submitted payload below, so they belong
+      // in the submitted baseline too: omitting them re-baselined them to
+      // false while the editor still held true, leaving the editor dirty
+      // forever after a successful save (and stalling apply-after-save).
+      ncSummary,
+      summaryPage,
     }));
     submit(
       {
@@ -309,6 +320,8 @@ function TemplateEditPageBody() {
     onAutosave: () => submitWith(sections),
     onManualSave: handleSave,
   });
+
+  const applyFlow = useTemplateApplyFlow({ dirty, saving, saveResult: fetcherData, onSave: handleSave });
 
   // Rating-model scheme v11.6, §9 — the custom-items list's jump: open the
   // item in its section and show its properties.
@@ -457,8 +470,40 @@ function TemplateEditPageBody() {
           return { ...prev, levels: nextLevels, defaultLevelId, orderDeviationConfirmed };
         });
   };
+
+  // #522 — the three authoring surfaces (TemplateEditSurfaces), arranged by
+  // TemplateEditLayout per band. Selecting from a drawer closes it, so the
+  // editor the selection points at is what the owner sees next; the desktop
+  // columns keep their selection behavior exactly as before.
+  const sectionRailEl = (fullWidth: boolean) => (
+    <TemplateSectionRail fullWidth={fullWidth} sections={sections} activeSectionId={activeSectionId}
+      onSelect={(sectionId) => { selectSectionById(sectionId); if (fullWidth) setDrawer(null); }}
+      onAddSection={() => { addSection(); if (fullWidth) setDrawer(null); }}
+      onDuplicateSection={duplicateSection} onDeleteSection={requestSectionDelete} onReorderSection={reorderSection}
+      onRenameSection={(sectionId, title) => { const idx = findSectionIdx(sectionId); if (idx >= 0) renameSection(idx, title); }}
+      onMoveSection={(sectionId, dir) => { const idx = findSectionIdx(sectionId); if (idx >= 0) moveSection(idx, dir); }} />
+  );
+  const itemListEl = (variant: TemplateItemListVariant) => (
+    <TemplateItemList variant={variant} section={section} activeSection={activeSection}
+      editingItem={editingItem} renameSection={renameSection} updateSections={updateSections}
+      onSelectItem={(itemId) => { setEditingItem(itemId); setRightRail("properties"); if (variant !== "column") { setPreviewMode(false); setDrawer(null); } }}
+      onAddItem={() => setAddModalOpen(true)} onAddSubItem={addSubItem} onDuplicateItem={duplicateItem}
+      onRenameItem={(itemId, label) => updateItem(itemId, { label })} onDeleteItem={requestItemDelete}
+      onCustomizeRating={(itemId) => { setCustomizingItemId(itemId); setDrawer(null); }}
+      onMoveItem={moveItem} onReorderItem={reorderItem} />
+  );
+  const editorEl = (
+    <TemplateEditorSurface layout={layout} sections={sections} selectedItem={selectedItem} previewMode={previewMode}
+      rightRail={rightRail} onRightRailChange={setRightRail} sectionItems={section?.items ?? []} activeSection={activeSection}
+      editingItem={editingItem} updateItem={updateItem} choicesText={choicesText} setChoicesText={setChoicesText}
+      updateSections={updateSections} addCannedToItem={addCannedToItem} removeCannedFromItem={requestCannedDelete}
+      onOpenLibrary={openCommentLibrary} categoryColor={catColor} allSections={sections} standardLevels={ratingSystem.levels}
+      onJumpToCustomItem={(sectionId, itemId) => { jumpToCustomItem(sectionId, itemId); setDrawer(null); }}
+      onCustomizeItem={(itemId) => setCustomizingItemId(itemId)} />
+  );
+
   return (
-    <div className="flex flex-col h-screen bg-ih-bg-app">
+    <div className="flex flex-col h-dvh bg-ih-bg-app">
       <TemplateEditHeader
         statutoryFormId={statutoryFormId}
         templateName={templateName}
@@ -468,7 +513,7 @@ function TemplateEditPageBody() {
         onTogglePreview={() => setPreviewMode(!previewMode)}
         onOpenRatingSystem={() => setRatingModalOpen(true)}
         onSave={handleSave}
-        onApplyToInspection={() => setApplyModalOpen(true)}
+        onApplyToInspection={applyFlow.requestApply}
         saving={saving}
         dirty={dirty}
         propertyType={propertyType}
@@ -506,75 +551,24 @@ function TemplateEditPageBody() {
           {backfillPromptCopy}
         </Banner>
       )}
-      <div className="flex flex-1 overflow-hidden">
-        {/* Section rail */}
-        <SectionRail
-          mode="author"
-          sections={sections}
-          activeSection={activeSectionId}
-          onSelect={selectSectionById}
-          onAddSection={addSection}
-          onDuplicateSection={duplicateSection}
-          onRenameSection={(id, title) => {
-            const idx = findSectionIdx(id);
-            if (idx >= 0) renameSection(idx, title);
-          }}
-          onMoveSection={(id, dir) => {
-            const idx = findSectionIdx(id);
-            if (idx >= 0) moveSection(idx, dir);
-          }}
-          onDeleteSection={requestSectionDelete}
-          onReorderSection={reorderSection}
-        />
-
-        {/* Item nav (center column) */}
-        <div className="w-[280px] shrink-0 flex flex-col overflow-hidden">
-          {section && <SectionAuthorHeader section={section} activeSection={activeSection} renameSection={renameSection} updateSections={updateSections} />}
-          {previewMode ? (
-            <div className="flex-1 overflow-y-auto p-3"><TemplateFullPreview sections={sections} /></div>
-          ) : section ? (
-              <ItemList
-                mode="author"
-                items={section.items}
-                sectionId={section.id}
-                activeItemId={editingItem}
-                onSelect={(id) => { setEditingItem(id); setRightRail("properties"); }}
-                onAddItem={() => setAddModalOpen(true)}
-                onAddSubItem={addSubItem}
-                onDuplicateItem={duplicateItem}
-                onRenameItem={(id, label) => updateItem(id, { label })}
-                onDeleteItem={requestItemDelete}
-                onCustomizeRating={(id) => setCustomizingItemId(id)}
-                onMoveItem={moveItem}
-                onReorderItem={reorderItem}
-              />
-          ) : (
-            <div className="flex-1 flex items-center justify-center text-[13px] text-ih-fg-3">{m.templates_edit_empty_add_section()}</div>
-          )}
+      {previewMode ? (
+        <div className="flex flex-1 overflow-hidden">
+          <TemplatePreviewPane sections={sections} ratingSystem={ratingSystem} />
         </div>
-
-        <TemplateEditRightRail
-          selectedItem={selectedItem}
-          previewMode={previewMode}
-          rightRail={rightRail}
-          onRightRailChange={setRightRail}
-          sectionItems={section?.items ?? []}
-          activeSection={activeSection}
-          editingItem={editingItem}
-          updateItem={updateItem}
-          choicesText={choicesText}
-          setChoicesText={setChoicesText}
-          updateSections={updateSections}
-          addCannedToItem={addCannedToItem}
-          removeCannedFromItem={requestCannedDelete}
-          onOpenLibrary={openCommentLibrary}
-          categoryColor={catColor}
-          allSections={sections}
-          standardLevels={ratingSystem.levels}
-          onJumpToCustomItem={jumpToCustomItem}
-          onCustomizeItem={(id) => setCustomizingItemId(id)}
-        />
-      </div>
+      ) : (
+      <TemplateEditLayout
+        layout={layout}
+        drawer={drawer}
+        onDrawerChange={setDrawer}
+        sectionTitle={section?.title}
+        sectionRail={sectionRailEl(false)}
+        sectionDrawer={sectionRailEl(true)}
+        itemColumn={<div className="w-[280px] shrink-0 flex flex-col overflow-hidden">{itemListEl("column")}</div>}
+        itemPane={itemListEl("pane")}
+        itemDrawer={<div className="flex flex-col">{itemListEl("drawer")}</div>}
+        editor={editorEl}
+      />
+      )}
 
       {/* #518 — add with label and type in one gesture, reusing the modal the
           inspection editor already ships. */}
@@ -584,14 +578,11 @@ function TemplateEditPageBody() {
         onConfirm={(label, type) => {
           addItem(label, type);
           setAddModalOpen(false);
+          setDrawer(null);
+          setPreviewMode(false);
         }}
       />
-      <ApplyTemplateModal
-        open={applyModalOpen}
-        onClose={() => setApplyModalOpen(false)}
-        templateId={id}
-        templateName={templateName}
-      />
+      <TemplateApplyDialogs flow={applyFlow} templateId={id} templateName={templateName} />
 
       {/* #483 — one confirm dialog for every delete on this route: section,
           item (leaf or subtree) and canned comment alike. */}
@@ -612,7 +603,7 @@ function TemplateEditPageBody() {
           open
           candidates={cleanupCandidates}
           onSave={submitAfterCleanup}
-          onCancel={() => setCleanupCandidates(null)}
+          onCancel={() => { setCleanupCandidates(null); applyFlow.cancelPendingApply(); }}
         />
       )}
 

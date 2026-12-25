@@ -103,7 +103,7 @@ publishRoutes.openapi(publishReadinessRoute, async (c) => {
     const tenantId = c.get('tenantId') as string;
     const { id } = c.req.valid('param');
     const service = c.var.services.inspection;
-    const readiness = await service.computePublishReadiness(id, tenantId);
+    const readiness = await service.computePublishReadiness(id, tenantId, undefined, c.req.valid('query').reportId);
     return c.json(readiness, 200);
 });
 publishRoutes.openapi(confirmInspectionRoute, async (c) => {

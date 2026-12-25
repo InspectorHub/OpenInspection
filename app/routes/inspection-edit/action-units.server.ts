@@ -28,6 +28,7 @@ export async function handleUnitIntent(
   formData: FormData,
   api: Api,
   id: string,
+  reportId?: string,
 ): Promise<UnitActionResult | null> {
  // Commercial PCA Phase U (Batch C2b) — per-unit editor mutations + lazy scope
  // read. All ride the BFF relay (no bare client fetch to /api/...): the action
@@ -102,7 +103,7 @@ export async function handleUnitIntent(
  if (!scope) return { ok: false as const, intent: "load-scope" };
  const res = await api.inspections[":id"].results.$get({
  param: { id: id },
- query: { scope },
+ query: { scope, ...(reportId ? { reportId } : {}) },
  });
  if (!res.ok) return { ok: false as const, intent: "load-scope", scope };
  const body = await res.json();

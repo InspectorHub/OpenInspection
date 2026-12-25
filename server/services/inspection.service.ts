@@ -333,7 +333,7 @@ export class InspectionService extends InspectionServiceMedia {
      * Schema resolution mirrors getReportData: inspection templateSnapshot
      * takes precedence over the live template.schema.
      */
-    async computePublishReadiness(inspectionId: string, tenantId: string): Promise<PublishReadiness> {
-        return this.publish.computePublishReadiness(inspectionId, tenantId);
+    async computePublishReadiness(inspectionId: string, tenantId: string, preloaded?: Parameters<InspectionPublishService['computePublishReadiness']>[2], reportId?: string): Promise<PublishReadiness> {
+        return this.publish.computePublishReadiness(inspectionId, tenantId, preloaded, reportId);
     }
 }

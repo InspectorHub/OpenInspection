@@ -18,6 +18,9 @@ vi.mock('../../../server/lib/inspection/roster', () => ({
 const resolvePrimaryReportId = vi.fn();
 vi.mock('../../../server/lib/inspection/reports', () => ({
     resolvePrimaryReportId: (...args: unknown[]) => resolvePrimaryReportId(...args),
+    // The addressed report: the named one, or the primary the mock above names.
+    resolveAddressedReport: async (_db: unknown, _tenantId: unknown, _inspectionId: unknown, named?: string) =>
+        ({ id: named ?? 'rpt-1', kind: named ? 'ancillary' : 'primary' }),
 }));
 // The follow-up vocabulary is read from the company config; no row means the defaults.
 vi.mock('drizzle-orm/d1', () => ({

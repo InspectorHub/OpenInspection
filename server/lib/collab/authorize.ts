@@ -15,7 +15,7 @@ import type { HonoConfig } from '../../types/hono';
 import { canAccessInspectionCollab } from './can-access';
 import { getInspectionRoster } from '../inspection/roster';
 import { collabDocName } from './doc-name';
-import { resolvePrimaryReportId } from '../inspection/reports';
+import { resolveAddressedReport } from '../inspection/reports';
 import { getDrizzle } from '../route-helpers';
 import { isRole } from '../auth/roles';
 import { requireVisibleInspection, resolveInspectionScope } from '../inspection/visibility';
@@ -35,11 +35,17 @@ export type AuthResult =
  * diverge from the ws route's checks.
  *
  * `inspectionId` defaults to the `:id` path parameter; the offline import passes
- * the id explicitly, because it has no such parameter.
+ * the id explicitly, because it has no such parameter. `namedReportId` is
+ * the report whose document is being opened (the collab routes read it from
+ * their `reportId` query parameter); absent means the primary report. The
+ * offline import names the report its manifest claims, once it has proven
+ * that report is on the inspection; a package creating its inspection names
+ * none, because the device cannot know the new report's id.
  */
 export async function authorizeCollab(
     c: Context<HonoConfig>,
     inspectionId: string | undefined = c.req.param('id'),
+    namedReportId?: string,
 ): Promise<AuthResult> {
     // (1) Feature-detect binding
     if (!c.env.INSPECTION_DOC) {
@@ -97,18 +103,19 @@ export async function authorizeCollab(
         return { ok: false, response: new Response('forbidden', { status: 403 }) };
     }
 
-    // Which DOCUMENT is being edited. The route is addressed by inspection, so
-    // the primary report is the answer for every caller today; when a client
-    // can open the radon report directly it passes its own id and this becomes
-    // a lookup rather than a default.
-    const primaryReportId = await resolvePrimaryReportId(getDrizzle(c), tenantId, id);
-    if (!primaryReportId) {
-        // No report row means nothing to edit. Fail closed rather than falling
+    // Which DOCUMENT is being edited: the report the caller named, or the
+    // primary report when it named none. A named report that is not on this
+    // inspection answers 404, never the primary's document — editing a
+    // different deliverable than the one opened is the cross-report
+    // corruption the report-keyed document exists to prevent.
+    const addressed = await resolveAddressedReport(getDrizzle(c), tenantId, id, namedReportId?.trim() || undefined);
+    if (!addressed) {
+        // No such report means nothing to edit. Fail closed rather than falling
         // back to an inspection-keyed document, which is the shared-Y.Doc bug.
         return { ok: false, response: new Response('not found', { status: 404 }) };
     }
 
-    return { ok: true, tenantId, inspectionId: id, reportId: primaryReportId, userId };
+    return { ok: true, tenantId, inspectionId: id, reportId: addressed.id, userId };
 }
 
 /**

@@ -62,6 +62,8 @@ describe('offline package manifest', () => {
         ['a duplicate inspection', { ...manifest, inspections: [{ id: 'a', reportId: 'r' }, { id: 'a', reportId: 'r' }] }],
         ['a path-shaped inspection id', { ...manifest, inspections: [{ id: 'bad id/..', reportId: 'r' }] }],
         ['a path-shaped tenant id', { ...manifest, tenantId: '../other' }],
+        ['a blank report claim', { ...manifest, inspections: [{ id: 'insp-1', reportId: ' ' }] }],
+        ['a whitespace-only report claim', { ...manifest, inspections: [{ id: 'insp-1', reportId: ' \t\n' }] }],
     ])('rejects %s', (_label, value) => {
         expect(OfflinePackageManifestSchema.safeParse(value).success).toBe(false);
     });

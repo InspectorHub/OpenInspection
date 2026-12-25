@@ -65,7 +65,7 @@ export const REVIEWED_COLUMN_SNAPSHOT: Readonly<Record<string, ColumnSnapshotEnt
     report_translations: { columns: ['ai_call_id', 'content', 'english_hash', 'generated_at', 'id', 'locale', 'notice_version', 'report_id', 'source', 'tenant_id', 'translated_hash'] },
     report_versions: { columns: ['content_hash', 'created_at', 'id', 'inspection_id', 'is_amendment', 'key_fingerprint', 'prev_hash', 'published_at', 'published_by', 'report_id', 'signature', 'snapshot_json', 'summary', 'tenant_id', 'verification_token', 'version_number'] },
     report_views: { columns: ['access_token_id', 'first_viewed_at', 'id', 'inspection_id', 'last_viewed_at', 'tenant_id', 'view_count'] },
-    reports: { columns: ['created_at', 'id', 'inspection_id', 'inspection_service_id', 'inspector_narrative', 'kind', 'notified_at', 'published_at', 'sort_order', 'status', 'template_id', 'tenant_id', 'title'] },
+    reports: { columns: ['created_at', 'id', 'inspection_id', 'inspection_service_id', 'inspector_narrative', 'kind', 'notified_at', 'published_at', 'sort_order', 'status', 'template_id', 'template_snapshot', 'tenant_id', 'title'] },
     service_inspectors: { columns: ['created_at', 'service_id', 'tenant_id', 'user_id'] },
     service_pay_rules: { columns: ['created_at', 'deduction_cents', 'id', 'service_id', 'tenant_id', 'type', 'user_id', 'value'] },
     services: { columns: ['agreement_id', 'created_at', 'default_event_type_slugs', 'deposit_policy', 'description', 'duration_minutes', 'id', 'is_active', 'name', 'price_cents', 'sort_order', 'template_id', 'tenant_id'] },

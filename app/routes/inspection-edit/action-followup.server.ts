@@ -40,6 +40,7 @@ export type FollowupActionResult = {
  */
 type FollowupPost = (args: {
   param: { id: string };
+  query: { reportId?: string };
   json: { itemId: string; status: string | null; notes?: string };
 }) => Promise<Response>;
 
@@ -58,6 +59,7 @@ export async function handleFollowupIntent(
   formData: FormData,
   api: Api,
   id: string,
+  reportId?: string,
 ): Promise<FollowupActionResult | null> {
   if (intent !== "set-followup") return null;
 
@@ -77,6 +79,7 @@ export async function handleFollowupIntent(
   const followup = (api.inspections[":id"].collab as unknown as { followup: CollabEndpoints }).followup;
   const res = await followup.$post({
     param: { id },
+    query: reportId ? { reportId } : {},
     json: notes === undefined ? { itemId, status } : { itemId, status, notes },
   });
   if (res.ok) return { ok: true, intent: "set-followup" };

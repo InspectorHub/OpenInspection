@@ -25,7 +25,7 @@ import { MSG_GENERATION, backUpStale, countFindings, judgeLineage, judgementBasi
 
 import { MSG_SYNC, MSG_RESTORE, REPORT_PUBLISHED_CLOSE_CODE, resultsDocName, warnLineage } from './results-doc-connection-framing';
 import { createReconnector } from './results-doc-reconnect';
-export { reconnectDelayMs, resultsDocName } from './results-doc-connection-framing';
+export { encodeStoreSegment, reconnectDelayMs, resultsDocName } from './results-doc-connection-framing';
 export type { ResultsDocHandle, ResultsDocPersistence, ConnectOptions, DiscardedCopyNotice } from './results-doc-connection-types';
 import type { ResultsDocHandle, ConnectOptions } from './results-doc-connection-types';
 
@@ -50,7 +50,7 @@ export function connectResultsDoc(
     // NOT const: a MSG_RESTORE (or a discard) rebuilds both; the forwarder and message handler read the CURRENT `doc`.
 
     let doc = new Y.Doc();
-    let persistence = opts.persistence(resultsDocName(inspectionId), doc);
+    let persistence = opts.persistence(resultsDocName(inspectionId, opts.reportId), doc);
 
     // ── Mutable handle (mutated in-place; React wrapper reads it via onChange) ─
 
@@ -68,7 +68,7 @@ export function connectResultsDoc(
     // ── Lineage guard (see results-doc-lineage.ts) ──────────────────────────────
     // `docGen`: the history the IN-MEMORY document belongs to (set once, never re-read: another tab may move the shared record); `storedGen`: what an open is judged by.
     // `lineageChecked` is false from socket open until the server's first frame is judged: nothing local is sent before then (always true without a store).
-    const lineage = opts.lineage?.(inspectionId);
+    const lineage = opts.lineage?.(inspectionId, opts.reportId);
     let storedGen: string | null = null, docGen: string | null | undefined;
     let lineageChecked = !lineage;
     let generationSeen = false; // the socket's first frame was a generation frame (so the server has the guard)
@@ -170,7 +170,7 @@ export function connectResultsDoc(
             // (3) Fresh doc + fresh persistence, re-wired and published.
             const freshDoc = new Y.Doc();
             doc = freshDoc;
-            persistence = opts.persistence(resultsDocName(inspectionId), freshDoc);
+            persistence = opts.persistence(resultsDocName(inspectionId, opts.reportId), freshDoc);
             bindDoc();
             oldDoc.destroy();
             lineageChecked = true;
@@ -238,7 +238,7 @@ export function connectResultsDoc(
     function connectSocket(): void {
         lineageChecked = !lineage;
         generationSeen = false;
-        const url = opts.wsUrl(inspectionId, storedGen || null); // the server refuses a socket naming another history
+        const url = opts.wsUrl(inspectionId, storedGen || null, opts.reportId); // the server refuses a socket naming another history
         ws = new WS(url);
         ws.binaryType = 'arraybuffer';
 

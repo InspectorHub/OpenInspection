@@ -13,10 +13,11 @@ bespoke offline queue, and the diff3 conflict-resolution UI — all retired (#18
 
 ```
 browser (React editor)
-  │  Y.Doc  ── y-indexeddb (offline buffer, db: results-<inspectionId>)
+  │  Y.Doc  ── y-indexeddb (offline buffer, db: results-<inspectionId>,
+  │             or results-<inspectionId>--<reportId> for an ancillary report)
   │  └── WebSocket (y-protocols/sync framing)
   ▼
-GET /api/inspections/:id/collab/ws   (server/api/inspections/collab.ts)
+GET /api/inspections/:id/collab/ws?reportId=...   (server/api/inspections/collab.ts)
   │  5-check fail-closed auth (binding · id · JWT tenant+user · tenant-scoped
   │  inspection lookup · caller-is-on-inspection), then forwards the WS upgrade
   ▼
@@ -28,19 +29,24 @@ D1 inspection_results
       .ydoc_state  ← Y.encodeStateAsUpdate(doc)  (the binary CRDT state)
 ```
 
-- **One DO per inspection**, addressed by a tenant-scoped name:
-  `INSPECTION_DOC.idFromName(`${tenantId}:${inspectionId}`)`. The authorized route
-  is the sole trust boundary; the DO trusts the `x-tenant-id` / `x-inspection-id` /
-  `x-user-id` headers the route forwards.
+- **One DO per report**, addressed by a tenant-scoped name:
+  `INSPECTION_DOC.idFromName(`${tenantId}:${reportId}`)`. The collab routes
+  take `?reportId=` naming the report whose document is opened; absent means
+  the primary report, and a report that is not on the inspection answers 404
+  rather than the primary's document. The authorized route is the sole trust
+  boundary; the DO trusts the `x-tenant-id` / `x-inspection-id` /
+  `x-report-id` / `x-user-id` headers the route forwards.
 - **The DO is the only writer of `inspection_results.data`.** It debounces a
   `persist()` that writes both the JSON projection (`data`, what the report and
   every non-editor reader consume) and the binary Yjs state (`ydoc_state`). A
   durable alarm backstops the debounce across hibernation, and a flush runs on the
   last disconnect.
 - **Hydration**: on first connect the DO seeds the full template structure
-  (every finding key — Condition A, so concurrent lazy-creates can't drop data)
-  and, only if it has no stored state, imports the existing `inspection_results.data`
-  blob via `loadResultsProjection`. Subsequent reconstructions (hibernation) restore
+  of the addressed report (an ancillary report applied from its own template
+  seeds from that report's snapshot, not the inspection's; every finding key
+  — Condition A, so concurrent lazy-creates can't drop data) and, only if it
+  has no stored state, imports that report's `inspection_results.data` blob
+  via `loadResultsProjection`. Subsequent reconstructions (hibernation) restore
   from DO storage in the constructor (`blockConcurrencyWhile`).
 
 ## One document per REPORT, not per inspection
@@ -254,12 +260,10 @@ rating or notes while the document's entry for that key is missing or has
 neither (meta keys are not counted). It is log-only: it changes no data and
 swallows its own failures.
 
-The blob compared is the results row of the document's own report when the
-object knows its report id (an extra tenant-scoped read, no side effect). Only
-when it does not, the comparison falls back to the row the hydration read took,
-which is whichever row of the inspection it reached first: **on an inspection
-with several reports that count is not reliable** and may describe a sibling's
-row. The hydration read itself is unchanged by this.
+The blob compared is the results row of the document's own report: hydration
+reads that report's row (never a sibling's), and the divergence check reads
+it again when the object knows its report id (an extra tenant-scoped read, no
+side effect).
 
 How to read it: a one-off line right after a deploy or a migration points at a
 direct write that bypassed the object (compare with the table above); the same
@@ -270,7 +274,8 @@ authoritative, and its next persist overwrites the blob.
 ## Offline editing & multi-user merge
 
 - **Offline**: `y-indexeddb` persists the Y.Doc and every local update to IndexedDB
-  (`results-<inspectionId>`). While offline the WebSocket send is skipped but the
+  (`results-<inspectionId>` for the primary report, `results-<inspectionId>--<reportId>`
+  for a named ancillary report, so offline edits never merge into a sibling's document). While offline the WebSocket send is skipped but the
   update is durably buffered locally — it survives a page reload.
 - **Reconnect**: a bidirectional y-protocols sync handshake runs (each side sends a
   sync step1, the other replies step2). The client's offline edits flow to the DO
@@ -320,14 +325,14 @@ a document built from the database (see `docs/operate/durable-object-jurisdictio
   socket**, before its sync step 1. The restore frame (`MSG_RESTORE`, 2) carries the same varstring after its type byte.
   Clients that do not know the frame ignore it: the browser editor of an earlier build and the native client both drop
   frame types they do not handle, and both read only the type byte of a restore frame.
-- **Client.** The web host records the id per inspection in its own small IndexedDB database (`results-gen-<id>`). Until
+- **Client.** The web host records the id per report in its own small IndexedDB database (`results-gen-<id>`, or `results-gen-<id>--<reportId>` for a named ancillary report). Until
   the first frame is judged the connection neither forwards local edits nor sends its own step 1 nor answers the server's. Same id: carry on.
   Different id: the local copy is discarded (as on a restore) and re-pulled, and nothing from it is sent. No id recorded
   (a store written before the guard existed): the server's id is adopted and the store is trusted once, so **the first
   deploy cannot protect stores that already exist**. A server that sends no generation frame (an older deploy) is
   recognised by its first frame being a sync frame, and the connection behaves as it did before.
 - **Offline edits on a discarded store.** They live in the same IndexedDB store and are dropped with it. The connection first
-  saves the full Yjs state of what it discards into ONE backup slot (`results-discarded-<id>`: the update, both ids, the
+  saves the full Yjs state of what it discards into ONE backup slot (`results-discarded-<id>`, or `results-discarded-<id>--<reportId>` for a named ancillary report: the update, both ids, the
   time), overwritten by the next discard, and removed with the inspection's other offline data. The editor reads the slot
   back for the discard notice (see below); support can also recover edits by applying that update to a scratch document.
   Photos waiting in the offline media queue are separate and are not touched.

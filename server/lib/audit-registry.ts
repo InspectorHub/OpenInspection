@@ -189,7 +189,7 @@ export const AUDIT_REGISTRY: Record<AuditAction | RetiredAuditAction, AuditActio
     'inspection.collab.import': { family: 'inspection', label: 'audit_action_inspection_collab_import', meta: { bytes: 'count', changed: 'flag', snapshotSeq: 'id' }, status: { kind: 'live' } },
     'inspection.sync_conflict_resolved': { family: 'inspection', label: 'audit_action_inspection_sync_conflict_resolved', meta: {}, status: { kind: 'live' } },
     'inspection.inspector_signature.update': { family: 'inspection', label: 'audit_action_inspection_inspector_signature_update', meta: {}, status: { kind: 'live' } },
-    'inspection.template_snapshot.update': { family: 'inspection', label: 'audit_action_inspection_template_snapshot_update', meta: { sectionCount: 'count' }, status: { kind: 'live' } },
+    'inspection.template_snapshot.update': { family: 'inspection', label: 'audit_action_inspection_template_snapshot_update', meta: { reportId: 'id', sectionCount: 'count' }, status: { kind: 'live' } },
     'inspection.template_upgraded': {
         family: 'inspection',
         altFamilies: ['template'],

@@ -82,7 +82,10 @@ export function encodeCommand(cmd: FieldCommand): EncodedCommand {
                 { image: asFile(cmd.image, "annotation.png") },
             );
         case "restructure":
-            return build("restructure", { snapshot: JSON.stringify(cmd.snapshot), collab: cmd.collab ? "1" : "0" });
+            // The command carries the report the edit was made on: a queued
+            // restructure can execute after the editor unmounts, when the
+            // URL no longer names that report.
+            return build("restructure", { snapshot: JSON.stringify(cmd.snapshot), collab: cmd.collab ? "1" : "0", reportId: cmd.reportId });
         case "save-structure-template":
             return cmd.mode === "new"
                 ? build("save-structure-template", { snapshot: JSON.stringify(cmd.snapshot), mode: "new", name: cmd.name })

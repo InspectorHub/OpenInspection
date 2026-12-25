@@ -71,15 +71,18 @@ export class UnitSwitchService {
         const labelToUnitId: Record<string, string> = {};
         for (const u of refreshed) if (u.kind === 'unit') labelToUnitId[u.name] = u.id;
 
-        const resultsRow = await db.select().from(inspectionResults)
+        // Every report of the inspection carries its own findings row; the
+        // key rewrite applies to each row's own data, never one row's map
+        // copied over its siblings.
+        const resultsRows = await db.select().from(inspectionResults)
             .where(and(eq(inspectionResults.inspectionId, inspectionId), eq(inspectionResults.tenantId, tenantId)))
-            .get();
-        if (resultsRow) {
+            .all();
+        for (const resultsRow of resultsRows) {
             const data = this.parseData(resultsRow.data);
             const rewritten = rewriteKeysForPromotion(data, labelToUnitId);
             await db.update(inspectionResults)
                 .set({ data: rewritten, lastSyncedAt: new Date() })
-                .where(and(eq(inspectionResults.inspectionId, inspectionId), eq(inspectionResults.tenantId, tenantId)));
+                .where(and(eq(inspectionResults.id, resultsRow.id), eq(inspectionResults.tenantId, tenantId)));
         }
 
         await db.update(inspections)
@@ -121,15 +124,16 @@ export class UnitSwitchService {
             }
         }
 
-        const resultsRow = await db.select().from(inspectionResults)
+        // As in toPerUnit: each report row flattens its own findings.
+        const resultsRows = await db.select().from(inspectionResults)
             .where(and(eq(inspectionResults.inspectionId, inspectionId), eq(inspectionResults.tenantId, tenantId)))
-            .get();
-        if (resultsRow) {
+            .all();
+        for (const resultsRow of resultsRows) {
             const data = this.parseData(resultsRow.data);
             const { data: flattened } = flattenUnitsToTagged(data, units);
             await db.update(inspectionResults)
                 .set({ data: flattened, lastSyncedAt: new Date() })
-                .where(and(eq(inspectionResults.inspectionId, inspectionId), eq(inspectionResults.tenantId, tenantId)));
+                .where(and(eq(inspectionResults.id, resultsRow.id), eq(inspectionResults.tenantId, tenantId)));
         }
 
         // Delete the promoted unit rows (leaf 'unit' nodes; buildings/floors, if

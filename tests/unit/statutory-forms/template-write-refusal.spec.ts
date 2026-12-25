@@ -175,6 +175,101 @@ describe('the same rule on the inspection copy of the template', () => {
         expect(JSON.stringify(await res.json())).toMatch(/read-only/i);
     });
 
+    async function seedReports() {
+        await db.insert(schema.reports).values([
+            {
+                id: 'rep-applied-statutory', tenantId: TENANT, inspectionId: INSPECTION_ORDINARY,
+                kind: 'ancillary', title: 'Official form', status: 'in_progress', createdAt: new Date(),
+                templateSnapshot: { schemaVersion: 2, sections: [], statutoryForm: DECLARATION },
+            },
+            {
+                id: 'rep-applied-ordinary', tenantId: TENANT, inspectionId: INSPECTION_STATUTORY,
+                kind: 'ancillary', title: 'Ordinary extra', status: 'in_progress', createdAt: new Date(),
+                templateSnapshot: { schemaVersion: 2, sections: [] },
+            },
+            {
+                // Service-generated ancillary reports carry no snapshot and
+                // render the inspection's structure.
+                id: 'rep-service-statutory-insp', tenantId: TENANT, inspectionId: INSPECTION_STATUTORY,
+                kind: 'ancillary', title: 'Service extra', status: 'in_progress', createdAt: new Date(),
+            },
+            {
+                id: 'rep-service-ordinary-insp', tenantId: TENANT, inspectionId: INSPECTION_ORDINARY,
+                kind: 'ancillary', title: 'Service extra', status: 'in_progress', createdAt: new Date(),
+            },
+            {
+                // No sections array: rendering falls back to the inspection
+                // snapshot, exactly as for a null column.
+                id: 'rep-unreadable-statutory-insp', tenantId: TENANT, inspectionId: INSPECTION_STATUTORY,
+                kind: 'ancillary', title: 'Unreadable extra', status: 'in_progress', createdAt: new Date(),
+                templateSnapshot: { schemaVersion: 2 },
+            },
+            {
+                id: 'rep-primary-statutory-insp', tenantId: TENANT, inspectionId: INSPECTION_STATUTORY,
+                kind: 'primary', title: 'Inspection report', status: 'in_progress', createdAt: new Date(),
+            },
+            {
+                id: 'rep-primary-ordinary-insp', tenantId: TENANT, inspectionId: INSPECTION_ORDINARY,
+                kind: 'primary', title: 'Inspection report', status: 'in_progress', createdAt: new Date(),
+                // A forked primary copy: the primary structure is the
+                // inspection snapshot, so this declaration decides nothing.
+                templateSnapshot: { schemaVersion: 2, sections: [], statutoryForm: DECLARATION },
+            },
+        ] as never);
+    }
+
+    async function patchSnapshot(inspectionId: string, reportId?: string) {
+        return buildApp().request(`/api/inspections/${inspectionId}/template-snapshot`, {
+            method: 'PATCH',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ snapshot: { schemaVersion: 2, sections: [] }, ...(reportId ? { reportId } : {}) }),
+        }, ENV);
+    }
+
+    it('refuses editing a statutory applied report on an ordinary inspection', async () => {
+        // The guard must check the report being replaced, not the
+        // inspection copy: omitting statutoryForm from the body must not
+        // acquire the right to replace the official form's structure.
+        await seedInspections();
+        await seedReports();
+        const res = await patchSnapshot(INSPECTION_ORDINARY, 'rep-applied-statutory');
+        expect(res.status).toBe(403);
+        expect(JSON.stringify(await res.json())).toMatch(/read-only/i);
+    });
+
+    it('POSITIVE CONTROL — an ordinary applied report on a statutory inspection still PATCHes', async () => {
+        await seedInspections();
+        await seedReports();
+        const res = await patchSnapshot(INSPECTION_STATUTORY, 'rep-applied-ordinary');
+        expect(res.status).toBe(200);
+    });
+
+    it('an ancillary report with no structure of its own inherits the statutory protection', async () => {
+        // A service-generated report renders the inspection snapshot, so
+        // accepting an ordinary replacement here would swap the rendered
+        // official form for a caller-supplied structure.
+        await seedInspections();
+        await seedReports();
+        const res = await patchSnapshot(INSPECTION_STATUTORY, 'rep-service-statutory-insp');
+        expect(res.status).toBe(403);
+        expect(JSON.stringify(await res.json())).toMatch(/read-only/i);
+        expect((await patchSnapshot(INSPECTION_STATUTORY, 'rep-unreadable-statutory-insp')).status).toBe(403);
+    });
+
+    it('POSITIVE CONTROL — a structure-less ancillary report on an ordinary inspection still PATCHes', async () => {
+        await seedInspections();
+        await seedReports();
+        const res = await patchSnapshot(INSPECTION_ORDINARY, 'rep-service-ordinary-insp');
+        expect(res.status).toBe(200);
+    });
+
+    it('naming the primary report is decided by the inspection snapshot', async () => {
+        await seedInspections();
+        await seedReports();
+        expect((await patchSnapshot(INSPECTION_STATUTORY, 'rep-primary-statutory-insp')).status).toBe(403);
+        expect((await patchSnapshot(INSPECTION_ORDINARY, 'rep-primary-ordinary-insp')).status).toBe(200);
+    });
+
     it('POSITIVE CONTROL — an ordinary inspection snapshot still PATCHes', async () => {
         await seedInspections();
         const res = await buildApp().request(`/api/inspections/${INSPECTION_ORDINARY}/template-snapshot`, {

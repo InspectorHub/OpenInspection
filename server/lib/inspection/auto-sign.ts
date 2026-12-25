@@ -13,6 +13,7 @@ import type { DrizzleD1Database } from 'drizzle-orm/d1';
 import { inspectionResults, inspections, users } from '../db/schema';
 import { isAdminRole } from '../auth/roles';
 import { logger } from '../logger';
+import { resolveAddressedResultsRow } from './reports';
 
 /** Who is publishing. `role` is the acting user's role as the session carries it. */
 export interface AutoSignActor { userId: string; role: string | undefined }
@@ -35,6 +36,8 @@ export async function applyAutoSignatureOnPublish(
     tenantId: string,
     inspectionId: string,
     actor?: AutoSignActor,
+    /** The report being published; absent means the primary report. */
+    targetReportId?: string | null,
 ): Promise<void> {
     const insp = await db.select().from(inspections)
         .where(and(eq(inspections.id, inspectionId), eq(inspections.tenantId, tenantId)))
@@ -52,8 +55,9 @@ export async function applyAutoSignatureOnPublish(
         return;
     }
 
-    const resultsRow = await db.select().from(inspectionResults)
-        .where(and(eq(inspectionResults.tenantId, tenantId), eq(inspectionResults.inspectionId, inspectionId))).get();
+    // The stamp belongs to the report being published, never to whichever
+    // report row an inspection-keyed read reached first.
+    const { report, row: resultsRow } = await resolveAddressedResultsRow(db, tenantId, inspectionId, targetReportId ?? undefined);
     const data: Record<string, unknown> = (resultsRow?.data as Record<string, unknown>) ?? {};
     data._inspector_signature = {
         signatureBase64: inspector.defaultSignatureBase64,
@@ -73,6 +77,7 @@ export async function applyAutoSignatureOnPublish(
             id:           crypto.randomUUID(),
             tenantId,
             inspectionId,
+            ...(report ? { reportId: report.id } : {}),
             data:         data as object,
             lastSyncedAt: new Date(),
         });

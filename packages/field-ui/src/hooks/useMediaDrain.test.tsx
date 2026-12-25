@@ -194,6 +194,64 @@ describe('useMediaDrain', () => {
     expect(await ds.media.store.list(inspectionId)).toEqual([]);
   });
 
+  it('an upload completing after the editor unmounted (a report switch) keeps the photo queued for that report\'s next drain', async () => {
+    const { ds, doc, hook, inspectionId } = setup();
+    await queue(ds, inspectionId, doc!, 'p1', 1);
+    await queue(ds, inspectionId, doc!, 'p2', 2);
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const seen: string[] = [];
+    ds.media.uploader = () => ({
+      upload: async (rec) => { seen.push(rec.pendingId); await gate; return { ok: true, key: `k/${rec.pendingId}` }; },
+    });
+    act(() => hook.result.current.drain());
+    await settle();
+    // The report switch remounts the editor and destroys this document mid-upload.
+    hook.unmount();
+    doc!.destroy();
+    await act(async () => { release(); await new Promise((r) => setTimeout(r, 20)); });
+    // Nothing was swapped into the dead document, nothing was deleted, and the second
+    // record was not even uploaded: both stay queued for this report.
+    expect(seen).toEqual(['p1']);
+    expect((await ds.media.store.list(inspectionId)).map((r) => r.pendingId).sort()).toEqual(['p1', 'p2']);
+    expect(keysOf(doc!)).toEqual(['', '']);
+    expect(ds.notifications).toEqual([]);
+    // Opening the report again drains them in the same session: the deferral is not held.
+    const wrapper = ({ children }: { children: ReactNode }) =>
+      createElement(FieldDataSourceProvider, { dataSource: ds }, children);
+    const again = renderHook(() => useMediaDrain(inspectionId, doc), { wrapper });
+    act(() => again.result.current.drain());
+    await settle();
+    expect(await ds.media.store.list(inspectionId)).toEqual([]);
+    expect(keysOf(doc!).sort()).toEqual(['k/p1', 'k/p2']);
+  });
+
+  it('a permanent rejection arriving after unmount keeps the record, so the pending entry is dropped when the report is next opened', async () => {
+    const { ds, doc, hook, inspectionId } = setup();
+    await queue(ds, inspectionId, doc!, 'bad', 1);
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    ds.media.uploader = () => ({
+      upload: async () => { await gate; return { ok: false, error: 'UNSUPPORTED_TYPE', permanent: true as const }; },
+    });
+    act(() => hook.result.current.drain());
+    await settle();
+    hook.unmount();
+    doc!.destroy();
+    await act(async () => { release(); await new Promise((r) => setTimeout(r, 20)); });
+    expect((await ds.media.store.list(inspectionId)).map((r) => r.pendingId)).toEqual(['bad']);
+    expect(keysOf(doc!)).toEqual(['']);
+    expect(ds.notifications).toEqual([]);
+    const wrapper = ({ children }: { children: ReactNode }) =>
+      createElement(FieldDataSourceProvider, { dataSource: ds }, children);
+    const again = renderHook(() => useMediaDrain(inspectionId, doc), { wrapper });
+    act(() => again.result.current.drain());
+    await settle();
+    expect(await ds.media.store.list(inspectionId)).toEqual([]);
+    expect(keysOf(doc!)).toEqual([]);
+    expect(ds.notifications.map((n) => n.message)).toContain(m.editor_route_photo_unsupported_type({ count: 1, s: '' }));
+  });
+
   it('keeps one stable drain across re-renders', () => {
     const { hook } = setup();
     const first = hook.result.current.drain;

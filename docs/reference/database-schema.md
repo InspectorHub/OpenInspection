@@ -10,10 +10,10 @@ from the Drizzle definitions in `server/lib/db/schema/` — the two that
 | | |
 |---|---|
 | Tables | 121 |
-| Columns | 1365 |
+| Columns | 1366 |
 | Indexes (excluding primary keys) | 270 |
 | Database foreign keys (all legacy, frozen) | 51 |
-| Columns carrying a source comment | 630 (46%) |
+| Columns carrying a source comment | 631 (46%) |
 
 **Tables without `tenant_id`.** Every table holding tenant data must carry it —
 `npm run gate -- tenant-scope` is the gate. These are the tables that are not *about*
@@ -1426,7 +1426,7 @@ neither is left blank. `[more]` marks a column whose source comment runs past
 | `cover_crop` | text |  |  |  | Media Studio (cover crop) — the crop transform applied to the SOURCE image (cover_photo_id), in source-pixel coords. **[more]** |
 | `cover_image_key` | text |  |  |  | Media Studio (cover crop) — R2 key of the baked cropped derivative (JPEG, 2048px long edge). |
 | `unit` | text |  |  |  | Suite / unit designation of the ONE subject property ("Suite 200"). Not a link to `inspection_units` and nothing to do with per-unit mode. |
-| `property_type` | text |  |  | `single_family, multi_unit, commercial` | Decides what the report becomes: resolveReportTier() reads it to tell commercial from residential, section applicability filters on it, and the editor's Property Info preset resolves only when it is 'commercial'. **[more]** |
+| `property_type` | text |  |  | `single_family, multi_unit, commercial` | Decides what the report becomes: resolveReportTier() reads it to tell commercial from residential, and the editor's Property Info preset resolves only when it is 'commercial'. **[more]** |
 | `commercial_subtype` | text |  |  |  | Plain text because org-custom subtypes live alongside the platform ids. Meaningful only when property_type = 'commercial': it selects the editor's metadata preset (`commercial:<id>`). |
 | `report_tier` | text |  |  | `light_commercial, full_pca` | Commercial PCA Phase T — report tier. Meaningful only for commercial inspections (NULL on residential/multi-unit). |
 | `county` | text |  |  |  | The county as the Property Facts strip edits it — written ONLY by updatePropertyFacts, never at intake. |
@@ -2355,7 +2355,7 @@ neither is left blank. `[more]` marks a column whose source comment runs past
 
 ## `reports`
 
-<sub>server/lib/db/schema/inspection/reports.ts · 13 columns · primary key `id`</sub>
+<sub>server/lib/db/schema/inspection/reports.ts · 14 columns · primary key `id`</sub>
 
 > One order, several reports. A standard inspection publishes today and the radon report publishes on Thursday, each with its own document, signature chain and notification — without the client waiting on the slowest one.
 
@@ -2374,6 +2374,7 @@ neither is left blank. `[more]` marks a column whose source comment runs past
 | `notified_at` | integer |  |  |  | When a publish of THIS report actually raised a notification. Not the same instant as `published_at`, and that difference is the whole point: a standard report and a sewer scope finished in one sitting are one delivery to the client, so the second publish coalesces into the first and leaves this … **[more]** |
 | `sort_order` | integer | NN | `0` |  | Presentation order within one order. Reports are generated from the sold service lines, and the sequence a tenant put their catalogue in is the sequence they think of the work in — an ordering by `created_at` alone ties when several rows are written in the same millisecond, which is exactly what … |
 | `inspector_narrative` | text |  |  |  | The inspector's own prose about this deliverable AS A WHOLE — the paragraph a reader meets before the section-by-section findings. **[more]** |
+| `template_snapshot` | text |  |  |  | #519 — the template structure THIS report was created from, frozen at apply time (the saved template schema with its rating standard embedded, mirroring `inspections.template_snapshot` for the primary report). **[more]** |
 
 **Indexes**
 
@@ -2755,7 +2756,7 @@ neither is left blank. `[more]` marks a column whose source comment runs past
 | `tenant_id` | text | NN IX FK→`tenants.id` |  |  | *Tenant isolation key. Every read and write must filter on it.* |
 | `name` | text | NN |  |  |  |
 | `version` | integer | NN | `1` |  | *An integer value.* |
-| `schema` | text | NN |  |  | The LIVE authoring structure (TemplateSchemaV2 — sections, items, rating system, applicability), revalidated on every save. **[more]** |
+| `schema` | text | NN |  |  | The LIVE authoring structure (TemplateSchemaV2 — sections, items, rating system), revalidated on every save. **[more]** |
 | `created_at` | integer | NN |  |  | *Creation time, epoch milliseconds.* |
 | `rating_system_id` | text | IX |  |  | Sprint 2 S2-1 — selects the active rating system. Null = use tenant default. |
 | `property_type` | text |  |  |  | MIRRORS of `schema.propertyType` / `schema.commercialSubtype`, recomputed by deriveTemplateMirrorColumns on every create and every schema-bearing update — the schema is the source of truth, these can never be edited apart from it, and the subtype is forced NULL unless the type is 'commercial'. **[more]** |

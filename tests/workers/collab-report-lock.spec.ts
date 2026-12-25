@@ -68,6 +68,8 @@ describe('results document of a published report', () => {
     beforeAll(async () => {
         await b.DB.exec(INSPECTION_RESULTS_TEST_DDL);
         await b.DB.exec('CREATE TABLE IF NOT EXISTS inspections (id TEXT PRIMARY KEY NOT NULL, tenant_id TEXT NOT NULL, template_snapshot TEXT);');
+        await b.DB.prepare('INSERT OR IGNORE INTO inspections (id, tenant_id) VALUES (?, ?)').bind('insp-lock', 'lock-tenant').run();
+        await b.DB.prepare('INSERT OR IGNORE INTO reports (id, tenant_id, inspection_id, kind) VALUES (?, ?, ?, ?)').bind('rep-lock', 'lock-tenant', 'insp-lock', 'primary').run();
     });
 
     const stub = () => b.INSPECTION_DOC.get(b.INSPECTION_DOC.idFromName(`lock-tenant:insp-${crypto.randomUUID()}`));

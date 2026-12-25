@@ -140,7 +140,35 @@ their path shape suggests. The one exception in this group is
 Applies a template to an existing inspection as a new **ancillary** report — the
 inspection is not overwritten, and one inspection can carry several reports.
 Body: `{ "templateId": "...", "title"?: "..." }`. The template must belong to
-the caller's workspace and the inspection must be in their visible set.
+the caller's workspace and the inspection must be in their visible set. The
+saved template schema is frozen onto the new report
+(`reports.template_snapshot`, rating standard embedded), so the report's
+checklist is the applied template's even when the inspection was created from
+another template; `GET /api/inspections/:id/report-data?reportId=...` renders
+that report instead of the primary one, and
+`PATCH /api/inspections/:id/template-snapshot` with `{ "snapshot": ...,
+"reportId": "..." }` replaces that report's snapshot instead of the
+inspection's, so structural edits while editing an applied-template report
+never overwrite the primary structure; naming the primary report writes the
+inspection snapshot, which is its structure. Findings are addressed the same
+way: the editor opens one report (`?reportId=` on the edit page), its
+collaborative document is that report's own (the collab routes take
+`?reportId=`, absent meaning the primary report), and
+`GET /api/inspections/:id/results?reportId=...` /
+`POST /api/inspections/:id/results/batch` with a `reportId` in the body read
+and write only that report's findings; the item-photo routes (upload,
+attach, reorder, detach, revert, move, annotation, crop) and
+`GET /api/inspections/:id/recommendations` and
+`GET /api/inspections/:id/publish-readiness` take the same `?reportId=`,
+so the publish pre-flight judges the report being published. A
+report id that is not on the
+inspection answers 404 on each of these, never the primary report. The
+publication lock follows the report being written, so a draft ancillary
+report stays editable while the primary is published. A snapshot that declares an
+official (statutory) form is read-only: the write is refused with 403 based
+on the stored snapshot being replaced, whichever report it belongs to; a
+report with no structure of its own renders the inspection snapshot, so that
+inherited snapshot decides for it.
 Returns `{ "success": true, "data": { "reportId": "..." } }`. Available to
 owner, manager and inspector; a restricted inspector cannot reach an
 inspection outside their scope.
@@ -478,7 +506,8 @@ Returns `400` if no valid fields are provided or `status` is not a recognised va
 ---
 
 #### `GET /api/inspections/:id/results`
-Get the field data collected for an inspection.
+Get the field data collected for one report of an inspection: the report
+named by `?reportId=...`, or the primary report when none is named.
 
 **Response:**
 ```json
@@ -737,6 +766,14 @@ Create a new template. **Roles:** `owner`, `manager`
 
 #### `PUT /api/inspections/templates/:id`
 Update a template name or schema. Bumps `version`. **Roles:** `owner`, `manager`
+
+On both create and update, settings retired from the template format
+(section applicability, section/item icons, a section identifier, an
+author-written item display number) are removed from an older document on
+arrival instead of being refused; the response reports how many as
+`data.retiredSettingsRemoved`. Any other unrecognised key is still a `400`.
+A section may carry `alwaysPageBreak: true` to start on a new page in the
+published report; the template editor authors it from the section header.
 
 A rich item in the schema may carry a `ratingCustom` marker saying the item
 uses its own rating words instead of following the template standard:

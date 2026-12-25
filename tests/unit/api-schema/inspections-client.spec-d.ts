@@ -224,8 +224,9 @@ describe('InspectionsApi client', () => {
         expectTypeOf<Restructure>().toEqualTypeOf<string>();
         expectTypeOf<InferResponseType<Client[':id']['collab']['restructure']['$post'], 200>>().toEqualTypeOf<{ ok: true }>();
         expectTypeOf<InferResponseType<Client[':id']['collab']['restore']['$post'], 400>>().toEqualTypeOf<{ error: string }>();
-        // Bodies are read by the handlers themselves, so no json input is declared.
-        expectTypeOf<keyof InferRequestType<Client[':id']['collab']['restore']['$post']>>().toEqualTypeOf<'param'>();
+        // Bodies are read by the handlers themselves, so no json input is declared;
+        // the addressed report rides the query.
+        expectTypeOf<keyof InferRequestType<Client[':id']['collab']['restore']['$post']>>().toEqualTypeOf<'param' | 'query'>();
         expectTypeOf<keyof InferRequestType<Client[':id']['sign']['$post']>>().toEqualTypeOf<'param'>();
         expectTypeOf<InferResponseType<Client[':id']['sign']['$post'], 400>['error']['code']>().toEqualTypeOf<string>();
     });

@@ -26,7 +26,7 @@ const raw = {
   ],
 };
 
-function setup(over: { collabEditing?: boolean; templateId?: string | null } = {}) {
+function setup(over: { collabEditing?: boolean; templateId?: string | null; reportId?: string | null } = {}) {
   const fake = createFakeDataSource({ data: createEmptyEditorData() });
   const calls: Array<{ cmd: FieldCommand; settle: (r: CommandResult<undefined>) => void }> = [];
   vi.spyOn(fake, 'execute').mockImplementation(((_id: string, cmd: FieldCommand) =>
@@ -36,16 +36,17 @@ function setup(over: { collabEditing?: boolean; templateId?: string | null } = {
     <FieldDataSourceProvider dataSource={fake}>{children}</FieldDataSourceProvider>
   );
   const hook = renderHook(
-    () =>
+    ({ reportId }: { reportId: string | null }) =>
       useStructureEdit({
         inspectionId: 'insp-1',
         rawSnapshot: raw,
         collabEditing: over.collabEditing ?? false,
         results: {},
         templateId: over.templateId ?? null,
+        reportId,
         onApply: (next) => applied.push(next.sections.map((s) => s.title)),
       }),
-    { wrapper },
+    { wrapper, initialProps: { reportId: over.reportId ?? null } },
   );
   return { calls, applied, hook };
 }
@@ -76,6 +77,29 @@ describe('useStructureEdit write paths', () => {
     await flush();
     // The last write on the wire is the last snapshot.
     expect(titles(calls[calls.length - 1]!.cmd)).toEqual(['C', 'B']);
+  });
+
+  it('captures the edited report into every restructure command, queued ones included', async () => {
+    const { calls, hook } = setup({ reportId: 'rep-ancillary' });
+    act(() => {
+      hook.result.current.renameSection('s1', 'A');
+      hook.result.current.renameSection('s2', 'B');
+    });
+    expect(calls[0]!.cmd).toMatchObject({ type: 'restructure', reportId: 'rep-ancillary' });
+    // Switch the active report while the second edit is still queued: its
+    // destination was captured when the edit was made, so draining the
+    // queue after the switch must not retarget it to the new report.
+    hook.rerender({ reportId: 'rep-other' });
+    calls[0]!.settle({ ok: true });
+    await flush();
+    expect(calls[1]!.cmd).toMatchObject({ type: 'restructure', reportId: 'rep-ancillary' });
+    expect(titles(calls[1]!.cmd)).toEqual(['A', 'B']);
+    // An edit made after the switch captures the new report instead.
+    act(() => hook.result.current.renameSection('s1', 'C'));
+    calls[1]!.settle({ ok: true });
+    await flush();
+    expect(calls[2]!.cmd).toMatchObject({ type: 'restructure', reportId: 'rep-other' });
+    expect(titles(calls[2]!.cmd)).toEqual(['C', 'B']);
   });
 
   it('a failure of the first restructure does not lose the next one', async () => {

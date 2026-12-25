@@ -19,6 +19,9 @@ type VersionHistory = NonNullable<FieldResources["versionHistory"]>;
 
 export const collabBase = (inspectionId: string) => `/api/inspections/${pathSegment(inspectionId)}/collab`;
 
+/** The `?reportId=` suffix naming one report's document; empty for the primary report. */
+const reportQuery = (reportId?: string) => (reportId ? `?reportId=${encodeURIComponent(reportId)}` : "");
+
 /** Narrow an `unknown` JSON payload to the snapshot list shape. */
 function parseSnapshots(raw: unknown): VersionSnapshotEntry[] {
     if (!Array.isArray(raw)) return [];
@@ -60,21 +63,21 @@ export function createWebVersionHistory(fetchImpl: typeof fetch = (input, init) 
         }
     };
     return {
-        async list(inspectionId): Promise<CommandResult<VersionSnapshotEntry[]>> {
-            const got = await read(`${collabBase(inspectionId)}/snapshots`);
+        async list(inspectionId, reportId): Promise<CommandResult<VersionSnapshotEntry[]>> {
+            const got = await read(`${collabBase(inspectionId)}/snapshots${reportQuery(reportId)}`);
             return got === undefined ? { ok: false } : { ok: true, data: parseSnapshots(got.body) };
         },
-        async get(inspectionId, seq): Promise<CommandResult<VersionSnapshotContent>> {
-            const got = await read(`${collabBase(inspectionId)}/snapshots/${seq}`);
+        async get(inspectionId, seq, reportId): Promise<CommandResult<VersionSnapshotContent>> {
+            const got = await read(`${collabBase(inspectionId)}/snapshots/${seq}${reportQuery(reportId)}`);
             const raw = got?.body;
             const projection = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>).projection : undefined;
             if (typeof projection !== "object" || projection === null) return { ok: false };
             return { ok: true, data: { projection: projection as ResultsProjection } };
         },
-        async restore(inspectionId, seq): Promise<CommandResult> {
+        async restore(inspectionId, seq, reportId): Promise<CommandResult> {
             try {
                 // busy-controls-allow: the caller (VersionHistoryPanel) holds a same-frame latch on the confirm button; a restore also stores a pre-restore version row
-                const res = await fetchImpl(`${collabBase(inspectionId)}/restore`, {
+                const res = await fetchImpl(`${collabBase(inspectionId)}/restore${reportQuery(reportId)}`, {
                     method: "POST",
                     credentials: "same-origin",
                     headers: { "Content-Type": "application/json", Accept: "application/json" },
@@ -85,10 +88,10 @@ export function createWebVersionHistory(fetchImpl: typeof fetch = (input, init) 
                 return { ok: false, error: m.editor_collab_network_error() };
             }
         },
-        async capture(inspectionId): Promise<CommandResult> {
+        async capture(inspectionId, reportId): Promise<CommandResult> {
             try {
                 // busy-controls-allow: the caller (VersionHistoryPanel) holds a same-frame latch on the save button; every capture stores a version row
-                const res = await fetchImpl(`${collabBase(inspectionId)}/snapshots`, {
+                const res = await fetchImpl(`${collabBase(inspectionId)}/snapshots${reportQuery(reportId)}`, {
                     method: "POST",
                     credentials: "same-origin",
                     headers: { Accept: "application/json" },

@@ -44,17 +44,26 @@ const NO_INSPECTION = "This host has no inspection to read or write.";
 export function createWebFieldDataSource(parts: WebDataSourceParts): FieldDataSource {
     const realExecute = parts.transport ?? createWebExecute();
     const execute: WebExecute = (inspectionId, cmd, opts) => {
-        if (parts.current() === null) {
+        const current = parts.current();
+        if (current === null) {
             return Promise.reject(new Error(`${NO_INSPECTION} Command "${cmd.type}" was not sent.`));
         }
-        return realExecute(inspectionId, cmd, opts);
+        // Commands that write findings address the report this editor opened;
+        // without the id the action would write the primary report instead.
+        // A write that carries its own captured destination can run after a
+        // report switch, so the currently open report must not retarget it:
+        // a restructure carries it on the command (absent means the primary
+        // report), the cover/annotation writes in `opts.reportId` (null means
+        // the primary report explicitly, absent leaves it to this host).
+        if (cmd.type === "restructure" || opts?.reportId !== undefined) return realExecute(inspectionId, cmd, opts);
+        return realExecute(inspectionId, cmd, { ...opts, ...(current.reportId ? { reportId: current.reportId } : {}) });
     };
     return {
         async load(inspectionId, scope) {
             const current = parts.current();
             if (current === null) throw new Error(`${NO_INSPECTION} Nothing to load.`);
             if (scope === undefined) return current;
-            const res = await realExecute(inspectionId, { type: "load-scope", scope });
+            const res = await realExecute(inspectionId, { type: "load-scope", scope }, current.reportId ? { reportId: current.reportId } : undefined);
             if (!res.ok) throw new Error(res.error ?? "Could not load this scope.");
             if (!res.data) throw new Error("The scope answer carried no results.");
             return { ...current, results: res.data.results };

@@ -34,10 +34,10 @@ export async function action({ request, params, context }: Route.ActionArgs) {
  if (statutory) return statutory;
 
  // #119 — a re-inspection's follow-up verdict; see action-followup.server.ts.
- const followup = await handleFollowupIntent(String(intent ?? ""), formData, api, params.id);
+ const followup = await handleFollowupIntent(String(intent ?? ""), formData, api, params.id, new URL(request.url).searchParams.get("reportId") || undefined);
  if (followup) return followup;
 
- const editAgain = await handleEditAgainIntent(String(intent ?? ""), api, params.id);
+ const editAgain = await handleEditAgainIntent(String(intent ?? ""), api, params.id, new URL(request.url).searchParams.get("reportId") || undefined);
  if (editAgain) return editAgain;
 
  if (intent === "complete") {
@@ -63,7 +63,8 @@ export async function action({ request, params, context }: Route.ActionArgs) {
  const saved = await attempt(() => api.inspections[":id"].$patch({ param: { id: params.id }, json: { autoSignOnPublish: autoSign === "true" } }));
  if (!saved?.ok) return { ok: false as const, intent: "publish", error: await refusalMessage(saved ?? new Response(null), "Couldn't save the signing preference, so the report was not published.") };
  }
- const res = await api.inspections[":id"].publish.$post({ param: { id: params.id }, json: publishBody(formData) });
+ const addressedReportId = new URL(request.url).searchParams.get("reportId") || undefined;
+ const res = await api.inspections[":id"].publish.$post({ param: { id: params.id }, json: { ...publishBody(formData), ...(addressedReportId ? { reportId: addressedReportId } : {}) } });
  // Publish has meaningful precondition failures (e.g. "Inspection must be
  // completed before publishing the report.") that the inspector MUST see —
  // returning a bare { ok:false } here routed the publish through the generic
@@ -156,7 +157,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
  };
  }
 
- const units = await handleUnitIntent(String(intent ?? ""), formData, api, params.id);
+ const units = await handleUnitIntent(String(intent ?? ""), formData, api, params.id, new URL(request.url).searchParams.get("reportId") || undefined);
  if (units) return units;
 
  if (intent === "set-cover") {
@@ -214,8 +215,10 @@ export async function action({ request, params, context }: Route.ActionArgs) {
  const nodes = String(formData.get("nodes") ?? "[]");
  const sectionId = String(formData.get("sectionId") ?? "");
  if (!(image instanceof File) || !itemId || photoIndex < 0) return { ok: false as const, intent: "annotate" };
+ const annotateReportId = new URL(request.url).searchParams.get("reportId") || undefined;
  const res = await api.inspections[":id"].items[":itemId"].photos[":photoIndex"].annotation.$post({
  param: { id: params.id, itemId, photoIndex: String(photoIndex) },
+ query: annotateReportId ? { reportId: annotateReportId } : {},
  form: sectionId ? { image, nodes, sectionId } : { image, nodes },
  });
  return { ok: res.ok, intent: "annotate" };
@@ -233,12 +236,18 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   const id = params.id;
   let snapshot: ReturnType<typeof JSON.parse>;
   try { snapshot = JSON.parse(String(formData.get("snapshot") ?? "{}")); } catch { return { ok: false as const, intent: "restructure", error: "The structure could not be read, so nothing was saved." }; }
-  const stored = await attempt(() => api.inspections[":id"]["template-snapshot"].$patch({ param: { id }, json: { snapshot } }));
+  // #519 — editing a named report (captured into the command when the edit
+  // was made, carried into the form by the encoder) writes THAT report's
+  // snapshot;
+  // without the scope this PATCH would overwrite the primary structure
+  // with the ancillary report's.
+  const reportId = String(formData.get("reportId") ?? "") || new URL(request.url).searchParams.get("reportId") || undefined;
+  const stored = await attempt(() => api.inspections[":id"]["template-snapshot"].$patch({ param: { id }, json: reportId ? { snapshot, reportId } : { snapshot } }));
   const notStored = "The structure could not be saved.";
   if (!stored?.ok) return { ok: false as const, intent: "restructure", error: stored ? await refusalMessage(stored, notStored) : notStored };
   if (formData.get("collab") === "1") {
    try {
-    const res = await api.inspections[":id"].collab.restructure.$post({ param: { id } });
+    const res = await api.inspections[":id"].collab.restructure.$post({ param: { id }, query: reportId ? { reportId } : {} });
     // 501 = DO binding absent / collab off — tolerated (single-client
     // fallback; revalidation still refreshes this editor). Any OTHER non-ok
     // (e.g. 403 when this user isn't authorized for collab on this
@@ -325,8 +334,10 @@ if (intent === "sign-inspector") {
  type UploadResult = { index: number; ok: boolean; key?: string; error?: string };
  const results: UploadResult[] = await mapPool(files, CONCURRENCY, async (file, index) => {
  try {
+ const uploadReportId = new URL(request.url).searchParams.get("reportId") || undefined;
  const res = await api.inspections[":id"].upload.$post({
  param: { id: params.id },
+ query: uploadReportId ? { reportId: uploadReportId } : {},
  form: {
  file,
  itemId,
