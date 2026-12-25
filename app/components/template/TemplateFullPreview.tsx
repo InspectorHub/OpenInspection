@@ -49,8 +49,15 @@ function TemplateFullPreview({
   return (
     <div data-testid="template-full-preview">
       {preview.sections.map((section, idx) => (
+        <div key={section.id}>
+          {idx > 0 && section.alwaysPageBreak && (
+            <div className="my-4 flex items-center gap-3 text-[10px] font-semibold uppercase tracking-wide text-ih-fg-3" aria-label={m.templates_preview_page_break()}>
+              <span className="h-px flex-1 bg-ih-border" />
+              {m.templates_preview_page_break()}
+              <span className="h-px flex-1 bg-ih-border" />
+            </div>
+          )}
         <ReportSectionBlock
-          key={section.id}
           section={section}
           sectionIdx={idx}
           filter="all"
@@ -65,6 +72,7 @@ function TemplateFullPreview({
             return annotation ? <AnnotationChips annotation={annotation} /> : null;
           }}
         />
+        </div>
       ))}
     </div>
   );

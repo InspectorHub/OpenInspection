@@ -1,7 +1,7 @@
 // The template editor's three authoring surfaces (#522), each in the form
 // its layout band needs: the sections rail (desktop column or drawer), the
 // item list (desktop column, tablet pane, or phone drawer), and the editor
-// surface (item properties, full preview, or the pick-an-item placeholder).
+// surface (item properties or the pick-an-item placeholder; full preview is route-level).
 // TemplateEditLayout arranges them; the route owns the state behind them.
 // Split out of app/routes/template-edit.tsx at the file-size ceiling.
 import type { ComponentProps } from "react";
@@ -9,7 +9,6 @@ import { SectionRail } from "@core/field-ui/components/editor-shared/SectionRail
 import { ItemList } from "@core/field-ui/components/editor-shared/ItemList";
 import type { EditorLayout } from "@core/field-ui/hooks/useBreakpoint";
 import { SectionAuthorHeader } from "~/components/template/SectionAuthorHeader";
-import { TemplateFullPreview } from "~/components/template/TemplateFullPreview";
 import { TemplateEditRightRail } from "~/components/template/TemplateEditRightRail";
 import type { TemplateSection } from "~/components/template/types";
 import { m } from "~/paraglide/messages";
@@ -41,9 +40,7 @@ export type TemplateItemListVariant = "column" | "pane" | "drawer";
 export interface TemplateItemListProps {
   variant: TemplateItemListVariant;
   section: TemplateSection | undefined;
-  sections: TemplateSection[];
   activeSection: number;
-  previewMode: boolean;
   editingItem: string | null;
   renameSection: ComponentProps<typeof SectionAuthorHeader>["renameSection"];
   updateSections: ComponentProps<typeof SectionAuthorHeader>["updateSections"];
@@ -59,7 +56,7 @@ export interface TemplateItemListProps {
 }
 
 export function TemplateItemList(props: TemplateItemListProps) {
-  const { variant, section, sections, activeSection, previewMode, editingItem } = props;
+  const { variant, section, activeSection, editingItem } = props;
   return (
     <>
       {section && (
@@ -70,11 +67,7 @@ export function TemplateItemList(props: TemplateItemListProps) {
           updateSections={props.updateSections}
         />
       )}
-      {previewMode && variant === "column" ? (
-        // Desktop preview lives in the item column, as before; on
-        // phone/tablet the preview is the editor surface instead.
-        <div className="flex-1 overflow-y-auto p-3"><TemplateFullPreview sections={sections} /></div>
-      ) : section ? (
+      {section ? (
         <ItemList
           mode="author"
           pane={variant === "pane"}
@@ -107,20 +100,13 @@ export interface TemplateEditorSurfaceProps extends ComponentProps<typeof Templa
 }
 
 /**
- * The main editor surface. On phone/tablet the full preview takes this
- * surface (the desktop keeps it in the item column), and with no item
- * picked it says how to pick one instead of sitting blank behind the
- * trigger bar. Desktop renders the right rail exactly as before.
+ * The main editor surface. With no item picked on phone/tablet it says
+ * how to pick one instead of sitting blank behind the trigger bar.
+ * Desktop renders the right rail exactly as before. Full preview is
+ * route-level and replaces the whole layout in every band.
  */
 export function TemplateEditorSurface(props: TemplateEditorSurfaceProps) {
   const { layout, sections, ...rail } = props;
-  if (rail.previewMode && layout !== "desktop") {
-    return (
-      <div className="flex-1 overflow-y-auto bg-ih-bg-card p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-        <TemplateFullPreview sections={sections} />
-      </div>
-    );
-  }
   if (!rail.previewMode && !rail.selectedItem && rail.rightRail !== "custom" && layout !== "desktop") {
     return (
       <div className="flex flex-1 items-center justify-center bg-ih-bg-card p-6 text-center text-[13px] text-ih-fg-3">

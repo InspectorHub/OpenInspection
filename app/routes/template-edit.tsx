@@ -478,8 +478,8 @@ function TemplateEditPageBody() {
       onMoveSection={(sectionId, dir) => { const idx = findSectionIdx(sectionId); if (idx >= 0) moveSection(idx, dir); }} />
   );
   const itemListEl = (variant: TemplateItemListVariant) => (
-    <TemplateItemList variant={variant} section={section} sections={sections} activeSection={activeSection}
-      previewMode={previewMode} editingItem={editingItem} renameSection={renameSection} updateSections={updateSections}
+    <TemplateItemList variant={variant} section={section} activeSection={activeSection}
+      editingItem={editingItem} renameSection={renameSection} updateSections={updateSections}
       onSelectItem={(itemId) => { setEditingItem(itemId); setRightRail("properties"); if (variant !== "column") { setPreviewMode(false); setDrawer(null); } }}
       onAddItem={() => setAddModalOpen(true)} onAddSubItem={addSubItem} onDuplicateItem={duplicateItem}
       onRenameItem={(itemId, label) => updateItem(itemId, { label })} onDeleteItem={requestItemDelete}

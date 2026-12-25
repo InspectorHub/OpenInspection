@@ -163,12 +163,12 @@ export function TemplateEditHeader(props: TemplateEditHeaderProps) {
           />
           {m.templates_edit_summary_page_label()}
         </label>
-        <label className="flex items-center gap-2 text-[12px] text-ih-fg-3 whitespace-nowrap" title={m.templates_edit_appearance_help()}>
+        <label className="flex min-w-0 max-w-full items-center gap-2 text-[12px] text-ih-fg-3" title={m.templates_edit_appearance_help()}>
           {m.templates_edit_appearance_label()}
           <select
             value={defaultProfileId}
             onChange={(e) => onDefaultProfileIdChange(e.target.value)}
-            className="h-7 px-2 rounded-md border border-ih-border bg-ih-bg-card text-ih-fg-1 text-[16px] focus:border-ih-primary focus:shadow-ih-focus outline-none"
+            className="h-7 min-w-0 max-w-full px-2 rounded-md border border-ih-border bg-ih-bg-card text-ih-fg-1 text-[16px] focus:border-ih-primary focus:shadow-ih-focus outline-none"
             data-testid="template-default-profile"
           >
             <option value="">{m.templates_edit_appearance_inherit()}</option>
