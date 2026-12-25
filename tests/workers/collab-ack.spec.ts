@@ -96,6 +96,8 @@ describe('collab ack frame', () => {
     beforeAll(async () => {
         await b.DB.exec(INSPECTION_RESULTS_TEST_DDL);
         await b.DB.exec('CREATE TABLE IF NOT EXISTS inspections (id TEXT PRIMARY KEY NOT NULL, tenant_id TEXT NOT NULL, template_snapshot TEXT);');
+        await b.DB.prepare('INSERT OR IGNORE INTO inspections (id, tenant_id) VALUES (?, ?)').bind('insp-real', 'ack-tenant').run();
+        await b.DB.prepare('INSERT OR IGNORE INTO reports (id, tenant_id, inspection_id, kind) VALUES (?, ?, ?, ?)').bind('rep-real', 'ack-tenant', 'insp-real', 'primary').run();
     });
 
     it('an opted-in socket gets exactly one ack that covers the edit; with no opted-in socket there are zero extra frames', async () => {

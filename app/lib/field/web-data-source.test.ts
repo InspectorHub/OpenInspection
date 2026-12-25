@@ -48,7 +48,7 @@ describe("createWebFieldDataSource", () => {
         const transport = vi.fn(async () => ({ ok: true, data: { scope: "u1", results: { "u1:a": { rating: "ok" } } } })) as unknown as WebExecute;
         const ds = make({ transport });
         const data = await ds.load("insp-1", "u1");
-        expect(transport).toHaveBeenCalledWith("insp-1", { type: "load-scope", scope: "u1" });
+        expect(transport).toHaveBeenCalledWith("insp-1", { type: "load-scope", scope: "u1" }, undefined);
         expect(data.results).toEqual({ "u1:a": { rating: "ok" } });
         expect(data.inspection.id).toBe("insp-1");
     });
