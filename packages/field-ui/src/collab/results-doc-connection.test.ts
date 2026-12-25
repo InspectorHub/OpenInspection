@@ -183,12 +183,13 @@ describe('connectResultsDoc host contract', () => {
         expect(resultsDocName('x')).toBe('results-x');
         // A named ancillary report keeps its own offline store, so its edits
         // never merge into the primary report's document (and the reverse).
-        expect(resultsDocName('x', 'rep-sewer')).toBe('results-v2.x.rep%2Dsewer');
+        expect(resultsDocName('x', 'rep-sewer')).toBe('results~v2~x~rep%2Dsewer');
         // No ancillary name can equal another inspection's primary name, and
         // the (inspection, report) split is unambiguous even with `--` ids.
         expect(resultsDocName('a--b')).not.toBe(resultsDocName('a', 'b'));
         expect(resultsDocName('a--b', 'c')).not.toBe(resultsDocName('a', 'b--c'));
         expect(resultsDocName('a.b', 'c')).not.toBe(resultsDocName('a', 'b.c'));
+        expect(resultsDocName('~v2~a~b')).not.toBe(resultsDocName('a', 'b'));
         expect(host.wsUrl).toHaveBeenCalledWith('insp/odd id', null, undefined);
         expect(FakeSocket.instances[0]?.url).toBe('wss://host.test/collab/insp/odd id');
         destroy();

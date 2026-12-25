@@ -31,19 +31,19 @@ export const MSG_RESTORE = 2;
  * offline edits would merge into the primary report's document.
  */
 /**
- * One id segment of an ancillary store name, encoded so the `.` separator
- * can never appear inside it: `encodeURIComponent` alone leaves `-`, `.`
+ * One id segment of an ancillary store name, encoded so the `~` separator
+ * can never appear inside it: `encodeURIComponent` alone leaves `-`, `.`, `~`
  * and a few marks bare, and inspection ids may contain `--`, so a plain
  * `results-<insp>--<report>` name for one inspection's ancillary report
  * could equal another inspection's primary store name.
  */
 export function encodeStoreSegment(id: string): string {
-    return encodeURIComponent(id).replace(/[-.!'()*]/g, (ch) => '%' + ch.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0'));
+    return encodeURIComponent(id).replace(/[-.!'()*~]/g, (ch) => '%' + ch.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0'));
 }
 
 export function resultsDocName(inspectionId: string, reportId?: string): string {
     return reportId
-        ? `results-v2.${encodeStoreSegment(inspectionId)}.${encodeStoreSegment(reportId)}`
+        ? `results~v2~${encodeStoreSegment(inspectionId)}~${encodeStoreSegment(reportId)}`
         : 'results-' + inspectionId;
 }
 

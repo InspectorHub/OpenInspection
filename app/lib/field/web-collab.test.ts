@@ -93,13 +93,13 @@ describe("webClearResultsData / webOfflinePurgeHost", () => {
         expect(await dbNames()).not.toContain("results-purge-1");
     });
     it("deletes ancillary stores but not another inspection whose id extends this one", async () => {
-        const ancillary = webPersistence("results-v2.purge%2D2.rep%2Dsewer", new Y.Doc());
+        const ancillary = webPersistence("results~v2~purge%2D2~rep%2Dsewer", new Y.Doc());
         await ancillary.whenSynced; await ancillary.destroy();
         const neighbour = webPersistence("results-purge-2--rep-sewer", new Y.Doc());
         await neighbour.whenSynced; await neighbour.destroy();
         await webClearResultsData("purge-2");
         const names = await dbNames();
-        expect(names).not.toContain("results-v2.purge%2D2.rep%2Dsewer");
+        expect(names).not.toContain("results~v2~purge%2D2~rep%2Dsewer");
         expect(names).toContain("results-purge-2--rep-sewer");
     });
     it("reports a local store as available where indexedDB exists", () => {

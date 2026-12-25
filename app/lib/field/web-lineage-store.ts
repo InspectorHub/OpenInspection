@@ -17,9 +17,9 @@ const STORE = "meta";
 // A named ancillary report records its own generation and keeps its own
 // backup slot; the primary report keeps the historical names.
 export const lineageDbName = (inspectionId: string, reportId?: string): string =>
-    reportId ? `results-gen-v2.${encodeStoreSegment(inspectionId)}.${encodeStoreSegment(reportId)}` : "results-gen-" + inspectionId;
+    reportId ? `results-gen~v2~${encodeStoreSegment(inspectionId)}~${encodeStoreSegment(reportId)}` : "results-gen-" + inspectionId;
 export const discardedDbName = (inspectionId: string, reportId?: string): string =>
-    reportId ? `results-discarded-v2.${encodeStoreSegment(inspectionId)}.${encodeStoreSegment(reportId)}` : "results-discarded-" + inspectionId;
+    reportId ? `results-discarded~v2~${encodeStoreSegment(inspectionId)}~${encodeStoreSegment(reportId)}` : "results-discarded-" + inspectionId;
 
 function open(name: string): Promise<IDBDatabase> {
     return new Promise((resolve, reject) => {
