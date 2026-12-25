@@ -26,7 +26,7 @@ const REPORT_NARRATIVE_PATH = /\/reports\/([^/]+)\/narrative$/;
 /** Writes that name their report in the body (`reportId`, absent = primary). */
 const BODY_REPORT_PATH = /^\/api\/inspections\/[^/]+\/(?:template-snapshot|report-translation|results\/batch)$/;
 /** Writes that name their report in the query (`?reportId=`, absent = primary): the collab document routes. The ticket route is not one — it only proves who is asking, and the socket it opens names its report itself. */
-const QUERY_REPORT_PATH = /^\/api\/inspections\/[^/]+\/(?:collab\/(?!ticket$)|items\/[^/]+\/photos\/[^/]+\/(?:annotation|crop)$)/;
+const QUERY_REPORT_PATH = /^\/api\/inspections\/[^/]+\/(?:collab\/(?!ticket$)|upload$|items\/[^/]+\/photos\/(?:reorder$|[^/]+\/(?:annotation|crop|detach|revert|move)$)|media\/attach$)/;
 
 export const publishedReportLockGuard: MiddlewareHandler<HonoConfig> = Object.assign(
     async (c: Context<HonoConfig>, next: () => Promise<void>) => {
@@ -35,6 +35,9 @@ export const publishedReportLockGuard: MiddlewareHandler<HonoConfig> = Object.as
         const inspectionId = INSPECTION_PATH.exec(c.req.path)?.[1];
         const tenantId = c.get('tenantId');
         if (!inspectionId || !tenantId || !isReportAuthoringPath(c.req.path)) return next();
+        // A ticket only proves who is asking; the socket it opens names and
+        // locks its own report, so issuing one is never a content write.
+        if (/\/collab\/ticket$/.test(c.req.path)) return next();
         // A narrative is written to ONE named report; a template-snapshot,
         // report-translation or results-batch write names its report in the
         // body and a collab document or photo annotation/crop write in the query (`reportId`, absent

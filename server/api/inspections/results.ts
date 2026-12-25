@@ -118,10 +118,11 @@ app.openapi(switchRatingSystemRoute, async (c) => {
 });
 app.openapi(aggregateRecommendationsRoute, async (c) => {
     const { id } = c.req.valid('param');
+    const { reportId } = c.req.valid('query');
     const tenantId = c.get('tenantId') as string;
 
     const db = getDrizzle(c);
-    const { row } = await resolveAddressedResultsRow(db, tenantId, id);
+    const { row } = await resolveAddressedResultsRow(db, tenantId, id, reportId);
     const { items, totals } = aggregateAttachedRecommendations(row?.data as Record<string, unknown> | undefined);
     return c.json({ success: true as const, data: { items, totals } }, 200);
 });

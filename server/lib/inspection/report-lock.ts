@@ -73,6 +73,9 @@ export async function isReportContentLocked(
             reportId ? eq(reports.id, reportId) : eq(reports.kind, 'primary'),
         )).get();
     if (row) return isContentLocked(row);
+    // A NAMED report that is not on this inspection is not locked by its
+    // sibling: the handler answers 404 for it, and a 409 here would mask that.
+    if (reportId) return false;
     // No report row to ask: the order's own status is the only record there is.
     const insp = await db.select({ reportStatus: inspections.reportStatus }).from(inspections)
         .where(and(eq(inspections.id, inspectionId), eq(inspections.tenantId, tenantId))).get();

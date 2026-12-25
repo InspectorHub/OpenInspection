@@ -216,7 +216,7 @@ export class InspectionPublishService extends InspectionSubService {
         });
 
         // Spec 5H D2 — auto-sign on publish (lib/inspection/auto-sign).
-        await applyAutoSignatureOnPublish(db, tenantId, inspectionId, _options.actor);
+        await applyAutoSignatureOnPublish(db, tenantId, inspectionId, _options.actor, targetReportId);
 
         const tenantRow = await db.select({ slug: tenants.slug })
             .from(tenants).where(eq(tenants.id, tenantId)).get();

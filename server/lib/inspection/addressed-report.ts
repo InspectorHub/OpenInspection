@@ -6,7 +6,7 @@
  * or means the primary one; this module is where that resolution happens, so
  * no findings path selects by inspection alone and lands on a sibling.
  */
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { DrizzleD1Database } from 'drizzle-orm/d1';
 import { inspectionResults, inspections, reports } from '../db/schema';
 import { Errors } from '../errors';
@@ -58,12 +58,23 @@ export async function resolveAddressedResultsRow<TSchema extends Record<string, 
     namedReportId?: string | null,
 ): Promise<{
     report: { id: string; kind: 'primary' | 'ancillary' } | null;
-    row: typeof inspectionResults.$inferSelect | undefined;
+    row: Omit<typeof inspectionResults.$inferSelect, 'ydocState'> | undefined;
 }> {
     const report = await resolveAddressedReport(db, tenantId, inspectionId, namedReportId);
     if (namedReportId && !report) throw Errors.NotFound('Report not found');
     if (report) {
-        const row = await db.select().from(inspectionResults)
+        // Projected without `ydoc_state`: callers read findings, and the
+        // binary CRDT state can be the largest column on the row.
+        const row = await db.select({
+            id: inspectionResults.id,
+            tenantId: inspectionResults.tenantId,
+            inspectionId: inspectionResults.inspectionId,
+            reportId: inspectionResults.reportId,
+            data: inspectionResults.data,
+            lastSyncedAt: inspectionResults.lastSyncedAt,
+            ratingSystemId: inspectionResults.ratingSystemId,
+            ratingSystemSnapshot: inspectionResults.ratingSystemSnapshot,
+        }).from(inspectionResults)
             .where(and(
                 eq(inspectionResults.tenantId, tenantId),
                 eq(inspectionResults.inspectionId, inspectionId),
@@ -72,7 +83,16 @@ export async function resolveAddressedResultsRow<TSchema extends Record<string, 
             .get();
         if (row || report.kind !== 'primary') return { report, row };
     }
-    const legacy = await db.select().from(inspectionResults)
+    const legacy = await db.select({
+        id: inspectionResults.id,
+        tenantId: inspectionResults.tenantId,
+        inspectionId: inspectionResults.inspectionId,
+        reportId: inspectionResults.reportId,
+        data: inspectionResults.data,
+        lastSyncedAt: inspectionResults.lastSyncedAt,
+        ratingSystemId: inspectionResults.ratingSystemId,
+        ratingSystemSnapshot: inspectionResults.ratingSystemSnapshot,
+    }).from(inspectionResults)
         .where(and(
             eq(inspectionResults.tenantId, tenantId),
             eq(inspectionResults.inspectionId, inspectionId),
@@ -102,7 +122,9 @@ export async function resolveAddressedTemplateSnapshot<TSchema extends Record<st
             .where(and(eq(inspections.tenantId, tenantId), eq(inspections.id, inspectionId)))
             .get(),
         reportId
-            ? db.select({ kind: reports.kind, templateSnapshot: reports.templateSnapshot }).from(reports)
+            // Read as raw text: the column's JSON mode would reject a
+            // malformed snapshot before the fallback below could apply.
+            ? db.select({ kind: reports.kind, templateSnapshot: sql<string | null>`cast(${reports.templateSnapshot} as text)` }).from(reports)
                 .where(and(
                     eq(reports.tenantId, tenantId),
                     eq(reports.inspectionId, inspectionId),

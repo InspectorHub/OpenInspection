@@ -19,6 +19,7 @@ import { PcaNarrativePatchSchema } from '../../lib/validations/pca-narrative.sch
 import { TemplateSchemaV2Schema } from '../../lib/validations/template.schema';
 import { AggregatedRecommendationsResponseSchema } from '../../lib/validations/recommendation.schema';
 import { withMcpMetadata } from '../../lib/route-metadata-standards';
+import { addressedReportQuery } from '../../lib/validations/inspection/addressed-report.schema';
 import { refuseStatutorySnapshotEdit } from '../../lib/middleware/refuse-statutory-template-edit';
 
 /**
@@ -252,7 +253,10 @@ export const aggregateRecommendationsRoute = createRoute(withMcpMetadata({
     tags: ["inspections"],
     summary: 'Aggregate all attached recommendations + totals for repair list',
     middleware: [requireRole('owner', 'manager', 'inspector')] as const,
-    request: { params: z.object({ id: z.string().trim().min(1).describe('Id of the inspection whose attached recommendations to aggregate.') }) },
+    request: {
+        params: z.object({ id: z.string().trim().min(1).describe('Id of the inspection whose attached recommendations to aggregate.') }),
+        query: addressedReportQuery('Report whose findings to aggregate; absent means the primary report.'),
+    },
     responses: {
         200: { content: { 'application/json': { schema: AggregatedRecommendationsResponseSchema } }, description: 'Aggregated recommendations' },
     },

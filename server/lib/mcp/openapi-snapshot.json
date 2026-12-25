@@ -725,6 +725,17 @@
             "minLength": 1,
             "description": "Inspection the pool photo and the item belong to."
           }
+        },
+        {
+          "name": "reportId",
+          "in": "query",
+          "required": false,
+          "description": "Which report of the inspection the photo belongs to; absent means the primary report.",
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Which report of the inspection the photo belongs to; absent means the primary report."
+          }
         }
       ],
       "body": {
@@ -9324,6 +9335,17 @@
             "minimum": 0,
             "description": "Index of the photo within the item's photos[] array. Integer, at least 0."
           }
+        },
+        {
+          "name": "reportId",
+          "in": "query",
+          "required": false,
+          "description": "Which report of the inspection the photo belongs to; absent means the primary report.",
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Which report of the inspection the photo belongs to; absent means the primary report."
+          }
         }
       ],
       "body": {
@@ -14909,6 +14931,17 @@
             "minLength": 1,
             "description": "Id of the inspection whose attached recommendations to aggregate."
           }
+        },
+        {
+          "name": "reportId",
+          "in": "query",
+          "required": false,
+          "description": "Report whose findings to aggregate; absent means the primary report.",
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Report whose findings to aggregate; absent means the primary report."
+          }
         }
       ],
       "body": null
@@ -17229,6 +17262,17 @@
             "nullable": true,
             "minimum": 0,
             "description": "Index of the photo within the source item's photos[] array. Integer, at least 0."
+          }
+        },
+        {
+          "name": "reportId",
+          "in": "query",
+          "required": false,
+          "description": "Which report of the inspection the photo belongs to; absent means the primary report.",
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Which report of the inspection the photo belongs to; absent means the primary report."
           }
         }
       ],
@@ -23309,6 +23353,17 @@
             "minLength": 1,
             "description": "Id of the checklist item whose photos are reordered."
           }
+        },
+        {
+          "name": "reportId",
+          "in": "query",
+          "required": false,
+          "description": "Which report of the inspection the photo belongs to; absent means the primary report.",
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Which report of the inspection the photo belongs to; absent means the primary report."
+          }
         }
       ],
       "body": {
@@ -24322,6 +24377,17 @@
             "nullable": true,
             "minimum": 0,
             "description": "Index of the photo within the item's photos[] array. Integer, at least 0."
+          }
+        },
+        {
+          "name": "reportId",
+          "in": "query",
+          "required": false,
+          "description": "Which report of the inspection the photo belongs to; absent means the primary report.",
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Which report of the inspection the photo belongs to; absent means the primary report."
           }
         }
       ],
@@ -31509,6 +31575,17 @@
             "type": "string",
             "minLength": 1,
             "description": "Inspection the photo is stored under."
+          }
+        },
+        {
+          "name": "reportId",
+          "in": "query",
+          "required": false,
+          "description": "Which report of the inspection the photo belongs to; absent means the primary report.",
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Which report of the inspection the photo belongs to; absent means the primary report."
           }
         }
       ],

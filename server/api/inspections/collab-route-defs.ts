@@ -1,5 +1,6 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import { withMcpMetadata } from '../../lib/route-metadata-standards';
+import { addressedReportQuery } from '../../lib/validations/inspection/addressed-report.schema';
 
 /**
  * Route definitions for the JSON collab routes (snapshot history, restore, restructure, follow-up). Each handler
@@ -11,7 +12,7 @@ import { withMcpMetadata } from '../../lib/route-metadata-standards';
  */
 const idParam = z.object({ id: z.string().describe('Id of the inspection whose report document is addressed.') });
 /** Which report's document: absent means the primary report. A report that is not on this inspection answers 404. */
-const reportQuery = z.object({ reportId: z.string().trim().min(1).optional().describe('Id of the report whose document is addressed; absent means the primary report.') });
+const reportQuery = addressedReportQuery('Id of the report whose document is addressed; absent means the primary report.');
 const text = (what: string) => ({ content: { 'text/plain': { schema: z.string().describe('Short plain-text reason.') } }, description: what });
 const json = <S extends z.ZodType>(schema: S, what: string) => ({ content: { 'application/json': { schema } }, description: what });
 const okBody = z.object({ ok: z.literal(true).describe('Always true when the change was applied.') });

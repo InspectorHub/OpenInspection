@@ -156,7 +156,10 @@ collaborative document is that report's own (the collab routes take
 `?reportId=`, absent meaning the primary report), and
 `GET /api/inspections/:id/results?reportId=...` /
 `POST /api/inspections/:id/results/batch` with a `reportId` in the body read
-and write only that report's findings. A report id that is not on the
+and write only that report's findings; the item-photo routes (upload,
+attach, reorder, detach, revert, move, annotation, crop) and
+`GET /api/inspections/:id/recommendations` take the same `?reportId=`. A
+report id that is not on the
 inspection answers 404 on each of these, never the primary report. The
 publication lock follows the report being written, so a draft ancillary
 report stays editable while the primary is published. A snapshot that declares an

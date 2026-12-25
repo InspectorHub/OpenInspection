@@ -1,5 +1,5 @@
 import { eq, and, sql, inArray } from 'drizzle-orm';
-import { inspections, inspectionResults } from '../../lib/db/schema';
+import { inspections, inspectionResults, reports } from '../../lib/db/schema';
 import { INSPECTION_STATUS } from '../../lib/status/inspection-status';
 import { REPORT_STATUS } from '../../lib/status/report-status';
 import { visibleInspectionsCondition, type InspectionScope } from '../../lib/inspection/visibility';
@@ -162,16 +162,27 @@ export class InspectionAnalyticsService extends InspectionSubService {
             insRows,
             Promise.all(chunkIds(inspectionIds).map((part) => db.select({
                 inspectionId: inspectionResults.inspectionId,
+                reportId:     inspectionResults.reportId,
+                kind:         reports.kind,
                 data:         inspectionResults.data,
             }).from(inspectionResults)
+                .leftJoin(reports, and(eq(reports.id, inspectionResults.reportId), eq(reports.tenantId, tenantId)))
                 .where(and(eq(inspectionResults.tenantId, tenantId), inArray(inspectionResults.inspectionId, part))))),
         ]);
         const resultRows = resultChunks.flat();
 
         const tplById   = new Map<string, unknown>(snapshots ?? []);
         for (const r of snapshotRows) tplById.set(r.id as string, r.templateSnapshot);
+        // Dashboard counts describe the primary report: its row wins, the
+        // legacy unscoped row is its fallback, and an ancillary row never
+        // overwrites either.
         const dataById  = new Map<string, unknown>();
-        for (const r of resultRows) dataById.set(r.inspectionId as string, r.data);
+        for (const r of resultRows) {
+            if (r.reportId == null && !dataById.has(r.inspectionId as string)) dataById.set(r.inspectionId as string, r.data);
+        }
+        for (const r of resultRows) {
+            if (r.kind === 'primary') dataById.set(r.inspectionId as string, r.data);
+        }
 
         interface CannedDefect { id: string; category: DefectCategory; default: boolean }
         interface DefectState  { cannedId: string; included?: boolean; category?: DefectCategory }

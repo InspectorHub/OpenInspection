@@ -106,6 +106,7 @@ export class InspectionPhotoService extends InspectionSubService {
         poolId: string,
         itemId: string,
         sectionId?: string,
+        reportId?: string,
     ): Promise<{ key: string; itemId: string; photoIndex: number }> {
         if (!itemId) throw Errors.BadRequest('itemId is required');
         await this.facade.getInspection(inspectionId, tenantId); // ownership check
@@ -126,7 +127,7 @@ export class InspectionPhotoService extends InspectionSubService {
         // photo to data[key].photos[].
         interface ResultEntry { photos?: Array<{ key: string }> }
         // Unnamed means the primary report: its row, never a sibling's.
-        const { report, row: existing } = await resolveAddressedResultsRow(db, tenantId, inspectionId);
+        const { report, row: existing } = await resolveAddressedResultsRow(db, tenantId, inspectionId, reportId);
 
         const data = parseResultData<Record<string, ResultEntry>>(existing?.data);
         const key = sectionId ? findingKey(DEFAULT_UNIT, sectionId, itemId) : itemId;
@@ -171,10 +172,11 @@ export class InspectionPhotoService extends InspectionSubService {
         itemId: string,
         sectionId: string | undefined,
         transform: (photos: { key: string }[]) => { key: string }[],
+        reportId?: string,
     ): Promise<void> {
         await this.facade.getInspection(inspectionId, tenantId); // ownership check
         const db = this.getDrizzle();
-        const { row } = await resolveAddressedResultsRow(db, tenantId, inspectionId);
+        const { row } = await resolveAddressedResultsRow(db, tenantId, inspectionId, reportId);
         if (!row) throw Errors.NotFound('Results not found');
         const data: Record<string, { photos?: { key: string }[] }> = typeof row.data === 'string'
             ? JSON.parse(row.data)
@@ -201,9 +203,10 @@ export class InspectionPhotoService extends InspectionSubService {
         itemId: string,
         order: string[],
         sectionId?: string,
+        reportId?: string,
     ): Promise<void> {
         await this.mutateItemPhotos(inspectionId, tenantId, itemId, sectionId,
-            (photos) => this.badRequestOnOpError(() => applyReorder(photos, order)));
+            (photos) => this.badRequestOnOpError(() => applyReorder(photos, order)), reportId);
     }
 
     /**
@@ -217,9 +220,10 @@ export class InspectionPhotoService extends InspectionSubService {
         itemId: string,
         photoIndex: number,
         sectionId?: string,
+        reportId?: string,
     ): Promise<void> {
         await this.mutateItemPhotos(inspectionId, tenantId, itemId, sectionId,
-            (photos) => applyDetach(photos, photoIndex));
+            (photos) => applyDetach(photos, photoIndex), reportId);
     }
 
     /**
@@ -233,9 +237,10 @@ export class InspectionPhotoService extends InspectionSubService {
         itemId: string,
         photoIndex: number,
         sectionId?: string,
+        reportId?: string,
     ): Promise<void> {
         await this.mutateItemPhotos(inspectionId, tenantId, itemId, sectionId,
-            (photos) => this.badRequestOnOpError(() => applyRevert(photos, photoIndex)));
+            (photos) => this.badRequestOnOpError(() => applyRevert(photos, photoIndex)), reportId);
     }
 
     /**
@@ -253,10 +258,11 @@ export class InspectionPhotoService extends InspectionSubService {
         toItemId: string,
         fromSectionId?: string,
         toSectionId?: string,
+        reportId?: string,
     ): Promise<{ toItemId: string; photoIndex: number }> {
         await this.facade.getInspection(inspectionId, tenantId); // ownership check
         const db = this.getDrizzle();
-        const { row: rowSel } = await resolveAddressedResultsRow(db, tenantId, inspectionId);
+        const { row: rowSel } = await resolveAddressedResultsRow(db, tenantId, inspectionId, reportId);
         if (!rowSel) throw Errors.NotFound('Results not found');
         const data: Record<string, { photos?: PhotoEntry[] }> = typeof rowSel.data === 'string'
             ? JSON.parse(rowSel.data)

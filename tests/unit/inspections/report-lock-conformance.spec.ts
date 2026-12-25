@@ -49,6 +49,7 @@ const concrete = (path: string) => path.replace(/:[A-Za-z]+/g, 'abc').replace(/\
 /** Covered by the same route list as `editReports`, but enforced where the inspections are named in a body or a socket. */
 const ENFORCED_ELSEWHERE: Record<string, string> = {
     'POST /api/client/import': 'the package names its inspections in the body; offline-import.service refuses the whole package (tests/workers/native/report-published-lock.spec.ts)',
+    'POST /api/inspections/:id/collab/ticket': 'a ticket writes no content; the socket it opens names its report and is locked there (tests/workers/collab-report-lock.spec.ts)',
 };
 
 const guarded = mutatingRoutes().filter((r) => inScope(r) && isReportAuthoringPath(r.path) && !(key(r) in ENFORCED_ELSEWHERE));
@@ -304,6 +305,21 @@ describe('publish lock conformance', { timeout: 60_000 }, () => {
                 body: () => ({}),
                 query: (reportId) => (reportId ? `?reportId=${reportId}` : ''),
             },
+            {
+                path: '/api/inspections/:id/items/:itemId/photos/:photoIndex/crop',
+                body: () => ({}),
+                query: (reportId) => (reportId ? `?reportId=${reportId}` : ''),
+            },
+            {
+                path: '/api/inspections/:id/upload',
+                body: () => ({}),
+                query: (reportId) => (reportId ? `?reportId=${reportId}` : ''),
+            },
+            {
+                path: '/api/inspections/:id/items/:itemId/photos/reorder',
+                body: () => ({}),
+                query: (reportId) => (reportId ? `?reportId=${reportId}` : ''),
+            },
         ];
         for (const route of addressed) {
             const entry = guarded.find((r) => r.path === route.path) as RouteEntry;
@@ -330,6 +346,23 @@ describe('publish lock conformance', { timeout: 60_000 }, () => {
             const primaryAgain = stub(entry);
             expect((await primaryAgain.call(entry.method, route.body(), route.query())).status, route.path).toBe(200);
             expect(primaryAgain.reached()).toBe(true);
+            // A named report that is not on this inspection is the handler's
+            // 404 to answer, never a lock refusal borrowed from a sibling.
+            await setState('published');
+            const unknown = stub(entry);
+            expect((await unknown.call(entry.method, route.body('nope'), route.query('nope'))).status, route.path).toBe(200);
+            expect(unknown.reached()).toBe(true);
         }
+    });
+
+    it('issuing a collab ticket is not locked by a published primary', async () => {
+        // The ticket only proves who is asking; the socket it opens names
+        // and locks its own report.
+        await setState('published');
+        const entry = mutatingRoutes().find((r) => r.path === '/api/inspections/:id/collab/ticket') as RouteEntry;
+        expect(entry).toBeDefined();
+        const ticket = stub(entry);
+        expect((await ticket.call(entry.method)).status).toBe(200);
+        expect(ticket.reached()).toBe(true);
     });
 });

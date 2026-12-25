@@ -36,6 +36,8 @@ export async function applyAutoSignatureOnPublish(
     tenantId: string,
     inspectionId: string,
     actor?: AutoSignActor,
+    /** The report being published; absent means the primary report. */
+    targetReportId?: string | null,
 ): Promise<void> {
     const insp = await db.select().from(inspections)
         .where(and(eq(inspections.id, inspectionId), eq(inspections.tenantId, tenantId)))
@@ -53,9 +55,9 @@ export async function applyAutoSignatureOnPublish(
         return;
     }
 
-    // The stamp belongs to the primary report being published, never to
-    // whichever report row an inspection-keyed read reached first.
-    const { report, row: resultsRow } = await resolveAddressedResultsRow(db, tenantId, inspectionId);
+    // The stamp belongs to the report being published, never to whichever
+    // report row an inspection-keyed read reached first.
+    const { report, row: resultsRow } = await resolveAddressedResultsRow(db, tenantId, inspectionId, targetReportId ?? undefined);
     const data: Record<string, unknown> = (resultsRow?.data as Record<string, unknown>) ?? {};
     data._inspector_signature = {
         signatureBase64: inspector.defaultSignatureBase64,

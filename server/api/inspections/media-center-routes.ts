@@ -12,6 +12,7 @@ import {
     MediaAttachResponseSchema,
 } from '../../lib/validations/inspection.schema';
 import { withMcpMetadata } from '../../lib/route-metadata-standards';
+import { addressedReportQuery } from '../../lib/validations/inspection/addressed-report.schema';
 
 /* ── Round-2 backlog #9 — Media Center ─────────────────────
  *
@@ -79,6 +80,7 @@ export const mediaAttachRoute = createRoute(withMcpMetadata({
     middleware: [requireRole('owner', 'manager', 'inspector')] as const,
     request: {
         params: z.object({ id: z.string().trim().min(1).describe('Inspection the pool photo and the item belong to.') }),
+        query: addressedReportQuery('Which report of the inspection the photo belongs to; absent means the primary report.'),
         body: { content: { 'application/json': { schema: MediaAttachRequestSchema.describe('Which pool photo to attach and which item, optionally within a section, to attach it to.') } } },
     },
     responses: {

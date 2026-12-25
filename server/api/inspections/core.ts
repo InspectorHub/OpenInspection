@@ -13,6 +13,7 @@ import { Errors } from '../../lib/errors';
 import { canAccessInspectionCollab } from '../../lib/collab/can-access';
 import { getInspectionRoster } from '../../lib/inspection/roster';
 import { SuccessResponseSchema } from '../../lib/validations/shared.schema';
+import { addressedReportQuery } from '../../lib/validations/inspection/addressed-report.schema';
 import { UpdateInspectionSchema, PatchInspectionResponseSchema, GetInspectionResponseSchema } from '../../lib/validations/inspection.schema';
 import { inspections as inspectionTable } from '../../lib/db/schema';
 import { datePatchValues } from '../../services/inspection/reschedule-date';
@@ -51,9 +52,7 @@ const getInspectionRoute = createRoute(withMcpMetadata({
         params: z.object({
             id: z.string().trim().min(1).openapi({ example: '550e8400-e29b-41d4-a716-446655440000' }).describe('Inspection id.'),
         }),
-        query: z.object({
-            reportId: z.string().trim().min(1).optional().describe('Which report the published-state fields describe; absent means the primary report.'),
-        }),
+        query: addressedReportQuery('Which report the published-state fields describe; absent means the primary report.'),
     },
     responses: {
         200: {
@@ -65,7 +64,7 @@ const getInspectionRoute = createRoute(withMcpMetadata({
             description: 'Success',
         },
         404: {
-            description: 'Inspection not found',
+            description: 'Inspection not found, or the named report is not on this inspection',
         },
     },
     operationId: "getInspection"

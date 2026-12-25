@@ -38,7 +38,7 @@ export const NOT_PUBLISHED: PublishedState = { publishedVersionNumber: null, edi
  * A version published before reports existed carries no report id and is the primary report's.
  */
 export function latestVersionSql() {
-    return sql<number | null>`(select max(v.version_number) from report_versions v where v.tenant_id = ${inspections.tenantId} and (v.report_id = ${reports.id} or (v.report_id is null and v.inspection_id = ${inspections.id})))`;
+    return sql<number | null>`(select max(v.version_number) from report_versions v where v.tenant_id = ${inspections.tenantId} and (v.report_id = ${reports.id} or (v.report_id is null and v.inspection_id = ${inspections.id} and (${reports.kind} is null or ${reports.kind} = 'primary'))))`;
 }
 
 async function readStates(db: DrizzleD1Database<Record<string, unknown>>, tenantId: string, inspectionIds: readonly string[], reportId?: string): Promise<Map<string, PublishedStateWithLock>> {
@@ -57,8 +57,13 @@ async function readStates(db: DrizzleD1Database<Record<string, unknown>>, tenant
             .all();
         for (const r of rows) {
             const published = isReportPublished(r.orderStatus);
+            // The version clients read is the ADDRESSED report's: a draft
+            // ancillary report shows none even while a sibling is published.
+            const addressedOut = r.status == null
+                ? published
+                : published && reportEditState({ status: r.status, publishedAt: r.publishedAt }) !== 'draft';
             out.set(r.id, {
-                publishedVersionNumber: published && r.latest != null ? Number(r.latest) : null,
+                publishedVersionNumber: addressedOut && r.latest != null ? Number(r.latest) : null,
                 editingAgain: published && r.status != null && reportEditState({ status: r.status, publishedAt: r.publishedAt }) === 'editing',
                 contentLocked: isContentLocked(r),
             });

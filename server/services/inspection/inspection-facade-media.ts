@@ -63,8 +63,9 @@ export class InspectionServiceMedia extends InspectionServiceBase {
         poolId: string,
         itemId: string,
         sectionId?: string,
+        reportId?: string,
     ): Promise<{ key: string; itemId: string; photoIndex: number }> {
-        return this.photo.attachPoolPhoto(inspectionId, tenantId, poolId, itemId, sectionId);
+        return this.photo.attachPoolPhoto(inspectionId, tenantId, poolId, itemId, sectionId, reportId);
     }
 
     async reorderItemPhotos(
@@ -73,8 +74,9 @@ export class InspectionServiceMedia extends InspectionServiceBase {
         itemId: string,
         order: string[],
         sectionId?: string,
+        reportId?: string,
     ): Promise<void> {
-        return this.photo.reorderItemPhotos(inspectionId, tenantId, itemId, order, sectionId);
+        return this.photo.reorderItemPhotos(inspectionId, tenantId, itemId, order, sectionId, reportId);
     }
 
     async detachItemPhoto(
@@ -83,8 +85,9 @@ export class InspectionServiceMedia extends InspectionServiceBase {
         itemId: string,
         photoIndex: number,
         sectionId?: string,
+        reportId?: string,
     ): Promise<void> {
-        return this.photo.detachItemPhoto(inspectionId, tenantId, itemId, photoIndex, sectionId);
+        return this.photo.detachItemPhoto(inspectionId, tenantId, itemId, photoIndex, sectionId, reportId);
     }
 
     async revertPhotoEdits(
@@ -93,8 +96,9 @@ export class InspectionServiceMedia extends InspectionServiceBase {
         itemId: string,
         photoIndex: number,
         sectionId?: string,
+        reportId?: string,
     ): Promise<void> {
-        return this.photo.revertPhotoEdits(inspectionId, tenantId, itemId, photoIndex, sectionId);
+        return this.photo.revertPhotoEdits(inspectionId, tenantId, itemId, photoIndex, sectionId, reportId);
     }
 
     async moveItemPhoto(
@@ -105,8 +109,9 @@ export class InspectionServiceMedia extends InspectionServiceBase {
         toItemId: string,
         fromSectionId?: string,
         toSectionId?: string,
+        reportId?: string,
     ): Promise<{ toItemId: string; photoIndex: number }> {
-        return this.photo.moveItemPhoto(inspectionId, tenantId, fromItemId, photoIndex, toItemId, fromSectionId, toSectionId);
+        return this.photo.moveItemPhoto(inspectionId, tenantId, fromItemId, photoIndex, toItemId, fromSectionId, toSectionId, reportId);
     }
 
     async updateMediaAnnotations(

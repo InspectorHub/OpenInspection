@@ -9603,7 +9603,7 @@
             }
           },
           "404": {
-            "description": "Inspection not found"
+            "description": "Inspection not found, or the named report is not on this inspection"
           }
         }
       },
@@ -18777,6 +18777,17 @@
             "description": "Inspection the photo is stored under.",
             "name": "id",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Which report of the inspection the photo belongs to; absent means the primary report."
+            },
+            "required": false,
+            "description": "Which report of the inspection the photo belongs to; absent means the primary report.",
+            "name": "reportId",
+            "in": "query"
           }
         ],
         "requestBody": {
