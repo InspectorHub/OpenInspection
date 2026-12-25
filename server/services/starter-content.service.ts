@@ -136,7 +136,16 @@ export async function seedStarterContent(
             schema: templates.schema, ratingSystemId: templates.ratingSystemId,
         }).from(templates)
             .where(eq(templates.tenantId, tenantId)).all();
-        const existingByName = new Map(existing.map(r => [r.name as string, r]));
+        // Duplicate names are allowed, so keep every row per name: the
+        // missing check needs only presence, but the upgrade check below
+        // must see each copy — an edited duplicate must not shadow the
+        // pristine original.
+        const existingByName = new Map<string, typeof existing>();
+        for (const row of existing) {
+            const rowsForName = existingByName.get(row.name as string) ?? [];
+            rowsForName.push(row);
+            existingByName.set(row.name as string, rowsForName);
+        }
         const rows = INSPECTION_TEMPLATES.filter(t => !existingByName.has(t.name)).map(t => ({
             id:        crypto.randomUUID(),
             tenantId,
@@ -155,8 +164,8 @@ export async function seedStarterContent(
         // anything the workspace edited (or chose a rating system for) is
         // left exactly as it is. See pristine-template-upgrade.ts.
         for (const seed of INSPECTION_TEMPLATES) {
-            const row = existingByName.get(seed.name);
-            if (!row || row.ratingSystemId) continue;
+          for (const row of existingByName.get(seed.name) ?? []) {
+            if (row.ratingSystemId) continue;
             if (!isPristinePreRatingSystemCopy(row.schema, seed.schema)) continue;
             // Conditional on the row still being the one just checked: every
             // template save increments `version`, so an edit (or a rating
@@ -173,6 +182,7 @@ export async function seedStarterContent(
                 .returning({ id: templates.id })
                 .all();
             if (upgraded.length > 0) inspectionTemplatesUpgraded++;
+          }
         }
     }
 

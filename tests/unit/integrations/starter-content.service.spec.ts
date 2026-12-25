@@ -233,6 +233,34 @@ describe('seedStarterContent', () => {
         expect(after.find(r => r.id === 'tpl-edited')).toEqual(edited);
     });
 
+    it('upgrades the pristine copy even when an edited duplicate shares its name', async () => {
+        // Duplicate template names are allowed. The edited duplicate must
+        // not shadow the pristine original from the upgrade check.
+        const [seed] = INSPECTION_TEMPLATES;
+        const { ratingSystem: _embedded, ...oldSchema } =
+            seed!.schema as Record<string, unknown>;
+        const now = new Date();
+        await testDb.insert(schema.templates).values([
+            {
+                id: 'tpl-dup-edited', tenantId, name: seed!.name, version: 2,
+                schema: { ...oldSchema, description: 'Edited duplicate' }, createdAt: now,
+            },
+            {
+                id: 'tpl-dup-pristine', tenantId, name: seed!.name, version: 1,
+                schema: oldSchema, createdAt: now,
+            },
+        ]);
+
+        const result = await seedStarterContent(testD1.binding, tenantId);
+        expect(result.inspectionTemplatesUpgraded).toBe(1);
+        const rows = await testDb.select({
+            id: schema.templates.id, schema: schema.templates.schema,
+        }).from(schema.templates).where(eq(schema.templates.tenantId, tenantId)).all();
+        expect(rows.find(r => r.id === 'tpl-dup-pristine')?.schema).toEqual(seed!.schema);
+        expect(rows.find(r => r.id === 'tpl-dup-edited')?.schema)
+            .toEqual({ ...oldSchema, description: 'Edited duplicate' });
+    });
+
     it('does not upgrade a pristine copy the workspace chose a rating system for', async () => {
         const [seed] = INSPECTION_TEMPLATES;
         const { ratingSystem: _embedded, ...oldSchema } =
