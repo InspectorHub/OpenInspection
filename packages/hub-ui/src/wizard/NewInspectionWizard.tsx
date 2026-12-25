@@ -354,6 +354,8 @@ export function NewInspectionWizard({
               time={time}
               setTime={setTime}
               timeZone={schedulingTz}
+              timeZoneDeclared={ports.schedulingTimeZoneDeclared}
+              timeZoneSettingsHref={ports.timeZoneSettingsHref}
               conflicts={conflicts}
               holiday={holiday}
               locale={ports.displayLocale}

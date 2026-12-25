@@ -16,6 +16,7 @@ import {
   useDisplayTimeZone,
   useInspectionDateTimeFormat,
   useSchedulingTimeZone,
+  useSchedulingTimeZoneDeclared,
   useSessionContext,
   useViewerCanInspect,
 } from "~/hooks/useSessionContext";
@@ -44,6 +45,7 @@ export function NewInspectionWizard(
   props: Omit<ComponentProps<typeof HubNewInspectionWizard>, "ports">,
 ) {
   const schedulingTimeZone = useSchedulingTimeZone();
+  const schedulingTimeZoneDeclared = useSchedulingTimeZoneDeclared();
   const sessionCtx = useSessionContext();
   const viewerCanInspect = useViewerCanInspect();
   const displayLocale = useDisplayLocale();
@@ -72,6 +74,8 @@ export function NewInspectionWizard(
         {...props}
         ports={{
           schedulingTimeZone,
+          schedulingTimeZoneDeclared,
+          timeZoneSettingsHref: "/settings/workspace?setup=timezone",
           displayLocale,
           displayTimeZone,
           dateTimeFormat,

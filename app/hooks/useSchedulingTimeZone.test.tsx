@@ -23,7 +23,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { renderHook } from "@testing-library/react";
 
-import { useSchedulingTimeZone, useCompanyTimeZone, useDisplayTimeZone } from "~/hooks/useSessionContext";
+import { useSchedulingTimeZone, useSchedulingTimeZoneDeclared, useCompanyTimeZone, useDisplayTimeZone } from "~/hooks/useSessionContext";
 
 let loaderData: unknown;
 
@@ -110,5 +110,19 @@ describe("useCompanyTimeZone — the authority for a business record", () => {
     process.env.TZ = "America/Denver";
     session({ companyTz: "UTC" });
     expect(renderHook(() => useCompanyTimeZone()).result.current).toBe("UTC");
+  });
+});
+
+describe("useSchedulingTimeZoneDeclared", () => {
+  it("is false only for the never-configured sentinel", () => {
+    session({ companyTz: "UTC" });
+    expect(renderHook(() => useSchedulingTimeZoneDeclared()).result.current).toBe(false);
+    session({ companyTz: "America/Chicago" });
+    expect(renderHook(() => useSchedulingTimeZoneDeclared()).result.current).toBe(true);
+    session({ companyTz: "UTC", userTz: "Europe/Berlin" });
+    expect(renderHook(() => useSchedulingTimeZoneDeclared()).result.current).toBe(true);
+    // A deliberate UTC is spelled Etc/UTC and counts as declared.
+    session({ companyTz: "Etc/UTC" });
+    expect(renderHook(() => useSchedulingTimeZoneDeclared()).result.current).toBe(true);
   });
 });

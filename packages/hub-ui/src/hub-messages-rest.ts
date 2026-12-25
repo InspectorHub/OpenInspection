@@ -186,6 +186,8 @@ export interface HubMessagesSecondHalf {
   newinsp_schedule_holiday_block_generic: () => string;
   newinsp_schedule_time_label: () => string;
   newinsp_schedule_time_zone_hint: (params: { zone: string | number }) => string;
+  newinsp_schedule_time_zone_unset: (params: { zone: string | number }) => string;
+  newinsp_schedule_time_zone_settings: () => string;
   newinsp_services_label: () => string;
   newinsp_services_load_failed_what: () => string;
   newinsp_services_price_aria: (params: { name: string | number }) => string;
