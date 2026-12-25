@@ -333,7 +333,6 @@
   "report_publish_body_delivery": "Publicar no envía el informe por correo por sí mismo. Los avisos de automatización salen en la próxima tanda de envíos; use Enviar informe en la inspección para enviarlo ahora.",
   "report_publish_receipt_title": "Informe publicado",
   "report_publish_receipt_nothing_sent": "El informe es definitivo y se registró una nueva versión. Este paso no envió ningún correo.",
-  "report_publish_receipt_goto": "Ir a la inspección",
   "report_publish_checking": "Comprobando…",
   "report_publish_body_delivery_amendment": "Publicar no envía el informe por correo por sí mismo. Los avisos de informe actualizado salen solo si marca la casilla de abajo; use Enviar informe en la inspección para enviarlo ahora.",
   "report_publish_receipt_amendment_notified": "Los avisos de informe actualizado quedaron en cola. Salen según sus automatizaciones en la próxima tanda de envíos.",

@@ -62,6 +62,24 @@ export interface PublishModalProps {
  noticeChoice?: boolean;
  /** Set when the server answered the last publish as unchanged: the version still current. The receipt says nothing was published. */
  unchangedSinceVersion?: number | null;
+ /**
+  * The host's report-view address for this inspection (the same channel the
+  * editor header's preview uses), offered as "View report" on the receipt.
+  * Null or absent hides it unless `publishedReportUrl` supplies an address.
+  */
+ reportViewHref?: string | null;
+ /**
+  * The report address the publish endpoint answered with, carried through
+  * every layer instead of dropped. The receipt's fallback "View report"
+  * target when the host gave no report-view address.
+  */
+ publishedReportUrl?: string | null;
+ /**
+  * Whether this viewer may send the report from the inspection page. The
+  * receipt's primary "Send report" link appears only when they may — a
+  * control the next page would refuse is a dead end. Absent hides it.
+  */
+ canSendReport?: boolean;
  /** Whether to auto-sign the report on publish. */
  autoSign: boolean;
  /** Handler for the auto-sign checkbox. */
@@ -84,7 +102,7 @@ export interface PublishModalProps {
  clientPrefersTranslation?: boolean;
 }
 
-export function PublishModal({ open, inspectionId, progress, status, publishError, readinessUnavailable = false, onViewWaitingUploads, isSubmitting, onClose, onPublish, autoSign, onAutoSignToggle, isAmendment, noticeChoice = false, unchangedSinceVersion = null, coolingUnlockAtMs, courtesyTranslationEnabled = false, courtesyTranslationLocale = "es-419", clientPrefersTranslation = false }: PublishModalProps) {
+export function PublishModal({ open, inspectionId, progress, status, publishError, readinessUnavailable = false, onViewWaitingUploads, isSubmitting, onClose, onPublish, autoSign, onAutoSignToggle, isAmendment, noticeChoice = false, unchangedSinceVersion = null, reportViewHref = null, publishedReportUrl = null, canSendReport = false, coolingUnlockAtMs, courtesyTranslationEnabled = false, courtesyTranslationLocale = "es-419", clientPrefersTranslation = false }: PublishModalProps) {
  // The order lifecycle does not gate publishing (report and order axes are
  // independent). When the on-site work is not yet marked complete, offer an
  // advisory choice — do both, or just publish — but never block.
@@ -320,12 +338,20 @@ export function PublishModal({ open, inspectionId, progress, status, publishErro
  footer={
   <>
   <Button variant="ghost" onClick={() => setReceiptOpen(false)}>{m.common_close()}</Button>
-  {inspectionHref && (
-   /* A real anchor, not a Button with an onClick: the next step is a
-      navigation, and it should middle-click and open in a new tab like
-      every other link (see buttonClasses in shared-ui). */
-   <a className={buttonClasses({ variant: "primary", size: "md" })} href={inspectionHref}>
-   {m.report_publish_receipt_goto()}
+  {(reportViewHref ?? publishedReportUrl) && (
+   /* Real anchors, not Buttons with onClicks: both next steps are
+      navigations, and they should middle-click and open in a new tab like
+      every other link (see buttonClasses in shared-ui). View opens beside
+      the receipt; Send replaces the editor with the inspection page, whose
+      send dialog opens itself from `?send=1` — where the automation
+      double-send warning already lives. */
+   <a className={buttonClasses({ variant: "secondary", size: "md" })} href={reportViewHref ?? publishedReportUrl ?? undefined} target="_blank" rel="noreferrer">
+   {m.inspections_hub_action_view_report()}
+   </a>
+  )}
+  {inspectionHref && canSendReport && (
+   <a className={buttonClasses({ variant: "primary", size: "md" })} href={`${inspectionHref}?send=1`}>
+   {m.inspections_hub_report_send()}
    </a>
   )}
   </>

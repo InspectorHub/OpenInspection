@@ -195,11 +195,11 @@ describe('editor action — the revision reason travels with the publish', () =>
         });
     });
 
-    it('carries the version a publish found unchanged back to the dialog, and nothing for a real publish', async () => {
-        publishPost.mockResolvedValue(new Response(JSON.stringify({ success: true, data: { unchangedSinceVersion: 3 } }), { status: 200 }));
-        expect(await post({ intent: 'publish' })).toEqual({ ok: true, intent: 'publish', unchangedSinceVersion: 3 });
+    it('carries the unchanged version and the report address back to the dialog', async () => {
+        publishPost.mockResolvedValue(new Response(JSON.stringify({ success: true, data: { unchangedSinceVersion: 3, reportUrl: '/report/acme/insp-1' } }), { status: 200 }));
+        expect(await post({ intent: 'publish' })).toEqual({ ok: true, intent: 'publish', unchangedSinceVersion: 3, reportUrl: '/report/acme/insp-1' });
         publishPost.mockResolvedValue(new Response(JSON.stringify({ success: true, data: { reportUrl: '/r' } }), { status: 200 }));
-        expect(await post({ intent: 'publish' })).toEqual({ ok: true, intent: 'publish' });
+        expect(await post({ intent: 'publish' })).toEqual({ ok: true, intent: 'publish', reportUrl: '/r' });
         publishPost.mockResolvedValue(new Response(null, { status: 200 }));
         expect(await post({ intent: 'publish' })).toEqual({ ok: true, intent: 'publish' });
     });

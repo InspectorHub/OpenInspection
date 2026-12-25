@@ -53,7 +53,7 @@ function decodeBody(cmd: FieldCommand, body: Json): CommandResult<unknown> {
             return result;
         }
         case "publish":
-            if (ok) result.data = { unchangedSinceVersion: typeof body.unchangedSinceVersion === "number" ? body.unchangedSinceVersion : null };
+            if (ok) result.data = { unchangedSinceVersion: typeof body.unchangedSinceVersion === "number" ? body.unchangedSinceVersion : null, reportUrl: str(body.reportUrl) ?? null };
             return result;
         case "load-scope":
             if (ok) result.data = { scope: str(body.scope) ?? cmd.scope, results: isRecord(body.results) ? body.results : {} };

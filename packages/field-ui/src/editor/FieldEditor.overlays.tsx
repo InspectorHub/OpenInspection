@@ -65,6 +65,11 @@ export function EditorOverlays({ page }: { page: EditorPage }) {
   onViewWaitingUploads={slots.viewWaitingUploads}
   isAmendment={data.nextPublishIsAmendment}
   noticeChoice={data.reopenedForEditing === true} unchangedSinceVersion={publishFlow.unchangedSinceVersion}
+  reportViewHref={previewReportUrl} publishedReportUrl={publishFlow.publishedReportUrl}
+  // A publish that just succeeded was made by someone the server let publish
+  // this inspection, which is the same standing Send report asks for; the
+  // inspection page re-checks before opening its send dialog.
+  canSendReport
   coolingUnlockAtMs={data.outboundCoolingWindow?.unlockAtMs ?? null}
   onClose={() => { publishFlow.clearPublishError(); state.setShowPublishModal(false); }}
   onPublish={(markComplete, extras) => { void publishFlow.publish(markComplete, extras, autoSign); }}

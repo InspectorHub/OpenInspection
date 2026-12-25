@@ -17,11 +17,11 @@ describe("decodeResult", () => {
         expect(r).toEqual({ ok: false, error: "Must be completed" });
     });
 
-    it("publish: carries the version the server found unchanged, null for a real publish, nothing on failure", () => {
-        expect(decodeResult(SAMPLES.publish, 200, { ok: true, intent: "publish", unchangedSinceVersion: 3 }, JSON_CT))
-            .toEqual({ ok: true, data: { unchangedSinceVersion: 3 } });
+    it("publish: carries the unchanged version and the report address, nulls when absent, nothing on failure", () => {
+        expect(decodeResult(SAMPLES.publish, 200, { ok: true, intent: "publish", unchangedSinceVersion: 3, reportUrl: "/report/acme/i1" }, JSON_CT))
+            .toEqual({ ok: true, data: { unchangedSinceVersion: 3, reportUrl: "/report/acme/i1" } });
         expect(decodeResult(SAMPLES.publish, 200, { ok: true, intent: "publish" }, JSON_CT))
-            .toEqual({ ok: true, data: { unchangedSinceVersion: null } });
+            .toEqual({ ok: true, data: { unchangedSinceVersion: null, reportUrl: null } });
         expect(decodeResult(SAMPLES.publish, 200, { ok: false, intent: "publish", error: "No" }, JSON_CT))
             .toEqual({ ok: false, error: "No" });
     });

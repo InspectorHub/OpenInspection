@@ -5,7 +5,7 @@
  * modals. Behavior unchanged.
  */
 import { useState, useEffect, useRef, useCallback } from "react";
-import { useFetcher, useNavigate, useRevalidator } from "react-router";
+import { useFetcher, useNavigate, useRevalidator, useSearchParams } from "react-router";
 import type { PublishReadiness } from "@core/field-ui/shared/types";
 import {
   useCapability,
@@ -22,7 +22,7 @@ import { type SendAgreementPayload } from "~/components/agreements/SendAgreement
 import { createWebPublishReadiness } from "~/lib/field/web-publish-readiness";
 import { type PublishNoticeChoice } from "~/components/inspector-portal/PublishNotice";
 import { useHubPickers } from "~/hooks/useHubPickers";
-import { canSendReportFor, hubAccess, mayActOnThisInspection } from "~/lib/hub-access";
+import { canSendReportFor, hubAccess, mayActOnThisInspection, shouldAutoOpenSendReport } from "~/lib/hub-access";
 import { m } from "~/paraglide/messages";
 import { useModalFetcher } from "~/hooks/useModalFetcher";
 import { useSignOnSite } from "~/hooks/useSignOnSite";
@@ -239,6 +239,26 @@ export function useInspectionHubPage(data: HubLoaderData) {
 
   // Shipped-to-client: gates the header "View report" link and the card body.
   const reportShipped = isReportShipped(hub);
+
+  // The publish receipt's "Send report" lands here as `?send=1`: open the
+  // send dialog once, then take the parameter back out of the address so a
+  // refresh, a back navigation or closing the dialog does not reopen it. A
+  // viewer who may not send (or a report not yet published) just gets the
+  // page, with the parameter removed all the same.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const sendParamHandled = useRef(false);
+  useEffect(() => {
+    if (sendParamHandled.current) return;
+    const sendParam = searchParams.get("send");
+    if (sendParam === null) return;
+    sendParamHandled.current = true;
+    if (shouldAutoOpenSendReport({ sendParam, canSendReport, reportPublished: reportShipped })) {
+      setSendReportOpen(true);
+    }
+    const next = new URLSearchParams(searchParams);
+    next.delete("send");
+    setSearchParams(next, { replace: true, preventScrollReset: true });
+  }, [searchParams, setSearchParams, canSendReport, reportShipped]);
   // A published report open for "Edit and republish": clients still read its latest version (its version count is that number).
   const primaryReport = hub.reports?.find((r) => r.kind === "primary");
   const primaryEditingAgain = reportShipped && primaryReport?.editingAgain === true;

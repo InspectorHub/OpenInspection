@@ -333,7 +333,6 @@
   "report_publish_body_delivery": "Publishing does not email the report itself. Automation notices go out on the next delivery pass; use Send report on the inspection to email it now.",
   "report_publish_receipt_title": "Report published",
   "report_publish_receipt_nothing_sent": "The report is final and a new version is recorded. Nothing has been emailed by this step.",
-  "report_publish_receipt_goto": "Go to the inspection",
   "report_publish_checking": "Checking…",
   "report_publish_body_delivery_amendment": "Publishing does not email the report itself. Report-updated notices go out only if you tick the box below; use Send report on the inspection to email it now.",
   "report_publish_receipt_amendment_notified": "The report-updated notices were queued. They go out through your automations on the next delivery pass.",
