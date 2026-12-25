@@ -16,13 +16,16 @@ export function withoutComments(src) {
 
 /**
  * Keywords after which an expression (so a regex literal) may follow, as
- * opposed to an identifier, after which `/` is division. `of`/`yield`/
- * `await` are contextual, but in the scanned modules they introduce an
- * operand far more often than they name a variable being divided.
+ * opposed to an identifier, after which `/` is division. `yield`/`await`
+ * are contextual, but in the scanned modules they introduce an operand far
+ * more often than they name a variable being divided. `of` is NOT here: it
+ * is a keyword only inside a `for (... of ...)` head, and everywhere else
+ * it is an ordinary identifier a division may follow (`of / 2`), so the
+ * scanner recognises it from that context instead of its spelling.
  */
 const REGEX_AFTER_KEYWORD = new Set([
     'await', 'case', 'default', 'delete', 'do', 'else', 'extends', 'in',
-    'instanceof', 'new', 'of', 'return', 'throw', 'typeof', 'void', 'yield',
+    'instanceof', 'new', 'return', 'throw', 'typeof', 'void', 'yield',
 ]);
 
 /** Keywords whose parenthesised head is followed by a statement. */
@@ -39,7 +42,8 @@ const CONTROL_PAREN_KEYWORD = new Set(['catch', 'for', 'if', 'switch', 'while', 
  * a `/` opens a regex only where an expression may start — after an
  * operator, an opener, a keyword like `return`, a `${`, a statement
  * position — and is division after a value (identifier, number, string,
- * template, regex, `)`, `]`, an object literal's `}`, postfix `++`/`--`).
+ * template, regex, `)`, `]`, an object literal's `}`, postfix `++`/`--`,
+ * a TypeScript non-null assertion `total!`).
  * Without that context a `}` inside a regex in a template expression
  * (`${ /}/.test(s) ? { icon: 1 } : {} }`) read as the end of the
  * interpolation, and the declaration after it was blanked as template
@@ -55,9 +59,22 @@ export function withoutCommentsOrStringContents(src, keepKeys) {
     let regexAllowed = true;
     let prevToken = 'start';
     let prevIdentifier = null;
+    // The identifier before that one, for `for await (`: at the `(` the
+    // previous identifier is `await`, and only the one before it says the
+    // paren opens a for head.
+    let prevPrevIdentifier = null;
+    // Where those two identifiers sit, so `for await (` can require them
+    // adjacent (whitespace/comments only between): a `for` from an earlier
+    // statement must not turn a later `await (` call into a for head.
+    let prevIdentifierStart = -1;
+    let prevIdentifierEnd = -1;
+    let prevPrevIdentifierEnd = -1;
     let expectProperty = false;
-    // One entry per open `(`: true for a control-flow head, whose `)` is
-    // followed by a statement rather than continuing an expression.
+    // One entry per open `(`: `control` for a control-flow head, whose `)`
+    // is followed by a statement rather than continuing an expression;
+    // `forHead` for a `for` head, where `of` may be the keyword (until a
+    // `;` at the head's own brace depth makes it a classic for, where `of`
+    // is a variable again).
     const parenStack = [];
     // One entry per open code `{`: a block's `}` returns to statement
     // position, an object literal's `}` is a value.
@@ -163,9 +180,24 @@ export function withoutCommentsOrStringContents(src, keepKeys) {
             let j = i + 1;
             while (j < src.length && /[A-Za-z0-9_$]/.test(src[j])) j += 1;
             const identifier = src.slice(i, j);
-            regexAllowed = !expectProperty && REGEX_AFTER_KEYWORD.has(identifier);
+            // `of` is the for-of keyword only in a for head that has not
+            // seen its first `;`, after the binding it iterates: `for (x of
+            // ...)`, `for (const [a] of ...)`. After `(` or a declaration
+            // keyword it is the binding's own name (`for (of of xs)`,
+            // `for (const of of xs)`), and outside a for head it is a plain
+            // identifier, so a `/` after it divides.
+            const frame = parenStack[parenStack.length - 1];
+            const ofKeyword = identifier === 'of' && !expectProperty
+                && frame?.forHead && !frame.sawSemicolon
+                && (prevToken === ']' || prevToken === '}object'
+                    || (prevToken === 'identifier' && !['const', 'let', 'var'].includes(prevIdentifier)));
+            regexAllowed = !expectProperty && (REGEX_AFTER_KEYWORD.has(identifier) || ofKeyword);
             prevToken = 'identifier';
+            prevPrevIdentifier = prevIdentifier;
+            prevPrevIdentifierEnd = prevIdentifierEnd;
             prevIdentifier = expectProperty ? null : identifier;
+            prevIdentifierStart = i;
+            prevIdentifierEnd = j;
             expectProperty = false;
             i += identifier.length;
             continue;
@@ -188,7 +220,18 @@ export function withoutCommentsOrStringContents(src, keepKeys) {
             continue;
         }
         if (ch === '(') {
-            parenStack.push(prevIdentifier !== null && CONTROL_PAREN_KEYWORD.has(prevIdentifier));
+            const gapOnly = (from, to) => /^(?:\s|\/\/[^\n]*|\/\*[\s\S]*?\*\/)*$/.test(src.slice(from, to));
+            const forHead = prevIdentifier === 'for'
+                || (prevIdentifier === 'await' && prevPrevIdentifier === 'for'
+                    && gapOnly(prevPrevIdentifierEnd, prevIdentifierStart)
+                    && gapOnly(prevIdentifierEnd, i));
+            parenStack.push({
+                control: forHead
+                    || (prevIdentifier !== null && CONTROL_PAREN_KEYWORD.has(prevIdentifier)),
+                forHead,
+                braceDepth: braceStack.length,
+                sawSemicolon: false,
+            });
             regexAllowed = true;
             prevToken = '(';
             prevIdentifier = null;
@@ -197,7 +240,7 @@ export function withoutCommentsOrStringContents(src, keepKeys) {
             continue;
         }
         if (ch === ')') {
-            regexAllowed = parenStack.pop() ?? false;
+            regexAllowed = parenStack.pop()?.control ?? false;
             prevToken = ')';
             prevIdentifier = null;
             expectProperty = false;
@@ -227,8 +270,11 @@ export function withoutCommentsOrStringContents(src, keepKeys) {
             // expression keyword (`return`, `case`) it is an object (or
             // type) literal. The distinction only decides what a `/`
             // after the matching `}` means.
+            const frame = parenStack[parenStack.length - 1];
+            const afterOfKeyword = prevIdentifier === 'of'
+                && frame?.forHead && !frame.sawSemicolon;
             const block = prevIdentifier !== null
-                ? !REGEX_AFTER_KEYWORD.has(prevIdentifier)
+                ? !(REGEX_AFTER_KEYWORD.has(prevIdentifier) || afterOfKeyword)
                     || ['do', 'else'].includes(prevIdentifier)
                 : ['start', ')', '=>', ';', '{block', '}block'].includes(prevToken);
             braceStack.push(block ? 'block' : 'object');
@@ -295,6 +341,37 @@ export function withoutCommentsOrStringContents(src, keepKeys) {
             prevIdentifier = null;
             expectProperty = false;
             i += 2;
+            continue;
+        }
+        if (ch === ';') {
+            // A `;` at a for head's own brace depth makes it a classic for:
+            // from here `of` in the head is a variable, not the keyword. A
+            // `;` inside a nested block (a function body in the head) is at
+            // a deeper brace depth and says nothing about the head.
+            const frame = parenStack[parenStack.length - 1];
+            if (frame?.forHead && braceStack.length === frame.braceDepth) {
+                frame.sawSemicolon = true;
+            }
+            regexAllowed = true;
+            prevToken = ';';
+            prevIdentifier = null;
+            expectProperty = false;
+            i += 1;
+            continue;
+        }
+        if (ch === '!') {
+            // Prefix negation stands where an expression may start, and a
+            // regex may follow it (`!/pattern/.test(s)`). After a value it
+            // is TypeScript's non-null assertion (`total! / count`), which
+            // is itself a value: the `/` after it divides. `!=`/`!==` are
+            // operators either way, so an expression may follow them.
+            const postfix = next !== '=' && !regexAllowed
+                && ['identifier', 'value', ')', ']', '}object'].includes(prevToken);
+            regexAllowed = !postfix;
+            prevToken = postfix ? 'value' : 'operator';
+            prevIdentifier = null;
+            expectProperty = false;
+            i += 1;
             continue;
         }
         // Any other punctuation is an operator (or `#`/`@`, whose name

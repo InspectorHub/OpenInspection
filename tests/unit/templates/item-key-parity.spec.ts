@@ -150,4 +150,30 @@ describe('stale skips and retired keys (#523)', () => {
         expect(retiredKeyHits('const x = (a + b) / c; const o = { icon: 1 }; const y = d / e;')).toHaveLength(1);
         expect(retiredKeyHits('let x = a++ / b; const o = { icon: 1 }; const y = c / d;')).toHaveLength(1);
     });
+
+    it('retiredKeyHits reads `of` as a variable outside a for-of head', () => {
+        // `of` is a keyword only in `for (... of ...)`; as a variable name
+        // a slash after it divides, and blanking from that slash to the
+        // next one would swallow the declaration between them.
+        expect(retiredKeyHits('const of = 8; const x = of / 2; base.icon = item.icon; const y = 3 / 4;')).toHaveLength(1);
+        expect(retiredKeyHits('for (of = 8; of / 2 < 9; of++) { base.icon = 1; } const y = 3 / 4;')).toHaveLength(1);
+        // The genuine keyword still introduces an operand, regex included,
+        // and the binding may itself be named `of`.
+        expect(retiredKeyHits('for (const x of /}/.source) { const o = { icon: 1 }; }')).toHaveLength(1);
+        expect(retiredKeyHits('for (const of of xs) { base.icon = 1; }')).toHaveLength(1);
+        expect(retiredKeyHits('for await (const x of xs) /}/.test(s); const o = { icon: 1 };')).toHaveLength(1);
+    });
+
+    it('retiredKeyHits tells a non-null assertion from prefix negation', () => {
+        // Postfix `!` is a value, so the slash after it divides; reading it
+        // as prefix negation blanked through the next slash and hid the
+        // declaration between them.
+        expect(retiredKeyHits('const x = total! / count; base.icon = item.icon; const y = 3 / 4;')).toHaveLength(1);
+        expect(retiredKeyHits('const x = f()! / count; base.icon = 1; const y = 3 / 4;')).toHaveLength(1);
+        // Prefix negation still introduces an operand: a regex after it is
+        // blanked as data, member-shaped text inside it included.
+        expect(retiredKeyHits('const ok = !/pattern/.test(s); const o = { icon: 1 };')).toHaveLength(1);
+        expect(retiredKeyHits('const ok = !/{ icon: 1 }/.test(s);')).toEqual([]);
+        expect(retiredKeyHits('if (x) !/}/.test(s); const o = { icon: 1 };')).toHaveLength(1);
+    });
 });
