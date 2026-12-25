@@ -17,7 +17,12 @@
  *   - N marketplace libraries (global; idempotent at the libraries table)
  *
  * "Idempotent" means: safe to call twice — the second call inserts 0 rows
- * everywhere. Per-table uniqueness key:
+ * everywhere and upgrades 0 templates. The one refresh it does make: a starter
+ * template copy proven untouched (its schema is exactly the previous seed,
+ * see pristine-template-upgrade.ts) is moved to the current seed schema, so a
+ * workspace seeded before the seeds embedded their rating system does not keep
+ * the old schema forever. A copy the workspace edited is never overwritten.
+ * Per-table uniqueness key:
  *
  *   templates                → (tenantId, name)
  *   agreements               → (tenantId, name)
@@ -85,11 +90,14 @@ import { RECOMMENDATIONS } from './starter-content/fixtures/recommendations';
 import { RATING_SYSTEMS } from './starter-content/fixtures/rating-systems';
 import { seedMarketplaceLibraries } from './starter-content/seed-marketplace-libraries';
 import { seedRoleProfiles } from './seed/seed-role-profiles';
+import { isPristinePreRatingSystemCopy } from './starter-content/pristine-template-upgrade';
 
 import { CONTRACTOR_TYPES } from './starter-content/fixtures/contractor-types';
 
 export interface StarterContentResult {
     inspectionTemplatesSeeded: number;
+    /** Existing starter copies proven untouched and moved to the current seed schema. */
+    inspectionTemplatesUpgraded: number;
     agreementTemplatesSeeded:  number;
     cannedCommentsSeeded:      number;
     eventTypesSeeded:          number;
@@ -106,7 +114,8 @@ export interface StarterContentResult {
  * times — existing rows (matched per the uniqueness key documented in the
  * module header) are not duplicated.
  *
- * @returns counts of NEW rows inserted (zero on idempotent re-run).
+ * @returns counts of NEW rows inserted, plus pristine starter templates
+ * upgraded (all zero on idempotent re-run).
  */
 export async function seedStarterContent(
     db: D1Database,
@@ -120,11 +129,15 @@ export async function seedStarterContent(
 
     // ── inspection templates ────────────────────────────────────────────
     let inspectionTemplatesSeeded: number;
+    let inspectionTemplatesUpgraded = 0;
     {
-        const existing = await d.select({ name: templates.name }).from(templates)
+        const existing = await d.select({
+            id: templates.id, name: templates.name, version: templates.version,
+            schema: templates.schema, ratingSystemId: templates.ratingSystemId,
+        }).from(templates)
             .where(eq(templates.tenantId, tenantId)).all();
-        const existingNames = new Set(existing.map(r => r.name as string));
-        const rows = INSPECTION_TEMPLATES.filter(t => !existingNames.has(t.name)).map(t => ({
+        const existingByName = new Map(existing.map(r => [r.name as string, r]));
+        const rows = INSPECTION_TEMPLATES.filter(t => !existingByName.has(t.name)).map(t => ({
             id:        crypto.randomUUID(),
             tenantId,
             name:      t.name,
@@ -134,6 +147,23 @@ export async function seedStarterContent(
         }));
         await batchInsert(d, templates, rows);
         inspectionTemplatesSeeded = rows.length;
+
+        // A copy seeded before the seeds embedded their rating system keeps
+        // the old schema if it is only ever skipped by name — and the sweep
+        // then stamps the workspace current, so it would never be offered
+        // again. Move a copy that is provably untouched to the current seed;
+        // anything the workspace edited (or chose a rating system for) is
+        // left exactly as it is. See pristine-template-upgrade.ts.
+        for (const seed of INSPECTION_TEMPLATES) {
+            const row = existingByName.get(seed.name);
+            if (!row || row.ratingSystemId) continue;
+            if (!isPristinePreRatingSystemCopy(row.schema, seed.schema)) continue;
+            await d.update(templates)
+                .set({ schema: seed.schema, version: (row.version as number) + 1 })
+                .where(and(eq(templates.id, row.id), eq(templates.tenantId, tenantId)))
+                .run();
+            inspectionTemplatesUpgraded++;
+        }
     }
 
     // ── agreement templates ─────────────────────────────────────────────
@@ -335,6 +365,7 @@ export async function seedStarterContent(
 
     const result: StarterContentResult = {
         inspectionTemplatesSeeded,
+        inspectionTemplatesUpgraded,
         agreementTemplatesSeeded,
         cannedCommentsSeeded,
         eventTypesSeeded,
