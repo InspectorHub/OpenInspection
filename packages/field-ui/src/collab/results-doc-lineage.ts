@@ -41,7 +41,8 @@ export interface ResultsDocLineageStore {
 }
 
 /** Host factory, one store per inspection id. */
-export type ResultsDocLineageFactory = (inspectionId: string) => ResultsDocLineageStore;
+/** The lineage store of one report's document: a named report has its own history, so it records its own generation. */
+export type ResultsDocLineageFactory = (inspectionId: string, reportId?: string) => ResultsDocLineageStore;
 
 /** What to do with the local store, given what it recorded and what the server announced. */
 export function judgeLineage(stored: string | null, served: string): LineageVerdict {

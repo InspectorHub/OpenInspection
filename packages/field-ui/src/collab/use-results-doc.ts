@@ -5,7 +5,7 @@
  * connectResultsDoc). All WebSocket/persistence construction happens inside
  * useEffect (client-only); returns null on the SSR pass.
  *
- * Lifecycle: re-initialises only when inspectionId changes.
+ * Lifecycle: re-initialises only when the inspection or the named report changes.
  * Unit tests: use-results-doc.test.tsx (fake connector); the real socket is covered by the browser E2E.
  */
 
@@ -45,7 +45,7 @@ export type ResultsDocHost = Pick<ConnectOptions, 'persistence' | 'wsUrl' | 'sub
  * connection means something different after a change the hook cannot see (the editor's read-only state): a new key is a
  * new connection.
  */
-export function useResultsDoc(inspectionId: string | null, onSynced?: () => void, enabled = true, connectionKey = ''): ResultsDocHandle | null {
+export function useResultsDoc(inspectionId: string | null, onSynced?: () => void, enabled = true, connectionKey = '', reportId?: string): ResultsDocHandle | null {
     const { collab } = useFieldDataSource();
     const [handle, setHandle] = useState<ResultsDocHandle | null>(null);
 
@@ -74,6 +74,7 @@ export function useResultsDoc(inspectionId: string | null, onSynced?: () => void
         };
 
         live = collab.connect(inspectionId, {
+            ...(reportId ? { reportId } : {}),
             onChange: publish,
             onSynced: () => {
                 onSyncedRef.current?.();
@@ -95,7 +96,7 @@ export function useResultsDoc(inspectionId: string | null, onSynced?: () => void
             closed = true;
             live?.destroy();
         };
-    }, [inspectionId, collab, enabled, connectionKey]);
+    }, [inspectionId, collab, enabled, connectionKey, reportId]);
 
     return handle;
 }

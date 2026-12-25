@@ -188,6 +188,8 @@ export const saveAnnotationRoute = createRoute(withMcpMetadata({
             itemId: z.string().describe('Id of the checklist item whose photo is annotated.'),
             photoIndex: z.coerce.number().int().min(0).describe('Zero-based position of the photo within the item photo list.'),
         }),
+        query: z.object({ reportId: z.string().trim().min(1).optional().describe('Which report of the inspection the photo belongs to; absent means the primary report.') }),
+
         body: {
             content: {
                 'multipart/form-data': {
@@ -258,6 +260,8 @@ export const cropItemPhotoRoute = createRoute(withMcpMetadata({
             itemId: z.string().describe('Inspection item id'),
             photoIndex: z.coerce.number().int().min(0).describe('Index into the item/defect photos array'),
         }).describe('Crop item-photo path params'),
+        query: z.object({ reportId: z.string().trim().min(1).optional().describe('Which report of the inspection the photo belongs to; absent means the primary report.') }),
+
         body: {
             content: {
                 'multipart/form-data': {

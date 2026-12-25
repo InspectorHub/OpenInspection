@@ -35,7 +35,7 @@ import { moneyView, guardMoneyWrite } from '../../lib/auth/money-access';
 import { assertCanCreate, fireQuotaThresholdNotice, recordCreateAudit, resolveCreateInput } from './create-support';
 import { isFieldRole } from '../../lib/auth/roles';
 import { resolveInspectionScope } from '../../lib/inspection/visibility';
-import { resolvePrimaryReportId } from '../../lib/inspection/reports';
+import { resolveAddressedReport, resolvePrimaryReportId } from '../../lib/inspection/reports';
 import { loadPublishedStateWithLock } from '../../lib/inspection/published-state';
 
 /**
@@ -46,10 +46,13 @@ const getInspectionRoute = createRoute(withMcpMetadata({
     path: '/{id}',
     tags: ["inspections"],
     summary: "Get inspection for current tenant",
-    description: 'Retrieve detailed information about a single inspection.',
+    description: 'Retrieve detailed information about a single inspection. The publishedVersionNumber, editingAgain and contentLocked fields describe the report named by reportId, or the primary report when none is named; a report that is not on this inspection answers 404.',
     request: {
         params: z.object({
             id: z.string().trim().min(1).openapi({ example: '550e8400-e29b-41d4-a716-446655440000' }).describe('Inspection id.'),
+        }),
+        query: z.object({
+            reportId: z.string().trim().min(1).optional().describe('Which report the published-state fields describe; absent means the primary report.'),
         }),
     },
     responses: {
@@ -136,11 +139,15 @@ import { cloneInspectionRoute, createFromWizardRoute } from './core-clone-wizard
 const coreRoutes = createApiRouter()
     .openapi(getInspectionRoute, async (c) => {
         const { id } = c.req.valid('param');
+        const { reportId } = c.req.valid('query');
         const service = c.var.services.inspection;
         const tenantId = c.get('tenantId');
         const result = await service.getInspection(id, tenantId);
+        if (reportId && !await resolveAddressedReport(getDrizzle(c), tenantId, id, reportId)) {
+            throw Errors.NotFound('Report not found');
+        }
         const primaryReportId = await resolvePrimaryReportId(getDrizzle(c), tenantId, id);
-        const published = await loadPublishedStateWithLock(getDrizzle(c), tenantId, id);
+        const published = await loadPublishedStateWithLock(getDrizzle(c), tenantId, id, reportId);
         return c.json({
             success: true,
             // Only the inspection row is projected: `template` is customer-authored

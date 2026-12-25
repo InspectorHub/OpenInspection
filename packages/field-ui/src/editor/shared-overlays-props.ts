@@ -34,6 +34,8 @@ export interface SharedOverlaysProps {
   /** The live collaboration document; null until the connection is up. */
   collabDoc: ComponentProps<typeof VersionHistoryPanel>["doc"];
   inspectionId: string;
+  /** The named report open in the editor; absent means the primary report. */
+  reportId?: string;
   /** The phone layout: the comment library opens as a bottom sheet instead of the right-hand drawer. */
   phone: boolean;
   streamCustomerSubdomain: string | null;

@@ -65,18 +65,23 @@ export function buildCollabWsUrl(
     inspectionId: string,
     loc: { protocol: string; host: string },
     gen?: string | null,
+    reportId?: string,
 ): string {
     const wsProtocol = loc.protocol === "https:" ? "wss:" : "ws:";
     const path = `/api/inspections/${encodeURIComponent(inspectionId)}/collab/ws`;
-    return `${wsProtocol}//${loc.host}${path}${gen ? `?gen=${encodeURIComponent(gen)}` : ""}`;
+    const query = new URLSearchParams();
+    if (gen) query.set("gen", gen);
+    if (reportId) query.set("reportId", reportId);
+    const suffix = query.toString();
+    return `${wsProtocol}//${loc.host}${path}${suffix ? `?${suffix}` : ""}`;
 }
 
 /** The collab URL on the page's own origin (https/localhost when there is no window). */
-export function webCollabWsUrl(inspectionId: string, gen?: string | null): string {
+export function webCollabWsUrl(inspectionId: string, gen?: string | null, reportId?: string): string {
     const loc = typeof window !== "undefined"
         ? window.location
         : { protocol: "https:", host: "localhost" };
-    return buildCollabWsUrl(inspectionId, loc, gen);
+    return buildCollabWsUrl(inspectionId, loc, gen, reportId);
 }
 
 /** Subscribe to the browser's `online` event; returns the unsubscribe. */
@@ -94,10 +99,26 @@ export const webCollabHost: ResultsDocHost = {
     lineage: webLineageStore,
 };
 
-/** Erase one inspection's persisted results doc from this browser profile. */
+/**
+ * Erase one inspection's persisted results docs from this browser profile:
+ * the primary report's, and every ancillary report's (`results-<id>-<reportId>`
+ * and its lineage/backup siblings), which only enumeration can find — the
+ * purge is not told which reports were opened here. Enumeration is
+ * best-effort: where it is unavailable the primary names still go.
+ */
 export async function webClearResultsData(inspectionId: string): Promise<void> {
-    // The lineage record and the discarded-store backup belong to the same inspection: they go with it.
-    await Promise.all([resultsDocName(inspectionId), lineageDbName(inspectionId), discardedDbName(inspectionId)].map(deleteDatabase));
+    const known = [resultsDocName(inspectionId), lineageDbName(inspectionId), discardedDbName(inspectionId)];
+    const prefixes = known.map((name) => `${name}-`);
+    let enumerated: string[] = [];
+    try {
+        const databases = await indexedDB.databases();
+        enumerated = databases
+            .map((db) => db.name)
+            .filter((name): name is string => typeof name === "string" && prefixes.some((prefix) => name.startsWith(prefix)));
+    } catch {
+        // Enumeration unavailable: the known primary names below still go.
+    }
+    await Promise.all([...new Set([...known, ...enumerated])].map(deleteDatabase));
 }
 
 /** What `purgeInspectionOfflineData` needs from the web host. */
@@ -122,6 +143,7 @@ export const webCollabConnector: CollabConnector = {
         });
         const { handle, destroy } = connectResultsDoc(inspectionId, {
             ...webCollabHost,
+            ...(opts.reportId ? { reportId: opts.reportId } : {}),
             onChange: (updated) => {
                 if (updated.persistenceSynced) markPersisted();
                 opts.onChange?.();
@@ -146,15 +168,15 @@ export const webCollabConnector: CollabConnector = {
     },
     // #478 — the one backup slot the lineage guard kept, read back for the
     // editor's review/restore path. Null when the slot is empty (or unreadable).
-    async readDiscardedBackup(inspectionId) {
-        const slot = await readDiscardedStore(inspectionId);
+    async readDiscardedBackup(inspectionId, reportId) {
+        const slot = await readDiscardedStore(inspectionId, reportId);
         return slot === null ? null : { update: slot.update, atMs: slot.atMs };
     },
     // #478 — delete that slot once the notice is resolved (restored, or kept
     // current), so a later open of the same inspection does not meet a stale
     // copy. Best-effort like the other deletes here: a missing database, a
     // blocked delete or an error all resolve, never reject.
-    async clearDiscardedBackup(inspectionId) {
-        await deleteDatabase(discardedDbName(inspectionId));
+    async clearDiscardedBackup(inspectionId, reportId) {
+        await deleteDatabase(discardedDbName(inspectionId, reportId));
     },
 };

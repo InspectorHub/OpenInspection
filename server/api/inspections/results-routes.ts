@@ -140,6 +140,7 @@ export const getResultsRoute = createRoute(withMcpMetadata({
         // omitted ⇒ full map, backward compatible for every existing caller.
         query: z.object({
             scope: z.string().min(1).optional().describe('Optional per-unit scope to slice the results map (unit id, or "_default" for the common scope). Omit for the full map.'),
+            reportId: z.string().trim().min(1).optional().describe('Which report of the inspection to read; absent means the primary report. A report that is not on this inspection answers 404.'),
         }),
     },
     responses: {
@@ -166,9 +167,10 @@ export const getResultsRoute = createRoute(withMcpMetadata({
             },
             description: 'Success',
         },
+        404: { description: 'Inspection not found in this tenant, or the named report is not on this inspection' },
     },
     operationId: "listInspectionResults",
-    description: "Return the saved findings of an inspection as a map keyed by item id. Pass scope to read the slice for one unit."
+    description: "Return the saved findings of one report of an inspection as a map keyed by item id: the report named by reportId, or the primary report when none is named. Pass scope to read the slice for one unit."
 }, { scopes: ['read'], tier: 'extended' }));
 
 /**
@@ -295,8 +297,8 @@ export const resultsBatchRoute = createRoute(withMcpMetadata({
             content: { 'application/json': { schema: ResultsBatchResponseSchema } },
             description: 'Batch applied',
         },
-        404: { description: 'Inspection not found in this tenant' },
+        404: { description: 'Inspection not found in this tenant, or the named report is not on this inspection' },
     },
     operationId: 'batchPatchInspectionResults',
-    description: 'Folds an array of { itemId, sectionId, field, value } patches into inspection_results.data using the same composite findingKey, with forced last-writer-wins per field.',
+    description: 'Folds an array of { itemId, sectionId, field, value } patches into the addressed report\'s inspection_results.data (the report named by reportId, or the primary report when none is named) using the same composite findingKey, with forced last-writer-wins per field. No other report of the inspection is touched.',
 }, { scopes: ['write'], tier: 'extended' }));

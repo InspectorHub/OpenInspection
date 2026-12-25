@@ -900,7 +900,7 @@
       }
     },
     "summary": "Apply a batch of result patches to an inspection in one round-trip",
-    "description": "Folds an array of { itemId, sectionId, field, value } patches into inspection_results.data using the same composite findingKey, with forced last-writer-wins per field."
+    "description": "Folds an array of { itemId, sectionId, field, value } patches into the addressed report's inspection_results.data (the report named by reportId, or the primary report when none is named) using the same composite findingKey, with forced last-writer-wins per field. No other report of the inspection is touched."
   },
   {
     "operationId": "beginTotpEnrollment",
@@ -1198,12 +1198,23 @@
             "type": "string",
             "description": "Id of the inspection whose report document is addressed."
           }
+        },
+        {
+          "name": "reportId",
+          "in": "query",
+          "required": false,
+          "description": "Id of the report whose document is addressed; absent means the primary report.",
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Id of the report whose document is addressed; absent means the primary report."
+          }
         }
       ],
       "body": null
     },
     "summary": "Capture a snapshot of a report document",
-    "description": "Takes a snapshot of the inspection report document now, for the version history. No body. Callers on the inspection roster only."
+    "description": "Takes a snapshot of the addressed report document now (the primary report, unless reportId names another report of the inspection), for the version history. No body. Callers on the inspection roster only."
   },
   {
     "operationId": "changeMyPassword",
@@ -2592,6 +2603,17 @@
             "nullable": true,
             "minimum": 0,
             "description": "Zero-based position of the photo within the item photo list. Integer, at least 0."
+          }
+        },
+        {
+          "name": "reportId",
+          "in": "query",
+          "required": false,
+          "description": "Which report of the inspection the photo belongs to; absent means the primary report.",
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Which report of the inspection the photo belongs to; absent means the primary report."
           }
         }
       ],
@@ -8013,6 +8035,17 @@
             "minimum": 0,
             "description": "Index into the item/defect photos array. Integer, at least 0."
           }
+        },
+        {
+          "name": "reportId",
+          "in": "query",
+          "required": false,
+          "description": "Which report of the inspection the photo belongs to; absent means the primary report.",
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Which report of the inspection the photo belongs to; absent means the primary report."
+          }
         }
       ],
       "body": null
@@ -10300,6 +10333,17 @@
             "type": "string",
             "description": "Snapshot sequence number, a whole number of zero or more."
           }
+        },
+        {
+          "name": "reportId",
+          "in": "query",
+          "required": false,
+          "description": "Id of the report whose document is addressed; absent means the primary report.",
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Id of the report whose document is addressed; absent means the primary report."
+          }
         }
       ],
       "body": null
@@ -10749,12 +10793,23 @@
             "example": "550e8400-e29b-41d4-a716-446655440000",
             "description": "Inspection id."
           }
+        },
+        {
+          "name": "reportId",
+          "in": "query",
+          "required": false,
+          "description": "Which report the published-state fields describe; absent means the primary report.",
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Which report the published-state fields describe; absent means the primary report."
+          }
         }
       ],
       "body": null
     },
     "summary": "Get inspection for current tenant",
-    "description": "Retrieve detailed information about a single inspection."
+    "description": "Retrieve detailed information about a single inspection. The publishedVersionNumber, editingAgain and contentLocked fields describe the report named by reportId, or the primary report when none is named; a report that is not on this inspection answers 404."
   },
   {
     "operationId": "getInspectionCommunication",
@@ -14070,12 +14125,23 @@
             "type": "string",
             "description": "Id of the inspection whose report document is addressed."
           }
+        },
+        {
+          "name": "reportId",
+          "in": "query",
+          "required": false,
+          "description": "Id of the report whose document is addressed; absent means the primary report.",
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Id of the report whose document is addressed; absent means the primary report."
+          }
         }
       ],
       "body": null
     },
     "summary": "List the version history of a report document",
-    "description": "Lists the snapshots kept for the inspection report document, taken automatically and on demand, without their contents. Callers on the inspection roster only; the response is the Durable Object answer unchanged."
+    "description": "Lists the snapshots kept for the addressed report document (the primary report, unless reportId names another report of the inspection), taken automatically and on demand, without their contents. Callers on the inspection roster only; the response is the Durable Object answer unchanged."
   },
   {
     "operationId": "listComplianceAiAssurance",
@@ -15027,12 +15093,23 @@
             "minLength": 1,
             "description": "Optional per-unit scope to slice the results map (unit id, or \"_default\" for the common scope). Omit for the full map."
           }
+        },
+        {
+          "name": "reportId",
+          "in": "query",
+          "required": false,
+          "description": "Which report of the inspection to read; absent means the primary report. A report that is not on this inspection answers 404.",
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Which report of the inspection to read; absent means the primary report. A report that is not on this inspection answers 404."
+          }
         }
       ],
       "body": null
     },
     "summary": "List inspection results for current tenant",
-    "description": "Return the saved findings of an inspection as a map keyed by item id. Pass scope to read the slice for one unit."
+    "description": "Return the saved findings of one report of an inspection as a map keyed by item id: the report named by reportId, or the primary report when none is named. Pass scope to read the slice for one unit."
   },
   {
     "operationId": "listInspections",
@@ -22702,6 +22779,17 @@
             "type": "string",
             "description": "Id of the inspection whose report document is addressed."
           }
+        },
+        {
+          "name": "reportId",
+          "in": "query",
+          "required": false,
+          "description": "Id of the report whose document is addressed; absent means the primary report.",
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Id of the report whose document is addressed; absent means the primary report."
+          }
         }
       ],
       "body": null
@@ -23931,6 +24019,17 @@
             "type": "string",
             "description": "Id of the inspection whose report document is addressed."
           }
+        },
+        {
+          "name": "reportId",
+          "in": "query",
+          "required": false,
+          "description": "Id of the report whose document is addressed; absent means the primary report.",
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Id of the report whose document is addressed; absent means the primary report."
+          }
         }
       ],
       "body": null
@@ -24012,12 +24111,23 @@
             "type": "string",
             "description": "Id of the inspection whose report document is addressed."
           }
+        },
+        {
+          "name": "reportId",
+          "in": "query",
+          "required": false,
+          "description": "Id of the report whose document is addressed; absent means the primary report.",
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Id of the report whose document is addressed; absent means the primary report."
+          }
         }
       ],
       "body": null
     },
     "summary": "Converge a report document after a template change",
-    "description": "Called after the template snapshot of the inspection changed: the live document is diffed against the new snapshot, added items are seeded, removed ones are dropped, and every connected editor resyncs. No body. Callers on the inspection roster only."
+    "description": "Called after the template snapshot of the addressed report changed (the primary report, unless reportId names another report of the inspection): the live document is diffed against the new snapshot, added items are seeded, removed ones are dropped, and every connected editor resyncs. No body. Callers on the inspection roster only."
   },
   {
     "operationId": "resubmitSmsCompliance",

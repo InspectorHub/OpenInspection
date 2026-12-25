@@ -66,7 +66,13 @@ export interface ConnectOptions {
      * Host WebSocket URL builder for an inspection id. Required. `gen` is the generation the in-memory document belongs to (null:
      * none recorded); the host puts it on the upgrade as `?gen=<id>` so the server can refuse a socket holding another history.
      */
-    wsUrl: (inspectionId: string, gen?: string | null) => string;
+    wsUrl: (inspectionId: string, gen?: string | null, reportId?: string) => string;
+    /**
+     * The report whose document this connection opens; absent means the primary report. It scopes the
+     * persistence store, the lineage record and (through `wsUrl`) the socket, so editing an ancillary
+     * report never touches the primary report's document.
+     */
+    reportId?: string;
     /**
      * Subscribe to the host's "network is back" signal; returns an unsubscribe.
      * When it fires the backoff resets and the socket reopens immediately.
@@ -99,7 +105,7 @@ export interface ConnectOptions {
      */
     onDiscarded?: (notice: DiscardedCopyNotice) => void;
     /**
-     * The lineage guard's per-inspection store (see `results-doc-lineage.ts`). Omitted means no guard: the connection hands
+     * The lineage guard's per-report store (see `results-doc-lineage.ts`). Omitted means no guard: the connection hands
      * its local state back whatever generation the server announces, as before the guard existed.
      */
     lineage?: ResultsDocLineageFactory;

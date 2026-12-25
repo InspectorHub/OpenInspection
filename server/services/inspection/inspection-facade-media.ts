@@ -142,7 +142,7 @@ export class InspectionServiceMedia extends InspectionServiceBase {
         compositeBytes: ArrayBuffer,
         nodesJson: string,
         sectionId?: string,
-        opts?: { skipResultsWrite?: boolean },
+        opts?: { skipResultsWrite?: boolean; reportId?: string },
     ): Promise<{ annotatedKey: string }> {
         return this.annotations.saveAnnotation(inspectionId, tenantId, itemId, photoIndex, compositeBytes, nodesJson, sectionId, opts);
     }
@@ -165,7 +165,7 @@ export class InspectionServiceMedia extends InspectionServiceBase {
         bakedBytes: ArrayBuffer,
         crop: PhotoCrop,
         sectionId?: string,
-        opts?: { skipResultsWrite?: boolean },
+        opts?: { skipResultsWrite?: boolean; reportId?: string },
     ): Promise<{ croppedKey: string }> {
         return this.annotations.saveCroppedItemPhoto(inspectionId, tenantId, itemId, photoIndex, bakedBytes, crop, sectionId, opts);
     }

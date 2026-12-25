@@ -63,6 +63,7 @@ export async function action({ request, context }: Route.ActionArgs): Promise<Re
         const photoIndexRaw = text(fd, "photoIndex");
         const photoIndex = Number(photoIndexRaw);
         const sectionId = text(fd, "sectionId");
+        const reportId = text(fd, "reportId");
         if (!(image instanceof File)) return fail(400, "image is required");
         if (photoIndexRaw === "" || !Number.isInteger(photoIndex) || photoIndex < 0) {
             return fail(400, "photoIndex must be a non-negative integer");
@@ -74,6 +75,7 @@ export async function action({ request, context }: Route.ActionArgs): Promise<Re
             if (!crop) return fail(400, "crop is required");
             const res = await api.inspections[":id"].items[":itemId"].photos[":photoIndex"].crop.$post({
                 param,
+                query: reportId ? { reportId } : {},
                 form: sectionId ? { image, crop, sectionId } : { image, crop },
             });
             return await relay(res);
@@ -83,6 +85,7 @@ export async function action({ request, context }: Route.ActionArgs): Promise<Re
         if (typeof nodes !== "string") return fail(400, "nodes is required");
         const res = await api.inspections[":id"].items[":itemId"].photos[":photoIndex"].annotation.$post({
             param,
+            query: reportId ? { reportId } : {},
             form: sectionId ? { image, nodes, sectionId } : { image, nodes },
         });
         return await relay(res);

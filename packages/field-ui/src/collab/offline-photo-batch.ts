@@ -18,6 +18,8 @@ import { appendPendingPhoto } from './results-binding';
 
 export interface OfflinePhotoTarget {
     inspectionId: string;
+    /** The report the photos belong to; absent means the primary report. */
+    reportId?: string;
     findingKey:   string;
     itemId:       string;
     source:       PhotoSource;
@@ -81,6 +83,7 @@ export async function addOfflinePhotos(
             await enqueueMedia(store, {
                 pendingId,
                 inspectionId: target.inspectionId,
+                ...(target.reportId ? { reportId: target.reportId } : {}),
                 kind: 'photo',
                 blob,
                 meta,

@@ -1,6 +1,7 @@
 import { drizzle } from 'drizzle-orm/d1';
 import { eq, and } from 'drizzle-orm';
-import { inspections, inspectionResults } from '../lib/db/schema';
+import { inspections } from '../lib/db/schema';
+import { resolveAddressedResultsRow } from '../lib/inspection/reports';
 import { AppError, ErrorCode, Errors } from '../lib/errors';
 import { AI_REFUSAL_REASON } from '../lib/ai/refusal-reason';
 import { devRewrittenComment, devSuggestedComments } from '../lib/ai/dev-mock';
@@ -295,8 +296,9 @@ export class AIService {
             throw new Error('Inspection not found or access denied');
         }
 
-        // 2. Fetch results (scoped by tenantId for defense-in-depth)
-        const results = await db.select().from(inspectionResults).where(and(eq(inspectionResults.inspectionId, inspectionId), eq(inspectionResults.tenantId, tenantId))).get();
+        // 2. Fetch the primary report's results: an inspection-keyed read
+        // would summarize whichever report row came first.
+        const { row: results } = await resolveAddressedResultsRow(db, tenantId, inspectionId);
         if (!results) return { summary: NO_DEFECTS_SUMMARY, aiCallId: null };
 
         // WHICH FIELDS LEAVE THE PROCESS is decided in `lib/ai/defect-digest.ts`,

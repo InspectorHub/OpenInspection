@@ -7,11 +7,10 @@
  */
 import * as Y from 'yjs';
 import { drizzle } from 'drizzle-orm/d1';
-import { eq, and } from 'drizzle-orm';
 import type { DrizzleD1Database } from 'drizzle-orm/d1';
 import { projectResults, seedResultsDoc, loadResultsProjection, removeFindingKeys } from '@core/field-ui/shared/results-doc';
 import { findingKeysFromTemplateSnapshot } from '@core/field-ui/shared/finding-key';
-import { inspectionResults, inspections } from '../lib/db/schema';
+import { resolveAddressedResultsRow, resolveAddressedTemplateSnapshot } from '../lib/inspection/reports';
 import { logger } from '../lib/logger';
 import { isNonEmptyProjection, logDivergence, projectionsEqual } from './results-divergence';
 import { asSnapshotArray, type ResultsSnapshot, type ResultsSnapshotMeta, type SnapshotReason } from './inspection-doc-snapshots';
@@ -191,8 +190,8 @@ export class InspectionDocPersistence extends InspectionDocCore {
      * templateSnapshot PATCH has already landed in D1. The DO is the sole writer
      * of `inspection_results.data`; this is the convergence seam.
      *
-     * Tenant scoping: the D1 read includes eq(inspections.tenantId, …) — keeps
-     * the gate -- tenant-scope baseline green.
+     * Tenant scoping: the snapshot read is tenant-scoped inside
+     * `resolveAddressedTemplateSnapshot`.
      */
     async restructure(): Promise<void> {
         const { tenantId, inspectionId } = this;
@@ -200,20 +199,13 @@ export class InspectionDocPersistence extends InspectionDocCore {
 
         const db: DrizzleD1Database = drizzle(this.env.DB);
 
-        const inspectionRow = await db
-            .select({ templateSnapshot: inspections.templateSnapshot })
-            .from(inspections)
-            .where(
-                and(
-                    eq(inspections.tenantId, tenantId),
-                    eq(inspections.id,       inspectionId),
-                ),
-            )
-            .get();
+        // The addressed report's structure: an ancillary report applied from
+        // its own template restructures against ITS snapshot, never the
+        // inspection's — diffing against the primary structure would seed
+        // the primary's keys into this document and remove its own.
+        const snapshot = await resolveAddressedTemplateSnapshot(db, tenantId, inspectionId, this.reportId);
 
-        const newKeys = findingKeysFromTemplateSnapshot(
-            inspectionRow?.templateSnapshot ?? null,
-        );
+        const newKeys = findingKeysFromTemplateSnapshot(snapshot);
         const newSet = new Set(newKeys);
 
         const results = this.doc.getMap<unknown>('results');
@@ -286,8 +278,8 @@ export class InspectionDocPersistence extends InspectionDocCore {
      * Requires identity (tenantId + inspectionId) to be set — only called from
      * fetch() after identity is established.
      *
-     * Tenant scoping: both D1 reads include `eq(table.tenantId, this.tenantId)`
-     * (the tenant-scoping invariant for every read in this DO).
+     * Tenant scoping: both D1 reads are tenant-scoped inside the addressed-
+     * report resolvers (the tenant-scoping invariant for every read here).
      */
     protected async doHydrateFromD1(): Promise<void> {
         const { tenantId, inspectionId } = this;
@@ -295,36 +287,19 @@ export class InspectionDocPersistence extends InspectionDocCore {
 
         const db: DrizzleD1Database = drizzle(this.env.DB);
 
-        // ── Load the template snapshot + the existing results blob (tenant-scoped).
-        const [inspectionRow, resultsRow] = await Promise.all([
-            db
-                .select({ templateSnapshot: inspections.templateSnapshot })
-                .from(inspections)
-                .where(
-                    and(
-                        eq(inspections.tenantId, tenantId),
-                        eq(inspections.id,       inspectionId),
-                    ),
-                )
-                .get(),
-            db
-                .select({ data: inspectionResults.data })
-                .from(inspectionResults)
-                .where(
-                    and(
-                        eq(inspectionResults.tenantId,     tenantId),
-                        eq(inspectionResults.inspectionId, inspectionId),
-                    ),
-                )
-                .get(),
+        // ── Load the addressed report's template snapshot + its own results
+        // blob (tenant-scoped). An inspection-keyed read of either would seed
+        // this document with a sibling report's structure and import its
+        // findings, then persist them over this report's row.
+        const [snapshot, { row: resultsRow }] = await Promise.all([
+            resolveAddressedTemplateSnapshot(db, tenantId, inspectionId, this.reportId),
+            resolveAddressedResultsRow(db, tenantId, inspectionId, this.reportId ?? undefined),
         ]);
 
         // ── Condition A: ALWAYS seed every template item's findingKey structure
         // (idempotent — seedResultsDoc skips keys that already exist), so two
         // clients can never lazily create the same item Y.Map and race.
-        const findingKeys = findingKeysFromTemplateSnapshot(
-            inspectionRow?.templateSnapshot ?? null,
-        );
+        const findingKeys = findingKeysFromTemplateSnapshot(snapshot);
         // D1_ORIGIN: everything below is derived from the database, so it must not read as a client edit (see DERIVED_KEY).
         this.doc.transact(() => {
             if (findingKeys.length > 0) {

@@ -45,7 +45,7 @@ export type { SharedOverlaysProps } from "./shared-overlays-props";
  * shortcut sheet are keyboard-driven and have no touch entry point.
  */
 export function SharedOverlays({
-  state, caps, structure, coverWrites, comments, statutoryInstance, statutoryGroups, collabDoc, inspectionId,
+  state, caps, structure, coverWrites, comments, statutoryInstance, statutoryGroups, collabDoc, inspectionId, reportId,
   phone, streamCustomerSubdomain, onReload, handleBurstCommit, onBurstCameraError, studio, photoOps, addingToGroup, setAddingToGroup,
   versionHistoryOpen, setVersionHistoryOpen, discardedNotice, onDismissDiscardedNotice, serverComments, onInsert, tagPickerOpen, setTagPickerOpen,
   presetTags, toggleTag, showUnitsSurface, unitsManagerOpen, setUnitsManagerOpen, units, unitInspectionMode,
@@ -233,6 +233,7 @@ export function SharedOverlays({
  <DiscardedCopyNotice
   notice={discardedNotice}
   inspectionId={inspectionId}
+  reportId={reportId}
   doc={collabDoc ?? null}
   currentResults={state.results as unknown as ResultsProjection}
   onDismiss={onDismissDiscardedNotice}
@@ -248,6 +249,7 @@ export function SharedOverlays({
  open={versionHistoryOpen}
  onClose={() => setVersionHistoryOpen(false)}
  inspectionId={inspectionId}
+ reportId={reportId}
  onRestored={() => { onReload(); }}
  doc={collabDoc}
  currentResults={state.results as unknown as ResultsProjection}

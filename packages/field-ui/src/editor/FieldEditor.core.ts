@@ -94,7 +94,7 @@ export function useEditorCore(ctx: {
   // callback is what promotes it to 'saved' once the server has confirmed it.
   const saveStatusRef = useRef(state.saveStatus);
   saveStatusRef.current = state.saveStatus;
-  const collab = useResultsDoc(String(data.inspection.id), () => { drainRef.current(); if (saveStatusRef.current === "saved-local") state.setSaveStatus("saved"); }, liveWhenReadOnly || !pageReadOnly, pageReadOnly ? "read-only" : "editable");
+  const collab = useResultsDoc(String(data.inspection.id), () => { drainRef.current(); if (saveStatusRef.current === "saved-local") state.setSaveStatus("saved"); }, liveWhenReadOnly || !pageReadOnly, pageReadOnly ? "read-only" : "editable", data.reportId);
   // The collab doc has the server's state, so a scope switch needs no fetch. Also the gate useFindings uses to hold doc writes until the first sync.
   const collabSynced = Boolean(collab?.synced) && collab?.lineageHold !== true; // a held connection (stale copy not backed up) is not syncing
   // #478 — the blocking recovery notice for a discarded local copy (see useDiscardedCopyNotice).
@@ -105,7 +105,7 @@ export function useEditorCore(ctx: {
 
   // #181 PR-G — build the media drain (uploader + doc swap) over the live doc.
   // #490 — the drain's progress is the phone connection line's upload count.
-  const { drain: mediaDrain, status: mediaDrainStatus } = useMediaDrain(String(data.inspection.id), writeDoc);
+  const { drain: mediaDrain, status: mediaDrainStatus } = useMediaDrain(String(data.inspection.id), writeDoc, undefined, data.reportId);
   drainRef.current = mediaDrain;
 
   // Online photo upload, on its own channel so an autosave can never cancel an in-flight upload (and vice

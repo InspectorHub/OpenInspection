@@ -37,12 +37,13 @@ function memoryStore(): PendingMediaStore & { rows: Map<string, PendingMediaReco
 let seq = 0;
 
 /** Build a photo record with a unique id + monotonically increasing createdAt. */
-function makeRecord(overrides: { pendingId?: string; inspectionId?: string; createdAt?: number } = {}): PendingMediaRecord {
+function makeRecord(overrides: { pendingId?: string; inspectionId?: string; createdAt?: number; reportId?: string } = {}): PendingMediaRecord {
     seq += 1;
     return {
         kind: 'photo',
         pendingId: overrides.pendingId ?? `p-${seq}`,
         inspectionId: overrides.inspectionId ?? 'insp-1',
+        ...(overrides.reportId ? { reportId: overrides.reportId } : {}),
         blob: new Blob([`bytes-${seq}`], { type: 'image/jpeg' }),
         createdAt: overrides.createdAt ?? seq,
         meta: { targetType: 'item', findingKey: '_default:s1:i1', itemId: 'i1' },
@@ -209,6 +210,33 @@ describe('media-upload-queue', () => {
         expect(summary.uploaded).toBe(1);
         expect(await store.list('insp-1')).toHaveLength(0);
         expect(await store.list('insp-2')).toHaveLength(1);
+    });
+
+    it('drains only the target report, leaving a sibling report queued for its own editor', async () => {
+        await enqueueMedia(store, makeRecord({ pendingId: 'primary-photo' }));
+        await enqueueMedia(store, makeRecord({ pendingId: 'sewer-photo', reportId: 'rep-sewer' }));
+        await enqueueMedia(store, makeRecord({ pendingId: 'radon-photo', reportId: 'rep-radon' }));
+
+        // The ancillary editor drains its own report only: swapping a sibling
+        // report's photo into this document is the cross-report write.
+        const sewer = okUploader();
+        const sewerSummary = await drainMediaQueue({
+            inspectionId: 'insp-1', reportId: 'rep-sewer', store,
+            uploader: sewer.uploader, onUploaded: () => { /* noop */ },
+        });
+        expect(sewerSummary.uploaded).toBe(1);
+        expect(sewer.calls.map((r) => r.pendingId)).toEqual(['sewer-photo']);
+
+        // The primary editor (no report named) drains the unnamed records
+        // only; the radon record stays queued for the radon editor.
+        const primary = okUploader();
+        const primarySummary = await drainMediaQueue({
+            inspectionId: 'insp-1', store,
+            uploader: primary.uploader, onUploaded: () => { /* noop */ },
+        });
+        expect(primarySummary.uploaded).toBe(1);
+        expect(primary.calls.map((r) => r.pendingId)).toEqual(['primary-photo']);
+        expect((await store.list('insp-1')).map((r) => r.pendingId)).toEqual(['radon-photo']);
     });
 
     it('a failed store.delete after a good upload does not wedge or fail the drain', async () => {

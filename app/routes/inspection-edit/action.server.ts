@@ -34,7 +34,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
  if (statutory) return statutory;
 
  // #119 — a re-inspection's follow-up verdict; see action-followup.server.ts.
- const followup = await handleFollowupIntent(String(intent ?? ""), formData, api, params.id);
+ const followup = await handleFollowupIntent(String(intent ?? ""), formData, api, params.id, new URL(request.url).searchParams.get("reportId") || undefined);
  if (followup) return followup;
 
  const editAgain = await handleEditAgainIntent(String(intent ?? ""), api, params.id);
@@ -156,7 +156,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
  };
  }
 
- const units = await handleUnitIntent(String(intent ?? ""), formData, api, params.id);
+ const units = await handleUnitIntent(String(intent ?? ""), formData, api, params.id, new URL(request.url).searchParams.get("reportId") || undefined);
  if (units) return units;
 
  if (intent === "set-cover") {
@@ -214,8 +214,10 @@ export async function action({ request, params, context }: Route.ActionArgs) {
  const nodes = String(formData.get("nodes") ?? "[]");
  const sectionId = String(formData.get("sectionId") ?? "");
  if (!(image instanceof File) || !itemId || photoIndex < 0) return { ok: false as const, intent: "annotate" };
+ const annotateReportId = new URL(request.url).searchParams.get("reportId") || undefined;
  const res = await api.inspections[":id"].items[":itemId"].photos[":photoIndex"].annotation.$post({
  param: { id: params.id, itemId, photoIndex: String(photoIndex) },
+ query: annotateReportId ? { reportId: annotateReportId } : {},
  form: sectionId ? { image, nodes, sectionId } : { image, nodes },
  });
  return { ok: res.ok, intent: "annotate" };
@@ -244,7 +246,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   if (!stored?.ok) return { ok: false as const, intent: "restructure", error: stored ? await refusalMessage(stored, notStored) : notStored };
   if (formData.get("collab") === "1") {
    try {
-    const res = await api.inspections[":id"].collab.restructure.$post({ param: { id } });
+    const res = await api.inspections[":id"].collab.restructure.$post({ param: { id }, query: reportId ? { reportId } : {} });
     // 501 = DO binding absent / collab off — tolerated (single-client
     // fallback; revalidation still refreshes this editor). Any OTHER non-ok
     // (e.g. 403 when this user isn't authorized for collab on this

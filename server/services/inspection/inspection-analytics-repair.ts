@@ -3,14 +3,13 @@
 // shape and the getRepairList walk live here; the service class delegates to
 // buildRepairList and re-exports the entry type so its public surface is unchanged.
 // Behavior-preserving move: no logic changed, only the module boundary.
-import { eq, and } from 'drizzle-orm';
 import type { drizzle } from 'drizzle-orm/d1';
-import { inspectionResults } from '../../lib/db/schema';
 import { parseFindingKey } from '@core/field-ui/shared/finding-key';
 import { RECOMMENDATION_CATEGORY_LABELS } from '../../lib/recommendation-categories';
 import { DEFECT_TRADE_LABELS, isDefectTrade } from '@core/field-ui/shared/defect-fields.types';
 import { loadPinnedSnapshot } from '../../lib/report-snapshot';
 import { resolveRenderedReportId } from './report-grain';
+import { resolveAddressedResultsRow } from '../../lib/inspection/reports';
 import type { InspectionService } from '../inspection.service';
 
 /**
@@ -80,9 +79,9 @@ tenantId: string,
 versionNumber?: number,
 ) {
     const report = await facade.getReportData(inspectionId, tenantId, undefined, undefined, versionNumber);
+    const renderedReportId = await resolveRenderedReportId(db, tenantId, inspectionId);
     const pinned = typeof versionNumber === 'number'
-        ? await loadPinnedSnapshot(db, tenantId, inspectionId, versionNumber,
-            await resolveRenderedReportId(db, tenantId, inspectionId))
+        ? await loadPinnedSnapshot(db, tenantId, inspectionId, versionNumber, renderedReportId)
         : null;
 
     // Pull custom defects directly from inspection_results since
@@ -97,14 +96,9 @@ versionNumber?: number,
         trade?:     string | null;
         recommendationId?: string | null;
     }
-    const resultsRow = await db
-        .select({ data: inspectionResults.data })
-        .from(inspectionResults)
-        .where(and(
-            eq(inspectionResults.inspectionId, inspectionId),
-            eq(inspectionResults.tenantId, tenantId),
-        ))
-        .get();
+    // The custom defects come from the same report the list renders, not
+    // whichever report row an inspection-keyed read reached first.
+    const { row: resultsRow } = await resolveAddressedResultsRow(db, tenantId, inspectionId, renderedReportId ?? undefined);
     const customByItem = new Map<string, CustomDefect[]>();
     const storedData = pinned?.data ?? resultsRow?.data;
     if (storedData) {

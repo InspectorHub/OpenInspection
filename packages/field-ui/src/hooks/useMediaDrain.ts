@@ -64,6 +64,7 @@ export function useMediaDrain(
     inspectionId: string,
     doc: Y.Doc | null,
     revokePendingUrl?: (pendingId: string) => void,
+    reportId?: string,
 ): { drain: () => void; status: MediaDrainStatus } {
     const dataSource = useFieldDataSource();
     const docRef = useRef<Y.Doc | null>(doc);
@@ -84,7 +85,7 @@ export function useMediaDrain(
         // The total is the store's photo count at drain start; it lands a
         // tick after the drain does, so the line reads "Uploading…" until then.
         void dataSource.media.store.list(inspectionId).then(
-            (records) => setStatus((prev) => (prev.draining ? { ...prev, total: records.filter((r) => r.kind === 'photo').length } : prev)),
+            (records) => setStatus((prev) => (prev.draining ? { ...prev, total: records.filter((r) => r.kind === 'photo' && (r.reportId ?? undefined) === (reportId ?? undefined)).length } : prev)),
             () => {},
         );
         // Photo outcomes of this drain, announced once afterwards with the fixed wording (never host text). Crops and
@@ -92,6 +93,7 @@ export function useMediaDrain(
         const outcomes: MediaFileResult[] = [];
         void drainMediaQueue({
             inspectionId,
+            ...(reportId ? { reportId } : {}),
             store: dataSource.media.store,
             uploader: asDrainUploader(dataSource.media.uploader(inspectionId, liveDoc)),
             onUploaded: (rec, result) => {

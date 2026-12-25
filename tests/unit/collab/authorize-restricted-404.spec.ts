@@ -28,7 +28,7 @@ describe('authorizeCollab honours the scope', () => {
         for (const id of [INSP.own, INSP.other]) await ensurePrimaryReportAndResults(db as never, TENANT, id, null, new Date());
     });
 
-    async function status(userId: string, role: 'owner' | 'manager' | 'inspector', inspectionId: string): Promise<number> {
+    async function probe(userId: string, role: 'owner' | 'manager' | 'inspector', inspectionId: string, reportId?: string): Promise<{ status: number; reportId?: string }> {
         const outer = new OpenAPIHono<HonoConfig>();
         outer.use('*', async (c, next) => {
             c.set('userRole', role);
@@ -45,11 +45,16 @@ describe('authorizeCollab honours the scope', () => {
             await next();
         });
         outer.get('/probe/:id', async (c) => {
-            const r = await authorizeCollab(c, inspectionId);
-            return r.ok ? c.json({ ok: true }) : r.response;
+            const r = await authorizeCollab(c, inspectionId, reportId);
+            return r.ok ? c.json({ ok: true, reportId: r.reportId }) : r.response;
         });
         const res = await outer.request('/probe/x', {}, { DB: testD1.binding, INSPECTION_DOC: {} } as never);
-        return res.status;
+        const body = res.status === 200 ? await res.json() as { reportId?: string } : {};
+        return { status: res.status, reportId: body.reportId };
+    }
+
+    async function status(userId: string, role: 'owner' | 'manager' | 'inspector', inspectionId: string): Promise<number> {
+        return (await probe(userId, role, inspectionId)).status;
     }
 
     it('an inspection outside the set answers 404, the same as one that does not exist', async () => {
@@ -64,6 +69,27 @@ describe('authorizeCollab honours the scope', () => {
     });
     it('an unrestricted inspector who is not on the roster is still refused with 403 (control: the scope is what changed the status)', async () => {
         expect(await status(USERS.inspAll, 'inspector', INSP.other)).toBe(403);
+    });
+    it('a named ancillary report opens that report document, not the primary', async () => {
+        await db.insert(schema.reports).values({
+            id: 'rep-ancillary-own', tenantId: TENANT, inspectionId: INSP.own, kind: 'ancillary',
+            title: 'Sewer report', status: 'in_progress', createdAt: new Date(),
+        } as never);
+        const named = await probe(USERS.inspA, 'inspector', INSP.own, 'rep-ancillary-own');
+        expect(named.status).toBe(200);
+        expect(named.reportId).toBe('rep-ancillary-own');
+        // Unnamed still opens the primary report (control).
+        const unnamed = await probe(USERS.inspA, 'inspector', INSP.own);
+        expect(unnamed.status).toBe(200);
+        expect(unnamed.reportId).not.toBe('rep-ancillary-own');
+    });
+    it('a named report that is not on this inspection answers 404, never the primary document', async () => {
+        await db.insert(schema.reports).values({
+            id: 'rep-ancillary-other', tenantId: TENANT, inspectionId: INSP.other, kind: 'ancillary',
+            title: 'Sewer report', status: 'in_progress', createdAt: new Date(),
+        } as never);
+        expect((await probe(USERS.owner, 'owner', INSP.own, 'rep-ancillary-other')).status).toBe(404);
+        expect((await probe(USERS.owner, 'owner', INSP.own, 'rep-missing')).status).toBe(404);
     });
     it('owner and manager pass for any inspection (control)', async () => {
         expect(await status(USERS.owner, 'owner', INSP.other)).toBe(200);

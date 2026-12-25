@@ -1,6 +1,7 @@
 import { eq, and } from 'drizzle-orm';
 import type { DrizzleD1Database } from 'drizzle-orm/d1';
 import { inspections, inspectionResults } from '../lib/db/schema';
+import { resolveAddressedResultsRow } from '../lib/inspection/reports';
 import { findingKey, DEFAULT_UNIT } from '@core/field-ui/shared/finding-key';
 import { withoutRepairPriceDeep } from '@core/field-ui/shared/repair-price-keys';
 
@@ -74,11 +75,11 @@ export async function applyResultsBatch(
     db: DrizzleD1Database,
     inspectionId: string,
     patches: ResultPatch[],
-    opts: { tenantId: string; userId?: string },
+    opts: { tenantId: string; userId?: string; reportId?: string },
 ): Promise<ResultsBatchOutcome> {
     if (patches.length === 0) return { applied: 0 };
 
-    const { tenantId, userId = 'batch' } = opts;
+    const { tenantId, userId = 'batch', reportId } = opts;
 
     // Verify the inspection exists and is owned by the caller's tenant before
     // touching any results. Without this check a cross-tenant inspectionId
@@ -90,10 +91,11 @@ export async function applyResultsBatch(
         .get();
     if (!owner) return { applied: 0 };
 
-    // Locate the existing results row — always scoped to the verified tenant.
-    const existing = await db.select().from(inspectionResults)
-        .where(and(eq(inspectionResults.inspectionId, inspectionId), eq(inspectionResults.tenantId, tenantId)))
-        .get();
+    // Locate the addressed report's results row (the named report, or the
+    // primary when none is named) — never whichever row of the inspection
+    // the driver hands over first, and never a sibling report's row. A named
+    // report that is not on this inspection throws 404.
+    const { report, row: existing } = await resolveAddressedResultsRow(db, tenantId, inspectionId, reportId);
 
     const data: Record<string, Record<string, unknown>> = existing?.data
         ? (typeof existing.data === 'string' ? JSON.parse(existing.data) : existing.data) as Record<string, Record<string, unknown>>
@@ -142,14 +144,17 @@ export async function applyResultsBatch(
     }
 
     if (existing) {
+        // By row id: an inspection-keyed update would write this report's
+        // findings into every report row of the inspection.
         await db.update(inspectionResults)
             .set({ data: data as unknown as object, lastSyncedAt: new Date() })
-            .where(and(eq(inspectionResults.inspectionId, inspectionId), eq(inspectionResults.tenantId, tenantId)));
+            .where(and(eq(inspectionResults.id, existing.id), eq(inspectionResults.tenantId, tenantId)));
     } else {
         await db.insert(inspectionResults).values({
             id:           crypto.randomUUID(),
             tenantId,
             inspectionId,
+            ...(report ? { reportId: report.id } : {}),
             data:         data as unknown as object,
             lastSyncedAt: new Date(),
         });

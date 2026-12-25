@@ -10,8 +10,7 @@ import { SuccessResponseSchema } from '../../lib/validations/shared.schema';
 import { withMcpMetadata } from '../../lib/route-metadata-standards';
 import { expandFloorsStacks, parseUnitCsv } from '../../lib/unit-pattern';
 import { computeUnitProgress } from '../../lib/unit-progress';
-import { inspectionResults } from '../../lib/db/schema';
-import { and, eq } from 'drizzle-orm';
+import { resolveAddressedResultsRow } from '../../lib/inspection/reports';
 import { getDrizzle } from '../../lib/route-helpers';
 
 // -----------------------------------------------------------------------------
@@ -288,9 +287,8 @@ app.openapi(unitProgressRoute, async (c) => {
     // One tenant-scoped results row read — computeUnitProgress does the rest
     // server-side; the full map never leaves the worker.
     const db  = getDrizzle(c);
-    const row = await db.select().from(inspectionResults)
-        .where(and(eq(inspectionResults.inspectionId, id), eq(inspectionResults.tenantId, tenantId)))
-        .get();
+    // Unit progress describes the primary report's findings.
+    const { row } = await resolveAddressedResultsRow(db, tenantId, id);
     const data = (row?.data || {}) as Record<string, unknown>;
     const summary = computeUnitProgress(
         data,

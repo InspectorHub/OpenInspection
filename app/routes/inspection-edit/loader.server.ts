@@ -30,7 +30,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
  // the moment that row arrives (`optionalP` below) and overlap the other reads
  // instead of running as a second wave after all of them. Their start still waits
  // for the row itself: unmeasured, but one inspection read ahead of them at most.
- const inspP = api.inspections[":id"].$get({ param: { id } });
+ const inspP = api.inspections[":id"].$get({ param: { id }, query: reportId ? { reportId } : {} });
  const inspBodyP = inspP.then(async (r) => (r.ok ? await r.json() : {}));
  const optionalP = inspBodyP.then((body) => readOptional(api, id, body as Record<string, unknown>));
  // loader-budget-allow: seven independent reads plus two derivations of the inspection read (its parsed body and the optional reads started from it), which add no calls of their own
@@ -43,7 +43,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
  // findings from first paint — they load on demand when a unit is selected
  // (Batch C2, not this batch). The optional `scope` query flows through
  // hono/client once the route declares it.
- api.inspections[":id"].results.$get({ param: { id }, query: { scope: '_default' } }),
+ api.inspections[":id"].results.$get({ param: { id }, query: { scope: '_default', ...(reportId ? { reportId } : {}) } }),
  api.inspections[":id"]["report-data"].$get({ param: { id }, query: reportId ? { reportId } : {} }),
  // Track H (C-12): tag library moved off the client-side fetch into the loader.
  api.tags.index.$get().catch(() => null),
@@ -382,5 +382,8 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
  // Returned values are written into the page source: the snapshot goes once (top-level), and no token.
  const inspectionRow: Record<string, unknown> = { ...inspection };
  delete inspectionRow.templateSnapshot;
- return { inspection: inspectionRow, schema, results, resultId, ratingLevels, tagLibrary, tenantSlug, streamCustomerSubdomain, videoProvider, collabEditing, viewer, outboundCoolingWindow, templateSnapshot, revisionStatus, pcaNarrative, defectCategories, units, unitProgress, unitInspectionMode, compliance, relianceText, commercialPresets, statutoryDetails, statutoryCoverage, nextPublishIsAmendment, courtesyTranslationEnabled, courtesyTranslationLocale: COURTESY_TRANSLATION_LOCALE, clientLocale, reportState: deriveReportState(data), reportId: reportId ?? null, initialLayout: layoutFromCookieHeader(request.headers.get("cookie")) };
+ return { inspection: inspectionRow, schema, results, resultId, ratingLevels, tagLibrary, tenantSlug, streamCustomerSubdomain, videoProvider, collabEditing, viewer, outboundCoolingWindow, templateSnapshot, revisionStatus, pcaNarrative, defectCategories, units, unitProgress, unitInspectionMode, compliance, relianceText, commercialPresets, statutoryDetails, statutoryCoverage, nextPublishIsAmendment, courtesyTranslationEnabled, courtesyTranslationLocale: COURTESY_TRANSLATION_LOCALE, clientLocale, reportState: deriveReportState(data), // Naming the primary report explicitly is the unnamed editor: keeping
+ // the id would switch the offline document store to a second name and
+ // orphan unsynced primary edits held under the historical one.
+ reportId: reportId && reportId !== data?.primaryReportId ? reportId : null, initialLayout: layoutFromCookieHeader(request.headers.get("cookie")) };
 }

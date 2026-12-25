@@ -1,6 +1,7 @@
 import { eq, and } from 'drizzle-orm';
 import { normalizeStoredObject } from '../../lib/stored-json';
 import { inspections, inspectionResults, reports } from '../../lib/db/schema';
+import { resolveAddressedResultsRow } from '../../lib/inspection/reports';
 import { DEFAULT_FIVE_RATING_LEVELS } from '../../lib/report-utils';
 import { Errors } from '../../lib/errors';
 import { sanitizeDefectStates, type PropertyFacts, type PropertyFactFoundation, type UpdatePropertyFactsInput } from './shared';
@@ -158,7 +159,8 @@ export class InspectionResultsService extends InspectionSubService {
         // without rejecting the entire write on a single bad row.
         sanitizeDefectStates(data);
 
-        const existing = await db.select().from(inspectionResults).where(and(eq(inspectionResults.inspectionId, id), eq(inspectionResults.tenantId, tenantId))).get();
+        // Unnamed means the primary report: its row, never a sibling's.
+        const { report, row: existing } = await resolveAddressedResultsRow(db, tenantId, id);
 
         if (existing) {
             const mergedData = { ...(existing.data as Record<string, unknown>), ...data };
@@ -187,6 +189,7 @@ export class InspectionResultsService extends InspectionSubService {
                 id: crypto.randomUUID(),
                 inspectionId: id,
                 tenantId,
+                ...(report ? { reportId: report.id } : {}),
                 data,
                 lastSyncedAt: new Date(),
                 ratingSystemId: null,
@@ -335,10 +338,9 @@ export class InspectionResultsService extends InspectionSubService {
             .set({ templateSnapshot: newSnapshot })
             .where(and(eq(inspections.id, id), eq(inspections.tenantId, tenantId)));
 
-        // Rewrite per-item ratings on inspection_results
-        const existing = await db.select().from(inspectionResults)
-            .where(and(eq(inspectionResults.inspectionId, id), eq(inspectionResults.tenantId, tenantId)))
-            .get();
+        // Rewrite per-item ratings on the primary report's results row (this
+        // switch rewrites the inspection snapshot, which is its structure).
+        const { row: existing } = await resolveAddressedResultsRow(db, tenantId, id);
         let remapped = 0, cleared = 0, total = 0;
         if (existing) {
             const data = { ...(existing.data as Record<string, Record<string, unknown>>) };

@@ -1,10 +1,11 @@
 import { eq, and } from 'drizzle-orm';
 // `templates` is deliberately absent: #307 removed the live-template fallback,
 // so nothing in this file reads the templates row any more.
-import { inspections, inspectionResults, tenantConfigs, tenants, agreementRequests } from '../../lib/db/schema';
+import { inspections, tenantConfigs, tenants, agreementRequests } from '../../lib/db/schema';
 import { isImportedAndArchivedSigned } from '../data-package/archived-evidence.service';
 import { Errors } from '../../lib/errors';
 import { applyAutoSignatureOnPublish, type AutoSignActor } from '../../lib/inspection/auto-sign';
+import { resolveAddressedResultsRow } from '../../lib/inspection/reports';
 import { markReportPublished, resolvePublishTargetReport } from '../../lib/inspection/report-notifications';
 import { announcePublish, wasReopenedForEditing } from './publish-notice';
 import { REPORT_STATUS } from '../../lib/status/report-status';
@@ -261,9 +262,8 @@ export class InspectionPublishService extends InspectionSubService {
             .get();
         if (!inspection) throw Errors.NotFound('Inspection not found');
 
-        const resultsRow = await db.select().from(inspectionResults)
-            .where(and(eq(inspectionResults.inspectionId, inspectionId), eq(inspectionResults.tenantId, tenantId)))
-            .get();
+        // Readiness is judged on the primary report's findings.
+        const { row: resultsRow } = await resolveAddressedResultsRow(db, tenantId, inspectionId);
 
         // #307 — the per-inspection snapshot is REQUIRED, not preferred. This
         // used to fall back to the live template schema, so "may this report be

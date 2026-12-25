@@ -10,8 +10,7 @@ import { resolvePcaNarrative } from '@core/field-ui/shared/pca-narrative';
 import { aggregateAttachedRecommendations } from '../../lib/aggregate-recommendations';
 import { findingsForUnit } from '@core/field-ui/shared/finding-key';
 import { applyResultsBatch } from '../../services/inspection-results.service';
-import { inspectionResults } from '../../lib/db/schema';
-import { eq, and } from 'drizzle-orm';
+import { resolveAddressedResultsRow } from '../../lib/inspection/reports';
 import { getDrizzle } from '../../lib/route-helpers';
 import {
     getPropertyFactsRoute, updatePropertyFactsRoute, updatePcaNarrativeRoute, autofillPropertyFactsRoute, getResultsRoute, updateTemplateSnapshotRoute,
@@ -85,10 +84,12 @@ app.openapi(autofillPropertyFactsRoute, async (c) => {
 });
 app.openapi(getResultsRoute, async (c) => {
     const { id } = c.req.valid('param');
-    const { scope } = c.req.valid('query');
+    const { scope, reportId } = c.req.valid('query');
     const db = getDrizzle(c);
     await c.var.services.inspection.getInspection(id, c.get('tenantId'));
-    const results = await db.select().from(inspectionResults).where(and(eq(inspectionResults.inspectionId, id), eq(inspectionResults.tenantId, c.get('tenantId')))).get();
+    // The addressed report's findings (the named report, or the primary):
+    // an inspection-keyed read returns whichever report row comes first.
+    const { row: results } = await resolveAddressedResultsRow(db, c.get('tenantId'), id, reportId);
     const data = (results?.data || {}) as Record<string, unknown>;
     // Phase U — read-slice to one scope's findings when requested; no scope
     // ⇒ full map, unchanged. Write model (Yjs/DO) is untouched.
@@ -120,8 +121,7 @@ app.openapi(aggregateRecommendationsRoute, async (c) => {
     const tenantId = c.get('tenantId') as string;
 
     const db = getDrizzle(c);
-    const row = await db.select().from(inspectionResults)
-        .where(and(eq(inspectionResults.inspectionId, id), eq(inspectionResults.tenantId, tenantId))).get();
+    const { row } = await resolveAddressedResultsRow(db, tenantId, id);
     const { items, totals } = aggregateAttachedRecommendations(row?.data as Record<string, unknown> | undefined);
     return c.json({ success: true as const, data: { items, totals } }, 200);
 });
@@ -134,7 +134,7 @@ app.openapi(preflightRoute, async (c) => {
 });
 app.openapi(resultsBatchRoute, async (c) => {
     const { id } = c.req.valid('param');
-    const { patches } = c.req.valid('json');
+    const { patches, reportId } = c.req.valid('json');
     const tenantId = c.get('tenantId');
     const user     = c.get('user') as { sub?: string } | undefined;
     const userId   = user?.sub;
@@ -149,9 +149,9 @@ app.openapi(resultsBatchRoute, async (c) => {
     }
 
     const db = getDrizzle(c);
-    const data = await applyResultsBatch(db, id, patches, { tenantId, userId });
+    const data = await applyResultsBatch(db, id, patches, { tenantId, userId, ...(reportId ? { reportId } : {}) });
     auditFromContext(c, 'inspection.results_batch_patched', 'inspection', {
-        entityId: id, metadata: { applied: data.applied, by: userId },
+        entityId: id, metadata: { applied: data.applied, by: userId, ...(reportId ? { reportId } : {}) },
     });
     return c.json({ success: true as const, data }, 200);
 });

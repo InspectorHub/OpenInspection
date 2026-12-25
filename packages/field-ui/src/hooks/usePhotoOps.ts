@@ -44,6 +44,8 @@ export function usePhotoOps(ctx: {
   // binary R2/Stream calls (upload, crop/annotation bake, video delete) remain
   // network ops. null only in the brief pre-connect window before the doc syncs.
   collabDoc: Y.Doc | null;
+  /** The named report open in the editor; absent means the primary report. */
+  reportId?: string;
   // Phase U (Batch C2a) — the editor's active per-unit scope. `null` (default) =
   // the `_default` common scope, so the composite finding keys this hook builds
   // (patchItemPhotos optimistic write + docFindingKey doc write) are
@@ -329,6 +331,7 @@ export function usePhotoOps(ctx: {
     collabDoc,
     dataSource,
     inspectionId: state.inspection.id,
+    reportId: ctx.reportId,
     setInspection: state.setInspection,
     setSessionCoverCrop,
   });

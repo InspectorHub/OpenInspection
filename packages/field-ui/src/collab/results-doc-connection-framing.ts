@@ -23,12 +23,15 @@ export const MSG_RESTORE = 2;
 // ─── Persistence naming ──────────────────────────────────────────────────────────
 
 /**
- * The persistence name for an inspection's results doc. The host's persistence
+ * The persistence name for one report's results doc. The host's persistence
  * factory decides what to do with it; the web host uses it verbatim as the
- * IndexedDB database name, so existing offline data keeps loading.
+ * IndexedDB database name. The primary report (no `reportId` named) keeps
+ * the historical `results-<inspectionId>` name, so existing offline data
+ * keeps loading; a named ancillary report gets its own store, or its
+ * offline edits would merge into the primary report's document.
  */
-export function resultsDocName(inspectionId: string): string {
-    return 'results-' + inspectionId;
+export function resultsDocName(inspectionId: string, reportId?: string): string {
+    return reportId ? `results-${inspectionId}-${reportId}` : 'results-' + inspectionId;
 }
 
 /** WebSocket close code the results document uses for "this report is published" (the socket twin of HTTP 409 REPORT_PUBLISHED). */

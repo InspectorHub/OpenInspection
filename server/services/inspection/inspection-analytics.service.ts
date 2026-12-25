@@ -9,6 +9,7 @@ import type { InspectionService } from '../inspection.service';
 import { zeroCounts, countCustomDefects, type DefectCategory, type DefectCounts } from './inspection-analytics-defects';
 import { buildRepairList } from './inspection-analytics-repair';
 import { buildDashboardBuckets } from './inspection-analytics-dashboard';
+import { resolveAddressedResultsRow } from '../../lib/inspection/reports';
 
 /**
  * Dashboard + report analytics aggregation. Defect stats, repair list,
@@ -119,9 +120,7 @@ export class InspectionAnalyticsService extends InspectionSubService {
             // Custom defects live on results[itemId].customComments.defects
             // — getReportData doesn't surface them, so pull them straight
             // from inspection_results.
-            const resultsRow = await this.getDrizzle().select().from(inspectionResults)
-                .where(and(eq(inspectionResults.inspectionId, inspectionId), eq(inspectionResults.tenantId, tenantId)))
-                .get();
+            const { row: resultsRow } = await resolveAddressedResultsRow(this.getDrizzle(), tenantId, inspectionId);
             if (resultsRow?.data) {
                 const data = (typeof resultsRow.data === 'string' ? JSON.parse(resultsRow.data) : resultsRow.data) as
                     Record<string, { customComments?: { defects?: Array<{ included?: boolean; category?: DefectCategory }> } }>;

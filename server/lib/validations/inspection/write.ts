@@ -31,6 +31,7 @@ const ResultPatchSchema = z.object({
 
 export const ResultsBatchSchema = z.object({
     patches: z.array(ResultPatchSchema).min(1).max(500).describe('Array of per-field result patches to apply'),
+    reportId: z.string().trim().min(1).optional().describe('Which report of the inspection the patches write; absent means the primary report. A report that is not on this inspection answers 404.'),
 }).openapi('ResultsBatchRequest');
 
 export const ResultsBatchResponseSchema = z.object({

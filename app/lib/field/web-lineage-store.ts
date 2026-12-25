@@ -13,8 +13,12 @@ import type { DiscardedStoreInfo, ResultsDocLineageStore } from "@core/field-ui/
 
 const STORE = "meta";
 
-export const lineageDbName = (inspectionId: string): string => "results-gen-" + inspectionId;
-export const discardedDbName = (inspectionId: string): string => "results-discarded-" + inspectionId;
+// A named ancillary report records its own generation and keeps its own
+// backup slot; the primary report keeps the historical names.
+export const lineageDbName = (inspectionId: string, reportId?: string): string =>
+    reportId ? `results-gen-${inspectionId}-${reportId}` : "results-gen-" + inspectionId;
+export const discardedDbName = (inspectionId: string, reportId?: string): string =>
+    reportId ? `results-discarded-${inspectionId}-${reportId}` : "results-discarded-" + inspectionId;
 
 function open(name: string): Promise<IDBDatabase> {
     return new Promise((resolve, reject) => {
@@ -60,18 +64,18 @@ export interface DiscardedRecord extends DiscardedStoreInfo {
 }
 
 /** The lineage store for one inspection on this browser profile. */
-export function webLineageStore(inspectionId: string): ResultsDocLineageStore {
+export function webLineageStore(inspectionId: string, reportId?: string): ResultsDocLineageStore {
     return {
         read: async () => {
-            const gen = await readKey<string>(lineageDbName(inspectionId), "gen").catch(() => undefined);
+            const gen = await readKey<string>(lineageDbName(inspectionId, reportId), "gen").catch(() => undefined);
             return typeof gen === "string" ? gen : null;
         },
-        write: (gen) => writeKey(lineageDbName(inspectionId), "gen", gen),
-        saveDiscarded: (update, info) => writeKey(discardedDbName(inspectionId), "slot", { ...info, update, atMs: Date.now() }),
+        write: (gen) => writeKey(lineageDbName(inspectionId, reportId), "gen", gen),
+        saveDiscarded: (update, info) => writeKey(discardedDbName(inspectionId, reportId), "slot", { ...info, update, atMs: Date.now() }),
     };
 }
 
 /** What the backup slot holds, or null. For support tooling and tests. */
-export async function readDiscardedStore(inspectionId: string): Promise<DiscardedRecord | null> {
-    return (await readKey<DiscardedRecord>(discardedDbName(inspectionId), "slot").catch(() => undefined)) ?? null;
+export async function readDiscardedStore(inspectionId: string, reportId?: string): Promise<DiscardedRecord | null> {
+    return (await readKey<DiscardedRecord>(discardedDbName(inspectionId, reportId), "slot").catch(() => undefined)) ?? null;
 }

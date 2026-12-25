@@ -6,11 +6,12 @@
  */
 import { drizzle } from 'drizzle-orm/d1';
 import { eq, and, inArray } from 'drizzle-orm';
-import { inspections, inspectionResults, tenantConfigs } from '../../lib/db/schema';
+import { inspections, tenantConfigs } from '../../lib/db/schema';
 import { resolveAgentRepairAccess, type AgentRepairAccess } from '../../lib/people/agent-repair-access';
 import { contacts } from '../../lib/db/schema/contact';
 import { Errors } from '../../lib/errors';
 import { computePreflightFromData } from '../../lib/preflight';
+import { resolveAddressedResultsRow } from '../../lib/inspection/reports';
 import type { ScopedDB } from '../../lib/db/scoped';
 
 /** The Drizzle handle `InspectionSubService.getDrizzle()` returns. */
@@ -57,9 +58,8 @@ export async function computeInspectionPreflight(sdb: ScopedDB, inspectionId: st
     const ins = await sdb.getById(inspections, inspectionId);
     if (!ins) throw Errors.NotFound('Inspection not found');
 
-    const resultsRow = await sdb.raw.select().from(inspectionResults)
-        .where(and(eq(inspectionResults.inspectionId, inspectionId), eq(inspectionResults.tenantId, tenantId)))
-        .get();
+    // Pre-flight describes the primary report being published.
+    const { row: resultsRow } = await resolveAddressedResultsRow(sdb.raw, tenantId, inspectionId);
     const items: Record<string, { rating?: unknown; value?: unknown }> = (() => {
         const raw = resultsRow?.data;
         if (!raw) return {};

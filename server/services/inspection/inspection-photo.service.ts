@@ -2,6 +2,7 @@ import { eq, and } from 'drizzle-orm';
 // `templates` is deliberately absent: #307 removed the live-template fallback
 // from the photo-drawer label map, so this file never reads the templates row.
 import { inspectionResults, inspectionMediaPool } from '../../lib/db/schema';
+import { resolveAddressedResultsRow } from '../../lib/inspection/reports';
 import { Errors } from '../../lib/errors';
 import { findingKey, DEFAULT_UNIT } from '@core/field-ui/shared/finding-key';
 import type { ImagesBinding } from '../../lib/media/strip-exif';
@@ -57,6 +58,7 @@ export class InspectionPhotoService extends InspectionSubService {
         inspectionId: string,
         data: object,
         existingId: string | undefined,
+        reportId?: string,
     ): Promise<void> {
         const db = this.getDrizzle();
         if (existingId) {
@@ -68,6 +70,7 @@ export class InspectionPhotoService extends InspectionSubService {
                 id:           crypto.randomUUID(),
                 tenantId,
                 inspectionId,
+                ...(reportId ? { reportId } : {}),
                 data:         data as unknown as object,
                 lastSyncedAt: new Date(),
             });
@@ -122,9 +125,8 @@ export class InspectionPhotoService extends InspectionSubService {
         // Locate or create the inspection_results row, then append the
         // photo to data[key].photos[].
         interface ResultEntry { photos?: Array<{ key: string }> }
-        const existing = await db.select().from(inspectionResults)
-            .where(and(eq(inspectionResults.inspectionId, inspectionId), eq(inspectionResults.tenantId, tenantId)))
-            .get();
+        // Unnamed means the primary report: its row, never a sibling's.
+        const { report, row: existing } = await resolveAddressedResultsRow(db, tenantId, inspectionId);
 
         const data = parseResultData<Record<string, ResultEntry>>(existing?.data);
         const key = sectionId ? findingKey(DEFAULT_UNIT, sectionId, itemId) : itemId;
@@ -135,7 +137,7 @@ export class InspectionPhotoService extends InspectionSubService {
         if (key !== itemId) delete data[itemId]; // migrate on write
         const photoIndex = photos.length - 1;
 
-        await this.upsertResultData(tenantId, inspectionId, data, existing?.id);
+        await this.upsertResultData(tenantId, inspectionId, data, existing?.id, report?.id);
 
         // The pool row is a staging pointer only; once the photo key is written
         // into results.data the pool row is always removed (the R2 object is
@@ -157,7 +159,7 @@ export class InspectionPhotoService extends InspectionSubService {
 
     /**
      * Shared read/transform/write for the single-item photo-array ops
-     * (reorder / detach / revert). Each loads the single inspection_results
+     * (reorder / detach / revert). Each loads the primary report's inspection_results
      * row, resolves the item entry (finding-key with legacy itemId fallback),
      * runs `transform` on its photos[], and persists. Ownership is checked
      * first. Throws NotFound when no results row exists and BadRequest when
@@ -172,9 +174,7 @@ export class InspectionPhotoService extends InspectionSubService {
     ): Promise<void> {
         await this.facade.getInspection(inspectionId, tenantId); // ownership check
         const db = this.getDrizzle();
-        const row = await db.select().from(inspectionResults)
-            .where(and(eq(inspectionResults.inspectionId, inspectionId), eq(inspectionResults.tenantId, tenantId)))
-            .get();
+        const { row } = await resolveAddressedResultsRow(db, tenantId, inspectionId);
         if (!row) throw Errors.NotFound('Results not found');
         const data: Record<string, { photos?: { key: string }[] }> = typeof row.data === 'string'
             ? JSON.parse(row.data)
@@ -186,7 +186,7 @@ export class InspectionPhotoService extends InspectionSubService {
         data[key] = entry;
         await db.update(inspectionResults)
             .set({ data: JSON.stringify(data), lastSyncedAt: new Date() })
-            .where(and(eq(inspectionResults.inspectionId, inspectionId), eq(inspectionResults.tenantId, tenantId)));
+            .where(and(eq(inspectionResults.id, row.id), eq(inspectionResults.tenantId, tenantId)));
     }
 
     /**
@@ -242,7 +242,7 @@ export class InspectionPhotoService extends InspectionSubService {
      * Media Studio (Plan 3, Task 9b) — move a photo from one item to another:
      * detach from the source item's photos[] and append (with all its
      * derivatives) to the target item's photos[]. Both entries live in the same
-     * inspection_results.data map, so this is one read/write on the single row.
+     * inspection_results.data map, so this is one read/write on the primary report's row.
      * Reuses the pure {@link moveEntry} op.
      */
     async moveItemPhoto(
@@ -256,9 +256,7 @@ export class InspectionPhotoService extends InspectionSubService {
     ): Promise<{ toItemId: string; photoIndex: number }> {
         await this.facade.getInspection(inspectionId, tenantId); // ownership check
         const db = this.getDrizzle();
-        const rowSel = await db.select().from(inspectionResults)
-            .where(and(eq(inspectionResults.inspectionId, inspectionId), eq(inspectionResults.tenantId, tenantId)))
-            .get();
+        const { row: rowSel } = await resolveAddressedResultsRow(db, tenantId, inspectionId);
         if (!rowSel) throw Errors.NotFound('Results not found');
         const data: Record<string, { photos?: PhotoEntry[] }> = typeof rowSel.data === 'string'
             ? JSON.parse(rowSel.data)
@@ -273,7 +271,7 @@ export class InspectionPhotoService extends InspectionSubService {
         data[toKey]   = { ...toEntry,   photos: moved.to };
         await db.update(inspectionResults)
             .set({ data: JSON.stringify(data), lastSyncedAt: new Date() })
-            .where(and(eq(inspectionResults.inspectionId, inspectionId), eq(inspectionResults.tenantId, tenantId)));
+            .where(and(eq(inspectionResults.id, rowSel.id), eq(inspectionResults.tenantId, tenantId)));
         return { toItemId, photoIndex: moved.to.length - 1 };
     }
 

@@ -10,19 +10,13 @@
 
 import type * as Y from 'yjs';
 import { drizzle } from 'drizzle-orm/d1';
-import { and, eq } from 'drizzle-orm';
-import { inspections } from '../lib/db/schema';
+import { resolveAddressedTemplateSnapshot } from '../lib/inspection/reports';
 import { logger } from '../lib/logger';
 import { hasRenamableLegacyKeys, itemSectionsFromSnapshot, renameLegacyFindingKeys } from '../lib/collab/legacy-key-rename';
 
-/** The inspection's template snapshot, read under the tenant filter. */
-export async function loadTemplateSnapshot(d1: D1Database, tenantId: string, inspectionId: string): Promise<unknown> {
-    const row = await drizzle(d1)
-        .select({ templateSnapshot: inspections.templateSnapshot })
-        .from(inspections)
-        .where(and(eq(inspections.tenantId, tenantId), eq(inspections.id, inspectionId)))
-        .get();
-    return row?.templateSnapshot ?? null;
+/** The addressed report's template snapshot, read under the tenant filter. */
+export async function loadTemplateSnapshot(d1: D1Database, tenantId: string, inspectionId: string, reportId?: string | null): Promise<unknown> {
+    return resolveAddressedTemplateSnapshot(drizzle(d1), tenantId, inspectionId, reportId);
 }
 
 export interface RenameLegacyKeysDeps {

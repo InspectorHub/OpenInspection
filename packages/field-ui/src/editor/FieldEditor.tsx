@@ -186,7 +186,7 @@ function FieldEditorInner({ data, pageReadOnly, liveWhenReadOnly, onServerLocked
     onBulkDetachPhotos, moveTargets, onBulkMovePhotos, onViewerAction, getItemPhotos,
     performPhotoCropSave, performPhotoAnnotationSave, setAddMediaChooser, setVideoCaptureTarget,
   } = useEditorMedia({
-  state, findings, dataSource, photoUpload, notify, writeDoc, readOnly, activeUnitId, caps,
+  state, findings, dataSource, photoUpload, notify, writeDoc, reportId: data.reportId, readOnly, activeUnitId, caps,
   videoProvider, streamCustomerSubdomain,
  });
 

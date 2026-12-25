@@ -59,6 +59,8 @@ export class PermanentUploadError extends Error {
 
 export interface DrainDeps {
     inspectionId: string;
+    /** The report whose document the drain swaps into; absent means the primary report. Records queued for another report stay queued. */
+    reportId?: string;
     /** Where the pending records live. */
     store:        PendingMediaStore;
     uploader:     MediaUploader;
@@ -127,7 +129,7 @@ export async function enqueueMedia(store: PendingMediaStore, rec: PendingMediaRe
 }
 
 /**
- * Drain all pending media for one inspection (oldest first).
+ * Drain all pending media for one report of an inspection (oldest first).
  *
  * For each record: `await uploader.upload(rec)`; on success call
  * `onUploaded(rec, result)` then `store.delete(rec.pendingId)`; on a
@@ -137,7 +139,7 @@ export async function enqueueMedia(store: PendingMediaStore, rec: PendingMediaRe
  * (the second returns `{ uploaded: 0, failed: 0 }`).
  */
 export async function drainMediaQueue(deps: DrainDeps): Promise<DrainSummary> {
-    const { inspectionId, store, uploader, onUploaded } = deps;
+    const { inspectionId, reportId, store, uploader, onUploaded } = deps;
 
     if (draining.has(inspectionId)) {
         // Another drain owns this inspection's queue right now.
@@ -149,7 +151,11 @@ export async function drainMediaQueue(deps: DrainDeps): Promise<DrainSummary> {
     let failed = 0;
     try {
         // Oldest first, whatever order the store happens to list in.
-        const pending = [...(await store.list(inspectionId))].sort((a, b) => a.createdAt - b.createdAt);
+        // Only this report's records: swapping another report's photo into
+        // this document would put its findings in the wrong deliverable.
+        const pending = [...(await store.list(inspectionId))]
+            .filter((rec) => (rec.reportId ?? undefined) === (reportId ?? undefined))
+            .sort((a, b) => a.createdAt - b.createdAt);
         for (const rec of pending) {
             if (swapFailed.has(rec.pendingId)) continue;
             if (!swapped.has(rec.pendingId) && !refused.has(rec.pendingId)) {

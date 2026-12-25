@@ -16,13 +16,14 @@
 // treats missing sources as absent and falls through to the finding
 // recommendations, which are the primary signal anyway).
 import { createRoute, z } from '@hono/zod-openapi';
-import { eq, and } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { createApiRouter } from '../../lib/openapi-router';
 import { requireRole } from '../../lib/middleware/rbac';
 import { getTenantId, getDrizzle } from '../../lib/route-helpers';
 import { CostItemService } from '../../services/cost-item.service';
 import { seedCostFromFinding, type FindingSeedInput } from '../../lib/pca-costs';
-import { inspectionResults, tenantConfigs } from '../../lib/db/schema';
+import { tenantConfigs } from '../../lib/db/schema';
+import { resolveAddressedResultsRow } from '../../lib/inspection/reports';
 import { CreateCostItemSchema, UpdateCostItemSchema } from '../../lib/validations/cost-item.schema';
 import { withMcpMetadata } from '../../lib/route-metadata-standards';
 
@@ -163,10 +164,9 @@ async function loadFindingSeed(
     findingKeyValue: string,
 ): Promise<{ lumpSumCents: number | null; suggestedRemedy: string } | null> {
     try {
-        const row = await db.select({ data: inspectionResults.data })
-            .from(inspectionResults)
-            .where(and(eq(inspectionResults.inspectionId, inspectionId), eq(inspectionResults.tenantId, tenantId)))
-            .get();
+        // Cost items are seeded from the primary report's findings: the
+        // addressed row, not whichever report row came first.
+        const { row } = await resolveAddressedResultsRow(db, tenantId, inspectionId);
         if (!row?.data) return null;
         const resultData = (typeof row.data === 'string' ? JSON.parse(row.data) : row.data) as Record<string, unknown>;
         const entry = resultData[findingKeyValue] as { recommendations?: unknown } | undefined;

@@ -40,6 +40,8 @@ export interface StoredPendingMedia {
     /** crypto.randomUUID(), the IndexedDB primary key. */
     pendingId: string;
     inspectionId: string;
+    /** The report the record belongs to; absent = the primary report (and rows written before reports were addressed). */
+    reportId?: string;
     /** Composite finding key the results doc is keyed by. */
     findingKey: string;
     kind: "photo" | "crop" | "annotate";
@@ -82,6 +84,7 @@ export function toStored(rec: PendingMediaRecord): StoredPendingMedia {
     const base = {
         pendingId: rec.pendingId,
         inspectionId: rec.inspectionId,
+        ...(rec.reportId ? { reportId: rec.reportId } : {}),
         findingKey: rec.meta.findingKey,
         blob: rec.blob,
         enqueuedAt: rec.createdAt,
@@ -112,6 +115,7 @@ export function fromStored(row: StoredPendingMedia): PendingMediaRecord {
     const common = {
         pendingId: row.pendingId,
         inspectionId: row.inspectionId,
+        ...(row.reportId ? { reportId: row.reportId } : {}),
         blob: row.blob,
         createdAt: row.enqueuedAt,
     };

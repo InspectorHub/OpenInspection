@@ -64,6 +64,8 @@ export interface PhotoAnnotateMeta extends PendingMediaTarget {
 interface PendingMediaBase {
   pendingId: string;
   inspectionId: string;
+  /** The report whose findings the record belongs to; absent means the primary report (and records queued before reports were addressed). The drain only uploads a record into its own report's document. */
+  reportId?: string;
   blob: Blob;
   createdAt: number;
 }

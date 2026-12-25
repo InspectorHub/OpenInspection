@@ -150,7 +150,16 @@ that report instead of the primary one, and
 "reportId": "..." }` replaces that report's snapshot instead of the
 inspection's, so structural edits while editing an applied-template report
 never overwrite the primary structure; naming the primary report writes the
-inspection snapshot, which is its structure. A snapshot that declares an
+inspection snapshot, which is its structure. Findings are addressed the same
+way: the editor opens one report (`?reportId=` on the edit page), its
+collaborative document is that report's own (the collab routes take
+`?reportId=`, absent meaning the primary report), and
+`GET /api/inspections/:id/results?reportId=...` /
+`POST /api/inspections/:id/results/batch` with a `reportId` in the body read
+and write only that report's findings. A report id that is not on the
+inspection answers 404 on each of these, never the primary report. The
+publication lock follows the report being written, so a draft ancillary
+report stays editable while the primary is published. A snapshot that declares an
 official (statutory) form is read-only: the write is refused with 403 based
 on the stored snapshot being replaced, whichever report it belongs to; a
 report with no structure of its own renders the inspection snapshot, so that
@@ -492,7 +501,8 @@ Returns `400` if no valid fields are provided or `status` is not a recognised va
 ---
 
 #### `GET /api/inspections/:id/results`
-Get the field data collected for an inspection.
+Get the field data collected for one report of an inspection: the report
+named by `?reportId=...`, or the primary report when none is named.
 
 **Response:**
 ```json

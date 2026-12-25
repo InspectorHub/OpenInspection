@@ -181,7 +181,10 @@ describe('connectResultsDoc host contract', () => {
         await tick();
         expect(host.stores[0]?.name).toBe('results-insp/odd id');
         expect(resultsDocName('x')).toBe('results-x');
-        expect(host.wsUrl).toHaveBeenCalledWith('insp/odd id', null);
+        // A named ancillary report keeps its own offline store, so its edits
+        // never merge into the primary report's document (and the reverse).
+        expect(resultsDocName('x', 'rep-sewer')).toBe('results-x-rep-sewer');
+        expect(host.wsUrl).toHaveBeenCalledWith('insp/odd id', null, undefined);
         expect(FakeSocket.instances[0]?.url).toBe('wss://host.test/collab/insp/odd id');
         destroy();
     });

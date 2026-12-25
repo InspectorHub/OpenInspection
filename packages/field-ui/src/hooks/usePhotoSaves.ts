@@ -36,6 +36,7 @@ export function usePhotoSaves(args: {
   collabDoc: Y.Doc | null;
   dataSource: FieldDataSource;
   inspectionId: string;
+  reportId?: string;
   setInspection: ReturnType<typeof useInspectionState>["setInspection"];
   setSessionCoverCrop: Dispatch<SetStateAction<{ key: string; crop: StoredCoverCrop } | null>>;
 }) {
@@ -46,6 +47,7 @@ export function usePhotoSaves(args: {
     collabDoc,
     dataSource,
     inspectionId,
+    reportId,
     setInspection,
     setSessionCoverCrop,
   } = args;
@@ -84,6 +86,7 @@ export function usePhotoSaves(args: {
       const rec: PendingMediaRecord = {
         pendingId: crypto.randomUUID(),
         inspectionId: String(inspectionId),
+        ...(reportId ? { reportId } : {}),
         kind: "crop",
         blob,
         meta: { findingKey: fk, itemId, photoIndex, photoKey: originalKey, crop: cropTransform, ...(sectionId ? { sectionId } : {}) },
@@ -119,7 +122,7 @@ export function usePhotoSaves(args: {
         if (res.ok) { followCover(resolvePhotoDisplayKey(current), res.key, true); bindingSetPhotoCrop(collabDoc, fk, originalKey, res.key, cropTransform, current as PhotoEntry); }
       });
     },
-    [patchItemPhotos, followCover, inspectionId, collabDoc, docFindingKey, getItemPhotos, dataSource],
+    [patchItemPhotos, followCover, inspectionId, reportId, collabDoc, docFindingKey, getItemPhotos, dataSource],
   );
 
   /* #181 — collab-aware annotation save. Returns true when it HANDLED the save (collab is ON); the caller then skips
@@ -142,6 +145,7 @@ export function usePhotoSaves(args: {
       const rec: PendingMediaRecord = {
         pendingId: crypto.randomUUID(),
         inspectionId: String(inspectionId),
+        ...(reportId ? { reportId } : {}),
         kind: "annotate",
         blob,
         meta: { findingKey: fk, itemId, photoIndex, photoKey: originalKey, nodesJson, ...(sectionId ? { sectionId } : {}) },
@@ -171,7 +175,7 @@ export function usePhotoSaves(args: {
       });
       return true;
     },
-    [collabDoc, followCover, docFindingKey, getItemPhotos, inspectionId, dataSource],
+    [collabDoc, followCover, docFindingKey, getItemPhotos, inspectionId, reportId, dataSource],
   );
 
   return { performPhotoCropSave, performPhotoAnnotationSave };

@@ -34,6 +34,8 @@ export interface DiscardedCopyNoticeProps {
     /** The latest discard, or null when there is none to show. */
     notice: DiscardedCopyNotice | null;
     inspectionId: string;
+    /** The report whose discarded copy this is; absent means the primary report. */
+    reportId?: string;
     /** The live Y.Doc; null in read-only, where review is read-only too (no recovery, no restore). */
     doc: Y.Doc | null;
     /** The editor's current in-memory results map (the live `to` side of a compare). */
@@ -41,7 +43,7 @@ export interface DiscardedCopyNoticeProps {
     onDismiss: () => void;
 }
 
-export function DiscardedCopyNotice({ notice, inspectionId, doc, currentResults, onDismiss }: DiscardedCopyNoticeProps) {
+export function DiscardedCopyNotice({ notice, inspectionId, reportId, doc, currentResults, onDismiss }: DiscardedCopyNoticeProps) {
     const dataSource = useFieldDataSource();
     const session = dataSource.session();
     const timeZone = session.timeZone ?? "UTC";
@@ -87,11 +89,11 @@ export function DiscardedCopyNotice({ notice, inspectionId, doc, currentResults,
     // notice for the same loss then stays until it is dealt with there.
     const clearBackup = useCallback(async () => {
         try {
-            await dataSource.collab.clearDiscardedBackup?.(inspectionId);
+            await dataSource.collab.clearDiscardedBackup?.(inspectionId, reportId);
         } catch (e) {
             console.error("Discarded-copy clear failed:", e);
         }
-    }, [dataSource, inspectionId]);
+    }, [dataSource, inspectionId, reportId]);
 
     // Keeping the current version is a decision too: the copy is no longer
     // wanted, so the slot goes with the notice instead of lingering for a
@@ -109,7 +111,7 @@ export function DiscardedCopyNotice({ notice, inspectionId, doc, currentResults,
         setCompareDiffs([]);
         setBackupUpdate(null);
         try {
-            const slot = await reader(inspectionId);
+            const slot = await reader(inspectionId, reportId);
             if (!slot) throw new Error("backup slot is empty");
             const backupDoc = new Y.Doc();
             try {
@@ -126,7 +128,7 @@ export function DiscardedCopyNotice({ notice, inspectionId, doc, currentResults,
         } finally {
             setCompareBusy(false);
         }
-    }, [canReview, reader, inspectionId, currentResults]);
+    }, [canReview, reader, inspectionId, reportId, currentResults]);
 
     const handleRestoreWhole = useCallback(async () => {
         if (!doc || !backupUpdate || restoring) return;

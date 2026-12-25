@@ -16,6 +16,12 @@ import { REPORT_STATUS, isReportPublished } from '../status/report-status';
 import { reportEditState } from './report-lock';
 import { latestVersionSql } from './published-state';
 
+export {
+    resolveAddressedReport,
+    resolveAddressedResultsRow,
+    resolveAddressedTemplateSnapshot,
+} from './addressed-report';
+
 /**
  * Every deliverable on one order, in the order a person would read them.
  *
@@ -57,6 +63,7 @@ export async function resolvePrimaryReportId(
         .get();
     return row?.id ?? null;
 }
+
 
 /**
  * Give an inspection its PRIMARY report.
