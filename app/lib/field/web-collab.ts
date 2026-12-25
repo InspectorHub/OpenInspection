@@ -9,7 +9,7 @@
  */
 import type * as Y from "yjs";
 import { IndexeddbPersistence } from "y-indexeddb";
-import { connectResultsDoc, resultsDocName } from "@core/field-ui/collab/results-doc-connection";
+import { connectResultsDoc, encodeStoreSegment, resultsDocName } from "@core/field-ui/collab/results-doc-connection";
 import type {
     ResultsDocPersistence,
 } from "@core/field-ui/collab/results-doc-connection";
@@ -101,14 +101,15 @@ export const webCollabHost: ResultsDocHost = {
 
 /**
  * Erase one inspection's persisted results docs from this browser profile:
- * the primary report's, and every ancillary report's (`results-<id>--<reportId>`
+ * the primary report's, and every ancillary report's (`results-v2.<id>.<reportId>`
  * and its lineage/backup siblings), which only enumeration can find — the
  * purge is not told which reports were opened here. Enumeration is
  * best-effort: where it is unavailable the primary names still go.
  */
 export async function webClearResultsData(inspectionId: string): Promise<void> {
     const known = [resultsDocName(inspectionId), lineageDbName(inspectionId), discardedDbName(inspectionId)];
-    const prefixes = known.map((name) => `${name}--`);
+    const segment = encodeStoreSegment(inspectionId);
+    const prefixes = [`results-v2.${segment}.`, `results-gen-v2.${segment}.`, `results-discarded-v2.${segment}.`];
     let enumerated: string[] = [];
     try {
         const databases = await indexedDB.databases();

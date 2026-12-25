@@ -30,11 +30,21 @@ export const MSG_RESTORE = 2;
  * keeps loading; a named ancillary report gets its own store, or its
  * offline edits would merge into the primary report's document.
  */
+/**
+ * One id segment of an ancillary store name, encoded so the `.` separator
+ * can never appear inside it: `encodeURIComponent` alone leaves `-`, `.`
+ * and a few marks bare, and inspection ids may contain `--`, so a plain
+ * `results-<insp>--<report>` name for one inspection's ancillary report
+ * could equal another inspection's primary store name.
+ */
+export function encodeStoreSegment(id: string): string {
+    return encodeURIComponent(id).replace(/[-.!'()*]/g, (ch) => '%' + ch.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0'));
+}
+
 export function resultsDocName(inspectionId: string, reportId?: string): string {
-    // The double dash separates the report suffix from the inspection id:
-    // a single dash would let one inspection's ancillary store collide with
-    // another inspection's primary store when ids contain hyphens.
-    return reportId ? `results-${inspectionId}--${encodeURIComponent(reportId)}` : 'results-' + inspectionId;
+    return reportId
+        ? `results-v2.${encodeStoreSegment(inspectionId)}.${encodeStoreSegment(reportId)}`
+        : 'results-' + inspectionId;
 }
 
 /** WebSocket close code the results document uses for "this report is published" (the socket twin of HTTP 409 REPORT_PUBLISHED). */

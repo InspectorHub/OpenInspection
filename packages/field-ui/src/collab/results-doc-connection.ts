@@ -25,7 +25,7 @@ import { MSG_GENERATION, backUpStale, countFindings, judgeLineage, judgementBasi
 
 import { MSG_SYNC, MSG_RESTORE, REPORT_PUBLISHED_CLOSE_CODE, resultsDocName, warnLineage } from './results-doc-connection-framing';
 import { createReconnector } from './results-doc-reconnect';
-export { reconnectDelayMs, resultsDocName } from './results-doc-connection-framing';
+export { encodeStoreSegment, reconnectDelayMs, resultsDocName } from './results-doc-connection-framing';
 export type { ResultsDocHandle, ResultsDocPersistence, ConnectOptions, DiscardedCopyNotice } from './results-doc-connection-types';
 import type { ResultsDocHandle, ConnectOptions } from './results-doc-connection-types';
 
