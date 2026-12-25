@@ -34,7 +34,16 @@ describe("TemplateEditLayout — #522", () => {
   it("desktop: rail, item column and editor side by side, no trigger bar or drawers", () => {
     const { container } = render(<Harness layout="desktop" />);
 
-    expect(container.querySelector('[data-layout="desktop"]')).toBeTruthy();
+    const root = container.querySelector('[data-layout="desktop"]')!;
+    // Side by side means a row, in rail -> items -> editor order; a stacked
+    // or reordered layout must not pass as desktop.
+    expect(root.className).toContain("flex");
+    expect(root.className).not.toContain("flex-col");
+    const rail = screen.getByText("rail column");
+    const column = screen.getByText("item column");
+    const editor = screen.getByText("editor surface");
+    expect(rail.compareDocumentPosition(column) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(column.compareDocumentPosition(editor) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByText("rail column")).toBeTruthy();
     expect(screen.getByText("item column")).toBeTruthy();
     expect(screen.getByText("editor surface")).toBeTruthy();
@@ -46,7 +55,12 @@ describe("TemplateEditLayout — #522", () => {
   it("tablet: item pane beside the editor, sections behind the named trigger", () => {
     const { container } = render(<Harness layout="tablet" />);
 
-    expect(container.querySelector('[data-layout="tablet"]')).toBeTruthy();
+    const root = container.querySelector('[data-layout="tablet"]')!;
+    expect(root.className).toContain("flex");
+    expect(root.className).not.toContain("flex-col");
+    // Item pane first, editor after it: beside, not stacked.
+    expect(screen.getByText("item pane").compareDocumentPosition(screen.getByText("editor surface"))
+      & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByText("item pane")).toBeTruthy();
     expect(screen.getByText("editor surface")).toBeTruthy();
     expect(screen.queryByText("rail column")).toBeNull();
@@ -69,6 +83,10 @@ describe("TemplateEditLayout — #522", () => {
     expect(screen.queryByText("rail column")).toBeNull();
     expect(screen.queryByText("item pane")).toBeNull();
 
+    // The phone bar carries the data-mobile-nav mark so floating notices
+    // lift above it instead of covering its labels.
+    expect(document.documentElement.hasAttribute("data-mobile-nav")).toBe(true);
+
     const nav = screen.getByRole("navigation", { name: "Template sections and items" });
     // The bar carries the safe-area inset so its labels clear the home
     // indicator; it is in flow, so it never covers the editor.
@@ -81,6 +99,15 @@ describe("TemplateEditLayout — #522", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Items" }));
     expect(screen.getByRole("dialog", { name: "Items" }).textContent).toContain("item drawer");
+  });
+
+  it("clears the data-mobile-nav mark when the phone nav unmounts, and never sets it on desktop", () => {
+    const phone = render(<Harness layout="phone" />);
+    expect(document.documentElement.hasAttribute("data-mobile-nav")).toBe(true);
+    phone.unmount();
+    expect(document.documentElement.hasAttribute("data-mobile-nav")).toBe(false);
+    render(<Harness layout="desktop" />);
+    expect(document.documentElement.hasAttribute("data-mobile-nav")).toBe(false);
   });
 
   it("phone trigger bar uses template labels, not the inspection editor's preview/theme tabs", () => {

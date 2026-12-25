@@ -12,7 +12,7 @@
 // authoring has no theme drawer to open. The drawers themselves are the
 // shared MobileBottomDrawer, and the lists inside them are the shared
 // SectionRail / ItemList in their fullWidth / pane forms (wired by the route).
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { MobileBottomDrawer } from "@core/field-ui/components/MobileBottomDrawer";
 import type { EditorLayout } from "@core/field-ui/hooks/useBreakpoint";
 import { m } from "~/paraglide/messages";
@@ -52,8 +52,26 @@ function TriggerIcon({ id }: { id: "sections" | "items" }) {
   );
 }
 
+/** Mounted phone navs; the page mark is set by the first, removed by the last. */
+let mountedPhoneNavs = 0;
+
 export function TemplateEditLayout(props: TemplateEditLayoutProps) {
   const { layout, drawer, onDrawerChange } = props;
+
+  // While the phone trigger bar is on screen the document carries
+  // `data-mobile-nav`, the same mark the inspection editor's mobile nav sets:
+  // theme.css lifts floating notices (`--ih-toast-bottom`) above the bar so
+  // they never cover its labels.
+  const phone = layout === "phone";
+  useEffect(() => {
+    if (!phone) return;
+    mountedPhoneNavs += 1;
+    document.documentElement.setAttribute("data-mobile-nav", "");
+    return () => {
+      mountedPhoneNavs -= 1;
+      if (mountedPhoneNavs === 0) document.documentElement.removeAttribute("data-mobile-nav");
+    };
+  }, [phone]);
 
   if (layout === "desktop") {
     return (

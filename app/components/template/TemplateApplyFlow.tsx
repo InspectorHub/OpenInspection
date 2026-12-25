@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ConfirmDialog } from "@core/field-ui/components/ConfirmDialog";
 import { m } from "~/paraglide/messages";
 import { ApplyTemplateModal } from "./ApplyTemplateModal";
@@ -24,6 +24,12 @@ export function useTemplateApplyFlow(input: {
   const [applyModalOpen, setApplyModalOpen] = useState(false);
   const [dirtyPrompt, setDirtyPrompt] = useState(false);
   const [applyAfterSave, setApplyAfterSave] = useState(false);
+  // The save result as it stood when this intent was armed. Only a NEW
+  // result may cancel it: an error left over from an earlier save is still
+  // sitting in `saveResult` while `onSave` opens the route's cleanup dialog
+  // without submitting, and treating that stale error as this save's failure
+  // dropped the intent — the template then saved and Apply never opened.
+  const armedSaveResult = useRef<typeof saveResult>(undefined);
 
   function requestApply() {
     if (dirty || saving) setDirtyPrompt(true);
@@ -31,12 +37,13 @@ export function useTemplateApplyFlow(input: {
   }
   function saveThenApply() {
     setDirtyPrompt(false);
+    armedSaveResult.current = saveResult;
     setApplyAfterSave(true);
     if (!saving) onSave();
   }
   useEffect(() => {
     if (!applyAfterSave || saving) return;
-    if (saveResult?.error) { setApplyAfterSave(false); return; }
+    if (saveResult !== armedSaveResult.current && saveResult?.error) { setApplyAfterSave(false); return; }
     if (!dirty && saveResult?.ok) {
       setApplyAfterSave(false);
       setApplyModalOpen(true);

@@ -119,12 +119,20 @@ export function retiredKeyHits(src) {
         .replace(/const RETIRED_(?:SECTION|ITEM)_KEYS = \[[^\]]*\] as const;/g, '');
     const hits = [];
     for (const key of RETIRED_KEYS) {
-        // Member-shaped only: an interface/zod member at line start, an
-        // allowlist entry alone on its line, or a serializer assignment.
-        // A bare quoted 'number' is the numeric item TYPE, not the retired
-        // display-number key, and must not trip this.
+        // Member-shaped only, wherever the member sits: an interface/zod
+        // member or object key (quoted or not) after a brace, semicolon,
+        // comma or line start — `{ ...; icon?: string }` and an inline
+        // spread `{ icon: s.icon }` count, not just line-start members —
+        // a computed key (`['icon'] =`, `["icon"]:`), an allowlist entry
+        // alone on its line, or a serializer assignment. A bare quoted
+        // 'number' is the numeric item TYPE, not the retired display-number
+        // key, and must not trip this: it is a VALUE (`type: 'number'`,
+        // `z.literal('number')`), never followed by the colon a key carries.
         const declaration = new RegExp(
-            `^[ \\t]*${key}\\??[ \\t]*:|^[ \\t]*'${key}',[ \\t]*$|\\.${key}[ \\t]*=`,
+            `(?:^|[{;,(])[ \\t]*['"]?${key}['"]?\\??[ \\t]*:`
+            + `|\\[[ \\t]*['"]${key}['"][ \\t]*\\][ \\t]*[:=]`
+            + `|^[ \\t]*['"]${key}['"],[ \\t]*$`
+            + `|\\.${key}[ \\t]*=`,
             'gm',
         );
         for (const match of clean.matchAll(declaration)) {

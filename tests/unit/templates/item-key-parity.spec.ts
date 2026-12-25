@@ -92,6 +92,17 @@ describe('stale skips and retired keys (#523)', () => {
         expect(retiredKeyHits('  defaultScope: z.string(),')).toHaveLength(1);
     });
 
+    it('retiredKeyHits flags quoted, computed and mid-line declarations', () => {
+        expect(retiredKeyHits("interface S {\n  'icon'?: string;\n}")).toHaveLength(1);
+        expect(retiredKeyHits('interface S {\n  "identifier": string;\n}')).toHaveLength(1);
+        expect(retiredKeyHits("base['icon'] = item.icon;")).toHaveLength(1);
+        expect(retiredKeyHits('const x = { ["number"]: 1 };')).toHaveLength(1);
+        // Mid-line members: a one-line type literal and an inline spread.
+        expect(retiredKeyHits('type S = { id: string; icon?: string };')).toHaveLength(1);
+        expect(retiredKeyHits('const s = { ...(x ? { icon: x.icon } : {}) };')).toHaveLength(1);
+        expect(retiredKeyHits('const s = { id, applicableTo: x };')).toHaveLength(1);
+    });
+
     it('retiredKeyHits accepts prose, the strip list, and the numeric item type', () => {
         // The deletion may be explained in comments; the ingress strip list
         // is the one allowed declaration; 'number' as an item TYPE is live.
@@ -99,5 +110,8 @@ describe('stale skips and retired keys (#523)', () => {
         expect(retiredKeyHits("const RETIRED_SECTION_KEYS = ['applicableTo', 'icon'] as const;")).toEqual([]);
         expect(retiredKeyHits("type: z.literal('number'),")).toEqual([]);
         expect(retiredKeyHits("const ITEM_TYPES = ['rich', 'number'] as const;")).toEqual([]);
+        // The numeric type as a value, mid-line and in a switch, is not a key.
+        expect(retiredKeyHits("const x = { type: 'number', label: 'Age' };")).toEqual([]);
+        expect(retiredKeyHits("switch (t) { case 'number': break; }")).toEqual([]);
     });
 });

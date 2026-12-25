@@ -245,8 +245,12 @@ one.
   for an implementation whose `pl-6` is being overridden.
 - **Outline numbers (`A`, `A.1`, `A.1.a`) are derived and never stored.** There
   is no author-written display number to compete with them — that field was
-  deleted with the other retired template settings (#523), and an older
-  document still carrying one has it stripped on arrival. The derived badge is suppressed when a label *already prints that exact
+  deleted with the other retired template settings (#523). The strip runs
+  only at ingress — template create, template update, and migration-bundle
+  import; reading a stored template returns its document unchanged, so an
+  already-stored document is cleaned when it is next saved or imported, not
+  on read (stored documents from before the deletion were rewritten once by
+  the 2026-12-08 data migration). The derived badge is suppressed when a label *already prints that exact
   enumerator* — a statutory item's text is the authority's printed wording and is not
   ours to edit, so a derived `A` beside `A. Foundations` would read `AA. Foundations` on
   every row at once. Suppression is conditional on equality, so a label whose own

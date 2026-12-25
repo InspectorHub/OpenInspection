@@ -232,6 +232,12 @@ function TemplateEditPageBody() {
       commercialSubtype,
       ratingSystem,
       sections: currentSections,
+      // Both summary flags ride the submitted payload below, so they belong
+      // in the submitted baseline too: omitting them re-baselined them to
+      // false while the editor still held true, leaving the editor dirty
+      // forever after a successful save (and stalling apply-after-save).
+      ncSummary,
+      summaryPage,
     }));
     submit(
       {

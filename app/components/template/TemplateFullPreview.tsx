@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { ReportSectionBlock } from "~/components/portal/sections/report/ReportSectionBlock";
 import { m } from "~/paraglide/messages";
 import {
+  previewAnnotationKey,
   templateDraftToReportSections,
   type PreviewAnnotation,
 } from "./template-preview-adapter";
@@ -68,7 +69,7 @@ function TemplateFullPreview({
           repairItems={{}}
           onToggleRepairItem={() => {}}
           renderItemAnnotation={(item) => {
-            const annotation = preview.annotations.get(item.id);
+            const annotation = preview.annotations.get(previewAnnotationKey(section.id, item.id));
             return annotation ? <AnnotationChips annotation={annotation} /> : null;
           }}
         />
@@ -103,6 +104,9 @@ function AnnotationChips({ annotation }: { annotation: PreviewAnnotation }) {
         : m.templates_preview_tab_limitations(),
       title: comment.title,
     }));
+  }
+  if (annotation.defaultRecommendation) {
+    chips.push(`${m.templates_item_default_recommendation()}: ${annotation.defaultRecommendation}`);
   }
   if (chips.length === 0 && !annotation.description) return null;
   return (

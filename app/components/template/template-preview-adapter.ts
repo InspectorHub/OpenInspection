@@ -46,6 +46,18 @@ export interface PreviewAnnotation {
   attributes: string[];
   /** Default-included information/limitations comments, by tab and title. */
   defaultComments: Array<{ tab: "information" | "limitations"; title: string }>;
+  /**
+   * The template's default recommendation. An annotation, not the report
+   * item's `recommendation`: report assembly only surfaces a stored
+   * recommendation or one inferred from included defects, so putting this
+   * in the finding field would preview a badge an untouched report lacks.
+   */
+  defaultRecommendation: string | null;
+}
+
+/** Item ids are section-local, so annotations key on section + item. */
+export function previewAnnotationKey(sectionId: string, itemId: string): string {
+  return `${sectionId}\u0000${itemId}`;
 }
 
 export interface TemplatePreviewData {
@@ -57,8 +69,11 @@ function annotationFor(item: TemplateItem, ratingOptions: string[], defaultRatin
   const choices = [...(item.options?.choices ?? [])];
   if (item.options?.unit) choices.push(item.options.unit);
   const defaultComments: PreviewAnnotation["defaultComments"] = [];
+  // Tabs are rich-item data. A non-rich item may still carry them in memory
+  // (a type switch parks them in `richStash` only at save), and the saved
+  // report renders none of them — so the preview must not either.
   for (const tab of ["information", "limitations"] as const) {
-    for (const comment of item.tabs?.[tab] ?? []) {
+    for (const comment of item.type === "rich" ? item.tabs?.[tab] ?? [] : []) {
       if (comment.default) defaultComments.push({ tab, title: comment.title });
     }
   }
@@ -76,6 +91,7 @@ function annotationFor(item: TemplateItem, ratingOptions: string[], defaultRatin
       return words.length > 0 ? `${attr.name} (${words.join(", ")})` : attr.name;
     }),
     defaultComments,
+    defaultRecommendation: item.defaultRecommendation ?? null,
   };
 }
 
@@ -94,9 +110,16 @@ export function templateDraftToReportSections(
     alwaysPageBreak: section.alwaysPageBreak === true,
     items: section.items.map((item): ReportItem => {
       const levels = item.type === "rich" ? resolveItemLevels(ratingSystem.levels, item) : [];
-      const defaultLevel = levels.find((l) => l.id === ratingSystem.defaultLevelId) ?? levels[0];
+      // Custom levels use their option words as ids, so the standard default
+      // (id "S", label "Satisfactory") only matches a custom item by LABEL.
+      const standardDefault = ratingSystem.levels.find((l) => l.id === ratingSystem.defaultLevelId);
+      const defaultLevel = levels.find((l) => l.id === ratingSystem.defaultLevelId)
+        ?? (standardDefault?.label
+          ? levels.find((l) => l.label?.trim().toLowerCase() === standardDefault.label?.trim().toLowerCase())
+          : undefined)
+        ?? levels[0];
       annotations.set(
-        item.id,
+        previewAnnotationKey(section.id, item.id),
         annotationFor(item, levels.flatMap((l) => (l.label ? [l.label] : [])), defaultLevel?.label ?? null),
       );
       return {
@@ -110,10 +133,10 @@ export function templateDraftToReportSections(
         severityBucket: defaultLevel?.severity ?? "other",
         notes: null,
         photos: [],
-        recommendation: item.defaultRecommendation ?? null,
+        recommendation: null,
         unit: item.options?.unit ?? null,
         resolvedTabs: {
-          defects: (item.tabs?.defects ?? []).map((defect) => ({
+          defects: (item.type === "rich" ? item.tabs?.defects ?? [] : []).map((defect) => ({
             id: defect.id,
             title: defect.title,
             included: defect.default === true,

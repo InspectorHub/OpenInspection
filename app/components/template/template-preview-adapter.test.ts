@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { templateDraftToReportSections } from "./template-preview-adapter";
+import { previewAnnotationKey, templateDraftToReportSections } from "./template-preview-adapter";
 import type { RatingSystem, TemplateSection } from "./types";
 
 const RATING_SYSTEM: RatingSystem = {
@@ -78,7 +78,7 @@ describe("templateDraftToReportSections (#519)", () => {
       ratingColor: "#22c55e",
       notes: null,
       photos: [],
-      recommendation: "Licensed roofer",
+      recommendation: null,
     });
   });
 
@@ -100,7 +100,7 @@ describe("templateDraftToReportSections (#519)", () => {
     const { sections, annotations } = templateDraftToReportSections(SECTIONS, RATING_SYSTEM);
     const flashing = sections[0].items[1];
     expect(flashing.parentId).toBe("covering");
-    expect(annotations.get("flashing")).toMatchObject({
+    expect(annotations.get(previewAnnotationKey("roof", "flashing"))).toMatchObject({
       ratingOptions: ["Good", "Bad"],
       customRating: true,
     });
@@ -108,25 +108,69 @@ describe("templateDraftToReportSections (#519)", () => {
 
   it("annotates authoring facts the report has no field for", () => {
     const { annotations } = templateDraftToReportSections(SECTIONS, RATING_SYSTEM);
-    expect(annotations.get("covering")).toMatchObject({
+    expect(annotations.get(previewAnnotationKey("roof", "covering"))).toMatchObject({
       description: "Check the shingles.",
       required: true,
       safety: true,
       type: null,
       ratingOptions: ["Satisfactory", "Defect"],
       defaultRatingLabel: "Satisfactory",
+      defaultRecommendation: "Licensed roofer",
       defaultComments: [
         { tab: "information", title: "Material noted" },
         { tab: "limitations", title: "Snow covered" },
       ],
     });
-    expect(annotations.get("material")).toMatchObject({
+    expect(annotations.get(previewAnnotationKey("roof", "material"))).toMatchObject({
       type: "select",
       choices: ["Asphalt", "Metal"],
       attributes: ["Layers (1, 2)"],
       ratingOptions: [],
       defaultRatingLabel: null,
     });
+  });
+
+  it("keys annotations by section and item, so a repeated item id keeps both", () => {
+    const sections: TemplateSection[] = [
+      { id: "a", title: "A", items: [{ id: "x", label: "X in A", type: "rich", required: true }] },
+      { id: "b", title: "B", items: [{ id: "x", label: "X in B", type: "text" }] },
+    ];
+    const { annotations } = templateDraftToReportSections(sections, RATING_SYSTEM);
+    expect(annotations.get(previewAnnotationKey("a", "x"))).toMatchObject({ required: true, type: null });
+    expect(annotations.get(previewAnnotationKey("b", "x"))).toMatchObject({ required: false, type: "text" });
+  });
+
+  it("matches a custom item's default level by the standard default's label", () => {
+    // Custom words are the level ids, so id "S" never matches; the label
+    // "Satisfactory" does, and it is not the first option here.
+    const sections: TemplateSection[] = [{
+      id: "s", title: "S",
+      items: [{
+        id: "i", label: "Item", type: "rich",
+        ratingOptions: ["Defect", "Satisfactory"],
+        ratingCustom: { defectOptions: ["Defect"] },
+      }],
+    }];
+    const { sections: out, annotations } = templateDraftToReportSections(sections, RATING_SYSTEM);
+    expect(out[0].items[0]).toMatchObject({ rating: "Satisfactory", ratingLabel: "Satisfactory" });
+    expect(annotations.get(previewAnnotationKey("s", "i"))?.defaultRatingLabel).toBe("Satisfactory");
+  });
+
+  it("renders no rich tabs for a non-rich item still carrying them in memory", () => {
+    const sections: TemplateSection[] = [{
+      id: "s", title: "S",
+      items: [{
+        id: "i", label: "Item", type: "text",
+        tabs: {
+          information: [{ id: "info-1", title: "Noted", comment: "x", default: true }],
+          limitations: [],
+          defects: [{ id: "def-1", title: "Broken", comment: "y", default: true }],
+        },
+      }],
+    }];
+    const { sections: out, annotations } = templateDraftToReportSections(sections, RATING_SYSTEM);
+    expect(out[0].items[0].resolvedTabs?.defects).toEqual([]);
+    expect(annotations.get(previewAnnotationKey("s", "i"))?.defaultComments).toEqual([]);
   });
 
   it("does not fake a rating for a non-rich item", () => {
