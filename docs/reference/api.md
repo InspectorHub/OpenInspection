@@ -140,7 +140,12 @@ their path shape suggests. The one exception in this group is
 Applies a template to an existing inspection as a new **ancillary** report — the
 inspection is not overwritten, and one inspection can carry several reports.
 Body: `{ "templateId": "...", "title"?: "..." }`. The template must belong to
-the caller's workspace and the inspection must be in their visible set.
+the caller's workspace and the inspection must be in their visible set. The
+saved template schema is frozen onto the new report
+(`reports.template_snapshot`, rating standard embedded), so the report's
+checklist is the applied template's even when the inspection was created from
+another template; `GET /api/inspections/:id/report-data?reportId=...` renders
+that report instead of the primary one.
 Returns `{ "success": true, "data": { "reportId": "..." } }`. Available to
 owner, manager and inspector; a restricted inspector cannot reach an
 inspection outside their scope.

@@ -17,7 +17,8 @@
  */
 import { and, eq, isNull } from 'drizzle-orm';
 import type { DrizzleD1Database } from 'drizzle-orm/d1';
-import { inspectionResults, reports } from '../../lib/db/schema';
+import { inspectionResults, reports, templates } from '../../lib/db/schema';
+import { Errors } from '../../lib/errors';
 import { sha256Hex } from '../../lib/sha256';
 import { RENDER_VERSION } from '../../lib/pdf';
 
@@ -72,6 +73,113 @@ export async function resolveRenderedReportId(
         ))
         .get();
     return primary?.id ?? null;
+}
+
+/** The rendered report's own template facts, when it carries any (#519). */
+export interface RenderedReportTemplate {
+    templateId: string | null;
+    templateSnapshot: unknown;
+}
+
+/**
+ * The `reports` row a render is for, projected to its template facts.
+ * Tenant- and inspection-scoped: a report id naming another inspection's
+ * deliverable answers null, never that deliverable's structure.
+ */
+export async function loadRenderedReportTemplate(
+    db: Db,
+    tenantId: string,
+    inspectionId: string,
+    reportId: string | null,
+): Promise<RenderedReportTemplate | null> {
+    if (!reportId) return null;
+    const row = await db
+        .select({ templateId: reports.templateId, templateSnapshot: reports.templateSnapshot })
+        .from(reports)
+        .where(and(
+            eq(reports.tenantId, tenantId),
+            eq(reports.inspectionId, inspectionId),
+            eq(reports.id, reportId),
+        ))
+        .get();
+    return row ?? null;
+}
+
+/**
+ * #519 — which template snapshot shapes a report render.
+ *
+ * A report applied from its own template carries that template's snapshot
+ * (`reports.template_snapshot`) and it wins over the inspection's: the
+ * inspection was created from a different template, and rendering its
+ * checklist under the applied report's title is the defect this fixes.
+ *
+ * A PINNED published version is the exception. What it froze is what the
+ * client was sent, so the frozen inspection snapshot decides — a version
+ * published before reports carried snapshots keeps rendering the structure
+ * it was delivered with, and a version published after carries the report
+ * snapshot inside its frozen inspection copy (see `buildSnapshotJson`).
+ *
+ * An unreadable report snapshot (not an object with a sections array) does
+ * not win: falling back to the inspection's structure beats rendering an
+ * empty checklist from a corrupt column.
+ */
+export function preferReportTemplateSnapshot(args: {
+    pinned: boolean;
+    reportSnapshot: unknown;
+    inspectionSnapshot: unknown;
+}): unknown {
+    if (args.pinned) return args.inspectionSnapshot;
+    const parsed = typeof args.reportSnapshot === 'string'
+        ? safeParseJson(args.reportSnapshot)
+        : args.reportSnapshot;
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+        && Array.isArray((parsed as { sections?: unknown }).sections)) {
+        return parsed;
+    }
+    return args.inspectionSnapshot;
+}
+
+/**
+ * Resolve a render's template choice in one read: the snapshot that shapes
+ * it, whether the report's own snapshot won, and the template row whose
+ * default appearance applies. A NAMED report that is not on this inspection
+ * answers like a missing one, never with another deliverable's structure.
+ */
+export async function resolveReportTemplateChoice(
+    db: Db,
+    tenantId: string,
+    inspectionId: string,
+    /** The report the caller named, if any. */
+    namedReportId: string | undefined,
+    renderedReportId: string | null,
+    pinned: boolean,
+    inspection: { templateId?: string | null; templateSnapshot?: unknown },
+) {
+    const reportTemplate = await loadRenderedReportTemplate(db, tenantId, inspectionId, renderedReportId);
+    if (namedReportId && !reportTemplate) throw Errors.NotFound('Report not found');
+    const chosenSnapshot = preferReportTemplateSnapshot({
+        pinned,
+        reportSnapshot: reportTemplate?.templateSnapshot,
+        inspectionSnapshot: inspection.templateSnapshot,
+    });
+    const reportSnapshotWins = chosenSnapshot !== inspection.templateSnapshot;
+    const templateIdForStyle = reportSnapshotWins
+        ? reportTemplate?.templateId ?? inspection.templateId
+        : inspection.templateId;
+    const template = templateIdForStyle
+        ? await db.select().from(templates)
+            .where(and(eq(templates.id, templateIdForStyle), eq(templates.tenantId, tenantId)))
+            .get()
+        : null;
+    return { chosenSnapshot, reportSnapshotWins, template: template ?? null };
+}
+
+function safeParseJson(raw: string): unknown {
+    try {
+        return JSON.parse(raw) as unknown;
+    } catch {
+        return null;
+    }
 }
 
 /**

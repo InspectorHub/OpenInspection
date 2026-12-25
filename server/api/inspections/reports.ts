@@ -22,9 +22,6 @@
 // their professional liability, and a role gate that kept inspectors out would
 // mean the person who is liable for the words cannot write them.
 import { createRoute, z } from '@hono/zod-openapi';
-import { and, eq } from 'drizzle-orm';
-import { inspectionResults, reports, templates } from '../../lib/db/schema';
-import { REPORT_STATUS } from '../../lib/status/report-status';
 import { requireVisibleInspection, resolveInspectionScope } from '../../lib/inspection/visibility';
 import { createApiRouter } from '../../lib/openapi-router';
 import { requireRole } from '../../lib/middleware/rbac';
@@ -37,6 +34,7 @@ import {
     ReportNarrativePayloadSchema,
 } from '../../lib/validations/report-narrative.schema';
 import { withMcpMetadata } from '../../lib/route-metadata-standards';
+import { createReportFromTemplate } from '../../lib/inspection/apply-template';
 
 const ReportParam = z.object({
     id: z.string().min(1).describe('Inspection the report belongs to.'),
@@ -74,7 +72,7 @@ const createReportRoute = createRoute(withMcpMetadata({
         404: { description: 'No such inspection in this company' },
     },
     operationId: 'createInspectionReportFromTemplate',
-    description: 'Creates an additional (ancillary) report on an existing inspection from a template. Nothing is overwritten: one inspection can carry several reports. The new report starts in progress with the template id recorded; findings are not copied.',
+    description: 'Creates an additional (ancillary) report on an existing inspection from a template. Nothing is overwritten: one inspection can carry several reports. The new report starts in progress with the template id recorded and the saved template schema frozen onto it as its template snapshot, so its checklist is the applied template\u2019s even when the inspection was created from another template; findings are not copied.',
 }, { scopes: ['write'], tier: 'extended' }));
 
 const getNarrativeRoute = createRoute(withMcpMetadata({
@@ -134,34 +132,15 @@ app.openapi(createReportRoute, async (c) => {
     // An inspector restricted to their own inspections answers an out-of-scope
     // id exactly like a missing one — never a report they cannot open.
     await requireVisibleInspection(db, await resolveInspectionScope(c), tenantId, id);
-    const tpl = await db.select({ id: templates.id }).from(templates)
-        .where(and(eq(templates.id, templateId), eq(templates.tenantId, tenantId))).get();
-    if (!tpl) {
+    const ratingSystem = c.var.services.ratingSystem;
+    const reportId = await createReportFromTemplate(db, {
+        tenantId, inspectionId: id, templateId, title,
+        embedStandard: (t, tplId, schema, rsId) =>
+            ratingSystem.embedCreationStandard(t, tplId, schema, rsId),
+    });
+    if (!reportId) {
         return c.json({ success: false as const, error: { code: 'BAD_REQUEST', message: 'Unknown template for this workspace' } }, 400);
     }
-    const reportId = crypto.randomUUID();
-    const now = new Date();
-    await db.insert(reports).values({
-        id: reportId,
-        tenantId,
-        inspectionId: id,
-        kind: 'ancillary',
-        inspectionServiceId: null,
-        templateId,
-        title: title ?? 'Template report',
-        status: REPORT_STATUS.IN_PROGRESS,
-        createdAt: now,
-    });
-    // Findings are written by UPDATEing a results row keyed to this report;
-    // without one the new report would read the primary report's findings.
-    await db.insert(inspectionResults).values({
-        id: crypto.randomUUID(),
-        tenantId,
-        inspectionId: id,
-        reportId,
-        data: {},
-        lastSyncedAt: now,
-    });
     auditFromContext(c, 'inspection.report_created', 'inspection', {
         entityId: id,
         metadata: { reportId, templateId },

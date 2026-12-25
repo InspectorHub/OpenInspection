@@ -1,0 +1,1 @@
+ALTER TABLE `reports` ADD `template_snapshot` text;

@@ -1,5 +1,5 @@
 import { eq, and } from 'drizzle-orm';
-import { inspections, templates } from '../../lib/db/schema';
+import { inspections } from '../../lib/db/schema';
 import { loadPinnedSnapshot } from '../../lib/report-snapshot';
 import { logger } from '../../lib/logger';
 import { freezeInspection, freezeResultsRow, frozenPresentation } from '../../lib/report-freeze';
@@ -13,7 +13,7 @@ import { buildReportOutline } from '../../lib/report-outline';
 import { resolveProfile } from '../../lib/report-style/resolve';
 import type { Deviation } from '../../lib/pca-deviations';
 import { resolveCoverUrl, requireTemplateSnapshot } from './shared';
-import { reportContentHash, resolveRenderedReportId, resolveResultsRow, type TranslationIdentity } from './report-grain';
+import { reportContentHash, resolveRenderedReportId, resolveReportTemplateChoice, resolveResultsRow, type TranslationIdentity } from './report-grain';
 import { resolveReportPdfFooterContext, type ReportPdfFooterContext } from './report-pdf-footer';
 import { InspectionSubService } from './base';
 import { resolveReportTier } from '../../lib/report-tier';
@@ -138,9 +138,9 @@ export class InspectionReportService extends InspectionSubService {
         if (!liveInspection || liveInspection.deletedAt) throw Errors.NotFound('Inspection not found'); // binned: nobody reads it (#610)
         const inspection = freezeInspection(liveInspection, pinned);
 
-        const template = inspection.templateId
-            ? await db.select().from(templates).where(and(eq(templates.id, inspection.templateId), eq(templates.tenantId, tenantId))).get()
-            : null;
+        // #519 — a report applied from its own template renders that template's snapshot (report-grain).
+        const { chosenSnapshot, reportSnapshotWins, template } = await resolveReportTemplateChoice(
+            db, tenantId, inspectionId, reportId, renderedReportId, pinned !== null, inspection);
         const resultsRow = freezeResultsRow(await resolveResultsRow(db, tenantId, inspectionId, renderedReportId), pinned);
 
         // Spec 5B — the v2 schema shapes now live in `./report-schema-types`.
@@ -161,9 +161,7 @@ export class InspectionReportService extends InspectionSubService {
         // filled in, and did so silently. A missing snapshot is an invariant
         // violation and fails loudly with the inspection id.
         const inspectionSnapshot = requireTemplateSnapshot(
-            inspection as { id: string; templateId?: string | null; templateSnapshot?: unknown },
-            tenantId,
-        );
+            { ...inspection, templateSnapshot: chosenSnapshot }, tenantId);
         const rawSchema: unknown = inspectionSnapshot;
         // Support both formats: { sections: [...] } and flat array of items
         const schemaData: SchemaData = Array.isArray(rawSchema)
@@ -288,6 +286,8 @@ export class InspectionReportService extends InspectionSubService {
         // (agent.schema.ts), the private `internalNotes` and the commercial `price`, are removed here as well; the response for a
         // report link is built from the field lists in server/lib/report-link-response.ts.
         const publicInspection = { ...inspection, inspectorName };
+        // #519 — the payload carries the snapshot that shaped the sections (the editor loader reads it).
+        if (reportSnapshotWins) (publicInspection as { templateSnapshot?: unknown }).templateSnapshot = chosenSnapshot;
         delete (publicInspection as Partial<typeof publicInspection>).internalNotes;
         delete (publicInspection as Partial<typeof publicInspection>).price;
         return {

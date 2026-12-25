@@ -10,10 +10,10 @@ from the Drizzle definitions in `server/lib/db/schema/` — the two that
 | | |
 |---|---|
 | Tables | 121 |
-| Columns | 1365 |
+| Columns | 1366 |
 | Indexes (excluding primary keys) | 270 |
 | Database foreign keys (all legacy, frozen) | 51 |
-| Columns carrying a source comment | 630 (46%) |
+| Columns carrying a source comment | 631 (46%) |
 
 **Tables without `tenant_id`.** Every table holding tenant data must carry it —
 `npm run gate -- tenant-scope` is the gate. These are the tables that are not *about*
@@ -2355,7 +2355,7 @@ neither is left blank. `[more]` marks a column whose source comment runs past
 
 ## `reports`
 
-<sub>server/lib/db/schema/inspection/reports.ts · 13 columns · primary key `id`</sub>
+<sub>server/lib/db/schema/inspection/reports.ts · 14 columns · primary key `id`</sub>
 
 > One order, several reports. A standard inspection publishes today and the radon report publishes on Thursday, each with its own document, signature chain and notification — without the client waiting on the slowest one.
 
@@ -2374,6 +2374,7 @@ neither is left blank. `[more]` marks a column whose source comment runs past
 | `notified_at` | integer |  |  |  | When a publish of THIS report actually raised a notification. Not the same instant as `published_at`, and that difference is the whole point: a standard report and a sewer scope finished in one sitting are one delivery to the client, so the second publish coalesces into the first and leaves this … **[more]** |
 | `sort_order` | integer | NN | `0` |  | Presentation order within one order. Reports are generated from the sold service lines, and the sequence a tenant put their catalogue in is the sequence they think of the work in — an ordering by `created_at` alone ties when several rows are written in the same millisecond, which is exactly what … |
 | `inspector_narrative` | text |  |  |  | The inspector's own prose about this deliverable AS A WHOLE — the paragraph a reader meets before the section-by-section findings. **[more]** |
+| `template_snapshot` | text |  |  |  | #519 — the template structure THIS report was created from, frozen at apply time (the saved template schema with its rating standard embedded, mirroring `inspections.template_snapshot` for the primary report). **[more]** |
 
 **Indexes**
 

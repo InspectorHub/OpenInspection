@@ -10,7 +10,7 @@ import { RATING_PRESETS } from "~/components/template/types";
 import type { RatingSystem } from "~/components/template/types";
 import { toEditorLevel, fromEditorLevel } from "~/lib/editor/rating-level-adapter";
 import { SectionAuthorHeader } from "~/components/template/SectionAuthorHeader";
-import { TemplateFullPreview } from "~/components/template/TemplateFullPreview";
+import { TemplatePreviewPane } from "~/components/template/TemplateFullPreview";
 import { SectionRail } from "@core/field-ui/components/editor-shared/SectionRail";
 import { ItemList } from "@core/field-ui/components/editor-shared/ItemList";
 import type { PropertyType, TemplateItem, TemplateSection } from "~/components/template/types";
@@ -28,7 +28,7 @@ import { useTemplateEditStructure } from "./template-edit-structure";
 import { deleteConfirmCopy, useTemplateDeletes } from "./template-edit-delete";
 import { ConfirmDialog } from "@core/field-ui/components/ConfirmDialog";
 import { AddItemTypeModal } from "@core/field-ui/components/editor/AddItemTypeModal";
-import { ApplyTemplateModal } from "~/components/template/ApplyTemplateModal";
+import { TemplateApplyDialogs, useTemplateApplyFlow } from "~/components/template/TemplateApplyFlow";
 import { TemplateEditHeader } from "~/components/template/TemplateEditHeader";
 import { TemplateEditRightRail } from "~/components/template/TemplateEditRightRail";
 import { TemplateEditOverlays } from "~/components/template/TemplateEditOverlays";
@@ -81,7 +81,6 @@ function TemplateEditPageBody() {
   // #518 — adding an item asks for label and type in one gesture, using the
   // same modal the inspection editor already ships.
   const [addModalOpen, setAddModalOpen] = useState(false);
-  const [applyModalOpen, setApplyModalOpen] = useState(false);
   const [ratingModalOpen, setRatingModalOpen] = useState(false);
   // Per-item rating editor (rating-model scheme v11.6, §8) — the modal
   // state lives here so both entries (item card ⋯ menu, "Custom items"
@@ -310,6 +309,8 @@ function TemplateEditPageBody() {
     onManualSave: handleSave,
   });
 
+  const applyFlow = useTemplateApplyFlow({ dirty, saving, saveResult: fetcherData, onSave: handleSave });
+
   // Rating-model scheme v11.6, §9 — the custom-items list's jump: open the
   // item in its section and show its properties.
   function jumpToCustomItem(sectionId: string, itemId: string) {
@@ -468,7 +469,7 @@ function TemplateEditPageBody() {
         onTogglePreview={() => setPreviewMode(!previewMode)}
         onOpenRatingSystem={() => setRatingModalOpen(true)}
         onSave={handleSave}
-        onApplyToInspection={() => setApplyModalOpen(true)}
+        onApplyToInspection={applyFlow.requestApply}
         saving={saving}
         dirty={dirty}
         propertyType={propertyType}
@@ -507,6 +508,10 @@ function TemplateEditPageBody() {
         </Banner>
       )}
       <div className="flex flex-1 overflow-hidden">
+        {previewMode ? (
+          <TemplatePreviewPane sections={sections} ratingSystem={ratingSystem} />
+        ) : (
+        <>
         {/* Section rail */}
         <SectionRail
           mode="author"
@@ -530,9 +535,7 @@ function TemplateEditPageBody() {
         {/* Item nav (center column) */}
         <div className="w-[280px] shrink-0 flex flex-col overflow-hidden">
           {section && <SectionAuthorHeader section={section} activeSection={activeSection} renameSection={renameSection} updateSections={updateSections} />}
-          {previewMode ? (
-            <div className="flex-1 overflow-y-auto p-3"><TemplateFullPreview sections={sections} /></div>
-          ) : section ? (
+          {section ? (
               <ItemList
                 mode="author"
                 items={section.items}
@@ -574,6 +577,8 @@ function TemplateEditPageBody() {
           onJumpToCustomItem={jumpToCustomItem}
           onCustomizeItem={(id) => setCustomizingItemId(id)}
         />
+        </>
+        )}
       </div>
 
       {/* #518 — add with label and type in one gesture, reusing the modal the
@@ -586,12 +591,7 @@ function TemplateEditPageBody() {
           setAddModalOpen(false);
         }}
       />
-      <ApplyTemplateModal
-        open={applyModalOpen}
-        onClose={() => setApplyModalOpen(false)}
-        templateId={id}
-        templateName={templateName}
-      />
+      <TemplateApplyDialogs flow={applyFlow} templateId={id} templateName={templateName} />
 
       {/* #483 — one confirm dialog for every delete on this route: section,
           item (leaf or subtree) and canned comment alike. */}
@@ -612,7 +612,7 @@ function TemplateEditPageBody() {
           open
           candidates={cleanupCandidates}
           onSave={submitAfterCleanup}
-          onCancel={() => setCleanupCandidates(null)}
+          onCancel={() => { setCleanupCandidates(null); applyFlow.cancelPendingApply(); }}
         />
       )}
 

@@ -51,6 +51,9 @@ export const getReportDataRoute = createRoute(withMcpMetadata({
     summary: 'Get structured report data',
     request: {
         params: z.object({ id: z.string().describe('Inspection id.') }),
+        query: z.object({
+            reportId: z.string().min(1).optional().describe('Which report of the inspection to render; absent means the primary report. A report applied from its own template renders that template\u2019s snapshot.'),
+        }),
     },
     responses: {
         200: {
@@ -63,7 +66,7 @@ export const getReportDataRoute = createRoute(withMcpMetadata({
         },
     },
     operationId: "listInspectionReportData",
-    description: "Return the structured report payload of an inspection: header facts, rating levels, rating counts and sections with their items."
+    description: "Return the structured report payload of an inspection: header facts, rating levels, rating counts and sections with their items. Pass reportId to render a specific report of the inspection instead of the primary one."
 }, { scopes: ['read'], tier: 'extended' }));
 
 /**

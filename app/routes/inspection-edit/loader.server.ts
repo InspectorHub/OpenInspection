@@ -20,6 +20,9 @@ import { readOptional } from "./loader-optional.server";
 export async function loader({ request, params, context }: Route.LoaderArgs) {
  const token = await requireToken(context, request);
  const id = params.id;
+ // #519 — `?reportId=` opens a specific report of the inspection (one applied
+ // from its own template carries its own snapshot); absent means primary.
+ const reportId = new URL(request.url).searchParams.get("reportId") || undefined;
 
  const api = createApi(context, { token });
  // What every inspection needs starts at once. The optional reads (units,
@@ -41,7 +44,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
  // (Batch C2, not this batch). The optional `scope` query flows through
  // hono/client once the route declares it.
  api.inspections[":id"].results.$get({ param: { id }, query: { scope: '_default' } }),
- api.inspections[":id"]["report-data"].$get({ param: { id } }),
+ api.inspections[":id"]["report-data"].$get({ param: { id }, query: reportId ? { reportId } : {} }),
  // Track H (C-12): tag library moved off the client-side fetch into the loader.
  api.tags.index.$get().catch(() => null),
  // tenantSlug for the "Preview full report" link (/report-view/:slug/:id).
@@ -80,7 +83,15 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
  // per-inspection column; fall back to the source template only for legacy
  // inspections that pre-date the snapshot column.
  // (May arrive as a JSON string — parsed below.)
- const rawSchema = (data?.inspection as Record<string, unknown>)?.templateSnapshot ||
+ // #519 — for a named report, report-data carries the snapshot that shaped
+ // its sections (the applied template's, when it has one); that wins over
+ // the inspection's own, or the editor would overlay B's sections onto A's
+ // attributes and descriptions.
+ const reportSnapshot = reportId
+ ? (((reportBody as Record<string, unknown>).data as Record<string, unknown> | undefined)?.inspection as Record<string, unknown> | undefined)?.templateSnapshot
+ : undefined;
+ const rawSchema = reportSnapshot ||
+ (data?.inspection as Record<string, unknown>)?.templateSnapshot ||
  data?.templateSnapshot ||
  (data?.template as Record<string, unknown>)?.schema;
  const snapshot = parseSnapshot(rawSchema);

@@ -24,6 +24,7 @@ import {
   PRINT_SECTION_HEADING_CLASS,
   REPORT_HEADING_STYLE,
   type FilterKey,
+  type ReportItem,
   type ReportPhoto,
   type ReportSection,
 } from "./types";
@@ -49,6 +50,13 @@ export interface ReportSectionBlockProps {
    * translation is broken discounts the notice too.
    */
   showingTranslation?: boolean;
+  /**
+   * #519 — authoring annotations under each item card, for the template
+   * editor's preview only: facts about the template (required, rating
+   * vocabulary, choices) that a client report has no field for. Absent on
+   * every client-facing render, which is byte-identical without it.
+   */
+  renderItemAnnotation?: (item: ReportItem) => ReactNode;
 }
 
 export function ReportSectionBlock({
@@ -62,6 +70,7 @@ export function ReportSectionBlock({
   repairItems,
   onToggleRepairItem,
   showingTranslation = false,
+  renderItemAnnotation,
 }: ReportSectionBlockProps) {
   // A TOC target — so it is namespaced per half. See report-half-scope.
   const anchorId = useAnchorId();
@@ -114,6 +123,7 @@ export function ReportSectionBlock({
                 selectedForRepair={!!repairItems[item.id]}
                 onToggleRepairItem={onToggleRepairItem}
               />
+              {renderItemAnnotation?.(item)}
               {descendantsOf(item.id).map((child) => (
                 <div
                   key={child.id}
@@ -136,6 +146,7 @@ export function ReportSectionBlock({
                     selectedForRepair={!!repairItems[child.id]}
                     onToggleRepairItem={onToggleRepairItem}
                   />
+                  {renderItemAnnotation?.(child)}
                 </div>
               ))}
             </div>
