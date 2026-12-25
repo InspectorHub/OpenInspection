@@ -176,6 +176,12 @@ describe('editor loader — a deleted or missing inspection has no editor', () =
         const request = new Request('https://acme.example.com/inspections/insp-1/edit?reportId=rep-elsewhere');
         await expect(loader(routeArgs(request, { params: { id: 'insp-1' }, context: CONTEXT })))
             .rejects.toMatchObject({ status: 404 });
+        // The named report must reach report-data as that report, not as the
+        // unnamed primary overlay.
+        expect(reportDataGet).toHaveBeenCalledWith({
+            param: { id: 'insp-1' },
+            query: { reportId: 'rep-elsewhere' },
+        });
     });
 
     it('CONTROL - the unnamed path still tolerates a failed report-data overlay', async () => {

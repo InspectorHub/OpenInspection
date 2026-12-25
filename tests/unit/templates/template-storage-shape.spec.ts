@@ -139,8 +139,17 @@ describe('stored shape of template documents', () => {
         const row = sqlite.prepare("SELECT template_snapshot AS snap FROM inspections WHERE id='insp'")
             .get() as { snap: string | null };
         expect(row.snap).toBeNull();
-        // A report that is not on this inspection is refused, not written.
+        // A report that exists but belongs to another inspection is refused,
+        // not written — an unknown id would only prove the not-found path.
+        sqlite.prepare('INSERT INTO inspections (id, tenant_id, property_address, date, created_at) VALUES (?,?,?,?,?)')
+            .run('insp-2', TENANT, '2 Main', '2026-01-01', Date.now());
+        sqlite.prepare(`INSERT INTO reports (id, tenant_id, inspection_id, kind, title, status, created_at)
+            VALUES (?,?,?,?,?,?,?)`)
+            .run('rep-elsewhere', TENANT, 'insp-2', 'ancillary', 'Template Elsewhere', 'in_progress', Date.now());
         await expect(svc2.updateTemplateSnapshot('insp', TENANT, V2, 'rep-elsewhere'))
             .rejects.toThrow(/not found/i);
+        const elsewhere = sqlite.prepare("SELECT template_snapshot AS snap FROM reports WHERE id='rep-elsewhere'")
+            .get() as { snap: string | null };
+        expect(elsewhere.snap).toBeNull();
     });
 });
