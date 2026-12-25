@@ -55,7 +55,7 @@ export function TemplateEditRightRail(props: TemplateEditRightRailProps) {
             The "Custom items" tab is template-level: it renders with no item
             selected, so the rail stays up while the owner works the list. */}
         {!previewMode && (selectedItem || rightRail === "custom") && (
-          <aside className="flex-1 border-l border-ih-border bg-ih-bg-card overflow-y-auto">
+          <aside className="flex-1 min-w-0 w-full lg:border-l border-ih-border bg-ih-bg-card overflow-y-auto">
             {/* Rail tabs */}
             <TabStrip
               tabs={[
@@ -68,7 +68,7 @@ export function TemplateEditRightRail(props: TemplateEditRightRailProps) {
               onChange={(id) => onRightRailChange(id as "properties" | "comments" | "preview" | "custom")}
             />
 
-            <div className="p-4 space-y-3 max-w-xl">
+            <div className="p-4 pb-[max(1rem,env(safe-area-inset-bottom))] space-y-3 max-w-xl">
               {rightRail === "custom" && (
                 <CustomItemsList
                   sections={allSections}

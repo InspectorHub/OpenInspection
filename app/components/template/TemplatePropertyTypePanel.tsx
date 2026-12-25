@@ -20,7 +20,7 @@ function propertyTypeLabel(value: PropertyType): string {
 export function TemplatePropertyTypePanel({ propertyType, commercialSubtype, onChange }: TemplatePropertyTypePanelProps) {
   const isCommercial = propertyType === "commercial";
   return (
-    <div className="flex items-center gap-4" data-testid="template-property-type-panel">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 min-w-0" data-testid="template-property-type-panel">
       <label className="flex items-center gap-2">
         <span className="text-[10px] font-bold uppercase tracking-widest text-ih-fg-3">{m.templates_property_type_label()}</span>
         <select
