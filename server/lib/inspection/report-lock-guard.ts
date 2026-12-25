@@ -23,7 +23,8 @@ import type { HonoConfig } from '../../types/hono';
 
 const INSPECTION_PATH = /^\/api\/inspections\/([^/]+)\//;
 const REPORT_NARRATIVE_PATH = /\/reports\/([^/]+)\/narrative$/;
-const TEMPLATE_SNAPSHOT_PATH = /^\/api\/inspections\/[^/]+\/template-snapshot$/;
+/** Writes that name their report in the body (`reportId`, absent = primary). */
+const BODY_REPORT_PATH = /^\/api\/inspections\/[^/]+\/(?:template-snapshot|report-translation)$/;
 
 export const publishedReportLockGuard: MiddlewareHandler<HonoConfig> = Object.assign(
     async (c: Context<HonoConfig>, next: () => Promise<void>) => {
@@ -33,17 +34,18 @@ export const publishedReportLockGuard: MiddlewareHandler<HonoConfig> = Object.as
         const tenantId = c.get('tenantId');
         if (!inspectionId || !tenantId || !isReportAuthoringPath(c.req.path)) return next();
         // A narrative is written to ONE named report, and a template-snapshot
-        // write names its report in the body (`reportId`, absent = primary):
-        // the lock must answer for the report being written, or a draft
-        // ancillary report is refused while the primary is published and a
-        // published ancillary one slips through once the primary reopens.
-        // Every other route addresses the inspection's primary report. The
-        // body is read the way the statutory snapshot guard reads it:
-        // `c.req.json()` caches, so the validator re-reads the cache, and a
-        // body that is not JSON names no report and falls to the primary,
-        // with the validator still answering for the malformed body itself.
+        // or report-translation write names its report in the body
+        // (`reportId`, absent = primary): the lock must answer for the report
+        // being written, or a draft ancillary report is refused while the
+        // primary is published and a published ancillary one slips through
+        // once the primary reopens. Every other route addresses the
+        // inspection's primary report. The body is read the way the
+        // statutory snapshot guard reads it: `c.req.json()` caches, so the
+        // validator re-reads the cache, and a body that is not JSON names no
+        // report and falls to the primary, with the validator still
+        // answering for the malformed body itself.
         let reportId = REPORT_NARRATIVE_PATH.exec(c.req.path)?.[1];
-        if (!reportId && TEMPLATE_SNAPSHOT_PATH.test(c.req.path)) {
+        if (!reportId && BODY_REPORT_PATH.test(c.req.path)) {
             const body: unknown = await c.req.json().catch(() => null);
             const raw = (body as { reportId?: unknown } | null)?.reportId;
             if (typeof raw === 'string' && raw.trim()) reportId = raw.trim();

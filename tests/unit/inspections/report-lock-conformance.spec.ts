@@ -241,6 +241,36 @@ describe('publish lock conformance', { timeout: 60_000 }, () => {
         expect((await stub(route).call(route.method, { snapshot: {} })).status).toBe(200);
     });
 
+    it('a report-translation write is locked by the report its body names, not the primary', async () => {
+        const route = guarded.find((r) => r.path === '/api/inspections/:id/report-translation') as RouteEntry;
+        await db.insert(schema.reports).values({
+            id: 'sewer', tenantId: 't1', inspectionId: 'abc', kind: 'ancillary', title: 'Sewer', status: 'in_progress', createdAt: new Date(),
+        });
+        const body = (reportId?: string) => ({ action: 'regenerate', locale: 'es-419', ...(reportId ? { reportId } : {}) });
+        // Primary published, ancillary still a draft: translating the ancillary
+        // report is allowed, the unnamed (primary) write is refused.
+        await setState('published');
+        const draftAncillary = stub(route);
+        expect((await draftAncillary.call(route.method, body('sewer'))).status).toBe(200);
+        expect(draftAncillary.reached()).toBe(true);
+        expect((await stub(route).call(route.method, body())).status).toBe(409);
+        // Primary reopened for editing (the order stays published), ancillary
+        // published: now the ancillary write is the refused one, for removal
+        // as well as regeneration — both write that report's translation.
+        await setState('editing');
+        await db.update(schema.reports).set({ status: 'published', publishedAt: new Date() })
+            .where(eq(schema.reports.id, 'sewer'));
+        const publishedAncillary = stub(route);
+        const refused = await publishedAncillary.call(route.method, body('sewer'));
+        expect(refused.status).toBe(409);
+        expect(refused.body.error?.code).toBe('REPORT_PUBLISHED');
+        expect(publishedAncillary.reached()).toBe(false);
+        const removePublished = stub(route);
+        expect((await removePublished.call(route.method, { action: 'remove', locale: 'es-419', reportId: 'sewer' })).status).toBe(409);
+        expect(removePublished.reached()).toBe(false);
+        expect((await stub(route).call(route.method, body())).status).toBe(200);
+    });
+
     it('an inspection with no report row falls back to the order status', async () => {
         await db.delete(schema.reports).where(eq(schema.reports.id, 'abc'));
         const route = guarded.find((r) => r.path === '/api/inspections/:id/inspector-signature') as RouteEntry;
