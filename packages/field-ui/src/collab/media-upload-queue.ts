@@ -122,6 +122,15 @@ export interface DrainSummary {
 const draining = new Set<string>();
 
 /**
+ * Drains asked for while one was already running, by drain key. They are not dropped: the running
+ * drain may belong to an editor that has since unmounted (a report switch), defer its swaps and
+ * stop, while the waiting call is the reopened report's editor asking to drain into its live
+ * document. Dropping it would leave the photos pending until a reload or reconnect, so the newest
+ * waiting call runs once the current drain releases the key.
+ */
+const waiting = new Map<string, Array<{ deps: DrainDeps; resolve: (s: DrainSummary) => void; reject: (e: unknown) => void }>>();
+
+/**
  * Records whose upload AND doc swap succeeded but whose local delete has not (yet). If the delete fails, the
  * record is still listed by the next drain; without this set that drain would upload the same blob a second
  * time and swap the doc entry again. Held for the session (module lifetime): after a reload the doc entry no
@@ -156,99 +165,121 @@ export async function enqueueMedia(store: PendingMediaStore, rec: PendingMediaRe
  * `onUploaded(rec, result)` then `store.delete(rec.pendingId)`; on a
  * failed upload, leave the record queued and continue. If `onUploaded` throws the
  * record is also kept (counted failed, not uploaded again this session) and the drain continues. Returns counts of
- * uploaded vs failed. Concurrent drains for the same report are coalesced
- * (the second returns `{ uploaded: 0, failed: 0 }`).
+ * uploaded vs failed. A drain asked for while one is running for the same report waits and then
+ * runs with the newest caller's callbacks (see `waiting`), so no trigger is ever dropped.
  */
 export async function drainMediaQueue(deps: DrainDeps): Promise<DrainSummary> {
-    const { inspectionId, reportId, store, uploader, onUploaded } = deps;
-
     // Coalescing is per report: one report's drain filters the sibling's
     // records out, so it must not also block the sibling's own drain.
-    const drainKey = `${inspectionId}\n${reportId ?? ''}`;
+    const drainKey = `${deps.inspectionId}\n${deps.reportId ?? ''}`;
     if (draining.has(drainKey)) {
-        return { uploaded: 0, failed: 0 };
+        return new Promise<DrainSummary>((resolve, reject) => {
+            const queue = waiting.get(drainKey) ?? [];
+            queue.push({ deps, resolve, reject });
+            waiting.set(drainKey, queue);
+        });
     }
     draining.add(drainKey);
+    try {
+        const summary = await drainOnce(deps);
+        // Calls that arrived while this drain ran: run the newest one's drain now that the key is
+        // free, and answer every waiter with it. A call arriving during that run queues the same way.
+        let queue = waiting.get(drainKey);
+        while (queue && queue.length > 0) {
+            waiting.delete(drainKey);
+            const newest = queue[queue.length - 1]!;
+            try {
+                const next = await drainOnce(newest.deps);
+                for (const waiter of queue) waiter.resolve(next);
+            } catch (error) {
+                for (const waiter of queue) waiter.reject(error);
+            }
+            queue = waiting.get(drainKey);
+        }
+        return summary;
+    } finally {
+        draining.delete(drainKey);
+    }
+}
+
+async function drainOnce(deps: DrainDeps): Promise<DrainSummary> {
+    const { inspectionId, reportId, store, uploader, onUploaded } = deps;
 
     let uploaded = 0;
     let failed = 0;
-    try {
-        // Oldest first, whatever order the store happens to list in.
-        // Only this report's records: swapping another report's photo into
-        // this document would put its findings in the wrong deliverable.
-        const pending = [...(await store.list(inspectionId))]
-            .filter((rec) => (rec.reportId ?? undefined) === (reportId ?? undefined))
-            .sort((a, b) => a.createdAt - b.createdAt);
-        for (const rec of pending) {
-            if (deps.shouldDrain && !deps.shouldDrain()) break;
-            if (swapFailed.has(rec.pendingId)) continue;
-            if (!swapped.has(rec.pendingId) && !refused.has(rec.pendingId)) {
-                let result: UploadResult | undefined;
-                try {
-                    result = await uploader.upload(rec);
-                } catch (error) {
-                    if (error instanceof PermanentUploadError) {
-                        // The host will never accept these bytes: report once, then stop carrying them.
-                        refused.add(rec.pendingId);
-                        try {
-                            deps.onRejected?.(rec, error.message);
-                        } catch (rejectionError) {
-                            if (rejectionError instanceof SwapDeferredError) {
-                                // The pending entry could not be dropped from a live document, so the
-                                // record stays queued and is judged again when that report is next
-                                // opened; deleting it here would strand the entry pending forever.
-                                refused.delete(rec.pendingId);
-                                failed += 1;
-                                break;
-                            }
-                            // A throwing host callback must not wedge the queue: the record is already refused, so it is
-                            // still deleted below and the drain moves on. Fixed wording only; the host's error text is
-                            // not echoed.
-                            console.error('A rejected-photo handler failed; the refused photo was still removed from the local queue:', rec.pendingId);
-                        }
-                    } else {
-                        // Upload failed — leave the record queued for the next drain.
-                        failed += 1;
-                        continue;
-                    }
-                }
-                if (result) {
-                    // Upload succeeded — swap the doc entry, then drop the local blob.
+    // Oldest first, whatever order the store happens to list in.
+    // Only this report's records: swapping another report's photo into
+    // this document would put its findings in the wrong deliverable.
+    const pending = [...(await store.list(inspectionId))]
+        .filter((rec) => (rec.reportId ?? undefined) === (reportId ?? undefined))
+        .sort((a, b) => a.createdAt - b.createdAt);
+    for (const rec of pending) {
+        if (deps.shouldDrain && !deps.shouldDrain()) break;
+        if (swapFailed.has(rec.pendingId)) continue;
+        if (!swapped.has(rec.pendingId) && !refused.has(rec.pendingId)) {
+            let result: UploadResult | undefined;
+            try {
+                result = await uploader.upload(rec);
+            } catch (error) {
+                if (error instanceof PermanentUploadError) {
+                    // The host will never accept these bytes: report once, then stop carrying them.
+                    refused.add(rec.pendingId);
                     try {
-                        onUploaded(rec, result);
-                    } catch (swapError) {
-                        if (swapError instanceof SwapDeferredError) {
-                            // The document is gone (a report switch destroyed it mid-upload): the swap
-                            // did not land anywhere durable, so the record stays queued for the next
-                            // drain of that report, and the drain stops. Not held for the session.
+                        deps.onRejected?.(rec, error.message);
+                    } catch (rejectionError) {
+                        if (rejectionError instanceof SwapDeferredError) {
+                            // The pending entry could not be dropped from a live document, so the
+                            // record stays queued and is judged again when that report is next
+                            // opened; deleting it here would strand the entry pending forever.
+                            refused.delete(rec.pendingId);
                             failed += 1;
                             break;
                         }
-                        // The bytes ARE on the server but the doc entry was not swapped, so it still says "pending". The
-                        // record is KEPT: deleting it would strand a placeholder with nothing to re-link it, and a photo
-                        // must never be lost. Held for this session so it is not uploaded again here; a later session
-                        // uploads and swaps it again, at the cost of a possible duplicate server copy. Counted failed;
-                        // the drain goes on. Fixed wording only; the host's error text is not echoed.
-                        swapFailed.add(rec.pendingId);
-                        failed += 1;
-                        console.error('An uploaded-photo handler failed; the photo stays in the local queue:', rec.pendingId);
-                        continue;
+                        // A throwing host callback must not wedge the queue: the record is already refused, so it is
+                        // still deleted below and the drain moves on. Fixed wording only; the host's error text is
+                        // not echoed.
+                        console.error('A rejected-photo handler failed; the refused photo was still removed from the local queue:', rec.pendingId);
                     }
-                    swapped.add(rec.pendingId);
-                    uploaded += 1;
+                } else {
+                    // Upload failed — leave the record queued for the next drain.
+                    failed += 1;
+                    continue;
                 }
             }
-            // A failed cleanup must not wedge the drain: the next drain re-attempts the delete only.
-            try {
-                await store.delete(rec.pendingId);
-                swapped.delete(rec.pendingId);
-                refused.delete(rec.pendingId);
-            } catch (error) {
-                deps.onCleanupFailed?.(rec, error);
+            if (result) {
+                // Upload succeeded — swap the doc entry, then drop the local blob.
+                try {
+                    onUploaded(rec, result);
+                } catch (swapError) {
+                    if (swapError instanceof SwapDeferredError) {
+                        // The document is gone (a report switch destroyed it mid-upload): the swap
+                        // did not land anywhere durable, so the record stays queued for the next
+                        // drain of that report, and the drain stops. Not held for the session.
+                        failed += 1;
+                        break;
+                    }
+                    // The bytes ARE on the server but the doc entry was not swapped, so it still says "pending". The
+                    // record is KEPT: deleting it would strand a placeholder with nothing to re-link it, and a photo
+                    // must never be lost. Held for this session so it is not uploaded again here; a later session
+                    // uploads and swaps it again, at the cost of a possible duplicate server copy. Counted failed;
+                    // the drain goes on. Fixed wording only; the host's error text is not echoed.
+                    swapFailed.add(rec.pendingId);
+                    failed += 1;
+                    console.error('An uploaded-photo handler failed; the photo stays in the local queue:', rec.pendingId);
+                    continue;
+                }
+                swapped.add(rec.pendingId);
+                uploaded += 1;
             }
         }
-    } finally {
-        draining.delete(drainKey);
+        // A failed cleanup must not wedge the drain: the next drain re-attempts the delete only.
+        try {
+            await store.delete(rec.pendingId);
+            swapped.delete(rec.pendingId);
+            refused.delete(rec.pendingId);
+        } catch (error) {
+            deps.onCleanupFailed?.(rec, error);
+        }
     }
 
     return { uploaded, failed };
