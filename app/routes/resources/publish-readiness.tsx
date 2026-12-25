@@ -13,11 +13,12 @@ import { createApi } from "~/lib/api-client.server";
 export async function loader({ request, context }: Route.LoaderArgs) {
     const token = await getToken(context, request);
     const id = new URL(request.url).searchParams.get("id") ?? "";
+    const reportId = new URL(request.url).searchParams.get("reportId") ?? undefined;
     if (!token || !id) return { readiness: null };
     const api = createApi(context, { token });
     try {
         const res = await api.inspections[":id"]["publish-readiness"].$get(
-            { param: { id } },
+            { param: { id }, query: reportId ? { reportId } : {} },
             { headers: { "x-token-relay": "1" } },
         );
         if (!res.ok) return { readiness: null };

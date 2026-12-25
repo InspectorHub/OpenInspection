@@ -158,7 +158,9 @@ collaborative document is that report's own (the collab routes take
 `POST /api/inspections/:id/results/batch` with a `reportId` in the body read
 and write only that report's findings; the item-photo routes (upload,
 attach, reorder, detach, revert, move, annotation, crop) and
-`GET /api/inspections/:id/recommendations` take the same `?reportId=`. A
+`GET /api/inspections/:id/recommendations` and
+`GET /api/inspections/:id/publish-readiness` take the same `?reportId=`,
+so the publish pre-flight judges the report being published. A
 report id that is not on the
 inspection answers 404 on each of these, never the primary report. The
 publication lock follows the report being written, so a draft ancillary

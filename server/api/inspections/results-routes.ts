@@ -259,9 +259,10 @@ export const aggregateRecommendationsRoute = createRoute(withMcpMetadata({
     },
     responses: {
         200: { content: { 'application/json': { schema: AggregatedRecommendationsResponseSchema } }, description: 'Aggregated recommendations' },
+        404: { description: 'The named report is not on this inspection' },
     },
     operationId: "listInspectionRecommendations",
-    description: "Flattens every repair item (recommendation) attached to the inspection's findings into one list, with each item's recommendation id, summary, contractor type, attach time, the finding it is attached to, and the stored low and high estimates (null when none), plus totals: the count and the sums of the low and high estimates. The same recommendation attached to the same finding is listed once; attached to two findings it is listed twice. Unlike the repair list this includes every attached recommendation and ignores whether the related defect is marked included. Not paginated. An inspection with no results, or an id not in this company, returns an empty list with zero totals rather than 404. Read-only. Available to owner, manager and inspector roles."
+    description: "Flattens every repair item (recommendation) attached to the inspection's findings into one list, with each item's recommendation id, summary, contractor type, attach time, the finding it is attached to, and the stored low and high estimates (null when none), plus totals: the count and the sums of the low and high estimates. The same recommendation attached to the same finding is listed once; attached to two findings it is listed twice. Unlike the repair list this includes every attached recommendation and ignores whether the related defect is marked included. Not paginated. With no report named, an inspection with no results, or an id not in this company, returns an empty list with zero totals rather than 404; a named report that is not on the inspection answers 404. Read-only. Available to owner, manager and inspector roles."
 }, { scopes: ['read'], tier: 'extended' }));
 
 // Design System 0520 subsystem E P1.3 — Publish pre-flight gates.

@@ -50,6 +50,10 @@ export function createWebFieldDataSource(parts: WebDataSourceParts): FieldDataSo
         }
         // Commands that write findings address the report this editor opened;
         // without the id the action would write the primary report instead.
+        // A restructure carries its own captured destination (absent means
+        // the primary report) and can run after a report switch, so the
+        // currently open report must not retarget it.
+        if (cmd.type === "restructure" || opts?.reportId) return realExecute(inspectionId, cmd, opts);
         return realExecute(inspectionId, cmd, { ...opts, ...(current.reportId ? { reportId: current.reportId } : {}) });
     };
     return {

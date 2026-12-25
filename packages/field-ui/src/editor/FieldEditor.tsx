@@ -323,7 +323,7 @@ export function FieldEditor({ data, readOnly = false, liveWhenReadOnly = true, i
  // The live document can close because the report was published from another tab or device: from then on the editor is read-only too.
  const [serverLocked, setServerLocked] = useState(false);
  // The latch describes a connection, and the page changing between read-only and editable replaces that connection.
- useEffect(() => { setServerLocked(false); }, [readOnly]);
+ useEffect(() => { setServerLocked(false); }, [readOnly, data.inspection.id, data.reportId]);
  // One editor instance per report: switching reports remounts, so no
  // queued finding, discarded-copy backup or version comparison from the
  // previous report can land in the next one's document.

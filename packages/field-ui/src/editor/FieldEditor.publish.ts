@@ -90,7 +90,7 @@ export function useEditorPublish(ctx: {
    // Track H (C-12): a fresh on-demand check through the host. It never rejects: `null` (the check could not
    // be made, or the host has none) falls through to publish, so a flaky readiness check never blocks the UX.
    // #50 — falling through is fine; HIDING the skip is not. Carry the null into the dialog as a notice.
-   const readiness = await dataSource.resources.publishReadiness?.check(String(state.inspection.id)) ?? null;
+   const readiness = await dataSource.resources.publishReadiness?.check(String(state.inspection.id), data.reportId) ?? null;
    setReadinessUnavailable(readiness === null);
    // IA-7: hard gaps block; soft gaps (below the tenant's required
    // threshold) surface as a yellow warning pass with "Publish anyway".

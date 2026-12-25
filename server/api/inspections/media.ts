@@ -17,6 +17,8 @@ import {
 } from '../../lib/validations/inspection.schema';
 import { withMcpMetadata } from '../../lib/route-metadata-standards';
 import { addressedReportQuery } from '../../lib/validations/inspection/addressed-report.schema';
+import { resolveAddressedReport } from '../../lib/inspection/reports';
+import { getDrizzle } from '../../lib/route-helpers';
 /**
  * Photo Upload
  *
@@ -248,6 +250,10 @@ app.openapi(uploadPhotoRoute, async (c) => {
     if (!file || !itemId) throw Errors.BadRequest('File and Item ID are required');
     if (targetType === 'defect' && !customId) throw Errors.BadRequest('customId is required when targetType=defect');
 
+    const { reportId } = c.req.valid('query');
+    if (reportId && !await resolveAddressedReport(getDrizzle(c), c.get('tenantId'), id, reportId)) {
+        throw Errors.NotFound('Report not found');
+    }
     const service = c.var.services.inspection;
     const key = await service.uploadPhoto(id, c.get('tenantId'), itemId, file);
     return c.json({ success: true, data: { key, targetType, itemId, customId } }, 200);

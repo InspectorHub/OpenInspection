@@ -5,7 +5,7 @@ import { inspections, tenantConfigs, tenants, agreementRequests } from '../../li
 import { isImportedAndArchivedSigned } from '../data-package/archived-evidence.service';
 import { Errors } from '../../lib/errors';
 import { applyAutoSignatureOnPublish, type AutoSignActor } from '../../lib/inspection/auto-sign';
-import { resolveAddressedResultsRow } from '../../lib/inspection/reports';
+import { resolveAddressedResultsRow, resolveAddressedTemplateSnapshot } from '../../lib/inspection/reports';
 import { markReportPublished, resolvePublishTargetReport } from '../../lib/inspection/report-notifications';
 import { announcePublish, wasReopenedForEditing } from './publish-notice';
 import { REPORT_STATUS } from '../../lib/status/report-status';
@@ -254,6 +254,8 @@ export class InspectionPublishService extends InspectionSubService {
          * Omitted by every other caller, which then loads it as before.
          */
         preloaded?: typeof inspections.$inferSelect,
+        /** The report being published; absent means the primary report. */
+        reportId?: string,
     ): Promise<PublishReadiness> {
         const db = this.getDrizzle();
 
@@ -262,15 +264,19 @@ export class InspectionPublishService extends InspectionSubService {
             .get();
         if (!inspection) throw Errors.NotFound('Inspection not found');
 
-        // Readiness is judged on the primary report's findings.
-        const { row: resultsRow } = await resolveAddressedResultsRow(db, tenantId, inspectionId);
+        // Readiness is judged on the addressed report's findings and structure.
+        const { row: resultsRow } = await resolveAddressedResultsRow(db, tenantId, inspectionId, reportId);
+        const addressedSnapshot = reportId
+            ? await resolveAddressedTemplateSnapshot(db, tenantId, inspectionId, reportId)
+            : undefined;
 
         // #307 — the per-inspection snapshot is REQUIRED, not preferred. This
         // used to fall back to the live template schema, so "may this report be
         // published" could be answered against a structure the inspector never
         // saw. A missing snapshot fails loudly with the inspection id instead.
         const schemaData: TemplateSchemaV2 = requireTemplateSnapshot(
-            inspection as { id: string; templateId?: string | null; templateSnapshot?: unknown },
+            { ...(inspection as { id: string; templateId?: string | null; templateSnapshot?: unknown }),
+                ...(addressedSnapshot != null ? { templateSnapshot: addressedSnapshot } : {}) },
             tenantId,
         );
 

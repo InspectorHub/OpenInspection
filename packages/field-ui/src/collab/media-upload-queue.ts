@@ -135,7 +135,7 @@ export async function enqueueMedia(store: PendingMediaStore, rec: PendingMediaRe
  * `onUploaded(rec, result)` then `store.delete(rec.pendingId)`; on a
  * failed upload, leave the record queued and continue. If `onUploaded` throws the
  * record is also kept (counted failed, not uploaded again this session) and the drain continues. Returns counts of
- * uploaded vs failed. Concurrent drains for the same inspection are coalesced
+ * uploaded vs failed. Concurrent drains for the same report are coalesced
  * (the second returns `{ uploaded: 0, failed: 0 }`).
  */
 export async function drainMediaQueue(deps: DrainDeps): Promise<DrainSummary> {

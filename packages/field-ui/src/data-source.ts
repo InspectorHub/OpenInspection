@@ -304,7 +304,7 @@ export interface FieldResources {
    * pre-flight. A non-null answer is the host's verdict, ready or not. Absent means the host has no
    * pre-flight and the publish dialog opens directly.
    */
-  publishReadiness?: { check(inspectionId: string): Promise<PublishReadiness | null> };
+  publishReadiness?: { check(inspectionId: string, reportId?: string): Promise<PublishReadiness | null> };
   /** The template picker's search. Typed from the existing route loader (see `TemplateSearchResult`). */
   templateSearch?: { search(input: { q: string; page: number }): Promise<TemplateSearchResult> };
   /**

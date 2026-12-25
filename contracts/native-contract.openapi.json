@@ -13651,6 +13651,17 @@
             "description": "Inspection identifier to evaluate for publish readiness",
             "name": "id",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Report whose readiness to evaluate; absent means the primary report."
+            },
+            "required": false,
+            "description": "Report whose readiness to evaluate; absent means the primary report.",
+            "name": "reportId",
+            "in": "query"
           }
         ],
         "responses": {

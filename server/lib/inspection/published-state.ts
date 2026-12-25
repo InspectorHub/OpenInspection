@@ -1,7 +1,8 @@
 /**
  * What a client sees of an inspection's report, and whether the inspector is editing it again: DERIVED, never stored.
  *
- * `publishedVersionNumber` is the latest signed version of the PRIMARY report while that report is out (the order's
+ * `publishedVersionNumber` is the latest signed version of the addressed report — the primary report for list reads,
+ * or the report a detail read names — while that report is out (the order's
  * `report_status` is `published`), and null otherwise: a draft, or a report that was retracted (its versions remain, but
  * clients see none of them). A published order whose primary report has no row yet (it is created on demand by "Edit and
  * republish") is still published: it reports the order's latest version and is not being edited again. `editingAgain` is true while a published report is open for "Edit and republish": clients keep
