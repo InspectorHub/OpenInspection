@@ -51,8 +51,13 @@ export type FieldCommand =
    * from the request when empty.
    */
   | { type: 'annotate'; itemId: string; photoIndex: number; nodes: string; image: Blob; sectionId?: string }
-  /** `collab` true also asks the live document to converge; a refused convergence answers `ok: false` with `error`. */
-  | { type: 'restructure'; snapshot: TemplateSnapshot; collab: boolean }
+  /**
+   * `collab` true also asks the live document to converge; a refused convergence answers `ok: false` with `error`.
+   * `reportId` names the report whose structure this snapshot is, captured when the edit is made: a queued
+   * restructure may only execute after the editor has navigated away, so the identity travels with the command
+   * rather than being read back from wherever the host happens to be at execution time. Absent = primary report.
+   */
+  | { type: 'restructure'; snapshot: TemplateSnapshot; collab: boolean; reportId?: string }
   | SaveStructureTemplateCommand
   | { type: 'add-statutory-instance'; groupId: string; index: number; fields: Record<string, unknown> }
   /** Absent keys mean "leave it alone", so a partial payload is safe. */

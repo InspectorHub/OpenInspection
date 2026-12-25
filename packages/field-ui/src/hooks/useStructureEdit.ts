@@ -27,6 +27,12 @@ export interface UseStructureEditOptions {
   /** The inspection's source template id (enables "save structure back to template"). */
   templateId?: string | null;
   /**
+   * The report being edited, when it is not the inspection's primary one.
+   * Captured into every restructure command at edit time, so a queued edit
+   * still lands on this report if it only executes after navigation away.
+   */
+  reportId?: string | null;
+  /**
    * Phase U (Batch C2a) — the active per-unit scope. `null`/undefined (default)
    * = the `_default` common scope, so the delete-impact tally is byte-identical
    * to before this change. When a unit is active, `itemImpact` reads the finding
@@ -132,6 +138,7 @@ export function useStructureEdit({
   collabEditing,
   results,
   templateId,
+  reportId = null,
   activeUnitId = null,
   onApply,
 }: UseStructureEditOptions): UseStructureEditReturn {
@@ -164,9 +171,12 @@ export function useStructureEdit({
       // recompute from the pre-first-op snapshot and silently drop the first.
       // The rawSnapshot effect reconciles back to server truth on revalidation.
       snapshotRef.current = next;
-      void submitRestructure({ type: "restructure", snapshot: next, collab: collabEditing });
+      void submitRestructure({
+        type: "restructure", snapshot: next, collab: collabEditing,
+        ...(reportId ? { reportId } : {}),
+      });
     },
-    [submitRestructure, collabEditing],
+    [submitRestructure, collabEditing, reportId],
   );
 
   // Delete-impact tally + StructureDeleteModal state lives in

@@ -105,6 +105,8 @@ export interface EditorData {
   outboundCoolingWindow: OutboundCoolingWindow | null;
   /** Null on legacy inspections created before every inspection got a results row. */
   resultId: string | null;
+  /** Named report open in the editor (absent = primary); structural edits carry it. */
+  reportId?: string;
   /** The layout band this device showed last time, if the host remembers it: the first frame renders in it, then the viewport decides. Absent means 'desktop'. */
   initialLayout?: 'phone' | 'tablet' | 'desktop';
 }

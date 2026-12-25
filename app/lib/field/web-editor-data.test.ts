@@ -22,7 +22,7 @@ describe("editorDataFromLoader", () => {
             [
                 "clientLocale", "commercialPresets", "compliance", "courtesyTranslationEnabled", "courtesyTranslationLocale",
                 "defectCategories", "initialLayout", "inspection", "nextPublishIsAmendment",
-                "outboundCoolingWindow", "pcaNarrative", "ratingLevels", "reopenedForEditing", "relianceText", "resultId", "results",
+                "outboundCoolingWindow", "pcaNarrative", "ratingLevels", "reopenedForEditing", "relianceText", "reportId", "resultId", "results",
                 "revisionStatus", "schema", "statutoryCoverage", "statutoryDetails", "tagLibrary", "templateSnapshot",
                 "unitInspectionMode", "unitProgress", "units",
             ].sort(),
@@ -30,6 +30,11 @@ describe("editorDataFromLoader", () => {
         expect(data.resultId).toBeNull();
         expect(data.nextPublishIsAmendment).toBe(true);
         expect(data.unitInspectionMode).toBe("per_unit");
+    });
+
+    it("carries the named report the loader opened, and leaves the primary unnamed", () => {
+        expect(editorDataFromLoader(loaderPayload({ reportId: "rep-ancillary" })).reportId).toBe("rep-ancillary");
+        expect(editorDataFromLoader(loaderPayload()).reportId).toBeUndefined();
     });
 
     it("carries the remembered layout band the loader read", () => {

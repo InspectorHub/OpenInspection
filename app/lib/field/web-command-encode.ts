@@ -81,14 +81,11 @@ export function encodeCommand(cmd: FieldCommand): EncodedCommand {
                 },
                 { image: asFile(cmd.image, "annotation.png") },
             );
-        case "restructure": {
-            // #519 — the editor URL names the report being edited
-            // (`?reportId=`); the structural write must stay scoped to it.
-            const reportId = typeof window !== "undefined"
-                ? new URLSearchParams(window.location.search).get("reportId") ?? undefined
-                : undefined;
-            return build("restructure", { snapshot: JSON.stringify(cmd.snapshot), collab: cmd.collab ? "1" : "0", reportId });
-        }
+        case "restructure":
+            // The command carries the report the edit was made on: a queued
+            // restructure can execute after the editor unmounts, when the
+            // URL no longer names that report.
+            return build("restructure", { snapshot: JSON.stringify(cmd.snapshot), collab: cmd.collab ? "1" : "0", reportId: cmd.reportId });
         case "save-structure-template":
             return cmd.mode === "new"
                 ? build("save-structure-template", { snapshot: JSON.stringify(cmd.snapshot), mode: "new", name: cmd.name })

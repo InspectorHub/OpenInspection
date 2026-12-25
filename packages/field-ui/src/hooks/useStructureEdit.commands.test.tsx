@@ -26,7 +26,7 @@ const raw = {
   ],
 };
 
-function setup(over: { collabEditing?: boolean; templateId?: string | null } = {}) {
+function setup(over: { collabEditing?: boolean; templateId?: string | null; reportId?: string | null } = {}) {
   const fake = createFakeDataSource({ data: createEmptyEditorData() });
   const calls: Array<{ cmd: FieldCommand; settle: (r: CommandResult<undefined>) => void }> = [];
   vi.spyOn(fake, 'execute').mockImplementation(((_id: string, cmd: FieldCommand) =>
@@ -43,6 +43,7 @@ function setup(over: { collabEditing?: boolean; templateId?: string | null } = {
         collabEditing: over.collabEditing ?? false,
         results: {},
         templateId: over.templateId ?? null,
+        reportId: over.reportId ?? null,
         onApply: (next) => applied.push(next.sections.map((s) => s.title)),
       }),
     { wrapper },
@@ -76,6 +77,21 @@ describe('useStructureEdit write paths', () => {
     await flush();
     // The last write on the wire is the last snapshot.
     expect(titles(calls[calls.length - 1]!.cmd)).toEqual(['C', 'B']);
+  });
+
+  it('captures the edited report into every restructure command, queued ones included', async () => {
+    const { calls, hook } = setup({ reportId: 'rep-ancillary' });
+    act(() => {
+      hook.result.current.renameSection('s1', 'A');
+      hook.result.current.renameSection('s2', 'B');
+    });
+    expect(calls[0]!.cmd).toMatchObject({ type: 'restructure', reportId: 'rep-ancillary' });
+    calls[0]!.settle({ ok: true });
+    await flush();
+    // The queued edit carries the identity from when it was made, so it
+    // still targets the ancillary report whenever it executes.
+    expect(calls[1]!.cmd).toMatchObject({ type: 'restructure', reportId: 'rep-ancillary' });
+    expect(titles(calls[1]!.cmd)).toEqual(['A', 'B']);
   });
 
   it('a failure of the first restructure does not lose the next one', async () => {

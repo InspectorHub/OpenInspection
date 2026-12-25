@@ -233,8 +233,9 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   const id = params.id;
   let snapshot: ReturnType<typeof JSON.parse>;
   try { snapshot = JSON.parse(String(formData.get("snapshot") ?? "{}")); } catch { return { ok: false as const, intent: "restructure", error: "The structure could not be read, so nothing was saved." }; }
-  // #519 — editing a named report (`?reportId=` on the editor URL, carried
-  // into the form by the command encoder) writes THAT report's snapshot;
+  // #519 — editing a named report (captured into the command when the edit
+  // was made, carried into the form by the encoder) writes THAT report's
+  // snapshot;
   // without the scope this PATCH would overwrite the primary structure
   // with the ancillary report's.
   const reportId = String(formData.get("reportId") ?? "") || new URL(request.url).searchParams.get("reportId") || undefined;

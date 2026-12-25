@@ -165,6 +165,7 @@ export function useEditorCore(ctx: {
    collabEditing: fieldSession.collabEditing,
    results: state.results,
    templateId: (state.inspection.templateId as string | null | undefined) ?? null,
+   reportId: data.reportId ?? null,
    // Phase U (Batch C2a) — scope the delete-impact tally to the active unit.
    activeUnitId,
    // Optimistic display refresh: structural edits POST + skip revalidation, so
