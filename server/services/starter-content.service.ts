@@ -43,9 +43,8 @@
  */
 
 import { drizzle } from 'drizzle-orm/d1';
-import { and, eq, isNotNull, isNull } from 'drizzle-orm';
+import { and, eq, isNotNull } from 'drizzle-orm';
 import {
-    templates,
     agreements,
     comments,
     eventTypes,
@@ -90,7 +89,7 @@ import { RECOMMENDATIONS } from './starter-content/fixtures/recommendations';
 import { RATING_SYSTEMS } from './starter-content/fixtures/rating-systems';
 import { seedMarketplaceLibraries } from './starter-content/seed-marketplace-libraries';
 import { seedRoleProfiles } from './seed/seed-role-profiles';
-import { isPristinePreRatingSystemCopy } from './starter-content/pristine-template-upgrade';
+import { seedInspectionTemplates } from './starter-content/seed-inspection-templates';
 
 import { CONTRACTOR_TYPES } from './starter-content/fixtures/contractor-types';
 
@@ -128,63 +127,10 @@ export async function seedStarterContent(
     await seedRoleProfiles(d, tenantId);
 
     // ── inspection templates ────────────────────────────────────────────
-    let inspectionTemplatesSeeded: number;
-    let inspectionTemplatesUpgraded = 0;
-    {
-        const existing = await d.select({
-            id: templates.id, name: templates.name, version: templates.version,
-            schema: templates.schema, ratingSystemId: templates.ratingSystemId,
-        }).from(templates)
-            .where(eq(templates.tenantId, tenantId)).all();
-        // Duplicate names are allowed, so keep every row per name: the
-        // missing check needs only presence, but the upgrade check below
-        // must see each copy — an edited duplicate must not shadow the
-        // pristine original.
-        const existingByName = new Map<string, typeof existing>();
-        for (const row of existing) {
-            const rowsForName = existingByName.get(row.name as string) ?? [];
-            rowsForName.push(row);
-            existingByName.set(row.name as string, rowsForName);
-        }
-        const rows = INSPECTION_TEMPLATES.filter(t => !existingByName.has(t.name)).map(t => ({
-            id:        crypto.randomUUID(),
-            tenantId,
-            name:      t.name,
-            version:   1,
-            schema:    t.schema,
-            createdAt: new Date(),
-        }));
-        await batchInsert(d, templates, rows);
-        inspectionTemplatesSeeded = rows.length;
-
-        // A copy seeded before the seeds embedded their rating system keeps
-        // the old schema if it is only ever skipped by name — and the sweep
-        // then stamps the workspace current, so it would never be offered
-        // again. Move a copy that is provably untouched to the current seed;
-        // anything the workspace edited (or chose a rating system for) is
-        // left exactly as it is. See pristine-template-upgrade.ts.
-        for (const seed of INSPECTION_TEMPLATES) {
-          for (const row of existingByName.get(seed.name) ?? []) {
-            if (row.ratingSystemId) continue;
-            if (!isPristinePreRatingSystemCopy(row.schema, seed.schema)) continue;
-            // Conditional on the row still being the one just checked: every
-            // template save increments `version`, so an edit (or a rating
-            // system choice) landing between the read above and this write
-            // makes the predicate miss instead of being overwritten.
-            const upgraded = await d.update(templates)
-                .set({ schema: seed.schema, version: (row.version as number) + 1 })
-                .where(and(
-                    eq(templates.id, row.id),
-                    eq(templates.tenantId, tenantId),
-                    eq(templates.version, row.version as number),
-                    isNull(templates.ratingSystemId),
-                ))
-                .returning({ id: templates.id })
-                .all();
-            if (upgraded.length > 0) inspectionTemplatesUpgraded++;
-          }
-        }
-    }
+    // Insert-if-missing, plus the pristine-copy upgrade; extracted for the
+    // file-size ceiling, like seedServices below.
+    const { seeded: inspectionTemplatesSeeded, upgraded: inspectionTemplatesUpgraded } =
+        await seedInspectionTemplates(d, tenantId, INSPECTION_TEMPLATES);
 
     // ── agreement templates ─────────────────────────────────────────────
     let agreementTemplatesSeeded = 0;
