@@ -14,7 +14,6 @@ import { r2Keys } from '../../lib/r2-keys';
 import { loadFrozenFileKeys } from '../../lib/report-snapshot';
 import { parseResultData } from '../../lib/inspection/results-data';
 
-export { parseResultData };
 
 /**
  * Loose-pool + Media Center slice of the inspection photo service.

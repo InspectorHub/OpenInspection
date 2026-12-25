@@ -349,7 +349,7 @@ describe('InspectionService — Media Center (Round-2 backlog #9)', () => {
     it('photo mutations store the results map itself, and a legacy double-encoded row is read and rewritten as the map', async () => {
         // The shape the old stringify-then-Drizzle write left behind: the JSON column
         // holds a string, so the row reads back as a string holding the map.
-        const legacy = { 'item-cover': { photos: [{ key: 'a' }, { key: 'b' }] }, 'item-panel': { photos: [] } };
+        const legacy: Record<string, { photos: Array<{ key: string }> }> = { 'item-cover': { photos: [{ key: 'a' }, { key: 'b' }] }, 'item-panel': { photos: [] } };
         await testDb.insert(schema.inspectionResults).values({
             id: 'res-legacy', tenantId: TENANT, inspectionId: INSPECTION_ID,
             data: JSON.stringify(legacy) as never, lastSyncedAt: new Date(),
