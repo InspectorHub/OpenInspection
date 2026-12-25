@@ -10,11 +10,11 @@ import { ServicesStep } from "./ServicesStep";
 
 afterEach(cleanup);
 
-function renderStep(catalog: Array<{ id: string; name: string; price?: number }>) {
+function renderStep(catalog: Array<{ id: string; name: string; price?: number }>, selected: string[] = ["s1"]) {
     return render(
         <ServicesStep
             serviceCatalog={catalog}
-            services={new Set<string>(["s1"])}
+            services={new Set<string>(selected)}
             priceOverrides={new Map<string, number>()}
             toggleService={vi.fn()}
             handlePriceOverrideChange={vi.fn()}
@@ -29,7 +29,16 @@ describe("ServicesStep — hidden prices", () => {
         expect(container.textContent).toContain("$150.00");
     });
 
-    it("offers no price field and no total when prices are absent", () => {
+    it("shows a $0.00 total for an empty selection, so continuing without services is confirmed at its price", () => {
+        const { container } = renderStep([{ id: "s1", name: "Radon Testing", price: 15000 }], []);
+        expect(container.textContent).toContain("Total:");
+        expect(container.textContent).toContain("$0.00");
+    });
+
+    it("offers no price field and no total when prices are absent, even empty", () => {
+        const empty = renderStep([{ id: "s1", name: "Radon Testing" }], []);
+        expect(empty.container.textContent).not.toContain("$0.00");
+        cleanup();
         const { container } = renderStep([{ id: "s1", name: "Radon Testing" }]);
         expect(container.textContent).toContain("Radon Testing");
         expect(container.querySelectorAll("input").length).toBe(0);

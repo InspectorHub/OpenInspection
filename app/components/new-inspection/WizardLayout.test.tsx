@@ -14,15 +14,16 @@ import { WizardLayout } from "./WizardLayout";
 
 afterEach(cleanup);
 
-function renderLayout(props: { busy?: boolean; blockedReason?: string | null }) {
+function renderLayout(props: { busy?: boolean; blockedReason?: string | null; nextLabel?: string; isLastStep?: boolean }) {
     return render(
         <WizardLayout
             steps={["property", "confirm"]}
             stepIdx={1}
             stepLabel={(s) => s}
             blockedReason={props.blockedReason ?? null}
+            nextLabel={props.nextLabel}
             busy={props.busy}
-            isLastStep
+            isLastStep={props.isLastStep ?? true}
             onBack={vi.fn()}
             onNext={vi.fn()}
             review={<div>review</div>}
@@ -52,5 +53,15 @@ describe("WizardLayout — submit-in-flight", () => {
         expect(btn.hasAttribute("disabled")).toBe(false);
         expect(btn.getAttribute("aria-busy")).toBe("true");
         expect(container.querySelector('[data-testid="wizard-next-spinner"]')).toBeTruthy();
+    });
+});
+
+describe("WizardLayout — next label", () => {
+    it("uses the override instead of Next, and never instead of Create", () => {
+        const { container } = renderLayout({ nextLabel: "Continue without services", isLastStep: false });
+        expect(createButton(container).textContent).toContain("Continue without services");
+        cleanup();
+        const last = renderLayout({ nextLabel: "Continue without services", isLastStep: true });
+        expect(createButton(last.container).textContent).not.toContain("Continue without services");
     });
 });

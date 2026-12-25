@@ -73,7 +73,9 @@ export function ServicesStep({
           invoice yet, so only tier 2 of the authority chain applies. */}
       {/* No catalogue prices at all means the viewer may not see money: no total, and
           no price field above (an override would be refused by the server). */}
-      {services.size > 0 && serviceCatalog.some((s) => typeof s.price === "number") && (
+      {/* Always shown when prices are visible, $0.00 included: an empty
+          selection is allowed, and its price is part of confirming it. */}
+      {serviceCatalog.some((s) => typeof s.price === "number") && (
         <div className="flex justify-end pt-1 border-t border-ih-border mt-2">
           <span className="text-[12px] font-bold text-ih-fg-2">
             {messages.newinsp_services_total()}{" "}

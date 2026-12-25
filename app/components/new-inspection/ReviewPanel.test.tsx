@@ -188,3 +188,39 @@ describe("ReviewPanel — schedule and holiday state from step 1 (#503)", () => 
         expect(screen.queryByText(/overlapping/i)).toBeNull();
     });
 });
+
+describe("ReviewPanel — empty services", () => {
+    it("states the empty selection as a warning row with its $0.00, jumping to Services", () => {
+        const onJump = vi.fn();
+        render(
+            <ReviewPanel
+                summary={{ ...FULL, services: null }}
+                scheduledIso="2026-07-25T09:00:00.000Z"
+                timeZone="UTC"
+                currentStep="confirm"
+                servicesEmpty
+                servicesTotalVisible
+                onJump={onJump}
+            />,
+        );
+        const row = screen.getByText(/No services selected/);
+        expect(row.textContent).toContain("$0.00");
+        fireEvent.click(row);
+        expect(onJump).toHaveBeenCalledWith("services");
+    });
+
+    it("omits the $0.00 for a viewer who may not see prices", () => {
+        render(
+            <ReviewPanel
+                summary={{ ...FULL, services: null }}
+                scheduledIso="2026-07-25T09:00:00.000Z"
+                timeZone="UTC"
+                currentStep="confirm"
+                servicesEmpty
+                onJump={vi.fn()}
+            />,
+        );
+        expect(screen.getByText(/No services selected/)).toBeTruthy();
+        expect(document.body.textContent).not.toContain("$0.00");
+    });
+});
