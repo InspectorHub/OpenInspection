@@ -171,6 +171,7 @@ export interface NotifyOptions {
  */
 export interface ExecuteOptions {
   idempotencyKey?: string;
+  reportId?: string; // the addressed report; absent means the primary report
 }
 
 export type {

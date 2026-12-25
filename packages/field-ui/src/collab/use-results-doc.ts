@@ -47,7 +47,13 @@ export type ResultsDocHost = Pick<ConnectOptions, 'persistence' | 'wsUrl' | 'sub
  */
 export function useResultsDoc(inspectionId: string | null, onSynced?: () => void, enabled = true, connectionKey = '', reportId?: string): ResultsDocHandle | null {
     const { collab } = useFieldDataSource();
-    const [handle, setHandle] = useState<ResultsDocHandle | null>(null);
+    // The handle is keyed by the connection it belongs to: between a report
+    // switch rendering and the effect reconnecting, the previous report's
+    // document must not be handed to the new report's editor.
+    const connectionId = `${inspectionId ?? ''}\n${reportId ?? ''}\n${enabled ? '1' : '0'}\n${connectionKey}`;
+    const [keyed, setKeyed] = useState<{ id: string; handle: ResultsDocHandle | null }>({ id: connectionId, handle: null });
+    const handle = keyed.id === connectionId ? keyed.handle : null;
+    const setHandle = (next: ResultsDocHandle | null) => setKeyed({ id: connectionId, handle: next });
 
     // Keep the latest onSynced without re-subscribing the connection.
     const onSyncedRef = useRef<(() => void) | undefined>(onSynced);

@@ -51,9 +51,11 @@ export async function action({ request, context }: Route.ActionArgs): Promise<Re
     try {
         if (kind === "photo") {
             const file = fd.get("file");
+            const reportId = text(fd, "reportId");
             if (!(file instanceof File)) return fail(400, "file is required");
             const res = await api.inspections[":id"].upload.$post({
                 param: { id: inspectionId },
+                query: reportId ? { reportId } : {},
                 form: { file, itemId },
             });
             return await relay(res);

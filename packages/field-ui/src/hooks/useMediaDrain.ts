@@ -166,7 +166,7 @@ export function useMediaDrain(
             setStatus((prev) => ({ ...prev, draining: false }));
             console.error('The offline photo queue could not be drained:', error);
         });
-    }, [dataSource, inspectionId]);
+    }, [dataSource, inspectionId, reportId]);
 
     // Drain when the network returns (in addition to the collab onSynced trigger).
     useEffect(

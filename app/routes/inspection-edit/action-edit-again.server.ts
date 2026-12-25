@@ -14,9 +14,9 @@ export type EditAgainActionResult =
  *
  * Same contract as `handleFollowupIntent`: `null` means "not mine", so the caller carries on down its chain.
  */
-export async function handleEditAgainIntent(intent: string, api: Api, inspectionId: string): Promise<EditAgainActionResult | null> {
+export async function handleEditAgainIntent(intent: string, api: Api, inspectionId: string, reportId?: string): Promise<EditAgainActionResult | null> {
   if (intent !== "edit-again") return null;
-  const res = await api.inspections[":id"]["edit-again"].$post({ param: { id: inspectionId }, json: {} });
+  const res = await api.inspections[":id"]["edit-again"].$post({ param: { id: inspectionId }, json: reportId ? { reportId } : {} });
   if (!res.ok) return { ok: false, intent, error: await refusalMessage(res, "Couldn't open the report for editing. Please try again.") };
   return { ok: true, intent };
 }

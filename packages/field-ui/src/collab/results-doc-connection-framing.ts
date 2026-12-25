@@ -31,7 +31,10 @@ export const MSG_RESTORE = 2;
  * offline edits would merge into the primary report's document.
  */
 export function resultsDocName(inspectionId: string, reportId?: string): string {
-    return reportId ? `results-${inspectionId}-${reportId}` : 'results-' + inspectionId;
+    // The double dash separates the report suffix from the inspection id:
+    // a single dash would let one inspection's ancillary store collide with
+    // another inspection's primary store when ids contain hyphens.
+    return reportId ? `results-${inspectionId}--${encodeURIComponent(reportId)}` : 'results-' + inspectionId;
 }
 
 /** WebSocket close code the results document uses for "this report is published" (the socket twin of HTTP 409 REPORT_PUBLISHED). */

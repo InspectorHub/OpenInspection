@@ -37,7 +37,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
  const followup = await handleFollowupIntent(String(intent ?? ""), formData, api, params.id, new URL(request.url).searchParams.get("reportId") || undefined);
  if (followup) return followup;
 
- const editAgain = await handleEditAgainIntent(String(intent ?? ""), api, params.id);
+ const editAgain = await handleEditAgainIntent(String(intent ?? ""), api, params.id, new URL(request.url).searchParams.get("reportId") || undefined);
  if (editAgain) return editAgain;
 
  if (intent === "complete") {
@@ -63,7 +63,8 @@ export async function action({ request, params, context }: Route.ActionArgs) {
  const saved = await attempt(() => api.inspections[":id"].$patch({ param: { id: params.id }, json: { autoSignOnPublish: autoSign === "true" } }));
  if (!saved?.ok) return { ok: false as const, intent: "publish", error: await refusalMessage(saved ?? new Response(null), "Couldn't save the signing preference, so the report was not published.") };
  }
- const res = await api.inspections[":id"].publish.$post({ param: { id: params.id }, json: publishBody(formData) });
+ const addressedReportId = new URL(request.url).searchParams.get("reportId") || undefined;
+ const res = await api.inspections[":id"].publish.$post({ param: { id: params.id }, json: { ...publishBody(formData), ...(addressedReportId ? { reportId: addressedReportId } : {}) } });
  // Publish has meaningful precondition failures (e.g. "Inspection must be
  // completed before publishing the report.") that the inspector MUST see —
  // returning a bare { ok:false } here routed the publish through the generic
@@ -333,8 +334,10 @@ if (intent === "sign-inspector") {
  type UploadResult = { index: number; ok: boolean; key?: string; error?: string };
  const results: UploadResult[] = await mapPool(files, CONCURRENCY, async (file, index) => {
  try {
+ const uploadReportId = new URL(request.url).searchParams.get("reportId") || undefined;
  const res = await api.inspections[":id"].upload.$post({
  param: { id: params.id },
+ query: uploadReportId ? { reportId: uploadReportId } : {},
  form: {
  file,
  itemId,

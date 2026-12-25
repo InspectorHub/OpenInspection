@@ -40,7 +40,6 @@ export interface ResultsDocLineageStore {
     saveDiscarded(update: Uint8Array, info: DiscardedStoreInfo): Promise<void>;
 }
 
-/** Host factory, one store per inspection id. */
 /** The lineage store of one report's document: a named report has its own history, so it records its own generation. */
 export type ResultsDocLineageFactory = (inspectionId: string, reportId?: string) => ResultsDocLineageStore;
 

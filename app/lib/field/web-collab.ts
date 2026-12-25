@@ -101,14 +101,14 @@ export const webCollabHost: ResultsDocHost = {
 
 /**
  * Erase one inspection's persisted results docs from this browser profile:
- * the primary report's, and every ancillary report's (`results-<id>-<reportId>`
+ * the primary report's, and every ancillary report's (`results-<id>--<reportId>`
  * and its lineage/backup siblings), which only enumeration can find — the
  * purge is not told which reports were opened here. Enumeration is
  * best-effort: where it is unavailable the primary names still go.
  */
 export async function webClearResultsData(inspectionId: string): Promise<void> {
     const known = [resultsDocName(inspectionId), lineageDbName(inspectionId), discardedDbName(inspectionId)];
-    const prefixes = known.map((name) => `${name}-`);
+    const prefixes = known.map((name) => `${name}--`);
     let enumerated: string[] = [];
     try {
         const databases = await indexedDB.databases();

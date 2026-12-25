@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type * as Y from "yjs";
 import { Modal, pendingProps, PENDING_CLASS, useActionLatch } from "@core/shared-ui";
 import type { ResultsProjection } from "../../shared/results-doc.types";
@@ -147,14 +147,20 @@ export function VersionHistoryPanel({
         [recoverField, currentResults],
     );
 
+    // A list answer for a report the panel no longer shows must not land:
+    // its rows would offer restores against the newly addressed report.
+    const loadToken = useRef(0);
     const loadSnapshots = useCallback(async () => {
+        const token = ++loadToken.current;
         setLoadState("loading");
         try {
             const listed = await versionHistory?.list(inspectionId, reportId);
+            if (token !== loadToken.current) return;
             if (!listed?.ok || !listed.data) throw new Error(listed?.error ?? "versions could not be read");
             setSnapshots(listed.data);
             setLoadState("ready");
         } catch (e) {
+            if (token !== loadToken.current) return;
             console.error("Version history load failed:", e);
             setLoadState("error");
         }

@@ -141,11 +141,13 @@ export async function enqueueMedia(store: PendingMediaStore, rec: PendingMediaRe
 export async function drainMediaQueue(deps: DrainDeps): Promise<DrainSummary> {
     const { inspectionId, reportId, store, uploader, onUploaded } = deps;
 
-    if (draining.has(inspectionId)) {
-        // Another drain owns this inspection's queue right now.
+    // Coalescing is per report: one report's drain filters the sibling's
+    // records out, so it must not also block the sibling's own drain.
+    const drainKey = `${inspectionId}\n${reportId ?? ''}`;
+    if (draining.has(drainKey)) {
         return { uploaded: 0, failed: 0 };
     }
-    draining.add(inspectionId);
+    draining.add(drainKey);
 
     let uploaded = 0;
     let failed = 0;
@@ -209,7 +211,7 @@ export async function drainMediaQueue(deps: DrainDeps): Promise<DrainSummary> {
             }
         }
     } finally {
-        draining.delete(inspectionId);
+        draining.delete(drainKey);
     }
 
     return { uploaded, failed };
