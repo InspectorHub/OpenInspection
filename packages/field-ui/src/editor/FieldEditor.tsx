@@ -324,5 +324,8 @@ export function FieldEditor({ data, readOnly = false, liveWhenReadOnly = true, i
  const [serverLocked, setServerLocked] = useState(false);
  // The latch describes a connection, and the page changing between read-only and editable replaces that connection.
  useEffect(() => { setServerLocked(false); }, [readOnly]);
- return <ReadOnlyScope readOnly={readOnly || serverLocked}><FieldEditorInner data={data} pageReadOnly={readOnly} liveWhenReadOnly={liveWhenReadOnly} onServerLocked={setServerLocked} initialJump={initialJump} /></ReadOnlyScope>;
+ // One editor instance per report: switching reports remounts, so no
+ // queued finding, discarded-copy backup or version comparison from the
+ // previous report can land in the next one's document.
+ return <ReadOnlyScope readOnly={readOnly || serverLocked}><FieldEditorInner key={`${data.inspection.id}:${data.reportId ?? ""}`} data={data} pageReadOnly={readOnly} liveWhenReadOnly={liveWhenReadOnly} onServerLocked={setServerLocked} initialJump={initialJump} /></ReadOnlyScope>;
 }
