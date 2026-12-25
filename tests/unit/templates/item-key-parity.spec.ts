@@ -126,4 +126,28 @@ describe('stale skips and retired keys (#523)', () => {
         // But code inside a template expression is code.
         expect(retiredKeyHits('const text = `x ${ { icon: 1 } } y`;')).toHaveLength(1);
     });
+
+    it('retiredKeyHits does not let a regex literal close a template expression', () => {
+        // A `}` inside a regex in `${...}` is regex text, not the end of
+        // the interpolation: reading it as the end blanked the rest of
+        // the expression as template text, declaration included. The
+        // same applied to a backtick or quote inside a plain regex.
+        expect(retiredKeyHits('const t = `${ /}/.test(s) ? { icon: 1 } : {} }`;')).toHaveLength(1);
+        expect(retiredKeyHits('const t = `${ /[}]/.test(s) ? { icon: 1 } : {} }`;')).toHaveLength(1);
+        expect(retiredKeyHits('const t = `${ x && /}/.test(s) && { icon: 1 } }`;')).toHaveLength(1);
+        expect(retiredKeyHits('const re = /`/; const o = { icon: 1 };')).toHaveLength(1);
+        expect(retiredKeyHits("const re = /'/; const o = { icon: 1 };")).toHaveLength(1);
+        // Member-shaped text inside a regex is data, like inside a string.
+        expect(retiredKeyHits('const re = /{ icon: 1 }/;')).toEqual([]);
+    });
+
+    it('retiredKeyHits still reads a slash after a value as division', () => {
+        // The other direction of the same distinction: blanking from a
+        // division slash to the next one would swallow the declaration
+        // between them. Each case puts one there on purpose.
+        expect(retiredKeyHits('const x = a / b; const o = { icon: 1 }; const y = c / d;')).toHaveLength(1);
+        expect(retiredKeyHits('const t = `${ a / b + c / d, { icon: 1 } }`;')).toHaveLength(1);
+        expect(retiredKeyHits('const x = (a + b) / c; const o = { icon: 1 }; const y = d / e;')).toHaveLength(1);
+        expect(retiredKeyHits('let x = a++ / b; const o = { icon: 1 }; const y = c / d;')).toHaveLength(1);
+    });
 });
