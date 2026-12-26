@@ -16,6 +16,10 @@ on:
     branches: ["main"]
   schedule:
     - cron: "0 6 * * 1"
+  # Dependabot pull requests do not run CI automatically: dispatch this
+  # workflow by hand on the Dependabot branch before merging, so the code
+  # scanning / code quality branch rules still see a result.
+  workflow_dispatch:
 
 # Cancel a superseded pull request run when new commits land on the branch;
 # scheduled runs are never cancelled by a newer one.
@@ -26,7 +30,9 @@ concurrency:
 jobs:
   analyze:
     name: Analyze (${{ matrix.language }})
-    # No branch exemptions, release PRs included: the code_scanning /
+    if: github.event_name != 'pull_request' || github.event.pull_request.user.login != 'dependabot[bot]'
+    # No branch exemptions, release PRs included (except Dependabot PRs,
+    # which are dispatched manually): the code_scanning /
     # code_quality branch rules wait for a CodeQL result on every pull
     # request, so skipping a branch leaves its merge blocked waiting for a
     # result that never arrives (release PR #570 needed an admin bypass).
