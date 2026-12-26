@@ -300,8 +300,9 @@ const InspectionListItemSchema = z.object({
     clientName:   z.string().nullable().describe('Primary client on this inspection. Null when no client is recorded.'),
     // Optional only because money redaction deletes the key for a caller
     // without the inspection-fees capability; when present, null means no
-    // price has been set yet (no invoice, no service lines, cached price 0),
-    // while 0 is a price somebody set — a zero-value invoice or bundle.
+    // price has been set yet (no invoice, no service lines, cached price 0
+    // nobody explicitly set), while 0 is a price somebody set — a
+    // zero-value invoice or bundle, or an explicit $0 order price.
     price:        z.number().nullable().optional().describe('Effective price in cents (invoice, else service lines, else the cached price). Null when no price is set yet; absent when withheld from the caller.'),
     status:       z.string(),
     confirmedAt:  z.string().nullable().optional(),

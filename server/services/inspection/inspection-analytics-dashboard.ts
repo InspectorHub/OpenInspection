@@ -253,7 +253,7 @@ getDefectStatsBatch: (
         if (rid) requestSiblingCounts.set(rid, (requestSiblingCounts.get(rid) ?? 0) + 1);
     }
 
-    const decorate = <T extends { id: unknown; status?: unknown; inspectorId?: unknown; price?: unknown; requestId?: unknown }>(rows: T[]): Array<T & {
+    const decorate = <T extends { id: unknown; status?: unknown; inspectorId?: unknown; price?: unknown; priceSet?: unknown; requestId?: unknown }>(rows: T[]): Array<Omit<T, 'priceSet'> & {
         defectStats:    DefectCounts;
         // These are ALWAYS PRESENT, null when they do not apply — NOT
         // optional. Why that is load-bearing rather than a style choice is
@@ -275,26 +275,34 @@ getDefectStatsBatch: (
             const inspectorId = r.inspectorId as string | null;
             const inspectorName = inspectorId ? inspectorNameMap.get(inspectorId) : undefined;
             // No invoice, no service lines and a cached price of 0 (or none)
-            // means no price has been set yet — not a free job. Reporting 0
-            // there rendered "$0" beside every freshly created inspection
-            // whose services were not chosen yet. Null is the "unknown" the
-            // row already knows how to skip. A zero-value INVOICE (or a
-            // service bundle that sums to zero) is a price somebody set, so
-            // it stays 0 and renders "$0".
+            // that nobody explicitly set means no price has been set yet —
+            // not a free job. Reporting 0 there rendered "$0" beside every
+            // freshly created inspection whose services were not chosen
+            // yet. Null is the "unknown" the row already knows how to skip.
+            // A zero-value INVOICE (or a service bundle that sums to zero)
+            // is a price somebody set, so it stays 0 and renders "$0" — and
+            // so is an explicit $0 order price, which `is_price_set` is
+            // what distinguishes from the cache's untouched 0 default.
             const invoiceAmount = invoiceAmountByInspection.get(id);
             const serviceLines  = serviceLinesByInspection.get(id);
             const cachedPrice   = (r.price as number | null) ?? null;
             const price = invoiceAmount === undefined
                 && (serviceLines === undefined || serviceLines.length === 0)
                 && (cachedPrice === null || cachedPrice === 0)
+                && r.priceSet !== true
                 ? null
                 : getEffectivePriceCents({
                     invoiceAmountCents:   invoiceAmount ?? null,
                     serviceLines:         serviceLines ?? null,
                     inspectionPriceCents: cachedPrice,
                 });
+            // The marker has done its work above; it is not part of the
+            // row the dashboard renders (and money redaction, which keys
+            // off `*Cents` names, would not withhold it).
+            const { priceSet: _priceSet, ...row } = r;
+            void _priceSet;
             return {
-                ...r,
+                ...row,
                 // IA-131 — overrides the row's cached `price` with the
                 // authority chain. Placed after the spread so it wins.
                 price,
