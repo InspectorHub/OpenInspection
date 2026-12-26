@@ -303,6 +303,49 @@ describe('workflows: ci', () => {
     expect(run).not.toContain('--require-extra');
     expect(ci.jobs.verify.needs).toContain('build');
   });
+
+  it('lightweight detection covers merge_group as well as pull_request', () => {
+    const ci = loadWorkflow('ci.yml');
+    const detect = ci.jobs.changes.steps.find((s: { id?: string }) => s.id === 'detect');
+    expect(detect).toBeDefined();
+    expect(detect.env.EVENT_NAME).toBe('${{ github.event_name }}');
+    expect(detect.env.PR_BASE_SHA).toContain('github.event.pull_request.base.sha');
+    expect(detect.env.MG_BASE_SHA).toContain('github.event.merge_group.base_sha');
+    expect(detect.env.MG_HEAD_SHA).toContain('github.event.merge_group.head_sha');
+    expect(ci.jobs.changes.outputs).toMatchObject({
+      'docs-only': expect.stringContaining('docs-only'),
+      'release-only': expect.stringContaining('release-only'),
+      lightweight: expect.stringContaining('lightweight'),
+    });
+    for (const token of [
+      'set -eu',
+      'case "$EVENT_NAME" in',
+      'git merge-base',
+      'git diff --name-only --no-renames "$MERGE_BASE...$HEAD_SHA"',
+      'docs/impact-map.json',
+      'version_only',
+      'exit 1',
+    ]) {
+      expect(detect.run).toContain(token);
+    }
+  });
+
+  it('heavy jobs skip only on lightweight, and build + peer gate still run on merge_group', () => {
+    const ci = loadWorkflow('ci.yml');
+    for (const name of ['typecheck-app', 'lint-eslint', 'lint-gates', 'test-unit', 'test-contract', 'test-workers', 'test-web', 'e2e']) {
+      expect(ci.jobs[name].if).toBe("${{ needs.changes.outputs.lightweight != 'true' }}");
+    }
+    // build, actionlint and package-peer-ranges stay active on merge_group
+    // even for lightweight candidates; verify must include all three.
+    const alwaysOnMergeGroup = "${{ github.event_name == 'merge_group' || needs.changes.outputs.docs-only != 'true' }}";
+    expect(ci.jobs.build.if).toBe(alwaysOnMergeGroup);
+    expect(ci.jobs.actionlint.if).toBe(alwaysOnMergeGroup);
+    expect(ci.jobs['package-peer-ranges'].if).toBeUndefined();
+    expect([...ci.jobs.verify.needs].sort()).toEqual(Object.keys(ci.jobs).filter(j => j !== 'verify').sort());
+    const verifyIf = ci.jobs.verify.steps.find((s: { name?: string }) => s.name === 'Fail if any check did not succeed').if.replace(/\s+/g, ' ');
+    expect(verifyIf).toBe("contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || (contains(needs.*.result, 'skipped') && needs.changes.outputs.lightweight != 'true')");
+    expect(verifyIf).not.toContain('github.head_ref');
+  });
 });
 
 describe('release-please configuration', () => {
@@ -313,5 +356,11 @@ describe('release-please configuration', () => {
     for (const slug of ['field-ui', 'offline-package', 'data-package', 'shared-ui', 'hub-ui']) {
       expect(config.packages[`packages/${slug}`]).toMatchObject({ component: slug, 'include-component-in-tag': true, 'bump-minor-pre-major': true });
     }
+  });
+
+  it('the combined release PR title identifies the npm package group', () => {
+    // The combined PR has no root candidate, so ${component} is empty and
+    // ${version} would be too — keep the title explicit about what it releases.
+    expect(config['group-pull-request-title-pattern']).toBe('chore${scope}: release${component} npm packages');
   });
 });
