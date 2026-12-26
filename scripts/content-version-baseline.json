@@ -180,10 +180,10 @@
       }
     },
     "c6": {
-      "combined": "8eb8af39a59e49a3e9ca83ef22cf783a1d6a7d75a3cda829e91bb9d37055fbdd",
+      "combined": "2c6d88ca744b3f3a99979c6b505478b895833c41300fc502dc00b3308ed158cb",
       "files": {
         "server/data/rating-system-seeds.ts": "e57db466b078548efb35f8b0ea9be83d4d9971593f4676d932bb0afdfed25cc5",
-        "server/data/seed-templates/ashi-2027.json": "232ca7c8166f1eaeaf7dac2fe08bbf140e830724005bbf529df15ee6f59f238c",
+        "server/data/seed-templates/ashi-2027.json": "ddbc64f05c2c2e96fb587bf40a96f3a905d974bb3f668885ee2ee46e46b503d3",
         "server/data/seed-templates/commercial-hospitality.json": "ed4e36311ce0615e2a1975590e822ecac1dd0eff4cf18f7503b21852f672e98a",
         "server/data/seed-templates/commercial-industrial.json": "2ca0f399fc83eb864eba1c8aea007fb6454cedc55c9da5fcdaad3a9f3e32f566",
         "server/data/seed-templates/commercial-office.json": "a73a8f7998f85d63c56fe3f96a242a885803864ee7adcb9d46d721427bfb8f35",

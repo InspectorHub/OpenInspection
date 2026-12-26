@@ -160,7 +160,7 @@ describe('Spec 5B — seed templates conform to their schema', () => {
 
     it('the ASHI 2027 template carries the 17-section structure and terminology', () => {
         const raw = fs.readFileSync(path.join(seedDir, 'ashi-2027.json'), 'utf8');
-        const doc = JSON.parse(raw) as { name: string; schema: { sections: Array<{ title: string; items: Array<{ id: string; tabs: Record<string, Array<{ comment: string; default: boolean }>> }> }> } };
+        const doc = JSON.parse(raw) as { name: string; schema: { sections: Array<{ title: string; items: Array<{ id: string; tabs: Record<string, Array<{ id: string; comment: string; default: boolean }>> }> }> } };
         expect(doc.schema.sections.map(s => s.title)).toEqual([
             '1. Introduction', '2. Purpose and Scope', '3. Structure', '4. Exterior',
             '5. Deck and Balcony', '6. Roofing', '7. Plumbing', '8. Electrical',
@@ -203,6 +203,13 @@ describe('Spec 5B — seed templates conform to their schema', () => {
             const item = items.find(i => i.id === id);
             expect(item?.tabs.limitations.some(e => e.default && e.comment.includes(phrase)), `${id}: ${phrase}`).toBe(true);
             expect(item?.tabs.information.every(e => !e.default), id).toBe(true);
+        }
+        // Inclusion is keyed by canned-comment ID, so IDs must be unique
+        // within each item tab or entries toggle together.
+        for (const item of items) {
+            for (const entries of Object.values(item.tabs)) {
+                expect(new Set(entries.map(e => e.id)).size, item.id).toBe(entries.length);
+            }
         }
         // No default-on limitation asserts a past-tense fact about this
         // property unconditionally: past tense survives only inside a

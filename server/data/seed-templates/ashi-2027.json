@@ -154,7 +154,7 @@
                   "default": true
                 },
                 {
-                  "id": "al_scope-and-standard-version_1",
+                  "id": "al_scope-and-standard-version_2",
                   "title": "Limitation",
                   "comment": "Where state law or licensing rules require more than this standard, state law prevails and governs the report.",
                   "default": true
@@ -207,7 +207,7 @@
                   "default": true
                 },
                 {
-                  "id": "al_reporting-basis_1",
+                  "id": "al_reporting-basis_2",
                   "title": "Limitation",
                   "comment": "Each reported condition includes a recommendation to repair, replace, monitor, or obtain further evaluation, and an explanation of why it matters.",
                   "default": true
