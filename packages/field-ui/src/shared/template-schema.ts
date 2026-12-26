@@ -138,22 +138,16 @@ interface ItemSource {
     externalId: string;
 }
 
-/** Per-item rating override marker (rating-model scheme v11.6, §1).
- *
- * Present means the item is customised: its `ratingOptions` are the owner's
- * own words, not a projection of the template standard. Absent means the item
- * follows the template standard and its `ratingOptions` are a derived cache,
- * re-derived from the standard on save. The marker is the single source of
- * truth for follow-vs-custom — nothing infers it by comparing words.
- */
+/** Per-item rating override marker (rating-model scheme v11.6, §1). Present
+ *  means customised: `ratingOptions` are the owner's own words. Absent means
+ *  the item follows the template standard and its words are a derived cache,
+ *  re-derived on save. The marker alone decides follow-vs-custom. */
 export interface RatingCustom {
     /** Words in this item's `ratingOptions` that count as defect. */
     defectOptions?: string[];
-    /** Words the owner explicitly unchecked as defect: they resolve neutral
-     *  (not defect, no severity), overriding a same-label defect level and
-     *  keyword derivation. Mutually exclusive with `defectOptions` and
-     *  `pendingDefectReview`; absent on data written before the key existed,
-     *  which keeps its previous meaning. */
+    /** Words the owner unchecked as defect: resolve neutral (not defect, no
+     *  severity), overriding same-label/keyword derivation; mutually
+     *  exclusive with `defectOptions`/`pendingDefectReview`. */
     nonDefectOptions?: string[];
     /** Backfill-guessed defect words not yet confirmed or unchecked, one per
      *  word; cleared word by word in the custom-items list. */
@@ -161,10 +155,8 @@ export interface RatingCustom {
     /** The owner explicitly confirmed the item's current order even though it
      *  deviates from good-to-bad; cleared when the order is edited again. */
     orderDeviationConfirmed?: boolean;
-    /** Owner-edited abbreviations, word → abbreviation. Only deviations
-     *  from the derived default (same-label inheritance, else
-     *  `defaultAbbreviation`) are stored, so inheritance stays live when
-     *  the standard changes; absent or empty means "derive them all". */
+    /** Owner-edited abbreviations, word → abbreviation; only deviations from
+     *  the derived default are stored, so inheritance stays live. */
     abbreviations?: Record<string, string>;
 }
 

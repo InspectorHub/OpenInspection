@@ -3,16 +3,10 @@ import { hasCycle, itemDepths, MAX_ITEM_DEPTH } from '@core/field-ui/shared/temp
 import { stripRetiredKeysForIngress } from './template-retired-keys';
 
 /**
- * Spec 5B — Template schema (v2) validation.
- *
- * v2 is the single canonical template format. v1 (`type:'rating'` flat
- * items) is rejected outright at the validator boundary — pre-launch we
- * don't ship a migration shim. The shape below is intentionally broad:
- * every input that the template editor surfaces (rich + 8 other item
- * types, item attributes, default-recommendation, estimate ranges,
- * import-source metadata, per-section disclaimers, ...) is part of the
- * persisted schema so the editor never asks an inspector for data we
- * silently drop on the wire.
+ * Spec 5B — Template schema (v2) validation. v2 is the single canonical
+ * format; v1 is rejected outright (no migration shim). The shape is
+ * intentionally broad: every input the template editor surfaces is part of
+ * the persisted schema, so the editor never asks for data dropped on the wire.
  */
 
 // Widened (Authoring unification Plan-4 module K): CannedDefect.category
@@ -109,11 +103,9 @@ const ItemSourceSchema = z.object({
     externalId: z.string().min(1).describe('Identifier of this record in the platform it was imported from, kept so the origin can be traced.'),
 }).strict();
 
-/** Per-item rating override marker (rating-model scheme v11.6, §1). Present
- *  means the item is customised; absent means it follows the template
- *  standard and its `ratingOptions` are a derived cache. Exported for the
- *  report-data schema, which documents the same marker on report items.
- *  Declared before BaseItemFields because the stash below needs it. */
+/** Per-item rating override marker (rating-model scheme v11.6, §1): present
+ *  means customised, absent means following the template standard. Exported
+ *  for the report-data schema; declared early for the stash below. */
 export const RatingCustomSchema = z.object({
     defectOptions:         z.array(z.string().min(1)).optional().describe('Words in this item ratingOptions that count as defect.'),
     nonDefectOptions:      z.array(z.string().min(1)).optional().describe('Words the owner explicitly unchecked as defect. They resolve neutral (not defect, no severity), overriding a same-label defect level and keyword derivation, so they never feed the report summary.'),
@@ -121,38 +113,22 @@ export const RatingCustomSchema = z.object({
     orderDeviationConfirmed: z.boolean().optional().describe('The owner explicitly confirmed the current order even though it deviates from good-to-bad; cleared when the order is edited again.'),
     abbreviations:         z.record(z.string(), z.string().min(1)).optional().describe('Owner-edited abbreviations, word to abbreviation. Only deviations from the derived default (same-label inheritance, else the first-3-letters default) are stored, so inheritance stays live when the standard changes.'),
 }).strict().superRefine((marker, ctx) => {
-    // One word, one decision: a word the owner unchecked as defect cannot
-    // also be marked defect or still be awaiting that review.
-    const key = (w: string) => w.trim().toLowerCase();
-    const nonDefect = new Set((marker.nonDefectOptions ?? []).map(key));
-    for (const [field, words] of [
-        ['defectOptions', marker.defectOptions],
-        ['pendingDefectReview', marker.pendingDefectReview],
-    ] as const) {
-        for (const word of words ?? []) {
-            if (nonDefect.has(key(word))) {
-                ctx.addIssue({
-                    code: 'custom',
-                    path: [field],
-                    message: `"${word}" is in both nonDefectOptions and ${field}; a word cannot be marked defect and unchecked as defect at once.`,
-                });
-            }
-        }
+    // One word, one decision: unchecked-as-defect cannot also be marked defect.
+    const nonDefect = new Set((marker.nonDefectOptions ?? []).map(w => w.trim().toLowerCase()));
+    const lists = [['defectOptions', marker.defectOptions], ['pendingDefectReview', marker.pendingDefectReview]] as const;
+    for (const [field, words] of lists) for (const word of words ?? []) {
+        if (nonDefect.has(word.trim().toLowerCase())) ctx.addIssue({ code: 'custom', path: [field],
+            message: `"${word}" is in both nonDefectOptions and ${field}; a word cannot be marked defect and unchecked as defect at once.` });
     }
 });
 
 /**
  * Rich-item data parked on a non-rich item across a type switch (#481
- * preserve-only). The serializer writes it when a non-rich item carries
- * rich data (live in memory from before the switch, or stashed on an
- * earlier save); switching back to rich restores the live fields from it.
+ * preserve-only); switching back to rich restores the live fields from it.
  * Only the irreplaceable is stashed: `tabs` always, `ratingOptions` +
- * `ratingCustom` only for a custom-marked item — an unmarked item's words
- * are derived from the template standard at save time. It lives on the
- * shared base fields (not on RichItemSchema) because it only ever appears
- * on a NON-rich item; a rich item carries the data live and the serializer
- * never writes a stash for one. Never read by the inspection editor or the
- * report.
+ * `ratingCustom` only for a custom-marked item (an unmarked item's words
+ * derive from the standard). On the shared base fields because it only
+ * appears on a NON-rich item. Never read by the editor or the report.
  */
 const RichStashSchema = z.object({
     ratingOptions: z.array(z.string().min(1)).optional().describe('Rating words of this item, stashed only when the item is custom-marked (ratingCustom present); an unmarked item derives its words from the template standard.'),
