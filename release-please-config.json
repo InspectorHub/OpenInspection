@@ -2,9 +2,10 @@
   "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
   "release-type": "node",
   "include-v-in-tag": true,
-  "separate-pull-requests": true,
+  "separate-pull-requests": false,
   "packages": {
     ".": {
+      "separate-pull-requests": true,
       "changelog-path": "CHANGELOG.md",
       "exclude-paths": [
         "packages/field-ui",

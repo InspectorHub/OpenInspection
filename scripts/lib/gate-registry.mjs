@@ -479,6 +479,14 @@ export const SCRIPT_GATES = [
     // files with two regexes. The UPDATE reading takes only the SET list as written
     // columns (see scripts/lib/seed-sql-detect.mjs).
     { key: 'seedsql', name: 'seed-sql', label: 'Seed SQL vs schema', script: 'check-seed-sql.mjs', fix: 'npm run gate -- seed-sql', rung: PUSH },
+    // PUSH, not PRECOMMIT. Peer widening is manual, and the run that matters is
+    // the release PR's: there the manifest holds the versions about to be
+    // released, so this fails before a combined packages PR can merge with a
+    // range excluding a sibling version from the same round. A missed widening
+    // is silent for legacy-peer-deps consumers, so no consumer install can
+    // substitute for this check. Reads six JSON files; the rung is about when
+    // the answer can change (a manifest or package.json edit), not cost.
+    { key: 'peer-ranges', name: 'package-peer-ranges', label: 'Sibling peer ranges vs release manifest', script: 'check-package-peer-ranges.mjs', fix: 'npm run gate -- package-peer-ranges', rung: PUSH },
 ];
 
 /**

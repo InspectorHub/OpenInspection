@@ -1,8 +1,15 @@
 name: release-please
 
 # Automated versioning for self-hosters: release-please reads the Conventional
-# Commits landed on `main`, maintains a Release PR that bumps the version and
-# updates CHANGELOG.md, and on merge tags `vX.Y.Z` + cuts a GitHub Release.
+# Commits landed on `main` and maintains two Release PRs — one for the app
+# version (tag `vX.Y.Z` + GitHub Release on merge) and one combined PR for
+# every pending npm package bump. The app opts out of the combined PR via
+# `separate-pull-requests: true` on the root package in
+# release-please-config.json, so app and package release timing stay
+# independent. Both PRs edit .release-please-manifest.json, so whichever
+# merges first leaves the other stale; release-please refreshes the stale
+# PR only when a later push changes its release notes (no top-level
+# "always-update"), so an unrelated push does not necessarily regenerate it.
 # See docs/operate/upgrade.md and the Versioning & Deprecation Policy in
 # CONTRIBUTING.md.
 
@@ -35,6 +42,12 @@ jobs:
           # Without it the step below falls back to the default token.
           token: ${{ secrets.RELEASE_PLEASE_TOKEN || github.token }}
 
+      # Each dispatch carries !cancelled() so one failed dispatch does not
+      # suppress the later packages in a combined batch (a custom if without
+      # a status function is implicitly ANDed with success()). The job still
+      # fails overall; recover a missed package by dispatching its publish
+      # workflow on the original tag (idempotent: already-published versions
+      # are skipped by the registry check in each publish workflow).
       # Publishing is started only by this dispatch, which keeps the workflow filename that npm trusted
       # publishing is bound to and a single entry point. Do not make publish-field-ui.yml listen for the
       # tag: with RELEASE_PLEASE_TOKEN set, release-please's tags and releases do trigger workflows, so a
@@ -42,6 +55,7 @@ jobs:
       # rule that GITHUB_TOKEN events trigger nothing. The ref is the tag release-please made.
       - name: Publish @inspectorhub/field-ui
         if: >-
+          !cancelled() &&
           github.repository == 'InspectorHub/OpenInspection' &&
           steps.release.outputs['packages/field-ui--release_created'] == 'true'
         env:
@@ -53,6 +67,7 @@ jobs:
       # its own trusted-publisher entry.
       - name: Publish @inspectorhub/offline-package
         if: >-
+          !cancelled() &&
           github.repository == 'InspectorHub/OpenInspection' &&
           steps.release.outputs['packages/offline-package--release_created'] == 'true'
         env:
@@ -61,9 +76,10 @@ jobs:
         run: gh workflow run publish-offline-package.yml --repo "$GITHUB_REPOSITORY" --ref "$TAG"
 
       # The same dispatch for @inspectorhub/data-package; its workflow file name is bound to
-      # its own trusted-publisher entry. It only fires once the first manual publish exists.
+      # its own trusted-publisher entry.
       - name: Publish @inspectorhub/data-package
         if: >-
+          !cancelled() &&
           github.repository == 'InspectorHub/OpenInspection' &&
           steps.release.outputs['packages/data-package--release_created'] == 'true'
         env:
@@ -72,9 +88,10 @@ jobs:
         run: gh workflow run publish-data-package.yml --repo "$GITHUB_REPOSITORY" --ref "$TAG"
 
       # The same dispatch for @inspectorhub/shared-ui; its workflow file name is bound to
-      # its own trusted-publisher entry. It only fires once the first manual publish exists.
+      # its own trusted-publisher entry.
       - name: Publish @inspectorhub/shared-ui
         if: >-
+          !cancelled() &&
           github.repository == 'InspectorHub/OpenInspection' &&
           steps.release.outputs['packages/shared-ui--release_created'] == 'true'
         env:
@@ -83,9 +100,10 @@ jobs:
         run: gh workflow run publish-shared-ui.yml --repo "$GITHUB_REPOSITORY" --ref "$TAG"
 
       # The same dispatch for @inspectorhub/hub-ui; its workflow file name is bound to
-      # its own trusted-publisher entry. It only fires once the first manual publish exists.
+      # its own trusted-publisher entry.
       - name: Publish @inspectorhub/hub-ui
         if: >-
+          !cancelled() &&
           github.repository == 'InspectorHub/OpenInspection' &&
           steps.release.outputs['packages/hub-ui--release_created'] == 'true'
         env:

@@ -49,7 +49,10 @@ name: CI
 # CHANGELOG; the code they ship already passed CI on its feature PRs. The
 # heavy jobs below skip on those branches, and `verify` tolerates the
 # resulting `skipped` results there. `build` still runs: it
-# carries the release coherence check (manifest vs package.json).
+# carries the release coherence check (manifest vs package.json), and the
+# package-peer-ranges job still runs: on the combined packages release PR
+# the manifest holds the versions about to be released, which is the one
+# moment a stale sibling peer range can still be caught before publishing.
 #
 # Documentation-only pull requests (every changed file under docs/, a *.md
 # file, or a LICENSE file) skip the heavy jobs the same way: none of them can
@@ -531,6 +534,24 @@ jobs:
       - run: npm run release:check -- shared-ui
       - run: npm run release:check -- hub-ui
 
+  # Sibling peer ranges vs the release manifest. This job runs on release
+  # PRs too — unlike lint-gates above, which skips them — because the
+  # combined packages release PR is exactly where the manifest holds the
+  # versions about to be released, and a peer range excluding a sibling
+  # version from the same round must fail there, before merge. The check
+  # reads six JSON files and needs no install, so it runs everywhere rather
+  # than adding a skipped-result exception to `verify` below.
+  package-peer-ranges:
+    name: package peer ranges
+    needs: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: '.nvmrc' }
+      - run: node scripts/check-package-peer-ranges.mjs
+
   # ── The required check ───────────────────────────────────────────────────
   # Does no work; exists so branch protection has a single stable name to
   # require. `if: always()` plus the explicit result test is load-bearing: with
@@ -564,6 +585,7 @@ jobs:
       # name says.
       - e2e
       - actionlint
+      - package-peer-ranges
     steps:
       # Block scalar, not a plain one: a plain YAML scalar may not contain
       # ": " and `echo "results: …"` does, which is a parse error rather than
