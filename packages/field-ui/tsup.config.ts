@@ -13,9 +13,8 @@ export default defineConfig({
   clean: true,
   external: ['react', 'react-dom', 'yjs'],
   noExternal: ['@core/shared-ui'],
-  // The primitives are published as @inspectorhub/shared-ui now; the editor's
-  // sources still import them by the workspace alias, resolved here to the
-  // sibling package's sources so they bundle in as before.
+  // `@core/shared-ui` is an internal source package (not published to npm
+  // separately); resolved here to its sources so the primitives bundle in.
   esbuildOptions(options) {
     options.alias = { '@core/shared-ui': resolve(__dirname, '../shared-ui/src') };
   },

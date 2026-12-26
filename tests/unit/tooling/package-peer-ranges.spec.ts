@@ -88,14 +88,12 @@ describe('peerRangeFindings', () => {
     'packages/field-ui': '0.17.0',
     'packages/offline-package': '0.4.0',
     'packages/data-package': '0.1.1',
-    'packages/shared-ui': '0.6.0',
     'packages/hub-ui': '0.3.1',
   };
   const jsons = (hubPeers: Record<string, string>) => ({
     'field-ui': { peerDependencies: { react: '^19.0.0' } },
     'offline-package': {},
     'data-package': {},
-    'shared-ui': { peerDependencies: { react: '^19.0.0' } },
     'hub-ui': {
       peerDependencies: hubPeers,
       peerDependenciesMeta: { '@inspectorhub/field-ui': { optional: true } },
@@ -105,10 +103,9 @@ describe('peerRangeFindings', () => {
   it('reports a sibling range that excludes the manifest version, optional or not', () => {
     const { checked, findings } = peerRangeFindings(PACKAGES, jsons({
       '@inspectorhub/field-ui': '^0.14.0 || ^0.15.0 || ^0.16.0',
-      '@inspectorhub/shared-ui': '^0.2.0 || ^0.3.0 || ^0.4.0',
       react: '^19.0.0',
     }), manifest);
-    expect(checked).toBe(2);
+    expect(checked).toBe(1);
     expect(findings).toEqual([
       {
         slug: 'hub-ui',
@@ -117,28 +114,20 @@ describe('peerRangeFindings', () => {
         manifestVersion: '0.17.0',
         optional: true,
       },
-      {
-        slug: 'hub-ui',
-        peer: '@inspectorhub/shared-ui',
-        range: '^0.2.0 || ^0.3.0 || ^0.4.0',
-        manifestVersion: '0.6.0',
-        optional: false,
-      },
     ]);
   });
 
-  it('passes once the ranges are widened to the manifest versions', () => {
+  it('passes once the range is widened to the manifest version', () => {
     const { checked, findings } = peerRangeFindings(PACKAGES, jsons({
       '@inspectorhub/field-ui': '^0.14.0 || ^0.15.0 || ^0.16.0 || ^0.17.0',
-      '@inspectorhub/shared-ui': '^0.2.0 || ^0.3.0 || ^0.4.0 || ^0.5.0 || ^0.6.0',
     }), manifest);
-    expect(checked).toBe(2);
+    expect(checked).toBe(1);
     expect(findings).toEqual([]);
   });
 
   it('throws when the manifest has no version for a sibling peer', () => {
     expect(() => peerRangeFindings(PACKAGES, jsons({
-      '@inspectorhub/shared-ui': '^0.6.0',
+      '@inspectorhub/field-ui': '^0.6.0',
     }), {})).toThrow(/manifest has no version/);
   });
 

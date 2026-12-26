@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, Modal } from "@inspectorhub/shared-ui";
+import { Button, Modal } from "@core/shared-ui";
 import { fromLocalInputValue } from "./detail-helpers";
 import type { VisitTypeOption } from "./VisitsCard";
 import { useHubMessages } from "../messages";

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Card, Button, Banner } from "@inspectorhub/shared-ui";
+import { Card, Button, Banner } from "@core/shared-ui";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { BlockHeading } from "./BlockHeading";
 import type { HubSubmitPort } from "../types";

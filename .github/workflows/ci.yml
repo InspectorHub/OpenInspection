@@ -605,9 +605,8 @@ jobs:
       # The same check for @inspectorhub/data-package: build, compare the built
       # declaration against packages/data-package/api-surface.json, stage, scan and dry-run pack.
       - run: npm run release:check -- data-package
-      # The same check for @inspectorhub/shared-ui and @inspectorhub/hub-ui:
-      # build, stage, scan and dry-run pack each tarball.
-      - run: npm run release:check -- shared-ui
+      # The same check for @inspectorhub/hub-ui: build, stage, scan and dry-run
+      # pack the tarball (it bundles the shared-ui primitives).
       - run: npm run release:check -- hub-ui
 
   # Sibling peer ranges vs the release manifest. This job runs on release
@@ -615,7 +614,7 @@ jobs:
   # combined packages release PR is exactly where the manifest holds the
   # versions about to be released, and a peer range excluding a sibling
   # version from the same round must fail there, before merge. The check
-  # reads six JSON files and needs no install, so it runs everywhere rather
+  # reads five JSON files and needs no install, so it runs everywhere rather
   # than adding a skipped-result exception to `verify` below.
   package-peer-ranges:
     name: package peer ranges

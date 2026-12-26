@@ -1,4 +1,4 @@
-import { MoneyInput } from "@inspectorhub/shared-ui";
+import { MoneyInput } from "@core/shared-ui";
 import { formatPriceCents } from "./wizard-steps";
 import type { WizardService } from "./wizard-types";
 import { useHubMessages } from "../messages";

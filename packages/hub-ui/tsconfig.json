@@ -1,1 +1,17 @@
-{"compilerOptions":{"jsx":"react-jsx","module":"ESNext","moduleResolution":"bundler","noEmit":true,"paths":{"@inspectorhub/hub-ui":["./src/index.ts"],"@inspectorhub/shared-ui":["../shared-ui/src/index.ts"]},"skipLibCheck":true,"strict":true,"target":"ES2022"},"include":["src/**/*.ts","src/**/*.tsx"]}
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "jsx": "react-jsx",
+    "noEmit": true,
+    "skipLibCheck": true,
+    "paths": {
+      "@inspectorhub/hub-ui": ["./src/index.ts"],
+      "@core/shared-ui": ["../shared-ui/src/index.ts"],
+      "@core/shared-ui/*": ["../shared-ui/src/*"]
+    }
+  },
+  "include": ["src/**/*.ts", "src/**/*.tsx"]
+}

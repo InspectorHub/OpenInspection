@@ -34,12 +34,6 @@
       "bump-minor-pre-major": true,
       "changelog-path": "CHANGELOG.md"
     },
-    "packages/shared-ui": {
-      "component": "shared-ui",
-      "include-component-in-tag": true,
-      "bump-minor-pre-major": true,
-      "changelog-path": "CHANGELOG.md"
-    },
     "packages/hub-ui": {
       "component": "hub-ui",
       "include-component-in-tag": true,

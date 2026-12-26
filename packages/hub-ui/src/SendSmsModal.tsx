@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { keepNotReached } from "./send-delivery";
 import { useSettledAfterShown } from "./useSettledAfterShown";
 import { SendDeliveryResult, DeliveryAnnouncement } from "./SendDeliveryResult";
-import { Modal, Button, Checkbox } from "@inspectorhub/shared-ui";
+import { Modal, Button, Checkbox } from "@core/shared-ui";
 import { useHubMessages } from "./messages";
 import { ROLE_KINDS, type DeliveryOutcome, type HubPerson, type SendRecipient } from "./types";
 
@@ -69,7 +69,7 @@ export function SendSmsModal({
   function groupLabel(kind: HubPerson["kind"]): string {
     switch (kind) {
       case "client": return messages.inspections_hub_people_client();
-      // eslint-disable-next-line no-restricted-syntax -- the contact-party kind axis, not an RBAC role; the package cannot import server/lib/auth/roles.ts
+       
       case "agent": return messages.inspections_hub_people_agents();
       case "other": return messages.inspections_hub_people_other();
     }

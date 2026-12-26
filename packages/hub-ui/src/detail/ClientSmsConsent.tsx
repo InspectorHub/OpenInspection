@@ -1,6 +1,6 @@
-import { Button } from "@inspectorhub/shared-ui";
+import { Button } from "@core/shared-ui";
 import { BlockHeading } from "./BlockHeading";
-import type { PillTone } from "@inspectorhub/shared-ui";
+import type { PillTone } from "@core/shared-ui";
 import { useHubMessages } from "../messages";
 import { useSubmitLatch } from "../useSubmitLatch";
 

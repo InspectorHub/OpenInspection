@@ -1,4 +1,4 @@
-import { Banner } from "@inspectorhub/shared-ui";
+import { Banner } from "@core/shared-ui";
 import { useHubMessages } from "./messages";
 
 /**

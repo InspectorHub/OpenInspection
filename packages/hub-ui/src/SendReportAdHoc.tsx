@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, Input, Select } from "@inspectorhub/shared-ui";
+import { Button, Input, Select } from "@core/shared-ui";
 import { useHubMessages } from "./messages";
 import type { AdHocRecipient, AdHocRole } from "./types";
 

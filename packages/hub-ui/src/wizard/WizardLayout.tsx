@@ -1,5 +1,5 @@
 import type React from "react";
-import { Button, PageHeader } from "@inspectorhub/shared-ui";
+import { Button, PageHeader } from "@core/shared-ui";
 import type { WizardStepId } from "./wizard-steps";
 import { useHubMessages } from "../messages";
 

@@ -1,4 +1,4 @@
-import { Button } from "@inspectorhub/shared-ui";
+import { Button } from "@core/shared-ui";
 import { LoadFailedNotice } from "../LoadFailedNotice";
 import type { WizardDraftState } from "./wizard-draft";
 import { useHubMessages } from "../messages";

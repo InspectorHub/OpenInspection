@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Card, Pill, EmptyState, Table } from "@inspectorhub/shared-ui";
+import { Card, Pill, EmptyState, Table } from "@core/shared-ui";
 import { useHubMessages } from "./messages";
 import type { Contact } from "./contacts";
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Card, Button, Modal } from "@inspectorhub/shared-ui";
+import { Card, Button, Modal } from "@core/shared-ui";
 import { BlockHeading } from "./BlockHeading";
 import type { HubSubmitPort } from "../types";
 import { useHubMessages } from "../messages";

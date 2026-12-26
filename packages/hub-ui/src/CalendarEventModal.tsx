@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
-import { Modal } from "@inspectorhub/shared-ui";
+import { Modal } from "@core/shared-ui";
 import { calendarItemHref, isEventDraggable, type CalendarEvent } from "./calendar-helpers";
 import { formatDate, formatDateTime } from "./format";
 import { useHubMessages, type HubMessages } from "./messages";

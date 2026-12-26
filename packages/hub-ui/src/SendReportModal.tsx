@@ -4,7 +4,7 @@ import { automationWarningsForSelected, type AutomationDeliveryWarning } from ".
 import { useSettledAfterShown } from "./useSettledAfterShown";
 import { SendDeliveryResult, DeliveryAnnouncement } from "./SendDeliveryResult";
 import { SendReportAdHoc } from "./SendReportAdHoc";
-import { Modal, Button, Checkbox } from "@inspectorhub/shared-ui";
+import { Modal, Button, Checkbox } from "@core/shared-ui";
 import { useHubMessages, type HubMessages } from "./messages";
 import {
   ROLE_KINDS,
@@ -35,14 +35,14 @@ const FORM_ID = "ih-send-report-form";
  * symmetrical: a missing tick costs one click, and a wrong one discloses a
  * document to somebody and cannot be taken back.
  */
-// eslint-disable-next-line no-restricted-syntax -- the contact-party kind axis, not an RBAC role; the package cannot import server/lib/auth/roles.ts
+ 
 const PRECHECKED_KINDS: ReadonlySet<HubPerson["kind"]> = new Set(["client", "agent"]);
 
 function groupLabel(messages: HubMessages, kind: HubPerson["kind"]): string {
   switch (kind) {
     case "client":
       return messages.inspections_hub_people_client();
-    // eslint-disable-next-line no-restricted-syntax -- the contact-party kind axis, not an RBAC role; the package cannot import server/lib/auth/roles.ts
+     
     case "agent":
       return messages.inspections_hub_people_agents();
     case "other":

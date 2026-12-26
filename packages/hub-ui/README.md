@@ -15,8 +15,8 @@ lockfile records the version you built with.
 
 ## What the build exports
 
-Built with `npm run build -w @inspectorhub/hub-ui` (ESM only, React and the
-sibling packages external):
+Built with `npm run build -w @inspectorhub/hub-ui` (ESM only, React and
+react-dom external; the shared-ui primitives are bundled into dist):
 
 | Entry | Contents |
 |---|---|
@@ -80,12 +80,13 @@ In the host's stylesheet, after Tailwind:
 @import "tailwindcss";
 @import "@inspectorhub/hub-ui/theme.css";
 @source "../node_modules/@inspectorhub/hub-ui/dist";
-@source "../node_modules/@inspectorhub/shared-ui/dist";
 ```
 
 ## Peer dependencies
 
-`react` and `react-dom` (19.x) and `@inspectorhub/shared-ui`.
+`react` and `react-dom` (19.x). The shared design-system primitives are bundled
+into this package (as they are into `@inspectorhub/field-ui`), so shared-ui is
+not published or installed separately.
 `@inspectorhub/field-ui` is an optional peer, needed only for the theme layer
 `theme.css` re-exports; a host that already imports the field-ui theme (or
 supplies the same tokens itself) does not need it for the JavaScript.

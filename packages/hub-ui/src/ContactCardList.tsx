@@ -1,4 +1,4 @@
-import { Card, Pill, EmptyState } from "@inspectorhub/shared-ui";
+import { Card, Pill, EmptyState } from "@core/shared-ui";
 import { useHubMessages } from "./messages";
 import type { ContactsTableProps } from "./ContactsTable";
 
