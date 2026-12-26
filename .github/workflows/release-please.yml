@@ -42,6 +42,12 @@ jobs:
           # Without it the step below falls back to the default token.
           token: ${{ secrets.RELEASE_PLEASE_TOKEN || github.token }}
 
+      # Each dispatch carries !cancelled() so one failed dispatch does not
+      # suppress the later packages in a combined batch (a custom if without
+      # a status function is implicitly ANDed with success()). The job still
+      # fails overall; recover a missed package by dispatching its publish
+      # workflow on the original tag (idempotent: already-published versions
+      # are skipped by the registry check in each publish workflow).
       # Publishing is started only by this dispatch, which keeps the workflow filename that npm trusted
       # publishing is bound to and a single entry point. Do not make publish-field-ui.yml listen for the
       # tag: with RELEASE_PLEASE_TOKEN set, release-please's tags and releases do trigger workflows, so a
@@ -49,6 +55,7 @@ jobs:
       # rule that GITHUB_TOKEN events trigger nothing. The ref is the tag release-please made.
       - name: Publish @inspectorhub/field-ui
         if: >-
+          !cancelled() &&
           github.repository == 'InspectorHub/OpenInspection' &&
           steps.release.outputs['packages/field-ui--release_created'] == 'true'
         env:
@@ -60,6 +67,7 @@ jobs:
       # its own trusted-publisher entry.
       - name: Publish @inspectorhub/offline-package
         if: >-
+          !cancelled() &&
           github.repository == 'InspectorHub/OpenInspection' &&
           steps.release.outputs['packages/offline-package--release_created'] == 'true'
         env:
@@ -71,6 +79,7 @@ jobs:
       # its own trusted-publisher entry.
       - name: Publish @inspectorhub/data-package
         if: >-
+          !cancelled() &&
           github.repository == 'InspectorHub/OpenInspection' &&
           steps.release.outputs['packages/data-package--release_created'] == 'true'
         env:
@@ -82,6 +91,7 @@ jobs:
       # its own trusted-publisher entry.
       - name: Publish @inspectorhub/shared-ui
         if: >-
+          !cancelled() &&
           github.repository == 'InspectorHub/OpenInspection' &&
           steps.release.outputs['packages/shared-ui--release_created'] == 'true'
         env:
@@ -93,6 +103,7 @@ jobs:
       # its own trusted-publisher entry.
       - name: Publish @inspectorhub/hub-ui
         if: >-
+          !cancelled() &&
           github.repository == 'InspectorHub/OpenInspection' &&
           steps.release.outputs['packages/hub-ui--release_created'] == 'true'
         env:
