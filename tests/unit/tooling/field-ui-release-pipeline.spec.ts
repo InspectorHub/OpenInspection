@@ -348,9 +348,13 @@ describe('workflows: ci', () => {
     expect(ci.jobs.actionlint.if).toBe(alwaysOnMergeGroup);
     expect(ci.jobs['package-peer-ranges'].if).toBeUndefined();
     expect(ci.jobs['docs-drift'].if).toBeUndefined();
-    const docsDriftRun = ci.jobs['docs-drift'].steps.map((s: { run?: string }) => s.run ?? '').join('\n');
-    expect(docsDriftRun).toContain('npm run gate -- modes-doc');
-    expect(docsDriftRun).toContain('npm run gate -- env-doc');
+    // Only `changes` in needs: a heavy-job dependency would let GitHub's
+    // implicit success() skip docs-drift on lightweight candidates.
+    expect(ci.jobs['docs-drift'].needs).toBe('changes');
+    const driftStep = ci.jobs['docs-drift'].steps.find((s: { run?: string }) => s.run);
+    expect(driftStep.if).toBe("${{ needs.changes.outputs.lightweight == 'true' }}");
+    expect(driftStep.run).toContain('npm run gate -- modes-doc');
+    expect(driftStep.run).toContain('npm run gate -- env-doc');
     expect([...ci.jobs.verify.needs].sort()).toEqual(Object.keys(ci.jobs).filter(j => j !== 'verify').sort());
     const verifyIf = ci.jobs.verify.steps.find((s: { name?: string }) => s.name === 'Fail if any check did not succeed').if.replace(/\s+/g, ' ');
     expect(verifyIf).toBe("contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || (contains(needs.*.result, 'skipped') && needs.changes.outputs.lightweight != 'true')");

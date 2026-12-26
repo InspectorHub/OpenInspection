@@ -148,6 +148,24 @@ describe('peerRangeFindings', () => {
     })).toThrow(/unparseable version/);
   });
 
+  it('fails closed on malformed peerDependencies or peerDependenciesMeta', () => {
+    const withHub = (hubJson: unknown) => ({ ...jsons({}), 'hub-ui': hubJson });
+    expect(() => peerRangeFindings(PACKAGES, withHub({ peerDependencies: null }), manifest))
+      .toThrow(/hub-ui peerDependencies must be an object/);
+    expect(() => peerRangeFindings(PACKAGES, withHub({ peerDependencies: [] }), manifest))
+      .toThrow(/hub-ui peerDependencies must be an object/);
+    expect(() => peerRangeFindings(PACKAGES, withHub({ peerDependencies: { react: 19 } }), manifest))
+      .toThrow(/hub-ui peerDependencies\.react must be a string/);
+    expect(() => peerRangeFindings(PACKAGES, withHub({ peerDependenciesMeta: [] }), manifest))
+      .toThrow(/hub-ui peerDependenciesMeta must be an object/);
+    expect(() => peerRangeFindings(PACKAGES, withHub({ peerDependenciesMeta: { '@inspectorhub/field-ui': null } }), manifest))
+      .toThrow(/peerDependenciesMeta\.@inspectorhub\/field-ui must be an object/);
+    expect(() => peerRangeFindings(PACKAGES, withHub({ peerDependenciesMeta: { '@inspectorhub/field-ui': { optional: 'yes' } } }), manifest))
+      .toThrow(/peerDependenciesMeta\.@inspectorhub\/field-ui\.optional must be a boolean/);
+    expect(() => peerRangeFindings(PACKAGES, withHub(new Date()), manifest))
+      .toThrow(/hub-ui package\.json must be an object/);
+  });
+
   it('holds on the real tree: no internal sibling peer edges remain', () => {
     const realManifest = readJson('.release-please-manifest.json');
     const realJsons: Record<string, unknown> = {};

@@ -85,7 +85,11 @@ after Tailwind:
 
 ## Peer dependencies
 
-`react` and `react-dom` (19.x) only. The shared design-system primitives are
-bundled into this package (as they are into `@inspectorhub/field-ui`), so
-shared-ui is not published or installed separately; `@inspectorhub/field-ui`
-is not required for either the JavaScript or the CSS token layer.
+`react` and `react-dom` (19.x) only — `@inspectorhub/field-ui` is not a peer
+dependency and is not needed for the JavaScript. The shared design-system
+primitives are bundled into this package (as they are into
+`@inspectorhub/field-ui`), so shared-ui is not published or installed
+separately. Hosts that use the CSS token layer above must install
+`@inspectorhub/field-ui` to resolve `@inspectorhub/field-ui/theme.css` (and
+keep the `@source "../node_modules/@inspectorhub/field-ui/dist";` line above),
+or omit those two lines and supply equivalent `ih-*` tokens themselves.

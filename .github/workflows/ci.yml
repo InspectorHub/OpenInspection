@@ -52,9 +52,9 @@ name: CI
 # jobs below skip and `verify` tolerates the resulting `skipped` results.
 # `build` still runs on merge_group: it carries the release coherence check
 # (manifest vs package.json), `package-peer-ranges` still runs, and `docs-drift`
-# still runs the modes-doc / env-doc drift gates: a docs-only diff can edit the
-# generated operator guidance without touching code, so it must not skip those
-# two checks.
+# still covers the modes-doc / env-doc drift gates: a docs-only diff can edit
+# the generated operator guidance without touching code, so it must not skip
+# those two checks.
 #
 # Documentation-only pull requests (every changed file under docs/ except
 # docs/impact-map.json, a *.md file, or a LICENSE file) and release-only diffs
@@ -642,10 +642,10 @@ jobs:
 
   # The two documentation drift gates must also run on lightweight candidates:
   # a docs-only diff can edit the generated operator guidance without touching
-  # code, so skipping `lint-gates` must not skip `modes-doc` / `env-doc`. They
-  # live in their own small job so they run on every event (including
-  # `merge_group`) while `lint-gates` still skips the full gate ladder on
-  # lightweight diffs, and `verify` needs no extra skipped-result exception.
+  # code, so skipping `lint-gates` must not skip `modes-doc` / `env-doc`. On full
+  # runs `lint-gates` already executes both through `gates-full`, so the work
+  # below is step-gated to lightweight only. The job itself stays unconditional
+  # (and depends only on `changes`) so `verify` needs no skipped-result exception.
   docs-drift:
     name: docs drift (modes-doc, env-doc)
     needs: changes
@@ -655,10 +655,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: '.nvmrc', cache: npm }
-      - run: npm ci --prefer-offline --no-audit --no-fund
-      - run: npm run gen-version
-      - run: npm run gate -- modes-doc
-      - run: npm run gate -- env-doc
+      - if: ${{ needs.changes.outputs.lightweight == 'true' }}
+        run: |
+          npm ci --prefer-offline --no-audit --no-fund
+          npm run gen-version
+          npm run gate -- modes-doc
+          npm run gate -- env-doc
 
   # ── The required check ───────────────────────────────────────────────────
   # Does no work; exists so branch protection has a single stable name to

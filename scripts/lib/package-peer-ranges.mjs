@@ -117,6 +117,12 @@ export function satisfiesRange(version, range) {
     return parsed.some((predicates) => predicates.every((predicate) => predicate(v)));
 }
 
+const isPlainObject = (v) => {
+    if (v === null || typeof v !== 'object') return false;
+    const proto = Object.getPrototypeOf(v);
+    return proto === Object.prototype || proto === null;
+};
+
 /**
  * Pure. Validates the release manifest against the published package table and
  * reports every sibling peer edge that excludes its sibling's manifest version.
@@ -128,7 +134,8 @@ export function satisfiesRange(version, range) {
  * (zero is valid once no package peers on a sibling) and each finding is
  * { slug, peer, range, manifestVersion, optional }. Fail-closed comes from the
  * structural checks below: non-empty package table, exact manifest key set,
- * parseable version per package, and a package.json per package.
+ * parseable version per package, and a well-formed package.json (including
+ * `peerDependencies` / `peerDependenciesMeta` shape) per package.
  */
 export function peerRangeFindings(packages, packageJsonBySlug, manifest) {
     const entries = Object.values(packages);
@@ -151,6 +158,30 @@ export function peerRangeFindings(packages, packageJsonBySlug, manifest) {
     for (const pkg of Object.values(packages)) {
         const json = packageJsonBySlug[pkg.slug];
         if (!json) throw new Error(`no package.json supplied for ${pkg.slug}`);
+        if (!isPlainObject(json)) throw new Error(`${pkg.slug} package.json must be an object`);
+        if (json.peerDependencies !== undefined) {
+            if (!isPlainObject(json.peerDependencies)) {
+                throw new Error(`${pkg.slug} peerDependencies must be an object`);
+            }
+            for (const [peer, range] of Object.entries(json.peerDependencies)) {
+                if (typeof range !== 'string') {
+                    throw new Error(`${pkg.slug} peerDependencies.${peer} must be a string`);
+                }
+            }
+        }
+        if (json.peerDependenciesMeta !== undefined) {
+            if (!isPlainObject(json.peerDependenciesMeta)) {
+                throw new Error(`${pkg.slug} peerDependenciesMeta must be an object`);
+            }
+            for (const [peer, meta] of Object.entries(json.peerDependenciesMeta)) {
+                if (!isPlainObject(meta)) {
+                    throw new Error(`${pkg.slug} peerDependenciesMeta.${peer} must be an object`);
+                }
+                if (meta.optional !== undefined && typeof meta.optional !== 'boolean') {
+                    throw new Error(`${pkg.slug} peerDependenciesMeta.${peer}.optional must be a boolean`);
+                }
+            }
+        }
         for (const [peer, range] of Object.entries(json.peerDependencies ?? {})) {
             const sibling = byName.get(peer);
             if (!sibling) continue;
