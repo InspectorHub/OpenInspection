@@ -47,6 +47,14 @@ non-zero.
 `scripts/run-gates.mjs` executes them. It imports each gate into **one node
 process** rather than spawning `npm run` per gate.
 
+One push-rung gate is aimed at release pull requests rather than code:
+`npm run gate -- package-peer-ranges` requires every published package's peer
+range on a sibling package to include the sibling version in the checked-out
+`.release-please-manifest.json`. On an ordinary PR that is the last released
+version; on the combined packages release PR it is the version about to be
+released, so a missed peer widening fails there instead of shipping a package
+that conflicts with its own latest siblings for strict consumers.
+
 ## Why one process, and what the real argument is
 
 The obvious argument is speed, and it is the weaker one. It is also easy to
