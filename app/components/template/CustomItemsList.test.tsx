@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 // Rating-model scheme v11.6, §9 — the custom-items list is where the owner
 // reviews what the backfill inferred. These tests pin the per-word review
-// actions (confirm keeps the defect class, uncheck drops it), the order fix
+// actions (confirm keeps the defect class, uncheck records the word as
+// not defect, marking it defect again reverses that), the order fix
 // (only severity-bearing words move, among their own slots), and restore
 // follow (marker cleared, words back to the standard).
 import { describe, it, expect, vi } from "vitest";
@@ -80,12 +81,25 @@ describe("CustomItemsList", () => {
         expect(screen.queryByText("· Needs review")).toBeNull();
     });
 
-    it("unchecking a guessed word drops it from the defect classes", () => {
+    it("unchecking a guessed word records it as not defect", () => {
         const h = harness();
         fireEvent.click(screen.getByText("Uncheck"));
         h.rerender();
-        expect(h.get()[0].items[0].ratingCustom).toEqual({});
+        // Recorded, not just removed: without the record the resolver
+        // would derive defect from the word's label again.
+        expect(h.get()[0].items[0].ratingCustom).toEqual({ nonDefectOptions: ["Poor"] });
         expect(screen.queryByText("· Needs review")).toBeNull();
+        expect(screen.getByText("· Not a defect")).toBeTruthy();
+    });
+
+    it("marking an unchecked word defect again moves it back", () => {
+        const h = harness();
+        fireEvent.click(screen.getByText("Uncheck"));
+        h.rerender();
+        fireEvent.click(screen.getByText("Mark as defect"));
+        h.rerender();
+        expect(h.get()[0].items[0].ratingCustom).toEqual({ defectOptions: ["Poor"] });
+        expect(screen.queryByText("· Not a defect")).toBeNull();
     });
 
     it("fixing the order moves only the severity-bearing words", () => {

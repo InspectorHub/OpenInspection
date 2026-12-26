@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { Icon } from "@core/shared-ui";
+import { Icon, Select } from "@core/shared-ui";
 import { m } from "~/paraglide/messages";
 import type { TemplateItem, TemplateSection } from "./types";
 import { CannedCommentRow } from "@core/field-ui/components/editor-shared/CannedCommentRow";
@@ -138,6 +138,54 @@ export function ItemCommentsPanel({ selectedItem, activeSection, editingItem, up
                 }
                 bodySlot={
                   <div className="mt-0.5">
+                    <div className="flex flex-wrap items-center gap-2 mb-0.5">
+                      <label className="flex items-center gap-1.5 text-[12px] font-bold text-ih-fg-2 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          data-testid={`default-toggle-${tab}-${ci}`}
+                          checked={c.default === true}
+                          onChange={(e) => {
+                            const checked = e.target.checked;
+                            updateSections((s) => {
+                              const it = s[activeSection].items.find((i) => i.id === editingItem);
+                              const entry = it?.tabs?.[tab]?.[ci];
+                              if (entry) {
+                                entry.default = checked;
+                                if (!checked) delete entry.defaultWhen;
+                              }
+                              return s;
+                            });
+                          }}
+                          className="h-4 w-4 accent-ih-primary"
+                        />
+                        {m.templates_comments_include_by_default()}
+                      </label>
+                      {c.default === true && (
+                        <Select
+                          bare
+                          data-testid={`default-scope-${tab}-${ci}`}
+                          aria-label={m.templates_comments_default_scope_aria()}
+                          value={c.defaultWhen ?? "always"}
+                          onChange={(e) => {
+                            const scope = e.target.value === "when-satisfactory" ? "when-satisfactory" as const : "always" as const;
+                            updateSections((s) => {
+                              const it = s[activeSection].items.find((i) => i.id === editingItem);
+                              const entry = it?.tabs?.[tab]?.[ci];
+                              if (entry) {
+                                if (scope === "always") delete entry.defaultWhen;
+                                else entry.defaultWhen = scope;
+                              }
+                              return s;
+                            });
+                          }}
+                          className="min-w-56 text-ih-fg-2"
+                          options={[
+                            { value: "always", label: m.templates_comments_default_scope_always() },
+                            { value: "when-satisfactory", label: m.templates_comments_default_scope_when_satisfactory() },
+                          ]}
+                        />
+                      )}
+                    </div>
                     <input
                       value={c.abbrev ?? ""}
                       onChange={(e) => {

@@ -89,9 +89,8 @@ export function useEditorInteraction(ctx: {
   // only expand the defects tab (pointer). Set by handleRating, read by
   // the item editor's rating-change effect.
   const [lastRatingSource, setLastRatingSource] = useState<'pointer' | 'keyboard' | null>(null);
-  // Rating-model scheme v11.6, §3 — the leave-defect prompt: rated
-  // Defect, now rated something else, with an included defect comment.
-  const [leavePrompt, setLeavePrompt] = useState<{ itemId: string; sectionId: string } | null>(null);
+  // Rating-model scheme v11.6, §3 — the leave-defect prompt. The target rating travels with it: pre-sync, the stored rating is still the old one when [Exclude] is chosen.
+  const [leavePrompt, setLeavePrompt] = useState<{ itemId: string; sectionId: string; targetRating: string } | null>(null);
   // Leaving the item dismisses the prompt as "keep" (the comment is the
   // inspector's own words; the default never deletes it).
   useEffect(() => { setLeavePrompt(null); }, [state.activeItemId]);
@@ -104,14 +103,14 @@ export function useEditorInteraction(ctx: {
   const result = state.getResult(leavePrompt.itemId, leavePrompt.sectionId);
   const refs = includedDefectRefs(
   { id: leavePrompt.itemId, sectionId: leavePrompt.sectionId, label: "", tabs: (item?.tabs ?? {}) as SummaryCheckItem["tabs"] },
-  result,
+  result, resolveItemLevels(state.ratingLevels, item ?? {}), leavePrompt.targetRating,
   );
   for (const ref of refs) {
   if (ref.kind === "canned") findings.toggleCannedComment(leavePrompt.sectionId, leavePrompt.itemId, "defects", ref.id, false);
   else findings.toggleCustomDefect(leavePrompt.sectionId, leavePrompt.itemId, ref.id, false);
   }
   setLeavePrompt(null);
-  }, [leavePrompt, state.findItemById, state.getResult, findings]);
+  }, [leavePrompt, state.findItemById, state.getResult, state.ratingLevels, findings]);
   const dismissLeavePrompt = useCallback(() => setLeavePrompt(null), []);
 
   /**
@@ -131,10 +130,10 @@ export function useEditorInteraction(ctx: {
   const level = findRatingLevel(itemLevels, newRating);
   if (prevLevel?.isDefect !== true || level?.isDefect === true) return false;
   const prevResult = state.getResult(itemId, sectionId);
+  // Inclusion is judged at the rating being moved TO (a when-satisfactory default joins then).
   return hasIncludedDrivingDefectComment(
   { id: itemId, sectionId, label: item?.label ?? "", tabs: (item?.tabs ?? {}) as SummaryCheckItem["tabs"] },
-  prevResult,
-  defectCategories ?? [],
+  prevResult, defectCategories ?? [], itemLevels, newRating,
   );
   }, [state.findItemById, state.ratingLevels, state.getResult, defectCategories]);
 
@@ -173,14 +172,14 @@ export function useEditorInteraction(ctx: {
   const level = findRatingLevel(itemLevels, rating);
   commitRating(sectionId, itemId, rating);
   setLastRatingSource(source);
-  // Rating-model scheme v11.6, §3 — leave-defect prompt: Defect →
-  // non-defect with an included defect comment whose category drives
-  // the summary. Repeats on every such transition; rating back to
-  // Defect clears it.
+  // Rating-model scheme v11.6, §3 — leave-defect prompt: Defect → non-defect with an included driving
+  // defect comment. Defect clears it; a further non-defect rating refreshes the open prompt's target.
   if (level?.isDefect === true) {
   setLeavePrompt(null);
   } else if (checkLeaveDefect(itemId, sectionId, prevRating, rating)) {
-  setLeavePrompt({ itemId, sectionId });
+  setLeavePrompt({ itemId, sectionId, targetRating: rating });
+  } else {
+  setLeavePrompt((prev) => prev?.itemId === itemId && prev.sectionId === sectionId ? { ...prev, targetRating: rating } : prev);
   }
   // Rating-model scheme v11.6, §3 — a Monitor rating that was told not
   // to pause advances like a plain level (the ignore survives rating
@@ -371,7 +370,8 @@ export function useEditorInteraction(ctx: {
   const triggersLeave = checkLeaveDefect(shownSpeedItem.id, sectionId, prevRating, rating);
   const didPause = speedRate(levelIdx);
   if (newLevel.isDefect === true) setLeavePrompt(null);
-  else if (triggersLeave && didPause) setLeavePrompt({ itemId: shownSpeedItem.id, sectionId });
+  else if (triggersLeave && didPause) setLeavePrompt({ itemId: shownSpeedItem.id, sectionId, targetRating: rating });
+  else setLeavePrompt((prev) => prev?.itemId === shownSpeedItem.id && prev.sectionId === sectionId ? { ...prev, targetRating: rating } : prev);
   }}
   onPrev={speedPrev}
   onNext={speedNext}

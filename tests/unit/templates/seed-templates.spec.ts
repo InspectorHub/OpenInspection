@@ -56,6 +56,28 @@ describe('Spec 5B — seed templates conform to their schema', () => {
         });
     }
 
+    it('no seed Information comment is included by default', () => {
+        // Information entries are factual claims about a specific house
+        // ("no visible defects", a material, a condition). Pre-checking
+        // them asserts the claim before anyone inspected anything, so
+        // every seed ships them off; the inspector switches on what they
+        // actually observed. Limitations are the generic scope
+        // explanations and may stay default-on.
+        for (const f of files) {
+            const schema = schemaOf(f) as { sections: Array<{ items: Array<{ tabs?: { information?: Array<{ id: string; default: boolean }> } }> }> };
+            const on = schema.sections.flatMap((s) => s.items)
+                .flatMap((i) => i.tabs?.information ?? [])
+                .filter((e) => e.default);
+            expect(on.map((e) => e.id), f).toEqual([]);
+        }
+        // Positive control: the residential Limitations defaults survive.
+        const residential = schemaOf('residential.json') as { sections: Array<{ items: Array<{ tabs?: { limitations?: Array<{ default: boolean }> } }> }> };
+        const limitationsOn = residential.sections.flatMap((s) => s.items)
+            .flatMap((i) => i.tabs?.limitations ?? [])
+            .filter((e) => e.default);
+        expect(limitationsOn).toHaveLength(23);
+    });
+
     it('the tenant-facing validator still REFUSES a statutory declaration', () => {
         // The control for the branch above, and the more important half of it.
         // Without this, relaxing which validator each seed gets would look

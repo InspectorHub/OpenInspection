@@ -77,7 +77,7 @@
                   "id": "ri_site_grading_ok",
                   "title": "Condition",
                   "comment": "Grading & Drainage was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -118,7 +118,7 @@
                   "id": "ri_parking_ok",
                   "title": "Condition",
                   "comment": "Parking & Paving was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -165,7 +165,7 @@
                   "id": "ri_roof_c_ok",
                   "title": "Condition",
                   "comment": "Roof was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -206,7 +206,7 @@
                   "id": "ri_facade_ok",
                   "title": "Condition",
                   "comment": "Facade / Cladding was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -253,7 +253,7 @@
                   "id": "ri_foundation_c_ok",
                   "title": "Condition",
                   "comment": "Foundation was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -294,7 +294,7 @@
                   "id": "ri_frame_c_ok",
                   "title": "Condition",
                   "comment": "Structural Frame was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -341,7 +341,7 @@
                   "id": "ri_hvac_c_ok",
                   "title": "Condition",
                   "comment": "HVAC was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -382,7 +382,7 @@
                   "id": "ri_elec_c_ok",
                   "title": "Condition",
                   "comment": "Electrical Service was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -423,7 +423,7 @@
                   "id": "ri_plumbing_c_ok",
                   "title": "Condition",
                   "comment": "Plumbing was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -464,7 +464,7 @@
                   "id": "ri_fire_ok",
                   "title": "Condition",
                   "comment": "Fire Protection was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -505,7 +505,7 @@
                   "id": "ri_elevator_ok",
                   "title": "Condition",
                   "comment": "Vertical Transportation was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -552,7 +552,7 @@
                   "id": "ri_room_hvac_ok",
                   "title": "Condition",
                   "comment": "Guest room HVAC units were inspected in a representative sample and appear in serviceable condition. Thermostats are responsive and airflow is adequate.",
-                  "default": true
+                  "default": false
                 },
                 {
                   "id": "ri_room_hvac_ptac",
@@ -608,7 +608,7 @@
                   "id": "ri_room_plumbing_ok",
                   "title": "Condition",
                   "comment": "Guest room plumbing fixtures were inspected in a representative sample. Faucets, drains, and toilets appear in serviceable condition with adequate water pressure.",
-                  "default": true
+                  "default": false
                 },
                 {
                   "id": "ri_room_plumbing_anti_scald",
@@ -664,7 +664,7 @@
                   "id": "ri_room_finishes_ok",
                   "title": "Condition",
                   "comment": "Guest room finishes — flooring, walls, ceilings, and millwork — were inspected in a representative sample and appear in serviceable condition.",
-                  "default": true
+                  "default": false
                 },
                 {
                   "id": "ri_room_finishes_recent",
@@ -711,7 +711,7 @@
                   "id": "ri_room_fire_safety_ok",
                   "title": "Condition",
                   "comment": "Guest room fire safety features — smoke detectors, sprinkler heads, and egress signage — were inspected in a representative sample and appear functional.",
-                  "default": true
+                  "default": false
                 },
                 {
                   "id": "ri_room_fire_safety_sprinkler",
@@ -773,7 +773,7 @@
                   "id": "ri_kitchen_vent_ok",
                   "title": "Condition",
                   "comment": "Commercial kitchen exhaust hood and make-up air system were inspected and appear in serviceable condition. Grease filters are present and airflow is adequate.",
-                  "default": true
+                  "default": false
                 },
                 {
                   "id": "ri_kitchen_vent_clean",
@@ -829,7 +829,7 @@
                   "id": "ri_kitchen_fire_ok",
                   "title": "Condition",
                   "comment": "Kitchen fire suppression system (Ansul/wet chemical) was inspected and appears in serviceable condition with current inspection tags.",
-                  "default": true
+                  "default": false
                 },
                 {
                   "id": "ri_kitchen_fire_tagged",
@@ -885,7 +885,7 @@
                   "id": "ri_kitchen_plumbing_ok",
                   "title": "Condition",
                   "comment": "Commercial kitchen plumbing — sinks, floor drains, grease trap, and hot water supply — was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 },
                 {
                   "id": "ri_kitchen_plumbing_grease",
@@ -932,7 +932,7 @@
                   "id": "ri_kitchen_equip_ok",
                   "title": "Condition",
                   "comment": "Built-in commercial kitchen equipment (walk-in coolers, ovens, dishwashers) was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 },
                 {
                   "id": "ri_kitchen_equip_walkin",
@@ -994,7 +994,7 @@
                   "id": "ri_pool_equip_ok",
                   "title": "Condition",
                   "comment": "Pool mechanical equipment — pumps, filters, heater, and chemical controller — was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 },
                 {
                   "id": "ri_pool_equip_compliant",
@@ -1050,7 +1050,7 @@
                   "id": "ri_pool_deck_ok",
                   "title": "Condition",
                   "comment": "Pool deck surfaces were inspected and appear in serviceable condition with adequate slip-resistant finish and proper drainage.",
-                  "default": true
+                  "default": false
                 },
                 {
                   "id": "ri_pool_deck_code",
@@ -1106,7 +1106,7 @@
                   "id": "ri_pool_fencing_ok",
                   "title": "Condition",
                   "comment": "Pool barrier fencing and self-closing/self-latching gates were inspected and appear in serviceable condition per applicable code.",
-                  "default": true
+                  "default": false
                 },
                 {
                   "id": "ri_pool_fencing_height",
@@ -1162,7 +1162,7 @@
                   "id": "ri_spa_equip_ok",
                   "title": "Condition",
                   "comment": "Spa/hot tub equipment — pumps, heater, jets, and controls — was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 },
                 {
                   "id": "ri_spa_equip_compliant",
@@ -1224,7 +1224,7 @@
                   "id": "ri_floors_c_ok",
                   "title": "Condition",
                   "comment": "Common area floors were inspected and appear in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -1265,7 +1265,7 @@
                   "id": "ri_restrooms_ok",
                   "title": "Condition",
                   "comment": "Public restrooms were inspected and appear in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -1312,7 +1312,7 @@
                   "id": "ri_vt_cert",
                   "title": "Inspection certificate",
                   "comment": "Current elevator inspection certificate was observed and within its valid period.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -1359,7 +1359,7 @@
                   "id": "ri_sf_flatwork_ok",
                   "title": "Condition",
                   "comment": "Sidewalks, curbs, and drive aisles were inspected and appear in serviceable condition; stormwater drains freely toward designed collection points.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -1415,7 +1415,7 @@
                   "id": "ri_wd_structure_ok",
                   "title": "Condition",
                   "comment": "Wood decks and balconies — framing, ledger connections, and guardrails — were inspected and appear in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -1471,7 +1471,7 @@
                   "id": "ri_ca_suppression_ok",
                   "title": "Condition",
                   "comment": "Commercial cooking exhaust, hood, and fire suppression system were inspected and appear in serviceable condition with current service tags per NFPA 96.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [

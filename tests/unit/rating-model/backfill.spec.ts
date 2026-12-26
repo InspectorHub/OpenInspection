@@ -30,6 +30,16 @@ const rich = (id: string, ratingOptions: string[]) => ({
 });
 
 describe('computeTemplateBackfill', () => {
+    it('guesses a negated good word as a defect awaiting review', () => {
+        const sections: TemplateSection[] = [{
+            id: 's1', title: 'Roof',
+            items: [rich('roof', ['Satisfactory', 'Unsatisfactory'])],
+        }];
+        const { sections: out } = computeTemplateBackfill(sections, STANDARD_FIVE);
+        expect(out[0].items[0].ratingCustom?.defectOptions).toEqual(['Unsatisfactory']);
+        expect(out[0].items[0].ratingCustom?.pendingDefectReview).toEqual(['Unsatisfactory']);
+    });
+
     it('marks imported-template items custom and keeps their words byte for byte', () => {
         const sections: TemplateSection[] = [
             {

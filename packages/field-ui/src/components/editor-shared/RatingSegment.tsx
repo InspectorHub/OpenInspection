@@ -67,7 +67,7 @@ const TONE_IDLE: Record<RatingTone, string> = {
 
 const SIZE_CLASSES: Record<NonNullable<RatingSegmentProps["size"]>, string> = {
   sm: "h-8 min-w-8 px-2 rounded text-[11px] font-bold",
-  md: "min-h-11 min-w-0 flex-1 px-3 py-1 rounded-lg text-[13px] font-bold @container",
+  md: "min-h-11 min-w-0 flex-1 px-0 py-1 rounded-lg text-[13px] font-bold @container",
   lg: "h-20 w-20 rounded-xl text-sm font-bold @container",
 };
 
@@ -93,7 +93,11 @@ const SIZE_CLASSES: Record<NonNullable<RatingSegmentProps["size"]>, string> = {
  * anyway, so they have nothing to query for.
  *
  * 6.5rem = 104px is measured, not picked: the longest TREC label renders 93px
- * at 13px bold, and `px-3` adds 24px around it. Below that the tile shows the
+ * at 13px bold. The `md` tile carries no horizontal padding of its own
+ * (`px-0`, the label span pads itself) because a container query measures
+ * the CONTENT box: with `px-3` on the tile, a 125px desktop tile presented
+ * a 101px container and kept showing the abbreviation at full desktop
+ * width. Below that the tile shows the
  * abbreviation; a tile in the narrow window where the full label ALMOST fits
  * gets an ellipsis rather than an overlap, because the label span can finally
  * clip (see `block truncate`).

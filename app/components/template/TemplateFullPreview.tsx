@@ -98,12 +98,12 @@ function AnnotationChips({ annotation }: { annotation: PreviewAnnotation }) {
     chips.push(m.templates_preview_annotation_attributes({ attributes: annotation.attributes.join(" · ") }));
   }
   for (const comment of annotation.defaultComments) {
-    chips.push(m.templates_preview_annotation_default_comment({
-      tab: comment.tab === "information"
-        ? m.templates_preview_tab_information()
-        : m.templates_preview_tab_limitations(),
-      title: comment.title,
-    }));
+    const tab = comment.tab === "information"
+      ? m.templates_preview_tab_information()
+      : m.templates_preview_tab_limitations();
+    chips.push(comment.scope === "when-satisfactory"
+      ? m.templates_preview_annotation_default_comment_when_satisfactory({ tab, title: comment.title })
+      : m.templates_preview_annotation_default_comment({ tab, title: comment.title }));
   }
   if (annotation.defaultRecommendation) {
     chips.push(`${m.templates_item_default_recommendation()}: ${annotation.defaultRecommendation}`);

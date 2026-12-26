@@ -5,7 +5,7 @@
  * ignored; a dormant monitor ignore on a defect-rated item does not.
  */
 import { describe, it, expect } from 'vitest';
-import { computeSummaryCheck, findOrphanItems, hasIncludedDrivingDefectComment, type SummaryCheckItem } from './summary-check';
+import { computeSummaryCheck, findOrphanItems, hasIncludedDrivingDefectComment, includedDefectRefs, type SummaryCheckItem } from './summary-check';
 import type { EditorRatingLevel } from './rating-levels';
 
 const LEVELS: EditorRatingLevel[] = [
@@ -180,6 +180,14 @@ describe('computeSummaryCheck (§4)', () => {
         }]);
     });
 
+    it('a when-satisfactory default defect does not cover a defect rating', () => {
+        const out = run(
+            [item('a', { tabs: { defects: [{ id: 'd1', category: 'safety', default: true, defaultWhen: 'when-satisfactory' }] } })],
+            { a: { rating: 'Defect' } },
+        );
+        expect(out.pending).toEqual([{ itemId: 'a', sectionId: 's1', label: 'Item a', kind: 'no-comment' }]);
+    });
+
     it('a non-defect rating is in neither list', () => {
         const out = run([item('a')], { a: { rating: 'Satisfactory' } });
         expect(out.pending).toEqual([]);
@@ -222,6 +230,21 @@ describe('hasIncludedDrivingDefectComment (§3 leave-defect prompt)', () => {
         expect(hasIncludedDrivingDefectComment(nonDriving, { rating: 'Defect' }, CATEGORIES)).toBe(false);
     });
 
+    it('a when-satisfactory default defect counts only at the rating moved to', () => {
+        const gated = item('a', { tabs: { defects: [{ id: 'd1', category: 'safety', default: true, defaultWhen: 'when-satisfactory' }] } });
+        // Still rated Defect, moving to Monitor: the gated default is not
+        // included, so no leave-defect prompt.
+        expect(hasIncludedDrivingDefectComment(gated, { rating: 'Defect' }, CATEGORIES, LEVELS, 'Monitor')).toBe(false);
+        // Moving to Satisfactory includes it by default: prompt.
+        expect(hasIncludedDrivingDefectComment(gated, { rating: 'Defect' }, CATEGORIES, LEVELS, 'Satisfactory')).toBe(true);
+        // An explicit switch-off is never revived by the good rating.
+        expect(hasIncludedDrivingDefectComment(
+            gated,
+            { rating: 'Defect', tabs: { defects: [{ cannedId: 'd1', included: false }] } },
+            CATEGORIES, LEVELS, 'Satisfactory',
+        )).toBe(false);
+    });
+
     it('an unknown category drives the summary, so it fires', () => {
         expect(hasIncludedDrivingDefectComment(
             item('a'),
@@ -242,5 +265,54 @@ describe('findOrphanItems (§2)', () => {
             { itemId: 'a', sectionId: 's1', label: 'Item a', rating: 'Poor', isDefect: true },
             { itemId: 'b', sectionId: 's1', label: 'Item b', rating: 'Fair', isDefect: false },
         ]);
+    });
+});
+
+describe('includedDefectRefs rating override (§3 leave-defect prompt)', () => {
+    it('judges a when-satisfactory default at the rating moved to, not the stored one', () => {
+        // Before the first collaboration sync the stored rating is still
+        // Defect when [Exclude] is chosen; the exclusion must still cover
+        // the gated default the Satisfactory write is about to include.
+        const gated = item('a', { tabs: { defects: [{ id: 'd1', category: 'safety', default: true, defaultWhen: 'when-satisfactory' }] } });
+        expect(includedDefectRefs(gated, { rating: 'Defect' }, LEVELS)).toEqual([]);
+        expect(includedDefectRefs(gated, { rating: 'Defect' }, LEVELS, 'Satisfactory'))
+            .toEqual([{ kind: 'canned', id: 'd1' }]);
+        // An explicit switch-off stays excluded at any rating.
+        expect(includedDefectRefs(
+            gated,
+            { rating: 'Defect', tabs: { defects: [{ cannedId: 'd1', included: false }] } },
+            LEVELS, 'Satisfactory',
+        )).toEqual([]);
+    });
+});
+
+describe('computeSummaryCheck owner-unchecked word (nonDefectOptions)', () => {
+    const unchecked = item('a', {
+        ratingOptions: ['Satisfactory', 'Safety Hazard'],
+        ratingCustom: { nonDefectOptions: ['Safety Hazard'] },
+    });
+
+    it('rating the unchecked word is not pending for the summary', () => {
+        const out = run([unchecked], { a: { rating: 'Safety Hazard' } });
+        expect(out.pending).toEqual([]);
+        expect(out.pendingCount).toBe(0);
+    });
+
+    it('the same word without the recorded uncheck still counts as defect', () => {
+        const legacy = item('a', {
+            ratingOptions: ['Satisfactory', 'Safety Hazard'],
+            ratingCustom: {},
+        });
+        const out = run([legacy], { a: { rating: 'Safety Hazard' } });
+        expect(out.pendingCount).toBe(1);
+    });
+
+    it('marking it defect again brings the summary row back', () => {
+        const remarked = item('a', {
+            ratingOptions: ['Satisfactory', 'Safety Hazard'],
+            ratingCustom: { defectOptions: ['Safety Hazard'] },
+        });
+        const out = run([remarked], { a: { rating: 'Safety Hazard' } });
+        expect(out.pendingCount).toBe(1);
     });
 });

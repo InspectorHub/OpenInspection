@@ -53,3 +53,27 @@ describe("ItemCommentsPanel reorder + abbrev", () => {
     expect(h.get()[0].items[0].tabs!.defects[0].abbrev).toBe("shg");
   });
 });
+
+describe("ItemCommentsPanel default scope", () => {
+  it("turns a comment into a when-satisfactory default and back off", () => {
+    const h = harness();
+    fireEvent.click(screen.getByTestId("default-toggle-defects-0"));
+    let entry = h.get()[0].items[0].tabs!.defects[0];
+    expect(entry.default).toBe(true);
+    expect(entry.defaultWhen).toBeUndefined();
+    h.rerender(h.r);
+    // The shared Select carries the tokenized focus indicator (.ih-input);
+    // a bare outline-none select would hide keyboard focus entirely.
+    const scope = screen.getByTestId("default-scope-defects-0");
+    expect(scope.className).toContain("ih-input");
+    expect(scope.className).not.toContain("outline-none");
+    fireEvent.change(scope, { target: { value: "when-satisfactory" } });
+    entry = h.get()[0].items[0].tabs!.defects[0];
+    expect(entry.defaultWhen).toBe("when-satisfactory");
+    h.rerender(h.r);
+    fireEvent.click(screen.getByTestId("default-toggle-defects-0"));
+    entry = h.get()[0].items[0].tabs!.defects[0];
+    expect(entry.default).toBe(false);
+    expect(entry.defaultWhen).toBeUndefined();
+  });
+});

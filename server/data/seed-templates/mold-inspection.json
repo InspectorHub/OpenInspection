@@ -78,7 +78,7 @@
                   "id": "ri_basement_mold_ok",
                   "title": "Condition",
                   "comment": "Basement Visible Mold was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -128,7 +128,7 @@
                   "id": "ri_attic_mold_ok",
                   "title": "Condition",
                   "comment": "Attic Visible Mold was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -178,7 +178,7 @@
                   "id": "ri_crawlspace_ok",
                   "title": "Condition",
                   "comment": "Crawl Space Visible Mold was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -228,7 +228,7 @@
                   "id": "ri_living_ok",
                   "title": "Condition",
                   "comment": "Living Areas Visible Mold was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -284,7 +284,7 @@
                   "id": "ri_roof_leak_ok",
                   "title": "Condition",
                   "comment": "Roof / Attic Leak Indicators was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -334,7 +334,7 @@
                   "id": "ri_plumb_leak_ok",
                   "title": "Condition",
                   "comment": "Plumbing Leak Indicators was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -384,7 +384,7 @@
                   "id": "ri_grading_ok",
                   "title": "Condition",
                   "comment": "Exterior Grading / Drainage was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -440,7 +440,7 @@
                   "id": "ri_coil_ok",
                   "title": "Condition",
                   "comment": "Evaporator Coil Condition was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -490,7 +490,7 @@
                   "id": "ri_drain_pan_ok",
                   "title": "Condition",
                   "comment": "Condensate Drain Pan was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -540,7 +540,7 @@
                   "id": "ri_ductwork_ok",
                   "title": "Condition",
                   "comment": "Ductwork Visible Mold was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -596,7 +596,7 @@
                   "id": "ri_b_efflorescence_ok",
                   "title": "Condition",
                   "comment": "Efflorescence on Walls was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -646,7 +646,7 @@
                   "id": "ri_b_humidity_ok",
                   "title": "Condition",
                   "comment": "Relative Humidity (% reading) was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -702,7 +702,7 @@
                   "id": "ri_k_under_sink_ok",
                   "title": "Condition",
                   "comment": "Under-Sink Cabinet Moisture was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -758,7 +758,7 @@
                   "id": "ri_bath_caulk_ok",
                   "title": "Condition",
                   "comment": "Caulking & Grout Condition was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -808,7 +808,7 @@
                   "id": "ri_bath_vent_ok",
                   "title": "Condition",
                   "comment": "Exhaust Fan Operation was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [

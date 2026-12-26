@@ -24,6 +24,8 @@
  * be invisible, which is why it is an annotation and not a resolved tab.)
  */
 import { resolveItemLevels } from "@core/field-ui/shared/rating-levels";
+import { ratingIsGood, resolveCannedIncluded } from "@core/field-ui/shared/default-inclusion";
+import type { DefaultWhen } from "@core/field-ui/shared/default-inclusion";
 import type { ReportItem, ReportSection } from "~/components/portal/sections/report/types";
 import type { RatingSystem, TemplateItem, TemplateSection } from "./types";
 
@@ -45,7 +47,7 @@ export interface PreviewAnnotation {
   /** Attribute names, with their choices in parentheses when they have any. */
   attributes: string[];
   /** Default-included information/limitations comments, by tab and title. */
-  defaultComments: Array<{ tab: "information" | "limitations"; title: string }>;
+  defaultComments: Array<{ tab: "information" | "limitations"; title: string; scope: DefaultWhen }>;
   /**
    * The template's default recommendation. An annotation, not the report
    * item's `recommendation`: report assembly only surfaces a stored
@@ -79,7 +81,7 @@ function annotationFor(item: TemplateItem, ratingOptions: string[], defaultRatin
   // report renders none of them — so the preview must not either.
   for (const tab of ["information", "limitations"] as const) {
     for (const comment of item.type === "rich" ? item.tabs?.[tab] ?? [] : []) {
-      if (comment.default) defaultComments.push({ tab, title: comment.title });
+      if (comment.default) defaultComments.push({ tab, title: comment.title, scope: comment.defaultWhen ?? "always" });
     }
   }
   return {
@@ -144,7 +146,7 @@ export function templateDraftToReportSections(
           defects: (item.type === "rich" ? item.tabs?.defects ?? [] : []).map((defect) => ({
             id: defect.id,
             title: defect.title,
-            included: defect.default === true,
+            included: resolveCannedIncluded(defect, undefined, ratingIsGood(levels, defaultLevel?.id ?? null)),
             effectiveComment: defect.comment,
             effectiveCategory: defect.category,
             effectiveLocation: defect.location ?? null,

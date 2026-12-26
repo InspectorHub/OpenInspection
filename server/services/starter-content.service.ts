@@ -18,9 +18,10 @@
  *
  * "Idempotent" means: safe to call twice — the second call inserts 0 rows
  * everywhere and upgrades 0 templates. The one refresh it does make: a starter
- * template copy proven untouched (its schema is exactly the previous seed,
+ * template copy proven untouched (its schema is exactly a previous seed,
  * see pristine-template-upgrade.ts) is moved to the current seed schema, so a
- * workspace seeded before the seeds embedded their rating system does not keep
+ * workspace seeded before the seeds embedded their rating system — or before
+ * the Information comments stopped being included by default — does not keep
  * the old schema forever. A copy the workspace edited is never overwritten.
  * Per-table uniqueness key:
  *

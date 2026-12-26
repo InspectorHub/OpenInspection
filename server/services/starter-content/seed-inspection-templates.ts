@@ -5,16 +5,18 @@
  *
  * Insert-if-missing by name, like every other starter-content block — plus
  * the one refresh: a copy seeded before the seeds embedded their rating
- * system keeps the old schema if it is only ever skipped by name, and the
- * sweep then stamps the workspace current so it would never be offered
- * again. A copy that is provably untouched is moved to the current seed;
- * anything the workspace edited (or chose a rating system for) is left
- * exactly as it is. See pristine-template-upgrade.ts for the proof.
+ * system, or before the Information comments stopped being included by
+ * default, keeps the old schema if it is only ever skipped by name, and
+ * the sweep then stamps the workspace current so it would never be
+ * offered again. A copy that is provably untouched is moved to the
+ * current seed; anything the workspace edited (or chose a rating system
+ * for) is left exactly as it is. See pristine-template-upgrade.ts for
+ * the proof.
  */
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { templates } from '../../lib/db/schema';
 import { batchInsert } from './batch-insert';
-import { isPristinePreRatingSystemCopy } from './pristine-template-upgrade';
+import { pristineTemplateUpgrade } from './pristine-template-upgrade';
 
 export async function seedInspectionTemplates(
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -25,6 +27,11 @@ export async function seedInspectionTemplates(
     const existing = await d.select({
         id: templates.id, name: templates.name, version: templates.version,
         schema: templates.schema, ratingSystemId: templates.ratingSystemId,
+        // The stored JSON text itself, for the upgrade predicate below:
+        // comparing the parsed value would re-serialize it and could miss
+        // a row whose stored text merely formats the same document
+        // differently.
+        schemaText: sql<string>`${templates.schema}`,
     }).from(templates)
         .where(eq(templates.tenantId, tenantId)).all();
     // Duplicate names are allowed, so keep every row per name: the missing
@@ -50,17 +57,22 @@ export async function seedInspectionTemplates(
     for (const seed of seeds) {
         for (const row of existingByName.get(seed.name) ?? []) {
             if (row.ratingSystemId) continue;
-            if (!isPristinePreRatingSystemCopy(row.schema, seed.schema)) continue;
-            // Conditional on the row still being the one just checked: every
-            // template save increments `version`, so an edit (or a rating
-            // system choice) landing between the read above and this write
-            // makes the predicate miss instead of being overwritten.
+            const schema = pristineTemplateUpgrade(seed.name, row.schema, seed.schema);
+            if (!schema) continue;
+            // Conditional on the row still being the one just checked. The
+            // version alone is not proof: overlapping saves each compute
+            // `existing.version + 1` and can reuse a version, so an edit
+            // landing between the read above and this write could carry
+            // the very version just checked. The stored schema text must
+            // also still be the document the pristine check read, and no
+            // rating system may have been chosen for the row meanwhile.
             const updated = await d.update(templates)
-                .set({ schema: seed.schema, version: (row.version as number) + 1 })
+                .set({ schema, version: (row.version as number) + 1 })
                 .where(and(
                     eq(templates.id, row.id),
                     eq(templates.tenantId, tenantId),
                     eq(templates.version, row.version as number),
+                    sql`${templates.schema} = ${row.schemaText}`,
                     isNull(templates.ratingSystemId),
                 ))
                 .returning({ id: templates.id })

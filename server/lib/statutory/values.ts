@@ -99,6 +99,7 @@ import type { StatutoryValue } from './field-map';
 // and every import site names this module. Moving the declaration is a refactor;
 // moving the NAME would be a rename of a public type in the same commit.
 import type { StatutoryItemResult, StatutoryInspectionFacts } from './resolve-source';
+import type { EditorRatingLevel } from '@core/field-ui/shared/rating-levels';
 export type { StatutoryItemResult, StatutoryInspectionFacts } from './resolve-source';
 
 
@@ -313,6 +314,14 @@ export function collectStatutoryValues(
     results: Record<string, StatutoryItemResult>,
     facts: StatutoryInspectionFacts,
     instances: StatutoryGroupInstances = {},
+    /**
+     * The rating levels the REPORT resolved for this inspection (embedded
+     * standard, else the frozen rating-system snapshot). Without them a
+     * snapshot with no embedded standard would judge a when-satisfactory
+     * default comment by keyword alone and could drop one the report
+     * includes. Absent falls back to the snapshot's own levels.
+     */
+    ratingLevels?: readonly EditorRatingLevel[],
 ): Record<string, StatutoryValue> {
     const items = itemsById(snapshot);
     const values: Record<string, StatutoryValue> = {};
@@ -330,7 +339,7 @@ export function collectStatutoryValues(
         // Signatures resolve by reference in the produce service. They are
         // deliberately absent here rather than empty -- see StatutoryValueSource.
         if (source.from === 'signature') continue;
-        values[ourField] = resolve(source, ourField, items, results, facts);
+        values[ourField] = resolve(source, ourField, items, results, facts, ratingLevels?.length ? ratingLevels : (snapshot.ratingSystem?.levels ?? []));
     }
     // AFTER every binding, because a dependency reads another field's answer and
     // no ordering of the bindings puts a controlling field first. This is the

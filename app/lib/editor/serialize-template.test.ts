@@ -152,3 +152,25 @@ describe('serializeItemForSave rich stash (#481 preserve-only)', () => {
         expect('tabs' in out).toBe(false);
     });
 });
+
+describe('serializeItemForSave default scope', () => {
+    it('writes a when-satisfactory scope and the abbrev, and omits an always scope', () => {
+        const out = serializeItemForSave({
+            id: 'a', label: 'Roof', type: 'rich',
+            tabs: {
+                information: [
+                    { id: 'c1', title: 'Condition', comment: 'Fine.', default: true, defaultWhen: 'when-satisfactory', abbrev: 'cond' },
+                    { id: 'c2', title: 'Scope', comment: 'Visual only.', default: true, defaultWhen: 'always' },
+                    { id: 'c3', title: 'Off', comment: 'Nope.', default: false, defaultWhen: 'when-satisfactory' },
+                ],
+                limitations: [],
+                defects: [{ id: 'd1', title: 'Cracked', category: 'safety', location: '', comment: 'Crack', photos: [], default: true, defaultWhen: 'when-satisfactory', abbrev: 'crk' }],
+            },
+        });
+        const tabs = out.tabs as { information: Array<Record<string, unknown>>; defects: Array<Record<string, unknown>> };
+        expect(tabs.information[0]).toMatchObject({ default: true, defaultWhen: 'when-satisfactory', abbrev: 'cond' });
+        expect('defaultWhen' in tabs.information[1]).toBe(false);
+        expect('defaultWhen' in tabs.information[2]).toBe(false);
+        expect(tabs.defects[0]).toMatchObject({ defaultWhen: 'when-satisfactory', abbrev: 'crk' });
+    });
+});

@@ -144,6 +144,12 @@ describe("RatingSegment", () => {
 
     // …and the tile has to BE a query container, or neither rule ever applies.
     expect(tile.className).toContain("@container");
+    // The query measures the tile's CONTENT box, so horizontal padding on
+    // the tile itself shrinks the measured width below the tile's real
+    // width: with px-3 a 125px desktop tile presented a 101px container
+    // and kept the abbreviation at full desktop width.
+    expect(tile.className).toContain("px-0");
+    expect(tile.className).not.toContain("px-3");
   });
 
   it("size=md wraps the label inside the tile instead of running over the next one", () => {

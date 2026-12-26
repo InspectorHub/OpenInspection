@@ -79,7 +79,7 @@
                   "id": "ri_att_client",
                   "title": "Client present",
                   "comment": "Client was present during the inspection.",
-                  "default": true
+                  "default": false
                 },
                 {
                   "id": "ri_att_agent",
@@ -109,7 +109,7 @@
                   "id": "ri_wx_clear",
                   "title": "Clear / dry",
                   "comment": "Weather was clear and dry at the time of inspection.",
-                  "default": true
+                  "default": false
                 },
                 {
                   "id": "ri_wx_rain",
@@ -152,7 +152,7 @@
                   "id": "ri_occ_vac",
                   "title": "Vacant",
                   "comment": "Property was vacant at the time of inspection.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -183,7 +183,7 @@
                   "id": "ri_util_on",
                   "title": "All utilities on",
                   "comment": "Electric, water, and gas utilities were operational at the time of inspection.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -221,13 +221,13 @@
                   "id": "ri_ext_wall_type",
                   "title": "Material",
                   "comment": "Exterior wall cladding consists of fiber cement and brick veneer.",
-                  "default": true
+                  "default": false
                 },
                 {
                   "id": "ri_ext_wall_cond",
                   "title": "Condition",
                   "comment": "Exterior wall cladding appears serviceable with no visible structural defects.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -277,7 +277,7 @@
                   "id": "ri_ext_trim_ok",
                   "title": "Serviceable",
                   "comment": "Trim, soffit, and fascia appear serviceable.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [],
@@ -311,7 +311,7 @@
                   "id": "ri_ext_grade_ok",
                   "title": "Slopes away",
                   "comment": "Site grading slopes away from the foundation as expected.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -352,7 +352,7 @@
                   "id": "ri_ext_walk_ok",
                   "title": "Serviceable",
                   "comment": "Walkways and driveway appear serviceable with no significant trip hazards.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [],
@@ -386,7 +386,7 @@
                   "id": "ri_ext_deck_ok",
                   "title": "Serviceable",
                   "comment": "Deck framing, fasteners, and railings appear serviceable.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -449,7 +449,7 @@
                   "id": "ri_roof_eaves",
                   "title": "From eaves",
                   "comment": "Roof was inspected from accessible eaves and a ladder.",
-                  "default": true
+                  "default": false
                 },
                 {
                   "id": "ri_roof_ground",
@@ -479,13 +479,13 @@
                   "id": "ri_rc_type",
                   "title": "Material",
                   "comment": "Roof covering is asphalt composition shingles.",
-                  "default": true
+                  "default": false
                 },
                 {
                   "id": "ri_rc_cond",
                   "title": "Condition",
                   "comment": "Roof covering appears serviceable with no significant defects observed at the time of inspection.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -535,7 +535,7 @@
                   "id": "ri_rp_ok",
                   "title": "Properly sealed",
                   "comment": "Visible flashing at penetrations and wall intersections appears properly sealed.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -585,7 +585,7 @@
                   "id": "ri_rg_ok",
                   "title": "Serviceable",
                   "comment": "Gutters and downspouts are securely attached.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -642,13 +642,13 @@
                   "id": "ri_fd_type",
                   "title": "Type",
                   "comment": "Foundation is poured concrete with a finished basement.",
-                  "default": true
+                  "default": false
                 },
                 {
                   "id": "ri_fd_ok",
                   "title": "Serviceable",
                   "comment": "Visible portions of the foundation appear serviceable with no significant structural concerns.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -698,7 +698,7 @@
                   "id": "ri_fl_ok",
                   "title": "Serviceable",
                   "comment": "Visible floor framing appears serviceable.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -739,7 +739,7 @@
                   "id": "ri_wl_ok",
                   "title": "Serviceable",
                   "comment": "Visible structural wall framing appears serviceable.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [],
@@ -769,7 +769,7 @@
                   "id": "ri_cs_none",
                   "title": "Slab on grade",
                   "comment": "No crawlspace; home is built on a slab.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -817,13 +817,13 @@
                   "id": "ri_h_furnace",
                   "title": "Forced air furnace",
                   "comment": "Heating system is a forced air gas furnace.",
-                  "default": true
+                  "default": false
                 },
                 {
                   "id": "ri_h_age",
                   "title": "Equipment age",
                   "comment": "Equipment age estimated based on data plate; remaining service life is at the discretion of a qualified technician.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -864,13 +864,13 @@
                   "id": "ri_hd_ok",
                   "title": "Serviceable",
                   "comment": "Visible duct distribution appears serviceable.",
-                  "default": true
+                  "default": false
                 },
                 {
                   "id": "ri_hd_filter",
                   "title": "Filter",
                   "comment": "Air filter was inspected; recommend regular replacement per manufacturer guidance.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -911,7 +911,7 @@
                   "id": "ri_th_ok",
                   "title": "Operates",
                   "comment": "Thermostat operated the heating system using normal controls.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [],
@@ -952,13 +952,13 @@
                   "id": "ri_c_split",
                   "title": "Split system",
                   "comment": "Cooling system is a central split system with outdoor condensing unit.",
-                  "default": true
+                  "default": false
                 },
                 {
                   "id": "ri_c_age",
                   "title": "Equipment age",
                   "comment": "Equipment age estimated from data plate.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -999,7 +999,7 @@
                   "id": "ri_cl_ok",
                   "title": "Serviceable",
                   "comment": "Visible lineset insulation and condensate drain appear serviceable.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [],
@@ -1042,7 +1042,7 @@
                   "id": "ri_cs_ok",
                   "title": "Within range",
                   "comment": "Supply / return temperature differential measured within the expected 14 to 22 degree Fahrenheit range.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [],
@@ -1083,13 +1083,13 @@
                   "id": "ri_p_main",
                   "title": "Main shutoff",
                   "comment": "Main water shutoff was located and identified.",
-                  "default": true
+                  "default": false
                 },
                 {
                   "id": "ri_p_press",
                   "title": "Pressure",
                   "comment": "Functional water pressure observed at multiple fixtures.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -1130,7 +1130,7 @@
                   "id": "ri_dwv_ok",
                   "title": "Serviceable",
                   "comment": "Visible drain, waste, and vent piping appear serviceable.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -1171,13 +1171,13 @@
                   "id": "ri_wh_type",
                   "title": "Type",
                   "comment": "Water heater is a tank-type gas unit.",
-                  "default": true
+                  "default": false
                 },
                 {
                   "id": "ri_wh_age",
                   "title": "Age",
                   "comment": "Water heater age estimated from data plate.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [],
@@ -1220,7 +1220,7 @@
                   "id": "ri_pf_ok",
                   "title": "Serviceable",
                   "comment": "Visible plumbing fixtures and faucets operated normally during the inspection.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [],
@@ -1261,7 +1261,7 @@
                   "id": "ri_se_amp",
                   "title": "Capacity",
                   "comment": "Service entrance is rated 200 amps based on visible labeling.",
-                  "default": true
+                  "default": false
                 },
                 {
                   "id": "ri_se_under",
@@ -1298,7 +1298,7 @@
                   "id": "ri_mp_ok",
                   "title": "Serviceable",
                   "comment": "Main panel was opened and inspected. Bonding, grounding, and breaker labeling appear serviceable.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -1348,7 +1348,7 @@
                   "id": "ri_sub_none",
                   "title": "None present",
                   "comment": "No subpanel observed.",
-                  "default": true
+                  "default": false
                 },
                 {
                   "id": "ri_sub_ok",
@@ -1378,13 +1378,13 @@
                   "id": "ri_dv_sample",
                   "title": "Representative sample",
                   "comment": "A representative sample of receptacles and switches was tested.",
-                  "default": true
+                  "default": false
                 },
                 {
                   "id": "ri_dv_gfci",
                   "title": "GFCI tested",
                   "comment": "GFCI protection was tested at accessible locations.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -1434,7 +1434,7 @@
                   "id": "ri_sm_present",
                   "title": "Present",
                   "comment": "Smoke and carbon monoxide alarms were observed at sleeping areas.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -1488,7 +1488,7 @@
                   "id": "ri_fp_wood",
                   "title": "Wood-burning",
                   "comment": "Wood-burning masonry fireplace observed.",
-                  "default": true
+                  "default": false
                 },
                 {
                   "id": "ri_fp_gas",
@@ -1525,7 +1525,7 @@
                   "id": "ri_ch_ok",
                   "title": "Visible portions",
                   "comment": "Visible portions of the chimney appear serviceable.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -1566,7 +1566,7 @@
                   "id": "ri_hr_ok",
                   "title": "Serviceable",
                   "comment": "Firebox and hearth appear serviceable with no visible defects.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [],
@@ -1613,7 +1613,7 @@
                   "id": "ri_at_view",
                   "title": "Viewed only",
                   "comment": "Attic was viewed from the access opening only.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -1644,13 +1644,13 @@
                   "id": "ri_in_type",
                   "title": "Type",
                   "comment": "Attic insulation is blown-in cellulose or fiberglass.",
-                  "default": true
+                  "default": false
                 },
                 {
                   "id": "ri_in_depth",
                   "title": "Depth",
                   "comment": "Insulation depth measured within typical regional expectations.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [],
@@ -1684,7 +1684,7 @@
                   "id": "ri_vt_ok",
                   "title": "Adequate",
                   "comment": "Soffit and ridge ventilation appear adequate.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [],
@@ -1718,7 +1718,7 @@
                   "id": "ri_bf_ok",
                   "title": "Terminated to exterior",
                   "comment": "Bath and kitchen exhaust fans terminate to the exterior as expected.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [],
@@ -1759,7 +1759,7 @@
                   "id": "ri_d_ok",
                   "title": "Serviceable",
                   "comment": "A representative sample of doors operated normally.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [],
@@ -1793,7 +1793,7 @@
                   "id": "ri_w_sample",
                   "title": "Sample",
                   "comment": "A representative sample of windows was operated.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -1843,7 +1843,7 @@
                   "id": "ri_wc_ok",
                   "title": "Serviceable",
                   "comment": "Visible wall, ceiling, and floor finishes appear serviceable.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -1884,7 +1884,7 @@
                   "id": "ri_st_ok",
                   "title": "Serviceable",
                   "comment": "Stairs and handrails appear serviceable.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [],
@@ -1925,7 +1925,7 @@
                   "id": "ri_rg_ok",
                   "title": "Serviceable",
                   "comment": "Range, cooktop, and oven operated normally using normal controls.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -1966,7 +1966,7 @@
                   "id": "ri_dw_ok",
                   "title": "Serviceable",
                   "comment": "Dishwasher cycled and operated normally.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [],
@@ -2000,7 +2000,7 @@
                   "id": "ri_gd_ok",
                   "title": "Serviceable",
                   "comment": "Garbage disposal operated normally.",
-                  "default": true
+                  "default": false
                 },
                 {
                   "id": "ri_gd_none",
@@ -2040,7 +2040,7 @@
                   "id": "ri_mw_ok",
                   "title": "Serviceable",
                   "comment": "Built-in microwave or vent hood operated normally.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [],
@@ -2072,7 +2072,7 @@
                   "id": "ri_gs_ok",
                   "title": "Serviceable",
                   "comment": "Garage structure and floor appear serviceable.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -2113,13 +2113,13 @@
                   "id": "ri_gd_ok",
                   "title": "Serviceable",
                   "comment": "Vehicle door and opener operated normally.",
-                  "default": true
+                  "default": false
                 },
                 {
                   "id": "ri_gd_safe",
                   "title": "Safety reverse",
                   "comment": "Auto-reverse safety feature was tested and functioned correctly.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [],
@@ -2153,7 +2153,7 @@
                   "id": "ri_fs_ok",
                   "title": "Intact",
                   "comment": "Garage / dwelling fire separation appears intact at visible locations.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [

@@ -116,7 +116,7 @@ export async function resolveProducibleStatutoryForm(
     }
 
     const inputs = await refusalToUser(
-        () => gatherStatutoryInputs(db, d1, tenantId, inspection, inspectionDay, declaration),
+        () => gatherStatutoryInputs(db, d1, tenantId, inspection, inspectionDay, declaration, snapshot),
     );
     if (inputs.skippedNonDefaultUnits.length > 0) {
         // Answered only under some other unit. This form describes one dwelling,

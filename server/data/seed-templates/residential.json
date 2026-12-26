@@ -78,13 +78,13 @@
                   "id": "ri_cover_type",
                   "title": "Material",
                   "comment": "Asphalt composition shingles observed.",
-                  "default": true
+                  "default": false
                 },
                 {
                   "id": "ri_cover_condition",
                   "title": "Condition",
                   "comment": "Roof covering appears serviceable with no visible defects at the time of inspection.",
-                  "default": true
+                  "default": false
                 },
                 {
                   "id": "ri_cover_life",
@@ -164,7 +164,7 @@
                   "id": "ri_flash_ok",
                   "title": "Penetrations",
                   "comment": "Roof flashing at penetrations and chimney appears properly installed and sealed.",
-                  "default": true
+                  "default": false
                 },
                 {
                   "id": "ri_flash_valley",
@@ -229,7 +229,7 @@
                   "id": "ri_gut_ok",
                   "title": "Condition",
                   "comment": "Gutters and downspouts are securely attached and free of significant debris.",
-                  "default": true
+                  "default": false
                 },
                 {
                   "id": "ri_gut_clean",
@@ -294,7 +294,7 @@
                   "id": "ri_chim_ok",
                   "title": "Condition",
                   "comment": "Chimney appears in serviceable condition from accessible vantage points.",
-                  "default": true
+                  "default": false
                 },
                 {
                   "id": "ri_chim_cap",
@@ -356,7 +356,7 @@
                   "id": "ri_sid_ok",
                   "title": "Condition",
                   "comment": "Siding and trim appear in serviceable condition with no significant defects observed.",
-                  "default": true
+                  "default": false
                 },
                 {
                   "id": "ri_sid_paint",
@@ -421,7 +421,7 @@
                   "id": "ri_win_ok",
                   "title": "Operation",
                   "comment": "Window frames and exterior doors operate properly and show no significant damage.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -471,7 +471,7 @@
                   "id": "ri_dw_ok",
                   "title": "Condition",
                   "comment": "Driveway and walkways show no significant cracks or trip hazards.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -521,7 +521,7 @@
                   "id": "ri_gr_ok",
                   "title": "Slope",
                   "comment": "Grading slopes away from foundation, providing positive drainage.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -568,7 +568,7 @@
                   "id": "ri_fnd_ok",
                   "title": "Condition",
                   "comment": "Foundation walls appear sound with no significant cracks, settling, or moisture intrusion observed.",
-                  "default": true
+                  "default": false
                 },
                 {
                   "id": "ri_fnd_dry",
@@ -633,7 +633,7 @@
                   "id": "ri_fr_ok",
                   "title": "Condition",
                   "comment": "Visible structural framing appears intact and properly supported.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -683,7 +683,7 @@
                   "id": "ri_bsmt_ok",
                   "title": "Condition",
                   "comment": "Crawl space appears dry with adequate ventilation and no visible structural concerns.",
-                  "default": true
+                  "default": false
                 },
                 {
                   "id": "ri_bsmt_sump",
@@ -751,7 +751,7 @@
                   "id": "ri_heat_ok",
                   "title": "Operation",
                   "comment": "Heating system operated normally during inspection with appropriate temperature rise.",
-                  "default": true
+                  "default": false
                 },
                 {
                   "id": "ri_heat_air",
@@ -822,7 +822,7 @@
                   "id": "ri_ac_ok",
                   "title": "Operation",
                   "comment": "Cooling system operated normally with appropriate temperature differential at registers.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -872,7 +872,7 @@
                   "id": "ri_duct_ok",
                   "title": "Condition",
                   "comment": "Ductwork visible in attic/crawl space appears properly insulated and sealed.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -913,7 +913,7 @@
                   "id": "ri_filt_ok",
                   "title": "Clean",
                   "comment": "Air filter is clean and recently replaced.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -969,7 +969,7 @@
                   "id": "ri_sup_ok",
                   "title": "Condition",
                   "comment": "Visible plumbing supply lines appear functional with no active leaks observed.",
-                  "default": true
+                  "default": false
                 },
                 {
                   "id": "ri_sup_press",
@@ -1025,7 +1025,7 @@
                   "id": "ri_drain_ok",
                   "title": "Operation",
                   "comment": "Drains throughout home flow freely with no visible blockages.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -1082,7 +1082,7 @@
                   "id": "ri_wh_ok",
                   "title": "Operation",
                   "comment": "Water heater operating normally with no visible leaks or corrosion at fittings.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -1141,7 +1141,7 @@
                   "id": "ri_fix_ok",
                   "title": "Operation",
                   "comment": "Plumbing fixtures operate properly with no leaks observed.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -1202,7 +1202,7 @@
                   "id": "ri_pan_ok",
                   "title": "Condition",
                   "comment": "Electrical panel appears properly installed with adequate amperage and labeled circuits.",
-                  "default": true
+                  "default": false
                 },
                 {
                   "id": "ri_pan_label",
@@ -1267,7 +1267,7 @@
                   "id": "ri_wire_ok",
                   "title": "Methods",
                   "comment": "Visible wiring methods appear appropriate for application and properly secured.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -1326,7 +1326,7 @@
                   "id": "ri_out_ok",
                   "title": "Polarity / ground",
                   "comment": "Tested receptacles operate properly with correct polarity and grounding.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -1376,7 +1376,7 @@
                   "id": "ri_gfci_ok",
                   "title": "Where present",
                   "comment": "GFCI protection present in required wet/outdoor locations.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -1426,7 +1426,7 @@
                   "id": "ri_smk_ok",
                   "title": "Present",
                   "comment": "Smoke detectors present and tested in main living areas; CO detectors observed where required.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -1482,7 +1482,7 @@
                   "id": "ri_cw_ok",
                   "title": "Condition",
                   "comment": "Interior walls and ceilings appear in serviceable condition with no significant defects observed.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -1532,7 +1532,7 @@
                   "id": "ri_fl_ok",
                   "title": "Condition",
                   "comment": "Floor coverings appear in good condition with no significant trip hazards.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -1573,7 +1573,7 @@
                   "id": "ri_st_ok",
                   "title": "Code-conforming",
                   "comment": "Stair handrails and guardrails meet code height and have appropriate baluster spacing.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [],
@@ -1612,7 +1612,7 @@
                   "id": "ri_fp_ok",
                   "title": "Visible condition",
                   "comment": "Fireplace and visible firebox components appear serviceable.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -1659,7 +1659,7 @@
                   "id": "ri_app_ok",
                   "title": "Operation",
                   "comment": "Kitchen appliances operated normally during inspection.",
-                  "default": true
+                  "default": false
                 },
                 {
                   "id": "ri_app_at",
@@ -1715,7 +1715,7 @@
                   "id": "ri_cab_ok",
                   "title": "Condition",
                   "comment": "Cabinets and countertops appear in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -1756,7 +1756,7 @@
                   "id": "ri_sk_ok",
                   "title": "Operation",
                   "comment": "Kitchen plumbing fixtures operate properly with no leaks observed under sink.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [],
@@ -1796,7 +1796,7 @@
                   "id": "ri_to_ok",
                   "title": "Operation",
                   "comment": "Toilets flush and refill properly with no visible leaks at base or supply lines.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -1846,7 +1846,7 @@
                   "id": "ri_tub_ok",
                   "title": "Operation",
                   "comment": "Tub and shower drain freely; no visible defects.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -1896,7 +1896,7 @@
                   "id": "ri_sb_ok",
                   "title": "Operation",
                   "comment": "Bathroom sink and vanity operate properly with no active leaks.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [],
@@ -1930,7 +1930,7 @@
                   "id": "ri_ex_ok",
                   "title": "Vents to exterior",
                   "comment": "Exhaust fan operates and vents to exterior.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -1977,7 +1977,7 @@
                   "id": "ri_ins_ok",
                   "title": "Type / depth",
                   "comment": "Attic insulation appears appropriate type and depth for the climate zone.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -2018,7 +2018,7 @@
                   "id": "ri_vt_ok",
                   "title": "Adequate",
                   "comment": "Attic ventilation appears adequate with soffit and ridge venting present.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -2078,7 +2078,7 @@
                   "id": "ri_dr_ok",
                   "title": "Operation",
                   "comment": "Garage door operates properly with functional safety reverse mechanism.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [],
@@ -2112,7 +2112,7 @@
                   "id": "ri_fw_ok",
                   "title": "Intact",
                   "comment": "Fire-rated separation between garage and dwelling appears intact.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [],

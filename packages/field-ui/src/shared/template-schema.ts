@@ -32,8 +32,8 @@ export interface CannedInfoComment {
     title: string;
     /** Comment body (plain text). */
     comment: string;
-    /** When true, this entry is auto-included on new inspections. */
-    default: boolean;
+    /** When true, auto-included subject to `defaultWhen` (see `default-inclusion.ts`). */
+    default: boolean; defaultWhen?: 'always' | 'when-satisfactory';
     /** Optional shortcode typed in the editor to fill this comment (≤ 12 chars). */
     abbrev?: string;
 }
@@ -49,7 +49,7 @@ export interface CannedDefect {
     /** R2 keys captured at template-level (rare); inspection-side defects
      *  store their own photos in InspectionItemState. */
     photos: string[];
-    default: boolean;
+    default: boolean; defaultWhen?: 'always' | 'when-satisfactory';
     /** Optional shortcode typed in the editor to fill this comment (≤ 12 chars). */
     abbrev?: string;
 }
@@ -138,27 +138,25 @@ interface ItemSource {
     externalId: string;
 }
 
-/** Per-item rating override marker (rating-model scheme v11.6, §1).
- *
- * Present means the item is customised: its `ratingOptions` are the owner's
- * own words, not a projection of the template standard. Absent means the item
- * follows the template standard and its `ratingOptions` are a derived cache,
- * re-derived from the standard on save. The marker is the single source of
- * truth for follow-vs-custom — nothing infers it by comparing words.
- */
+/** Per-item rating override marker (rating-model scheme v11.6, §1). Present
+ *  means customised: `ratingOptions` are the owner's own words. Absent means
+ *  the item follows the template standard and its words are a derived cache,
+ *  re-derived on save. The marker alone decides follow-vs-custom. */
 export interface RatingCustom {
     /** Words in this item's `ratingOptions` that count as defect. */
     defectOptions?: string[];
+    /** Words the owner unchecked as defect: resolve neutral (not defect, no
+     *  severity), overriding same-label/keyword derivation; mutually
+     *  exclusive with `defectOptions`/`pendingDefectReview`. */
+    nonDefectOptions?: string[];
     /** Backfill-guessed defect words not yet confirmed or unchecked, one per
      *  word; cleared word by word in the custom-items list. */
     pendingDefectReview?: string[];
     /** The owner explicitly confirmed the item's current order even though it
      *  deviates from good-to-bad; cleared when the order is edited again. */
     orderDeviationConfirmed?: boolean;
-    /** Owner-edited abbreviations, word → abbreviation. Only deviations
-     *  from the derived default (same-label inheritance, else
-     *  `defaultAbbreviation`) are stored, so inheritance stays live when
-     *  the standard changes; absent or empty means "derive them all". */
+    /** Owner-edited abbreviations, word → abbreviation; only deviations from
+     *  the derived default are stored, so inheritance stays live. */
     abbreviations?: Record<string, string>;
 }
 

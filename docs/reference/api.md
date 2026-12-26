@@ -779,11 +779,15 @@ published report; the template editor authors it from the section header.
 
 A rich item in the schema may carry a `ratingCustom` marker saying the item
 uses its own rating words instead of following the template standard:
-`defectOptions` (words that count as defect), `pendingDefectReview` (guessed
+`defectOptions` (words that count as defect), `nonDefectOptions` (words the
+owner unchecked as defect; they resolve neutral — not defect, no severity —
+and never feed the report summary), `pendingDefectReview` (guessed
 defect words not yet confirmed), `orderDeviationConfirmed` (the owner kept an
 order that runs opposite to good → bad), and `abbreviations` (owner-edited
 abbreviations, word → abbreviation, stored only where they differ from the
-derived default). Absent means the item follows the template standard.
+derived default). A word cannot be in both `nonDefectOptions` and
+`defectOptions` (or `pendingDefectReview`); that is a `400`. Absent means the
+item follows the template standard.
 
 #### `DELETE /api/inspections/templates/:id`
 Delete a template. Returns `409` if any inspection references it. **Roles:** `owner`, `manager`

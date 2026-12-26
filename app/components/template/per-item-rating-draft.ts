@@ -13,6 +13,7 @@ import {
   defaultAbbreviation,
   fallbackAbbreviation,
   findOrderDeviation,
+  isNegatedGoodWord,
   matchKeywordSeverity,
   orderLevelsGoodToBad,
   resolveItemLevels,
@@ -33,8 +34,10 @@ export interface DraftWord {
   abbrEdited: boolean;
   defect: boolean;
   /** True once the owner toggled the defect checkbox by hand; otherwise a
-   *  rename re-runs the §8 pre-check. A stored marker counts as touched —
-   *  its defect classes are already the owner's decisions. */
+   *  rename re-runs the §8 pre-check. A word stored in defectOptions or
+   *  nonDefectOptions counts as touched — both are owner decisions; a check
+   *  inferred from the classification is not, so renaming that word
+   *  re-runs the pre-check. */
   defectTouched: boolean;
 }
 
@@ -57,7 +60,9 @@ export function suggestDefect(word: string, standardLevels: readonly RatingLevel
     (l) => l.label.toLowerCase() === w || l.id.toLowerCase() === w,
   );
   if (same) return same.isDefect === true || same.severity === "significant";
-  return matchKeywordSeverity(word) === "significant";
+  // A negated good word ("Unsatisfactory") resolves as a defect level, so
+  // the pre-check must agree with the level the preview shows.
+  return isNegatedGoodWord(word) || matchKeywordSeverity(word) === "significant";
 }
 
 /** The abbreviation `resolveItemLevels` derives for one word (same-label
@@ -94,6 +99,15 @@ function draftMarker(
   const marker: RatingCustom = {};
   const defectOptions = draft.words.filter((w) => w.defect).map((w) => w.label);
   if (defectOptions.length) marker.defectOptions = defectOptions;
+  // An unchecked word that classification would make a defect (same-label
+  // defect level, keyword, negated good word) must be recorded, or the
+  // resolver derives defect from its label again. An unchecked word that
+  // resolves good/marginal/neutral on its own is left unrecorded, so its
+  // severity survives.
+  const nonDefectOptions = draft.words
+    .filter((w) => !w.defect && suggestDefect(w.label, standardLevels))
+    .map((w) => w.label);
+  if (nonDefectOptions.length) marker.nonDefectOptions = nonDefectOptions;
   const abbreviations: Record<string, string> = {};
   for (const row of draft.words) {
     if (!row.abbrEdited) continue;
@@ -129,13 +143,21 @@ export function buildDraft(
   const labels = item.ratingOptions?.length ? item.ratingOptions : standardLabels;
   const custom = item.ratingCustom;
   const defectSet = new Set((custom?.defectOptions ?? []).map((w) => w.trim().toLowerCase()));
+  const nonDefectSet = new Set((custom?.nonDefectOptions ?? []).map((w) => w.trim().toLowerCase()));
   // The abbreviation each row opens with comes from `resolveItemLevels` —
   // the stored owner edit where there is one, else the derived default —
   // never a local re-implementation.
   const resolved = resolveItemLevels(standardLevels, item);
   const storedKeys = Object.keys(custom?.abbreviations ?? {});
   const words: DraftWord[] = labels.map((label, i) => {
-    const defect = custom ? defectSet.has(label.trim().toLowerCase()) : suggestDefect(label, standardLevels);
+    // With a stored marker the checkbox mirrors the resolved level: a word
+    // the classification makes a defect ("Unsatisfactory", a keyword defect
+    // word) shows checked even when defectOptions never named it, because
+    // that is the level saving would produce. An owner-configured same-label
+    // level resolves as configured, so its checkbox follows that instead.
+    const defect = custom
+      ? defectSet.has(label.trim().toLowerCase()) || resolved[i]?.isDefect === true
+      : suggestDefect(label, standardLevels);
     const stored = storedKeys.some((k) => k.trim().toLowerCase() === label.trim().toLowerCase());
     return {
       key: i,
@@ -143,7 +165,9 @@ export function buildDraft(
       abbr: resolved[i]?.abbreviation ?? derivedAbbreviation(label, standardLevels, defect),
       abbrEdited: stored,
       defect,
-      defectTouched: custom !== undefined,
+      defectTouched:
+        defectSet.has(label.trim().toLowerCase()) ||
+        nonDefectSet.has(label.trim().toLowerCase()),
     };
   });
   return { words, orderConfirmed: custom?.orderDeviationConfirmed === true };

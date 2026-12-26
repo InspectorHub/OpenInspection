@@ -23,7 +23,7 @@ export interface CannedInfoComment {
   id: string;
   title: string;
   comment: string;
-  default: boolean;
+  default: boolean; defaultWhen?: 'always' | 'when-satisfactory';
 }
 
 export interface CannedDefect {
@@ -33,7 +33,7 @@ export interface CannedDefect {
   location: string;
   comment: string;
   photos: string[];
-  default: boolean;
+  default: boolean; defaultWhen?: 'always' | 'when-satisfactory';
 }
 
 /** Track H — a tenant-library search hit (shape mirrors CommentEntry in

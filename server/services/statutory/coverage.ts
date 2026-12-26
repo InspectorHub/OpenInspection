@@ -114,13 +114,13 @@ export async function statutoryCoverageFor(
     const map = fieldMapFor(declaration.formId, version.version);
     if (!map) return null;
 
-    const { results, facts, signatures } = await gatherStatutoryInputs(
-        db, d1, tenantId, inspection, inspectionDay, declaration,
+    const { results, facts, signatures, ratingLevels } = await gatherStatutoryInputs(
+        db, d1, tenantId, inspection, inspectionDay, declaration, snapshot,
     );
     const instances = await new StatutoryOverflowService(db)
         .instancesFor(tenantId, inspection.id, declaration.formId);
     const values = collectStatutoryValues(
-        declaration, snapshot, results ?? {}, facts, instances,
+        declaration, snapshot, results ?? {}, facts, instances, ratingLevels,
     );
 
     const missing = missingRequiredFields(

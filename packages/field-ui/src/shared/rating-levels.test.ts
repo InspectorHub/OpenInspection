@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
-import { findRatingLevel, isMonitorLevel, ratingAdvanceDecision, ratingIsDefect, resolveItemLevels } from '@core/field-ui/shared/rating-levels';
+import { findOrderDeviation, findRatingLevel, isMonitorLevel, ratingAdvanceDecision, ratingIsDefect, resolveItemLevels } from '@core/field-ui/shared/rating-levels';
 
 /**
  * B-18 — the editor looked ratings up via `levels.find(l => l.id === rating)`
@@ -194,5 +194,115 @@ describe('resolveItemLevels stored abbreviations', () => {
       ratingCustom: { abbreviations: { Defect: 'BAD' } },
     });
     expect(levels[0]).toMatchObject({ abbreviation: 'BAD', severity: 'significant', isDefect: true });
+  });
+});
+
+describe('resolveItemLevels negated good words', () => {
+  const standard = [
+    { id: 'Satisfactory', label: 'Satisfactory', abbreviation: 'Sat', severity: 'good' as const },
+    { id: 'Defect', label: 'Defect', abbreviation: 'D', severity: 'significant' as const, isDefect: true, pausesAdvance: true },
+  ];
+
+  it('classifies "Unsatisfactory" as a defect level, not good', () => {
+    // The word contains the satisfactory keyword; substring matching alone
+    // would bake severity 'good' into the level.
+    const [level] = resolveItemLevels(standard, { ratingOptions: ['Unsatisfactory'], ratingCustom: {} });
+    expect(level?.severity).toBe('significant');
+    expect(level?.isDefect).toBe(true);
+    expect(level?.pausesAdvance).toBe(true);
+  });
+
+  it('classifies other negated good words as defect levels', () => {
+    for (const word of ['Not satisfactory', 'Non-acceptable', 'Not good', 'Unacceptable']) {
+      const [level] = resolveItemLevels(standard, { ratingOptions: [word], ratingCustom: {} });
+      expect(level?.severity, word).toBe('significant');
+      expect(level?.isDefect, word).toBe(true);
+    }
+  });
+
+  it('an owner-configured same-label level still wins over the negation rule', () => {
+    const ownerStandard = [
+      { id: 'Unsatisfactory', label: 'Unsatisfactory', abbreviation: 'Uns', severity: 'good' as const },
+    ];
+    const [level] = resolveItemLevels(ownerStandard, { ratingOptions: ['Unsatisfactory'], ratingCustom: {} });
+    expect(level?.severity).toBe('good');
+    expect(level?.isDefect).toBe(false);
+  });
+});
+
+describe('resolveItemLevels nonDefectOptions (owner uncheck)', () => {
+  const standard = [
+    { id: 'Satisfactory', label: 'Satisfactory', abbreviation: 'Sat', severity: 'good' as const },
+    { id: 'Repair', label: 'Repair', abbreviation: 'Rep', severity: 'significant' as const, isDefect: true, pausesAdvance: true },
+  ];
+
+  it('an unchecked keyword word resolves neutral, not defect', () => {
+    // "Safety Hazard" has no same-label level; keyword derivation alone
+    // would make it a defect. The recorded uncheck outranks derivation.
+    const [level] = resolveItemLevels(standard, {
+      ratingOptions: ['Safety Hazard'],
+      ratingCustom: { nonDefectOptions: ['Safety Hazard'] },
+    });
+    expect(level?.isDefect).toBe(false);
+    expect(level?.severity).toBeUndefined();
+    expect(level?.pausesAdvance).toBeUndefined();
+    expect(ratingIsDefect([level!], 'Safety Hazard')).toBe(false);
+  });
+
+  it('an unchecked same-label defect word resolves neutral and keeps its abbreviation', () => {
+    const [level] = resolveItemLevels(standard, {
+      ratingOptions: ['Repair'],
+      ratingCustom: { nonDefectOptions: ['repair'] },
+    });
+    expect(level?.isDefect).toBe(false);
+    expect(level?.severity).toBeUndefined();
+    expect(level?.abbreviation).toBe('Rep');
+  });
+
+  it('the uncheck outranks a defect mark on the same word', () => {
+    const [level] = resolveItemLevels(standard, {
+      ratingOptions: ['Repair'],
+      ratingCustom: { defectOptions: ['Repair'], nonDefectOptions: ['Repair'] },
+    });
+    expect(level?.isDefect).toBe(false);
+    expect(level?.severity).toBeUndefined();
+  });
+
+  it('without the key, derivation is unchanged (older data)', () => {
+    const [keyword] = resolveItemLevels(standard, {
+      ratingOptions: ['Safety Hazard'],
+      ratingCustom: {},
+    });
+    expect(keyword?.isDefect).toBe(true);
+    expect(keyword?.severity).toBe('significant');
+    const [sameLabel] = resolveItemLevels(standard, {
+      ratingOptions: ['Repair'],
+      ratingCustom: {},
+    });
+    expect(sameLabel?.isDefect).toBe(true);
+  });
+
+  it('an unchecked word takes no part in the order check', () => {
+    const levels = resolveItemLevels(standard, {
+      ratingOptions: ['Safety Hazard', 'Satisfactory'],
+      ratingCustom: { nonDefectOptions: ['Safety Hazard'] },
+    });
+    expect(findOrderDeviation(levels).ok).toBe(true);
+    // Without the record the same order deviates (significant before good).
+    const legacy = resolveItemLevels(standard, {
+      ratingOptions: ['Safety Hazard', 'Satisfactory'],
+      ratingCustom: {},
+    });
+    expect(findOrderDeviation(legacy).ok).toBe(false);
+  });
+
+  it('marking the word defect again restores the defect level', () => {
+    const [level] = resolveItemLevels(standard, {
+      ratingOptions: ['Safety Hazard'],
+      ratingCustom: { defectOptions: ['Safety Hazard'] },
+    });
+    expect(level?.isDefect).toBe(true);
+    expect(level?.severity).toBe('significant');
+    expect(level?.pausesAdvance).toBe(true);
   });
 });

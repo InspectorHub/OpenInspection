@@ -6,7 +6,9 @@
  * one-click backfill all run this same pure function (in memory for the
  * editor, written to disk by the other two paths). It is idempotent: items
  * that already carry a `ratingCustom` marker are never recomputed, so a word
- * the owner unchecked in the custom-items list is never re-guessed.
+ * the owner unchecked in the custom-items list is never re-guessed — the
+ * uncheck itself is recorded in `nonDefectOptions`, which the resolver
+ * honours over same-label inheritance and keyword derivation.
  *
  * Rules:
  * - Only rich items with words that differ from the standard's labels
@@ -28,6 +30,7 @@
 import type { RatingCustom } from './template-schema';
 import {
   findOrderDeviation,
+  isNegatedGoodWord,
   matchKeywordSeverity,
   resolveItemLevels,
   type EditorRatingLevel,
@@ -125,7 +128,7 @@ export function computeTemplateBackfill<T extends BackfillSection>(
         const same = findSameLabelLevel(standardLevels, word);
         if (isSystemDefect(same)) {
           defectOptions.push(word);
-        } else if (!same && matchKeywordSeverity(word) === 'significant') {
+        } else if (!same && (isNegatedGoodWord(word) || matchKeywordSeverity(word) === 'significant')) {
           defectOptions.push(word);
           pending.push(word);
         }

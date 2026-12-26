@@ -306,3 +306,56 @@ describe('buildReportSections — ratingCustom passthrough (§2)', () => {
         expect(items.find((i) => i.id === 'follow')?.ratingCustom).toBeNull();
     });
 });
+
+describe('buildReportSections — default comment scope', () => {
+    const sections = [{
+        id: 's1', title: 'Roof',
+        items: [{
+            id: 'covering', label: 'Covering', type: 'rich',
+            tabs: {
+                information: [
+                    { id: 'cond', title: 'Condition', comment: 'No visible defects.', default: true, defaultWhen: 'when-satisfactory' },
+                    { id: 'scope', title: 'Scope', comment: 'Visual only.', default: true },
+                ],
+                limitations: [],
+                defects: [
+                    { id: 'd1', title: 'Cracked', category: 'safety', location: '', comment: 'Crack.', photos: [], default: true, defaultWhen: 'when-satisfactory' },
+                ],
+            },
+        }],
+    }];
+    function includedFor(result: Record<string, unknown>) {
+        const stats = computeReportStats(sections as never, {} as never, STANDARD,
+            (_sectionId, item) => resolveItemReportLevels(item as never, STANDARD));
+        const out = buildReportSections({
+            schemaData: { sections } as never,
+            resultData: { '_default:s1:covering': result } as never,
+            levels: STANDARD, stats, makePhotoUrl: (key: string) => key, defectCategories: [],
+        });
+        const item = out[0]?.items[0] as unknown as {
+            resolvedTabs: { information: Array<{ id: string; included: boolean }>; defects: Array<{ id: string; included: boolean }> };
+        };
+        return {
+            information: Object.fromEntries(item.resolvedTabs.information.map((e) => [e.id, e.included])),
+            defects: Object.fromEntries(item.resolvedTabs.defects.map((e) => [e.id, e.included])),
+        };
+    }
+
+    it('unrated and defect-rated items exclude when-satisfactory defaults; always defaults stay', () => {
+        expect(includedFor({})).toEqual({ information: { cond: false, scope: true }, defects: { d1: false } });
+        expect(includedFor({ rating: 'D' }).information.cond).toBe(false);
+        expect(includedFor({ rating: 'NI' }).information.cond).toBe(false);
+        expect(includedFor({ rating: 'NP' }).information.cond).toBe(false);
+    });
+
+    it('a satisfactory rating includes when-satisfactory defaults', () => {
+        expect(includedFor({ rating: 'S' })).toEqual({ information: { cond: true, scope: true }, defects: { d1: true } });
+    });
+
+    it('an explicit switch wins over the scope in both directions', () => {
+        const off = includedFor({ rating: 'S', tabs: { information: [{ cannedId: 'cond', included: false }] } });
+        expect(off.information.cond).toBe(false);
+        const on = includedFor({ tabs: { information: [{ cannedId: 'cond', included: true }] } });
+        expect(on.information.cond).toBe(true);
+    });
+});

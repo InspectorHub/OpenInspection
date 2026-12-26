@@ -32,6 +32,18 @@ describe('composeItemComments', () => {
             .toBe('Roof was inspected from the ground.');
     });
 
+    it('a when-satisfactory default prints only on a good rating', () => {
+        const gated = {
+            information: [{ id: 'i1', comment: 'No visible defects.', default: true, defaultWhen: 'when-satisfactory' as const }],
+        };
+        expect(composeItemComments(gated, undefined, undefined, undefined, false)).toBe('');
+        expect(composeItemComments(gated, undefined, undefined, undefined, true)).toBe('No visible defects.');
+        // Explicit off wins even on a good rating.
+        expect(composeItemComments(
+            gated, { information: [{ cannedId: 'i1', included: false }] }, undefined, undefined, true,
+        )).toBe('');
+    });
+
     it('lets a state row turn a default OFF', () => {
         // The positive control for the assertion above: a composer that ignored
         // state would satisfy that one perfectly.

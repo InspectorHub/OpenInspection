@@ -137,6 +137,54 @@ describe('InspectionService.getDashboardBuckets (Spec 3A)', () => {
         expect(stats!.maintenance).toBe(0);
     });
 
+    it('getDefectStatsBatch resolves the frozen rating levels when the snapshot embeds none', async () => {
+        // No embedded ratingSystem in the snapshot: the report falls back to
+        // inspection_results.ratingSystemSnapshot, so the batch count must
+        // too — a stored 'L1' rating is good only under the frozen levels.
+        const snap = {
+            schemaVersion: 2,
+            sections: [{
+                id: 's', title: 'S', items: [{
+                    id: 'item-roof', label: 'Roof', type: 'rich',
+                    tabs: {
+                        information: [], limitations: [],
+                        defects: [
+                            { id: 'd_gated', title: 'Gated', category: 'safety', location: '', comment: 'c1', photos: [], default: true, defaultWhen: 'when-satisfactory' },
+                            { id: 'd_off', title: 'Switched off', category: 'maintenance', location: '', comment: 'c2', photos: [], default: true, defaultWhen: 'when-satisfactory' },
+                        ],
+                    },
+                }],
+            }],
+        };
+        const insId = 'insp-stats-frozen';
+        await testDb.insert(schema.inspections).values(makeInspection({
+            id: insId, date: todayStr(), status: 'completed', reportStatus: 'in_progress',
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            templateSnapshot: snap as any,
+        }));
+        await testDb.insert(schema.inspectionResults).values({
+            id: 'res-frozen', inspectionId: insId, tenantId: TENANT,
+            data: {
+                'item-roof': {
+                    rating: 'L1',
+                    tabs: { defects: [{ cannedId: 'd_off', included: false }] },
+                },
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            } as any,
+            ratingSystemSnapshot: {
+                levels: [{ id: 'L1', label: 'L1', abbreviation: 'L1', severity: 'good', isDefect: false }],
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            } as any,
+            lastSyncedAt: new Date(),
+        });
+
+        const stats = (await svc.getDefectStatsBatch(TENANT, [insId])).get(insId);
+        // The untouched gated default counts under the frozen good level;
+        // the explicit switch-off is never revived by it.
+        expect(stats!.safety).toBe(1);
+        expect(stats!.maintenance).toBe(0);
+    });
+
     it('Sub-spec B Task 5 (B-4) — defectAggregate sums per-bucket safety/recommendation/maintenance', async () => {
         // Two inspections:
         //   #1 → today bucket  (status=confirmed, dated today)

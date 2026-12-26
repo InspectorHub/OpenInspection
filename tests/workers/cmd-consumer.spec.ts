@@ -13,6 +13,7 @@ import { ACCOUNT_ACCEPTANCES_TEST_DDL, ACCOUNT_ACCEPTANCES_TEST_INDEX_DDL, TENAN
 vi.mock('../../server/services/starter-content.service', () => ({
     seedStarterContent: vi.fn(async () => ({
         inspectionTemplatesSeeded: 7,
+        inspectionTemplatesUpgraded: 0,
         agreementTemplatesSeeded: 1,
         cannedCommentsSeeded: 254,
         eventTypesSeeded: 3,

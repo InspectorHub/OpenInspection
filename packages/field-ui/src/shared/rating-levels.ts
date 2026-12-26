@@ -1,17 +1,13 @@
 /**
- * B-18 — rating-level lookup + auto-advance policy.
- *
- * The editor stores whatever the rating buttons emit; historically the
- * desktop panel hardcoded 'SAT'/'MON'/'DEF' while rating-system levels carry
- * ids like 'Defect', so `levels.find(l => l.id === rating)` never matched and
- * the seeds' `pausesAdvance` intent (Defect/Monitor stop for notes) was dead.
- * `findRatingLevel` tolerates id / abbreviation / label, case-insensitive,
- * plus prefix matches so legacy stored abbreviations keep resolving.
- *
- * `ratingAdvanceDecision` centralises when rating an item moves to the next
- * one: pausing levels never advance (rate → describe → photo stays put), and
- * pointer clicks only advance in the explicit 'always' mode — keyboard 1-5 is
- * the speed-scan path, mouse/touch is the deliberate-editing path.
+ * B-18 — rating-level lookup + auto-advance policy. The editor stores
+ * whatever the rating buttons emit; historically the desktop panel hardcoded
+ * 'SAT'/'MON'/'DEF' while levels carry ids like 'Defect', so id lookup never
+ * matched and the seeds' `pausesAdvance` intent was dead. `findRatingLevel`
+ * tolerates id / abbreviation / label, case-insensitive, plus prefix matches
+ * so legacy stored abbreviations keep resolving. `ratingAdvanceDecision`
+ * centralises when rating moves to the next item: pausing levels never
+ * advance, pointer clicks only in 'always' mode — keyboard 1-5 is the
+ * speed-scan path, mouse/touch the deliberate-editing path.
  */
 
 import type { RatingCustom } from './template-schema';
@@ -70,14 +66,9 @@ export function ratingAdvanceDecision(opts: {
   source: 'pointer' | 'keyboard';
   level: EditorRatingLevel | undefined;
   mode: AutoAdvanceMode;
-  /**
-   * Doc-synced: `false` while the collab doc is still connecting — a rating
-   * queues invisibly (#477) and its button only checks once the flush
-   * lands. Advancing on the 200ms timer would move off the item before the
-   * inspector can see the keypress registered (hotkeys e2e, PR #551 CI).
-   * Stay put instead: the flush lands the rating and the inspector
-   * advances deliberately. Defaults to `true` (callers that do not know).
-   */
+  /** Doc-synced: `false` while the collab doc connects — a rating queues
+   *  invisibly (#477), so advancing on the timer would move off the item
+   *  before the keypress registers. Stay put; defaults to `true`. */
   ready?: boolean;
   /**
    * #493 — the tenant opted into advancing after a TAP rating too
@@ -119,11 +110,7 @@ export function ratingAdvanceDecision(opts: {
  */
 
 /** Default button colours per severity, matching the report fallback. */
-const SEVERITY_COLOR: Record<'good' | 'marginal' | 'significant', string> = {
-  good: '#22c55e',
-  marginal: '#f59e0b',
-  significant: '#f43f5e',
-};
+const SEVERITY_COLOR: Record<'good' | 'marginal' | 'significant', string> = { good: '#22c55e', marginal: '#f59e0b', significant: '#f43f5e' };
 
 /** §8 keyword groups. The import mapping and the backfill walk the same table. */
 const KEYWORD_GOOD = ['good', 'satisfactory', 'acceptable', 'ok', 'pass'] as const;
@@ -132,13 +119,7 @@ const KEYWORD_DEFECT = ['defect', 'repair', 'replace', 'safety', 'hazard', 'poor
 
 export type KeywordSeverity = 'good' | 'marginal' | 'significant';
 
-/**
- * Keywords that match whole words or word starts only, even when 4+ letters.
- * `pass` would otherwise swallow `Bypass` (a real inspection word for a
- * bypass valve); `ok` is short and would otherwise match the substring in
- * `Smoke`, while `Okay` is a real rating word. Word-start matching keeps
- * `Okay` while excluding `Smoke`.
- */
+/** Word-start-only keywords: `pass` must not swallow `Bypass`, `ok` must not match `Smoke` (but `Okay` counts). */
 const WORD_START_ONLY = new Set(['pass', 'ok']);
 
 function keywordMatches(keyword: string, label: string): boolean {
@@ -152,6 +133,11 @@ function keywordMatches(keyword: string, label: string): boolean {
     return lower.includes(keyword);
   }
   return tokens.some((t) => t === keyword || t.startsWith(keyword));
+}
+
+/** A negated good word ("Unsatisfactory", "Not satisfactory") contains a good keyword as a substring; the negation means it is never good. */
+export function isNegatedGoodWord(label: string): boolean {
+  return /\b(?:un|non|not|no)[-\s]?(?:satisfactory|serviceable|acceptable|good|ok|pass)\b/i.test(label);
 }
 
 /**
@@ -364,7 +350,8 @@ function classifyNewWord(
       pausesAdvance: true,
     };
   }
-  const severity = matchKeywordSeverity(word);
+  // Negated good word = defect word (defect-first: significant); a same-label owner-configured level never reaches here.
+  const severity = isNegatedGoodWord(word) ? 'significant' : matchKeywordSeverity(word);
   if (severity) {
     const isDefect = severity === 'significant';
     return {
@@ -387,11 +374,14 @@ function classifyNewWord(
  *
  * - No marker (or no words) → the standard levels unchanged.
  * - `id` is the word itself: the stored rating value is the word.
- * - Mapping priority: `defectOptions` (explicit owner mark) > same-label
- *   inherit > keyword groups. The explicit mark overrides defect-ness,
- *   severity, colour and `pausesAdvance`; the abbreviation still inherits
- *   from the same-label level when there is one, unless the owner edited it
- *   (`ratingCustom.abbreviations` wins over inheritance).
+ * - Mapping priority: `nonDefectOptions` (owner uncheck) > `defectOptions`
+ *   (owner mark) > same-label inherit > keyword groups. An unchecked word
+ *   resolves neutral (not defect, no severity, no pause): it feeds neither
+ *   the summary nor the good-rating rules and skips the order check — the
+ *   owner answered "not a defect" and no severity is guessed for them. The
+ *   defect mark overrides defect-ness, severity, colour and
+ *   `pausesAdvance`; the abbreviation still inherits from the same-label
+ *   level unless the owner edited it (`abbreviations` wins).
  * - Same-label inherit takes severity, colour, `isDefect`, `pausesAdvance`
  *   and abbreviation from the system level. `isDefect` is also derived from
  *   severity, matching the report side (`significant` ⇒ defect).
@@ -406,10 +396,11 @@ export function resolveItemLevels(
   const custom = item.ratingCustom;
   const words = item.ratingOptions ?? [];
   if (!custom || words.length === 0) return [...standardLevels];
-  const defectSet = new Set((custom.defectOptions ?? []).map((w) => w.trim().toLowerCase()));
-  // Owner-edited abbreviations (per-item rating editor, §8): stored per
-  // word, matched case-insensitively. Stored wins over same-label
-  // inheritance, which wins over the derived default.
+  const wordSet = (words?: string[]) => new Set((words ?? []).map((w) => w.trim().toLowerCase()));
+  const defectSet = wordSet(custom.defectOptions);
+  const nonDefectSet = wordSet(custom.nonDefectOptions);
+  // Owner-edited abbreviations (§8), matched case-insensitively: stored
+  // wins over same-label inheritance, which wins over the derived default.
   const storedAbbr = new Map(
     Object.entries(custom.abbreviations ?? {}).map(([w, a]) => [w.trim().toLowerCase(), a]),
   );
@@ -417,6 +408,12 @@ export function resolveItemLevels(
     const key = word.trim().toLowerCase();
     const stored = storedAbbr.get(key);
     const same = findSameLabelLevel(standardLevels, word);
+    if (nonDefectSet.has(key)) {
+      // Uncheck outranks same-label and keyword derivation; only the
+      // abbreviation still inherits.
+      const abbreviation = stored ?? same?.abbreviation ?? defaultAbbreviation(word);
+      return { id: word, label: word, abbreviation, isDefect: false };
+    }
     const explicitDefect = defectSet.has(key);
     if (same) {
       const level: EditorRatingLevel = {

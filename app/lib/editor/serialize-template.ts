@@ -20,7 +20,13 @@ import type { CannedComment, TemplateItem } from "~/components/template/types";
 /** An information/limitations canned comment in its v2 wire shape.
  *  (Defects carry extra fields and are serialized inline below.) */
 function serializeCanned(c: CannedComment): Record<string, unknown> {
-  return { id: c.id, title: c.title || "", comment: c.comment || "", default: !!c.default };
+  return {
+    id: c.id, title: c.title || "", comment: c.comment || "", default: !!c.default,
+    // Only the non-default scope is written: absent means `always`, so a
+    // template that never chose a scope stays byte-identical.
+    ...(c.default && c.defaultWhen === "when-satisfactory" ? { defaultWhen: c.defaultWhen } : {}),
+    ...(c.abbrev ? { abbrev: c.abbrev } : {}),
+  };
 }
 
 /** The three canned-comment tabs in wire shape — the same shape the rich
@@ -35,6 +41,8 @@ function serializeTabs(tabs: TemplateItem["tabs"] | undefined): Record<string, u
       id: c.id, title: c.title || "", category: c.category || "recommendation",
       location: c.location || "", comment: c.comment || "",
       photos: Array.isArray(c.photos) ? c.photos : [], default: !!c.default,
+      ...(c.default && c.defaultWhen === "when-satisfactory" ? { defaultWhen: c.defaultWhen } : {}),
+      ...(c.abbrev ? { abbrev: c.abbrev } : {}),
     })),
   };
 }

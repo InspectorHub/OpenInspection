@@ -15,8 +15,10 @@ import { createTestDb, setupSchema } from '../db';
 import { lazyD1 } from '../helpers/d1-binding';
 const testD1 = lazyD1();
 import { seedStarterContent, INSPECTION_TEMPLATES } from '../../../server/services/starter-content.service';
+import { seedInspectionTemplates } from '../../../server/services/starter-content/seed-inspection-templates';
 import { CONTRACTOR_TYPES } from '../../../server/services/starter-content/fixtures/contractor-types';
 import { DEFECT_TRADES } from '@core/field-ui/shared/defect-fields.types';
+import residentialSeed from '../../../server/data/seed-templates/residential.json';
 
 describe('seedStarterContent', () => {
     let testDb: BetterSQLite3Database<typeof schema>;
@@ -170,6 +172,127 @@ describe('seedStarterContent', () => {
             .all();
         expect(electricians).toHaveLength(1);
         expect(electricians[0]?.name).toBe('Our Sparky');
+    });
+
+    describe('pristine starter template upgrade', () => {
+        type SeedSchema = typeof residentialSeed.schema;
+        type SeedItem = { tabs?: { information: Array<{ id: string; comment: string; default: boolean }> } };
+        const itemsOf = (schema: SeedSchema): SeedItem[] =>
+            schema.sections.flatMap((section) => section.items) as SeedItem[];
+        /** The residential schema as the previous seed shipped it: its 40
+         *  Information assertions default-on again. */
+        function previousResidentialSchema(): SeedSchema {
+            const schema = structuredClone(residentialSeed.schema) as SeedSchema;
+            let flipped = 0;
+            for (const item of itemsOf(schema)) {
+                for (const entry of item.tabs?.information ?? []) {
+                    if (entry.id.endsWith('_ok') || entry.id === 'ri_cover_type' || entry.id === 'ri_cover_condition') {
+                        entry.default = true;
+                        flipped++;
+                    }
+                }
+            }
+            expect(flipped).toBe(40);
+            return schema;
+        }
+        async function insertResidential(templateSchema: unknown) {
+            await testDb.insert(schema.templates).values({
+                id: 'tpl-residential', tenantId, name: residentialSeed.name,
+                version: 1, schema: templateSchema as never, createdAt: new Date(),
+            });
+        }
+        async function storedResidential() {
+            const row = await testDb.select({ schema: schema.templates.schema, version: schema.templates.version })
+                .from(schema.templates).where(eq(schema.templates.id, 'tpl-residential')).get();
+            return row as { schema: SeedSchema & { ratingSystem?: unknown }; version: number };
+        }
+        function defaultInformationCount(schema: SeedSchema): number {
+            return itemsOf(schema)
+                .flatMap((i) => i.tabs?.information ?? [])
+                .filter((e) => e.default).length;
+        }
+
+        it('upgrades an untouched copy to the current seed and is idempotent', async () => {
+            await insertResidential(previousResidentialSchema());
+            const result = await seedStarterContent(testD1.binding, tenantId);
+            expect(result.inspectionTemplatesUpgraded).toBe(1);
+            const stored = await storedResidential();
+            expect(defaultInformationCount(stored.schema)).toBe(0);
+            expect(stored.version).toBe(2);
+            const second = await seedStarterContent(testD1.binding, tenantId);
+            expect(second.inspectionTemplatesUpgraded).toBe(0);
+        });
+
+        it('upgrades a copy behind on both changes: defaults on, no rating system', async () => {
+            // Seeded before either change: Information assertions
+            // default-on and no embedded rating system. One upgrade
+            // brings it to the current seed on both axes.
+            const { ratingSystem: _embedded, ...oldest } =
+                previousResidentialSchema() as SeedSchema & { ratingSystem?: unknown };
+            await insertResidential(oldest);
+            const result = await seedStarterContent(testD1.binding, tenantId);
+            expect(result.inspectionTemplatesUpgraded).toBe(1);
+            const stored = await storedResidential();
+            expect(stored.schema).toEqual(residentialSeed.schema);
+            expect(defaultInformationCount(stored.schema)).toBe(0);
+            const second = await seedStarterContent(testD1.binding, tenantId);
+            expect(second.inspectionTemplatesUpgraded).toBe(0);
+        });
+
+        it('never overwrites an edited copy', async () => {
+            const edited = previousResidentialSchema();
+            itemsOf(edited)[0]!.tabs!.information[0]!.comment = 'Our own words.';
+            await insertResidential(edited);
+            const result = await seedStarterContent(testD1.binding, tenantId);
+            expect(result.inspectionTemplatesUpgraded).toBe(0);
+            const stored = await storedResidential();
+            expect(defaultInformationCount(stored.schema)).toBe(40);
+            expect(itemsOf(stored.schema)[0]?.tabs?.information[0]?.comment).toBe('Our own words.');
+        });
+
+        it('never overwrites a concurrent edit that reuses the checked version', async () => {
+            await insertResidential(previousResidentialSchema());
+            // Overlapping saves each compute existing.version + 1, so the
+            // edit landing between the pristine check and the upgrade write
+            // can carry the very version that was checked. Simulate it by
+            // committing the edit (same version) as the update is issued.
+            const edited = previousResidentialSchema();
+            itemsOf(edited)[0]!.tabs!.information[0]!.comment = 'Edited while the sweep ran.';
+            let committed = false;
+            const racingDb = new Proxy(testDb, {
+                get(target, prop, receiver) {
+                    if (prop === 'update' && !committed) {
+                        committed = true;
+                        sqlite.prepare('UPDATE templates SET schema = ? WHERE id = ?')
+                            .run(JSON.stringify(edited), 'tpl-residential');
+                    }
+                    const value = Reflect.get(target, prop, receiver);
+                    return typeof value === 'function' ? value.bind(target) : value;
+                },
+            });
+            const result = await seedInspectionTemplates(
+                racingDb, tenantId,
+                [{ name: residentialSeed.name, schema: residentialSeed.schema }],
+            );
+            expect(result.upgraded).toBe(0);
+            const stored = await storedResidential();
+            expect(itemsOf(stored.schema)[0]?.tabs?.information[0]?.comment)
+                .toBe('Edited while the sweep ran.');
+            expect(stored.version).toBe(1);
+        });
+
+        it('preserves an embedded rating system the copy already carries', async () => {
+            const withStandard = {
+                ...previousResidentialSchema(),
+                ratingSystem: { levels: [{ id: 'S', label: 'Satisfactory', severity: 'good' }] },
+            };
+            await insertResidential(withStandard);
+            const result = await seedStarterContent(testD1.binding, tenantId);
+            expect(result.inspectionTemplatesUpgraded).toBe(1);
+            const stored = await storedResidential();
+            expect(stored.schema.ratingSystem).toEqual(withStandard.ratingSystem);
+            expect(defaultInformationCount(stored.schema)).toBe(0);
+        });
     });
 
     it('upgrades a pristine pre-rating-system starter copy, keeps an edited one, and is idempotent', async () => {

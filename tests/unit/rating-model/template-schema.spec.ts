@@ -48,6 +48,57 @@ describe('rating-model template schema fields', () => {
         expect(parsed.success).toBe(true);
     });
 
+    it('accepts nonDefectOptions, the owner-unchecked defect words', () => {
+        const parsed = TemplateSchemaV2Schema.safeParse({
+            ...baseTemplate,
+            sections: [{
+                ...baseTemplate.sections[0],
+                items: [{
+                    ...baseTemplate.sections[0].items[0],
+                    ratingCustom: { nonDefectOptions: ['Defect'] },
+                }],
+            }],
+        });
+        expect(parsed.success).toBe(true);
+    });
+
+    it('rejects a word in both nonDefectOptions and defectOptions', () => {
+        const parsed = TemplateSchemaV2Schema.safeParse({
+            ...baseTemplate,
+            sections: [{
+                ...baseTemplate.sections[0],
+                items: [{
+                    ...baseTemplate.sections[0].items[0],
+                    ratingCustom: {
+                        defectOptions: ['Repair'],
+                        nonDefectOptions: ['repair'],
+                    },
+                }],
+            }],
+        });
+        expect(parsed.success).toBe(false);
+        if (!parsed.success) {
+            expect(parsed.error.issues.some(i => /both nonDefectOptions and defectOptions/.test(i.message))).toBe(true);
+        }
+    });
+
+    it('rejects a word in both nonDefectOptions and pendingDefectReview', () => {
+        const parsed = TemplateSchemaV2Schema.safeParse({
+            ...baseTemplate,
+            sections: [{
+                ...baseTemplate.sections[0],
+                items: [{
+                    ...baseTemplate.sections[0].items[0],
+                    ratingCustom: {
+                        pendingDefectReview: ['Repair'],
+                        nonDefectOptions: ['Repair'],
+                    },
+                }],
+            }],
+        });
+        expect(parsed.success).toBe(false);
+    });
+
     it('accepts ratingBackfillPendingConfirm and ratingSystem.orderDeviationConfirmed', () => {
         const parsed = TemplateSchemaV2Schema.safeParse({
             ...baseTemplate,

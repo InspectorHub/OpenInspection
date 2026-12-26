@@ -9,6 +9,7 @@ import type { computeReportStats} from '../../lib/report-utils';
 import { getItemRatingBucket, getRatingColor, getNaKind, notInspectedReasonFor, toReportItemValue, mapCustomDefectsForReport, type RatingLevel } from '../../lib/report-utils';
 import { mapRatingSystemLevels } from '../../lib/map-rating-levels';
 import { resolveItemLevels } from '@core/field-ui/shared/rating-levels';
+import { ratingIsGood, resolveCannedIncluded } from '@core/field-ui/shared/default-inclusion';
 import { renderTemplate } from '../../lib/mustache';
 import { mapRepairItems } from '../../lib/report-repair-items';
 import { selectReportMedia, type ReportMediaContext } from '../../lib/report-video';
@@ -132,13 +133,14 @@ export function buildReportSections(args: {
     function resolveTab<T extends CannedInfoComment | CannedDefect>(
         templateEntries: T[] | undefined,
         states: CannedState[] | DefectState[] | undefined,
+        ratingGood: boolean,
     ): Array<T & { included: boolean; effectiveComment: string }> {
         if (!templateEntries) return [];
         const stateMap = new Map<string, CannedState | DefectState>();
         for (const s of states ?? []) stateMap.set(s.cannedId, s);
         return templateEntries.map(e => {
             const st = stateMap.get(e.id);
-            const included = st ? !!st.included : !!e.default;
+            const included = resolveCannedIncluded(e, st ? !!st.included : undefined, ratingGood);
             const override = st && typeof st.comment === 'string' && st.comment.length > 0 ? st.comment : null;
             return {
                 ...e,
@@ -184,15 +186,16 @@ export function buildReportSections(args: {
             const photos = (res.photos || []).filter(p => !p.pendingUpload).map(mapReportPhoto);
 
             // Spec 5B — resolve the three canned-comment tabs.
-            const information = resolveTab(item.tabs?.information, res.tabs?.information);
-            const limitations = resolveTab(item.tabs?.limitations, res.tabs?.limitations);
+            const ratingGood = ratingIsGood(itemLevels, ratingId);
+            const information = resolveTab(item.tabs?.information, res.tabs?.information, ratingGood);
+            const limitations = resolveTab(item.tabs?.limitations, res.tabs?.limitations, ratingGood);
             // For defects, also let inspector override category, location, and attach photos.
             const defectStates = res.tabs?.defects ?? [];
             const defectStateMap = new Map<string, DefectState>();
             for (const s of defectStates) defectStateMap.set(s.cannedId, s);
             const defects = (item.tabs?.defects ?? []).map(d => {
                 const st = defectStateMap.get(d.id);
-                const included = st ? !!st.included : !!d.default;
+                const included = resolveCannedIncluded(d, st ? !!st.included : undefined, ratingGood);
                 const override = st && typeof st.comment === 'string' && st.comment.length > 0 ? st.comment : null;
                 const effectiveCategory = st?.category ?? d.category;
                 // IA-57 — resolve the Mustache vars once and reuse them: the

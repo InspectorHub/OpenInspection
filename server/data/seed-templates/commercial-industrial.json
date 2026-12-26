@@ -77,7 +77,7 @@
                   "id": "ri_site_grading_ok",
                   "title": "Condition",
                   "comment": "Grading & Drainage was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -118,7 +118,7 @@
                   "id": "ri_parking_ok",
                   "title": "Condition",
                   "comment": "Parking & Paving was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -159,7 +159,7 @@
                   "id": "ri_fencing_ok",
                   "title": "Condition",
                   "comment": "Perimeter fencing and gates were inspected and appear in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -206,7 +206,7 @@
                   "id": "ri_roof_c_ok",
                   "title": "Condition",
                   "comment": "Roof was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -247,7 +247,7 @@
                   "id": "ri_facade_ok",
                   "title": "Condition",
                   "comment": "Facade / Cladding was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -294,7 +294,7 @@
                   "id": "ri_foundation_c_ok",
                   "title": "Condition",
                   "comment": "Foundation was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -335,7 +335,7 @@
                   "id": "ri_frame_c_ok",
                   "title": "Condition",
                   "comment": "Structural Frame was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -376,7 +376,7 @@
                   "id": "ri_slab_ok",
                   "title": "Condition",
                   "comment": "Warehouse floor slab was inspected and appears in serviceable condition with adequate load-bearing capacity for intended use.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -423,7 +423,7 @@
                   "id": "ri_hvac_c_ok",
                   "title": "Condition",
                   "comment": "HVAC was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -464,7 +464,7 @@
                   "id": "ri_elec_c_ok",
                   "title": "Condition",
                   "comment": "Electrical Service was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -505,7 +505,7 @@
                   "id": "ri_plumbing_c_ok",
                   "title": "Condition",
                   "comment": "Plumbing was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -546,7 +546,7 @@
                   "id": "ri_fire_ok",
                   "title": "Condition",
                   "comment": "Fire Protection was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -593,7 +593,7 @@
                   "id": "ri_dock_doors_ok",
                   "title": "Condition",
                   "comment": "Dock doors were inspected and appear in serviceable condition. Overhead doors operate smoothly with functional safety mechanisms.",
-                  "default": true
+                  "default": false
                 },
                 {
                   "id": "ri_dock_doors_insulated",
@@ -649,7 +649,7 @@
                   "id": "ri_dock_levelers_ok",
                   "title": "Condition",
                   "comment": "Dock levelers were inspected and appear in serviceable condition. Lip extends and retracts properly.",
-                  "default": true
+                  "default": false
                 },
                 {
                   "id": "ri_dock_levelers_hydraulic",
@@ -696,7 +696,7 @@
                   "id": "ri_dock_lighting_ok",
                   "title": "Condition",
                   "comment": "Dock area lighting was inspected and appears adequate for safe loading and unloading operations.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -752,7 +752,7 @@
                   "id": "ri_crane_rails_ok",
                   "title": "Condition",
                   "comment": "Overhead crane runway rails and support structure were inspected and appear in serviceable condition. Rail alignment appears adequate.",
-                  "default": true
+                  "default": false
                 },
                 {
                   "id": "ri_crane_rails_stops",
@@ -808,7 +808,7 @@
                   "id": "ri_crane_cond_ok",
                   "title": "Condition",
                   "comment": "Overhead crane bridge, trolley, and hoist were visually inspected and appear in serviceable condition. Annual inspection tag is current.",
-                  "default": true
+                  "default": false
                 },
                 {
                   "id": "ri_crane_cond_rated",
@@ -870,7 +870,7 @@
                   "id": "ri_crane_ctrl_ok",
                   "title": "Condition",
                   "comment": "Crane control pendant/radio and disconnect were inspected and appear in serviceable condition. Emergency stop is functional.",
-                  "default": true
+                  "default": false
                 },
                 {
                   "id": "ri_crane_ctrl_lockout",
@@ -932,7 +932,7 @@
                   "id": "ri_hazmat_contain_ok",
                   "title": "Condition",
                   "comment": "Secondary containment systems — berms, dikes, and containment pallets — were inspected and appear in serviceable condition with adequate capacity.",
-                  "default": true
+                  "default": false
                 },
                 {
                   "id": "ri_hazmat_contain_spcc",
@@ -988,7 +988,7 @@
                   "id": "ri_hazmat_vent_ok",
                   "title": "Condition",
                   "comment": "Hazardous materials storage area ventilation was inspected and appears to provide adequate air exchange for stored materials.",
-                  "default": true
+                  "default": false
                 },
                 {
                   "id": "ri_hazmat_vent_explosion",
@@ -1044,7 +1044,7 @@
                   "id": "ri_hazmat_signage_ok",
                   "title": "Condition",
                   "comment": "Hazardous materials signage — NFPA diamonds, GHS labels, and SDS station — was inspected and appears current and legible.",
-                  "default": true
+                  "default": false
                 },
                 {
                   "id": "ri_hazmat_signage_sds",
@@ -1106,7 +1106,7 @@
                   "id": "ri_floors_c_ok",
                   "title": "Condition",
                   "comment": "Office area floors were inspected and appear in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -1147,7 +1147,7 @@
                   "id": "ri_restrooms_ok",
                   "title": "Condition",
                   "comment": "Restrooms were inspected and appear in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -1199,7 +1199,7 @@
                   "id": "ri_mold_ok",
                   "title": "Condition",
                   "comment": "Mold / Moisture was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -1251,7 +1251,7 @@
                   "id": "ri_sf_flatwork_ok",
                   "title": "Condition",
                   "comment": "Truck aprons, drive lanes, and stormwater conveyance were inspected and appear in serviceable condition; drainage flows freely toward designed collection points.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -1307,7 +1307,7 @@
                   "id": "ri_ld_doors_ok",
                   "title": "Condition",
                   "comment": "Overhead doors, dock levelers, and associated safety devices were inspected and appear in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [

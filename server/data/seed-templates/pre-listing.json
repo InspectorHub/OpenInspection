@@ -78,7 +78,7 @@
                   "id": "ri_landscaping_ok",
                   "title": "Condition",
                   "comment": "Landscaping First Impression was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -128,7 +128,7 @@
                   "id": "ri_paint_ok",
                   "title": "Condition",
                   "comment": "Exterior Paint Condition was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -178,7 +178,7 @@
                   "id": "ri_walkways_ok",
                   "title": "Condition",
                   "comment": "Walkways & Driveway was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -228,7 +228,7 @@
                   "id": "ri_entry_door_ok",
                   "title": "Condition",
                   "comment": "Front Entry Door was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -284,7 +284,7 @@
                   "id": "ri_roof_age_ok",
                   "title": "Condition",
                   "comment": "Roof Age (Years) was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -334,7 +334,7 @@
                   "id": "ri_roof_visible_ok",
                   "title": "Condition",
                   "comment": "Visible Damage / Missing Tabs was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -384,7 +384,7 @@
                   "id": "ri_gutters_ok",
                   "title": "Condition",
                   "comment": "Gutters & Downspouts was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -440,7 +440,7 @@
                   "id": "ri_hvac_age_ok",
                   "title": "Condition",
                   "comment": "HVAC Age & Service History was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -490,7 +490,7 @@
                   "id": "ri_water_heat_ok",
                   "title": "Condition",
                   "comment": "Water Heater Age was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -540,7 +540,7 @@
                   "id": "ri_electrical_ok",
                   "title": "Condition",
                   "comment": "Electrical Panel Condition was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -590,7 +590,7 @@
                   "id": "ri_plumb_ok",
                   "title": "Condition",
                   "comment": "Visible Plumbing Issues was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -646,7 +646,7 @@
                   "id": "ri_walls_ok",
                   "title": "Condition",
                   "comment": "Walls & Ceilings was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -696,7 +696,7 @@
                   "id": "ri_floor_ok",
                   "title": "Condition",
                   "comment": "Flooring Condition was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -746,7 +746,7 @@
                   "id": "ri_windows_ok",
                   "title": "Condition",
                   "comment": "Windows & Doors was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -796,7 +796,7 @@
                   "id": "ri_lighting_ok",
                   "title": "Condition",
                   "comment": "Lighting & Fixtures was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -852,7 +852,7 @@
                   "id": "ri_kitchen_appliances_ok",
                   "title": "Condition",
                   "comment": "Kitchen Appliances was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -902,7 +902,7 @@
                   "id": "ri_bath_fixtures_ok",
                   "title": "Condition",
                   "comment": "Bathroom Fixtures was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -952,7 +952,7 @@
                   "id": "ri_caulk_grout_ok",
                   "title": "Condition",
                   "comment": "Caulking & Grout was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -1008,7 +1008,7 @@
                   "id": "ri_quick_wins_ok",
                   "title": "Condition",
                   "comment": "Quick Wins (Under $500) was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -1058,7 +1058,7 @@
                   "id": "ri_address_ok",
                   "title": "Condition",
                   "comment": "Items to Address was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [
@@ -1108,7 +1108,7 @@
                   "id": "ri_disclose_ok",
                   "title": "Condition",
                   "comment": "Items to Disclose was inspected and appears in serviceable condition.",
-                  "default": true
+                  "default": false
                 }
               ],
               "limitations": [

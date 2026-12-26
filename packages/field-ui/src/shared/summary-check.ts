@@ -35,6 +35,7 @@ import {
     type EditorRatingLevel,
 } from './rating-levels';
 import type { RatingCustom } from './template-schema';
+import { ratingIsGood, resolveCannedIncluded, type DefaultWhen } from './default-inclusion';
 
 type SummaryCheckRowKind = 'no-comment' | 'category' | 'monitor';
 
@@ -65,7 +66,7 @@ export interface SummaryCheckItem {
     ratingOptions?: readonly string[];
     ratingCustom?: RatingCustom;
     tabs?: {
-        defects?: Array<{ id: string; category?: string; default?: boolean }>;
+        defects?: Array<{ id: string; category?: string; default?: boolean; defaultWhen?: DefaultWhen }>;
     };
 }
 
@@ -100,6 +101,8 @@ function categoryDrivesSummary(
 function defectComments(
     item: SummaryCheckItem,
     result: Result | undefined,
+    levels: readonly EditorRatingLevel[],
+    ratingOverride?: string | null,
 ): Array<{ category: string; included: boolean }> {
     const out: Array<{ category: string; included: boolean }> = [];
     const templateDefects = item.tabs?.defects ?? [];
@@ -128,7 +131,7 @@ function defectComments(
         if (stateMap.has(entry.id)) {
             const st = stateMap.get(entry.id)!;
             out.push({ category: st.category ?? entry.category ?? '', included: st.included });
-        } else if (entry.default === true) {
+        } else if (resolveCannedIncluded(entry, undefined, ratingIsGood(levels, ratingOverride !== undefined ? ratingOverride : (typeof result?.rating === 'string' ? result.rating : null)))) {
             out.push({ category: entry.category ?? '', included: true });
         }
     }
@@ -173,7 +176,7 @@ export interface ItemSummaryAssessment {
 ): ItemSummaryAssessment {
     const rating = typeof result?.rating === 'string' ? (result.rating as string) : null;
     const isDefectRated = rating ? ratingIsDefect(levels, rating) : false;
-    const comments = defectComments(item, result);
+    const comments = defectComments(item, result, levels);
     const driving = comments.filter((c) => c.included && categoryDrivesSummary(c.category, categories));
     const first: { category: string; included: boolean } | undefined =
         comments.length === 0
@@ -294,8 +297,10 @@ export function hasIncludedDrivingDefectComment(
     item: SummaryCheckItem,
     result: Result | undefined,
     categories: readonly SummaryCheckCategory[],
+    levels: readonly EditorRatingLevel[] = [],
+    ratingOverride?: string | null,
 ): boolean {
-    return defectComments(item, result).some(
+    return defectComments(item, result, levels, ratingOverride).some(
         (c) => c.included && categoryDrivesSummary(c.category, categories),
     );
 }
@@ -307,6 +312,8 @@ export function hasIncludedDrivingDefectComment(
 export function includedDefectRefs(
     item: SummaryCheckItem,
     result: Result | undefined,
+    levels: readonly EditorRatingLevel[] = [],
+    ratingOverride?: string | null,
 ): Array<{ kind: 'canned' | 'custom'; id: string }> {
     const out: Array<{ kind: 'canned' | 'custom'; id: string }> = [];
     const templateDefects = item.tabs?.defects ?? [];
@@ -321,7 +328,7 @@ export function includedDefectRefs(
         }
     }
     for (const entry of templateDefects) {
-        const included = stateMap.has(entry.id) ? stateMap.get(entry.id)! : (entry.default ?? false);
+        const included = resolveCannedIncluded(entry, stateMap.has(entry.id) ? stateMap.get(entry.id)! : undefined, ratingIsGood(levels, ratingOverride !== undefined ? ratingOverride : typeof result?.rating === 'string' ? result.rating : null));
         if (included) out.push({ kind: 'canned', id: entry.id });
     }
     const custom = asRecord(result?.customComments)?.defects;
