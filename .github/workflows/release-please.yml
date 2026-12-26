@@ -1,8 +1,13 @@
 name: release-please
 
 # Automated versioning for self-hosters: release-please reads the Conventional
-# Commits landed on `main`, maintains a Release PR that bumps the version and
-# updates CHANGELOG.md, and on merge tags `vX.Y.Z` + cuts a GitHub Release.
+# Commits landed on `main` and maintains two Release PRs — one for the app
+# version (tag `vX.Y.Z` + GitHub Release on merge) and one combined PR for
+# every pending npm package bump. The app opts out of the combined PR via
+# `separate-pull-requests: true` on the root package in
+# release-please-config.json, so app and package release timing stay
+# independent. Both PRs edit .release-please-manifest.json, so whichever
+# merges first leaves the other stale until the next push regenerates it.
 # See docs/operate/upgrade.md and the Versioning & Deprecation Policy in
 # CONTRIBUTING.md.
 
@@ -61,7 +66,7 @@ jobs:
         run: gh workflow run publish-offline-package.yml --repo "$GITHUB_REPOSITORY" --ref "$TAG"
 
       # The same dispatch for @inspectorhub/data-package; its workflow file name is bound to
-      # its own trusted-publisher entry. It only fires once the first manual publish exists.
+      # its own trusted-publisher entry.
       - name: Publish @inspectorhub/data-package
         if: >-
           github.repository == 'InspectorHub/OpenInspection' &&
@@ -72,7 +77,7 @@ jobs:
         run: gh workflow run publish-data-package.yml --repo "$GITHUB_REPOSITORY" --ref "$TAG"
 
       # The same dispatch for @inspectorhub/shared-ui; its workflow file name is bound to
-      # its own trusted-publisher entry. It only fires once the first manual publish exists.
+      # its own trusted-publisher entry.
       - name: Publish @inspectorhub/shared-ui
         if: >-
           github.repository == 'InspectorHub/OpenInspection' &&
@@ -83,7 +88,7 @@ jobs:
         run: gh workflow run publish-shared-ui.yml --repo "$GITHUB_REPOSITORY" --ref "$TAG"
 
       # The same dispatch for @inspectorhub/hub-ui; its workflow file name is bound to
-      # its own trusted-publisher entry. It only fires once the first manual publish exists.
+      # its own trusted-publisher entry.
       - name: Publish @inspectorhub/hub-ui
         if: >-
           github.repository == 'InspectorHub/OpenInspection' &&
