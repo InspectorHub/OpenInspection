@@ -204,6 +204,15 @@ describe('Spec 5B — seed templates conform to their schema', () => {
             expect(item?.tabs.limitations.some(e => e.default && e.comment.includes(phrase)), `${id}: ${phrase}`).toBe(true);
             expect(item?.tabs.information.every(e => !e.default), id).toBe(true);
         }
+        // Section 4 has no representative-number exception: every visible
+        // and accessible exterior door and window is inspected. That
+        // exception exists only for interior (§10) and garage (§14) doors
+        // and windows.
+        const exteriorDoors = items.find(i => i.id === 'exterior-windows-and-doors');
+        expect(exteriorDoors?.tabs.information[0]?.comment)
+            .toContain('All visible and accessible exterior doors');
+        expect(exteriorDoors?.tabs.information[0]?.comment)
+            .not.toContain('representative number');
         // Inclusion is keyed by canned-comment ID, so IDs must be unique
         // within each item tab or entries toggle together.
         for (const item of items) {

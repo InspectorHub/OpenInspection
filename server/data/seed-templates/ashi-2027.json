@@ -418,7 +418,7 @@
                 {
                   "id": "ai_exterior-windows-and-doors_0",
                   "title": "Description",
-                  "comment": "A representative number of exterior windows and doors were inspected and operated.",
+                  "comment": "All visible and accessible exterior doors (including basement and crawlspace entrances) and exterior windows were inspected and operated.",
                   "default": false
                 }
               ],
