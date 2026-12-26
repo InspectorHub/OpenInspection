@@ -3090,6 +3090,14 @@
                                             },
                                             "description": "Words in this item ratingOptions that count as defect."
                                           },
+                                          "nonDefectOptions": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "string",
+                                              "minLength": 1
+                                            },
+                                            "description": "Words the owner explicitly unchecked as defect. They resolve neutral (not defect, no severity), overriding a same-label defect level and keyword derivation, so they never feed the report summary."
+                                          },
                                           "pendingDefectReview": {
                                             "type": "array",
                                             "items": {
@@ -3322,6 +3330,14 @@
                                           "minLength": 1
                                         },
                                         "description": "Words in this item ratingOptions that count as defect."
+                                      },
+                                      "nonDefectOptions": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string",
+                                          "minLength": 1
+                                        },
+                                        "description": "Words the owner explicitly unchecked as defect. They resolve neutral (not defect, no severity), overriding a same-label defect level and keyword derivation, so they never feed the report summary."
                                       },
                                       "pendingDefectReview": {
                                         "type": "array",
@@ -3691,6 +3707,14 @@
                                               "minLength": 1
                                             },
                                             "description": "Words in this item ratingOptions that count as defect."
+                                          },
+                                          "nonDefectOptions": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "string",
+                                              "minLength": 1
+                                            },
+                                            "description": "Words the owner explicitly unchecked as defect. They resolve neutral (not defect, no severity), overriding a same-label defect level and keyword derivation, so they never feed the report summary."
                                           },
                                           "pendingDefectReview": {
                                             "type": "array",
@@ -4118,6 +4142,14 @@
                                             },
                                             "description": "Words in this item ratingOptions that count as defect."
                                           },
+                                          "nonDefectOptions": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "string",
+                                              "minLength": 1
+                                            },
+                                            "description": "Words the owner explicitly unchecked as defect. They resolve neutral (not defect, no severity), overriding a same-label defect level and keyword derivation, so they never feed the report summary."
+                                          },
                                           "pendingDefectReview": {
                                             "type": "array",
                                             "items": {
@@ -4501,6 +4533,14 @@
                                               "minLength": 1
                                             },
                                             "description": "Words in this item ratingOptions that count as defect."
+                                          },
+                                          "nonDefectOptions": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "string",
+                                              "minLength": 1
+                                            },
+                                            "description": "Words the owner explicitly unchecked as defect. They resolve neutral (not defect, no severity), overriding a same-label defect level and keyword derivation, so they never feed the report summary."
                                           },
                                           "pendingDefectReview": {
                                             "type": "array",
@@ -4928,6 +4968,14 @@
                                             },
                                             "description": "Words in this item ratingOptions that count as defect."
                                           },
+                                          "nonDefectOptions": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "string",
+                                              "minLength": 1
+                                            },
+                                            "description": "Words the owner explicitly unchecked as defect. They resolve neutral (not defect, no severity), overriding a same-label defect level and keyword derivation, so they never feed the report summary."
+                                          },
                                           "pendingDefectReview": {
                                             "type": "array",
                                             "items": {
@@ -5353,6 +5401,14 @@
                                               "minLength": 1
                                             },
                                             "description": "Words in this item ratingOptions that count as defect."
+                                          },
+                                          "nonDefectOptions": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "string",
+                                              "minLength": 1
+                                            },
+                                            "description": "Words the owner explicitly unchecked as defect. They resolve neutral (not defect, no severity), overriding a same-label defect level and keyword derivation, so they never feed the report summary."
                                           },
                                           "pendingDefectReview": {
                                             "type": "array",
@@ -5780,6 +5836,14 @@
                                             },
                                             "description": "Words in this item ratingOptions that count as defect."
                                           },
+                                          "nonDefectOptions": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "string",
+                                              "minLength": 1
+                                            },
+                                            "description": "Words the owner explicitly unchecked as defect. They resolve neutral (not defect, no severity), overriding a same-label defect level and keyword derivation, so they never feed the report summary."
+                                          },
                                           "pendingDefectReview": {
                                             "type": "array",
                                             "items": {
@@ -6206,6 +6270,14 @@
                                             },
                                             "description": "Words in this item ratingOptions that count as defect."
                                           },
+                                          "nonDefectOptions": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "string",
+                                              "minLength": 1
+                                            },
+                                            "description": "Words the owner explicitly unchecked as defect. They resolve neutral (not defect, no severity), overriding a same-label defect level and keyword derivation, so they never feed the report summary."
+                                          },
                                           "pendingDefectReview": {
                                             "type": "array",
                                             "items": {
@@ -6589,6 +6661,14 @@
                                               "minLength": 1
                                             },
                                             "description": "Words in this item ratingOptions that count as defect."
+                                          },
+                                          "nonDefectOptions": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "string",
+                                              "minLength": 1
+                                            },
+                                            "description": "Words the owner explicitly unchecked as defect. They resolve neutral (not defect, no severity), overriding a same-label defect level and keyword derivation, so they never feed the report summary."
                                           },
                                           "pendingDefectReview": {
                                             "type": "array",
@@ -18046,6 +18126,14 @@
                                         },
                                         "description": "Words in this item ratingOptions that count as defect."
                                       },
+                                      "nonDefectOptions": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string",
+                                          "minLength": 1
+                                        },
+                                        "description": "Words the owner explicitly unchecked as defect. They resolve neutral (not defect, no severity), overriding a same-label defect level and keyword derivation, so they never feed the report summary."
+                                      },
                                       "pendingDefectReview": {
                                         "type": "array",
                                         "items": {
@@ -18278,6 +18366,14 @@
                                       "minLength": 1
                                     },
                                     "description": "Words in this item ratingOptions that count as defect."
+                                  },
+                                  "nonDefectOptions": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "description": "Words the owner explicitly unchecked as defect. They resolve neutral (not defect, no severity), overriding a same-label defect level and keyword derivation, so they never feed the report summary."
                                   },
                                   "pendingDefectReview": {
                                     "type": "array",
@@ -18647,6 +18743,14 @@
                                           "minLength": 1
                                         },
                                         "description": "Words in this item ratingOptions that count as defect."
+                                      },
+                                      "nonDefectOptions": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string",
+                                          "minLength": 1
+                                        },
+                                        "description": "Words the owner explicitly unchecked as defect. They resolve neutral (not defect, no severity), overriding a same-label defect level and keyword derivation, so they never feed the report summary."
                                       },
                                       "pendingDefectReview": {
                                         "type": "array",
@@ -19074,6 +19178,14 @@
                                         },
                                         "description": "Words in this item ratingOptions that count as defect."
                                       },
+                                      "nonDefectOptions": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string",
+                                          "minLength": 1
+                                        },
+                                        "description": "Words the owner explicitly unchecked as defect. They resolve neutral (not defect, no severity), overriding a same-label defect level and keyword derivation, so they never feed the report summary."
+                                      },
                                       "pendingDefectReview": {
                                         "type": "array",
                                         "items": {
@@ -19457,6 +19569,14 @@
                                           "minLength": 1
                                         },
                                         "description": "Words in this item ratingOptions that count as defect."
+                                      },
+                                      "nonDefectOptions": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string",
+                                          "minLength": 1
+                                        },
+                                        "description": "Words the owner explicitly unchecked as defect. They resolve neutral (not defect, no severity), overriding a same-label defect level and keyword derivation, so they never feed the report summary."
                                       },
                                       "pendingDefectReview": {
                                         "type": "array",
@@ -19884,6 +20004,14 @@
                                         },
                                         "description": "Words in this item ratingOptions that count as defect."
                                       },
+                                      "nonDefectOptions": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string",
+                                          "minLength": 1
+                                        },
+                                        "description": "Words the owner explicitly unchecked as defect. They resolve neutral (not defect, no severity), overriding a same-label defect level and keyword derivation, so they never feed the report summary."
+                                      },
                                       "pendingDefectReview": {
                                         "type": "array",
                                         "items": {
@@ -20309,6 +20437,14 @@
                                           "minLength": 1
                                         },
                                         "description": "Words in this item ratingOptions that count as defect."
+                                      },
+                                      "nonDefectOptions": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string",
+                                          "minLength": 1
+                                        },
+                                        "description": "Words the owner explicitly unchecked as defect. They resolve neutral (not defect, no severity), overriding a same-label defect level and keyword derivation, so they never feed the report summary."
                                       },
                                       "pendingDefectReview": {
                                         "type": "array",
@@ -20736,6 +20872,14 @@
                                         },
                                         "description": "Words in this item ratingOptions that count as defect."
                                       },
+                                      "nonDefectOptions": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string",
+                                          "minLength": 1
+                                        },
+                                        "description": "Words the owner explicitly unchecked as defect. They resolve neutral (not defect, no severity), overriding a same-label defect level and keyword derivation, so they never feed the report summary."
+                                      },
                                       "pendingDefectReview": {
                                         "type": "array",
                                         "items": {
@@ -21162,6 +21306,14 @@
                                         },
                                         "description": "Words in this item ratingOptions that count as defect."
                                       },
+                                      "nonDefectOptions": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string",
+                                          "minLength": 1
+                                        },
+                                        "description": "Words the owner explicitly unchecked as defect. They resolve neutral (not defect, no severity), overriding a same-label defect level and keyword derivation, so they never feed the report summary."
+                                      },
                                       "pendingDefectReview": {
                                         "type": "array",
                                         "items": {
@@ -21545,6 +21697,14 @@
                                           "minLength": 1
                                         },
                                         "description": "Words in this item ratingOptions that count as defect."
+                                      },
+                                      "nonDefectOptions": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string",
+                                          "minLength": 1
+                                        },
+                                        "description": "Words the owner explicitly unchecked as defect. They resolve neutral (not defect, no severity), overriding a same-label defect level and keyword derivation, so they never feed the report summary."
                                       },
                                       "pendingDefectReview": {
                                         "type": "array",
@@ -27530,6 +27690,14 @@
                                             },
                                             "description": "Words in this item ratingOptions that count as defect."
                                           },
+                                          "nonDefectOptions": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "string",
+                                              "minLength": 1
+                                            },
+                                            "description": "Words the owner explicitly unchecked as defect. They resolve neutral (not defect, no severity), overriding a same-label defect level and keyword derivation, so they never feed the report summary."
+                                          },
                                           "pendingDefectReview": {
                                             "type": "array",
                                             "items": {
@@ -27762,6 +27930,14 @@
                                           "minLength": 1
                                         },
                                         "description": "Words in this item ratingOptions that count as defect."
+                                      },
+                                      "nonDefectOptions": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string",
+                                          "minLength": 1
+                                        },
+                                        "description": "Words the owner explicitly unchecked as defect. They resolve neutral (not defect, no severity), overriding a same-label defect level and keyword derivation, so they never feed the report summary."
                                       },
                                       "pendingDefectReview": {
                                         "type": "array",
@@ -28131,6 +28307,14 @@
                                               "minLength": 1
                                             },
                                             "description": "Words in this item ratingOptions that count as defect."
+                                          },
+                                          "nonDefectOptions": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "string",
+                                              "minLength": 1
+                                            },
+                                            "description": "Words the owner explicitly unchecked as defect. They resolve neutral (not defect, no severity), overriding a same-label defect level and keyword derivation, so they never feed the report summary."
                                           },
                                           "pendingDefectReview": {
                                             "type": "array",
@@ -28558,6 +28742,14 @@
                                             },
                                             "description": "Words in this item ratingOptions that count as defect."
                                           },
+                                          "nonDefectOptions": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "string",
+                                              "minLength": 1
+                                            },
+                                            "description": "Words the owner explicitly unchecked as defect. They resolve neutral (not defect, no severity), overriding a same-label defect level and keyword derivation, so they never feed the report summary."
+                                          },
                                           "pendingDefectReview": {
                                             "type": "array",
                                             "items": {
@@ -28941,6 +29133,14 @@
                                               "minLength": 1
                                             },
                                             "description": "Words in this item ratingOptions that count as defect."
+                                          },
+                                          "nonDefectOptions": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "string",
+                                              "minLength": 1
+                                            },
+                                            "description": "Words the owner explicitly unchecked as defect. They resolve neutral (not defect, no severity), overriding a same-label defect level and keyword derivation, so they never feed the report summary."
                                           },
                                           "pendingDefectReview": {
                                             "type": "array",
@@ -29368,6 +29568,14 @@
                                             },
                                             "description": "Words in this item ratingOptions that count as defect."
                                           },
+                                          "nonDefectOptions": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "string",
+                                              "minLength": 1
+                                            },
+                                            "description": "Words the owner explicitly unchecked as defect. They resolve neutral (not defect, no severity), overriding a same-label defect level and keyword derivation, so they never feed the report summary."
+                                          },
                                           "pendingDefectReview": {
                                             "type": "array",
                                             "items": {
@@ -29793,6 +30001,14 @@
                                               "minLength": 1
                                             },
                                             "description": "Words in this item ratingOptions that count as defect."
+                                          },
+                                          "nonDefectOptions": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "string",
+                                              "minLength": 1
+                                            },
+                                            "description": "Words the owner explicitly unchecked as defect. They resolve neutral (not defect, no severity), overriding a same-label defect level and keyword derivation, so they never feed the report summary."
                                           },
                                           "pendingDefectReview": {
                                             "type": "array",
@@ -30220,6 +30436,14 @@
                                             },
                                             "description": "Words in this item ratingOptions that count as defect."
                                           },
+                                          "nonDefectOptions": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "string",
+                                              "minLength": 1
+                                            },
+                                            "description": "Words the owner explicitly unchecked as defect. They resolve neutral (not defect, no severity), overriding a same-label defect level and keyword derivation, so they never feed the report summary."
+                                          },
                                           "pendingDefectReview": {
                                             "type": "array",
                                             "items": {
@@ -30646,6 +30870,14 @@
                                             },
                                             "description": "Words in this item ratingOptions that count as defect."
                                           },
+                                          "nonDefectOptions": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "string",
+                                              "minLength": 1
+                                            },
+                                            "description": "Words the owner explicitly unchecked as defect. They resolve neutral (not defect, no severity), overriding a same-label defect level and keyword derivation, so they never feed the report summary."
+                                          },
                                           "pendingDefectReview": {
                                             "type": "array",
                                             "items": {
@@ -31029,6 +31261,14 @@
                                               "minLength": 1
                                             },
                                             "description": "Words in this item ratingOptions that count as defect."
+                                          },
+                                          "nonDefectOptions": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "string",
+                                              "minLength": 1
+                                            },
+                                            "description": "Words the owner explicitly unchecked as defect. They resolve neutral (not defect, no severity), overriding a same-label defect level and keyword derivation, so they never feed the report summary."
                                           },
                                           "pendingDefectReview": {
                                             "type": "array",

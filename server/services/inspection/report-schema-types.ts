@@ -39,6 +39,10 @@ export interface SchemaItem {
      *  standard. The report resolves the item's levels from it. */
     ratingCustom?: {
         defectOptions?: string[];
+        /** Words the owner explicitly unchecked as defect; they resolve
+         *  neutral (not defect, no severity), so they never feed the
+         *  summary. Mutually exclusive with `defectOptions`. */
+        nonDefectOptions?: string[];
         pendingDefectReview?: string[];
         orderDeviationConfirmed?: boolean;
         /** Owner-edited abbreviations, word → abbreviation. Only deviations

@@ -149,6 +149,8 @@
   "templates_edit_custom_word_review": "Necesita revisión",
   "templates_edit_custom_word_confirm": "Confirmar",
   "templates_edit_custom_word_uncheck": "Quitar marca",
+  "templates_edit_custom_word_not_defect": "No es defecto",
+  "templates_edit_custom_word_mark_defect": "Marcar defecto",
   "templates_edit_custom_order_reversed": "El orden es contrario a bueno → malo.",
   "templates_edit_custom_order_fix": "Corregir orden",
   "templates_edit_custom_order_keep": "Mantener este orden",

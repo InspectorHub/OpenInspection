@@ -34,9 +34,10 @@ export interface DraftWord {
   abbrEdited: boolean;
   defect: boolean;
   /** True once the owner toggled the defect checkbox by hand; otherwise a
-   *  rename re-runs the §8 pre-check. Only a word stored in defectOptions
-   *  counts as touched: a check inferred from the classification is not an
-   *  owner decision, so renaming that word re-runs the pre-check. */
+   *  rename re-runs the §8 pre-check. A word stored in defectOptions or
+   *  nonDefectOptions counts as touched — both are owner decisions; a check
+   *  inferred from the classification is not, so renaming that word
+   *  re-runs the pre-check. */
   defectTouched: boolean;
 }
 
@@ -98,6 +99,15 @@ function draftMarker(
   const marker: RatingCustom = {};
   const defectOptions = draft.words.filter((w) => w.defect).map((w) => w.label);
   if (defectOptions.length) marker.defectOptions = defectOptions;
+  // An unchecked word that classification would make a defect (same-label
+  // defect level, keyword, negated good word) must be recorded, or the
+  // resolver derives defect from its label again. An unchecked word that
+  // resolves good/marginal/neutral on its own is left unrecorded, so its
+  // severity survives.
+  const nonDefectOptions = draft.words
+    .filter((w) => !w.defect && suggestDefect(w.label, standardLevels))
+    .map((w) => w.label);
+  if (nonDefectOptions.length) marker.nonDefectOptions = nonDefectOptions;
   const abbreviations: Record<string, string> = {};
   for (const row of draft.words) {
     if (!row.abbrEdited) continue;
@@ -133,6 +143,7 @@ export function buildDraft(
   const labels = item.ratingOptions?.length ? item.ratingOptions : standardLabels;
   const custom = item.ratingCustom;
   const defectSet = new Set((custom?.defectOptions ?? []).map((w) => w.trim().toLowerCase()));
+  const nonDefectSet = new Set((custom?.nonDefectOptions ?? []).map((w) => w.trim().toLowerCase()));
   // The abbreviation each row opens with comes from `resolveItemLevels` —
   // the stored owner edit where there is one, else the derived default —
   // never a local re-implementation.
@@ -154,7 +165,9 @@ export function buildDraft(
       abbr: resolved[i]?.abbreviation ?? derivedAbbreviation(label, standardLevels, defect),
       abbrEdited: stored,
       defect,
-      defectTouched: defectSet.has(label.trim().toLowerCase()),
+      defectTouched:
+        defectSet.has(label.trim().toLowerCase()) ||
+        nonDefectSet.has(label.trim().toLowerCase()),
     };
   });
   return { words, orderConfirmed: custom?.orderDeviationConfirmed === true };

@@ -149,6 +149,12 @@ interface ItemSource {
 export interface RatingCustom {
     /** Words in this item's `ratingOptions` that count as defect. */
     defectOptions?: string[];
+    /** Words the owner explicitly unchecked as defect: they resolve neutral
+     *  (not defect, no severity), overriding a same-label defect level and
+     *  keyword derivation. Mutually exclusive with `defectOptions` and
+     *  `pendingDefectReview`; absent on data written before the key existed,
+     *  which keeps its previous meaning. */
+    nonDefectOptions?: string[];
     /** Backfill-guessed defect words not yet confirmed or unchecked, one per
      *  word; cleared word by word in the custom-items list. */
     pendingDefectReview?: string[];

@@ -285,3 +285,34 @@ describe('includedDefectRefs rating override (§3 leave-defect prompt)', () => {
         )).toEqual([]);
     });
 });
+
+describe('computeSummaryCheck owner-unchecked word (nonDefectOptions)', () => {
+    const unchecked = item('a', {
+        ratingOptions: ['Satisfactory', 'Safety Hazard'],
+        ratingCustom: { nonDefectOptions: ['Safety Hazard'] },
+    });
+
+    it('rating the unchecked word is not pending for the summary', () => {
+        const out = run([unchecked], { a: { rating: 'Safety Hazard' } });
+        expect(out.pending).toEqual([]);
+        expect(out.pendingCount).toBe(0);
+    });
+
+    it('the same word without the recorded uncheck still counts as defect', () => {
+        const legacy = item('a', {
+            ratingOptions: ['Satisfactory', 'Safety Hazard'],
+            ratingCustom: {},
+        });
+        const out = run([legacy], { a: { rating: 'Safety Hazard' } });
+        expect(out.pendingCount).toBe(1);
+    });
+
+    it('marking it defect again brings the summary row back', () => {
+        const remarked = item('a', {
+            ratingOptions: ['Satisfactory', 'Safety Hazard'],
+            ratingCustom: { defectOptions: ['Safety Hazard'] },
+        });
+        const out = run([remarked], { a: { rating: 'Safety Hazard' } });
+        expect(out.pendingCount).toBe(1);
+    });
+});

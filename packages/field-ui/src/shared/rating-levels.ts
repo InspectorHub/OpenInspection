@@ -383,8 +383,13 @@ function classifyNewWord(
  *
  * - No marker (or no words) → the standard levels unchanged.
  * - `id` is the word itself: the stored rating value is the word.
- * - Mapping priority: `defectOptions` (explicit owner mark) > same-label
- *   inherit > keyword groups. The explicit mark overrides defect-ness,
+ * - Mapping priority: `nonDefectOptions` (explicit owner uncheck) >
+ *   `defectOptions` (explicit owner mark) > same-label inherit > keyword
+ *   groups. An unchecked word resolves neutral — not defect, no severity,
+ *   no pause — so it feeds neither the summary nor the good-rating rules
+ *   and takes no part in the order check: the owner answered "not a
+ *   defect", and no severity is guessed for them. The defect mark
+ *   overrides defect-ness,
  *   severity, colour and `pausesAdvance`; the abbreviation still inherits
  *   from the same-label level when there is one, unless the owner edited it
  *   (`ratingCustom.abbreviations` wins over inheritance).
@@ -403,6 +408,7 @@ export function resolveItemLevels(
   const words = item.ratingOptions ?? [];
   if (!custom || words.length === 0) return [...standardLevels];
   const defectSet = new Set((custom.defectOptions ?? []).map((w) => w.trim().toLowerCase()));
+  const nonDefectSet = new Set((custom.nonDefectOptions ?? []).map((w) => w.trim().toLowerCase()));
   // Owner-edited abbreviations (per-item rating editor, §8): stored per
   // word, matched case-insensitively. Stored wins over same-label
   // inheritance, which wins over the derived default.
@@ -413,6 +419,16 @@ export function resolveItemLevels(
     const key = word.trim().toLowerCase();
     const stored = storedAbbr.get(key);
     const same = findSameLabelLevel(standardLevels, word);
+    if (nonDefectSet.has(key)) {
+      // The owner's uncheck outranks a same-label defect level and keyword
+      // derivation alike. Only the abbreviation still inherits.
+      return {
+        id: word,
+        label: word,
+        abbreviation: stored ?? same?.abbreviation ?? defaultAbbreviation(word),
+        isDefect: false,
+      };
+    }
     const explicitDefect = defectSet.has(key);
     if (same) {
       const level: EditorRatingLevel = {

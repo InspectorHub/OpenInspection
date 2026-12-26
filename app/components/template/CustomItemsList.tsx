@@ -4,8 +4,10 @@
 // or uncheck each word), order-deviation flags ([Fix order] / [Keep this
 // order]), and per-item [Restore follow]. The list is the backfill prompt's
 // [Go to list] target and the template list's "needs review" badge target.
-// It reads markers only — never re-infers: a word the owner unchecked stays
-// unchecked, because the backfill never runs on a marked item again.
+// It reads markers only — never re-infers: a word the owner unchecked is
+// recorded in `nonDefectOptions`, so the resolver keeps it neutral instead
+// of re-deriving a defect from its label, and it can be marked defect
+// again from the same list.
 import { useMemo, useState } from "react";
 import { Button } from "@core/shared-ui";
 import { findOrderDeviation, orderLevelsGoodToBad, resolveItemLevels } from "@core/field-ui/shared/rating-levels";
@@ -20,6 +22,7 @@ interface ListRow {
   sectionTitle: string;
   words: string[];
   defectWords: string[];
+  nonDefectWords: string[];
   pendingWords: string[];
   orderDeviates: boolean;
   orderConfirmed: boolean;
@@ -59,6 +62,7 @@ export function CustomItemsList({
           sectionTitle: section.title,
           words: item.ratingOptions ?? [],
           defectWords: custom?.defectOptions ?? [],
+          nonDefectWords: custom?.nonDefectOptions ?? [],
           pendingWords: custom?.pendingDefectReview ?? [],
           orderDeviates: deviates,
           orderConfirmed: custom?.orderDeviationConfirmed === true,
@@ -111,6 +115,10 @@ export function CustomItemsList({
       it.ratingCustom = custom;
     });
   };
+  // Unchecking is a decision, not a deletion: the word moves to
+  // `nonDefectOptions`, or the resolver would derive defect from its label
+  // again (same-label level or keyword) and the summary would keep
+  // counting it. Marking it defect again moves it back.
   const uncheckWord = (row: ListRow, word: string) => {
     patchItem(row.item.id, (it) => {
       const custom = { ...it.ratingCustom };
@@ -120,6 +128,19 @@ export function CustomItemsList({
       const pending = (custom.pendingDefectReview ?? []).filter((w) => w !== word);
       if (pending.length) custom.pendingDefectReview = pending;
       else delete custom.pendingDefectReview;
+      const nonDefect = (custom.nonDefectOptions ?? []).filter((w) => w !== word);
+      custom.nonDefectOptions = [...nonDefect, word];
+      it.ratingCustom = custom;
+    });
+  };
+  const markDefectWord = (row: ListRow, word: string) => {
+    patchItem(row.item.id, (it) => {
+      const custom = { ...it.ratingCustom };
+      const nonDefect = (custom.nonDefectOptions ?? []).filter((w) => w !== word);
+      if (nonDefect.length) custom.nonDefectOptions = nonDefect;
+      else delete custom.nonDefectOptions;
+      const defect = (custom.defectOptions ?? []).filter((w) => w !== word);
+      custom.defectOptions = [...defect, word];
       it.ratingCustom = custom;
     });
   };
@@ -213,6 +234,7 @@ export function CustomItemsList({
                 <ul className="flex flex-wrap gap-1.5">
                   {row.words.map((word) => {
                     const isDefect = row.defectWords.includes(word);
+                    const isNonDefect = row.nonDefectWords.includes(word);
                     const needsReview = row.pendingWords.includes(word);
                     return (
                       <li
@@ -225,6 +247,18 @@ export function CustomItemsList({
                       >
                         <span>{word}</span>
                         {isDefect && <span>· {m.templates_edit_custom_word_defect()}</span>}
+                        {isNonDefect && (
+                          <span className="inline-flex items-center gap-1">
+                            <span>· {m.templates_edit_custom_word_not_defect()}</span>
+                            <button
+                              type="button"
+                              onClick={() => markDefectWord(row, word)}
+                              className="underline hover:text-ih-fg-1"
+                            >
+                              {m.templates_edit_custom_word_mark_defect()}
+                            </button>
+                          </span>
+                        )}
                         {needsReview && (
                           <span className="inline-flex items-center gap-1">
                             <span className="text-ih-watch-fg">· {m.templates_edit_custom_word_review()}</span>

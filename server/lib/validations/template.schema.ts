@@ -116,10 +116,30 @@ const ItemSourceSchema = z.object({
  *  Declared before BaseItemFields because the stash below needs it. */
 export const RatingCustomSchema = z.object({
     defectOptions:         z.array(z.string().min(1)).optional().describe('Words in this item ratingOptions that count as defect.'),
+    nonDefectOptions:      z.array(z.string().min(1)).optional().describe('Words the owner explicitly unchecked as defect. They resolve neutral (not defect, no severity), overriding a same-label defect level and keyword derivation, so they never feed the report summary.'),
     pendingDefectReview:   z.array(z.string().min(1)).optional().describe('Backfill-guessed defect words not yet confirmed or unchecked, one per word.'),
     orderDeviationConfirmed: z.boolean().optional().describe('The owner explicitly confirmed the current order even though it deviates from good-to-bad; cleared when the order is edited again.'),
     abbreviations:         z.record(z.string(), z.string().min(1)).optional().describe('Owner-edited abbreviations, word to abbreviation. Only deviations from the derived default (same-label inheritance, else the first-3-letters default) are stored, so inheritance stays live when the standard changes.'),
-}).strict();
+}).strict().superRefine((marker, ctx) => {
+    // One word, one decision: a word the owner unchecked as defect cannot
+    // also be marked defect or still be awaiting that review.
+    const key = (w: string) => w.trim().toLowerCase();
+    const nonDefect = new Set((marker.nonDefectOptions ?? []).map(key));
+    for (const [field, words] of [
+        ['defectOptions', marker.defectOptions],
+        ['pendingDefectReview', marker.pendingDefectReview],
+    ] as const) {
+        for (const word of words ?? []) {
+            if (nonDefect.has(key(word))) {
+                ctx.addIssue({
+                    code: 'custom',
+                    path: [field],
+                    message: `"${word}" is in both nonDefectOptions and ${field}; a word cannot be marked defect and unchecked as defect at once.`,
+                });
+            }
+        }
+    }
+});
 
 /**
  * Rich-item data parked on a non-rich item across a type switch (#481
@@ -384,7 +404,7 @@ const TemplateSchemaIngress = z.preprocess(stripRetiredKeysForIngress, z.union([
         try {
             return JSON.parse(s) as unknown;
         } catch {
-            ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'schema is not valid JSON' });
+            ctx.addIssue({ code: 'custom', message: 'schema is not valid JSON' });
             return z.NEVER;
         }
     }).pipe(TemplateSchemaV2Schema),

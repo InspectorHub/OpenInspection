@@ -120,6 +120,9 @@ export interface RatingSystem {
 /** Per-item rating override marker (rating-model scheme v11.6, §1). */
 interface RatingCustom {
   defectOptions?: string[];
+  /** Words the owner explicitly unchecked as defect; they resolve neutral
+   *  (not defect, no severity). Mutually exclusive with `defectOptions`. */
+  nonDefectOptions?: string[];
   pendingDefectReview?: string[];
   orderDeviationConfirmed?: boolean;
   /** Owner-edited abbreviations, word → abbreviation. Only deviations from

@@ -37,6 +37,20 @@ describe('ratingIsGood', () => {
         expect(ratingIsGood(levels, 'Unsatisfactory')).toBe(false);
     });
 
+    it('an owner-unchecked defect word is neutral, not good', () => {
+        // The uncheck answers "not a defect"; it does not make the rating
+        // satisfactory, so a when-satisfactory default stays off.
+        const levels = resolveItemLevels(LEVELS, {
+            ratingOptions: ['Safety Hazard'],
+            ratingCustom: { nonDefectOptions: ['Safety Hazard'] },
+        });
+        expect(ratingIsGood(levels, 'Safety Hazard')).toBe(false);
+        expect(isIncludedByDefault(
+            { default: true, defaultWhen: 'when-satisfactory' },
+            ratingIsGood(levels, 'Safety Hazard'),
+        )).toBe(false);
+    });
+
     it('refuses a good-severity level the author marked as a defect', () => {
         expect(ratingIsGood([{ id: 'X', label: 'Odd', severity: 'good', isDefect: true }], 'X')).toBe(false);
     });
