@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Banner } from "@inspectorhub/shared-ui";
+import { Banner } from "@core/shared-ui";
 import { conflictTimeRange } from "./conflict-time";
 import type { HolidayCheck, ScheduleConflict } from "./useWizardSchedule";
 import { useHubMessages } from "../messages";

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Modal, Button, Input, Select, Banner } from "@inspectorhub/shared-ui";
+import { Modal, Button, Input, Select, Banner } from "@core/shared-ui";
 import { formatCurrency, formatDate } from "./format";
 import { civilToInstantISO, todayInZone } from "./civil-time";
 import { useHubMessages, type HubMessages } from "./messages";

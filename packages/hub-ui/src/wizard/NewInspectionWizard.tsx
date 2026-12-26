@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { PageHeader } from "@inspectorhub/shared-ui";
+import { PageHeader } from "@core/shared-ui";
 import { useHubMessages } from "../messages";
 import { civilToInstantISO } from "../civil-time";
 import { buildWizardSteps, stepBlockedReason, type WizardStepId } from "./wizard-steps";

@@ -1,4 +1,4 @@
-import type { PillTone } from "@inspectorhub/shared-ui";
+import type { PillTone } from "@core/shared-ui";
 
 export type { PillTone };
 

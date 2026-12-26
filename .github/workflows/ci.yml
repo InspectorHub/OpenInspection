@@ -29,7 +29,8 @@ name: CI
 # emit phantom failures. Separate CI jobs are separate runners, so this is safe
 # here and is not a licence to background them side by side in a terminal.
 #
-# This workflow runs on pull_request, and on demand. Re-running the full suite
+# This workflow runs on pull_request, merge_group (the merge queue), and on
+# demand. Re-running the full suite
 # on every merge commit is redundant: branch protection requires "branches up
 # to date before merging" (strict), so a PR's tested tree equals the resulting
 # main tree. Deploys gate on the merged pull request's check runs for the same
@@ -45,23 +46,28 @@ name: CI
 # the fact is to open a throwaway PR, which means adding a commit to main in
 # order to test main.
 #
-# Release PRs (branches `release-please--*`) only bump versions and the
-# CHANGELOG; the code they ship already passed CI on its feature PRs. The
-# heavy jobs below skip on those branches, and `verify` tolerates the
-# resulting `skipped` results there. `build` still runs: it
-# carries the release coherence check (manifest vs package.json), and the
-# package-peer-ranges job still runs: on the combined packages release PR
-# the manifest holds the versions about to be released, which is the one
-# moment a stale sibling peer range can still be caught before publishing.
+# Release PRs only bump versions and the CHANGELOG; the code they ship already
+# passed CI on its feature PRs. The `changes` job detects their diff on both
+# `pull_request` and `merge_group` and reports `lightweight=true`, so the heavy
+# jobs below skip and `verify` tolerates the resulting `skipped` results.
+# `build` still runs on merge_group: it carries the release coherence check
+# (manifest vs package.json), `package-peer-ranges` still runs, and `docs-drift`
+# still covers the modes-doc / env-doc drift gates: a docs-only diff can edit
+# the generated operator guidance without touching code, so it must not skip
+# those two checks.
 #
-# Documentation-only pull requests (every changed file under docs/, a *.md
-# file, or a LICENSE file) skip the heavy jobs the same way: none of them can
-# change what the code does, and a full fan-out costs far more runner time
-# than the change can break. The cheap `changes` job below decides, and
-# `verify` tolerates the resulting `skipped` results only when it said so.
-# Anything else — including workflow or Dependabot config changes — runs the
-# full suite. Only pull_request events can be docs-only; merge_group and
-# workflow_dispatch always run everything.
+# Documentation-only pull requests (every changed file under docs/ except
+# docs/impact-map.json, a *.md file, or a LICENSE file) and release-only diffs
+# (manifest, changelogs, and package.json version lines only) skip the heavy
+# jobs the same way: none of them can change what the code does, and a full
+# fan-out costs far more runner time than the change can break. The cheap
+# `changes` job below decides from the diff on both `pull_request` and
+# `merge_group`: on merge_group that is the queue entry's diff against
+# `base_sha` (the previously verified queue state), and GitHub verifies queue
+# entries in order, so any code change in a batch still runs the full suite.
+# `verify` tolerates skipped results only when `changes` said so. Anything else — including
+# workflow or Dependabot config changes — runs the full suite;
+# `workflow_dispatch` always runs everything.
 on:
   pull_request:
     branches: [master, main]
@@ -77,47 +83,127 @@ permissions:
   contents: read
 
 jobs:
-  # ── Docs-only detection ──────────────────────────────────────────────────
+  # ── Lightweight-diff detection ───────────────────────────────────────────
   # Cheap gate for the fan-out below: one checkout, one diff, no install.
-  # Every heavy job needs this job and skips when it reports docs-only, so a
-  # documentation pull request costs this job plus `verify` instead of the
-  # whole suite. Fails closed: if the diff cannot be computed the job fails,
-  # the heavy jobs are skipped, and `verify` goes red on the failure.
+  # Every heavy job needs this job and skips when it reports `lightweight`,
+  # so a documentation or release-only candidate costs this job plus the
+  # cheap checks instead of the whole suite. The diff is computed on
+  # `merge_group` too, from the queue's own base_sha/head_sha, so a batch that
+  # mixes a code PR into a docs or release PR always runs the full suite.
+  # Fails closed: a missing SHA or an unparseable JSON (including the release
+  # manifest at either ref) cannot set `lightweight`, so the heavy jobs still
+  # run; if `git diff` itself fails, `set -e` fails this job and `verify` goes
+  # red on the failure. `verify` only tolerates skips when this job explicitly
+  # reported `lightweight=true`.
   changes:
-    name: changes (docs-only?)
+    name: changes (lightweight?)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       docs-only: ${{ steps.detect.outputs.docs-only }}
+      release-only: ${{ steps.detect.outputs.release-only }}
+      lightweight: ${{ steps.detect.outputs.lightweight }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0 }
       - id: detect
         env:
           EVENT_NAME: ${{ github.event_name }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          MG_BASE_SHA: ${{ github.event.merge_group.base_sha }}
+          MG_HEAD_SHA: ${{ github.event.merge_group.head_sha }}
         run: |
           set -eu
           docs_only=false
-          if [ "$EVENT_NAME" = "pull_request" ]; then
-            # Three-dot: what this pull request changes relative to its
-            # merge base, even if the base branch moved since it opened.
+          release_only=false
+          case "$EVENT_NAME" in
+            pull_request)
+              BASE_SHA="$PR_BASE_SHA"
+              HEAD_SHA="$PR_HEAD_SHA"
+              ;;
+            merge_group)
+              BASE_SHA="$MG_BASE_SHA"
+              HEAD_SHA="$MG_HEAD_SHA"
+              ;;
+            workflow_dispatch)
+              BASE_SHA=""
+              HEAD_SHA=""
+              ;;
+            *)
+              echo "::error::unexpected event $EVENT_NAME"
+              exit 1
+              ;;
+          esac
+          # A package.json in a release diff must change ONLY its version field:
+          # scripts, dependencies, peerDependencies, etc. are code changes.
+          # Compare parsed JSON instead of diff lines because some package.json
+          # files (hub-ui) are single-line JSON. Read `before` from MERGE_BASE
+          # so the comparison matches the three-dot diff below exactly. Do NOT
+          # sort object keys recursively: key order in `exports` changes Node's
+          # conditional-export resolution and must count as a code change.
+          version_only() {
+            node - "$MERGE_BASE" "$HEAD_SHA" "$1" <<'NODE'
+          const { execFileSync } = require('node:child_process');
+          const [base, head, file] = process.argv.slice(2);
+          const read = (ref) => JSON.parse(execFileSync('git', ['show', `${ref}:${file}`], { encoding: 'utf8' }));
+          const before = read(base);
+          const after = read(head);
+          delete before.version;
+          delete after.version;
+          if (JSON.stringify(before) !== JSON.stringify(after)) process.exit(1);
+          NODE
+          }
+          # A release-only diff must also carry a parseable release manifest at
+          # both refs; an invalid manifest fails closed into the full suite.
+          manifest_valid() {
+            node - "$MERGE_BASE" "$HEAD_SHA" <<'NODE'
+          const { execFileSync } = require('node:child_process');
+          const [base, head] = process.argv.slice(2);
+          for (const ref of [base, head]) {
+            JSON.parse(execFileSync('git', ['show', `${ref}:.release-please-manifest.json`], { encoding: 'utf8' }));
+          }
+          NODE
+          }
+          if [ -n "$BASE_SHA" ] && [ -n "$HEAD_SHA" ]; then
+            MERGE_BASE="$(git merge-base "$BASE_SHA" "$HEAD_SHA")"
+            # Three-dot: what the candidate changes relative to its merge base.
             # --no-renames so a file moved out of the code tree into docs/
             # still shows its old path and cannot read as docs-only.
-            git diff --name-only --no-renames "$BASE_SHA...$HEAD_SHA" > "$RUNNER_TEMP/changed-files.txt"
+            git diff --name-only --no-renames "$MERGE_BASE...$HEAD_SHA" > "$RUNNER_TEMP/changed-files.txt"
             if [ -s "$RUNNER_TEMP/changed-files.txt" ]; then
               docs_only=true
+              release_only=true
               while IFS= read -r f; do
                 case "$f" in
+                  # docs/impact-map.json feeds the docsimpact gate in lint-gates;
+                  # a change to it must still run the full suite.
+                  docs/impact-map.json) docs_only=false ;;
                   docs/*|*.md|LICENSE*) ;;
-                  *) docs_only=false; break ;;
+                  *) docs_only=false ;;
+                esac
+                case "$f" in
+                  .release-please-manifest.json)
+                    manifest_valid || release_only=false
+                    ;;
+                  CHANGELOG.md|packages/*/CHANGELOG.md) ;;
+                  package.json|packages/*/package.json)
+                    version_only "$f" || release_only=false
+                    ;;
+                  *) release_only=false ;;
                 esac
               done < "$RUNNER_TEMP/changed-files.txt"
             fi
           fi
+          if [ "$docs_only" = "true" ] || [ "$release_only" = "true" ]; then
+            lightweight=true
+          else
+            lightweight=false
+          fi
           echo "docs-only=$docs_only" >> "$GITHUB_OUTPUT"
-          echo "docs-only: $docs_only"
+          echo "release-only=$release_only" >> "$GITHUB_OUTPUT"
+          echo "lightweight=$lightweight" >> "$GITHUB_OUTPUT"
+          echo "docs-only=$docs_only release-only=$release_only lightweight=$lightweight"
 
   # ── Type checking ────────────────────────────────────────────────────────
   # ONE job, not two. This was split when app and api were two independent tsc
@@ -128,7 +214,7 @@ jobs:
   # answer — see the note below where it used to be.
   typecheck-app:
     name: type-check (app)
-    if: ${{ !startsWith(github.head_ref, 'release-please--') && needs.changes.outputs.docs-only != 'true' }}
+    if: ${{ needs.changes.outputs.lightweight != 'true' }}
     needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -197,7 +283,7 @@ jobs:
   # scripts/lib/gate-registry.mjs) rather than in front of them.
   lint-eslint:
     name: lint (eslint)
-    if: ${{ !startsWith(github.head_ref, 'release-please--') && needs.changes.outputs.docs-only != 'true' }}
+    if: ${{ needs.changes.outputs.lightweight != 'true' }}
     needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -251,7 +337,7 @@ jobs:
 
   lint-gates:
     name: lint (gates)
-    if: ${{ !startsWith(github.head_ref, 'release-please--') && needs.changes.outputs.docs-only != 'true' }}
+    if: ${{ needs.changes.outputs.lightweight != 'true' }}
     needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -363,7 +449,7 @@ jobs:
   # `fail-fast: false` so one red shard does not hide the others' results.
   test-unit:
     name: API unit tests (shard ${{ matrix.shard }}/4)
-    if: ${{ !startsWith(github.head_ref, 'release-please--') && needs.changes.outputs.docs-only != 'true' }}
+    if: ${{ needs.changes.outputs.lightweight != 'true' }}
     needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -408,7 +494,7 @@ jobs:
   # see docs/develop/testing.md.
   test-contract:
     name: contract tests (offline)
-    if: ${{ !startsWith(github.head_ref, 'release-please--') && needs.changes.outputs.docs-only != 'true' }}
+    if: ${{ needs.changes.outputs.lightweight != 'true' }}
     needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -422,7 +508,7 @@ jobs:
 
   test-workers:
     name: worker-runtime tests (shard ${{ matrix.shard }}/4)
-    if: ${{ !startsWith(github.head_ref, 'release-please--') && needs.changes.outputs.docs-only != 'true' }}
+    if: ${{ needs.changes.outputs.lightweight != 'true' }}
     needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -455,7 +541,7 @@ jobs:
   # wait on, and the wrong one if these minutes are ever billed by the second.
   test-web:
     name: web unit tests (shard ${{ matrix.shard }}/4)
-    if: ${{ !startsWith(github.head_ref, 'release-please--') && needs.changes.outputs.docs-only != 'true' }}
+    if: ${{ needs.changes.outputs.lightweight != 'true' }}
     needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -501,7 +587,10 @@ jobs:
   # ── Build + bundle ceiling ───────────────────────────────────────────────
   build:
     name: build + bundle size
-    if: ${{ needs.changes.outputs.docs-only != 'true' }}
+    # Build carries the release coherence check (manifest vs package.json), so
+    # keep it on every merge_group candidate (including lightweight ones); on
+    # pull_request events the existing docs-only skip still applies.
+    if: ${{ github.event_name == 'merge_group' || needs.changes.outputs.docs-only != 'true' }}
     needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -529,9 +618,8 @@ jobs:
       # The same check for @inspectorhub/data-package: build, compare the built
       # declaration against packages/data-package/api-surface.json, stage, scan and dry-run pack.
       - run: npm run release:check -- data-package
-      # The same check for @inspectorhub/shared-ui and @inspectorhub/hub-ui:
-      # build, stage, scan and dry-run pack each tarball.
-      - run: npm run release:check -- shared-ui
+      # The same check for @inspectorhub/hub-ui: build, stage, scan and dry-run
+      # pack the tarball (it bundles the shared-ui primitives).
       - run: npm run release:check -- hub-ui
 
   # Sibling peer ranges vs the release manifest. This job runs on release
@@ -539,7 +627,7 @@ jobs:
   # combined packages release PR is exactly where the manifest holds the
   # versions about to be released, and a peer range excluding a sibling
   # version from the same round must fail there, before merge. The check
-  # reads six JSON files and needs no install, so it runs everywhere rather
+  # reads five JSON files and needs no install, so it runs everywhere rather
   # than adding a skipped-result exception to `verify` below.
   package-peer-ranges:
     name: package peer ranges
@@ -552,17 +640,40 @@ jobs:
         with: { node-version-file: '.nvmrc' }
       - run: node scripts/check-package-peer-ranges.mjs
 
+  # The two documentation drift gates must also run on lightweight candidates:
+  # a docs-only diff can edit the generated operator guidance without touching
+  # code, so skipping `lint-gates` must not skip `modes-doc` / `env-doc`. On full
+  # runs `lint-gates` already executes both through `gates-full`, so the work
+  # below is step-gated to lightweight only. The job itself stays unconditional
+  # (and depends only on `changes`) so `verify` needs no skipped-result exception.
+  docs-drift:
+    name: docs drift (modes-doc, env-doc)
+    needs: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: '.nvmrc', cache: npm }
+      - if: ${{ needs.changes.outputs.lightweight == 'true' }}
+        run: |
+          npm ci --prefer-offline --no-audit --no-fund
+          npm run gen-version
+          npm run gate -- modes-doc
+          npm run gate -- env-doc
+
   # ── The required check ───────────────────────────────────────────────────
   # Does no work; exists so branch protection has a single stable name to
   # require. `if: always()` plus the explicit result test is load-bearing: with
   # the default `success()` behaviour a SKIPPED dependency would let this pass,
   # so a cancelled or skipped job would read as green.
-  # Two exceptions, both deliberate skips: on a release PR (branch
-  # `release-please--*`) the heavy jobs are skipped on purpose (`build` still
-  # runs there and must succeed), and on a docs-only PR (the `changes` job
-  # said so) everything heavy is skipped. `skipped` is tolerated in exactly
-  # those two cases; a failure or cancellation — including in `changes`
-  # itself — still fails this job.
+  # One exception, a deliberate skip: when `changes` reports `lightweight=true`
+  # (a docs-only or release-only diff, on either pull_request or merge_group)
+  # the heavy jobs are skipped on purpose, while `build` and `actionlint` on
+  # merge_group, `package-peer-ranges`, and `docs-drift` still run and must
+  # succeed. `skipped` is tolerated ONLY in that case; a failure or
+  # cancellation — including in `changes` itself, which leaves `lightweight`
+  # unset — still fails this job.
   verify:
     name: verify
     runs-on: ubuntu-latest
@@ -586,6 +697,7 @@ jobs:
       - e2e
       - actionlint
       - package-peer-ranges
+      - docs-drift
     steps:
       # Block scalar, not a plain one: a plain YAML scalar may not contain
       # ": " and `echo "results: …"` does, which is a parse error rather than
@@ -603,14 +715,14 @@ jobs:
         if: >-
           contains(needs.*.result, 'failure')
           || contains(needs.*.result, 'cancelled')
-          || (contains(needs.*.result, 'skipped') && !startsWith(github.head_ref, 'release-please--') && needs.changes.outputs.docs-only != 'true')
+          || (contains(needs.*.result, 'skipped') && needs.changes.outputs.lightweight != 'true')
         run: |
           echo "::error::One or more checks did not succeed."
           exit 1
 
   actionlint:
     name: actionlint
-    if: ${{ needs.changes.outputs.docs-only != 'true' }}
+    if: ${{ github.event_name == 'merge_group' || needs.changes.outputs.docs-only != 'true' }}
     needs: changes
     runs-on: ubuntu-latest
     steps:
@@ -654,7 +766,7 @@ jobs:
   # shards would multiply the setup that is already most of the second leg.
   e2e:
     name: e2e (${{ matrix.suite.label }})
-    if: ${{ !startsWith(github.head_ref, 'release-please--') && needs.changes.outputs.docs-only != 'true' }}
+    if: ${{ needs.changes.outputs.lightweight != 'true' }}
     needs: changes
     # Pinned: `ubuntu-latest` now resolves to 26.04, which Playwright 1.60 cannot install Chromium on; unpin when Playwright supports it.
     runs-on: ubuntu-24.04

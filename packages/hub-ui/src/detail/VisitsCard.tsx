@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Card, Button, Pill, pendingProps, PENDING_CLASS } from "@inspectorhub/shared-ui";
+import { Card, Button, Pill, pendingProps, PENDING_CLASS } from "@core/shared-ui";
 import { BlockHeading } from "./BlockHeading";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { AddVisitModal } from "./AddVisitModal";

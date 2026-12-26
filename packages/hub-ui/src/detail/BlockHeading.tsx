@@ -1,4 +1,4 @@
-import { Pill, type PillTone } from "@inspectorhub/shared-ui";
+import { Pill, type PillTone } from "@core/shared-ui";
 
 /**
  * The heading every hub card starts with: a small-caps title on the left, and

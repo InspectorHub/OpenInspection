@@ -88,14 +88,12 @@ describe('peerRangeFindings', () => {
     'packages/field-ui': '0.17.0',
     'packages/offline-package': '0.4.0',
     'packages/data-package': '0.1.1',
-    'packages/shared-ui': '0.6.0',
     'packages/hub-ui': '0.3.1',
   };
   const jsons = (hubPeers: Record<string, string>) => ({
     'field-ui': { peerDependencies: { react: '^19.0.0' } },
     'offline-package': {},
     'data-package': {},
-    'shared-ui': { peerDependencies: { react: '^19.0.0' } },
     'hub-ui': {
       peerDependencies: hubPeers,
       peerDependenciesMeta: { '@inspectorhub/field-ui': { optional: true } },
@@ -105,10 +103,9 @@ describe('peerRangeFindings', () => {
   it('reports a sibling range that excludes the manifest version, optional or not', () => {
     const { checked, findings } = peerRangeFindings(PACKAGES, jsons({
       '@inspectorhub/field-ui': '^0.14.0 || ^0.15.0 || ^0.16.0',
-      '@inspectorhub/shared-ui': '^0.2.0 || ^0.3.0 || ^0.4.0',
       react: '^19.0.0',
     }), manifest);
-    expect(checked).toBe(2);
+    expect(checked).toBe(1);
     expect(findings).toEqual([
       {
         slug: 'hub-ui',
@@ -117,39 +114,66 @@ describe('peerRangeFindings', () => {
         manifestVersion: '0.17.0',
         optional: true,
       },
-      {
-        slug: 'hub-ui',
-        peer: '@inspectorhub/shared-ui',
-        range: '^0.2.0 || ^0.3.0 || ^0.4.0',
-        manifestVersion: '0.6.0',
-        optional: false,
-      },
     ]);
   });
 
-  it('passes once the ranges are widened to the manifest versions', () => {
+  it('passes once the range is widened to the manifest version', () => {
     const { checked, findings } = peerRangeFindings(PACKAGES, jsons({
       '@inspectorhub/field-ui': '^0.14.0 || ^0.15.0 || ^0.16.0 || ^0.17.0',
-      '@inspectorhub/shared-ui': '^0.2.0 || ^0.3.0 || ^0.4.0 || ^0.5.0 || ^0.6.0',
     }), manifest);
-    expect(checked).toBe(2);
+    expect(checked).toBe(1);
     expect(findings).toEqual([]);
   });
 
-  it('throws when the manifest has no version for a sibling peer', () => {
+  it('fails closed when the manifest package keys do not match the published table', () => {
     expect(() => peerRangeFindings(PACKAGES, jsons({
-      '@inspectorhub/shared-ui': '^0.6.0',
-    }), {})).toThrow(/manifest has no version/);
+      '@inspectorhub/field-ui': '^0.6.0',
+    }), {})).toThrow(/manifest package keys do not match/);
+    // A stale entry for an unpublished package must not slip through.
+    expect(() => peerRangeFindings(PACKAGES, jsons({}), {
+      ...manifest,
+      'packages/shared-ui': '0.7.0',
+    })).toThrow(/manifest package keys do not match/);
   });
 
-  it('holds on the real tree: every sibling range includes the manifest version', () => {
+  it('fails closed on an empty table or an unparseable manifest version', () => {
+    expect(() => peerRangeFindings({}, {}, {})).toThrow(/package table is empty/);
+    expect(() => peerRangeFindings(PACKAGES, jsons({}), {
+      ...manifest,
+      'packages/hub-ui': '',
+    })).toThrow(/unparseable version/);
+    expect(() => peerRangeFindings(PACKAGES, jsons({}), {
+      ...manifest,
+      'packages/field-ui': 'not-a-version',
+    })).toThrow(/unparseable version/);
+  });
+
+  it('fails closed on malformed peerDependencies or peerDependenciesMeta', () => {
+    const withHub = (hubJson: unknown) => ({ ...jsons({}), 'hub-ui': hubJson });
+    expect(() => peerRangeFindings(PACKAGES, withHub({ peerDependencies: null }), manifest))
+      .toThrow(/hub-ui peerDependencies must be an object/);
+    expect(() => peerRangeFindings(PACKAGES, withHub({ peerDependencies: [] }), manifest))
+      .toThrow(/hub-ui peerDependencies must be an object/);
+    expect(() => peerRangeFindings(PACKAGES, withHub({ peerDependencies: { react: 19 } }), manifest))
+      .toThrow(/hub-ui peerDependencies\.react must be a string/);
+    expect(() => peerRangeFindings(PACKAGES, withHub({ peerDependenciesMeta: [] }), manifest))
+      .toThrow(/hub-ui peerDependenciesMeta must be an object/);
+    expect(() => peerRangeFindings(PACKAGES, withHub({ peerDependenciesMeta: { '@inspectorhub/field-ui': null } }), manifest))
+      .toThrow(/peerDependenciesMeta\.@inspectorhub\/field-ui must be an object/);
+    expect(() => peerRangeFindings(PACKAGES, withHub({ peerDependenciesMeta: { '@inspectorhub/field-ui': { optional: 'yes' } } }), manifest))
+      .toThrow(/peerDependenciesMeta\.@inspectorhub\/field-ui\.optional must be a boolean/);
+    expect(() => peerRangeFindings(PACKAGES, withHub(new Date()), manifest))
+      .toThrow(/hub-ui package\.json must be an object/);
+  });
+
+  it('holds on the real tree: no internal sibling peer edges remain', () => {
     const realManifest = readJson('.release-please-manifest.json');
     const realJsons: Record<string, unknown> = {};
     for (const pkg of Object.values(PACKAGES) as Array<{ slug: string; dir: string }>) {
       realJsons[pkg.slug] = readJson(join(pkg.dir, 'package.json'));
     }
     const { checked, findings } = peerRangeFindings(PACKAGES, realJsons, realManifest);
-    expect(checked).toBeGreaterThan(0);
+    expect(checked).toBe(0);
     expect(findings).toEqual([]);
   });
 });

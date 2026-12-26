@@ -1,5 +1,5 @@
 import type { FormEvent } from "react";
-import { Modal, Button } from "@inspectorhub/shared-ui";
+import { Modal, Button } from "@core/shared-ui";
 import { useHubMessages } from "./messages";
 import type { Contact } from "./contacts";
 

@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Icon } from "@inspectorhub/shared-ui";
+import { Icon } from "@core/shared-ui";
 import { CalendarDatePicker } from "./CalendarDatePicker";
 import type { ViewMode } from "./calendar-helpers";
 import { useHubMessages, type HubMessages } from "./messages";

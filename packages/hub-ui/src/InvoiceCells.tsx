@@ -1,4 +1,4 @@
-import { Pill, type PillTone } from "@inspectorhub/shared-ui";
+import { Pill, type PillTone } from "@core/shared-ui";
 import { useHubMessages, type HubMessages } from "./messages";
 import { formatCurrency } from "./format";
 

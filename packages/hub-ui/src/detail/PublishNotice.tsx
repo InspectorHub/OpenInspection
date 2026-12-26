@@ -29,7 +29,7 @@
  * client have it yet".
  */
 import { useState } from "react";
-import { Banner } from "@inspectorhub/shared-ui";
+import { Banner } from "@core/shared-ui";
 import { useHubMessages } from "../messages";
 
 /** What the publish submit chose, snapshotted by the modal at submit time. */

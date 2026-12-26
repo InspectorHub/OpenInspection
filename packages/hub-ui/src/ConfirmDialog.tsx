@@ -1,5 +1,5 @@
 import type { ComponentProps } from "react";
-import { ConfirmDialog as SharedConfirmDialog } from "@inspectorhub/shared-ui";
+import { ConfirmDialog as SharedConfirmDialog } from "@core/shared-ui";
 import { useHubMessages } from "./messages";
 
 /**

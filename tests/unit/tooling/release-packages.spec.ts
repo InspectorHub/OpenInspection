@@ -8,9 +8,11 @@ const ROOT = resolve(__dirname, '..', '..', '..');
 const readJson = (p: string) => JSON.parse(readFileSync(join(ROOT, p), 'utf8'));
 
 describe('release package table', () => {
-  it('lists exactly the five published packages, field-ui first and as the default', () => {
-    expect(Object.keys(PACKAGES)).toEqual(['field-ui', 'offline-package', 'data-package', 'shared-ui', 'hub-ui']);
+  it('lists exactly the four published packages, field-ui first and as the default', () => {
+    // shared-ui is bundled into field-ui and hub-ui, not published separately.
+    expect(Object.keys(PACKAGES)).toEqual(['field-ui', 'offline-package', 'data-package', 'hub-ui']);
     expect(DEFAULT_PACKAGE).toBe('field-ui');
+    expect(() => getPackage('shared-ui')).toThrow(/unknown package/);
   });
 
   it('keeps the field-ui values the existing scripts relied on', () => {
@@ -48,7 +50,7 @@ describe('release package table', () => {
   });
 
   it('rejects an unknown slug instead of falling back to a default', () => {
-    expect(() => getPackage('nope')).toThrow(/unknown package "nope".*field-ui, offline-package, data-package, shared-ui, hub-ui/);
+    expect(() => getPackage('nope')).toThrow(/unknown package "nope".*field-ui, offline-package, data-package, hub-ui/);
   });
 
   it('reads the slug positionally, as the consolidated stage/release scripts take it', () => {
@@ -76,6 +78,6 @@ describe('release package table', () => {
       expect(readFileSync(join(ROOT, '.github', 'workflows', p.workflow), 'utf8'), p.slug).toContain(`name: ${p.workflow.replace(/\.yml$/, '')}`);
       checked += 1;
     }
-    expect(checked).toBe(5);
+    expect(checked).toBe(4);
   });
 });

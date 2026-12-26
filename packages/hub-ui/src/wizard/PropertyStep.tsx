@@ -1,13 +1,13 @@
 import type { ReactNode } from "react";
 import type { AddressSelection, WizardTemplate } from "./wizard-types";
 import { TemplateCombobox } from "./TemplateCombobox";
-import { Button } from "@inspectorhub/shared-ui";
+import { Button } from "@core/shared-ui";
 import { LoadFailedNotice } from "../LoadFailedNotice";
 import { useHubMessages, type HubMessages } from "../messages";
 import {
   INSPECTION_PROPERTY_TYPES,
   type InspectionPropertyType,
-} from "@inspectorhub/shared-ui";
+} from "@core/shared-ui";
 
 // Labels resolve at render from the injected dictionary, not once at module
 // import.

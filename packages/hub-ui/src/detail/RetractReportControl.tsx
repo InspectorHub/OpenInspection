@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Button, Modal, PENDING_CLASS, pendingProps } from "@inspectorhub/shared-ui";
+import { Button, Modal, PENDING_CLASS, pendingProps } from "@core/shared-ui";
 import { useSubmitLatch } from "../useSubmitLatch";
 import { useHubMessages } from "../messages";
 

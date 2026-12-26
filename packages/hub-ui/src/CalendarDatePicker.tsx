@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { RefObject } from "react";
-import { Icon, Popover } from "@inspectorhub/shared-ui";
+import { Icon, Popover } from "@core/shared-ui";
 import { useHubMessages } from "./messages";
 
 /** Cells shown in the year grid — a 4×3 window (e.g. 2020 … 2031). Arrows step

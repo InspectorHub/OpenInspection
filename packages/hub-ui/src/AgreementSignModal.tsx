@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { Banner, Button, Modal, Select } from "@inspectorhub/shared-ui";
+import { Banner, Button, Modal, Select } from "@core/shared-ui";
 import { useHubMessages } from "./messages";
 import { SignaturePad, type SignaturePadHandle } from "./signature-pad/SignaturePad";
 

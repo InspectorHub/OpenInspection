@@ -14,4 +14,4 @@ export {
   formatTime,
   type DateInput,
   type InspectionDateTimeFormat,
-} from "@inspectorhub/shared-ui";
+} from "@core/shared-ui";

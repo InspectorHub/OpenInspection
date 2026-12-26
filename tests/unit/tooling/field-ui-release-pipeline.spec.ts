@@ -292,26 +292,92 @@ describe.each([
 });
 
 describe('workflows: ci', () => {
-  it('the build job runs all five release checks WITHOUT --require-extra', () => {
+  it('the build job runs all four release checks WITHOUT --require-extra', () => {
     const ci = loadWorkflow('ci.yml');
     const run = ci.jobs.build.steps.map((s: { run?: string }) => s.run ?? '').join('\n');
     expect(run).toContain('npm run release:check -- field-ui');
     expect(run).toContain('npm run release:check -- offline-package');
     expect(run).toContain('npm run release:check -- data-package');
-    expect(run).toContain('npm run release:check -- shared-ui');
+    expect(run).not.toContain('npm run release:check -- shared-ui');
     expect(run).toContain('npm run release:check -- hub-ui');
     expect(run).not.toContain('--require-extra');
     expect(ci.jobs.verify.needs).toContain('build');
+  });
+
+  it('lightweight detection covers merge_group as well as pull_request', () => {
+    const ci = loadWorkflow('ci.yml');
+    const detect = ci.jobs.changes.steps.find((s: { id?: string }) => s.id === 'detect');
+    expect(detect).toBeDefined();
+    expect(detect.env.EVENT_NAME).toBe('${{ github.event_name }}');
+    expect(detect.env.PR_BASE_SHA).toContain('github.event.pull_request.base.sha');
+    expect(detect.env.MG_BASE_SHA).toContain('github.event.merge_group.base_sha');
+    expect(detect.env.MG_HEAD_SHA).toContain('github.event.merge_group.head_sha');
+    expect(ci.jobs.changes.outputs).toMatchObject({
+      'docs-only': expect.stringContaining('docs-only'),
+      'release-only': expect.stringContaining('release-only'),
+      lightweight: expect.stringContaining('lightweight'),
+    });
+    for (const token of [
+      'set -eu',
+      'case "$EVENT_NAME" in',
+      'git merge-base',
+      'git diff --name-only --no-renames "$MERGE_BASE...$HEAD_SHA"',
+      'docs/impact-map.json',
+      'version_only',
+      'manifest_valid',
+      '.release-please-manifest.json)',
+      'exit 1',
+    ]) {
+      expect(detect.run).toContain(token);
+    }
+    // Recursive key sorting would mask a conditional-export key reorder.
+    expect(detect.run).not.toContain('Object.keys(v).sort()');
+    expect(detect.run).toContain('manifest_valid || release_only=false');
+    expect(detect.run).toContain('version_only "$f" || release_only=false');
+  });
+
+  it('heavy jobs skip only on lightweight, while build, peer gate and docs drift still run', () => {
+    const ci = loadWorkflow('ci.yml');
+    for (const name of ['typecheck-app', 'lint-eslint', 'lint-gates', 'test-unit', 'test-contract', 'test-workers', 'test-web', 'e2e']) {
+      expect(ci.jobs[name].if).toBe("${{ needs.changes.outputs.lightweight != 'true' }}");
+    }
+    // build, actionlint, package-peer-ranges and docs-drift stay active even
+    // for lightweight candidates; verify must include all four.
+    const alwaysOnMergeGroup = "${{ github.event_name == 'merge_group' || needs.changes.outputs.docs-only != 'true' }}";
+    expect(ci.jobs.build.if).toBe(alwaysOnMergeGroup);
+    expect(ci.jobs.actionlint.if).toBe(alwaysOnMergeGroup);
+    expect(ci.jobs['package-peer-ranges'].if).toBeUndefined();
+    expect(ci.jobs['docs-drift'].if).toBeUndefined();
+    // Only `changes` in needs: a heavy-job dependency would let GitHub's
+    // implicit success() skip docs-drift on lightweight candidates.
+    expect(ci.jobs['docs-drift'].needs).toBe('changes');
+    const driftStep = ci.jobs['docs-drift'].steps.find((s: { run?: string }) => s.run);
+    expect(driftStep.if).toBe("${{ needs.changes.outputs.lightweight == 'true' }}");
+    expect(driftStep.run).toContain('npm run gate -- modes-doc');
+    expect(driftStep.run).toContain('npm run gate -- env-doc');
+    expect([...ci.jobs.verify.needs].sort()).toEqual(Object.keys(ci.jobs).filter(j => j !== 'verify').sort());
+    const verifyIf = ci.jobs.verify.steps.find((s: { name?: string }) => s.name === 'Fail if any check did not succeed').if.replace(/\s+/g, ' ');
+    expect(verifyIf).toBe("contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || (contains(needs.*.result, 'skipped') && needs.changes.outputs.lightweight != 'true')");
+    expect(verifyIf).not.toContain('github.head_ref');
   });
 });
 
 describe('release-please configuration', () => {
   const config = JSON.parse(readFileSync(join(ROOT, 'release-please-config.json'), 'utf8'));
 
-  it('the root package excludes all five published packages, and each has its own component and tag prefix', () => {
+  it('the root package excludes all published packages, and each has its own component and tag prefix', () => {
+    // shared-ui stays excluded from root commits but is bundled into field-ui
+    // and hub-ui, so it is no longer an independently published package.
     expect(config.packages['.']['exclude-paths']).toEqual(['packages/field-ui', 'packages/offline-package', 'packages/data-package', 'packages/shared-ui', 'packages/hub-ui']);
-    for (const slug of ['field-ui', 'offline-package', 'data-package', 'shared-ui', 'hub-ui']) {
+    for (const slug of ['field-ui', 'offline-package', 'data-package', 'hub-ui']) {
       expect(config.packages[`packages/${slug}`]).toMatchObject({ component: slug, 'include-component-in-tag': true, 'bump-minor-pre-major': true });
     }
+    expect(config.packages['packages/shared-ui']).toBeUndefined();
+  });
+
+  it('the combined release PR title identifies the npm package group', () => {
+    // The combined PR has no root candidate, so ${component} is empty and
+    // ${version} would be too — keep the title explicit about what it releases.
+    expect(config['group-pull-request-title-pattern']).toBe('chore${scope}: release${component} npm packages');
   });
 });

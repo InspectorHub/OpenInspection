@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { Card, Button, Modal } from "@inspectorhub/shared-ui";
+import { Card, Button, Modal } from "@core/shared-ui";
 import { BlockHeading } from "./BlockHeading";
-import { formatCents, MoneyInput } from "@inspectorhub/shared-ui";
+import { formatCents, MoneyInput } from "@core/shared-ui";
 import type { HubSubmitPort } from "../types";
 import { useHubMessages } from "../messages";
 

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Card, Button, Modal } from "@inspectorhub/shared-ui";
+import { Card, Button, Modal } from "@core/shared-ui";
 import { BlockHeading } from "./BlockHeading";
 import { formatInspectionDateTime, type InspectionDateTimeFormat } from "../format";
 import type { HubSubmitPort } from "../types";

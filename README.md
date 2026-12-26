@@ -26,7 +26,7 @@ OpenInspection is [open source home inspection software](https://inspectorhub.io
 - **Single Cloudflare Worker** (`workers/app.ts`) — a Hono entry that mounts the full API in-process and delegates page routes to React Router v8 SSR (the cloudflare/react-router-hono-fullstack-template shape)
 - **API** (`server/`) — Hono + Drizzle + D1, handles all business logic
 - **Web** (`app/`) — React Router v8 + React 19 + Tailwind v4, SSR on CF Workers
-- **Shared UI** (`packages/shared-ui/`, published as `@inspectorhub/shared-ui`) — Design System 0523 token-based components
+- **Shared UI** (`packages/shared-ui/`, internal source package bundled into `@inspectorhub/field-ui` and `@inspectorhub/hub-ui`) — Design System 0523 token-based components
 - **Hub UI** (`packages/hub-ui/`, published as `@inspectorhub/hub-ui`) — the inspection-hub surfaces (new-inspection wizard, contacts, calendar views, inspection detail cards, send report/SMS, message thread with attachments, on-site agreement signing, invoice payments) shared with other hosts; data via props, mutations via callback ports, words via an injected message dictionary
 - One deployable; React Router loaders/actions call the API directly through an in-process `API_WORKER` self-binding (no network hop, no second worker)
 

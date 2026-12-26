@@ -87,18 +87,6 @@ jobs:
           TAG: ${{ steps.release.outputs['packages/data-package--tag_name'] }}
         run: gh workflow run publish-data-package.yml --repo "$GITHUB_REPOSITORY" --ref "$TAG"
 
-      # The same dispatch for @inspectorhub/shared-ui; its workflow file name is bound to
-      # its own trusted-publisher entry.
-      - name: Publish @inspectorhub/shared-ui
-        if: >-
-          !cancelled() &&
-          github.repository == 'InspectorHub/OpenInspection' &&
-          steps.release.outputs['packages/shared-ui--release_created'] == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.release.outputs['packages/shared-ui--tag_name'] }}
-        run: gh workflow run publish-shared-ui.yml --repo "$GITHUB_REPOSITORY" --ref "$TAG"
-
       # The same dispatch for @inspectorhub/hub-ui; its workflow file name is bound to
       # its own trusted-publisher entry.
       - name: Publish @inspectorhub/hub-ui

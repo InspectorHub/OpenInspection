@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Icon } from "@inspectorhub/shared-ui";
+import { Icon } from "@core/shared-ui";
 import type { WizardTemplate } from "./wizard-types";
 import { matchTemplates } from "./wizard-review";
 import { recommendedTemplateId } from "./template-order";

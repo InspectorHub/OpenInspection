@@ -5,7 +5,7 @@
  * portal to link to (the CTA is hidden in that case; the message still
  * explains what happened).
  */
-import { Button, buttonClasses } from "@inspectorhub/shared-ui";
+import { Button, buttonClasses } from "@core/shared-ui";
 import { AllowanceResetNote } from "../AllowanceResetNote";
 import { useHubMessages } from "../messages";
 

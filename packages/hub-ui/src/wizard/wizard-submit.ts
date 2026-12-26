@@ -7,7 +7,7 @@ import type { AddressSelection } from "./wizard-types";
  * shared-ui (the server validates against the same list) — a literal retyped in the component
  * is how the selection came to be posted in a shape no endpoint accepted.
  */
-export { INSPECTION_PROPERTY_TYPES } from "@inspectorhub/shared-ui";
+export { INSPECTION_PROPERTY_TYPES } from "@core/shared-ui";
 
 /**
  * The form body the New Inspection wizard posts.
