@@ -313,6 +313,7 @@ export function includedDefectRefs(
     item: SummaryCheckItem,
     result: Result | undefined,
     levels: readonly EditorRatingLevel[] = [],
+    ratingOverride?: string | null,
 ): Array<{ kind: 'canned' | 'custom'; id: string }> {
     const out: Array<{ kind: 'canned' | 'custom'; id: string }> = [];
     const templateDefects = item.tabs?.defects ?? [];
@@ -327,7 +328,7 @@ export function includedDefectRefs(
         }
     }
     for (const entry of templateDefects) {
-        const included = resolveCannedIncluded(entry, stateMap.has(entry.id) ? stateMap.get(entry.id)! : undefined, ratingIsGood(levels, typeof result?.rating === 'string' ? result.rating : null));
+        const included = resolveCannedIncluded(entry, stateMap.has(entry.id) ? stateMap.get(entry.id)! : undefined, ratingIsGood(levels, ratingOverride !== undefined ? ratingOverride : typeof result?.rating === 'string' ? result.rating : null));
         if (included) out.push({ kind: 'canned', id: entry.id });
     }
     const custom = asRecord(result?.customComments)?.defects;

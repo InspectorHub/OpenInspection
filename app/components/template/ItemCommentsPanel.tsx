@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { Icon } from "@core/shared-ui";
+import { Icon, Select } from "@core/shared-ui";
 import { m } from "~/paraglide/messages";
 import type { TemplateItem, TemplateSection } from "./types";
 import { CannedCommentRow } from "@core/field-ui/components/editor-shared/CannedCommentRow";
@@ -161,7 +161,8 @@ export function ItemCommentsPanel({ selectedItem, activeSection, editingItem, up
                         {m.templates_comments_include_by_default()}
                       </label>
                       {c.default === true && (
-                        <select
+                        <Select
+                          bare
                           data-testid={`default-scope-${tab}-${ci}`}
                           aria-label={m.templates_comments_default_scope_aria()}
                           value={c.defaultWhen ?? "always"}
@@ -177,11 +178,12 @@ export function ItemCommentsPanel({ selectedItem, activeSection, editingItem, up
                               return s;
                             });
                           }}
-                          className="h-8 px-1.5 rounded border border-ih-border bg-transparent text-[16px] text-ih-fg-2 outline-none"
-                        >
-                          <option value="always">{m.templates_comments_default_scope_always()}</option>
-                          <option value="when-satisfactory">{m.templates_comments_default_scope_when_satisfactory()}</option>
-                        </select>
+                          className="min-w-56 text-ih-fg-2"
+                          options={[
+                            { value: "always", label: m.templates_comments_default_scope_always() },
+                            { value: "when-satisfactory", label: m.templates_comments_default_scope_when_satisfactory() },
+                          ]}
+                        />
                       )}
                     </div>
                     <input

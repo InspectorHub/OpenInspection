@@ -5,7 +5,7 @@
  * ignored; a dormant monitor ignore on a defect-rated item does not.
  */
 import { describe, it, expect } from 'vitest';
-import { computeSummaryCheck, findOrphanItems, hasIncludedDrivingDefectComment, type SummaryCheckItem } from './summary-check';
+import { computeSummaryCheck, findOrphanItems, hasIncludedDrivingDefectComment, includedDefectRefs, type SummaryCheckItem } from './summary-check';
 import type { EditorRatingLevel } from './rating-levels';
 
 const LEVELS: EditorRatingLevel[] = [
@@ -265,5 +265,23 @@ describe('findOrphanItems (§2)', () => {
             { itemId: 'a', sectionId: 's1', label: 'Item a', rating: 'Poor', isDefect: true },
             { itemId: 'b', sectionId: 's1', label: 'Item b', rating: 'Fair', isDefect: false },
         ]);
+    });
+});
+
+describe('includedDefectRefs rating override (§3 leave-defect prompt)', () => {
+    it('judges a when-satisfactory default at the rating moved to, not the stored one', () => {
+        // Before the first collaboration sync the stored rating is still
+        // Defect when [Exclude] is chosen; the exclusion must still cover
+        // the gated default the Satisfactory write is about to include.
+        const gated = item('a', { tabs: { defects: [{ id: 'd1', category: 'safety', default: true, defaultWhen: 'when-satisfactory' }] } });
+        expect(includedDefectRefs(gated, { rating: 'Defect' }, LEVELS)).toEqual([]);
+        expect(includedDefectRefs(gated, { rating: 'Defect' }, LEVELS, 'Satisfactory'))
+            .toEqual([{ kind: 'canned', id: 'd1' }]);
+        // An explicit switch-off stays excluded at any rating.
+        expect(includedDefectRefs(
+            gated,
+            { rating: 'Defect', tabs: { defects: [{ cannedId: 'd1', included: false }] } },
+            LEVELS, 'Satisfactory',
+        )).toEqual([]);
     });
 });

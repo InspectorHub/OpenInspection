@@ -20,7 +20,7 @@
  * composer all resolve inclusion through here, so a comment cannot be in
  * the report but out of the editor (or the reverse).
  */
-import { findRatingLevel, matchKeywordSeverity, type EditorRatingLevel } from './rating-levels';
+import { findRatingLevel, isNegatedGoodWord, matchKeywordSeverity, type EditorRatingLevel } from './rating-levels';
 
 
 /**
@@ -56,7 +56,7 @@ export function ratingIsGood(
     if (level) return level.severity === 'good' && level.isDefect !== true;
     // A negated good word is not good: "Unsatisfactory" contains the
     // satisfactory keyword as a substring and would otherwise pass.
-    if (/\b(?:un|non|not|no)[-\s]?(?:satisfactory|serviceable|acceptable|good|ok|pass)\b/i.test(rating)) return false;
+    if (isNegatedGoodWord(rating)) return false;
     return matchKeywordSeverity(rating) === 'good';
 }
 

@@ -89,9 +89,8 @@ export function useEditorInteraction(ctx: {
   // only expand the defects tab (pointer). Set by handleRating, read by
   // the item editor's rating-change effect.
   const [lastRatingSource, setLastRatingSource] = useState<'pointer' | 'keyboard' | null>(null);
-  // Rating-model scheme v11.6, §3 — the leave-defect prompt: rated
-  // Defect, now rated something else, with an included defect comment.
-  const [leavePrompt, setLeavePrompt] = useState<{ itemId: string; sectionId: string } | null>(null);
+  // Rating-model scheme v11.6, §3 — the leave-defect prompt. The target rating travels with it: pre-sync, the stored rating is still the old one when [Exclude] is chosen.
+  const [leavePrompt, setLeavePrompt] = useState<{ itemId: string; sectionId: string; targetRating: string } | null>(null);
   // Leaving the item dismisses the prompt as "keep" (the comment is the
   // inspector's own words; the default never deletes it).
   useEffect(() => { setLeavePrompt(null); }, [state.activeItemId]);
@@ -104,7 +103,7 @@ export function useEditorInteraction(ctx: {
   const result = state.getResult(leavePrompt.itemId, leavePrompt.sectionId);
   const refs = includedDefectRefs(
   { id: leavePrompt.itemId, sectionId: leavePrompt.sectionId, label: "", tabs: (item?.tabs ?? {}) as SummaryCheckItem["tabs"] },
-  result, resolveItemLevels(state.ratingLevels, item ?? {}),
+  result, resolveItemLevels(state.ratingLevels, item ?? {}), leavePrompt.targetRating,
   );
   for (const ref of refs) {
   if (ref.kind === "canned") findings.toggleCannedComment(leavePrompt.sectionId, leavePrompt.itemId, "defects", ref.id, false);
@@ -180,7 +179,7 @@ export function useEditorInteraction(ctx: {
   if (level?.isDefect === true) {
   setLeavePrompt(null);
   } else if (checkLeaveDefect(itemId, sectionId, prevRating, rating)) {
-  setLeavePrompt({ itemId, sectionId });
+  setLeavePrompt({ itemId, sectionId, targetRating: rating });
   }
   // Rating-model scheme v11.6, §3 — a Monitor rating that was told not
   // to pause advances like a plain level (the ignore survives rating
@@ -371,7 +370,7 @@ export function useEditorInteraction(ctx: {
   const triggersLeave = checkLeaveDefect(shownSpeedItem.id, sectionId, prevRating, rating);
   const didPause = speedRate(levelIdx);
   if (newLevel.isDefect === true) setLeavePrompt(null);
-  else if (triggersLeave && didPause) setLeavePrompt({ itemId: shownSpeedItem.id, sectionId });
+  else if (triggersLeave && didPause) setLeavePrompt({ itemId: shownSpeedItem.id, sectionId, targetRating: rating });
   }}
   onPrev={speedPrev}
   onNext={speedNext}

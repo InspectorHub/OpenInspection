@@ -196,3 +196,36 @@ describe('resolveItemLevels stored abbreviations', () => {
     expect(levels[0]).toMatchObject({ abbreviation: 'BAD', severity: 'significant', isDefect: true });
   });
 });
+
+describe('resolveItemLevels negated good words', () => {
+  const standard = [
+    { id: 'Satisfactory', label: 'Satisfactory', abbreviation: 'Sat', severity: 'good' as const },
+    { id: 'Defect', label: 'Defect', abbreviation: 'D', severity: 'significant' as const, isDefect: true, pausesAdvance: true },
+  ];
+
+  it('classifies "Unsatisfactory" as a defect level, not good', () => {
+    // The word contains the satisfactory keyword; substring matching alone
+    // would bake severity 'good' into the level.
+    const [level] = resolveItemLevels(standard, { ratingOptions: ['Unsatisfactory'], ratingCustom: {} });
+    expect(level?.severity).toBe('significant');
+    expect(level?.isDefect).toBe(true);
+    expect(level?.pausesAdvance).toBe(true);
+  });
+
+  it('classifies other negated good words as defect levels', () => {
+    for (const word of ['Not satisfactory', 'Non-acceptable', 'Not good', 'Unacceptable']) {
+      const [level] = resolveItemLevels(standard, { ratingOptions: [word], ratingCustom: {} });
+      expect(level?.severity, word).toBe('significant');
+      expect(level?.isDefect, word).toBe(true);
+    }
+  });
+
+  it('an owner-configured same-label level still wins over the negation rule', () => {
+    const ownerStandard = [
+      { id: 'Unsatisfactory', label: 'Unsatisfactory', abbreviation: 'Uns', severity: 'good' as const },
+    ];
+    const [level] = resolveItemLevels(ownerStandard, { ratingOptions: ['Unsatisfactory'], ratingCustom: {} });
+    expect(level?.severity).toBe('good');
+    expect(level?.isDefect).toBe(false);
+  });
+});

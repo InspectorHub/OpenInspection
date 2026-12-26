@@ -119,11 +119,7 @@ export function ratingAdvanceDecision(opts: {
  */
 
 /** Default button colours per severity, matching the report fallback. */
-const SEVERITY_COLOR: Record<'good' | 'marginal' | 'significant', string> = {
-  good: '#22c55e',
-  marginal: '#f59e0b',
-  significant: '#f43f5e',
-};
+const SEVERITY_COLOR: Record<'good' | 'marginal' | 'significant', string> = { good: '#22c55e', marginal: '#f59e0b', significant: '#f43f5e' };
 
 /** §8 keyword groups. The import mapping and the backfill walk the same table. */
 const KEYWORD_GOOD = ['good', 'satisfactory', 'acceptable', 'ok', 'pass'] as const;
@@ -132,13 +128,7 @@ const KEYWORD_DEFECT = ['defect', 'repair', 'replace', 'safety', 'hazard', 'poor
 
 export type KeywordSeverity = 'good' | 'marginal' | 'significant';
 
-/**
- * Keywords that match whole words or word starts only, even when 4+ letters.
- * `pass` would otherwise swallow `Bypass` (a real inspection word for a
- * bypass valve); `ok` is short and would otherwise match the substring in
- * `Smoke`, while `Okay` is a real rating word. Word-start matching keeps
- * `Okay` while excluding `Smoke`.
- */
+/** Word-start-only keywords: `pass` must not swallow `Bypass`, `ok` must not match `Smoke` (but `Okay` counts). */
 const WORD_START_ONLY = new Set(['pass', 'ok']);
 
 function keywordMatches(keyword: string, label: string): boolean {
@@ -152,6 +142,11 @@ function keywordMatches(keyword: string, label: string): boolean {
     return lower.includes(keyword);
   }
   return tokens.some((t) => t === keyword || t.startsWith(keyword));
+}
+
+/** A negated good word ("Unsatisfactory", "Not satisfactory") contains a good keyword as a substring; the negation means it is never good. */
+export function isNegatedGoodWord(label: string): boolean {
+  return /\b(?:un|non|not|no)[-\s]?(?:satisfactory|serviceable|acceptable|good|ok|pass)\b/i.test(label);
 }
 
 /**
@@ -364,7 +359,8 @@ function classifyNewWord(
       pausesAdvance: true,
     };
   }
-  const severity = matchKeywordSeverity(word);
+  // Negated good word = defect word (defect-first: significant); a same-label owner-configured level never reaches here.
+  const severity = isNegatedGoodWord(word) ? 'significant' : matchKeywordSeverity(word);
   if (severity) {
     const isDefect = severity === 'significant';
     return {

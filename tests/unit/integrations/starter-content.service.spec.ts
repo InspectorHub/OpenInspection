@@ -15,6 +15,7 @@ import { createTestDb, setupSchema } from '../db';
 import { lazyD1 } from '../helpers/d1-binding';
 const testD1 = lazyD1();
 import { seedStarterContent } from '../../../server/services/starter-content.service';
+import { seedInspectionTemplates } from '../../../server/services/starter-content/seed-inspection-templates';
 import { CONTRACTOR_TYPES } from '../../../server/services/starter-content/fixtures/contractor-types';
 import { DEFECT_TRADES } from '@core/field-ui/shared/defect-fields.types';
 import residentialSeed from '../../../server/data/seed-templates/residential.json';
@@ -230,6 +231,37 @@ describe('seedStarterContent', () => {
             const stored = await storedResidential();
             expect(defaultInformationCount(stored.schema)).toBe(40);
             expect(itemsOf(stored.schema)[0]?.tabs?.information[0]?.comment).toBe('Our own words.');
+        });
+
+        it('never overwrites a concurrent edit that reuses the checked version', async () => {
+            await insertResidential(previousResidentialSchema());
+            // Overlapping saves each compute existing.version + 1, so the
+            // edit landing between the pristine check and the upgrade write
+            // can carry the very version that was checked. Simulate it by
+            // committing the edit (same version) as the update is issued.
+            const edited = previousResidentialSchema();
+            itemsOf(edited)[0]!.tabs!.information[0]!.comment = 'Edited while the sweep ran.';
+            let committed = false;
+            const racingDb = new Proxy(testDb, {
+                get(target, prop, receiver) {
+                    if (prop === 'update' && !committed) {
+                        committed = true;
+                        sqlite.prepare('UPDATE templates SET schema = ? WHERE id = ?')
+                            .run(JSON.stringify(edited), 'tpl-residential');
+                    }
+                    const value = Reflect.get(target, prop, receiver);
+                    return typeof value === 'function' ? value.bind(target) : value;
+                },
+            });
+            const result = await seedInspectionTemplates(
+                racingDb, tenantId,
+                [{ name: residentialSeed.name, schema: residentialSeed.schema }],
+            );
+            expect(result.upgraded).toBe(0);
+            const stored = await storedResidential();
+            expect(itemsOf(stored.schema)[0]?.tabs?.information[0]?.comment)
+                .toBe('Edited while the sweep ran.');
+            expect(stored.version).toBe(1);
         });
 
         it('preserves an embedded rating system the copy already carries', async () => {

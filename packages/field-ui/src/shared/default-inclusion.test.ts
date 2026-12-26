@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isIncludedByDefault, ratingIsGood, resolveCannedIncluded } from './default-inclusion';
-import type { EditorRatingLevel } from './rating-levels';
+import { resolveItemLevels, type EditorRatingLevel } from './rating-levels';
 
 const LEVELS: EditorRatingLevel[] = [
     { id: 'S', label: 'Satisfactory', abbreviation: 'Sat', severity: 'good', isDefect: false },
@@ -30,6 +30,11 @@ describe('ratingIsGood', () => {
         for (const rating of ['Unsatisfactory', 'Not satisfactory', 'Non-acceptable', 'Not good']) {
             expect(ratingIsGood(LEVELS, rating), rating).toBe(false);
         }
+    });
+
+    it('refuses a custom "Unsatisfactory" level resolved from the item words', () => {
+        const levels = resolveItemLevels(LEVELS, { ratingOptions: ['Unsatisfactory'], ratingCustom: {} });
+        expect(ratingIsGood(levels, 'Unsatisfactory')).toBe(false);
     });
 
     it('refuses a good-severity level the author marked as a defect', () => {

@@ -11,7 +11,7 @@
  * moved to the current seed; anything the workspace edited is left
  * exactly as it is. See pristine-template-upgrade.ts for the proof.
  */
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { templates } from '../../lib/db/schema';
 import { batchInsert } from './batch-insert';
 import { pristineDefaultUpgrade } from './pristine-template-upgrade';
@@ -25,6 +25,11 @@ export async function seedInspectionTemplates(
     const existing = await d.select({
         id: templates.id, name: templates.name, version: templates.version,
         schema: templates.schema,
+        // The stored JSON text itself, for the upgrade predicate below:
+        // comparing the parsed value would re-serialize it and could miss
+        // a row whose stored text merely formats the same document
+        // differently.
+        schemaText: sql<string>`${templates.schema}`,
     }).from(templates)
         .where(eq(templates.tenantId, tenantId)).all();
     // Duplicate names are allowed, so keep every row per name: the missing
@@ -51,16 +56,19 @@ export async function seedInspectionTemplates(
         for (const row of existingByName.get(seed.name) ?? []) {
             const schema = pristineDefaultUpgrade(seed.name, row.schema, seed.schema);
             if (!schema) continue;
-            // Conditional on the row still being the one just checked: every
-            // template save increments `version`, so an edit landing between
-            // the read above and this write makes the predicate miss instead
-            // of being overwritten.
+            // Conditional on the row still being the one just checked. The
+            // version alone is not proof: overlapping saves each compute
+            // `existing.version + 1` and can reuse a version, so an edit
+            // landing between the read above and this write could carry
+            // the very version just checked. The stored schema text must
+            // also still be the document the pristine check read.
             const updated = await d.update(templates)
                 .set({ schema, version: (row.version as number) + 1 })
                 .where(and(
                     eq(templates.id, row.id),
                     eq(templates.tenantId, tenantId),
                     eq(templates.version, row.version as number),
+                    sql`${templates.schema} = ${row.schemaText}`,
                 ))
                 .returning({ id: templates.id })
                 .all();

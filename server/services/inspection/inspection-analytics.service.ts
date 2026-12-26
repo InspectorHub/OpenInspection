@@ -10,7 +10,10 @@ import { zeroCounts, countCustomDefects, type DefectCategory, type DefectCounts 
 import { buildRepairList } from './inspection-analytics-repair';
 import { buildDashboardBuckets } from './inspection-analytics-dashboard';
 import { resolveAddressedResultsRow } from '../../lib/inspection/reports';
-import { resolveItemLevels, type EditorRatingLevel } from '@core/field-ui/shared/rating-levels';
+import { resolveItemLevels } from '@core/field-ui/shared/rating-levels';
+import type { RatingCustom } from '@core/field-ui/shared/template-schema';
+import { resolveReportLevels } from './inspection-report-sections';
+import type { SchemaData } from './report-schema-types';
 import { ratingIsGood, resolveCannedIncluded, type DefaultWhen } from '@core/field-ui/shared/default-inclusion';
 
 /**
@@ -167,6 +170,7 @@ export class InspectionAnalyticsService extends InspectionSubService {
                 reportId:     inspectionResults.reportId,
                 kind:         reports.kind,
                 data:         inspectionResults.data,
+                ratingSystemSnapshot: inspectionResults.ratingSystemSnapshot,
             }).from(inspectionResults)
                 .leftJoin(reports, and(eq(reports.id, inspectionResults.reportId), eq(reports.tenantId, tenantId)))
                 .where(and(eq(inspectionResults.tenantId, tenantId), inArray(inspectionResults.inspectionId, part))))),
@@ -178,12 +182,19 @@ export class InspectionAnalyticsService extends InspectionSubService {
         // Dashboard counts describe the primary report: its row wins, the
         // legacy unscoped row is its fallback, and an ancillary row never
         // overwrites either.
-        const dataById  = new Map<string, unknown>();
+        // The frozen rating levels travel with the data row they belong to:
+        // the primary report's row wins as a unit, never its data paired
+        // with another row's levels.
+        const dataById  = new Map<string, { data: unknown; ratingSystemSnapshot: unknown }>();
         for (const r of resultRows) {
-            if (r.reportId == null && !dataById.has(r.inspectionId as string)) dataById.set(r.inspectionId as string, r.data);
+            if (r.reportId == null && !dataById.has(r.inspectionId as string)) {
+                dataById.set(r.inspectionId as string, { data: r.data, ratingSystemSnapshot: r.ratingSystemSnapshot });
+            }
         }
         for (const r of resultRows) {
-            if (r.kind === 'primary') dataById.set(r.inspectionId as string, r.data);
+            if (r.kind === 'primary') {
+                dataById.set(r.inspectionId as string, { data: r.data, ratingSystemSnapshot: r.ratingSystemSnapshot });
+            }
         }
 
         interface CannedDefect { id: string; category: DefectCategory; default: boolean; defaultWhen?: DefaultWhen }
@@ -194,14 +205,22 @@ export class InspectionAnalyticsService extends InspectionSubService {
             const stats = zeroCounts();
             const rawTpl = tplById.get(id);
             const tpl = rawTpl ? (typeof rawTpl === 'string' ? JSON.parse(rawTpl) : rawTpl) : null;
-            const rawData = dataById.get(id);
+            const rawData = dataById.get(id)?.data;
             const data: Record<string, { rating?: string; tabs?: { defects?: DefectState[] }; customComments?: { defects?: CustomDefect[] } }> =
                 rawData ? (typeof rawData === 'string' ? JSON.parse(rawData) : rawData) : {};
 
             // Walk template canned defects, applying state overrides.
             if (tpl && Array.isArray((tpl as { sections?: unknown }).sections)) {
-                const sections = (tpl as { sections: Array<{ id?: string; items?: Array<{ id: string; ratingOptions?: string[]; tabs?: { defects?: CannedDefect[] } }> }> }).sections;
-                const standardLevels = ((tpl as { ratingSystem?: { levels?: EditorRatingLevel[] } }).ratingSystem?.levels ?? []);
+                const sections = (tpl as { sections: Array<{ id?: string; items?: Array<{ id: string; ratingOptions?: string[]; ratingCustom?: RatingCustom; tabs?: { defects?: CannedDefect[] } }> }> }).sections;
+                // The report's own precedence: the snapshot's embedded
+                // standard, then the levels frozen on the results row. A
+                // snapshot without an embedded standard must not lose the
+                // frozen levels here while the report counts with them.
+                const standardLevels = resolveReportLevels({
+                    resultsRow: { ratingSystemSnapshot: dataById.get(id)?.ratingSystemSnapshot },
+                    inspectionSnapshot: tpl,
+                    schemaData: tpl as SchemaData,
+                });
                 for (const sec of sections) {
                     for (const item of (sec.items ?? [])) {
                         const canned = item.tabs?.defects ?? [];
