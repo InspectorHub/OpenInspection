@@ -218,23 +218,61 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}
           MG_HEAD_REF: ${{ github.event.merge_group.head_ref }}
+          MG_BASE_SHA: ${{ github.event.merge_group.base_sha }}
+          MG_HEAD_SHA: ${{ github.event.merge_group.head_sha }}
           REPO: ${{ github.repository }}
         run: |
-          author="$PR_AUTHOR"
-          if [ "$EVENT_NAME" = "merge_group" ] && [ -n "$MG_HEAD_REF" ]; then
-            pr_number="$(printf '%s' "$MG_HEAD_REF" | sed -n 's#.*/pr-\([0-9][0-9]*\)-.*#\1#p')"
-            if [ -n "$pr_number" ]; then
-              author="$(gh api "repos/$REPO/pulls/$pr_number" --jq '.user.login' || true)"
-            fi
+          set -eu
+          # Dependabot commit author email: GitHub's noreply address for the
+          # dependabot[bot] account (user id 49699333), i.e.
+          # <user-id>+<login>@users.noreply.github.com. Verified against this
+          # repository's own Dependabot commits. Match the email, not the
+          # author name, which anyone can set on a commit.
+          DEPENDABOT_AUTHOR_EMAIL="49699333+dependabot[bot]@users.noreply.github.com"
+          dependabot=false
+          if [ "$PR_AUTHOR" = "dependabot[bot]" ]; then
+            dependabot=true
           fi
-          if [ "$author" = "dependabot[bot]" ]; then
-            echo "dependabot=true" >> "$GITHUB_OUTPUT"
-            if [ "$EVENT_NAME" = "merge_group" ]; then
-              echo "::error::Dependabot PRs require a manual CI dispatch and maintainer merge, not the merge queue."
+          if [ "$EVENT_NAME" = "merge_group" ]; then
+            # A merge group can batch several pull requests and head_ref names
+            # only the last one, so scan every commit the group introduces
+            # (base_sha..head_sha) for a Dependabot author, and keep the
+            # last pull request's author lookup as well: the pull request
+            # author is authoritative even if its commits were rewritten.
+            # Anything that cannot be determined fails closed: "not found"
+            # must never read as "not Dependabot".
+            if [ -z "$MG_HEAD_REF" ] || [ -z "$MG_BASE_SHA" ] || [ -z "$MG_HEAD_SHA" ]; then
+              echo "::error::merge_group event is missing head_ref, base_sha or head_sha; cannot check for Dependabot pull requests."
               exit 1
             fi
-          else
-            echo "dependabot=false" >> "$GITHUB_OUTPUT"
+            pr_number="$(printf '%s' "$MG_HEAD_REF" | sed -n 's#.*/pr-\([0-9][0-9]*\)-.*#\1#p')"
+            if [ -z "$pr_number" ]; then
+              echo "::error::cannot parse a pull request number from merge group head_ref '$MG_HEAD_REF'."
+              exit 1
+            fi
+            if ! author_emails="$(git log --format=%ae "$MG_BASE_SHA..$MG_HEAD_SHA")"; then
+              echo "::error::cannot list merge group commits $MG_BASE_SHA..$MG_HEAD_SHA."
+              exit 1
+            fi
+            if printf '%s\n' "$author_emails" | grep -Fxq "$DEPENDABOT_AUTHOR_EMAIL"; then
+              dependabot=true
+            fi
+            if ! author="$(gh api "repos/$REPO/pulls/$pr_number" --jq '.user.login')"; then
+              echo "::error::cannot look up author of pull request #$pr_number."
+              exit 1
+            fi
+            if [ -z "$author" ]; then
+              echo "::error::author lookup for pull request #$pr_number returned nothing."
+              exit 1
+            fi
+            if [ "$author" = "dependabot[bot]" ]; then
+              dependabot=true
+            fi
+          fi
+          echo "dependabot=$dependabot" >> "$GITHUB_OUTPUT"
+          if [ "$dependabot" = "true" ] && [ "$EVENT_NAME" = "merge_group" ]; then
+            echo "::error::Dependabot PRs require a manual dispatch and maintainer merge, not the merge queue."
+            exit 1
           fi
 
   # ── Type checking ────────────────────────────────────────────────────────

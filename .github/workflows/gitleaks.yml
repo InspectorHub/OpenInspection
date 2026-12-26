@@ -45,6 +45,10 @@ jobs:
     outputs:
       dependabot: ${{ steps.detect.outputs.dependabot }}
     steps:
+      # Full history: merge_group detection scans the author of every commit
+      # in base_sha..head_sha, which needs both ends present locally.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0 }
       - name: Detect Dependabot pull request
         id: detect
         env:
@@ -52,29 +56,72 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}
           MG_HEAD_REF: ${{ github.event.merge_group.head_ref }}
+          MG_BASE_SHA: ${{ github.event.merge_group.base_sha }}
+          MG_HEAD_SHA: ${{ github.event.merge_group.head_sha }}
           REPO: ${{ github.repository }}
         run: |
-          author="$PR_AUTHOR"
-          if [ "$EVENT_NAME" = "merge_group" ] && [ -n "$MG_HEAD_REF" ]; then
-            pr_number="$(printf '%s' "$MG_HEAD_REF" | sed -n 's#.*/pr-\([0-9][0-9]*\)-.*#\1#p')"
-            if [ -n "$pr_number" ]; then
-              author="$(gh api "repos/$REPO/pulls/$pr_number" --jq '.user.login' || true)"
-            fi
+          set -eu
+          # Dependabot commit author email: GitHub's noreply address for the
+          # dependabot[bot] account (user id 49699333), i.e.
+          # <user-id>+<login>@users.noreply.github.com. Verified against this
+          # repository's own Dependabot commits. Match the email, not the
+          # author name, which anyone can set on a commit.
+          DEPENDABOT_AUTHOR_EMAIL="49699333+dependabot[bot]@users.noreply.github.com"
+          dependabot=false
+          if [ "$PR_AUTHOR" = "dependabot[bot]" ]; then
+            dependabot=true
           fi
-          if [ "$author" = "dependabot[bot]" ]; then
-            echo "dependabot=true" >> "$GITHUB_OUTPUT"
-            if [ "$EVENT_NAME" = "merge_group" ]; then
-              echo "::error::Dependabot PRs require a manual CI dispatch and maintainer merge, not the merge queue."
+          if [ "$EVENT_NAME" = "merge_group" ]; then
+            # A merge group can batch several pull requests and head_ref names
+            # only the last one, so scan every commit the group introduces
+            # (base_sha..head_sha) for a Dependabot author, and keep the
+            # last pull request's author lookup as well: the pull request
+            # author is authoritative even if its commits were rewritten.
+            # Anything that cannot be determined fails closed: "not found"
+            # must never read as "not Dependabot".
+            if [ -z "$MG_HEAD_REF" ] || [ -z "$MG_BASE_SHA" ] || [ -z "$MG_HEAD_SHA" ]; then
+              echo "::error::merge_group event is missing head_ref, base_sha or head_sha; cannot check for Dependabot pull requests."
               exit 1
             fi
-          else
-            echo "dependabot=false" >> "$GITHUB_OUTPUT"
+            pr_number="$(printf '%s' "$MG_HEAD_REF" | sed -n 's#.*/pr-\([0-9][0-9]*\)-.*#\1#p')"
+            if [ -z "$pr_number" ]; then
+              echo "::error::cannot parse a pull request number from merge group head_ref '$MG_HEAD_REF'."
+              exit 1
+            fi
+            if ! author_emails="$(git log --format=%ae "$MG_BASE_SHA..$MG_HEAD_SHA")"; then
+              echo "::error::cannot list merge group commits $MG_BASE_SHA..$MG_HEAD_SHA."
+              exit 1
+            fi
+            if printf '%s\n' "$author_emails" | grep -Fxq "$DEPENDABOT_AUTHOR_EMAIL"; then
+              dependabot=true
+            fi
+            if ! author="$(gh api "repos/$REPO/pulls/$pr_number" --jq '.user.login')"; then
+              echo "::error::cannot look up author of pull request #$pr_number."
+              exit 1
+            fi
+            if [ -z "$author" ]; then
+              echo "::error::author lookup for pull request #$pr_number returned nothing."
+              exit 1
+            fi
+            if [ "$author" = "dependabot[bot]" ]; then
+              dependabot=true
+            fi
+          fi
+          echo "dependabot=$dependabot" >> "$GITHUB_OUTPUT"
+          if [ "$dependabot" = "true" ] && [ "$EVENT_NAME" = "merge_group" ]; then
+            echo "::error::Dependabot PRs require a manual dispatch and maintainer merge, not the merge queue."
+            exit 1
           fi
 
   gitleaks:
     name: gitleaks
     needs: changes
-    if: needs.changes.outputs.dependabot != 'true'
+    # always(): if detection failed, this required check must run and fail
+    # (first step below), not be skipped -- a skipped required check can
+    # count as passing in the merge queue. On a Dependabot pull request
+    # detection succeeds with dependabot=true and this job stays skipped,
+    # which is the manual-dispatch model.
+    if: always() && needs.changes.outputs.dependabot != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -83,6 +130,12 @@ jobs:
       GITLEAKS_VERSION: 8.30.1
       GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
     steps:
+      - name: Fail if Dependabot detection did not succeed
+        if: ${{ needs.changes.result != 'success' }}
+        run: |
+          echo "::error::Dependabot detection did not succeed (result: ${{ needs.changes.result }}); failing closed."
+          exit 1
+
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -113,6 +166,7 @@ jobs:
           PUSH_BEFORE_SHA: ${{ github.event.before }}
           PUSH_AFTER_SHA: ${{ github.event.after }}
         run: |
+          set -eu
           case "$EVENT_NAME" in
             pull_request)
               RANGE="${PR_BASE_SHA}..${PR_HEAD_SHA}"
@@ -135,9 +189,39 @@ jobs:
                 RANGE="-1 ${PUSH_AFTER_SHA}"
               fi
               ;;
-            *)
-              echo "No introduced-commit range for ${EVENT_NAME}; tree scan only."
+            workflow_dispatch)
+              # A manual dispatch is how a Dependabot pull request gets its
+              # scan, so it needs the same introduced-commit range as the
+              # pull_request event: everything the branch adds on top of
+              # main, from their merge base. Full-history checkout above
+              # normally leaves origin/main in place; fetch it if not.
+              if ! git rev-parse --verify --quiet "origin/main^{commit}" > /dev/null; then
+                git fetch --no-tags origin main
+              fi
+              if ! MERGE_BASE="$(git merge-base origin/main HEAD)"; then
+                echo "::error::cannot find a merge base with origin/main; failing closed instead of scanning only the tree."
+                exit 1
+              fi
+              if [ -z "$MERGE_BASE" ]; then
+                echo "::error::merge base with origin/main came back empty; failing closed instead of scanning only the tree."
+                exit 1
+              fi
+              if [ "$MERGE_BASE" = "$(git rev-parse HEAD)" ]; then
+                # Dispatched on main itself (or an ancestor of it): the
+                # branch introduces no commits, so this is a tree scan,
+                # the same as the weekly schedule.
+                echo "Dispatch ref introduces no commits over origin/main; tree scan only."
+                exit 0
+              fi
+              RANGE="${MERGE_BASE}..HEAD"
+              ;;
+            schedule)
+              echo "No introduced-commit range for schedule; tree scan only."
               exit 0
+              ;;
+            *)
+              echo "::error::unexpected event ${EVENT_NAME}"
+              exit 1
               ;;
           esac
           echo "Scanning commits: ${RANGE}"
