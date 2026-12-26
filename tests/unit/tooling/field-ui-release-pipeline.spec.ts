@@ -316,7 +316,12 @@ describe('workflows: ci', () => {
       'docs-only': expect.stringContaining('docs-only'),
       'release-only': expect.stringContaining('release-only'),
       lightweight: expect.stringContaining('lightweight'),
+      dependabot: expect.stringContaining('dependabot'),
     });
+    const dependabotStep = ci.jobs.changes.steps.find((s: { id?: string }) => s.id === 'dependabot');
+    expect(dependabotStep).toBeDefined();
+    expect(dependabotStep.run).toContain('dependabot[bot]');
+    expect(dependabotStep.run).toContain('merge_group');
     for (const token of [
       'set -eu',
       'case "$EVENT_NAME" in',
@@ -339,15 +344,16 @@ describe('workflows: ci', () => {
   it('heavy jobs skip only on lightweight, while build, peer gate and docs drift still run', () => {
     const ci = loadWorkflow('ci.yml');
     for (const name of ['typecheck-app', 'lint-eslint', 'lint-gates', 'test-unit', 'test-contract', 'test-workers', 'test-web', 'e2e']) {
-      expect(ci.jobs[name].if).toBe("${{ needs.changes.outputs.lightweight != 'true' }}");
+      expect(ci.jobs[name].if).toBe("${{ needs.changes.outputs.lightweight != 'true' && needs.changes.outputs.dependabot != 'true' }}");
     }
     // build, actionlint, package-peer-ranges and docs-drift stay active even
-    // for lightweight candidates; verify must include all four.
-    const alwaysOnMergeGroup = "${{ github.event_name == 'merge_group' || needs.changes.outputs.docs-only != 'true' }}";
+    // for lightweight candidates; verify must include all four. Dependabot
+    // PRs skip all of them and are dispatched manually instead.
+    const alwaysOnMergeGroup = "${{ (github.event_name == 'merge_group' || needs.changes.outputs.docs-only != 'true') && needs.changes.outputs.dependabot != 'true' }}";
     expect(ci.jobs.build.if).toBe(alwaysOnMergeGroup);
     expect(ci.jobs.actionlint.if).toBe(alwaysOnMergeGroup);
-    expect(ci.jobs['package-peer-ranges'].if).toBeUndefined();
-    expect(ci.jobs['docs-drift'].if).toBeUndefined();
+    expect(ci.jobs['package-peer-ranges'].if).toBe("${{ needs.changes.outputs.dependabot != 'true' }}");
+    expect(ci.jobs['docs-drift'].if).toBe("${{ needs.changes.outputs.dependabot != 'true' }}");
     // Only `changes` in needs: a heavy-job dependency would let GitHub's
     // implicit success() skip docs-drift on lightweight candidates.
     expect(ci.jobs['docs-drift'].needs).toBe('changes');

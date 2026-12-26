@@ -31,9 +31,50 @@ concurrency:
   group: gitleaks-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# Dependabot pull requests do not run CI automatically: a maintainer dispatches
+# this workflow by hand on the Dependabot branch when ready. In the merge queue
+# fail closed instead of passing with skipped checks.
 jobs:
+  changes:
+    name: detect dependabot
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      dependabot: ${{ steps.detect.outputs.dependabot }}
+    steps:
+      - name: Detect Dependabot pull request
+        id: detect
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          MG_HEAD_REF: ${{ github.event.merge_group.head_ref }}
+          REPO: ${{ github.repository }}
+        run: |
+          author="$PR_AUTHOR"
+          if [ "$EVENT_NAME" = "merge_group" ] && [ -n "$MG_HEAD_REF" ]; then
+            pr_number="$(printf '%s' "$MG_HEAD_REF" | sed -n 's#.*/pr-\([0-9][0-9]*\)-.*#\1#p')"
+            if [ -n "$pr_number" ]; then
+              author="$(gh api "repos/$REPO/pulls/$pr_number" --jq '.user.login' || true)"
+            fi
+          fi
+          if [ "$author" = "dependabot[bot]" ]; then
+            echo "dependabot=true" >> "$GITHUB_OUTPUT"
+            if [ "$EVENT_NAME" = "merge_group" ]; then
+              echo "::error::Dependabot PRs require a manual CI dispatch and maintainer merge, not the merge queue."
+              exit 1
+            fi
+          else
+            echo "dependabot=false" >> "$GITHUB_OUTPUT"
+          fi
+
   gitleaks:
     name: gitleaks
+    needs: changes
+    if: needs.changes.outputs.dependabot != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:

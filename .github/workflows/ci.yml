@@ -99,10 +99,14 @@ jobs:
     name: changes (lightweight?)
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
       docs-only: ${{ steps.detect.outputs.docs-only }}
       release-only: ${{ steps.detect.outputs.release-only }}
       lightweight: ${{ steps.detect.outputs.lightweight }}
+      dependabot: ${{ steps.dependabot.outputs.dependabot }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0 }
@@ -204,6 +208,34 @@ jobs:
           echo "release-only=$release_only" >> "$GITHUB_OUTPUT"
           echo "lightweight=$lightweight" >> "$GITHUB_OUTPUT"
           echo "docs-only=$docs_only release-only=$release_only lightweight=$lightweight"
+      # Dependabot PRs do not run CI automatically: a maintainer dispatches this
+      # workflow by hand on the Dependabot branch when ready. In the merge queue
+      # fail closed so an unverified Dependabot PR cannot merge without that run.
+      - name: Detect Dependabot pull request
+        id: dependabot
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          MG_HEAD_REF: ${{ github.event.merge_group.head_ref }}
+          REPO: ${{ github.repository }}
+        run: |
+          author="$PR_AUTHOR"
+          if [ "$EVENT_NAME" = "merge_group" ] && [ -n "$MG_HEAD_REF" ]; then
+            pr_number="$(printf '%s' "$MG_HEAD_REF" | sed -n 's#.*/pr-\([0-9][0-9]*\)-.*#\1#p')"
+            if [ -n "$pr_number" ]; then
+              author="$(gh api "repos/$REPO/pulls/$pr_number" --jq '.user.login' || true)"
+            fi
+          fi
+          if [ "$author" = "dependabot[bot]" ]; then
+            echo "dependabot=true" >> "$GITHUB_OUTPUT"
+            if [ "$EVENT_NAME" = "merge_group" ]; then
+              echo "::error::Dependabot PRs require a manual CI dispatch and maintainer merge, not the merge queue."
+              exit 1
+            fi
+          else
+            echo "dependabot=false" >> "$GITHUB_OUTPUT"
+          fi
 
   # ── Type checking ────────────────────────────────────────────────────────
   # ONE job, not two. This was split when app and api were two independent tsc
@@ -214,7 +246,7 @@ jobs:
   # answer — see the note below where it used to be.
   typecheck-app:
     name: type-check (app)
-    if: ${{ needs.changes.outputs.lightweight != 'true' }}
+    if: ${{ needs.changes.outputs.lightweight != 'true' && needs.changes.outputs.dependabot != 'true' }}
     needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -283,7 +315,7 @@ jobs:
   # scripts/lib/gate-registry.mjs) rather than in front of them.
   lint-eslint:
     name: lint (eslint)
-    if: ${{ needs.changes.outputs.lightweight != 'true' }}
+    if: ${{ needs.changes.outputs.lightweight != 'true' && needs.changes.outputs.dependabot != 'true' }}
     needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -337,7 +369,7 @@ jobs:
 
   lint-gates:
     name: lint (gates)
-    if: ${{ needs.changes.outputs.lightweight != 'true' }}
+    if: ${{ needs.changes.outputs.lightweight != 'true' && needs.changes.outputs.dependabot != 'true' }}
     needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -449,7 +481,7 @@ jobs:
   # `fail-fast: false` so one red shard does not hide the others' results.
   test-unit:
     name: API unit tests (shard ${{ matrix.shard }}/4)
-    if: ${{ needs.changes.outputs.lightweight != 'true' }}
+    if: ${{ needs.changes.outputs.lightweight != 'true' && needs.changes.outputs.dependabot != 'true' }}
     needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -494,7 +526,7 @@ jobs:
   # see docs/develop/testing.md.
   test-contract:
     name: contract tests (offline)
-    if: ${{ needs.changes.outputs.lightweight != 'true' }}
+    if: ${{ needs.changes.outputs.lightweight != 'true' && needs.changes.outputs.dependabot != 'true' }}
     needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -508,7 +540,7 @@ jobs:
 
   test-workers:
     name: worker-runtime tests (shard ${{ matrix.shard }}/4)
-    if: ${{ needs.changes.outputs.lightweight != 'true' }}
+    if: ${{ needs.changes.outputs.lightweight != 'true' && needs.changes.outputs.dependabot != 'true' }}
     needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -541,7 +573,7 @@ jobs:
   # wait on, and the wrong one if these minutes are ever billed by the second.
   test-web:
     name: web unit tests (shard ${{ matrix.shard }}/4)
-    if: ${{ needs.changes.outputs.lightweight != 'true' }}
+    if: ${{ needs.changes.outputs.lightweight != 'true' && needs.changes.outputs.dependabot != 'true' }}
     needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -590,7 +622,7 @@ jobs:
     # Build carries the release coherence check (manifest vs package.json), so
     # keep it on every merge_group candidate (including lightweight ones); on
     # pull_request events the existing docs-only skip still applies.
-    if: ${{ github.event_name == 'merge_group' || needs.changes.outputs.docs-only != 'true' }}
+    if: ${{ (github.event_name == 'merge_group' || needs.changes.outputs.docs-only != 'true') && needs.changes.outputs.dependabot != 'true' }}
     needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -632,6 +664,7 @@ jobs:
   package-peer-ranges:
     name: package peer ranges
     needs: changes
+    if: ${{ needs.changes.outputs.dependabot != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -649,6 +682,7 @@ jobs:
   docs-drift:
     name: docs drift (modes-doc, env-doc)
     needs: changes
+    if: ${{ needs.changes.outputs.dependabot != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
@@ -722,7 +756,7 @@ jobs:
 
   actionlint:
     name: actionlint
-    if: ${{ github.event_name == 'merge_group' || needs.changes.outputs.docs-only != 'true' }}
+    if: ${{ (github.event_name == 'merge_group' || needs.changes.outputs.docs-only != 'true') && needs.changes.outputs.dependabot != 'true' }}
     needs: changes
     runs-on: ubuntu-latest
     steps:
@@ -766,7 +800,7 @@ jobs:
   # shards would multiply the setup that is already most of the second leg.
   e2e:
     name: e2e (${{ matrix.suite.label }})
-    if: ${{ needs.changes.outputs.lightweight != 'true' }}
+    if: ${{ needs.changes.outputs.lightweight != 'true' && needs.changes.outputs.dependabot != 'true' }}
     needs: changes
     # Pinned: `ubuntu-latest` now resolves to 26.04, which Playwright 1.60 cannot install Chromium on; unpin when Playwright supports it.
     runs-on: ubuntu-24.04
