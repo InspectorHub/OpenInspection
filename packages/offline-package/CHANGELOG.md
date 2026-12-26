@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/InspectorHub/OpenInspection/compare/offline-package-v0.4.0...offline-package-v0.5.0) (2026-12-26)
+
+
+### Features
+
+* **templates:** add ASHI 2027 standard template to marketplace ([72c9cda](https://github.com/InspectorHub/OpenInspection/commit/72c9cda92e3a53a47b6ba34edf57fcd2c1daa9c8))
+
 ## [0.4.0](https://github.com/InspectorHub/OpenInspection/compare/offline-package-v0.3.0...offline-package-v0.4.0) (2026-12-26)
 
 

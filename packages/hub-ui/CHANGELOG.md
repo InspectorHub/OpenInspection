@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.5.0](https://github.com/InspectorHub/OpenInspection/compare/hub-ui-v0.4.0...hub-ui-v0.5.0) (2026-12-26)
+
+
+### Features
+
+* **hub-ui:** bundle shared-ui primitives and stop publishing shared-ui separately ([04bc791](https://github.com/InspectorHub/OpenInspection/commit/04bc791bb1d37646c6ef55d9d8160b06d3ecfa7d))
+* **templates:** add ASHI 2027 standard template to marketplace ([72c9cda](https://github.com/InspectorHub/OpenInspection/commit/72c9cda92e3a53a47b6ba34edf57fcd2c1daa9c8))
+
+
+### Bug Fixes
+
+* address four P2 review findings on [#677](https://github.com/InspectorHub/OpenInspection/issues/677) ([ce80546](https://github.com/InspectorHub/OpenInspection/commit/ce80546804e06d4be16d78fe69ab4aae20c407ce))
+* harden lightweight CI and remove hub-ui's last internal peer ([31151e8](https://github.com/InspectorHub/OpenInspection/commit/31151e8546db9ca0ae2ed2e33d8181cccbd6fa69))
+
 ## [0.4.0](https://github.com/InspectorHub/OpenInspection/compare/hub-ui-v0.3.1...hub-ui-v0.4.0) (2026-12-26)
 
 

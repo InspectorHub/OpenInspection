@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.18.0](https://github.com/InspectorHub/OpenInspection/compare/field-ui-v0.17.0...field-ui-v0.18.0) (2026-12-26)
+
+
+### Features
+
+* **hub-ui:** bundle shared-ui primitives and stop publishing shared-ui separately ([04bc791](https://github.com/InspectorHub/OpenInspection/commit/04bc791bb1d37646c6ef55d9d8160b06d3ecfa7d))
+* **templates:** add ASHI 2027 standard template to marketplace ([72c9cda](https://github.com/InspectorHub/OpenInspection/commit/72c9cda92e3a53a47b6ba34edf57fcd2c1daa9c8))
+
 ## [0.17.0](https://github.com/InspectorHub/OpenInspection/compare/field-ui-v0.16.0...field-ui-v0.17.0) (2026-12-26)
 
 
