@@ -13391,7 +13391,7 @@
       "body": null
     },
     "summary": "Install the starter content this release ships that the workspace lacks",
-    "description": "Idempotently adds the bundled starter content (templates, agreements, canned comments, event types, tags, repair items, rating systems, contractor types, services) this workspace does not already have. Matching is by name, so existing rows are never updated and a renamed row is re-added under its original name."
+    "description": "Idempotently adds the bundled starter content (templates, agreements, canned comments, event types, tags, repair items, rating systems, contractor types, services) this workspace does not already have. Matching is by name; existing rows are not updated, except a starter template copy proven untouched, which is moved to the current seed schema. A renamed row is re-added under its original name."
   },
   {
     "operationId": "inviteTeam",

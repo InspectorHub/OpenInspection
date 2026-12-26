@@ -77,10 +77,33 @@ describe("DashboardInspectionRow — price scale", () => {
   });
 
   it("still renders a genuine zero", async () => {
-    // A $0 job is a real state (an unpriced inspection) — the fix must not make
-    // it disappear or read as unknown.
+    // A $0 price somebody set (a zero-value invoice) is a real state — it
+    // must not disappear or read as unknown.
     const { findByText } = renderRow(0);
     expect(await findByText("$0")).toBeTruthy();
+  });
+
+  it("renders no price at all when the job is not priced yet", async () => {
+    // Null is the server's "no invoice, no services, nothing cached" — the
+    // row must not invent a $0 for it.
+    const { findByText, queryByText } = renderRow(null);
+    expect(await findByText("742 Evergreen Terrace")).toBeTruthy();
+    expect(queryByText("$0")).toBeNull();
+    // No amount of any kind: an invented $450 would pass the $0 check above.
+    expect(queryByText(/\$\d/)).toBeNull();
+  });
+
+  it("aligns the checkbox with the first line and lets the address truncate", async () => {
+    const { container, findByText } = renderRow(45_000);
+    const address = await findByText("742 Evergreen Terrace");
+    // The address block must be able to shrink inside the row, or its
+    // truncate never engages and a long address pushes the row wide.
+    expect(address.parentElement?.className).toContain("flex-1");
+    expect(address.parentElement?.className).toContain("min-w-0");
+    expect(address.getAttribute("title")).toBe("742 Evergreen Terrace");
+    const checkbox = container.querySelector('input[type="checkbox"]');
+    expect(checkbox?.parentElement?.className).toContain("items-start");
+    expect(checkbox?.className).toContain("mt-1");
   });
 });
 

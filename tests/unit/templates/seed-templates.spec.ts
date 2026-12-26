@@ -3,6 +3,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { TemplateSchemaV2Schema } from '../../../server/lib/validations/template.schema';
 import { StatutoryTemplateSchema } from '../../../server/lib/validations/statutory-template.schema';
+import { computeTemplateBackfill } from '../../../packages/field-ui/src/shared/rating-backfill';
 
 /**
  * Spec 5B — every seed JSON must be a valid template document.
@@ -66,6 +67,62 @@ describe('Spec 5B — seed templates conform to their schema', () => {
         for (const schema of statutory) {
             expect(TemplateSchemaV2Schema.safeParse(schema).success).toBe(false);
         }
+    });
+
+    it('every seed with rating words embeds the rating system those words belong to, so opening it needs no backfill review', () => {
+        // A seed whose items carry words ("Inspected / Not Inspected /
+        // Not Present / Repair / Safety Hazard") but no embedded standard
+        // opened in the template editor against the tenant default standard,
+        // so every item read as custom and the editor greeted a brand-new
+        // workspace with a review banner over content it had just been
+        // given. The embedded standard must carry the items' own words, in
+        // their order, which is exactly the condition under which the
+        // editor's one-time backfill finds nothing to mark.
+        interface SeedLevel { label: string; isDefect?: boolean }
+        interface SeedItem { type: string; ratingOptions?: string[] }
+        interface SeedSchema {
+            ratingSystem?: { levels: SeedLevel[] };
+            sections: Array<{ items: SeedItem[] }>;
+        }
+        let checked = 0;
+        for (const f of files) {
+            const schema = schemaOf(f) as SeedSchema;
+            const wordSets = new Set(
+                schema.sections.flatMap(s => s.items)
+                    .filter(i => i.type === 'rich' && i.ratingOptions?.length)
+                    .map(i => JSON.stringify(i.ratingOptions)),
+            );
+            if (wordSets.size === 0) continue;
+            checked++;
+            expect(schema.ratingSystem, `${f} carries rating words but embeds no ratingSystem`).toBeDefined();
+            const levels = schema.ratingSystem!.levels;
+            expect([...wordSets], `${f} items do not all carry the embedded standard's words`)
+                .toEqual([JSON.stringify(levels.map(l => l.label))]);
+            const { counts, pendingConfirm } = computeTemplateBackfill(
+                schema.sections as never,
+                levels as never,
+            );
+            expect(counts, `${f} backfill is not all zero`).toEqual({ custom: 0, guessed: 0, orderDeviating: 0 });
+            expect(pendingConfirm, `${f} would open with a review prompt`).toBe(false);
+        }
+        // The sixteen starter templates plus the TREC form. If a seed joins
+        // or leaves, this count is the place that says so deliberately.
+        expect(checked).toBe(17);
+    });
+
+    it('the starter templates mark Repair and Safety Hazard as the defect words', () => {
+        // Those two ratings are what puts a finding in the report summary;
+        // embedding the standard must not quietly demote them.
+        interface SeedLevel { label: string; isDefect?: boolean; severity?: string }
+        let checked = 0;
+        for (const f of files) {
+            const schema = schemaOf(f) as { ratingSystem?: { name: string; levels: SeedLevel[] } };
+            if (schema.ratingSystem?.name !== 'Inspected / Repair / Safety Hazard') continue;
+            checked++;
+            const defectWords = schema.ratingSystem.levels.filter(l => l.isDefect).map(l => l.label);
+            expect(defectWords, f).toEqual(['Repair', 'Safety Hazard']);
+        }
+        expect(checked).toBe(16);
     });
 
     it('the statutory validator refuses a document that declares no form', () => {

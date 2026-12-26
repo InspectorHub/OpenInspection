@@ -8,10 +8,16 @@ import { createEmptyEditorData, createFakeDataSource } from "@core/field-ui/test
 
 const fake = createFakeDataSource({ data: createEmptyEditorData() });
 
+const STANDARD = [
+  { id: "S", label: "Satisfactory", abbreviation: "Sat", color: "#22c55e", severity: "good", isDefect: false },
+  { id: "D", label: "Defect", abbreviation: "D", color: "#ef4444", severity: "significant", isDefect: true },
+];
+
 describe("preview parity", () => {
   it("ItemPreviewPanel renders each canned entry title + comment via the shared row", () => {
     const out = renderToStaticMarkup(
       createElement(ItemPreviewPanel, {
+        standardLevels: STANDARD,
         selectedItem: {
           id: "i1",
           label: "Roof",
@@ -36,6 +42,46 @@ describe("preview parity", () => {
     expect(out).toContain("Lifted at ridge.");
     // DefectCategoryChip via CannedCommentRow — fails RED before 6b swap
     expect(out).toContain(">safety<");
+  });
+
+  it("ItemPreviewPanel shows the standard's current words, not the item's stale cache", () => {
+    // The item follows the standard (no ratingCustom marker) but its cached
+    // ratingOptions still carry the words from before a rename. The full
+    // preview resolves through resolveItemLevels and shows the new words;
+    // the right rail used to read the cache and disagreed with it.
+    const out = renderToStaticMarkup(
+      createElement(ItemPreviewPanel, {
+        standardLevels: STANDARD,
+        selectedItem: {
+          id: "i1",
+          label: "Roof",
+          type: "rich",
+          ratingOptions: ["Old Good", "Old Bad"],
+        },
+      } as never),
+    );
+    expect(out).toContain(">Satisfactory<");
+    expect(out).toContain(">Defect<");
+    expect(out).not.toContain("Old Good");
+    expect(out).not.toContain("Old Bad");
+  });
+
+  it("ItemPreviewPanel keeps a custom item's own words", () => {
+    const out = renderToStaticMarkup(
+      createElement(ItemPreviewPanel, {
+        standardLevels: STANDARD,
+        selectedItem: {
+          id: "i1",
+          label: "Roof",
+          type: "rich",
+          ratingOptions: ["Inspected", "Not Inspected", "Not Present", "Deficient"],
+          ratingCustom: { defectOptions: ["Deficient"] },
+        },
+      } as never),
+    );
+    expect(out).toContain(">Inspected<");
+    expect(out).toContain(">Deficient<");
+    expect(out).not.toContain(">Satisfactory<");
   });
 
   it("SideRail preview renders included defect comment + chip via shared row", () => {

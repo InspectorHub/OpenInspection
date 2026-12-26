@@ -31,8 +31,24 @@ async function dashboardText(h: Harness, sub: string, role: string): Promise<str
     const res = await app.request('/api/inspections/dashboard', { headers: { authorization: `Bearer ${token}` } }, h.env, exec.ctx);
     await exec.settle();
     expect(res.status).toBe(200);
+    const body = JSON.parse(await res.text()) as { data: Record<string, unknown> };
+    // Intentional contract change since the goldens were recorded: every row
+    // now carries `clientName` (the fixture seeds no client people, so it must
+    // be present and null) and an unpriced job's `price` is null instead of 0.
+    // Assert the new fields, then undo exactly that delta so the historical
+    // goldens still guard everything else byte-for-byte. A priced row turning
+    // null still fails (it becomes 0 against a golden amount), as does a wrong
+    // client name. The goldens themselves are never regenerated here — see
+    // __goldens__/README.md.
+    for (const bucket of ['needsAttention', 'today', 'thisWeek', 'later', 'recentReports', 'cancelled']) {
+        for (const row of (body.data[bucket] as Array<Record<string, unknown>>) ?? []) {
+            expect(row, `${bucket} row carries clientName`).toHaveProperty('clientName', null);
+            delete row.clientName;
+            if (row.price === null) row.price = 0;
+        }
+    }
     // Pretty-printed with the key order the response had.
-    return `${JSON.stringify(JSON.parse(await res.text()), null, 1)}\n`;
+    return `${JSON.stringify(body, null, 1)}\n`;
 }
 
 /**

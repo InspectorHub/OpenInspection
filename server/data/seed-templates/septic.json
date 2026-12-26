@@ -5,6 +5,56 @@
   "version": 2,
   "schema": {
     "schemaVersion": 2,
+    "ratingSystem": {
+      "name": "Inspected / Repair / Safety Hazard",
+      "levels": [
+        {
+          "id": "inspected",
+          "label": "Inspected",
+          "abbreviation": "I",
+          "color": "#10b981",
+          "severity": "good",
+          "isDefect": false,
+          "pausesAdvance": false
+        },
+        {
+          "id": "not_inspected",
+          "label": "Not Inspected",
+          "abbreviation": "NI",
+          "color": "#94a3b8",
+          "severity": "minor",
+          "isDefect": false,
+          "pausesAdvance": false
+        },
+        {
+          "id": "not_present",
+          "label": "Not Present",
+          "abbreviation": "NP",
+          "color": "#cbd5e1",
+          "severity": "minor",
+          "isDefect": false,
+          "pausesAdvance": false
+        },
+        {
+          "id": "repair",
+          "label": "Repair",
+          "abbreviation": "R",
+          "color": "#f97316",
+          "severity": "significant",
+          "isDefect": true,
+          "pausesAdvance": true
+        },
+        {
+          "id": "safety_hazard",
+          "label": "Safety Hazard",
+          "abbreviation": "SH",
+          "color": "#ef4444",
+          "severity": "significant",
+          "isDefect": true,
+          "pausesAdvance": true
+        }
+      ]
+    },
     "sections": [
       {
         "id": "system-records",

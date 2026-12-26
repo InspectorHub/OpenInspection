@@ -105,6 +105,29 @@ describe('dashboard rows — P-4 effective price (IA-131)', () => {
         expect(row?.price).toBe(8_000);
     });
 
+    it('reports no price — null, not $0 — when nothing has been priced yet', async () => {
+        // No invoice, no service lines, cached price 0: the inspection was
+        // created before its services were chosen. That is "not priced yet",
+        // and the row renders nothing for null instead of announcing "$0".
+        await seedInspection('i-unpriced');
+
+        const row = allRows(await svc.getDashboardBuckets(TENANT, ALL_INSPECTIONS)).find(r => r.id === 'i-unpriced');
+        expect(row?.price).toBeNull();
+    });
+
+    it('keeps $0 when a zero-value invoice says the job is free', async () => {
+        await seedInspection('i-free');
+        await testDb.insert(schema.invoices).values({
+            id: 'inv-free', tenantId: TENANT, inspectionId: 'i-free',
+            amountCents: 0,
+            lineItems: [{ description: 'Inspection', amountCents: 0 }],
+            createdAt: new Date(),
+        } as never);
+
+        const row = allRows(await svc.getDashboardBuckets(TENANT, ALL_INSPECTIONS)).find(r => r.id === 'i-free');
+        expect(row?.price).toBe(0);
+    });
+
     it('keeps the cached price when nothing higher exists', async () => {
         // The cache is still the tier of last resort — this guards against
         // "fixing" the bug by zeroing every row that has no invoice.

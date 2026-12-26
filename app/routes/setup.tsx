@@ -8,6 +8,7 @@ import { createApi } from "~/lib/api-client.server";
 import { makeSetupSchema } from "~/lib/forms/auth.schema";
 import { Input, Button, Checkbox } from "@core/shared-ui";
 import { m } from "~/paraglide/messages";
+import { safeReturnTo } from "../../server/lib/mcp/safe-return-to";
 import { useSubmitLatch } from "~/hooks/useSubmitLatch";
 
 export function meta() {
@@ -15,9 +16,14 @@ export function meta() {
 }
 
 export async function loader({ request, context }: Route.LoaderArgs) {
+  // A destination carried in from /login (e.g. an OAuth authorization started
+  // before first-run setup) resumes once setup creates the owner account.
+  const params = new URL(request.url).searchParams;
+  const returnTo = safeReturnTo(params.get("returnTo"), "");
+  const app = params.get("app") === "1";
   // If already authenticated, skip setup
   const token = await getToken(context, request);
-  if (token) return redirect("/inspections");
+  if (token) return redirect(returnTo || "/inspections");
 
   // Check if workspace is already set up
   try {
@@ -26,12 +32,16 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     const body = res.ok ? await res.json() : {};
     const d = ((body as Record<string, unknown>).data ?? {}) as Record<string, unknown>;
     if (d?.isSetUp) {
-      return redirect("/login");
+      const qs = new URLSearchParams();
+      if (returnTo) qs.set("returnTo", returnTo);
+      if (app) qs.set("app", "1");
+      const suffix = qs.toString();
+      return redirect(suffix ? `/login?${suffix}` : "/login");
     }
   } catch {
     // API unreachable — show setup form anyway
   }
-  return { ready: true };
+  return { ready: true, returnTo, app };
 }
 
 export async function action({ request, context }: Route.ActionArgs) {
@@ -73,7 +83,9 @@ export async function action({ request, context }: Route.ActionArgs) {
     const jwt = tokenMatch?.[1];
 
     if (jwt) {
-      return createSessionWithToken(context, jwt, "/inspections");
+      const carried = formData.get("returnTo");
+      const dest = safeReturnTo(typeof carried === "string" ? carried : null, "/inspections");
+      return createSessionWithToken(context, jwt, dest);
     }
 
     return submission.reply({ formErrors: [m.auth_setup_error_no_session()] });
@@ -87,7 +99,7 @@ export default function SetupPage() {
   const navigation = useNavigation();
   const latch = useSubmitLatch();
   const isSubmitting = navigation.state === "submitting";
-  useLoaderData<typeof loader>();
+  const { returnTo, app } = useLoaderData<typeof loader>();
 
   const [form, fields] = useForm({
     lastResult,
@@ -122,6 +134,8 @@ export default function SetupPage() {
           noValidate
           className="space-y-4"
         >
+          {returnTo ? <input type="hidden" name="returnTo" value={returnTo} /> : null}
+          {app ? <input type="hidden" name="app" value="1" /> : null}
           <Input
             id={fields.workspaceName.id}
             name={fields.workspaceName.name}

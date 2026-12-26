@@ -45,6 +45,7 @@ const TENANT = '11111111-1111-4111-8111-111111111111';
 
 const ZERO_COUNTS = {
     inspectionTemplatesSeeded: 0,
+    inspectionTemplatesUpgraded: 0,
     agreementTemplatesSeeded: 0,
     cannedCommentsSeeded: 0,
     eventTypesSeeded: 0,

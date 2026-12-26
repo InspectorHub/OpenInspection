@@ -29,6 +29,7 @@ const BUYER_AGENT = 'contact-buyer-agent-9c3';
 const INSP_LISTING = 'insp-9c3-listing';
 const INSP_BUYER = 'insp-9c3-buyer';
 const INSP_NONE = 'insp-9c3-none';
+const CLIENT = 'contact-client-9c3';
 
 const roleProfileId = (key: string) => `crp_${TENANT}_${key}`;
 
@@ -64,6 +65,7 @@ describe('InspectionAnalyticsService.getDashboardBuckets — agent attribution v
         await testDb.insert(schema.contacts).values([
             { id: LISTING_AGENT, tenantId: TENANT, type: 'agent', name: 'Lisa Listing', email: 'lisa@realty.example', createdAt: new Date() },
             { id: BUYER_AGENT, tenantId: TENANT, type: 'agent', name: 'Bob Buyer', email: 'bob@realty.example', createdAt: new Date() },
+            { id: CLIENT, tenantId: TENANT, type: 'client', name: 'Jane Buyer', email: 'jane@example.com', createdAt: new Date() },
         ]);
 
         // Only inspection_people carries agent attribution: the
@@ -89,6 +91,7 @@ describe('InspectionAnalyticsService.getDashboardBuckets — agent attribution v
         const people = new PeopleService({ DB: testD1.binding });
         await people.addPerson(TENANT, INSP_LISTING, LISTING_AGENT, roleProfileId('listing_agent'));
         await people.addPerson(TENANT, INSP_BUYER, BUYER_AGENT, roleProfileId('buyer_agent'));
+        await people.addPerson(TENANT, INSP_LISTING, CLIENT, roleProfileId('client'));
     });
 
     it('resolves agentName from the listing_agent inspection_people row', async () => {
@@ -119,5 +122,23 @@ describe('InspectionAnalyticsService.getDashboardBuckets — agent attribution v
         // "absent" both read as undefined.
         expect(Object.hasOwn(row!, 'agentName'), 'agentName key was omitted, not set to null').toBe(true);
         expect(row!.agentName).toBeNull();
+    });
+
+    it('resolves clientName from the primary-client inspection_people row', async () => {
+        // The list renders this name and its search matches on it. It was
+        // never projected, so every row read "No client" and searching the
+        // client's name found nothing.
+        const buckets = await svc.getDashboardBuckets(TENANT, ALL_INSPECTIONS);
+        const row = buckets.today.find(r => r.id === INSP_LISTING);
+        expect(row).toBeDefined();
+        expect(row!.clientName).toBe('Jane Buyer');
+    });
+
+    it('reports clientName as null — key PRESENT — when no client is recorded', async () => {
+        const buckets = await svc.getDashboardBuckets(TENANT, ALL_INSPECTIONS);
+        const row = buckets.today.find(r => r.id === INSP_NONE);
+        expect(row).toBeDefined();
+        expect(Object.hasOwn(row!, 'clientName'), 'clientName key was omitted, not set to null').toBe(true);
+        expect(row!.clientName).toBeNull();
     });
 });

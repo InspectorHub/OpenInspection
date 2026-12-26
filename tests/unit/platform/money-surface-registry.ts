@@ -50,6 +50,7 @@ export const MONEY_SURFACE: Record<string, Disposition> = {
 
     // The inspection record and the staff report payload document the order's price, deposit and discount; the handlers answer
     // through moneyView, so a caller without inspectionFees receives none of them.
+    'GET /api/inspections/dashboard': redact('inspectionFees', 'inspections/bulk.ts'),
     'GET /api/inspections/{id}': redact('inspectionFees', 'inspections/core.ts'),
     'POST /api/inspections': redact('inspectionFees', 'inspections/core.ts'),
     'GET /api/inspections/{id}/report-data': redact('inspectionFees', 'inspections/report-delivery.ts'),
@@ -134,7 +135,6 @@ export const MONEY_SURFACE: Record<string, Disposition> = {
  * money-write-guard.spec.ts. The spec checks that every path here still exists.
  */
 export const UNSCANNED_MONEY_SURFACE: Record<string, Disposition> = {
-    'GET /api/inspections/dashboard': redact('inspectionFees', 'inspections/bulk.ts'),
     'POST /api/inspections/{id}/clone': redact('inspectionFees', 'inspections/core.ts'),
     'PATCH /api/inspections/{id}': gate('inspectionFees', 'inspections/core.ts'),
     'GET /api/admin/export': redact('companyFinance', 'admin/admin-data.ts'),

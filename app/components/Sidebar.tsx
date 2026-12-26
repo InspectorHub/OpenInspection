@@ -70,7 +70,7 @@ export function Sidebar() {
         <img src={logoUrl} alt="" className="w-7 h-7 shrink-0" width={28} height={28} />
         {!collapsed && (
           <>
-            <span className="text-[14px] font-bold text-ih-fg-1 tracking-tight leading-tight truncate">{companyName}</span>
+            <span className="text-[14px] font-bold text-ih-fg-1 tracking-tight leading-tight min-w-0 truncate" title={companyName}>{companyName}</span>
             {/* Notices — the same bell + panel the client and agent portals
                 use (design §3.15). It was a link to /notifications; "sent to
                 me" is a glance, and the page stays for the full history. */}

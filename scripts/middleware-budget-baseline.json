@@ -6,8 +6,8 @@
   ],
   "globalMiddlewareUse": 12,
   "fanOutTotals": {
-    "files": 179,
-    "dollarMethods": 622,
+    "files": 180,
+    "dollarMethods": 623,
     "apiWorker": 11
   },
   "fanOut": {
@@ -37,6 +37,10 @@
     },
     "app/lib/dashboard-setup.server.ts": {
       "dollarMethods": 2,
+      "apiWorker": 0
+    },
+    "app/lib/first-run-setup.server.ts": {
+      "dollarMethods": 1,
       "apiWorker": 0
     },
     "app/lib/inspection-delete.server.ts": {
