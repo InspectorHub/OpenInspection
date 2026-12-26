@@ -410,7 +410,11 @@ describe('workflows: gitleaks', () => {
     const gitleaks = loadWorkflow('gitleaks.yml');
     // always(): a failed detection job must not leave this required check
     // skipped, which the merge queue can count as passing.
-    expect(gitleaks.jobs.gitleaks.if).toBe("always() && needs.changes.outputs.dependabot != 'true'");
+    // The result test is load-bearing: a Dependabot merge group writes
+    // dependabot=true and then fails detection, so the output alone would
+    // skip this job exactly when it must fail. A successful Dependabot
+    // pull-request detection still skips it.
+    expect(gitleaks.jobs.gitleaks.if).toBe("always() && (needs.changes.result != 'success' || needs.changes.outputs.dependabot != 'true')");
     const first = gitleaks.jobs.gitleaks.steps[0];
     expect(first.name).toBe('Fail if Dependabot detection did not succeed');
     expect(first.if).toBe("${{ needs.changes.result != 'success' }}");

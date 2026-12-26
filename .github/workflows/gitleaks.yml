@@ -118,10 +118,13 @@ jobs:
     needs: changes
     # always(): if detection failed, this required check must run and fail
     # (first step below), not be skipped -- a skipped required check can
-    # count as passing in the merge queue. On a Dependabot pull request
-    # detection succeeds with dependabot=true and this job stays skipped,
-    # which is the manual-dispatch model.
-    if: always() && needs.changes.outputs.dependabot != 'true'
+    # count as passing in the merge queue. The result test matters as well
+    # as the output: a Dependabot merge group writes dependabot=true and
+    # then fails, so the output alone would skip this job exactly when it
+    # must fail. On a Dependabot pull request detection succeeds with
+    # dependabot=true and this job stays skipped, which is the
+    # manual-dispatch model.
+    if: always() && (needs.changes.result != 'success' || needs.changes.outputs.dependabot != 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
