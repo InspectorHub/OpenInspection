@@ -71,6 +71,10 @@ describe('satisfiesRange', () => {
     expect(() => satisfiesRange('0.6.0', '0.6.0-rc.1')).toThrow(/unparseable/);
     expect(() => satisfiesRange('0.6.0-rc.1', '^0.6.0')).toThrow(/unparseable/);
     expect(satisfiesRange('0.6.0+build.1', '^0.6.0')).toBe(true);
+    expect(() => satisfiesRange('0.6.0+foo..bar', '^0.6.0')).toThrow(/unparseable/);
+    expect(() => satisfiesRange('0.6.0', '0.6.0+foo..bar')).toThrow(/unparseable/);
+    expect(() => satisfiesRange('0.6.0+.foo', '^0.6.0')).toThrow(/unparseable/);
+    expect(() => satisfiesRange('0.6.0+foo.', '^0.6.0')).toThrow(/unparseable/);
   });
 
   it('parses the complete range before evaluating it', () => {

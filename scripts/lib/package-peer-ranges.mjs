@@ -32,7 +32,7 @@
 
 /** Parse `1.2.3` (build metadata ignored, prerelease rejected) into [major, minor, patch]. */
 export function parseVersion(version) {
-    const m = /^v?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:\+[0-9A-Za-z.-]+)?$/.exec(String(version).trim());
+    const m = /^v?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/.exec(String(version).trim());
     if (!m) throw new Error(`unparseable version "${version}"`);
     return [Number(m[1]), Number(m[2]), Number(m[3])];
 }
@@ -51,7 +51,7 @@ export function compareVersions(a, b) {
  */
 function comparatorPredicate(token) {
     if (token === '*' || token === 'x' || token === 'X') return () => true;
-    const m = /^(\^|~|>=|<=|>|<|=)?v?(0|[1-9]\d*|x|X|\*)(?:\.(0|[1-9]\d*|x|X|\*))?(?:\.(0|[1-9]\d*|x|X|\*))?(?:\+[0-9A-Za-z.-]+)?$/.exec(token);
+    const m = /^(\^|~|>=|<=|>|<|=)?v?(0|[1-9]\d*|x|X|\*)(?:\.(0|[1-9]\d*|x|X|\*))?(?:\.(0|[1-9]\d*|x|X|\*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/.exec(token);
     if (!m) throw new Error(`unparseable range comparator "${token}"`);
     const [, op = '', rawMajor, rawMinor, rawPatch] = m;
     const wild = (v) => v === undefined || v === 'x' || v === 'X' || v === '*';
