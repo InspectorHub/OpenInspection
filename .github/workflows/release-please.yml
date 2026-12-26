@@ -1,21 +1,35 @@
 name: release-please
 
-# Automated versioning for self-hosters: release-please reads the Conventional
-# Commits landed on `main` and maintains two Release PRs — one for the app
-# version (tag `vX.Y.Z` + GitHub Release on merge) and one combined PR for
-# every pending npm package bump. The app opts out of the combined PR via
-# `separate-pull-requests: true` on the root package in
+# Manual release orchestration for maintainers: release-please reads the
+# Conventional Commits landed on `main` and maintains two Release PRs — one
+# for the app version (tag `vX.Y.Z` + GitHub Release on merge) and one
+# combined PR for every pending npm package bump. The app opts out of the
+# combined PR via `separate-pull-requests: true` on the root package in
 # release-please-config.json, so app and package release timing stay
-# independent. Both PRs edit .release-please-manifest.json, so whichever
-# merges first leaves the other stale; release-please refreshes the stale
-# PR only when a later push changes its release notes (no top-level
-# "always-update"), so an unrelated push does not necessarily regenerate it.
+# independent.
+#
+# Both PRs edit .release-please-manifest.json, so whichever merges first can
+# leave the other's branch stale. Top-level `"always-update": true` makes
+# release-please rewrite every open Release PR branch on each run, including
+# when its release notes did not change, so manifest skew like #625 cannot
+# linger. Because that rewrite pushes commits and re-triggers CI on those PRs,
+# this workflow has no push trigger: an admin/maintainer with write access
+# dispatches it by hand on `main` when ready to cut or refresh releases (the
+# `release` environment below is restricted to `main`; add required reviewers
+# there if admin approval is wanted).
 # See docs/operate/upgrade.md and the Versioning & Deprecation Policy in
 # CONTRIBUTING.md.
 
 on:
-  push:
-    branches: [main]
+  workflow_dispatch:
+
+# Two simultaneous dispatches would race rewriting the same Release PR
+# branches; queue them instead of cancelling an in-flight rewrite. Key the
+# group by ref so a dispatch on a non-main ref cannot queue ahead of a main
+# release run (the `release` environment rejects non-main jobs anyway).
+concurrency:
+  group: release-please-${{ github.ref }}
+  cancel-in-progress: false
 
 permissions:
   contents: write
