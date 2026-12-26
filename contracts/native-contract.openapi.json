@@ -1168,6 +1168,10 @@
                             "nullable": true,
                             "description": "The state or country whose rules this template is written to, or null when it is written to none"
                           },
+                          "createdAt": {
+                            "type": "number",
+                            "description": "When this template was created, epoch ms. Rows are newest first, with name and id breaking same-millisecond ties"
+                          },
                           "marketplaceLibraryId": {
                             "type": "string",
                             "nullable": true,
@@ -1198,6 +1202,7 @@
                           "retiredAt",
                           "retiredReason",
                           "jurisdiction",
+                          "createdAt",
                           "ratingReview"
                         ]
                       }

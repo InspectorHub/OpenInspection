@@ -43,7 +43,7 @@ function props(over: Partial<PublishModalProps> = {}): PublishModalProps {
 }
 
 const notifyBox = () => screen.getByLabelText(m.editor_publish_notify_client()) as HTMLInputElement;
-const publishBtn = () => screen.getByText("Publish Now").closest("button") as HTMLButtonElement;
+const publishBtn = () => screen.getByRole("button", { name: "Publish report" }) as HTMLButtonElement;
 
 describe("PublishModal - notify the client on republish", () => {
   it("is offered for a revision, unchecked by default", () => {
@@ -72,15 +72,20 @@ describe("PublishModal - notify the client on republish", () => {
     expect(onPublish).toHaveBeenCalledWith(false, { summary: "Fixed it.", notifyClient: true });
   });
 
-  it("carries the choice on BOTH buttons of the not-yet-complete footer", () => {
+  it("carries the choice whether or not mark-complete is ticked", () => {
     const onPublish = vi.fn();
     const view = render(<PM {...props({ onPublish, status: "scheduled" })} />);
     fireEvent.click(notifyBox());
-    fireEvent.click(screen.getByText("Just publish").closest("button") as HTMLButtonElement);
+    // The mark-complete box starts ticked; unticking publishes without it.
+    const markBox = screen.getByLabelText(m.editor_publish_mark_complete()) as HTMLInputElement;
+    expect(markBox.checked).toBe(true);
+    fireEvent.click(markBox);
+    fireEvent.click(publishBtn());
     expect(onPublish).toHaveBeenLastCalledWith(false, { notifyClient: true });
     view.rerender(<PM {...props({ onPublish, status: "scheduled", isSubmitting: true })} />);
     view.rerender(<PM {...props({ onPublish, status: "scheduled" })} />);
-    fireEvent.click(screen.getByText("Mark complete and publish").closest("button") as HTMLButtonElement);
+    fireEvent.click(screen.getByLabelText(m.editor_publish_mark_complete()));
+    fireEvent.click(publishBtn());
     expect(onPublish).toHaveBeenLastCalledWith(true, { notifyClient: true });
   });
 

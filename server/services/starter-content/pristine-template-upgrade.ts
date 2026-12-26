@@ -5,38 +5,46 @@
  * The bundled-content sweep inserts what is missing and stamps the
  * workspace current. That leaves one gap: a starter template seeded by an
  * older release keeps its old schema forever, because the name already
- * exists. When the seed itself changes in a way an untouched copy should
- * follow — here, the Information comments that used to be included by
- * default ("Roof covering appears serviceable with no visible defects")
- * no longer are, because a factual claim about a house nobody has
- * inspected yet must not start out checked — an untouched copy should
- * change too.
+ * exists and the stamp says the workspace is up to date. When the seed
+ * itself changes in a way an untouched copy should follow, the copy
+ * should change too. Two such changes are recognised here, and a copy
+ * may be behind on either or both:
  *
- * "Untouched" is proven, not guessed: the stored schema must be exactly
- * the current seed schema with the previous seed's default-on
- * Information entries switched back on (the id lists below, taken from
- * the previous seed), compared canonically so key order does not
- * matter. Anything else — an edited comment, a renamed section, a
- * default the author switched on themselves, a schema an older seed
- * wrote that differs in any other way — is not provably pristine and is
- * left exactly as it is. The cost of a false negative is the status quo
- * (the copy keeps its pre-checked Information comments until the owner
- * edits them); the cost of a false positive would be silently
- * overwriting a customer's template, so the comparison errs strict.
+ *   - the seed now embeds the rating system that matches its own rating
+ *     words, so opening the template no longer asks for its standard to
+ *     be confirmed;
+ *   - the Information comments that used to be included by default
+ *     ("Roof covering appears serviceable with no visible defects") no
+ *     longer are, because a factual claim about a house nobody has
+ *     inspected yet must not start out checked.
  *
- * The one key the comparison sets aside is `ratingSystem`: a copy may
- * carry an embedded standard the current seed does not (or the reverse,
- * once the seeds embed theirs), and that difference alone says nothing
- * about whether the comments were touched. When both sides carry one
- * they must agree, and the upgrade preserves the stored one — this
- * upgrade is about comment defaults, never about replacing a rating
- * standard a workspace is using.
+ * "Untouched" is proven, not guessed: apart from `ratingSystem`, the
+ * stored schema must be exactly the current seed schema, or exactly the
+ * current seed with the previous seed's default-on Information entries
+ * switched back on (the id lists below, taken from that seed), compared
+ * canonically so key order does not matter. Anything else — an edited
+ * comment, a renamed section, a default the author switched on
+ * themselves, a schema an older seed wrote that differs in any other
+ * way — is not provably pristine and is left exactly as it is. The cost
+ * of a false negative is the status quo (the copy keeps its pre-checked
+ * Information comments, or keeps asking for its rating standard to be
+ * confirmed, until the owner edits it); the cost of a false positive
+ * would be silently overwriting a customer's template, so the
+ * comparison errs strict.
+ *
+ * `ratingSystem` is judged separately, because it is also a choice a
+ * workspace can make for a template. A copy with none gains the seed's.
+ * A copy carrying the seed's own is simply current on that axis. A copy
+ * carrying a different embedded standard is never given the seed's
+ * instead: if its Information defaults are still the old ones it is
+ * upgraded for those alone, preserving its standard; if they are
+ * already current there is nothing to do.
  */
 
 /** Information entry ids the previous seed shipped as `default: true`,
  *  per starter template name. This list is the proof's other half: a
- *  stored copy is pristine only if switching exactly these back on in
- *  the current seed reproduces it byte for byte (canonically). */
+ *  stored copy is behind on comment defaults only if switching exactly
+ *  these back on in the current seed reproduces it (canonically). */
 const PREVIOUS_DEFAULT_INFORMATION_IDS: Record<string, readonly string[]> = {
     'Mold Inspection': ['ri_basement_mold_ok', 'ri_attic_mold_ok', 'ri_crawlspace_ok', 'ri_living_ok', 'ri_roof_leak_ok', 'ri_plumb_leak_ok', 'ri_grading_ok', 'ri_coil_ok', 'ri_drain_pan_ok', 'ri_ductwork_ok', 'ri_b_efflorescence_ok', 'ri_b_humidity_ok', 'ri_k_under_sink_ok', 'ri_bath_caulk_ok', 'ri_bath_vent_ok'],
     'New Construction Final Walkthrough': ['ri_siding_ok', 'ri_paint_ext_ok', 'ri_roof_visible_ok', 'ri_grading_ok', 'ri_walkways_ok', 'ri_drywall_ok', 'ri_paint_int_ok', 'ri_flooring_ok', 'ri_trim_ok', 'ri_doors_ok', 'ri_cabinets_ok', 'ri_countertops_ok', 'ri_appliances_ok', 'ri_caulk_ok', 'ri_hvac_op_ok', 'ri_water_heat_ok', 'ri_outlets_ok', 'ri_fixtures_ok', 'ri_smoke_ok', 'ri_co_ok', 'ri_handrails_ok', 'ri_punch_critical_ok', 'ri_punch_cosmetic_ok', 'ri_warranty_ok'],
@@ -66,9 +74,9 @@ function asRecord(value: unknown): SchemaRecord | null {
         : null;
 }
 
-/** The seed schema as the previous release shipped it: the listed
- *  Information entries default-on again. Deep-cloned; the seed object
- *  itself is never mutated. */
+/** The seed schema as it shipped before the Information defaults were
+ *  switched off: the listed entries default-on again. Deep-cloned; the
+ *  seed object itself is never mutated. */
 function previousSeedSchema(seedSchema: SchemaRecord, ids: ReadonlySet<string>): SchemaRecord {
     const clone = JSON.parse(JSON.stringify(seedSchema)) as SchemaRecord;
     const sections = Array.isArray(clone.sections) ? clone.sections : [];
@@ -89,36 +97,45 @@ function previousSeedSchema(seedSchema: SchemaRecord, ids: ReadonlySet<string>):
 }
 
 /**
- * Whether `storedSchema` is a pristine copy of the previous seed of the
+ * Whether `storedSchema` is a pristine copy of an earlier seed of the
  * template named `templateName`, and if so the schema it should be
- * upgraded to (the current seed, preserving a stored embedded rating
- * system). Null when the copy is current already, was edited, or cannot
- * be proven untouched — which is what makes the sweep idempotent.
+ * upgraded to. Null when the copy is current already, was edited, or
+ * cannot be proven untouched — which is what makes the sweep idempotent.
  */
-export function pristineDefaultUpgrade(
+export function pristineTemplateUpgrade(
     templateName: string,
     storedSchema: unknown,
     seedSchema: unknown,
 ): SchemaRecord | null {
-    const ids = PREVIOUS_DEFAULT_INFORMATION_IDS[templateName];
-    if (!ids) return null;
     const stored = asRecord(storedSchema);
     const seed = asRecord(seedSchema);
     if (!stored || !seed) return null;
-    // Both sides carrying an embedded standard must carry the same one;
-    // a different standard is a choice the workspace made, not a copy
-    // nobody touched.
-    if ('ratingSystem' in stored && 'ratingSystem' in seed
-        && canonical(stored.ratingSystem) !== canonical(seed.ratingSystem)) {
-        return null;
-    }
-    const previous = previousSeedSchema(seed, new Set(ids));
-    const storedComparable = { ...stored };
-    const previousComparable = { ...previous };
-    delete storedComparable.ratingSystem;
-    delete previousComparable.ratingSystem;
-    if (canonical(storedComparable) !== canonical(previousComparable)) return null;
+
+    const withoutRatingSystem = (schema: SchemaRecord): SchemaRecord => {
+        const comparable = { ...schema };
+        delete comparable.ratingSystem;
+        return comparable;
+    };
+    const storedComparable = canonical(withoutRatingSystem(stored));
+    const defaultsCurrent = storedComparable === canonical(withoutRatingSystem(seed));
+    const ids = PREVIOUS_DEFAULT_INFORMATION_IDS[templateName];
+    const defaultsBehind = !defaultsCurrent && ids !== undefined
+        && storedComparable
+            === canonical(withoutRatingSystem(previousSeedSchema(seed, new Set(ids))));
+    if (!defaultsCurrent && !defaultsBehind) return null;
+
+    const storedHasStandard = 'ratingSystem' in stored;
+    const seedHasStandard = 'ratingSystem' in seed;
+    const sameStandard = storedHasStandard && seedHasStandard
+        && canonical(stored.ratingSystem) === canonical(seed.ratingSystem);
+    // A different embedded standard is the workspace's choice. With the
+    // comment defaults already current there is nothing left to upgrade;
+    // behind on defaults, upgrade those and preserve the standard.
+    if (storedHasStandard && !sameStandard && defaultsCurrent) return null;
+    // Current on both axes: nothing to do.
+    if (defaultsCurrent && (sameStandard || storedHasStandard === seedHasStandard)) return null;
+
     const upgraded: SchemaRecord = { ...seed };
-    if ('ratingSystem' in stored) upgraded.ratingSystem = stored.ratingSystem;
+    if (storedHasStandard && !sameStandard) upgraded.ratingSystem = stored.ratingSystem;
     return upgraded;
 }

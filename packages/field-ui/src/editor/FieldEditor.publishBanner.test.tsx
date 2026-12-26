@@ -54,9 +54,9 @@ describe.each<[number, string]>([[390, "phone"], [834, "tablet"], [1280, "deskto
     await screen.findAllByText("Flashing condition");
     const button = await screen.findByTestId("banner-publish");
     expect(calls.at(-1)).toEqual({ locked: false });
-    expect(screen.queryByText(m.editor_publish_title())).toBeNull();
+    expect(screen.queryByRole("heading", { name: m.editor_publish_title() })).toBeNull();
     fireEvent.click(button);
-    expect(await screen.findByText(m.editor_publish_title())).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: m.editor_publish_title() })).toBeTruthy();
   });
 
   it("(control) shows nothing when the host supplies none", async () => {

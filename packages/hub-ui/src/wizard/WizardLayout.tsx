@@ -22,6 +22,7 @@ export function WizardLayout({
     stepIdx,
     stepLabel,
     blockedReason,
+    nextLabel,
     busy = false,
     isLastStep,
     onBack,
@@ -36,6 +37,8 @@ export function WizardLayout({
     stepLabel: (step: WizardStepId) => string;
     /** Why Next is disabled, or null when it is not. */
     blockedReason: string | null;
+    /** Overrides the Next label (never Create's), e.g. confirming an empty selection. */
+    nextLabel?: string;
     /**
      * A submit is in flight. The button goes dead and spins rather
      * than sitting there looking untouched while nothing visibly happens — that
@@ -143,7 +146,7 @@ export function WizardLayout({
                                         className="h-3.5 w-3.5 rounded-full border-2 border-current border-t-transparent animate-spin"
                                     />
                                 )}
-                                {isLastStep ? messages.new_inspection_create() : messages.common_next()}
+                                {isLastStep ? messages.new_inspection_create() : nextLabel ?? messages.common_next()}
                             </Button>
                         </div>
                     </div>

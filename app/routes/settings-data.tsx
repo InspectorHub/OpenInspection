@@ -26,7 +26,10 @@ export async function action({ request, context }: Route.ActionArgs) {
     const res = await api.admin.data["install-bundled-content"].$post();
     if (!res.ok) return { ok: false as const };
     const body = (await res.json()) as { data?: Record<string, number> };
-    // One number, not ten: the operator's question is "did anything arrive?".
+    // One number, not ten: the operator's question is "did anything arrive?"
+    // (new items, pristine starter templates upgraded, and refreshed
+    // marketplace-library rows; the banner copy says "installed or updated"
+    // for that reason).
     // Zero is a real answer and the copy says so rather than looking inert.
     const added = Object.values(body.data ?? {}).reduce((sum, n) => sum + n, 0);
     return { ok: true as const, added };

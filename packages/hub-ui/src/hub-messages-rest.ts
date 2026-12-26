@@ -178,6 +178,7 @@ export interface HubMessagesSecondHalf {
   newinsp_review_heading: () => string;
   newinsp_review_holiday_label: () => string;
   newinsp_review_services: () => string;
+  newinsp_review_services_none: () => string;
   newinsp_review_template: () => string;
   newinsp_review_when: () => string;
   newinsp_schedule_date_label: () => string;
@@ -186,6 +187,9 @@ export interface HubMessagesSecondHalf {
   newinsp_schedule_holiday_block_generic: () => string;
   newinsp_schedule_time_label: () => string;
   newinsp_schedule_time_zone_hint: (params: { zone: string | number }) => string;
+  newinsp_schedule_time_zone_unset: (params: { zone: string | number }) => string;
+  newinsp_schedule_time_zone_settings: () => string;
+  newinsp_services_continue_without: () => string;
   newinsp_services_label: () => string;
   newinsp_services_load_failed_what: () => string;
   newinsp_services_price_aria: (params: { name: string | number }) => string;
@@ -193,6 +197,7 @@ export interface HubMessagesSecondHalf {
   newinsp_services_total: () => string;
   newinsp_team_inspector_label: () => string;
   newinsp_team_inspector_ph: () => string;
+  newinsp_template_recommended: () => string;
   newinsp_team_mode_label: () => string;
   newinsp_team_select_option: () => string;
   newinsp_team_solo: () => string;

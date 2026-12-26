@@ -92,26 +92,32 @@ export function DashboardInspectionRow({
     transitionStatus(insp.id, status);
   };
   return (
-    <div className="flex items-center gap-2 px-4 py-3 hover:bg-ih-bg-muted transition-colors group">
+    <div className="flex items-start sm:items-center gap-2 px-4 py-3 hover:bg-ih-bg-muted transition-colors group">
       <input
         type="checkbox"
         checked={isSelected}
         onChange={() => toggleSelect(insp.id)}
-        className="accent-ih-primary shrink-0"
+        className="accent-ih-primary shrink-0 mt-1 sm:mt-0"
       />
       <Link
         to={`/inspections/${insp.id}`}
         className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-0 flex-1 min-w-0"
       >
-        <div className="min-w-0">
+        <div className="flex-1 min-w-0">
           {isColumnVisible("propertyAddress") && (
-            <p className="text-[13px] font-medium text-ih-fg-1 line-clamp-2 sm:line-clamp-none sm:truncate">
+            <p
+              className="text-[13px] font-medium text-ih-fg-1 line-clamp-2 sm:line-clamp-none sm:truncate"
+              title={insp.address || insp.propertyAddress || undefined}
+            >
               {insp.address || insp.propertyAddress || m.dashboard_row_no_address()}
             </p>
           )}
           <div className="flex items-center gap-2 mt-0.5 flex-wrap">
             {isColumnVisible("clientName") && (
-              <span className="text-[11px] text-ih-fg-3">
+              <span
+                className="text-[11px] text-ih-fg-3 min-w-0 max-w-full truncate"
+                title={insp.clientName || undefined}
+              >
                 {insp.clientName || m.dashboard_row_no_client()}
               </span>
             )}

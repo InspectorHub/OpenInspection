@@ -28,12 +28,13 @@ import { NO_STARTER_CONTENT, STARTER_CONTENT_VERSION } from '../../services/star
  * carries schema (`db:migrate -- remote` is in the deploy chain) and code, and
  * carried no content at all. This is the missing third thing.
  *
- * WHAT IT DOES NOT DO. The skip check is by NAME, so this ADDS what is new —
- * and a renamed row does not match, so it comes back as a second copy. The
- * one refresh: a starter template copy proven untouched is moved to the
- * current seed schema (see pristine-template-upgrade.ts); anything the
- * workspace edited is never overwritten. The UI copy says "install what's
- * new" for that reason; do not retitle it "sync".
+ * WHAT IT DOES NOT DO. The skip check is by NAME, so this ADDS what is new and
+ * does not refresh what exists — with one exception: a starter template copy
+ * proven untouched is moved to the current seed schema (see
+ * pristine-template-upgrade.ts); a copy the workspace edited is never
+ * overwritten. A renamed row does not match, so it comes back as a second
+ * copy. The UI copy says "install what's new" for that reason; do not retitle
+ * it "sync".
  *
  * Deliberately NOT gated on deployment mode: both modes need it, and both
  * already call this seeder with this signature. Deliberately NOT mounted under
@@ -44,7 +45,7 @@ const StarterContentInstallResponseSchema = z.object({
     success: z.literal(true),
     data: z.object({
         inspectionTemplatesSeeded:  z.number().describe('New inspection templates inserted.'),
-        inspectionTemplatesUpgraded: z.number().describe('Existing starter template copies proven untouched and moved to the current seed schema. Edited copies are never overwritten.'),
+        inspectionTemplatesUpgraded: z.number().describe('Existing starter templates proven untouched and moved to the current seed schema. A template the workspace edited is never overwritten.'),
         agreementTemplatesSeeded:   z.number().describe('New agreement templates inserted.'),
         cannedCommentsSeeded:       z.number().describe('New canned comments inserted.'),
         eventTypesSeeded:           z.number().describe('New event types inserted.'),
@@ -59,10 +60,9 @@ const StarterContentInstallResponseSchema = z.object({
         contractorTypesSeeded:      z.number().describe('New contractor types inserted.'),
         servicesSeeded:             z.number().describe('New sellable services inserted.'),
     }).describe(
-        'Counts of rows ADDED — plus rows refreshed to this release: global catalogue rows '
-        + 'whose pack moved, and starter template copies proven untouched. All zero means '
-        + 'nothing was added and no copy was eligible for refresh; edited copies stay as '
-        + 'the workspace left them.',
+        'Counts of rows ADDED — plus pristine starter templates upgraded and, for the global '
+        + 'catalogue, rows refreshed to this release. All zero means the workspace already had '
+        + 'everything this release ships.',
     ),
 }).openapi('StarterContentInstallResponse');
 
@@ -78,11 +78,11 @@ const installBundledContentRoute = createRoute(withMcpMetadata({
     responses: {
         200: {
             content: { 'application/json': { schema: StarterContentInstallResponseSchema } },
-            description: 'Counts of what was added, plus pristine starter copies refreshed. Edited content is never overwritten.',
+            description: 'Counts of what was added, plus pristine starter templates upgraded. Nothing the workspace edited is refreshed.',
         },
     },
     operationId: 'installBundledContent',
-    description: 'Idempotently adds the bundled starter content (templates, agreements, canned comments, event types, tags, repair items, rating systems, contractor types, services) this workspace does not already have. Matching is by name, so a renamed row is re-added under its original name; the only existing rows updated are starter template copies proven untouched, which move to the current seed schema.',
+    description: 'Idempotently adds the bundled starter content (templates, agreements, canned comments, event types, tags, repair items, rating systems, contractor types, services) this workspace does not already have. Matching is by name; existing rows are not updated, except a starter template copy proven untouched, which is moved to the current seed schema. A renamed row is re-added under its original name.',
 }, { scopes: ['admin'], tier: 'extended' }));
 
 const app = createApiRouter();

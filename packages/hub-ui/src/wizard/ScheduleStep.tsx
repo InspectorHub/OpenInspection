@@ -16,6 +16,8 @@ export function ScheduleStep({
   locale,
   renderConflictLink,
   onOpenConflict,
+  timeZoneDeclared = true,
+  timeZoneSettingsHref,
 }: {
   date: string;
   setDate: (v: string) => void;
@@ -41,6 +43,10 @@ export function ScheduleStep({
    * assume UTC while the inspector assumed their own clock.
    */
   timeZone: string;
+  /** False when nobody declared a zone and `timeZone` is this device's own: warn, never block. */
+  timeZoneDeclared?: boolean;
+  /** Where "Set timezone" goes. Absent: the warning carries no link. */
+  timeZoneSettingsHref?: string;
 }) {
   const messages = useHubMessages();
   const holidayEffect = holiday?.effect ?? "none";
@@ -58,6 +64,19 @@ export function ScheduleStep({
         <input type="time" value={time} onChange={(e) => setTime(e.target.value)} className="w-full h-9 px-3 rounded-md border border-ih-border bg-ih-bg-card text-[16px] focus:shadow-ih-focus outline-none" />
         <p className="mt-1.5 text-[11px] text-ih-fg-3">{messages.newinsp_schedule_time_zone_hint({ zone: timeZone })}</p>
       </div>
+      {!timeZoneDeclared && (
+        <Banner tone="warn">
+          {messages.newinsp_schedule_time_zone_unset({ zone: timeZone })}
+          {timeZoneSettingsHref && (
+            <>
+              {" "}
+              <a href={timeZoneSettingsHref} className="font-bold underline underline-offset-2 hover:no-underline">
+                {messages.newinsp_schedule_time_zone_settings()}
+              </a>
+            </>
+          )}
+        </Banner>
+      )}
       {holidayEffect === "advisory" && holidayName && (
         <Banner tone="warn">
           {messages.newinsp_schedule_holiday_advisory({ name: holidayName })}

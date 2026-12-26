@@ -37,8 +37,14 @@
  *      `contact_role_profiles` is the example that made this visible — a People
  *      section with no role to assign, on a deployment where nothing had
  *      failed.
+ *
+ * c4 — the starter seeds embed the rating system matching their own
+ *      rating words.
+ * c5 — the starter seeds' Information comments no longer start out
+ *      included by default. (Both changes were prepared against c3 in
+ *      parallel; c4 shipped first, so this one is c5.)
  */
-export const STARTER_CONTENT_VERSION = 'c4';
+export const STARTER_CONTENT_VERSION = 'c5';
 
 /**
  * The stamp of a workspace created without the bundled content, at the operator's

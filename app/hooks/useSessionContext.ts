@@ -199,6 +199,19 @@ export function useCompanyTimeZone(): string {
  * server's calendar bucketing matches) and NOT for business records (use
  * `useCompanyTimeZone`, which does not vary per viewer).
  */
+/**
+ * Whether the scheduling zone was actually declared — the viewer's own
+ * override, or a company zone other than the UTC sentinel nobody chose.
+ * False means `useSchedulingTimeZone` fell back to this device's zone, and
+ * surfaces that name the zone should say so rather than calling it the
+ * workspace timezone.
+ */
+export function useSchedulingTimeZoneDeclared(): boolean {
+  const ctx = useSessionContext();
+  if (ctx?.user.timezone) return true;
+  return Boolean(ctx?.branding.defaultTimezone && ctx.branding.defaultTimezone !== "UTC");
+}
+
 export function useSchedulingTimeZone(): string {
   const ctx = useSessionContext();
   if (ctx?.user.timezone) return ctx.user.timezone;

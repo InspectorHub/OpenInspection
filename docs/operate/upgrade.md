@@ -369,13 +369,13 @@ An upgrade moves three things automatically. Starter content is the fourth thing
 
 Starter content — inspection templates, the agreement template, canned comments, event types, tags, repair items, rating systems, contractor types, services — is seeded when a company is **created**, and `/setup` refuses to run again once a user exists. So a release that ships a new template does not deliver it to a company that already exists. After upgrading, an **owner** picks it up from **Settings → Data → Install what's new** (`POST /api/admin/data/install-bundled-content`). This works in both deployment modes.
 
-The action **adds; it never updates**. Items are matched by name, so:
+The action **adds; it does not overwrite your edits**. Items are matched by name, so:
 
 - content this release ships that your company does not have is inserted;
-- anything already present is left exactly as it is — a revised bundled template does **not** overwrite your copy;
+- anything already present is left exactly as it is — a revised bundled template does **not** overwrite your copy. The one exception: a starter template copy you have never edited is moved to the current bundled schema (for example to gain the rating system that matches its rating words). If the copy differs from the bundled original in any way, it is treated as yours and left alone;
 - a bundled item you **renamed** no longer matches, so it comes back as a second copy under its original name.
 
-Running it twice is safe: the second run inserts nothing.
+Running it twice is safe: the second run inserts and upgrades nothing.
 
 ---
 

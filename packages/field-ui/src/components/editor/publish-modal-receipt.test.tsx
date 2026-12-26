@@ -82,7 +82,7 @@ describe("PublishModal — what the dialog claims publishing does", () => {
     const { container } = render(<PM {...props()} />);
     const text = container.textContent ?? "";
     expect(text).toContain("records a new version");
-    expect(text).toContain("does not send the report itself");
+    expect(text).toContain("does not email the report itself");
     expect(text).toContain("send it from the inspection");
   });
 });
@@ -100,7 +100,7 @@ describe("PublishModal — the receipt", () => {
     expect(screen.getByText("Report published")).toBeTruthy();
     expect(screen.getByText(/Nothing has been emailed by this step/)).toBeTruthy();
     // The same sentence the dialog showed before the click.
-    expect(screen.getByText(/does not send the report itself/)).toBeTruthy();
+    expect(screen.getByText(/does not email the report itself/)).toBeTruthy();
   });
 
   it("an UNCHANGED publish prints only the unchanged sentence: no 'final / new version' line, no 'nothing emailed' line", () => {
@@ -123,18 +123,32 @@ describe("PublishModal — the receipt", () => {
     expect(screen.queryByText("Nothing to publish")).toBeNull();
   });
 
-  it("offers the next step as a link to this inspection's page", () => {
-    const { container } = publishThen();
-    const link = container.querySelector("a") as HTMLAnchorElement;
-    expect(link.textContent).toContain("Go to the inspection");
+  it("offers View report and Send report as the next steps", () => {
+    publishThen({ reportViewHref: "/report-view/acme/abc123", canSendReport: true });
+    const view = screen.getByRole("link", { name: "View report" });
     // Raw attribute, not `.href` — the DOM would resolve that to an absolute URL.
-    expect(link.getAttribute("href")).toBe("/inspections/abc123");
+    expect(view.getAttribute("href")).toBe("/report-view/acme/abc123");
+    const send = screen.getByRole("link", { name: "Send report" });
+    expect(send.getAttribute("href")).toBe("/inspections/abc123?send=1");
+    // The dialog chrome has its own Close (the x); the footer one is the second.
+    expect(screen.getAllByRole("button", { name: "Close" }).length).toBe(2);
   });
 
-  it("states the next step without a link when the address is not the editor's", () => {
+  it("falls back to the publish answer's report address for View report", () => {
+    publishThen({ publishedReportUrl: "/report/acme/abc123", canSendReport: true });
+    expect(screen.getByRole("link", { name: "View report" }).getAttribute("href")).toBe("/report/acme/abc123");
+  });
+
+  it("offers no Send report to a viewer who may not send", () => {
+    publishThen({ reportViewHref: "/report-view/acme/abc123", canSendReport: false });
+    expect(screen.getByRole("link", { name: "View report" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Send report" })).toBeNull();
+  });
+
+  it("states the next step without a Send link when the address is not the editor's", () => {
     // Degrading to words beats a button that navigates somewhere wrong: the path
-    // is the only thing this dialog can derive the inspection id from.
-    const { container } = publishThen({ editorPath: "/somewhere/else" });
+    // is the only thing this dialog can derive the inspection page from.
+    const { container } = publishThen({ editorPath: "/somewhere/else", canSendReport: true });
     expect(screen.getByText("Report published")).toBeTruthy();
     expect(container.querySelector("a")).toBeNull();
   });

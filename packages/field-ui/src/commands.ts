@@ -155,9 +155,11 @@ export interface CommandDataMap {
   'autofill-property-facts': { facts: Record<string, unknown> | null; reason: AutofillReason | null };
   /**
    * `unchangedSinceVersion` is the version still current when the server found nothing changed and so published nothing
-   * (no new version, no notices); null for a real publish.
+   * (no new version, no notices); null for a real publish. `reportUrl` is the
+   * address the publish endpoint answered with; null when the host's answer
+   * carried none. Both are carried, never dropped between layers.
    */
-  'publish': { unchangedSinceVersion: number | null };
+  'publish': { unchangedSinceVersion: number | null; reportUrl: string | null };
   /** The composite-keyed slice for the editor to merge. */
   'load-scope': { scope: string; results: ResultMap };
   /** `coverUrl` is null when the upload response carried none. */

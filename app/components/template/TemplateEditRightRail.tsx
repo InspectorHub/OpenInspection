@@ -103,7 +103,7 @@ export function TemplateEditRightRail(props: TemplateEditRightRailProps) {
               )}
 
               {rightRail === "preview" && selectedItem && (
-                <ItemPreviewPanel selectedItem={selectedItem} categoryColor={categoryColor} />
+                <ItemPreviewPanel selectedItem={selectedItem} standardLevels={standardLevels} categoryColor={categoryColor} />
               )}
             </div>
           </aside>

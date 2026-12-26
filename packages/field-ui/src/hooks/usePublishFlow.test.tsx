@@ -138,13 +138,14 @@ describe('usePublishFlow.publish', () => {
     expect(hook.result.current.unchangedSinceVersion).toBeNull();
     act(() => { void hook.result.current.publish(false, {}, false); });
     await flush();
-    answer(0, { ok: true, data: { unchangedSinceVersion: 4 } });
+    answer(0, { ok: true, data: { unchangedSinceVersion: 4, reportUrl: '/report/acme/insp-1' } });
     await flush();
     expect(hook.result.current.unchangedSinceVersion).toBe(4);
+    expect(hook.result.current.publishedReportUrl).toBe('/report/acme/insp-1');
     act(() => { void hook.result.current.publish(false, {}, false); });
     await flush();
     expect(hook.result.current.unchangedSinceVersion).toBeNull();
-    answer(1, { ok: true, data: { unchangedSinceVersion: null } });
+    answer(1, { ok: true, data: { unchangedSinceVersion: null, reportUrl: null } });
     await flush();
     expect(hook.result.current.unchangedSinceVersion).toBeNull();
   });

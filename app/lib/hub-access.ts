@@ -121,3 +121,17 @@ export function hubAccess({ role, status, reportStatus, moneyCollected, mayAct, 
     canTurnGateOff: false,
   };
 }
+
+/**
+ * Whether arriving with `?send=1` (the publish receipt's Send report link)
+ * should open the send dialog by itself. Only for a viewer who may send, and
+ * only once the report is actually published — the dialog's own automation
+ * double-send warning then applies exactly as for a hand-opened send.
+ */
+export function shouldAutoOpenSendReport(args: {
+  sendParam: string | null;
+  canSendReport: boolean;
+  reportPublished: boolean;
+}): boolean {
+  return args.sendParam === "1" && args.canSendReport && args.reportPublished;
+}

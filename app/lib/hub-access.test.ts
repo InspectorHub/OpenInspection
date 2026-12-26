@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { canSendReportFor, hubAccess, inspectionStartedForView, mayActOnThisInspection, meAccessFromBody } from "~/lib/hub-access";
+import { canSendReportFor, hubAccess, inspectionStartedForView, mayActOnThisInspection, meAccessFromBody, shouldAutoOpenSendReport } from "~/lib/hub-access";
 
 const open = { status: "scheduled", reportStatus: "in_progress", moneyCollected: false, mayAct: true, statusBeforeCancel: null };
 
@@ -88,5 +88,15 @@ describe("meAccessFromBody", () => {
 
     it("CONTROL - a failed profile call resolves to the narrowest answer", () => {
         expect(meAccessFromBody(null)).toMatchObject({ scheduleOthers: false, canPublishCap: false, isAdmin: false, userId: null });
+    });
+});
+
+describe("shouldAutoOpenSendReport", () => {
+    it("opens only for ?send=1, a viewer who may send, and a published report", () => {
+        expect(shouldAutoOpenSendReport({ sendParam: "1", canSendReport: true, reportPublished: true })).toBe(true);
+        expect(shouldAutoOpenSendReport({ sendParam: null, canSendReport: true, reportPublished: true })).toBe(false);
+        expect(shouldAutoOpenSendReport({ sendParam: "0", canSendReport: true, reportPublished: true })).toBe(false);
+        expect(shouldAutoOpenSendReport({ sendParam: "1", canSendReport: false, reportPublished: true })).toBe(false);
+        expect(shouldAutoOpenSendReport({ sendParam: "1", canSendReport: true, reportPublished: false })).toBe(false);
     });
 });

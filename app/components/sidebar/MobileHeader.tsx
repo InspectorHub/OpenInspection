@@ -14,11 +14,11 @@ export function MobileHeader() {
   return (
     <>
       <div className="lg:hidden sticky top-0 z-40 bg-ih-bg-card border-b border-ih-border px-4 py-3 flex items-center justify-between">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 min-w-0">
           <img src={logoUrl} alt="" className="w-8 h-8 shrink-0" width={32} height={32} />
-          <span className="text-lg font-extrabold text-ih-fg-1 tracking-tight">{companyName}</span>
+          <span className="text-lg font-extrabold text-ih-fg-1 tracking-tight min-w-0 truncate" title={companyName}>{companyName}</span>
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1 shrink-0">
           {/* Same bell as the desktop sidebar and the other two portals. */}
           <StaffNoticeBell />
           <button onClick={() => setMenuOpen(true)} className="p-2 rounded-ih-button text-ih-fg-2 hover:bg-ih-bg-muted hover:text-ih-primary-text transition-colors" aria-label={m.nav_action_open_menu()}>

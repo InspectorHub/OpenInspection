@@ -14,7 +14,7 @@ import { createTestDb, setupSchema } from '../db';
 
 import { lazyD1 } from '../helpers/d1-binding';
 const testD1 = lazyD1();
-import { seedStarterContent } from '../../../server/services/starter-content.service';
+import { seedStarterContent, INSPECTION_TEMPLATES } from '../../../server/services/starter-content.service';
 import { seedInspectionTemplates } from '../../../server/services/starter-content/seed-inspection-templates';
 import { CONTRACTOR_TYPES } from '../../../server/services/starter-content/fixtures/contractor-types';
 import { DEFECT_TRADES } from '@core/field-ui/shared/defect-fields.types';
@@ -73,6 +73,7 @@ describe('seedStarterContent', () => {
 
         // Second call inserts nothing — every fixture row was already present.
         expect(second.inspectionTemplatesSeeded).toBe(0);
+        expect(second.inspectionTemplatesUpgraded).toBe(0);
         expect(second.agreementTemplatesSeeded).toBe(0);
         expect(second.cannedCommentsSeeded).toBe(0);
         expect(second.eventTypesSeeded).toBe(0);
@@ -222,6 +223,22 @@ describe('seedStarterContent', () => {
             expect(second.inspectionTemplatesUpgraded).toBe(0);
         });
 
+        it('upgrades a copy behind on both changes: defaults on, no rating system', async () => {
+            // Seeded before either change: Information assertions
+            // default-on and no embedded rating system. One upgrade
+            // brings it to the current seed on both axes.
+            const { ratingSystem: _embedded, ...oldest } =
+                previousResidentialSchema() as SeedSchema & { ratingSystem?: unknown };
+            await insertResidential(oldest);
+            const result = await seedStarterContent(testD1.binding, tenantId);
+            expect(result.inspectionTemplatesUpgraded).toBe(1);
+            const stored = await storedResidential();
+            expect(stored.schema).toEqual(residentialSeed.schema);
+            expect(defaultInformationCount(stored.schema)).toBe(0);
+            const second = await seedStarterContent(testD1.binding, tenantId);
+            expect(second.inspectionTemplatesUpgraded).toBe(0);
+        });
+
         it('never overwrites an edited copy', async () => {
             const edited = previousResidentialSchema();
             itemsOf(edited)[0]!.tabs!.information[0]!.comment = 'Our own words.';
@@ -276,5 +293,111 @@ describe('seedStarterContent', () => {
             expect(stored.schema.ratingSystem).toEqual(withStandard.ratingSystem);
             expect(defaultInformationCount(stored.schema)).toBe(0);
         });
+    });
+
+    it('upgrades a pristine pre-rating-system starter copy, keeps an edited one, and is idempotent', async () => {
+        // Two starter templates as an older release seeded them: the current
+        // seed schema without the embedded rating system. One is untouched;
+        // the other carries a workspace edit, so it is no longer provably
+        // pristine and must not be overwritten.
+        const [pristineSeed, editedSeed] = INSPECTION_TEMPLATES;
+        const withoutRatingSystem = (seed: (typeof INSPECTION_TEMPLATES)[number]) => {
+            const { ratingSystem: _embedded, ...rest } =
+                seed.schema as Record<string, unknown>;
+            return rest;
+        };
+        const editedSchema = {
+            ...withoutRatingSystem(editedSeed!),
+            description: 'Edited by the workspace',
+        };
+        const now = new Date();
+        await testDb.insert(schema.templates).values([
+            {
+                id: 'tpl-pristine', tenantId, name: pristineSeed!.name, version: 1,
+                schema: withoutRatingSystem(pristineSeed!), createdAt: now,
+            },
+            {
+                id: 'tpl-edited', tenantId, name: editedSeed!.name, version: 3,
+                schema: editedSchema, createdAt: now,
+            },
+        ]);
+
+        const first = await seedStarterContent(testD1.binding, tenantId);
+        expect(first.inspectionTemplatesUpgraded).toBe(1);
+        // The other five starter templates were missing and inserted.
+        expect(first.inspectionTemplatesSeeded).toBe(INSPECTION_TEMPLATES.length - 2);
+
+        const rows = await testDb.select({
+            id: schema.templates.id, version: schema.templates.version,
+            schema: schema.templates.schema,
+        }).from(schema.templates).where(eq(schema.templates.tenantId, tenantId)).all();
+        const pristine = rows.find(r => r.id === 'tpl-pristine');
+        const edited = rows.find(r => r.id === 'tpl-edited');
+        // Pristine copy now carries the seed's embedded rating system, in
+        // place (same row), with the version moved like any template update.
+        expect(pristine?.schema).toEqual(pristineSeed!.schema);
+        expect((pristine?.schema as Record<string, unknown>).ratingSystem).toBeDefined();
+        expect(pristine?.version).toBe(2);
+        // Edited copy is byte-for-byte what the workspace had.
+        expect(edited?.schema).toEqual(editedSchema);
+        expect(edited?.version).toBe(3);
+
+        // Sweep idempotence: a second run upgrades nothing and changes
+        // neither row — the upgraded copy is current, the edited copy is
+        // still not provably pristine.
+        const second = await seedStarterContent(testD1.binding, tenantId);
+        expect(second.inspectionTemplatesUpgraded).toBe(0);
+        expect(second.inspectionTemplatesSeeded).toBe(0);
+        const after = await testDb.select({
+            id: schema.templates.id, version: schema.templates.version,
+            schema: schema.templates.schema,
+        }).from(schema.templates).where(eq(schema.templates.tenantId, tenantId)).all();
+        expect(after.find(r => r.id === 'tpl-pristine')).toEqual(pristine);
+        expect(after.find(r => r.id === 'tpl-edited')).toEqual(edited);
+    });
+
+    it('upgrades the pristine copy even when an edited duplicate shares its name', async () => {
+        // Duplicate template names are allowed. The edited duplicate must
+        // not shadow the pristine original from the upgrade check.
+        const [seed] = INSPECTION_TEMPLATES;
+        const { ratingSystem: _embedded, ...oldSchema } =
+            seed!.schema as Record<string, unknown>;
+        const now = new Date();
+        await testDb.insert(schema.templates).values([
+            {
+                id: 'tpl-dup-edited', tenantId, name: seed!.name, version: 2,
+                schema: { ...oldSchema, description: 'Edited duplicate' }, createdAt: now,
+            },
+            {
+                id: 'tpl-dup-pristine', tenantId, name: seed!.name, version: 1,
+                schema: oldSchema, createdAt: now,
+            },
+        ]);
+
+        const result = await seedStarterContent(testD1.binding, tenantId);
+        expect(result.inspectionTemplatesUpgraded).toBe(1);
+        const rows = await testDb.select({
+            id: schema.templates.id, schema: schema.templates.schema,
+        }).from(schema.templates).where(eq(schema.templates.tenantId, tenantId)).all();
+        expect(rows.find(r => r.id === 'tpl-dup-pristine')?.schema).toEqual(seed!.schema);
+        expect(rows.find(r => r.id === 'tpl-dup-edited')?.schema)
+            .toEqual({ ...oldSchema, description: 'Edited duplicate' });
+    });
+
+    it('does not upgrade a pristine copy the workspace chose a rating system for', async () => {
+        const [seed] = INSPECTION_TEMPLATES;
+        const { ratingSystem: _embedded, ...oldSchema } =
+            seed!.schema as Record<string, unknown>;
+        await testDb.insert(schema.templates).values({
+            id: 'tpl-chosen', tenantId, name: seed!.name, version: 1,
+            schema: oldSchema, ratingSystemId: 'workspace-rating-system',
+            createdAt: new Date(),
+        });
+
+        const result = await seedStarterContent(testD1.binding, tenantId);
+        expect(result.inspectionTemplatesUpgraded).toBe(0);
+        const row = await testDb.select({ schema: schema.templates.schema })
+            .from(schema.templates).where(eq(schema.templates.id, 'tpl-chosen')).get();
+        expect(row?.schema).toEqual(oldSchema);
     });
 });

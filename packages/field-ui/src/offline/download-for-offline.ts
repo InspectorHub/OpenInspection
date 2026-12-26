@@ -137,3 +137,34 @@ export async function downloadForOffline(
         );
     });
 }
+
+/**
+ * The not-downloaded banner's dismissal, remembered per inspection on this
+ * device. What is stored is the state the dismissal was made in — online or
+ * not, core payload cached or not, photos cached of total — so the banner
+ * stays away while nothing has changed and returns when the state does
+ * (signal lost, more photos added, a partial download). The download entry
+ * itself is never dismissed; only the banner is.
+ */
+export function offlineBannerState(status: OfflineCopyStatus, online: boolean): string {
+    return `${online ? 'online' : 'offline'}:${status.inspectionCached ? 'core' : 'no-core'}:${status.photosCached}/${status.photosTotal}`;
+}
+
+const dismissalKey = (inspectionId: string) => `oi:offline-banner-dismissed:${inspectionId}`;
+
+export function readOfflineBannerDismissal(inspectionId: string): string | null {
+    try {
+        return typeof localStorage === 'undefined' ? null : localStorage.getItem(dismissalKey(inspectionId));
+    } catch {
+        return null;
+    }
+}
+
+export function writeOfflineBannerDismissal(inspectionId: string, state: string): void {
+    try {
+        if (typeof localStorage !== 'undefined') localStorage.setItem(dismissalKey(inspectionId), state);
+    } catch {
+        // Storage refused (private mode, quota): the dismissal then lasts
+        // only for this mount, which the caller also keeps in state.
+    }
+}
