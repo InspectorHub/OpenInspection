@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, type useFetcher } from "react-router";
 import { useHumanGatedSubmit } from "~/components/OutboundVerification";
 import { Modal, Button, Checkbox, Textarea } from "@core/shared-ui";
@@ -74,9 +74,9 @@ export function PublishReportModal({
    */
   autoSign: boolean;
   /**
-   * #506 — whether the on-site work is already marked complete. When it is
-   * not, the footer offers "Mark complete and publish" beside "Publish
-   * report", mirroring the editor modal's two-button footer.
+   * Whether the on-site work is already marked complete. When it is not,
+   * the footer offers a default-ticked "Mark complete" box beside Cancel
+   * and "Publish report", mirroring the editor modal's footer.
    */
   orderCompleted: boolean;
   /**
@@ -167,7 +167,11 @@ export function PublishReportModal({
   // default submit action runs — and the gate's macrotask before the re-fire
   // leaves further margin. (A ref + onClick write was tried first and the
   // probe showed the value never moved: the write raced the submit.)
-  const [markComplete, setMarkComplete] = useState(false);
+  // Marking the on-site work complete is the usual end of a job, so the box
+  // starts ticked every time the dialog opens; unticking publishes without
+  // it. The editor's publish dialog makes the same default.
+  const [markComplete, setMarkComplete] = useState(true);
+  useEffect(() => { if (open) setMarkComplete(true); }, [open]);
   return (
     <Modal
       open={open}
@@ -175,31 +179,26 @@ export function PublishReportModal({
       title={m.hub_publish_title()}
       footer={
         <>
-          <Button variant="ghost" size="sm" onClick={onClose}>
+          {!orderCompleted && (
+            <div className="mr-auto flex items-center">
+              <Checkbox
+                label={m.editor_publish_mark_complete()}
+                checked={markComplete}
+                onChange={(e) => setMarkComplete(e.target.checked)}
+              />
+            </div>
+          )}
+          <Button variant="ghost" onClick={onClose}>
             {m.common_cancel()}
           </Button>
           <Button
             variant="primary"
-            size="sm"
             type="submit"
             form={FORM_ID}
             pending={submitting}
-            onClick={() => setMarkComplete(false)}
           >
             {submitting ? m.hub_publish_pending() : m.hub_publish_submit()}
           </Button>
-          {!orderCompleted && (
-            <Button
-              variant="secondary"
-              size="sm"
-              type="submit"
-              form={FORM_ID}
-              pending={submitting}
-              onClick={() => setMarkComplete(true)}
-            >
-              {submitting ? m.hub_publish_pending() : m.editor_publish_mark_complete_and_publish()}
-            </Button>
-          )}
         </>
       }
     >
@@ -218,7 +217,7 @@ export function PublishReportModal({
         }}
       >
         <input type="hidden" name="intent" value="publish" />
-        <input type="hidden" name="markComplete" value={markComplete ? "true" : "false"} />
+        <input type="hidden" name="markComplete" value={!orderCompleted && markComplete ? "true" : "false"} />
         {blockingCount > 0 && (onShowBlockers ? (
           <button
             type="button"
@@ -291,27 +290,25 @@ export function PublishReportModal({
             unchecked-by-default box the editor's PublishModal does. A first
             publish, and a republish after a retract, keep the sentence above:
             the rules decide, and there is no box to tick. */}
-        {noticeChoice ? (
-          <>
-            <p className="rounded-md border border-ih-border bg-ih-bg-muted px-3 py-2 text-[12px] text-ih-fg-2">
-              {m.report_publish_body_delivery_amendment()}
-            </p>
-            <Checkbox
-              name="notifyClient"
-              label={m.editor_publish_notify_client()}
-              defaultChecked={false}
-            />
-          </>
-        ) : (
-          <p
-            data-testid="publish-notify-automation"
-            className="rounded-md border border-ih-border bg-ih-bg-muted px-3 py-2 text-[12px] text-ih-fg-2"
-          >
-            {m.hub_publish_notify_automation()}{" "}
-            <Link to="/settings/automations" className="font-bold text-ih-primary hover:underline">
-              {m.hub_publish_notify_automation_link()}
-            </Link>
-          </p>
+        {/* The same two lines the editor's publish dialog shows: what
+            publishing achieves, and that it emails nothing by itself. */}
+        <p className="text-[13px] text-ih-fg-3" data-testid={noticeChoice ? undefined : "publish-notify-automation"}>
+          {m.report_publish_body_finalize()}
+          <span className="block mt-2">
+            {noticeChoice ? m.report_publish_body_delivery_amendment() : m.report_publish_body_delivery()}{" "}
+            {!noticeChoice && (
+              <Link to="/settings/automations" className="font-bold text-ih-primary hover:underline">
+                {m.hub_publish_notify_automation_link()}
+              </Link>
+            )}
+          </span>
+        </p>
+        {noticeChoice && (
+          <Checkbox
+            name="notifyClient"
+            label={m.editor_publish_notify_client()}
+            defaultChecked={false}
+          />
         )}
 
         {/* #506 — the signature/payment gate checkboxes are GONE. They posted

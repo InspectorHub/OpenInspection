@@ -473,34 +473,37 @@ describe("PublishReportModal — one set of publish options (#506)", () => {
         expect((box as HTMLInputElement).checked).toBe(true);
     });
 
-    it("offers no mark-complete button once the work is complete", async () => {
+    it("offers no mark-complete box once the work is complete", async () => {
         renderModal(0, { orderCompleted: true });
         expect(await screen.findByRole("button", { name: /^publish report$/i })).toBeTruthy();
-        expect(screen.queryByRole("button", { name: /mark complete/i })).toBeNull();
+        expect(screen.queryByRole("checkbox", { name: /mark complete/i })).toBeNull();
     });
 
-    it("offers mark-complete beside publish while the work is open", async () => {
+    it("offers a default-ticked mark-complete box while the work is open", async () => {
         renderModal(0, { orderCompleted: false });
         expect(await screen.findByRole("button", { name: /^publish report$/i })).toBeTruthy();
-        expect(await screen.findByRole("button", { name: /mark complete and publish/i })).toBeTruthy();
+        const box = await screen.findByRole("checkbox", { name: /mark complete/i });
+        expect((box as HTMLInputElement).checked).toBe(true);
     });
 
-    it("posts markComplete=true from the mark-complete button", async () => {
+    it("posts markComplete=true by default while the work is open", async () => {
         const onSubmitted = vi.fn();
         renderModalWithFetcher({ orderCompleted: false }, (data) => {
             onSubmitted(Object.fromEntries(data.entries()));
         });
-        const button = await screen.findByRole("button", { name: /mark complete and publish/i });
+        const button = await screen.findByRole("button", { name: /^publish report$/i });
         fireEvent.click(button);
         await waitFor(() => expect(onSubmitted).toHaveBeenCalled());
         expect(onSubmitted).toHaveBeenCalledWith(expect.objectContaining({ markComplete: "true" }));
     });
 
-    it("posts markComplete=false from the just-publish button", async () => {
+    it("posts markComplete=false when the box is unticked", async () => {
         const onSubmitted = vi.fn();
         renderModalWithFetcher({ orderCompleted: false }, (data) => {
             onSubmitted(Object.fromEntries(data.entries()));
         });
+        const box = await screen.findByRole("checkbox", { name: /mark complete/i });
+        fireEvent.click(box);
         const button = await screen.findByRole("button", { name: /^publish report$/i });
         fireEvent.click(button);
         await waitFor(() => expect(onSubmitted).toHaveBeenCalled());

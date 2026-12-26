@@ -16,6 +16,15 @@ import type { HolidayCheck, ScheduleConflict } from "./useWizardSchedule";
 export interface WizardPorts {
   /** The zone the Schedule step names and the typed time is read in. */
   schedulingTimeZone: string;
+  /**
+   * Whether anybody actually declared that zone (the viewer's own, or the
+   * workspace's), as opposed to the host falling back to this device's zone
+   * because none is set. False shows a warning on the Schedule step — never
+   * a block. Absent reads as declared, so hosts that cannot tell stay quiet.
+   */
+  schedulingTimeZoneDeclared?: boolean;
+  /** Where "Set timezone" goes when none is declared. Absent: no link. */
+  timeZoneSettingsHref?: string;
   /** The viewer's display locale (conflict times, renewal note). */
   displayLocale: string;
   /** The viewer's display zone (renewal note). */

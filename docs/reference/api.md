@@ -589,13 +589,15 @@ does not exist.)
 ---
 
 #### `GET /api/inspections/templates`
-List all inspection templates for the tenant.
+List all inspection templates for the tenant, newest first; name and id break
+same-millisecond ties, so the order is deterministic. Each row carries
+`createdAt` (epoch ms).
 
 **Response:**
 ```json
 {
   "templates": [
-    { "id": "template-id", "name": "Standard Home Inspection", "version": 1 }
+    { "id": "template-id", "name": "Standard Home Inspection", "version": 1, "createdAt": 1767225600000 }
   ]
 }
 ```

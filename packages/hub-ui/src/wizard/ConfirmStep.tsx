@@ -25,6 +25,8 @@ export function ConfirmStep({
     time,
     setTime,
     timeZone,
+    timeZoneDeclared,
+    timeZoneSettingsHref,
     conflicts,
     holiday,
     locale,
@@ -46,6 +48,8 @@ export function ConfirmStep({
     time: string;
     setTime: (v: string) => void;
     timeZone: string;
+    timeZoneDeclared?: boolean;
+    timeZoneSettingsHref?: string;
     conflicts?: ScheduleConflict[];
     holiday?: HolidayCheck;
     locale: string;
@@ -101,6 +105,8 @@ export function ConfirmStep({
                     renderConflictLink={renderConflictLink}
                     onOpenConflict={onOpenConflict}
                     timeZone={timeZone}
+                    timeZoneDeclared={timeZoneDeclared}
+                    timeZoneSettingsHref={timeZoneSettingsHref}
                 />
             </section>
 

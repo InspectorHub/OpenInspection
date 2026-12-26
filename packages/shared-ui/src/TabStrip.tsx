@@ -20,7 +20,10 @@ export function TabStrip({ tabs, activeId, onChange, orientation = "horizontal" 
       className={cn(
         vertical
           ? "flex flex-col items-stretch border-l border-ih-border"
-          : "flex flex-wrap items-center border-b border-ih-border",
+          : // One line that scrolls sideways, never a wrap and never a
+            // truncated label: filter tabs on a narrow desktop kept breaking
+            // onto a second row (or squeezing) instead of scrolling.
+            "flex flex-nowrap items-center overflow-x-auto border-b border-ih-border",
       )}
     >
       {tabs.map((tab) => (
@@ -34,7 +37,7 @@ export function TabStrip({ tabs, activeId, onChange, orientation = "horizontal" 
                     ? "border-ih-primary text-ih-primary-text"
                     : "border-transparent text-ih-fg-3 hover:text-ih-fg-1"
                 }`
-              : `inline-flex items-center gap-1.5 px-3.5 py-2.5 border-b-2 text-[13px] font-bold transition-all ${
+              : `inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 px-3.5 py-2.5 border-b-2 text-[13px] font-bold transition-all ${
                   activeId === tab.id
                     ? "border-ih-primary text-ih-primary-text"
                     : "border-transparent text-ih-fg-3 hover:text-ih-fg-1"

@@ -62,6 +62,24 @@ export interface PublishModalProps {
  noticeChoice?: boolean;
  /** Set when the server answered the last publish as unchanged: the version still current. The receipt says nothing was published. */
  unchangedSinceVersion?: number | null;
+ /**
+  * The host's report-view address for this inspection (the same channel the
+  * editor header's preview uses), offered as "View report" on the receipt.
+  * Null or absent hides it unless `publishedReportUrl` supplies an address.
+  */
+ reportViewHref?: string | null;
+ /**
+  * The report address the publish endpoint answered with, carried through
+  * every layer instead of dropped. The receipt's fallback "View report"
+  * target when the host gave no report-view address.
+  */
+ publishedReportUrl?: string | null;
+ /**
+  * Whether this viewer may send the report from the inspection page. The
+  * receipt's primary "Send report" link appears only when they may — a
+  * control the next page would refuse is a dead end. Absent hides it.
+  */
+ canSendReport?: boolean;
  /** Whether to auto-sign the report on publish. */
  autoSign: boolean;
  /** Handler for the auto-sign checkbox. */
@@ -84,7 +102,7 @@ export interface PublishModalProps {
  clientPrefersTranslation?: boolean;
 }
 
-export function PublishModal({ open, inspectionId, progress, status, publishError, readinessUnavailable = false, onViewWaitingUploads, isSubmitting, onClose, onPublish, autoSign, onAutoSignToggle, isAmendment, noticeChoice = false, unchangedSinceVersion = null, coolingUnlockAtMs, courtesyTranslationEnabled = false, courtesyTranslationLocale = "es-419", clientPrefersTranslation = false }: PublishModalProps) {
+export function PublishModal({ open, inspectionId, progress, status, publishError, readinessUnavailable = false, onViewWaitingUploads, isSubmitting, onClose, onPublish, autoSign, onAutoSignToggle, isAmendment, noticeChoice = false, unchangedSinceVersion = null, reportViewHref = null, publishedReportUrl = null, canSendReport = false, coolingUnlockAtMs, courtesyTranslationEnabled = false, courtesyTranslationLocale = "es-419", clientPrefersTranslation = false }: PublishModalProps) {
  // The order lifecycle does not gate publishing (report and order axes are
  // independent). When the on-site work is not yet marked complete, offer an
  // advisory choice — do both, or just publish — but never block.
@@ -133,6 +151,10 @@ export function PublishModal({ open, inspectionId, progress, status, publishErro
  // notify box is: producing a translation spends money, and a default that
  // spends it is a decision the product made on somebody's behalf.
  const [translate, setTranslate] = useState(false);
+ // Marking the on-site work complete is the usual end of a job, so the box
+ // starts ticked every time the dialog opens; unticking publishes without it.
+ // The hub's publish dialog makes the same default.
+ const [markComplete, setMarkComplete] = useState(true);
  const extras = (): PublishExtras => ({
   ...(isAmendment && summary.trim() ? { summary: summary.trim() } : {}),
   ...(noticeChoice && notifyClient ? { notifyClient: true } : {}),
@@ -143,7 +165,7 @@ export function PublishModal({ open, inspectionId, progress, status, publishErro
   * first publish, so the live props no longer say what was submitted. `null` until something is submitted.
   */
  const [submitted, setSubmitted] = useState<{ choice: boolean; notify: boolean } | null>(null);
- useEffect(() => { if (!open) { setNotifyClient(false); setTranslate(false); } }, [open]);
+ useEffect(() => { if (!open) { setNotifyClient(false); setTranslate(false); } else { setMarkComplete(true); } }, [open]);
  const [receiptOpen, setReceiptOpen] = useState(false);
  // Two clicks in one frame both run before `isSubmitting` has rendered. The caller can also decline
  // before it submits (the human check is dismissed), which never raises `isSubmitting`, so the latch
@@ -188,30 +210,23 @@ export function PublishModal({ open, inspectionId, progress, status, publishErro
  onClose={onClose}
  title={m.editor_publish_title()}
  footer={
- notCompleted ? (
  <>
- <Button variant="ghost" onClick={onClose}>{m.common_cancel()}</Button>
- <Button
- variant="secondary"
- pending={isSubmitting}
- onClick={() => publish(false)}
- >{isSubmitting ? m.editor_publish_publishing() : m.editor_publish_just_publish()}</Button>
- <Button
- variant="primary"
- pending={isSubmitting}
- onClick={() => publish(true)}
- >{isSubmitting ? m.editor_publish_publishing() : m.editor_publish_mark_complete_and_publish()}</Button>
- </>
- ) : (
- <>
+ {notCompleted && (
+ <div className="mr-auto flex items-center">
+ <Checkbox
+ label={m.editor_publish_mark_complete()}
+ checked={markComplete}
+ onChange={(e) => setMarkComplete(e.target.checked)}
+ />
+ </div>
+ )}
  <Button variant="ghost" onClick={onClose}>{m.common_cancel()}</Button>
  <Button
  variant="primary"
  pending={isSubmitting}
- onClick={() => publish(false)}
- >{isSubmitting ? m.editor_publish_publishing() : m.editor_publish_now()}</Button>
+ onClick={() => publish(notCompleted && markComplete)}
+ >{isSubmitting ? m.hub_publish_pending() : m.hub_publish_submit()}</Button>
  </>
- )
  }
  >
  <p className="text-[13px] text-ih-fg-3">
@@ -253,16 +268,6 @@ export function PublishModal({ open, inspectionId, progress, status, publishErro
  <Banner tone="warn" className="mt-3 text-[12px]">
  {m.editor_publish_readiness_unavailable()}
  </Banner>
- )}
- <div className="mt-4 p-3 rounded-lg bg-ih-bg-muted text-[12px] space-y-1">
- <div className="flex justify-between"><span className="text-ih-fg-3">{m.editor_publish_stat_items_rated()}</span><span className="font-bold">{progress.rated}/{progress.total}</span></div>
- <div className="flex justify-between"><span className="text-ih-fg-3">{m.editor_publish_stat_completion()}</span><span className="font-bold">{progress.pct}%</span></div>
- <div className="flex justify-between"><span className="text-ih-fg-3">{m.editor_publish_stat_status()}</span><span className="font-bold uppercase">{status}</span></div>
- </div>
- {notCompleted && (
- <p className="mt-3 text-[12px] text-ih-fg-3">
- {m.editor_publish_not_completed_prompt()}
- </p>
  )}
  {publishError && (
  <div role="alert" className="mt-4 p-3 rounded-lg bg-ih-bad/10 border border-ih-bad/30 text-[12px] text-ih-bad font-medium">
@@ -333,12 +338,20 @@ export function PublishModal({ open, inspectionId, progress, status, publishErro
  footer={
   <>
   <Button variant="ghost" onClick={() => setReceiptOpen(false)}>{m.common_close()}</Button>
-  {inspectionHref && (
-   /* A real anchor, not a Button with an onClick: the next step is a
-      navigation, and it should middle-click and open in a new tab like
-      every other link (see buttonClasses in shared-ui). */
-   <a className={buttonClasses({ variant: "primary", size: "md" })} href={inspectionHref}>
-   {m.report_publish_receipt_goto()}
+  {(reportViewHref ?? publishedReportUrl) && (
+   /* Real anchors, not Buttons with onClicks: both next steps are
+      navigations, and they should middle-click and open in a new tab like
+      every other link (see buttonClasses in shared-ui). View opens beside
+      the receipt; Send replaces the editor with the inspection page, whose
+      send dialog opens itself from `?send=1` — where the automation
+      double-send warning already lives. */
+   <a className={buttonClasses({ variant: "secondary", size: "md" })} href={reportViewHref ?? publishedReportUrl ?? undefined} target="_blank" rel="noreferrer">
+   {m.inspections_hub_action_view_report()}
+   </a>
+  )}
+  {inspectionHref && canSendReport && (
+   <a className={buttonClasses({ variant: "primary", size: "md" })} href={`${inspectionHref}?send=1`}>
+   {m.inspections_hub_report_send()}
    </a>
   )}
   </>

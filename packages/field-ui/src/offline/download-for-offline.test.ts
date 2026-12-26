@@ -9,7 +9,10 @@ import {
     collectPhotoKeys,
     coreOfflineUrls,
     downloadForOffline,
+    offlineBannerState,
     offlineCopyStatus,
+    readOfflineBannerDismissal,
+    writeOfflineBannerDismissal,
 } from './download-for-offline';
 
 afterEach(() => {
@@ -88,5 +91,24 @@ describe('downloadForOffline', () => {
         vi.stubGlobal('navigator', { serviceWorker: { controller: null } });
         const result = await downloadForOffline('insp-1', ['/a']);
         expect(result).toEqual({ ok: false, cached: 0, total: 1, reason: 'no-service-worker' });
+    });
+});
+
+describe('offline banner dismissal', () => {
+    const status = { supported: true, inspectionCached: false, photosCached: 1, photosTotal: 3 };
+
+    it('persists per inspection, and the state changes when the situation does', () => {
+        const store = new Map<string, string>();
+        vi.stubGlobal('localStorage', {
+            getItem: (k: string) => store.get(k) ?? null,
+            setItem: (k: string, v: string) => { store.set(k, v); },
+        });
+        writeOfflineBannerDismissal('insp-1', offlineBannerState(status, true));
+        expect(readOfflineBannerDismissal('insp-1')).toBe(offlineBannerState(status, true));
+        expect(readOfflineBannerDismissal('insp-2')).toBeNull();
+        // Losing signal, or another photo arriving, is a new state: the
+        // stored dismissal no longer matches and the banner returns.
+        expect(offlineBannerState(status, false)).not.toBe(readOfflineBannerDismissal('insp-1'));
+        expect(offlineBannerState({ ...status, photosTotal: 4 }, true)).not.toBe(readOfflineBannerDismissal('insp-1'));
     });
 });

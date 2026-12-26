@@ -64,6 +64,8 @@ export function ReviewPanel({
     holidayEffect = "none",
     holidayName = null,
     conflictCount = 0,
+    servicesEmpty = false,
+    servicesTotalVisible = false,
     onJump,
     dateTimeFormat,
 }: {
@@ -84,6 +86,14 @@ export function ReviewPanel({
     holidayName?: string | null;
     /** Overlapping inspections for the chosen slot (advisory, never blocking). */
     conflictCount?: number;
+    /**
+     * A service catalogue exists and none is selected. Empty is allowed, but
+     * it is stated as a warning row rather than omitted, so Create is never
+     * pressed over a $0.00 nobody noticed. `servicesTotalVisible` adds the
+     * $0.00 only for viewers who may see prices.
+     */
+    servicesEmpty?: boolean;
+    servicesTotalVisible?: boolean;
     onJump: (step: WizardStepId) => void;
     /** The viewer's locale + date/time shape, supplied by the host. */
     dateTimeFormat: InspectionDateTimeFormat;
@@ -154,6 +164,16 @@ export function ReviewPanel({
                 {summary.agent && (
                     <ReviewRow label={messages.newinsp_review_agent()} value={summary.agent} {...row("people")} />
                 )}
+                {servicesEmpty && !summary.services && (
+                    <ReviewRow
+                        label={messages.newinsp_review_services()}
+                        value={servicesTotalVisible
+                            ? `${messages.newinsp_review_services_none()} · ${formatPriceCents(0)}`
+                            : messages.newinsp_review_services_none()}
+                        tone="warn"
+                        {...row("services")}
+                    />
+                )}
                 {summary.services && (
                     <ReviewRow
                         label={messages.newinsp_review_services()}
@@ -171,7 +191,7 @@ export function ReviewPanel({
             </div>
             {/* Before anything has been entered, the panel is a heading over one
                 row — say what it is for instead of looking broken. */}
-            {!summary.address && !summary.template && !summary.client && !summary.services && (
+            {!summary.address && !summary.template && !summary.client && !summary.services && !servicesEmpty && (
                 <p className="mt-2 text-[12px] text-ih-fg-2">{messages.newinsp_review_empty_hint()}</p>
             )}
         </aside>

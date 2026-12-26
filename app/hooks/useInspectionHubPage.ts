@@ -23,6 +23,7 @@ import { createWebPublishReadiness } from "~/lib/field/web-publish-readiness";
 import { type PublishNoticeChoice } from "~/components/inspector-portal/PublishNotice";
 import { useHubPickers } from "~/hooks/useHubPickers";
 import { canSendReportFor, hubAccess, mayActOnThisInspection } from "~/lib/hub-access";
+import { useSendReportParam } from "~/hooks/useSendReportParam";
 import { m } from "~/paraglide/messages";
 import { useModalFetcher } from "~/hooks/useModalFetcher";
 import { useSignOnSite } from "~/hooks/useSignOnSite";
@@ -239,6 +240,12 @@ export function useInspectionHubPage(data: HubLoaderData) {
 
   // Shipped-to-client: gates the header "View report" link and the card body.
   const reportShipped = isReportShipped(hub);
+
+  useSendReportParam({
+    canSendReport,
+    reportPublished: reportShipped,
+    openSendReport: () => setSendReportOpen(true),
+  });
   // A published report open for "Edit and republish": clients still read its latest version (its version count is that number).
   const primaryReport = hub.reports?.find((r) => r.kind === "primary");
   const primaryEditingAgain = reportShipped && primaryReport?.editingAgain === true;

@@ -44,6 +44,8 @@ export interface TemplateOption {
   /** The state or country this template is written to, or null for none. Decides
    *  picker order, never availability — see `app/lib/template-order.ts`. */
   jurisdiction?: string | null;
+  /** Epoch ms created, for the picker's deterministic order. */
+  createdAt?: number | null;
 }
 
 /** Service option for the New Inspection wizard Services step (B-8). */

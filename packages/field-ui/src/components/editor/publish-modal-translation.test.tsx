@@ -50,7 +50,7 @@ function props(over: Partial<PublishModalProps> = {}): PublishModalProps {
 }
 
 const translateBox = () => screen.getByLabelText(m.courtesy_translation_publish_optin()) as HTMLInputElement;
-const publishBtn = () => screen.getByText("Publish Now").closest("button") as HTMLButtonElement;
+const publishBtn = () => screen.getByRole("button", { name: "Publish report" }) as HTMLButtonElement;
 
 describe("PublishModal - courtesy translation opt-in (#506)", () => {
   it("is offered when the workspace may produce a translation, unchecked by default", () => {

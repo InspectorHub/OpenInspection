@@ -58,7 +58,7 @@ function attemptFinishes(view: View, over: Partial<PublishModalProps>) {
 }
 
 const reasonBox = () => screen.getByPlaceholderText(/Corrected the roof rating/i);
-const publishBtn = () => screen.getByText("Publish Now").closest("button") as HTMLButtonElement;
+const publishBtn = () => screen.getByRole("button", { name: "Publish report" }) as HTMLButtonElement;
 
 describe("PublishModal — the revision reason", () => {
   it("asks what changed when the next publish is a revision", () => {
@@ -99,19 +99,20 @@ describe("PublishModal — the revision reason", () => {
     expect(onPublish).toHaveBeenLastCalledWith(false, {});
   });
 
-  it("carries the reason on BOTH buttons of the not-yet-complete footer", () => {
-    // That footer offers "Just publish" and "Mark complete and publish". The
-    // reason has to ride whichever one is pressed — a field wired to one of two
-    // publish buttons is a field that vanishes depending on the order axis.
+  it("carries the reason whether or not mark-complete is ticked", () => {
     const onPublish = vi.fn();
     const view = render(<PM {...props({ onPublish, status: "scheduled" })} />);
     fireEvent.change(reasonBox(), { target: { value: "Reworded the summary." } });
 
-    fireEvent.click(screen.getByText("Just publish").closest("button") as HTMLButtonElement);
+    const markBox = screen.getByLabelText("Mark complete") as HTMLInputElement;
+    expect(markBox.checked).toBe(true);
+    fireEvent.click(markBox);
+    fireEvent.click(publishBtn());
     expect(onPublish).toHaveBeenLastCalledWith(false, { summary: "Reworded the summary." });
     attemptFinishes(view, { onPublish, status: "scheduled" });
 
-    fireEvent.click(screen.getByText("Mark complete and publish").closest("button") as HTMLButtonElement);
+    fireEvent.click(screen.getByLabelText("Mark complete"));
+    fireEvent.click(publishBtn());
     expect(onPublish).toHaveBeenLastCalledWith(true, { summary: "Reworded the summary." });
   });
 
