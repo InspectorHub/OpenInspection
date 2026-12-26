@@ -312,16 +312,31 @@ describe('workflows: ci', () => {
     expect(detect.env.PR_BASE_SHA).toContain('github.event.pull_request.base.sha');
     expect(detect.env.MG_BASE_SHA).toContain('github.event.merge_group.base_sha');
     expect(detect.env.MG_HEAD_SHA).toContain('github.event.merge_group.head_sha');
-    expect(ci.jobs.changes.outputs).toMatchObject({
-      'docs-only': expect.stringContaining('docs-only'),
-      'release-only': expect.stringContaining('release-only'),
-      lightweight: expect.stringContaining('lightweight'),
-      dependabot: expect.stringContaining('dependabot'),
+    // Exact mappings: a substring match would also accept a miswired step
+    // reference, which leaves the output empty and silently disables the
+    // skip these outputs drive.
+    expect(ci.jobs.changes.outputs).toEqual({
+      'docs-only': '${{ steps.detect.outputs.docs-only }}',
+      'release-only': '${{ steps.detect.outputs.release-only }}',
+      lightweight: '${{ steps.detect.outputs.lightweight }}',
+      dependabot: '${{ steps.dependabot.outputs.dependabot }}',
     });
     const dependabotStep = ci.jobs.changes.steps.find((s: { id?: string }) => s.id === 'dependabot');
     expect(dependabotStep).toBeDefined();
+    expect(dependabotStep.env.MG_HEAD_REF).toBe('${{ github.event.merge_group.head_ref }}');
+    expect(dependabotStep.env.MG_BASE_SHA).toBe('${{ github.event.merge_group.base_sha }}');
+    expect(dependabotStep.env.MG_HEAD_SHA).toBe('${{ github.event.merge_group.head_sha }}');
     expect(dependabotStep.run).toContain('dependabot[bot]');
     expect(dependabotStep.run).toContain('merge_group');
+    // A merge group can batch several pull requests and head_ref names only
+    // the last one, so every introduced commit's author email is scanned,
+    // and the last pull request's author is still looked up. Detection
+    // failures fail closed instead of reading as "not Dependabot".
+    expect(dependabotStep.run).toContain('set -eu');
+    expect(dependabotStep.run).toContain('DEPENDABOT_AUTHOR_EMAIL="49699333+dependabot[bot]@users.noreply.github.com"');
+    expect(dependabotStep.run).toContain('git log --format=%ae "$MG_BASE_SHA..$MG_HEAD_SHA"');
+    expect(dependabotStep.run).toContain('gh api "repos/$REPO/pulls/$pr_number"');
+    expect(dependabotStep.run).not.toContain('|| true');
     for (const token of [
       'set -eu',
       'case "$EVENT_NAME" in',
@@ -365,6 +380,58 @@ describe('workflows: ci', () => {
     const verifyIf = ci.jobs.verify.steps.find((s: { name?: string }) => s.name === 'Fail if any check did not succeed').if.replace(/\s+/g, ' ');
     expect(verifyIf).toBe("contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || (contains(needs.*.result, 'skipped') && needs.changes.outputs.lightweight != 'true')");
     expect(verifyIf).not.toContain('github.head_ref');
+  });
+});
+
+describe('workflows: gitleaks', () => {
+  it('dependabot detection matches ci.yml exactly and fails closed', () => {
+    const ci = loadWorkflow('ci.yml');
+    const gitleaks = loadWorkflow('gitleaks.yml');
+    expect(gitleaks.jobs.changes.outputs).toEqual({
+      dependabot: '${{ steps.detect.outputs.dependabot }}',
+    });
+    // Full history in the detection job: the merge-group author scan needs
+    // base_sha..head_sha present locally.
+    const checkout = gitleaks.jobs.changes.steps.find((s: { uses?: string }) => s.uses?.startsWith('actions/checkout@'));
+    expect(checkout).toBeDefined();
+    expect(checkout.with['fetch-depth']).toBe(0);
+    const ciStep = ci.jobs.changes.steps.find((s: { id?: string }) => s.id === 'dependabot');
+    const detectStep = gitleaks.jobs.changes.steps.find((s: { id?: string }) => s.id === 'detect');
+    expect(detectStep).toBeDefined();
+    // The detection script is duplicated across the two workflows; lock the
+    // copies together so they cannot drift apart.
+    expect(detectStep.env).toEqual(ciStep.env);
+    expect(detectStep.run).toBe(ciStep.run);
+    expect(detectStep.run).toContain('git log --format=%ae "$MG_BASE_SHA..$MG_HEAD_SHA"');
+    expect(detectStep.run).not.toContain('|| true');
+  });
+
+  it('the scan job runs and fails when detection failed, and skips only for Dependabot pull requests', () => {
+    const gitleaks = loadWorkflow('gitleaks.yml');
+    // always(): a failed detection job must not leave this required check
+    // skipped, which the merge queue can count as passing.
+    expect(gitleaks.jobs.gitleaks.if).toBe("always() && needs.changes.outputs.dependabot != 'true'");
+    const first = gitleaks.jobs.gitleaks.steps[0];
+    expect(first.name).toBe('Fail if Dependabot detection did not succeed');
+    expect(first.if).toBe("${{ needs.changes.result != 'success' }}");
+    expect(first.run).toContain('exit 1');
+  });
+
+  it('a manual dispatch scans the commits the branch introduces over main', () => {
+    const gitleaks = loadWorkflow('gitleaks.yml');
+    const step = gitleaks.jobs.gitleaks.steps.find((s: { name?: string }) => s.name === 'Scan introduced commits');
+    expect(step).toBeDefined();
+    expect(step.run).toContain('set -eu');
+    expect(step.run).toContain('workflow_dispatch)');
+    expect(step.run).toContain('git merge-base origin/main HEAD');
+    expect(step.run).toContain('RANGE="${MERGE_BASE}..HEAD"');
+    // Dispatched on main itself the range is empty and only the tree is
+    // scanned, like the schedule; a merge base that cannot be found fails
+    // closed instead. The two cases stay separate branches.
+    expect(step.run).toContain('Dispatch ref introduces no commits over origin/main; tree scan only.');
+    expect(step.run).toContain('schedule)');
+    expect(step.run).toContain('No introduced-commit range for schedule; tree scan only.');
+    expect(step.run).toContain('cannot find a merge base with origin/main');
   });
 });
 
