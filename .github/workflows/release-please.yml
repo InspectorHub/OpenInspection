@@ -23,6 +23,12 @@ name: release-please
 on:
   workflow_dispatch:
 
+# Two simultaneous dispatches would race rewriting the same Release PR
+# branches; queue them instead of cancelling an in-flight rewrite.
+concurrency:
+  group: release-please
+  cancel-in-progress: false
+
 permissions:
   contents: write
   pull-requests: write

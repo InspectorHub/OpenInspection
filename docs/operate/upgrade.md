@@ -2,7 +2,7 @@
 
 This guide covers upgrading an existing self-hosted deployment to a newer release. For a first-time deploy, see [`deploy.md`](deploy.md).
 
-Releases are cut automatically by [release-please](https://github.com/googleapis/release-please) as GitHub Releases, each tagged `vX.Y.Z` with a generated `CHANGELOG` entry. Upgrades are **forward-only** — you move to a newer tag, apply any new migrations, and redeploy.
+Releases are cut with [release-please](https://github.com/googleapis/release-please) when a maintainer manually dispatches the `release-please` workflow on `main` (merging a Release PR alone does not create the tag or GitHub Release), each tagged `vX.Y.Z` with a generated `CHANGELOG` entry. Upgrades are **forward-only** — you move to a newer tag, apply any new migrations, and redeploy.
 
 > **This release rebuilt the baseline migration.** It replaced the *contents* of `migrations/0000_baseline.sql` and deleted the forward files it now covers. `wrangler` decides what to apply by comparing migration **filenames** against the ones your database has already recorded, so a rebuilt baseline is invisible to it: the steps below will apply nothing and, in the most common case, will report success while doing it. Read **[Upgrading across a rebuilt baseline](#upgrading-across-a-rebuilt-baseline)** first and follow it instead. It is a one-time reconcile, and afterwards normal upgrades resume.
 

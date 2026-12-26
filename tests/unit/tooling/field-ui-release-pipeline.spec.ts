@@ -390,6 +390,7 @@ describe('release-please configuration', () => {
     const rp = loadWorkflow('release-please.yml');
     expect(Object.keys(rp.on)).toEqual(['workflow_dispatch']);
     expect(rp.on.push).toBeUndefined();
+    expect(rp.concurrency).toEqual({ group: 'release-please', 'cancel-in-progress': false });
     expect(rp.jobs['release-please'].environment).toBe('release');
   });
 });
