@@ -172,14 +172,14 @@ export function useEditorInteraction(ctx: {
   const level = findRatingLevel(itemLevels, rating);
   commitRating(sectionId, itemId, rating);
   setLastRatingSource(source);
-  // Rating-model scheme v11.6, §3 — leave-defect prompt: Defect →
-  // non-defect with an included defect comment whose category drives
-  // the summary. Repeats on every such transition; rating back to
-  // Defect clears it.
+  // Rating-model scheme v11.6, §3 — leave-defect prompt: Defect → non-defect with an included driving
+  // defect comment. Defect clears it; a further non-defect rating refreshes the open prompt's target.
   if (level?.isDefect === true) {
   setLeavePrompt(null);
   } else if (checkLeaveDefect(itemId, sectionId, prevRating, rating)) {
   setLeavePrompt({ itemId, sectionId, targetRating: rating });
+  } else {
+  setLeavePrompt((prev) => prev?.itemId === itemId && prev.sectionId === sectionId ? { ...prev, targetRating: rating } : prev);
   }
   // Rating-model scheme v11.6, §3 — a Monitor rating that was told not
   // to pause advances like a plain level (the ignore survives rating
@@ -371,6 +371,7 @@ export function useEditorInteraction(ctx: {
   const didPause = speedRate(levelIdx);
   if (newLevel.isDefect === true) setLeavePrompt(null);
   else if (triggersLeave && didPause) setLeavePrompt({ itemId: shownSpeedItem.id, sectionId, targetRating: rating });
+  else setLeavePrompt((prev) => prev?.itemId === shownSpeedItem.id && prev.sectionId === sectionId ? { ...prev, targetRating: rating } : prev);
   }}
   onPrev={speedPrev}
   onNext={speedNext}

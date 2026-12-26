@@ -28,6 +28,7 @@
 import type { RatingCustom } from './template-schema';
 import {
   findOrderDeviation,
+  isNegatedGoodWord,
   matchKeywordSeverity,
   resolveItemLevels,
   type EditorRatingLevel,
@@ -125,7 +126,7 @@ export function computeTemplateBackfill<T extends BackfillSection>(
         const same = findSameLabelLevel(standardLevels, word);
         if (isSystemDefect(same)) {
           defectOptions.push(word);
-        } else if (!same && matchKeywordSeverity(word) === 'significant') {
+        } else if (!same && (isNegatedGoodWord(word) || matchKeywordSeverity(word) === 'significant')) {
           defectOptions.push(word);
           pending.push(word);
         }

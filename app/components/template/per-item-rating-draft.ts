@@ -13,6 +13,7 @@ import {
   defaultAbbreviation,
   fallbackAbbreviation,
   findOrderDeviation,
+  isNegatedGoodWord,
   matchKeywordSeverity,
   orderLevelsGoodToBad,
   resolveItemLevels,
@@ -57,7 +58,9 @@ export function suggestDefect(word: string, standardLevels: readonly RatingLevel
     (l) => l.label.toLowerCase() === w || l.id.toLowerCase() === w,
   );
   if (same) return same.isDefect === true || same.severity === "significant";
-  return matchKeywordSeverity(word) === "significant";
+  // A negated good word ("Unsatisfactory") resolves as a defect level, so
+  // the pre-check must agree with the level the preview shows.
+  return isNegatedGoodWord(word) || matchKeywordSeverity(word) === "significant";
 }
 
 /** The abbreviation `resolveItemLevels` derives for one word (same-label
@@ -135,7 +138,14 @@ export function buildDraft(
   const resolved = resolveItemLevels(standardLevels, item);
   const storedKeys = Object.keys(custom?.abbreviations ?? {});
   const words: DraftWord[] = labels.map((label, i) => {
-    const defect = custom ? defectSet.has(label.trim().toLowerCase()) : suggestDefect(label, standardLevels);
+    // With a stored marker the checkbox mirrors the resolved level: a word
+    // the classification makes a defect ("Unsatisfactory", a keyword defect
+    // word) shows checked even when defectOptions never named it, because
+    // that is the level saving would produce. An owner-configured same-label
+    // level resolves as configured, so its checkbox follows that instead.
+    const defect = custom
+      ? defectSet.has(label.trim().toLowerCase()) || resolved[i]?.isDefect === true
+      : suggestDefect(label, standardLevels);
     const stored = storedKeys.some((k) => k.trim().toLowerCase() === label.trim().toLowerCase());
     return {
       key: i,
