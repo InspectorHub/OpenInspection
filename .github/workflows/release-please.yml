@@ -7,7 +7,9 @@ name: release-please
 # `separate-pull-requests: true` on the root package in
 # release-please-config.json, so app and package release timing stay
 # independent. Both PRs edit .release-please-manifest.json, so whichever
-# merges first leaves the other stale until the next push regenerates it.
+# merges first leaves the other stale; release-please refreshes the stale
+# PR only when a later push changes its release notes (no top-level
+# "always-update"), so an unrelated push does not necessarily regenerate it.
 # See docs/operate/upgrade.md and the Versioning & Deprecation Policy in
 # CONTRIBUTING.md.
 

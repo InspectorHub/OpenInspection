@@ -23,12 +23,16 @@
  * position. Caret follows npm semantics, including the 0.x rules
  * (`^0.6.0` := `>=0.6.0 <0.7.0`, `^0.0.3` := `>=0.0.3 <0.0.4`). Anything
  * outside that subset throws rather than reading as a pass: a range this
- * checker cannot parse is a range nobody verified.
+ * checker cannot parse is a range nobody verified. Prerelease versions and
+ * comparators are rejected the same way — this repository releases no
+ * prereleases, and silently dropping the suffix would accept combinations
+ * npm rejects (`0.6.0` against exact `0.6.0-rc.1`, `0.6.0-rc.1` against
+ * `^0.6.0`). Build metadata (`+...`) is ignored, as npm ignores it.
  */
 
-/** Parse `1.2.3` (prerelease/build suffixes ignored) into [major, minor, patch]. */
+/** Parse `1.2.3` (build metadata ignored, prerelease rejected) into [major, minor, patch]. */
 export function parseVersion(version) {
-    const m = /^v?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:[-+].*)?$/.exec(String(version).trim());
+    const m = /^v?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:\+[0-9A-Za-z.-]+)?$/.exec(String(version).trim());
     if (!m) throw new Error(`unparseable version "${version}"`);
     return [Number(m[1]), Number(m[2]), Number(m[3])];
 }
@@ -47,7 +51,7 @@ export function compareVersions(a, b) {
  */
 function comparatorPredicate(token) {
     if (token === '*' || token === 'x' || token === 'X') return () => true;
-    const m = /^(\^|~|>=|<=|>|<|=)?v?(0|[1-9]\d*|x|X|\*)(?:\.(0|[1-9]\d*|x|X|\*))?(?:\.(0|[1-9]\d*|x|X|\*))?(?:[-+].*)?$/.exec(token);
+    const m = /^(\^|~|>=|<=|>|<|=)?v?(0|[1-9]\d*|x|X|\*)(?:\.(0|[1-9]\d*|x|X|\*))?(?:\.(0|[1-9]\d*|x|X|\*))?(?:\+[0-9A-Za-z.-]+)?$/.exec(token);
     if (!m) throw new Error(`unparseable range comparator "${token}"`);
     const [, op = '', rawMajor, rawMinor, rawPatch] = m;
     const wild = (v) => v === undefined || v === 'x' || v === 'X' || v === '*';
@@ -105,9 +109,12 @@ export function satisfiesRange(version, range) {
     const v = parseVersion(version);
     const alternatives = String(range).split('||').map((s) => s.trim());
     if (alternatives.some((s) => s === '')) throw new Error(`unparseable range "${range}"`);
-    return alternatives.some((alt) =>
-        alt.split(/\s+/).every((token) => comparatorPredicate(token)(v)),
-    );
+    // Parse every comparator in every alternative before evaluating any of
+    // them: short-circuit evaluation would never parse an invalid comparator
+    // sitting behind a matching alternative or a non-matching comparator,
+    // and an unparsed comparator is an unverified one.
+    const parsed = alternatives.map((alt) => alt.split(/\s+/).map(comparatorPredicate));
+    return parsed.some((predicates) => predicates.every((predicate) => predicate(v)));
 }
 
 /**

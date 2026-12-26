@@ -66,6 +66,17 @@ describe('satisfiesRange', () => {
     expect(() => satisfiesRange('0.6.0', '^0.6.0 ||')).toThrow(/unparseable/);
     expect(() => satisfiesRange('not-a-version', '^0.6.0')).toThrow(/unparseable/);
   });
+
+  it('rejects prerelease versions and comparators instead of dropping the suffix', () => {
+    expect(() => satisfiesRange('0.6.0', '0.6.0-rc.1')).toThrow(/unparseable/);
+    expect(() => satisfiesRange('0.6.0-rc.1', '^0.6.0')).toThrow(/unparseable/);
+    expect(satisfiesRange('0.6.0+build.1', '^0.6.0')).toBe(true);
+  });
+
+  it('parses the complete range before evaluating it', () => {
+    expect(() => satisfiesRange('0.6.0', '^0.6.0 || ^00.7.0')).toThrow(/unparseable/);
+    expect(() => satisfiesRange('0.6.0', '<0.5.0 ^00.7.0')).toThrow(/unparseable/);
+  });
 });
 
 describe('peerRangeFindings', () => {
