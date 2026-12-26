@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.4.0](https://github.com/InspectorHub/OpenInspection/compare/offline-package-v0.3.0...offline-package-v0.4.0) (2026-12-26)
+
+
+### Features
+
+* **templates:** report-shaped preview, responsive editor, retired-settings cleanup ([8a43750](https://github.com/InspectorHub/OpenInspection/commit/8a43750fe133e5e2449c4fd501509dc80d8c9347))
+
+
+### Bug Fixes
+
+* **offline-import:** refuse a blank report claim in the manifest ([e8632ac](https://github.com/InspectorHub/OpenInspection/commit/e8632ac6cda18cd1825b65da28832c6580f9efa2))
+
 ## [0.3.0](https://github.com/InspectorHub/OpenInspection/compare/offline-package-v0.2.1...offline-package-v0.3.0) (2026-12-09)
 
 
