@@ -56,8 +56,9 @@ export interface OrderableTemplate {
     jurisdiction?: string | null;
     /** Epoch ms, when this template stopped being offered for new inspections. */
     retiredAt?: number | null;
-    /** Epoch ms the template was created, for the deterministic order inside a group. */
-    createdAt?: number | null;
+    /** When the template was created — epoch ms, or an ISO string on surfaces
+     *  that carry one — for the deterministic order inside a group. */
+    createdAt?: number | string | null;
 }
 
 /**
@@ -68,8 +69,53 @@ export interface OrderableTemplate {
  */
 export const RECOMMENDED_TEMPLATE_NAME = "Standard Residential Inspection";
 
-export function isRecommendedTemplate(template: { name: string; retiredAt?: number | null }): boolean {
-    return !template.retiredAt && template.name.trim() === RECOMMENDED_TEMPLATE_NAME;
+/**
+ * A template's creation instant in epoch ms, or null when it is not known.
+ *
+ * One reader for both orderings below, because the surfaces do not agree on
+ * the shape: the picker is handed epoch ms, the templates page an ISO string.
+ * A missing or unparseable value is UNKNOWN, never epoch 0 — and unknown
+ * sorts last in both directions (see the two comparators), so a row whose
+ * age nobody recorded can neither take the recommendation from a dated row
+ * nor jump the picker's newest-first order.
+ */
+function createdAtMs(template: { createdAt?: number | string | null }): number | null {
+    const value = typeof template.createdAt === "string" ? Date.parse(template.createdAt) : template.createdAt;
+    return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+/**
+ * Earliest first, unknown age last, id breaking ties — the recommendation's
+ * order. The picker below runs the same age rule newest-first for every
+ * other row, with the recommended row pulled ahead of its group: one rule
+ * for what a missing createdAt means, read in the two directions the two
+ * questions need.
+ */
+function compareByAge(
+    a: { id: string; createdAt?: number | string | null },
+    b: { id: string; createdAt?: number | string | null },
+): number {
+    const aMs = createdAtMs(a);
+    const bMs = createdAtMs(b);
+    if (aMs === null || bMs === null) {
+        if (aMs !== bMs) return aMs === null ? 1 : -1;
+    } else if (aMs !== bMs) {
+        return aMs - bMs;
+    }
+    return a.id.localeCompare(b.id);
+}
+
+export function isRecommendedTemplate(template: {
+    name: string;
+    retiredAt?: number | null;
+    jurisdiction?: string | null;
+}): boolean {
+    // General-purpose only: a namesake written to one state's rules is that
+    // state's form, and badging it Recommended would offer it to workspaces
+    // that do not practise there — the surprise this module exists to remove.
+    return !template.retiredAt
+        && placeOf(template.jurisdiction) === null
+        && template.name.trim() === RECOMMENDED_TEMPLATE_NAME;
 }
 
 /**
@@ -77,16 +123,20 @@ export function isRecommendedTemplate(template: { name: string; retiredAt?: numb
  * workspace can create or duplicate its way to a second template with the
  * Standard's name — so the badge and the first slot go to the earliest such
  * row (the one that shipped with the workspace), never to a newer namesake.
+ * A namesake with no recorded creation time does not win either: unknown
+ * age sorts last, so it takes the badge only when no dated candidate exists.
  */
 export function recommendedTemplateId(
-    templates: readonly { id: string; name: string; retiredAt?: number | null; createdAt?: number | string | null }[],
+    templates: readonly {
+        id: string;
+        name: string;
+        retiredAt?: number | null;
+        jurisdiction?: string | null;
+        createdAt?: number | string | null;
+    }[],
 ): string | null {
-    const created = (t: { createdAt?: number | string | null }) => {
-        const value = typeof t.createdAt === "string" ? Date.parse(t.createdAt) : t.createdAt;
-        return typeof value === "number" && Number.isFinite(value) ? value : Number.POSITIVE_INFINITY;
-    };
     const candidates = templates.filter(isRecommendedTemplate);
-    candidates.sort((a, b) => (created(a) - created(b)) || a.id.localeCompare(b.id));
+    candidates.sort((a, b) => compareByAge(a, b));
     return candidates[0]?.id ?? null;
 }
 
@@ -121,6 +171,19 @@ function placeOf(jurisdiction: string | null | undefined): string | null {
     return parts[parts.length - 1] ?? null;
 }
 
+/** The picker's within-group order after the recommended row: newest first
+ *  with unknown age last, then name, then id. */
+function compareAgeThenName(a: OrderableTemplate, b: OrderableTemplate): number {
+    const aMs = createdAtMs(a);
+    const bMs = createdAtMs(b);
+    if (aMs === null || bMs === null) {
+        if (aMs !== bMs) return aMs === null ? 1 : -1;
+    } else if (aMs !== bMs) {
+        return bMs - aMs;
+    }
+    return a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
+}
+
 function groupOf(template: OrderableTemplate, operatorState: string | null): 0 | 1 | 2 | 3 {
     if (template.retiredAt) return 3;
     const place = placeOf(template.jurisdiction);
@@ -148,9 +211,11 @@ export function orderTemplatesForPicker<T extends OrderableTemplate>(
         .sort((a, b) =>
             (a.group - b.group)
             || (Number(b.template.id === recommendedId) - Number(a.template.id === recommendedId))
-            || ((b.template.createdAt ?? 0) - (a.template.createdAt ?? 0))
-            || a.template.name.localeCompare(b.template.name)
-            || a.template.id.localeCompare(b.template.id)
+            // Newest first, unknown age last — the recommendation's age rule
+            // read the other way (`compareByAge`), so a missing createdAt
+            // means the same thing to the badge and to the order. Name breaks
+            // the same-millisecond ties before the id does.
+            || compareAgeThenName(a.template, b.template)
             || (a.index - b.index))
         .map((row) => row.template);
 }

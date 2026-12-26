@@ -105,6 +105,62 @@ describe("orderTemplatesForPicker", () => {
         expect(ids(orderTemplatesForPicker(rows, null))).toEqual(["shipped", "namesake", "radon"]);
     });
 
+    it("never badges a namesake written to one state's rules", () => {
+        // The earliest Standard here is a Texas form. Badging it Recommended
+        // would offer a state form to every workspace, and the picker would
+        // lead with the general namesake while the badge sat on the other
+        // row — badge and first slot must name the same template.
+        const rows = [
+            { id: "tx-namesake", name: "Standard Residential Inspection", jurisdiction: "TX", createdAt: 1000 },
+            { id: "general", name: "Standard Residential Inspection", jurisdiction: null, createdAt: 9000 },
+            { id: "radon", name: "Radon Measurement Report", jurisdiction: null, createdAt: 5000 },
+        ];
+        expect(isRecommendedTemplate(rows[0]!)).toBe(false);
+        expect(recommendedTemplateId(rows)).toBe("general");
+        expect(ids(orderTemplatesForPicker(rows, null))).toEqual(["general", "radon", "tx-namesake"]);
+        // In Texas the state form still leads on jurisdiction — but the
+        // badge stays on the general template it recommends everywhere.
+        expect(ids(orderTemplatesForPicker(rows, "US-TX"))).toEqual(["tx-namesake", "general", "radon"]);
+        expect(recommendedTemplateId(rows)).toBe("general");
+    });
+
+    it("treats a missing createdAt as unknown age in both orderings, never as epoch 0", () => {
+        // Recommendation: an undated namesake must not take the badge from a
+        // dated one (epoch 0 would make it the "earliest"), and takes it
+        // only when no dated candidate exists, id breaking the tie.
+        const namesakes = [
+            { id: "undated", name: "Standard Residential Inspection", jurisdiction: null },
+            { id: "dated", name: "Standard Residential Inspection", jurisdiction: null, createdAt: 9000 },
+        ];
+        expect(recommendedTemplateId(namesakes)).toBe("dated");
+        expect(recommendedTemplateId([
+            { id: "b-undated", name: "Standard Residential Inspection", jurisdiction: null, createdAt: null },
+            { id: "a-undated", name: "Standard Residential Inspection", jurisdiction: null },
+        ])).toBe("a-undated");
+        // Picker: newest first, and the undated row goes last in its group
+        // rather than wherever epoch 0 or NaN would have left it.
+        const rows = [
+            { id: "undated", name: "Aardvark Form", jurisdiction: null },
+            { id: "old", name: "Old Form", jurisdiction: null, createdAt: 1000 },
+            { id: "new", name: "New Form", jurisdiction: null, createdAt: 9000 },
+            { id: "garbage", name: "Garbage Date Form", jurisdiction: null, createdAt: "not a date" },
+        ];
+        expect(ids(orderTemplatesForPicker(rows, null))).toEqual(["new", "old", "undated", "garbage"]);
+        expect(ids(orderTemplatesForPicker([...rows].reverse(), null))).toEqual(["new", "old", "undated", "garbage"]);
+    });
+
+    it("reads an ISO-string createdAt the same way in both orderings", () => {
+        // The templates page carries ISO strings where the picker carries
+        // epoch ms; the earliest Standard must be the same row either way.
+        const rows = [
+            { id: "namesake", name: "Standard Residential Inspection", jurisdiction: null, createdAt: "2026-06-01T00:00:00.000Z" },
+            { id: "shipped", name: "Standard Residential Inspection", jurisdiction: null, createdAt: "2025-06-01T00:00:00.000Z" },
+            { id: "radon", name: "Radon Measurement Report", jurisdiction: null, createdAt: "2026-01-01T00:00:00.000Z" },
+        ];
+        expect(recommendedTemplateId(rows)).toBe("shipped");
+        expect(ids(orderTemplatesForPicker(rows, null))).toEqual(["shipped", "namesake", "radon"]);
+    });
+
     it("does not mutate the array it was given", () => {
         const rows = [...AS_THE_API_ORDERS_THEM];
         orderTemplatesForPicker(rows, "US-TX");

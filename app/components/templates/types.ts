@@ -15,6 +15,11 @@ export interface Template {
   ratingReview?: { pending: boolean; guessedWords: number };
   createdAt?: string;
   updatedAt?: string;
+  /** State or country the template is written to, null for general-purpose.
+   *  The Recommended badge is general-purpose only (`template-order.ts`). */
+  jurisdiction?: string | null;
+  /** Epoch ms the template stopped being offered, or null while it is. */
+  retiredAt?: number | null;
   schema?: {
     schemaVersion?: number;
     sections?: { id: string; title?: string; name?: string; items?: unknown[] }[];
