@@ -28,7 +28,7 @@
 
 /** Parse `1.2.3` (prerelease/build suffixes ignored) into [major, minor, patch]. */
 export function parseVersion(version) {
-    const m = /^v?(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$/.exec(String(version).trim());
+    const m = /^v?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:[-+].*)?$/.exec(String(version).trim());
     if (!m) throw new Error(`unparseable version "${version}"`);
     return [Number(m[1]), Number(m[2]), Number(m[3])];
 }
@@ -47,11 +47,13 @@ export function compareVersions(a, b) {
  */
 function comparatorPredicate(token) {
     if (token === '*' || token === 'x' || token === 'X') return () => true;
-    const m = /^(\^|~|>=|<=|>|<|=)?v?(\d+|x|X|\*)(?:\.(\d+|x|X|\*))?(?:\.(\d+|x|X|\*))?(?:[-+].*)?$/.exec(token);
+    const m = /^(\^|~|>=|<=|>|<|=)?v?(0|[1-9]\d*|x|X|\*)(?:\.(0|[1-9]\d*|x|X|\*))?(?:\.(0|[1-9]\d*|x|X|\*))?(?:[-+].*)?$/.exec(token);
     if (!m) throw new Error(`unparseable range comparator "${token}"`);
     const [, op = '', rawMajor, rawMinor, rawPatch] = m;
     const wild = (v) => v === undefined || v === 'x' || v === 'X' || v === '*';
-    if (wild(rawMajor)) return () => true;
+    // npm: `<*` and `>*` match no version; every other wildcard-major
+    // comparator (`*`, `>=*`, `<=*`, `=*`, `^*`, `~*`) matches all.
+    if (wild(rawMajor)) return op === '<' || op === '>' ? () => false : () => true;
     const major = Number(rawMajor);
     const minor = wild(rawMinor) ? null : Number(rawMinor);
     const patch = wild(rawPatch) ? null : Number(rawPatch);

@@ -52,7 +52,16 @@ describe('satisfiesRange', () => {
     expect(satisfiesRange('0.6.1', '0.6.0')).toBe(false);
   });
 
+  it('matches npm on wildcard-major comparators', () => {
+    expect(satisfiesRange('0.6.0', '<*')).toBe(false);
+    expect(satisfiesRange('0.6.0', '>*')).toBe(false);
+    expect(satisfiesRange('0.6.0', '>=*')).toBe(true);
+    expect(satisfiesRange('0.6.0', '<=*')).toBe(true);
+  });
+
   it('throws on a range it cannot parse instead of passing it', () => {
+    expect(() => satisfiesRange('0.6.0', '^00.6.0')).toThrow(/unparseable/);
+    expect(() => satisfiesRange('00.6.0', '^0.6.0')).toThrow(/unparseable/);
     expect(() => satisfiesRange('0.6.0', 'latest')).toThrow(/unparseable/);
     expect(() => satisfiesRange('0.6.0', '^0.6.0 ||')).toThrow(/unparseable/);
     expect(() => satisfiesRange('not-a-version', '^0.6.0')).toThrow(/unparseable/);
