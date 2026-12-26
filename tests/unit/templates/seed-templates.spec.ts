@@ -160,13 +160,14 @@ describe('Spec 5B — seed templates conform to their schema', () => {
 
     it('the ASHI 2027 template carries the 17-section structure and terminology', () => {
         const raw = fs.readFileSync(path.join(seedDir, 'ashi-2027.json'), 'utf8');
-        const doc = JSON.parse(raw) as { name: string; schema: { sections: Array<{ title: string; items: unknown[] }> } };
+        const doc = JSON.parse(raw) as { name: string; schema: { sections: Array<{ title: string; items: Array<{ id: string; tabs: Record<string, Array<{ comment: string; default: boolean }>> }> }> } };
         expect(doc.schema.sections.map(s => s.title)).toEqual([
             '1. Introduction', '2. Purpose and Scope', '3. Structure', '4. Exterior',
             '5. Deck and Balcony', '6. Roofing', '7. Plumbing', '8. Electrical',
             '9. HVAC', '10. Interior', '11. Insulation', '12. Venting Systems',
-            '13. Fireplaces and Fuel-Burning Appliances', '14. Garage and Carport',
-            '15. Limitations and Exclusions', '16. Specialized Tools', '17. Definitions',
+            '13. Fireplaces', '14. Garage and Carport',
+            '15. General Limitations and Exclusions',
+            '16. Use of Specialized Tools and Equipment', '17. Definitions of Italicized Terms',
         ]);
         expect(doc.schema.sections.flatMap(s => s.items)).toHaveLength(50);
         // The 2027 standard says "normal useful life"; the old term must not
@@ -177,6 +178,40 @@ describe('Spec 5B — seed templates conform to their schema', () => {
             'representative number', 'Tools Used', 'carport', 'state law prevails',
             'not approved or endorsed by ASHI', 'January 1, 2027']) {
             expect(raw, term).toContain(term);
+        }
+        // Default-on limitations are included unconditionally, so they must
+        // state scope conditionally rather than assert an obstruction that
+        // may not exist on the property being reported.
+        const items = doc.schema.sections.flatMap(s => s.items);
+        const defaultLimitations = items.flatMap(i => i.tabs.limitations ?? [])
+            .filter(e => e.default).map(e => e.comment);
+        for (const phrase of ['Where snow, ice, or stored items covered surfaces',
+            'Where furnishings, floor coverings, or stored items were present',
+            'Where stored items were present']) {
+            expect(defaultLimitations.some(c => c.startsWith(phrase)), phrase).toBe(true);
+        }
+        // The equipment exclusions and the specialized-tool recording
+        // statement are scope statements, so they ride in default-on
+        // Limitations; the factual Information entries stay opt-in.
+        for (const [id, phrase] of [['exclusions', 'The following are not inspected'],
+            ['tools-used', 'Any specialized tools used'],
+            ['scope-and-standard-version', 'This inspection was performed'],
+            ['scope-and-standard-version', 'Where state law'],
+            ['reporting-basis', 'near the end of their normal useful lives'],
+            ['general-limitations', 'This report describes conditions'],
+            ['definitions', 'Significantly deficient:']] as const) {
+            const item = items.find(i => i.id === id);
+            expect(item?.tabs.limitations.some(e => e.default && e.comment.includes(phrase)), `${id}: ${phrase}`).toBe(true);
+            expect(item?.tabs.information.every(e => !e.default), id).toBe(true);
+        }
+        // No default-on limitation asserts a past-tense fact about this
+        // property unconditionally: past tense survives only inside a
+        // conditional or a scope declaration.
+        for (const comment of defaultLimitations) {
+            if (/\b(was|were)\b/.test(comment)) {
+                expect(/^(Where|Any|This inspection was performed)/.test(comment)
+                    || comment.includes('where each was used'), comment).toBe(true);
+            }
         }
     });
 });

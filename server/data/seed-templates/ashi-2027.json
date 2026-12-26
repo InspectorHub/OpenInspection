@@ -1,7 +1,7 @@
 {
   "id": "seed_ashi_2027_v1",
   "name": "ASHI Standard of Practice (2027)",
-  "description": "Residential inspection template aligned with the ASHI Standard of Practice effective January 1, 2027, organized in its 17 sections including Deck and Balcony, Garage and Carport, Specialized Tools, and Definitions. Not approved or endorsed by ASHI; where state law requires more, state law prevails.",
+  "description": "Residential inspection template aligned with the ASHI Standard of Practice effective January 1, 2027, organized in its 17 sections including Deck and Balcony, Garage and Carport, Use of Specialized Tools and Equipment, and Definitions of Italicized Terms. Not approved or endorsed by ASHI; where state law requires more, state law prevails.",
   "version": 1,
   "featured": false,
   "schema": {
@@ -97,7 +97,7 @@
                 {
                   "id": "al_property-and-attendance_0",
                   "title": "Limitation",
-                  "comment": "Areas that were not readily accessible were not inspected; each such system or component present but not inspected is identified in this report with the reason.",
+                  "comment": "Areas that are not readily accessible are not inspected; any system or component present but not inspected is identified in this report with the reason.",
                   "default": true
                 }
               ],
@@ -134,15 +134,9 @@
             "tabs": {
               "information": [
                 {
-                  "id": "ai_scope-and-standard-version_0",
+                  "id": "ai_scope-and-standard-version_scope",
                   "title": "Description",
-                  "comment": "This inspection was performed to the ASHI Standard of Practice effective January 1, 2027. This template is aligned with that standard and is not approved or endorsed by ASHI.",
-                  "default": false
-                },
-                {
-                  "id": "ai_scope-and-standard-version_1",
-                  "title": "Presence and location",
-                  "comment": "Where state law or licensing rules require more than this standard, state law prevails and governs the report.",
+                  "comment": "The standard version applied and any state-law additions to this report are described here.",
                   "default": false
                 }
               ],
@@ -151,6 +145,18 @@
                   "id": "al_scope-and-standard-version_0",
                   "title": "Limitation",
                   "comment": "This is a visual, non-exhaustive inspection of readily accessible systems and components. It is not a code-compliance inspection, a warranty, or a guarantee of future performance.",
+                  "default": true
+                },
+                {
+                  "id": "al_scope-and-standard-version_1",
+                  "title": "Limitation",
+                  "comment": "This inspection was performed to the ASHI Standard of Practice effective January 1, 2027. This template is aligned with that standard and is not approved or endorsed by ASHI.",
+                  "default": true
+                },
+                {
+                  "id": "al_scope-and-standard-version_1",
+                  "title": "Limitation",
+                  "comment": "Where state law or licensing rules require more than this standard, state law prevails and governs the report.",
                   "default": true
                 }
               ],
@@ -181,15 +187,9 @@
             "tabs": {
               "information": [
                 {
-                  "id": "ai_reporting-basis_0",
+                  "id": "ai_reporting-basis_scope",
                   "title": "Description",
-                  "comment": "Systems and components are reported when they do not function properly, are significantly deficient, are unsafe, or are near the end of their normal useful life. In this template, Safety Hazard corresponds to unsafe, and Repair covers not functioning properly and significantly deficient.",
-                  "default": false
-                },
-                {
-                  "id": "ai_reporting-basis_1",
-                  "title": "Presence and location",
-                  "comment": "Each reported condition includes a recommendation to repair, replace, monitor, or obtain further evaluation, and an explanation of why it matters.",
+                  "comment": "Reported conditions and their recommendations are described in each section of this report.",
                   "default": false
                 }
               ],
@@ -198,6 +198,18 @@
                   "id": "al_reporting-basis_0",
                   "title": "Limitation",
                   "comment": "Age alone is not a significant deficiency: a component near the end of its normal useful life that still functions is reported for planning, not as a defect requiring correction.",
+                  "default": true
+                },
+                {
+                  "id": "al_reporting-basis_1",
+                  "title": "Limitation",
+                  "comment": "Systems and components are reported when they do not function properly, are significantly deficient, are unsafe, or are near the end of their normal useful lives. In this template, Safety Hazard corresponds to unsafe, and Repair covers not functioning properly and significantly deficient.",
+                  "default": true
+                },
+                {
+                  "id": "al_reporting-basis_1",
+                  "title": "Limitation",
+                  "comment": "Each reported condition includes a recommendation to repair, replace, monitor, or obtain further evaluation, and an explanation of why it matters.",
                   "default": true
                 }
               ],
@@ -244,7 +256,7 @@
                 {
                   "id": "al_foundation_0",
                   "title": "Limitation",
-                  "comment": "Foundation areas concealed by finishes, soil, or stored items were not inspected. Structural adequacy and engineering analysis are outside this inspection.",
+                  "comment": "Foundation areas concealed by finishes, soil, or stored items are not inspected. Structural adequacy and engineering analysis are outside this inspection.",
                   "default": true
                 }
               ],
@@ -285,7 +297,7 @@
                 {
                   "id": "al_framing_0",
                   "title": "Limitation",
-                  "comment": "Framing concealed by finishes was not inspected; no destructive investigation was performed.",
+                  "comment": "Framing concealed by finishes is not inspected; destructive investigation is not performed.",
                   "default": true
                 }
               ],
@@ -326,7 +338,7 @@
                 {
                   "id": "al_attic-and-crawlspace-access_0",
                   "title": "Limitation",
-                  "comment": "Spaces with less than 30 inches of clearance or entries smaller than 18 by 24 inches were not entered; those areas were viewed from the entry where possible.",
+                  "comment": "Spaces with less than 30 inches of clearance or entries smaller than 18 by 24 inches are not entered; where such a space is present, it is viewed from the entry where possible.",
                   "default": true
                 }
               ],
@@ -373,7 +385,7 @@
                 {
                   "id": "al_wall-cladding-trim-eaves-soffits-and-fascias_0",
                   "title": "Limitation",
-                  "comment": "Cladding and trim above safe ladder reach were viewed from the ground.",
+                  "comment": "Cladding and trim above safe ladder reach are viewed from the ground.",
                   "default": true
                 }
               ],
@@ -414,7 +426,7 @@
                 {
                   "id": "al_exterior-windows-and-doors_0",
                   "title": "Limitation",
-                  "comment": "Windows and doors blocked by furnishings, coverings, or stored items were not operated.",
+                  "comment": "Windows and doors blocked by furnishings, coverings, or stored items are not operated.",
                   "default": true
                 }
               ],
@@ -455,7 +467,7 @@
                 {
                   "id": "al_grading-drainage-vegetation-and-retaining-walls_0",
                   "title": "Limitation",
-                  "comment": "Underground drainage systems and their performance during rain were not determined.",
+                  "comment": "Underground drainage systems and their performance during rain are not determined.",
                   "default": true
                 }
               ],
@@ -496,7 +508,7 @@
                 {
                   "id": "al_walkways-driveway-porches-guards-and-handrails_0",
                   "title": "Limitation",
-                  "comment": "Snow, ice, or stored items covering surfaces limited the inspection of those areas.",
+                  "comment": "Where snow, ice, or stored items covered surfaces, inspection of those areas was limited to what remained visible.",
                   "default": true
                 }
               ],
@@ -543,7 +555,7 @@
                 {
                   "id": "al_deck-and-balcony-framing-ledger-and-footings_0",
                   "title": "Limitation",
-                  "comment": "Footings below grade and concealed ledger fasteners were not inspected. Load capacity was not determined.",
+                  "comment": "Footings below grade and concealed ledger fasteners are not inspected. Load capacity is not determined.",
                   "default": true
                 }
               ],
@@ -584,7 +596,7 @@
                 {
                   "id": "al_walking-surface-stairs-guards-and-handrails_0",
                   "title": "Limitation",
-                  "comment": "Areas under low decks with less than 30 inches of clearance were not entered; decks more than 14 feet above grade were viewed from accessible locations only.",
+                  "comment": "Areas under low decks with less than 30 inches of clearance are not entered; decks more than 14 feet above grade are viewed from accessible locations only.",
                   "default": true
                 }
               ],
@@ -631,7 +643,7 @@
                 {
                   "id": "al_roof-covering-and-inspection-method_0",
                   "title": "Limitation",
-                  "comment": "Walking the roof is not required and was not done where it was unsafe or could damage the covering; concealed decking and underlayment were not inspected.",
+                  "comment": "Walking the roof is not required; where walking would be unsafe or could damage the covering, the roof is viewed by another method recorded in this section. Concealed decking and underlayment are not inspected.",
                   "default": true
                 }
               ],
@@ -672,7 +684,7 @@
                 {
                   "id": "al_flashings-penetrations-and-skylights_0",
                   "title": "Limitation",
-                  "comment": "Sealant condition at concealed flashing joints could not be determined.",
+                  "comment": "Sealant condition at concealed flashing joints is not determined.",
                   "default": true
                 }
               ],
@@ -713,7 +725,7 @@
                 {
                   "id": "al_gutters-downspouts-and-roof-drainage_0",
                   "title": "Limitation",
-                  "comment": "Underground drain lines were not inspected or tested.",
+                  "comment": "Underground drain lines are not inspected or tested.",
                   "default": true
                 }
               ],
@@ -754,7 +766,7 @@
                 {
                   "id": "al_chimney-exterior_0",
                   "title": "Limitation",
-                  "comment": "The flue interior was not inspected; a chimney sweep or camera inspection is a separate service.",
+                  "comment": "The flue interior is not inspected; a chimney sweep or camera inspection is a separate service.",
                   "default": true
                 }
               ],
@@ -801,7 +813,7 @@
                 {
                   "id": "al_water-supply-piping-materials-and-shutoffs_0",
                   "title": "Limitation",
-                  "comment": "Concealed piping was not inspected. Water quality, flow rate measurement, and private well or septic performance are outside this inspection unless separately reported.",
+                  "comment": "Concealed piping is not inspected. Water quality, flow rate measurement, and private well or septic performance are outside this inspection unless separately reported.",
                   "default": true
                 }
               ],
@@ -842,7 +854,7 @@
                 {
                   "id": "al_drain-waste-vent-and-sewage-ejector_0",
                   "title": "Limitation",
-                  "comment": "Sewer lines below grade were not inspected unless a sewer camera is recorded in Section 16. Polybutylene supply piping, where identified, is reported for the client's information; its remaining life was not determined.",
+                  "comment": "Sewer lines below grade are not inspected unless a sewer camera is recorded in Section 16. Where polybutylene supply piping is identified, it is reported for the client's information; its remaining life is not determined.",
                   "default": true
                 }
               ],
@@ -883,7 +895,7 @@
                 {
                   "id": "al_water-heater_0",
                   "title": "Limitation",
-                  "comment": "The interior of the tank and the anode rod were not inspected; remaining life was not determined beyond age and visible condition.",
+                  "comment": "The interior of the tank and the anode rod are not inspected; remaining life is not determined beyond age and visible condition.",
                   "default": true
                 }
               ],
@@ -924,7 +936,7 @@
                 {
                   "id": "al_fixtures-faucets-and-functional-flow-and-drainage_0",
                   "title": "Limitation",
-                  "comment": "Fixtures that were shut off, winterized, or inaccessible were not operated.",
+                  "comment": "Fixtures that are shut off, winterized, or inaccessible are not operated.",
                   "default": true
                 }
               ],
@@ -971,7 +983,7 @@
                 {
                   "id": "al_service-entrance-amperage-and-voltage_0",
                   "title": "Limitation",
-                  "comment": "Utility-owned equipment and concealed service conductors were not inspected.",
+                  "comment": "Utility-owned equipment and concealed service conductors are not inspected.",
                   "default": true
                 }
               ],
@@ -1012,7 +1024,7 @@
                 {
                   "id": "al_main-disconnect-panels-and-overcurrent-protection_0",
                   "title": "Limitation",
-                  "comment": "Panels that could not be opened safely were not inspected internally; concealed wiring was not inspected.",
+                  "comment": "Panels that cannot be opened safely are not inspected internally; concealed wiring is not inspected.",
                   "default": true
                 }
               ],
@@ -1053,7 +1065,7 @@
                 {
                   "id": "al_branch-wiring_0",
                   "title": "Limitation",
-                  "comment": "Wiring concealed in walls and ceilings was not inspected; every circuit was not traced.",
+                  "comment": "Wiring concealed in walls and ceilings is not inspected; not every circuit is traced.",
                   "default": true
                 }
               ],
@@ -1094,7 +1106,7 @@
                 {
                   "id": "al_outlets-switches-gfci-and-afci_0",
                   "title": "Limitation",
-                  "comment": "Outlets blocked by furnishings were not tested. Alarm systems, low-voltage systems, and smart-home devices were not tested.",
+                  "comment": "Outlets blocked by furnishings are not tested. Alarm systems, low-voltage systems, and smart-home devices are not tested.",
                   "default": true
                 }
               ],
@@ -1135,7 +1147,7 @@
                 {
                   "id": "al_smoke-and-carbon-monoxide-alarms_0",
                   "title": "Limitation",
-                  "comment": "Alarms were not tested for sensing function or remaining sensor life; alarm monitoring services were not evaluated.",
+                  "comment": "Alarms are not tested for sensing function or remaining sensor life; alarm monitoring services are not evaluated.",
                   "default": true
                 }
               ],
@@ -1182,7 +1194,7 @@
                 {
                   "id": "al_heating-system_0",
                   "title": "Limitation",
-                  "comment": "Heat exchangers, concealed ductwork, humidifiers, air cleaners, and heat or energy recovery ventilators were not inspected internally.",
+                  "comment": "Heat exchangers, concealed ductwork, humidifiers, air cleaners, and heat or energy recovery ventilators are not inspected internally.",
                   "default": true
                 }
               ],
@@ -1223,7 +1235,7 @@
                 {
                   "id": "al_cooling-system-and-heat-pump_0",
                   "title": "Limitation",
-                  "comment": "Cooling was not operated when outdoor temperature was low enough to risk equipment damage; refrigerant charge was not measured.",
+                  "comment": "Cooling is not operated when outdoor temperature is low enough to risk equipment damage; refrigerant charge is not measured.",
                   "default": true
                 }
               ],
@@ -1264,7 +1276,7 @@
                 {
                   "id": "al_ductwork-distribution-and-filters_0",
                   "title": "Limitation",
-                  "comment": "Duct interiors and concealed runs were not inspected; airflow balance was not measured.",
+                  "comment": "Duct interiors and concealed runs are not inspected; airflow balance is not measured.",
                   "default": true
                 }
               ],
@@ -1305,7 +1317,7 @@
                 {
                   "id": "al_controls-and-whole-house-fans_0",
                   "title": "Limitation",
-                  "comment": "Programmable schedules, smart-thermostat accounts, and remote access were not evaluated.",
+                  "comment": "Programmable schedules, smart-thermostat accounts, and remote access are not evaluated.",
                   "default": true
                 }
               ],
@@ -1352,7 +1364,7 @@
                 {
                   "id": "al_walls-ceilings-and-floors_0",
                   "title": "Limitation",
-                  "comment": "Furnishings, floor coverings, and stored items concealed portions of finishes.",
+                  "comment": "Where furnishings, floor coverings, or stored items were present, portions of finishes behind or beneath them were not visible.",
                   "default": true
                 }
               ],
@@ -1393,7 +1405,7 @@
                 {
                   "id": "al_interior-doors-and-windows_0",
                   "title": "Limitation",
-                  "comment": "Doors and windows blocked by furnishings were not operated; window treatments were not inspected.",
+                  "comment": "Doors and windows blocked by furnishings are not operated; window treatments are not inspected.",
                   "default": true
                 }
               ],
@@ -1434,7 +1446,7 @@
                 {
                   "id": "al_stairs-guards-and-handrails_0",
                   "title": "Limitation",
-                  "comment": "Stairs concealed by stored items were inspected where visible only.",
+                  "comment": "Where stored items conceal stairs, inspection is limited to the portions that remain visible.",
                   "default": true
                 }
               ],
@@ -1475,7 +1487,7 @@
                 {
                   "id": "al_kitchen-countertops-cabinets-and-built-in-appliances_0",
                   "title": "Limitation",
-                  "comment": "Appliance features, timers, self-cleaning cycles, and refrigeration temperatures were not tested.",
+                  "comment": "Appliance features, timers, self-cleaning cycles, and refrigeration temperatures are not tested.",
                   "default": true
                 }
               ],
@@ -1516,7 +1528,7 @@
                 {
                   "id": "al_bathrooms_0",
                   "title": "Limitation",
-                  "comment": "Tub and shower enclosures were not flood-tested; concealed plumbing was not inspected.",
+                  "comment": "Tub and shower enclosures are not flood-tested; concealed plumbing is not inspected.",
                   "default": true
                 }
               ],
@@ -1563,7 +1575,7 @@
                 {
                   "id": "al_attic-insulation_0",
                   "title": "Limitation",
-                  "comment": "Insulation composition and R-value were not determined; insulation concealed by decking or finishes was not inspected.",
+                  "comment": "Insulation composition and R-value are not determined; insulation concealed by decking or finishes is not inspected.",
                   "default": true
                 }
               ],
@@ -1651,7 +1663,7 @@
                 {
                   "id": "al_attic-and-crawlspace-ventilation_0",
                   "title": "Limitation",
-                  "comment": "Ventilation adequacy calculations were not performed.",
+                  "comment": "Ventilation adequacy calculations are not performed.",
                   "default": true
                 }
               ],
@@ -1692,7 +1704,7 @@
                 {
                   "id": "al_kitchen-bathroom-and-laundry-exhaust_0",
                   "title": "Limitation",
-                  "comment": "Exhaust duct interiors and fan performance measurement were not inspected.",
+                  "comment": "Exhaust duct interiors are not inspected and fan performance is not measured.",
                   "default": true
                 }
               ],
@@ -1733,7 +1745,7 @@
                 {
                   "id": "al_dryer-exhaust_0",
                   "title": "Limitation",
-                  "comment": "The dryer itself and concealed duct runs were not inspected; lint accumulation inside ducts was not determined.",
+                  "comment": "The dryer itself and concealed duct runs are not inspected; lint accumulation inside ducts is not determined.",
                   "default": true
                 }
               ],
@@ -1754,7 +1766,7 @@
       },
       {
         "id": "13-fireplaces-and-fuel-burning-appliances",
-        "title": "13. Fireplaces and Fuel-Burning Appliances",
+        "title": "13. Fireplaces",
         "items": [
           {
             "id": "fireplace-stove-and-insert",
@@ -1780,7 +1792,7 @@
                 {
                   "id": "al_fireplace-stove-and-insert_0",
                   "title": "Limitation",
-                  "comment": "Fireplaces and stoves were not operated where doing so was unsafe or where fuel was shut off. A Level II chimney inspection under NFPA 211 is a separate service and was not performed.",
+                  "comment": "Fireplaces and stoves are not operated where doing so would be unsafe or where fuel is shut off. A Level II chimney inspection under NFPA 211 is a separate service and is not part of this inspection.",
                   "default": true
                 }
               ],
@@ -1821,7 +1833,7 @@
                 {
                   "id": "al_chimney-flue-and-venting_0",
                   "title": "Limitation",
-                  "comment": "Flue interiors were not inspected; creosote accumulation was not determined.",
+                  "comment": "Flue interiors are not inspected; creosote accumulation is not determined.",
                   "default": true
                 }
               ],
@@ -1868,7 +1880,7 @@
                 {
                   "id": "al_garage-structure-floor-and-fire-separation_0",
                   "title": "Limitation",
-                  "comment": "Stored items concealed portions of walls and floors.",
+                  "comment": "Where stored items were present, portions of walls and floors behind them were not visible.",
                   "default": true
                 }
               ],
@@ -1909,7 +1921,7 @@
                 {
                   "id": "al_vehicle-door-opener-and-entrapment-protection_0",
                   "title": "Limitation",
-                  "comment": "Remote controls and keypads were not tested or programmed.",
+                  "comment": "Remote controls and keypads are not tested or programmed.",
                   "default": true
                 }
               ],
@@ -1950,7 +1962,7 @@
                 {
                   "id": "al_garage-systems-windows-and-doors_0",
                   "title": "Limitation",
-                  "comment": "Garage contents and stored chemicals were not inspected.",
+                  "comment": "Garage contents and stored chemicals are not inspected.",
                   "default": true
                 }
               ],
@@ -1991,7 +2003,7 @@
                 {
                   "id": "al_carport_0",
                   "title": "Limitation",
-                  "comment": "Footings below grade were not inspected.",
+                  "comment": "Footings below grade are not inspected.",
                   "default": true
                 }
               ],
@@ -2012,7 +2024,7 @@
       },
       {
         "id": "15-limitations-and-exclusions",
-        "title": "15. Limitations and Exclusions",
+        "title": "15. General Limitations and Exclusions",
         "items": [
           {
             "id": "general-limitations",
@@ -2028,9 +2040,9 @@
             "tabs": {
               "information": [
                 {
-                  "id": "ai_general-limitations_0",
+                  "id": "ai_general-limitations_scope",
                   "title": "Description",
-                  "comment": "This report describes conditions observed at the time of inspection. Systems and components present but not inspected are identified with the reason.",
+                  "comment": "Conditions observed at the time of inspection are described in each section of this report.",
                   "default": false
                 }
               ],
@@ -2038,7 +2050,13 @@
                 {
                   "id": "al_general-limitations_0",
                   "title": "Limitation",
-                  "comment": "This inspection is visual and non-exhaustive. It does not determine compliance with codes or manufacturer instructions, remaining life beyond normal useful life observations, or the cost of corrections.",
+                  "comment": "This inspection is visual and non-exhaustive. It does not determine compliance with codes or manufacturer instructions, how much of a component's normal useful life remains, or the cost of corrections.",
+                  "default": true
+                },
+                {
+                  "id": "al_general-limitations_1",
+                  "title": "Limitation",
+                  "comment": "This report describes conditions observed at the time of inspection. Systems and components present but not inspected are identified with the reason.",
                   "default": true
                 }
               ],
@@ -2071,7 +2089,7 @@
                 {
                   "id": "ai_exclusions_0",
                   "title": "Description",
-                  "comment": "The following were not inspected unless expressly reported in another section: Wi-Fi and Bluetooth systems, outdoor kitchens and fire pits, elevators, solar and energy-storage systems, alarm and security systems, EV charging equipment, standby generators, surge protection, and smart-home devices.",
+                  "comment": "Excluded systems or equipment incidentally observed during this inspection are described here.",
                   "default": false
                 }
               ],
@@ -2080,6 +2098,12 @@
                   "id": "al_exclusions_0",
                   "title": "Limitation",
                   "comment": "Environmental hazards, pests, and concealed conditions are outside this inspection unless separately contracted and reported.",
+                  "default": true
+                },
+                {
+                  "id": "al_exclusions_1",
+                  "title": "Limitation",
+                  "comment": "The following are not inspected unless expressly reported in another section: Wi-Fi and Bluetooth systems, outdoor kitchens and fire pits, elevators, solar and energy-storage systems, alarm and security systems, EV charging equipment, standby generators, surge protection, and smart-home devices.",
                   "default": true
                 }
               ],
@@ -2100,7 +2124,7 @@
       },
       {
         "id": "16-specialized-tools",
-        "title": "16. Specialized Tools",
+        "title": "16. Use of Specialized Tools and Equipment",
         "items": [
           {
             "id": "tools-used",
@@ -2118,7 +2142,7 @@
                 {
                   "id": "ai_tools-used_0",
                   "title": "Description",
-                  "comment": "Tools used during this inspection are recorded here, for example thermal imaging camera, moisture meter, drone, sewer camera, combustible-gas detector, or circuit analyzer, with the sections where each was used.",
+                  "comment": "Specialized tools used during this inspection, and the sections where each was used, are described here.",
                   "default": false
                 }
               ],
@@ -2127,6 +2151,12 @@
                   "id": "al_tools-used_0",
                   "title": "Limitation",
                   "comment": "Specialized tools are not required by the standard. Tool readings are screening information and do not by themselves confirm concealed conditions.",
+                  "default": true
+                },
+                {
+                  "id": "al_tools-used_1",
+                  "title": "Limitation",
+                  "comment": "Any specialized tools used during this inspection are recorded in this section, for example a thermal imaging camera, moisture meter, drone, sewer camera, combustible-gas detector, or circuit analyzer, with the sections where each was used.",
                   "default": true
                 }
               ],
@@ -2188,7 +2218,7 @@
       },
       {
         "id": "17-definitions",
-        "title": "17. Definitions",
+        "title": "17. Definitions of Italicized Terms",
         "items": [
           {
             "id": "definitions",
@@ -2204,9 +2234,9 @@
             "tabs": {
               "information": [
                 {
-                  "id": "ai_definitions_0",
+                  "id": "ai_definitions_scope",
                   "title": "Description",
-                  "comment": "Significantly deficient: a condition that adversely affects performance or function, or creates a safety concern, beyond normal wear. Unsafe: a condition that creates a significant risk of personal injury. Normal useful life: the period over which a component is expected to perform its function with normal maintenance. Representative number: enough of a repeated component to form a reasonable opinion of the whole, without inspecting every one.",
+                  "comment": "Terms defined in this section are used with those meanings throughout this report.",
                   "default": false
                 }
               ],
@@ -2215,6 +2245,12 @@
                   "id": "al_definitions_0",
                   "title": "Limitation",
                   "comment": "Definitions in this section explain terms as used in this report; the standard itself and applicable state law govern in case of any difference.",
+                  "default": true
+                },
+                {
+                  "id": "al_definitions_1",
+                  "title": "Definitions",
+                  "comment": "Significantly deficient: a condition that adversely affects performance or function, or creates a safety concern, beyond normal wear. Unsafe: a condition that creates a significant risk of personal injury. Normal useful life: the period over which a component is expected to perform its function with normal maintenance. Representative number: enough of a repeated component to form a reasonable opinion of the whole, without inspecting every one.",
                   "default": true
                 }
               ],
