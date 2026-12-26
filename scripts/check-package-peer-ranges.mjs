@@ -2,27 +2,27 @@
 /**
  * Sibling peer-range gate: every published package's peer range on a sibling
  * package must include the sibling version in the checked-out
- * `.release-please-manifest.json`.
+ * `.release-please-manifest.json`, and the manifest must carry a version for
+ * every published package. Zero internal sibling peer edges is a valid end
+ * state (it means no published package declares a peer on another one).
  *
  * ## Why this is a gate and not a note
  *
  * Peer widening is maintained by hand: the node-workspace plugin is not
- * enabled, because its automatic rewrite collapses the deliberate
- * multi-version `||` ranges to a single caret. A missed widening is
- * silent everywhere it would hurt: the package publishes fine, and a
- * consumer with `legacy-peer-deps=true`
- * installs the out-of-range combination without a word. The failure only
- * surfaces for a strict consumer as an `ERESOLVE` against the latest
- * siblings — after the release.
+ * enabled, because its automatic rewrite collapses deliberate multi-version
+ * ranges to a single caret. Where a sibling peer remains, a missed widening
+ * is silent everywhere it would hurt: the package publishes fine, and a
+ * consumer with `legacy-peer-deps=true` installs the out-of-range
+ * combination without a word. The failure only surfaces for a strict consumer
+ * as an `ERESOLVE` against the latest siblings — after the release.
  *
  * On an ordinary PR this compares against the last released versions. On a
  * release PR the manifest holds the versions about to be released, so that
  * run is the authoritative one: it fails before the combined packages PR can
  * merge with a range that excludes a sibling version in the same round.
  *
- * The fix for a failure is to widen the range in the declaring package's
- * package.json (append the new caret alternative, keep the old ones) in a
- * code PR, then let the release PR regenerate.
+ * If a sibling edge ever fails, widen the range in the declaring package's
+ * package.json in a code PR, then let the release PR regenerate.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -53,14 +53,10 @@ function main() {
     console.log(`  sibling peer edges examined : ${checked}`);
     console.log(`  excluding manifest version  : ${findings.length}`);
 
-    if (checked === 0) {
-        console.error('  ✘ no sibling peer edges found at all — the package table or the');
-        console.error('    package.json files are not the shape this gate knows how to read.');
-        console.error('    Refusing to report a pass on a tree it did not measure.');
-        process.exit(1);
-    }
     if (findings.length === 0) {
-        console.log('  OK — every sibling peer range includes the manifest version.');
+        console.log(checked === 0
+            ? '  OK — no internal sibling peers declared; manifest and package table verified.'
+            : '  OK — every sibling peer range includes the manifest version.');
         return;
     }
 

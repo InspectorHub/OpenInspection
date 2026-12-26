@@ -324,23 +324,33 @@ describe('workflows: ci', () => {
       'git diff --name-only --no-renames "$MERGE_BASE...$HEAD_SHA"',
       'docs/impact-map.json',
       'version_only',
+      'manifest_valid',
+      '.release-please-manifest.json)',
       'exit 1',
     ]) {
       expect(detect.run).toContain(token);
     }
+    // Recursive key sorting would mask a conditional-export key reorder.
+    expect(detect.run).not.toContain('Object.keys(v).sort()');
+    expect(detect.run).toContain('manifest_valid || release_only=false');
+    expect(detect.run).toContain('version_only "$f" || release_only=false');
   });
 
-  it('heavy jobs skip only on lightweight, and build + peer gate still run on merge_group', () => {
+  it('heavy jobs skip only on lightweight, while build, peer gate and docs drift still run', () => {
     const ci = loadWorkflow('ci.yml');
     for (const name of ['typecheck-app', 'lint-eslint', 'lint-gates', 'test-unit', 'test-contract', 'test-workers', 'test-web', 'e2e']) {
       expect(ci.jobs[name].if).toBe("${{ needs.changes.outputs.lightweight != 'true' }}");
     }
-    // build, actionlint and package-peer-ranges stay active on merge_group
-    // even for lightweight candidates; verify must include all three.
+    // build, actionlint, package-peer-ranges and docs-drift stay active even
+    // for lightweight candidates; verify must include all four.
     const alwaysOnMergeGroup = "${{ github.event_name == 'merge_group' || needs.changes.outputs.docs-only != 'true' }}";
     expect(ci.jobs.build.if).toBe(alwaysOnMergeGroup);
     expect(ci.jobs.actionlint.if).toBe(alwaysOnMergeGroup);
     expect(ci.jobs['package-peer-ranges'].if).toBeUndefined();
+    expect(ci.jobs['docs-drift'].if).toBeUndefined();
+    const docsDriftRun = ci.jobs['docs-drift'].steps.map((s: { run?: string }) => s.run ?? '').join('\n');
+    expect(docsDriftRun).toContain('npm run gate -- modes-doc');
+    expect(docsDriftRun).toContain('npm run gate -- env-doc');
     expect([...ci.jobs.verify.needs].sort()).toEqual(Object.keys(ci.jobs).filter(j => j !== 'verify').sort());
     const verifyIf = ci.jobs.verify.steps.find((s: { name?: string }) => s.name === 'Fail if any check did not succeed').if.replace(/\s+/g, ' ');
     expect(verifyIf).toBe("contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || (contains(needs.*.result, 'skipped') && needs.changes.outputs.lightweight != 'true')");

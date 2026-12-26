@@ -6,7 +6,7 @@ primitives are bundled into `@inspectorhub/field-ui` and
 so hosts get them through those packages and do not install `@inspectorhub/shared-ui`.
 The existing npm versions remain available; no new `shared-ui-v*` releases are cut.
 
-The OpenInspection design-system primitives, so the engine and other hosts
+The OpenInspection design-system primitives let the engine and other hosts
 share one set of controls: Button, IconButton,
 Pill, StatCard, Icon, Eyebrow, PageHeader, TabStrip, Input, Select, Textarea,
 Checkbox, Radio, RadioGroup, RadioCardGroup, EmptyState, Skeleton, Card,

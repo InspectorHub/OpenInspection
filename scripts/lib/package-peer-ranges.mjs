@@ -118,17 +118,34 @@ export function satisfiesRange(version, range) {
 }
 
 /**
- * Pure. Every sibling peer edge that excludes the sibling's manifest version.
+ * Pure. Validates the release manifest against the published package table and
+ * reports every sibling peer edge that excludes its sibling's manifest version.
  *
  * `packages` is the release-packages table shape ({slug: {name, dir,
  * manifestKey}}), `packageJsonBySlug` the parsed package.json per slug, and
  * `manifest` the parsed .release-please-manifest.json. Returns
  * { checked, findings } where checked counts the sibling peer edges examined
- * (so a run that examined nothing cannot read as a pass) and each finding is
- * { slug, peer, range, manifestVersion, optional }.
+ * (zero is valid once no package peers on a sibling) and each finding is
+ * { slug, peer, range, manifestVersion, optional }. Fail-closed comes from the
+ * structural checks below: non-empty package table, exact manifest key set,
+ * parseable version per package, and a package.json per package.
  */
 export function peerRangeFindings(packages, packageJsonBySlug, manifest) {
-    const byName = new Map(Object.values(packages).map((p) => [p.name, p]));
+    const entries = Object.values(packages);
+    if (entries.length === 0) throw new Error('package table is empty');
+    const byName = new Map(entries.map((p) => [p.name, p]));
+    const expectedKeys = new Set(entries.map((p) => p.manifestKey));
+    const actualKeys = new Set(Object.keys(manifest).filter((k) => k.startsWith('packages/')));
+    if (expectedKeys.size !== actualKeys.size || [...expectedKeys].some((k) => !actualKeys.has(k))) {
+        throw new Error('manifest package keys do not match the published package table');
+    }
+    for (const pkg of entries) {
+        const version = manifest[pkg.manifestKey];
+        if (typeof version !== 'string') {
+            throw new Error(`manifest has no version for ${pkg.manifestKey}`);
+        }
+        parseVersion(version);
+    }
     const findings = [];
     let checked = 0;
     for (const pkg of Object.values(packages)) {

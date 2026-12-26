@@ -125,20 +125,37 @@ describe('peerRangeFindings', () => {
     expect(findings).toEqual([]);
   });
 
-  it('throws when the manifest has no version for a sibling peer', () => {
+  it('fails closed when the manifest package keys do not match the published table', () => {
     expect(() => peerRangeFindings(PACKAGES, jsons({
       '@inspectorhub/field-ui': '^0.6.0',
-    }), {})).toThrow(/manifest has no version/);
+    }), {})).toThrow(/manifest package keys do not match/);
+    // A stale entry for an unpublished package must not slip through.
+    expect(() => peerRangeFindings(PACKAGES, jsons({}), {
+      ...manifest,
+      'packages/shared-ui': '0.7.0',
+    })).toThrow(/manifest package keys do not match/);
   });
 
-  it('holds on the real tree: every sibling range includes the manifest version', () => {
+  it('fails closed on an empty table or an unparseable manifest version', () => {
+    expect(() => peerRangeFindings({}, {}, {})).toThrow(/package table is empty/);
+    expect(() => peerRangeFindings(PACKAGES, jsons({}), {
+      ...manifest,
+      'packages/hub-ui': '',
+    })).toThrow(/unparseable version/);
+    expect(() => peerRangeFindings(PACKAGES, jsons({}), {
+      ...manifest,
+      'packages/field-ui': 'not-a-version',
+    })).toThrow(/unparseable version/);
+  });
+
+  it('holds on the real tree: no internal sibling peer edges remain', () => {
     const realManifest = readJson('.release-please-manifest.json');
     const realJsons: Record<string, unknown> = {};
     for (const pkg of Object.values(PACKAGES) as Array<{ slug: string; dir: string }>) {
       realJsons[pkg.slug] = readJson(join(pkg.dir, 'package.json'));
     }
     const { checked, findings } = peerRangeFindings(PACKAGES, realJsons, realManifest);
-    expect(checked).toBeGreaterThan(0);
+    expect(checked).toBe(0);
     expect(findings).toEqual([]);
   });
 });

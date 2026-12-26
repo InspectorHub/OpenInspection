@@ -51,10 +51,10 @@ name: CI
 # `pull_request` and `merge_group` and reports `lightweight=true`, so the heavy
 # jobs below skip and `verify` tolerates the resulting `skipped` results.
 # `build` still runs on merge_group: it carries the release coherence check
-# (manifest vs package.json), and the package-peer-ranges job still runs: on
-# the combined packages release PR the manifest holds the versions about to be
-# released, which is the one moment a stale sibling peer range can still be
-# caught before publishing.
+# (manifest vs package.json), `package-peer-ranges` still runs, and `docs-drift`
+# still runs the modes-doc / env-doc drift gates: a docs-only diff can edit the
+# generated operator guidance without touching code, so it must not skip those
+# two checks.
 #
 # Documentation-only pull requests (every changed file under docs/ except
 # docs/impact-map.json, a *.md file, or a LICENSE file) and release-only diffs
@@ -90,10 +90,11 @@ jobs:
   # cheap checks instead of the whole suite. The diff is computed on
   # `merge_group` too, from the queue's own base_sha/head_sha, so a batch that
   # mixes a code PR into a docs or release PR always runs the full suite.
-  # Fails closed: a missing SHA or an unparseable JSON cannot set `lightweight`,
-  # so the heavy jobs still run; if `git diff` itself fails, `set -e` fails this
-  # job and `verify` goes red on the failure. `verify` only tolerates skips
-  # when this job explicitly reported `lightweight=true`.
+  # Fails closed: a missing SHA or an unparseable JSON (including the release
+  # manifest at either ref) cannot set `lightweight`, so the heavy jobs still
+  # run; if `git diff` itself fails, `set -e` fails this job and `verify` goes
+  # red on the failure. `verify` only tolerates skips when this job explicitly
+  # reported `lightweight=true`.
   changes:
     name: changes (lightweight?)
     runs-on: ubuntu-latest
@@ -138,21 +139,30 @@ jobs:
           # scripts, dependencies, peerDependencies, etc. are code changes.
           # Compare parsed JSON instead of diff lines because some package.json
           # files (hub-ui) are single-line JSON. Read `before` from MERGE_BASE
-          # so the comparison matches the three-dot diff below exactly.
+          # so the comparison matches the three-dot diff below exactly. Do NOT
+          # sort object keys recursively: key order in `exports` changes Node's
+          # conditional-export resolution and must count as a code change.
           version_only() {
             node - "$MERGE_BASE" "$HEAD_SHA" "$1" <<'NODE'
           const { execFileSync } = require('node:child_process');
           const [base, head, file] = process.argv.slice(2);
-          const stable = (v) => v === null || typeof v !== 'object'
-            ? v
-            : Array.isArray(v) ? v.map(stable)
-            : Object.fromEntries(Object.keys(v).sort().map((k) => [k, stable(v[k])]));
-          const read = (ref) => stable(JSON.parse(execFileSync('git', ['show', `${ref}:${file}`], { encoding: 'utf8' })));
+          const read = (ref) => JSON.parse(execFileSync('git', ['show', `${ref}:${file}`], { encoding: 'utf8' }));
           const before = read(base);
           const after = read(head);
           delete before.version;
           delete after.version;
           if (JSON.stringify(before) !== JSON.stringify(after)) process.exit(1);
+          NODE
+          }
+          # A release-only diff must also carry a parseable release manifest at
+          # both refs; an invalid manifest fails closed into the full suite.
+          manifest_valid() {
+            node - "$MERGE_BASE" "$HEAD_SHA" <<'NODE'
+          const { execFileSync } = require('node:child_process');
+          const [base, head] = process.argv.slice(2);
+          for (const ref of [base, head]) {
+            JSON.parse(execFileSync('git', ['show', `${ref}:.release-please-manifest.json`], { encoding: 'utf8' }));
+          }
           NODE
           }
           if [ -n "$BASE_SHA" ] && [ -n "$HEAD_SHA" ]; then
@@ -173,7 +183,10 @@ jobs:
                   *) docs_only=false ;;
                 esac
                 case "$f" in
-                  .release-please-manifest.json|CHANGELOG.md|packages/*/CHANGELOG.md) ;;
+                  .release-please-manifest.json)
+                    manifest_valid || release_only=false
+                    ;;
+                  CHANGELOG.md|packages/*/CHANGELOG.md) ;;
                   package.json|packages/*/package.json)
                     version_only "$f" || release_only=false
                     ;;
@@ -627,6 +640,26 @@ jobs:
         with: { node-version-file: '.nvmrc' }
       - run: node scripts/check-package-peer-ranges.mjs
 
+  # The two documentation drift gates must also run on lightweight candidates:
+  # a docs-only diff can edit the generated operator guidance without touching
+  # code, so skipping `lint-gates` must not skip `modes-doc` / `env-doc`. They
+  # live in their own small job so they run on every event (including
+  # `merge_group`) while `lint-gates` still skips the full gate ladder on
+  # lightweight diffs, and `verify` needs no extra skipped-result exception.
+  docs-drift:
+    name: docs drift (modes-doc, env-doc)
+    needs: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: '.nvmrc', cache: npm }
+      - run: npm ci --prefer-offline --no-audit --no-fund
+      - run: npm run gen-version
+      - run: npm run gate -- modes-doc
+      - run: npm run gate -- env-doc
+
   # ── The required check ───────────────────────────────────────────────────
   # Does no work; exists so branch protection has a single stable name to
   # require. `if: always()` plus the explicit result test is load-bearing: with
@@ -635,10 +668,10 @@ jobs:
   # One exception, a deliberate skip: when `changes` reports `lightweight=true`
   # (a docs-only or release-only diff, on either pull_request or merge_group)
   # the heavy jobs are skipped on purpose, while `build` and `actionlint` on
-  # merge_group, and `package-peer-ranges`, still run and must succeed.
-  # `skipped` is tolerated ONLY in that case; a failure or cancellation —
-  # including in `changes` itself, which leaves `lightweight` unset — still
-  # fails this job.
+  # merge_group, `package-peer-ranges`, and `docs-drift` still run and must
+  # succeed. `skipped` is tolerated ONLY in that case; a failure or
+  # cancellation — including in `changes` itself, which leaves `lightweight`
+  # unset — still fails this job.
   verify:
     name: verify
     runs-on: ubuntu-latest
@@ -662,6 +695,7 @@ jobs:
       - e2e
       - actionlint
       - package-peer-ranges
+      - docs-drift
     steps:
       # Block scalar, not a plain one: a plain YAML scalar may not contain
       # ": " and `echo "results: …"` does, which is a parse error rather than

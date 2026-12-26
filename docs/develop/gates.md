@@ -48,12 +48,14 @@ non-zero.
 process** rather than spawning `npm run` per gate.
 
 One push-rung gate is aimed at release pull requests rather than code:
-`npm run gate -- package-peer-ranges` requires every published package's peer
-range on a sibling package to include the sibling version in the checked-out
-`.release-please-manifest.json`. On an ordinary PR that is the last released
-version; on the combined packages release PR it is the version about to be
-released, so a missed peer widening fails there instead of shipping a package
-that conflicts with its own latest siblings for strict consumers.
+`npm run gate -- package-peer-ranges` requires `.release-please-manifest.json`
+to carry a version for every published package, and every published package's
+peer range on a sibling package to include that sibling's manifest version. On
+an ordinary PR that is the last released version; on the combined packages
+release PR it is the version about to be released, so a missed peer widening
+fails there instead of shipping a package that conflicts with its own latest
+siblings for strict consumers. Zero internal sibling peer edges (no published
+package peers on another one) is a valid, fail-closed-verified end state.
 
 ## Why one process, and what the real argument is
 
