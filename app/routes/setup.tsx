@@ -20,6 +20,8 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   // before first-run setup) resumes once setup creates the owner account.
   const params = new URL(request.url).searchParams;
   const returnTo = safeReturnTo(params.get("returnTo"), "");
+  // Forwarded to /login below when setup is already done; the setup form
+  // itself does not carry it — the action resumes `returnTo` only.
   const app = params.get("app") === "1";
   // If already authenticated, skip setup
   const token = await getToken(context, request);
@@ -41,7 +43,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   } catch {
     // API unreachable — show setup form anyway
   }
-  return { ready: true, returnTo, app };
+  return { ready: true, returnTo };
 }
 
 export async function action({ request, context }: Route.ActionArgs) {
@@ -99,7 +101,7 @@ export default function SetupPage() {
   const navigation = useNavigation();
   const latch = useSubmitLatch();
   const isSubmitting = navigation.state === "submitting";
-  const { returnTo, app } = useLoaderData<typeof loader>();
+  const { returnTo } = useLoaderData<typeof loader>();
 
   const [form, fields] = useForm({
     lastResult,
@@ -135,7 +137,6 @@ export default function SetupPage() {
           className="space-y-4"
         >
           {returnTo ? <input type="hidden" name="returnTo" value={returnTo} /> : null}
-          {app ? <input type="hidden" name="app" value="1" /> : null}
           <Input
             id={fields.workspaceName.id}
             name={fields.workspaceName.name}

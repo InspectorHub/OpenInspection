@@ -36,7 +36,7 @@ function renderSetup() {
         {
             path: "/setup",
             Component: SetupPage,
-            loader: () => ({ ready: true, returnTo: '', app: false }),
+            loader: () => ({ ready: true, returnTo: '/oauth/authorize?x=1' }),
             action: async () => ({}),
         },
     ]);
@@ -59,6 +59,15 @@ describe("first-run setup — the agent-terms step", () => {
         await screen.findByText(/Create Account/i);
         expect(container.textContent).toMatch(/operates this deployment/i);
         expect(container.textContent).toMatch(/agent-terms:publish/);
+    });
+
+    it("carries only returnTo through the form, no dead app field", async () => {
+        const { container } = renderSetup();
+        await screen.findByText(/Create Account/i);
+        // Positive control: the field the action does read is carried.
+        const carried = container.querySelector('input[name="returnTo"]') as HTMLInputElement | null;
+        expect(carried?.value).toBe('/oauth/authorize?x=1');
+        expect(container.querySelector('input[name="app"]')).toBeNull();
     });
 
     it("does not block finishing setup", async () => {
