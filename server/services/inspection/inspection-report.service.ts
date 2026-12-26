@@ -288,9 +288,7 @@ export class InspectionReportService extends InspectionSubService {
         const publicInspection = { ...inspection, inspectorName };
         // #519 — the payload carries the snapshot that shaped the sections (the editor loader reads it).
         if (reportSnapshotWins) (publicInspection as { templateSnapshot?: unknown }).templateSnapshot = chosenSnapshot;
-        delete (publicInspection as Partial<typeof publicInspection>).internalNotes;
-        delete (publicInspection as Partial<typeof publicInspection>).price;
-        delete (publicInspection as Partial<typeof publicInspection>).priceSet;
+        for (const key of ['internalNotes', 'price', 'priceSet'] as const) delete publicInspection[key];
         return {
             inspection: publicInspection,
             styleProfile: { ...styleProfile, tokens: styleProfile.tokens as Record<string, string> },

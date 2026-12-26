@@ -36,7 +36,10 @@ function renderSetup() {
         {
             path: "/setup",
             Component: SetupPage,
-            loader: () => ({ ready: true, returnTo: '/oauth/authorize?x=1' }),
+            // `app: true` is what the loader used to hand the form; keeping it in
+            // the stub is what lets the no-app-field assertion below fail on
+            // the old component instead of passing vacuously.
+            loader: () => ({ ready: true, returnTo: '/oauth/authorize?x=1', app: true }),
             action: async () => ({}),
         },
     ]);
