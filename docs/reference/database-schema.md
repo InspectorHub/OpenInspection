@@ -11,7 +11,7 @@ from the Drizzle definitions in `server/lib/db/schema/` — the two that
 |---|---|
 | Tables | 121 |
 | Columns | 1367 |
-| Indexes (excluding primary keys) | 270 |
+| Indexes (excluding primary keys) | 271 |
 | Database foreign keys (all legacy, frozen) | 51 |
 | Columns carrying a source comment | 632 (46%) |
 
@@ -1618,7 +1618,7 @@ neither is left blank. `[more]` marks a column whose source comment runs past
 | Column | Type | Flags | Default | Values | Description |
 |---|---|---|---|---|---|
 | `id` | text | PK NN |  |  | *Primary key — an application-generated string id.* |
-| `name` | text | NN |  |  |  |
+| `name` | text | NN UQ |  |  |  |
 | `kind` | text | NN IX |  | `comments, templates, statutory` | See MARKETPLACE_KINDS above for what the values mean. Also the only browse axis that is an enum — property_type reuses the template validator's, and the two below are bounded free text. **[more]** |
 | `semver` | text | NN |  |  | The catalogue's current version. Never ordered or range-compared, only tested for EQUALITY against tenant_library_imports.imported_semver: unequal is what list() reports as `hasUpdate`, equal is what the update paths refuse. |
 | `schema` | text | NN |  |  | The pack ITSELF, not a description of one: a v2 template document for kind='templates' (validated at import time, never on write) or the entries parseLibraryComments explodes into N rows. |
@@ -1636,6 +1636,7 @@ neither is left blank. `[more]` marks a column whose source comment runs past
 **Indexes**
 
 - `idx_marketplace_libraries_kind_featured` (kind, is_featured)
+- **UNIQUE** `uq_marketplace_libraries_name` (name)
 
 ---
 

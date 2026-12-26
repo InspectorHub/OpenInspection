@@ -212,6 +212,8 @@ describe('Spec 5B — seed templates conform to their schema', () => {
         expect(exteriorDoors?.tabs.information[0]?.comment)
             .toContain('All visible and accessible exterior doors');
         expect(exteriorDoors?.tabs.information[0]?.comment)
+            .toContain('exterior windows were inspected');
+        expect(exteriorDoors?.tabs.information[0]?.comment)
             .not.toContain('representative number');
         // Inclusion is keyed by canned-comment ID, so IDs must be unique
         // within each item tab or entries toggle together.

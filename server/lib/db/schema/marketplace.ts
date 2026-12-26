@@ -90,6 +90,12 @@ export const marketplaceLibraries = sqliteTable('marketplace_libraries', {
   delistedAt:     integer('delisted_at', { mode: 'timestamp_ms' }),
 }, (t) => [
   index('idx_marketplace_libraries_kind_featured').on(t.kind, t.featured),
+  // The catalogue is keyed by name: the seeder looks packs up by name and
+  // inserts the missing ones, so two concurrent sweeps could both see a
+  // pack missing and insert it twice under different ids, splitting every
+  // tenant_library_imports reference between the copies. The unique index
+  // makes the second insert a conflict the seeder ignores instead.
+  uniqueIndex('uq_marketplace_libraries_name').on(t.name),
 ]);
 
 export const tenantLibraryImports = sqliteTable('tenant_library_imports', {
