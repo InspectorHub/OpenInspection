@@ -34,8 +34,9 @@ export interface DraftWord {
   abbrEdited: boolean;
   defect: boolean;
   /** True once the owner toggled the defect checkbox by hand; otherwise a
-   *  rename re-runs the §8 pre-check. A stored marker counts as touched —
-   *  its defect classes are already the owner's decisions. */
+   *  rename re-runs the §8 pre-check. Only a word stored in defectOptions
+   *  counts as touched: a check inferred from the classification is not an
+   *  owner decision, so renaming that word re-runs the pre-check. */
   defectTouched: boolean;
 }
 
@@ -153,7 +154,7 @@ export function buildDraft(
       abbr: resolved[i]?.abbreviation ?? derivedAbbreviation(label, standardLevels, defect),
       abbrEdited: stored,
       defect,
-      defectTouched: custom !== undefined,
+      defectTouched: defectSet.has(label.trim().toLowerCase()),
     };
   });
   return { words, orderConfirmed: custom?.orderDeviationConfirmed === true };

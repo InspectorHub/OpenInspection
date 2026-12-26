@@ -18,7 +18,20 @@ describe("per-item rating draft defect pre-check", () => {
     const draft = buildDraft(item, STANDARD);
     // Checkbox and previewed level agree: both say defect.
     expect(draft.words.map((w) => w.defect)).toEqual([false, true]);
+    // The inferred check is not an owner decision: a rename re-runs the
+    // pre-check instead of carrying the defect mark to the new word.
+    expect(draft.words.map((w) => w.defectTouched)).toEqual([false, false]);
     expect(resolveDraftLevels(STANDARD, draft).map((l) => l.isDefect)).toEqual([false, true]);
+  });
+
+  it("a word stored in defectOptions counts as an owner decision", () => {
+    const item = {
+      id: "i1", label: "Roof", type: "rich",
+      ratingOptions: ["Unsatisfactory"], ratingCustom: { defectOptions: ["Unsatisfactory"] },
+    } as TemplateItem;
+    const draft = buildDraft(item, STANDARD);
+    expect(draft.words[0]?.defect).toBe(true);
+    expect(draft.words[0]?.defectTouched).toBe(true);
   });
 
   it("an owner-configured same-label good level stays unchecked", () => {
