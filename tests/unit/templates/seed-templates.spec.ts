@@ -127,7 +127,8 @@ describe('Spec 5B — seed templates conform to their schema', () => {
             expect(counts, `${f} backfill is not all zero`).toEqual({ custom: 0, guessed: 0, orderDeviating: 0 });
             expect(pendingConfirm, `${f} would open with a review prompt`).toBe(false);
         }
-        // The seventeen starter templates plus the TREC form. If a seed joins
+        // The sixteen starter templates, the ASHI marketplace template, and
+        // the TREC form. If a seed joins
         // or leaves, this count is the place that says so deliberately.
         expect(checked).toBe(18);
     });
