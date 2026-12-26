@@ -1,5 +1,41 @@
 # Changelog
 
+## [0.17.0](https://github.com/InspectorHub/OpenInspection/compare/field-ui-v0.16.0...field-ui-v0.17.0) (2026-12-26)
+
+
+### Features
+
+* **editor:** close the publish loop and polish booking and editor flows ([15dddac](https://github.com/InspectorHub/OpenInspection/commit/15dddacfa6bc4071e3fea98359669e1b6089b2f7))
+* **editor:** give the publish receipt View report and Send report ([bb774eb](https://github.com/InspectorHub/OpenInspection/commit/bb774ebb6fa195e2b54674fe10b6ba81ae013b1d))
+* **editor:** make the offline banner dismissible and the downloaded state a toast ([106c978](https://github.com/InspectorHub/OpenInspection/commit/106c978245d7be175f246086bc512f3c47b5a4ee))
+* **editor:** unify the publish dialogs on one footer and two lines ([b7b45b7](https://github.com/InspectorHub/OpenInspection/commit/b7b45b752b935d0681dd5d4b11e679659f23bbc1))
+* **templates:** let authors scope a default comment to satisfactory ratings ([238796f](https://github.com/InspectorHub/OpenInspection/commit/238796f17166101ed7811a72526f8535affd6966))
+* **templates:** let authors scope a default comment to satisfactory ratings ([1f6e2c0](https://github.com/InspectorHub/OpenInspection/commit/1f6e2c0b089254e3f97a2feefb672d8dfe6271b2))
+* **templates:** report-shaped preview, responsive editor, retired-settings cleanup ([8a43750](https://github.com/InspectorHub/OpenInspection/commit/8a43750fe133e5e2449c4fd501509dc80d8c9347))
+* **templates:** strip retired settings at ingress and author page breaks ([f3f5f8e](https://github.com/InspectorHub/OpenInspection/commit/f3f5f8e787d7bd8a9900d78d9e1aa2e006d8bddf))
+
+
+### Bug Fixes
+
+* **ci:** satisfy the file-size, dead-code and test type checks ([dc32090](https://github.com/InspectorHub/OpenInspection/commit/dc32090ddf788d8b1858308a2d6a4a704a34fff4))
+* **editor:** capture the edited report into structural edits ([24c0eb0](https://github.com/InspectorHub/OpenInspection/commit/24c0eb0f994b859b3e8ebae7dfff474ec9677513))
+* **editor:** keep addressed-report state separate in the client ([e439c09](https://github.com/InspectorHub/OpenInspection/commit/e439c09d0d02bb83160112bbc3ed9e085e914e72))
+* **editor:** keep named-report receipts on their own deliverable ([7099b96](https://github.com/InspectorHub/OpenInspection/commit/7099b96ac4e00c29d60864c7a27e9f10c7ed1c79))
+* **editor:** keep queued cover and annotation writes on their report ([a326d53](https://github.com/InspectorHub/OpenInspection/commit/a326d53961398f2e5ebe13f98e22ee7032d7adc2))
+* **editor:** keep queued photos when a report switch destroys the document mid-upload ([681332b](https://github.com/InspectorHub/OpenInspection/commit/681332bfbd9bff2308d1c8ac97a3984881e28a96))
+* **editor:** keep the dismissed offline entry quiet ([f3467b4](https://github.com/InspectorHub/OpenInspection/commit/f3467b4c8c6256d60b8cfbf324ae2b969061d346))
+* **editor:** keep the publish delivery sentence host-neutral ([ff96603](https://github.com/InspectorHub/OpenInspection/commit/ff96603e648a72f38f48e0a7b8624c212b2d0604))
+* **editor:** make ancillary offline store names collision-proof ([d4a3372](https://github.com/InspectorHub/OpenInspection/commit/d4a33721c6c04f3ffc3df8eb0b6b55433bc9dd6f))
+* **editor:** remount the editor when the addressed report changes ([38cdb3e](https://github.com/InspectorHub/OpenInspection/commit/38cdb3e81ce87b9bce3b8bda9899728b6a72f2af))
+* **editor:** run a drain asked for while another drain holds the report ([526097c](https://github.com/InspectorHub/OpenInspection/commit/526097c3be93b37c6ad7b15537967babc6083d7c))
+* **field-ui:** keep full rating labels at every editor width ([0e98e39](https://github.com/InspectorHub/OpenInspection/commit/0e98e394a53ca157f837032af46b8004ac7fefce))
+* **field-ui:** keep the leave prompt and defect pre-check current ([2f4e41e](https://github.com/InspectorHub/OpenInspection/commit/2f4e41e624d25504d9d80316695a5bb39bf0a0e2))
+* **inspections:** judge publish readiness on the addressed report ([b049cb4](https://github.com/InspectorHub/OpenInspection/commit/b049cb4c520373e7b7733216bfde46e5ddff7421))
+* **inspections:** scope findings editing to the addressed report ([6fa6043](https://github.com/InspectorHub/OpenInspection/commit/6fa604364d0f08d73f1ef7945391e89635940111))
+* **offline-import:** keep the different-report refusal behind edit access ([130d83d](https://github.com/InspectorHub/OpenInspection/commit/130d83dacdd3d5f2ef861fbd3416219ad03f0b52))
+* **templates:** close the default-scope review findings ([5780d98](https://github.com/InspectorHub/OpenInspection/commit/5780d988ff8ac89b15a7384d2a99de5032984c12))
+* **templates:** record an unchecked defect word so it stays unchecked ([5fec01f](https://github.com/InspectorHub/OpenInspection/commit/5fec01fab03a0fdb17ead0d1c7b667a75e1f7159))
+
 ## [0.16.0](https://github.com/InspectorHub/OpenInspection/compare/field-ui-v0.15.0...field-ui-v0.16.0) (2026-12-18)
 
 
