@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.4.0](https://github.com/InspectorHub/OpenInspection/compare/hub-ui-v0.3.1...hub-ui-v0.4.0) (2026-12-26)
+
+
+### Features
+
+* **editor:** close the publish loop and polish booking and editor flows ([15dddac](https://github.com/InspectorHub/OpenInspection/commit/15dddacfa6bc4071e3fea98359669e1b6089b2f7))
+* **templates:** order the picker deterministically and badge the standard ([7421d20](https://github.com/InspectorHub/OpenInspection/commit/7421d20809821d3d6f21541f85c9d716ff168209))
+* **wizard:** confirm an empty service selection at its price ([ac1882c](https://github.com/InspectorHub/OpenInspection/commit/ac1882cc59799113fa674d452db24d365041b025))
+* **wizard:** warn when no timezone is set instead of naming the device zone as the workspace's ([58a702e](https://github.com/InspectorHub/OpenInspection/commit/58a702ef72c0897a08cfdf19a508de0752fb336c))
+
+
+### Bug Fixes
+
+* explicit $0 price, dead setup field, hook comments, template age rule ([73579af](https://github.com/InspectorHub/OpenInspection/commit/73579afc26c9443e45a6f2b44c1af291d03706f2))
+* **hub-ui:** widen sibling peer ranges to released shared-ui and field-ui ([9eb286d](https://github.com/InspectorHub/OpenInspection/commit/9eb286dd73b8672470c1018f22918c6db6985ad4))
+* **templates:** badge only the earliest Standard template ([a8276d4](https://github.com/InspectorHub/OpenInspection/commit/a8276d4d8d94c70995ceca2c636e2a246589859a))
+* **templates:** one age rule for the Recommended badge and the picker order ([87dcf2e](https://github.com/InspectorHub/OpenInspection/commit/87dcf2e3b724240a1e0d58d28a98201f019842de))
+* **wizard:** read an empty service selection from the summary ([213c66e](https://github.com/InspectorHub/OpenInspection/commit/213c66e963fc5c3a3f89e69163e05f37ea306839))
+
 ## [0.3.1](https://github.com/InspectorHub/OpenInspection/compare/hub-ui-v0.3.0...hub-ui-v0.3.1) (2026-12-19)
 
 
