@@ -45,7 +45,7 @@ describe('the documented inspection record keys', () => {
 
     it('state that every money key is absent without the inspectionFees capability', () => {
         const money = documented.filter(isMoneyField);
-        expect(money.sort()).toEqual(['depositRequiredCents', 'discountAmount', 'price']);
+        expect(money.sort()).toEqual(['depositRequiredCents', 'discountAmount', 'price', 'priceSet']);
         for (const key of money) {
             const description = (INSPECTION_ROW_FIELDS as Record<string, { description?: string }>)[key]?.description ?? '';
             expect(description, key).toContain('ABSENT without the inspectionFees capability');

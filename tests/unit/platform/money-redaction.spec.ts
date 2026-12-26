@@ -12,7 +12,7 @@ const CANNOT = { inspectionFees: false, companyFinance: false };
 
 describe('isMoneyField — the schema rules\' naming convention', () => {
     it('matches the `_cents` convention and the legacy `price` column', () => {
-        for (const k of ['priceCents', 'amountCents', 'priceSnapshot' + 'Cents', 'price']) {
+        for (const k of ['priceCents', 'amountCents', 'priceSnapshot' + 'Cents', 'price', 'priceSet']) {
             expect(isMoneyField(k)).toBe(true);
         }
     });
@@ -32,7 +32,7 @@ describe('redactMoney', () => {
 
     it('drops money at every depth for the hub payload shape', () => {
         const hub = {
-            inspection: { id: 'i1', price: 45000, propertyAddress: '1 Main St' },
+            inspection: { id: 'i1', price: 45000, priceSet: true, propertyAddress: '1 Main St' },
             services: [
                 { id: 's1', name: 'Radon', priceCents: 15000, priceSnapshot: 15000, priceOverride: null },
             ],
@@ -41,6 +41,8 @@ describe('redactMoney', () => {
         const out = redactMoney(hub, CANNOT, 'inspectionFees') as typeof hub;
 
         expect(out.inspection).not.toHaveProperty('price');
+        // The explicit-price marker is pricing state, withheld with the amount.
+        expect(out.inspection).not.toHaveProperty('priceSet');
         expect(out.services[0]).not.toHaveProperty('priceCents');
         expect(out.invoice).not.toHaveProperty('amountCents');
 

@@ -216,6 +216,13 @@ const coreRoutes = createApiRouter()
         // otherwise the order stays pinned to a number that no longer exists.
         if ('depositRequiredCents' in body) updateValues.depositOverridden = body.depositRequiredCents != null;
 
+        // A price in the body is a price somebody set — including 0, which
+        // is how a free job is said. The flag is what lets the dashboard
+        // tell that $0 from the cache's untouched 0 default ("not priced
+        // yet", rendered as no price). Presence is the signal: the only
+        // caller that sends a price is the order-price edit.
+        if ('price' in body) updateValues.priceSet = true;
+
         // Tenant-ownership pre-check above guards access. The validated `body`
         // can legitimately be empty: the settings sheet forwards its whole form
         // and the BFF sanitizer drops empty-string "unchanged" fields, so a save

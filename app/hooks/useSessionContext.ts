@@ -105,10 +105,6 @@ export interface SessionContext {
   outboundCoolingWindow: { unlockAtMs: number; turnstileSiteKey: string | null } | null;
 }
 
-/**
- * Access the session context from any child route of auth-layout.
- * Returns null when context is unavailable (e.g. fetch failed).
- */
 /** Unread counterparty messages across the tenant (sidebar badge). */
 export function useUnreadMessages(): number {
   const ctx = useSessionContext();
@@ -142,6 +138,10 @@ export function useViewerCanInspect(): boolean {
   return role === undefined || isFieldRole(role);
 }
 
+/**
+ * Access the session context from any child route of auth-layout.
+ * Returns null when context is unavailable (e.g. fetch failed).
+ */
 export function useSessionContext(): SessionContext | null {
   const data = useRouteLoaderData("routes/auth-layout") as
     | { context: SessionContext | null }
@@ -199,19 +199,6 @@ export function useCompanyTimeZone(): string {
  * server's calendar bucketing matches) and NOT for business records (use
  * `useCompanyTimeZone`, which does not vary per viewer).
  */
-/**
- * Whether the scheduling zone was actually declared — the viewer's own
- * override, or a company zone other than the UTC sentinel nobody chose.
- * False means `useSchedulingTimeZone` fell back to this device's zone, and
- * surfaces that name the zone should say so rather than calling it the
- * workspace timezone.
- */
-export function useSchedulingTimeZoneDeclared(): boolean {
-  const ctx = useSessionContext();
-  if (ctx?.user.timezone) return true;
-  return Boolean(ctx?.branding.defaultTimezone && ctx.branding.defaultTimezone !== "UTC");
-}
-
 export function useSchedulingTimeZone(): string {
   const ctx = useSessionContext();
   if (ctx?.user.timezone) return ctx.user.timezone;
@@ -224,6 +211,19 @@ export function useSchedulingTimeZone(): string {
   } catch {
     return "UTC";
   }
+}
+
+/**
+ * Whether the scheduling zone was actually declared — the viewer's own
+ * override, or a company zone other than the UTC sentinel nobody chose.
+ * False means `useSchedulingTimeZone` fell back to this device's zone, and
+ * surfaces that name the zone should say so rather than calling it the
+ * workspace timezone.
+ */
+export function useSchedulingTimeZoneDeclared(): boolean {
+  const ctx = useSessionContext();
+  if (ctx?.user.timezone) return true;
+  return Boolean(ctx?.branding.defaultTimezone && ctx.branding.defaultTimezone !== "UTC");
 }
 
 /** Resolved display locale for the current viewer: user override, else tenant

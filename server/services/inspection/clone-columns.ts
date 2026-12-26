@@ -45,6 +45,7 @@ export function cloneInsertValues(source: Row, fresh: { id: string; tenantId: st
         templateSnapshot: source.templateSnapshot,
         templateSnapshotVersion: source.templateSnapshotVersion,
         price: source.price,
+        priceSet: source.priceSet,
         paymentRequired: source.paymentRequired,
         agreementRequired: source.agreementRequired,
         depositRequiredCents: source.depositRequiredCents,
