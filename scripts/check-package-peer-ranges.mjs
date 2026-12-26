@@ -6,11 +6,11 @@
  *
  * ## Why this is a gate and not a note
  *
- * Peer widening is manual (release-please's node-workspace plugin is
- * configured with `updatePeerDependencies: false`, because its automatic
- * rewrite collapses the deliberate multi-version `||` ranges to a single
- * caret), and a missed widening is silent everywhere it would hurt: the
- * package publishes fine, and a consumer with `legacy-peer-deps=true`
+ * Peer widening is maintained by hand: the node-workspace plugin is not
+ * enabled, because its automatic rewrite collapses the deliberate
+ * multi-version `||` ranges to a single caret. A missed widening is
+ * silent everywhere it would hurt: the package publishes fine, and a
+ * consumer with `legacy-peer-deps=true`
  * installs the out-of-range combination without a word. The failure only
  * surfaces for a strict consumer as an `ERESOLVE` against the latest
  * siblings — after the release.
