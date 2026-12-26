@@ -380,4 +380,16 @@ describe('release-please configuration', () => {
     // ${version} would be too — keep the title explicit about what it releases.
     expect(config['group-pull-request-title-pattern']).toBe('chore${scope}: release${component} npm packages');
   });
+
+  it('always-update refreshes all open Release PRs and the workflow is admin-dispatched only', () => {
+    // Without always-update, release-please only rewrites an existing PR when
+    // its release notes change, leaving .release-please-manifest.json skewed
+    // across the app PR and the combined npm PR (#625 after #676). Rewriting
+    // every PR branch re-triggers CI, so the workflow has no push trigger.
+    expect(config['always-update']).toBe(true);
+    const rp = loadWorkflow('release-please.yml');
+    expect(Object.keys(rp.on)).toEqual(['workflow_dispatch']);
+    expect(rp.on.push).toBeUndefined();
+    expect(rp.jobs['release-please'].environment).toBe('release');
+  });
 });
