@@ -115,6 +115,22 @@ describe('dashboard rows — P-4 effective price (IA-131)', () => {
         expect(row?.price).toBeNull();
     });
 
+    it('keeps $0 when the order price was explicitly set to zero', async () => {
+        // Same cache value as the unpriced case above — 0, no invoice, no
+        // service lines — but somebody set it, so it is a stated $0 and
+        // must render, not vanish as "not priced yet".
+        await testDb.insert(schema.inspections).values({
+            id: 'i-explicit-zero', tenantId: TENANT, propertyAddress: 'i-explicit-zero',
+            date: '2030-01-01', status: 'scheduled', paymentStatus: 'unpaid',
+            price: 0, priceSet: true, agreementRequired: false, paymentRequired: true, createdAt: new Date(),
+        });
+
+        const row = allRows(await svc.getDashboardBuckets(TENANT, ALL_INSPECTIONS)).find(r => r.id === 'i-explicit-zero');
+        expect(row?.price).toBe(0);
+        // The marker itself is not part of the dashboard row.
+        expect(row).not.toHaveProperty('priceSet');
+    });
+
     it('keeps $0 when a zero-value invoice says the job is free', async () => {
         await seedInspection('i-free');
         await testDb.insert(schema.invoices).values({

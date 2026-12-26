@@ -35,7 +35,7 @@ describe('money-bearing reads by capability', () => {
     // What each read carries for the owner, by name. The inspector assertions are only meaningful for a read whose owner response carries
     // money, so each one is named here and checked before the inspector is: an empty owner list would make the inspector check vacuous.
     const OWNER_KEYS: Record<string, string[]> = {
-        '/api/inspections/{id}': ['depositRequiredCents', 'discountAmount', 'price'],
+        '/api/inspections/{id}': ['depositRequiredCents', 'discountAmount', 'price', 'priceSet'],
         '/api/inspections/{id}/report-data': ['depositRequiredCents', 'discountAmount'],
     };
 

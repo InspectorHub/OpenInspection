@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.6.0](https://github.com/InspectorHub/OpenInspection/compare/shared-ui-v0.5.0...shared-ui-v0.6.0) (2026-12-26)
+
+
+### Features
+
+* **editor:** close the publish loop and polish booking and editor flows ([15dddac](https://github.com/InspectorHub/OpenInspection/commit/15dddacfa6bc4071e3fea98359669e1b6089b2f7))
+
+
+### Bug Fixes
+
+* **shared-ui:** keep TabStrip on one scrolling line ([df20e56](https://github.com/InspectorHub/OpenInspection/commit/df20e562caec49ed85269dd821357b5476bfbfa8))
+
 ## [0.5.0](https://github.com/InspectorHub/OpenInspection/compare/shared-ui-v0.4.2...shared-ui-v0.5.0) (2026-12-20)
 
 

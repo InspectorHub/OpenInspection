@@ -23,11 +23,12 @@ export type MoneyBucket = 'inspectionFees' | 'companyFinance';
  */
 
 /**
- * Money fields whose key does not end in `Cents`: the legacy `price`, and the columns named before the rule (`discountAmount`, and the service
- * line's `priceOverride` and `priceSnapshot`). tests/unit/auth/money-columns.spec.ts fails for any other `_cents` column whose key is not
+ * Money fields whose key does not end in `Cents`: the legacy `price`, the columns named before the rule (`discountAmount`, and the service
+ * line's `priceOverride` and `priceSnapshot`), and `priceSet` — not an amount, but it states whether a price was set at all, which is
+ * pricing state the same capability governs. tests/unit/auth/money-columns.spec.ts fails for any other `_cents` column whose key is not
  * matched, so a new one cannot slip by.
  */
-const MONEY_KEYS_WITHOUT_SUFFIX: ReadonlySet<string> = new Set(['price', 'discountAmount', 'priceOverride', 'priceSnapshot']);
+const MONEY_KEYS_WITHOUT_SUFFIX: ReadonlySet<string> = new Set(['price', 'priceSet', 'discountAmount', 'priceOverride', 'priceSnapshot']);
 
 /** A money field, by the naming convention the schema rules require. */
 export function isMoneyField(key: string): boolean {

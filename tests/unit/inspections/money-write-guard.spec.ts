@@ -106,6 +106,27 @@ describe('PATCH /api/inspections/:id money guard', () => {
         expect(res.status).toBe(403);
         expect((await row()).depositRequiredCents).toBe(9000);
     });
+    it('stamps the explicit-price marker when a price is set, including zero', async () => {
+        const res = await patch(buildApp('manager'), { price: 0 });
+        expect(res.status).toBe(200);
+        const after = await row();
+        expect(after.price).toBe(0);
+        expect(after.priceSet).toBe(true);
+    });
+    it('refuses stating a $0 price without inspectionFees, even though the cache already holds 0', async () => {
+        // Reset to the unpriced state: cache 0, never set. Sending price: 0
+        // now states a free job — a change, not an unchanged resend.
+        await db.update(schema.inspections).set({ price: 0, priceSet: false })
+            .where(eq(schema.inspections.id, 'i1'));
+        const res = await patch(buildApp('inspector', NO_FEES), { price: 0 });
+        expect(res.status).toBe(403);
+        expect(((await res.json()) as { error: { code: string } }).error.code).toBe('FINANCIAL_REQUIRED');
+        expect((await row()).priceSet).toBe(false);
+        // Positive control: with the capability the same body states the $0.
+        const ok = await patch(buildApp('manager'), { price: 0 });
+        expect(ok.status).toBe(200);
+        expect((await row()).priceSet).toBe(true);
+    });
     it('positive control: a manager may change the price', async () => {
         const res = await patch(buildApp('manager'), { price: 50000 });
         expect(res.status).toBe(200);

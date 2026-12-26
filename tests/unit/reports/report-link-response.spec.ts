@@ -28,7 +28,7 @@ const INSPECTION_WITHHELD = [
     'agreementRequired', 'autoSignOnPublish', 'badgeLayoutOverride', 'bathrooms', 'bedrooms', 'cancelNotes', 'cancelReason', 'closingDate',
     'commercialSubtype', 'conciergeStatus', 'confirmedAt', 'county', 'coverCrop', 'coverImageKey', 'coverPhotoId', 'createdAt', 'depositOverridden',
     'deletedAt', 'deletedBy', 'depositRequiredCents', 'deviations', 'disableAutomations', 'discountAmount', 'discountCodeId', 'durationMin', 'foundationType', 'inspectorId',
-    'internalNotes', 'locationOptions', 'lotSize', 'paymentRequired', 'paymentStatus', 'pcaNarrative', 'price', 'profileOverride', 'propertyFacts',
+    'internalNotes', 'locationOptions', 'lotSize', 'paymentRequired', 'paymentStatus', 'pcaNarrative', 'price', 'priceSet', 'profileOverride', 'propertyFacts',
     'propertyType', 'referenceNumber', 'referralSource', 'referredByContactId', 'reinspectionRound', 'reportPhotoColumns', 'reportPhotoMode',
     'reportStatus', 'reportTier', 'reportsGeneratedAt', 'requestId', 'requireDefectFieldsOverride', 'rootInspectionId', 'samplingDeclaration',
     'scheduledEndMs', 'scheduledStartMs', 'sourceInspectionId', 'sqft', 'teamMode', 'templateId', 'templateSnapshot', 'templateSnapshotVersion',

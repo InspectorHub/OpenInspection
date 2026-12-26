@@ -17,7 +17,7 @@ describe('row schemas', () => {
         report_status: 'in_progress', payment_status: 'unpaid', price_cents: 0,
         is_payment_required: false, is_agreement_required: false,
         is_auto_sign_on_publish: false, is_automations_disabled: false,
-        is_team_mode: false, unit_inspection_mode: 'standard', is_deposit_overridden: false,
+        is_team_mode: false, unit_inspection_mode: 'standard', is_deposit_overridden: false, is_price_set: false,
     };
 
     it('covers exactly the export/partial tables, none more', () => {

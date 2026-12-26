@@ -24,11 +24,12 @@ describe('Commercial PCA Phase F foundation columns', () => {
     // referred_by_contact_id; the report-gate unlock then appended its trio;
     // per-deliverable reports then appended the generation latch; the booking
     // deposit then appended the snapshot + its operator-override marker;
-    // the recycle bin (#610) then appended its deleted stamp pair.
+    // the recycle bin (#610) then appended its deleted stamp pair; the
+    // explicit-price marker then appended is_price_set.
     // All appended at the tail (never mid-list) so db:schema -- generate emits
     // ALTER ADD COLUMN, not a rebuild.
     const names = getTableConfig(inspections).columns.map((c) => c.name);
-    const tail = names.slice(-20);
+    const tail = names.slice(-21);
     expect(tail).toEqual([
       'unit_inspection_mode',
       'location_options',
@@ -50,6 +51,7 @@ describe('Commercial PCA Phase F foundation columns', () => {
       'is_deposit_overridden',
       'deleted_at',
       'deleted_by',
+      'is_price_set',
     ]);
   });
 

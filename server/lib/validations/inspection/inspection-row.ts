@@ -63,6 +63,7 @@ export const INSPECTION_ROW_FIELDS = {
 
     // Money
     price: z.number().optional().describe('Denormalized price cache in cents. ABSENT without the inspectionFees capability.'),
+    priceSet: z.boolean().optional().describe('True when a price was explicitly set on this inspection, so a price of 0 means free rather than not priced yet. ABSENT without the inspectionFees capability.'),
     discountAmount: z.number().nullable().optional().describe('Discount applied to the order, in cents, or null. ABSENT without the inspectionFees capability.'),
     discountCodeId: z.string().nullable().optional().describe('Id of the discount code applied to the order, or null.'),
     depositRequiredCents: z.number().int().nullable().optional().describe('Deposit owed on this order, in integer cents, or null. ABSENT without the inspectionFees capability.'),
