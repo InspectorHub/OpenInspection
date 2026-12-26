@@ -127,9 +127,9 @@ describe('Spec 5B — seed templates conform to their schema', () => {
             expect(counts, `${f} backfill is not all zero`).toEqual({ custom: 0, guessed: 0, orderDeviating: 0 });
             expect(pendingConfirm, `${f} would open with a review prompt`).toBe(false);
         }
-        // The sixteen starter templates plus the TREC form. If a seed joins
+        // The seventeen starter templates plus the TREC form. If a seed joins
         // or leaves, this count is the place that says so deliberately.
-        expect(checked).toBe(17);
+        expect(checked).toBe(18);
     });
 
     it('the starter templates mark Repair and Safety Hazard as the defect words', () => {
@@ -144,7 +144,7 @@ describe('Spec 5B — seed templates conform to their schema', () => {
             const defectWords = schema.ratingSystem.levels.filter(l => l.isDefect).map(l => l.label);
             expect(defectWords, f).toEqual(['Repair', 'Safety Hazard']);
         }
-        expect(checked).toBe(16);
+        expect(checked).toBe(17);
     });
 
     it('the statutory validator refuses a document that declares no form', () => {
@@ -155,5 +155,27 @@ describe('Spec 5B — seed templates conform to their schema', () => {
         expect(ordinary.length).toBeGreaterThan(0);
 
         expect(StatutoryTemplateSchema.safeParse(ordinary[0]).success).toBe(false);
+    });
+
+    it('the ASHI 2027 template carries the 17-section structure and terminology', () => {
+        const raw = fs.readFileSync(path.join(seedDir, 'ashi-2027.json'), 'utf8');
+        const doc = JSON.parse(raw) as { name: string; schema: { sections: Array<{ title: string; items: unknown[] }> } };
+        expect(doc.schema.sections.map(s => s.title)).toEqual([
+            '1. Introduction', '2. Purpose and Scope', '3. Structure', '4. Exterior',
+            '5. Deck and Balcony', '6. Roofing', '7. Plumbing', '8. Electrical',
+            '9. HVAC', '10. Interior', '11. Insulation', '12. Venting Systems',
+            '13. Fireplaces and Fuel-Burning Appliances', '14. Garage and Carport',
+            '15. Limitations and Exclusions', '16. Specialized Tools', '17. Definitions',
+        ]);
+        expect(doc.schema.sections.flatMap(s => s.items)).toHaveLength(50);
+        // The 2027 standard says "normal useful life"; the old term must not
+        // survive anywhere in the template, and the reporting categories and
+        // the no-endorsement statement must be present.
+        expect(raw.toLowerCase()).not.toContain('service life');
+        for (const term of ['normal useful life', 'significantly deficient', 'unsafe',
+            'representative number', 'Tools Used', 'carport', 'state law prevails',
+            'not approved or endorsed by ASHI', 'January 1, 2027']) {
+            expect(raw, term).toContain(term);
+        }
     });
 });

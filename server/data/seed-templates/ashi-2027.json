@@ -1,0 +1,2238 @@
+{
+  "id": "seed_ashi_2027_v1",
+  "name": "ASHI Standard of Practice (2027)",
+  "description": "Residential inspection template aligned with the ASHI Standard of Practice effective January 1, 2027, organized in its 17 sections including Deck and Balcony, Garage and Carport, Specialized Tools, and Definitions. Not approved or endorsed by ASHI; where state law requires more, state law prevails.",
+  "version": 1,
+  "featured": false,
+  "schema": {
+    "schemaVersion": 2,
+    "ratingSystem": {
+      "name": "Inspected / Repair / Safety Hazard",
+      "levels": [
+        {
+          "id": "inspected",
+          "label": "Inspected",
+          "abbreviation": "I",
+          "color": "#10b981",
+          "severity": "good",
+          "isDefect": false,
+          "pausesAdvance": false
+        },
+        {
+          "id": "not_inspected",
+          "label": "Not Inspected",
+          "abbreviation": "NI",
+          "color": "#94a3b8",
+          "severity": "minor",
+          "isDefect": false,
+          "pausesAdvance": false
+        },
+        {
+          "id": "not_present",
+          "label": "Not Present",
+          "abbreviation": "NP",
+          "color": "#cbd5e1",
+          "severity": "minor",
+          "isDefect": false,
+          "pausesAdvance": false
+        },
+        {
+          "id": "repair",
+          "label": "Repair",
+          "abbreviation": "R",
+          "color": "#f97316",
+          "severity": "significant",
+          "isDefect": true,
+          "pausesAdvance": true
+        },
+        {
+          "id": "safety_hazard",
+          "label": "Safety Hazard",
+          "abbreviation": "SH",
+          "color": "#ef4444",
+          "severity": "significant",
+          "isDefect": true,
+          "pausesAdvance": true
+        }
+      ]
+    },
+    "sections": [
+      {
+        "id": "1-introduction",
+        "title": "1. Introduction",
+        "items": [
+          {
+            "id": "property-and-attendance",
+            "label": "Property and Attendance",
+            "type": "rich",
+            "ratingOptions": [
+              "Inspected",
+              "Not Inspected",
+              "Not Present",
+              "Repair",
+              "Safety Hazard"
+            ],
+            "tabs": {
+              "information": [
+                {
+                  "id": "ai_property-and-attendance_0",
+                  "title": "Description",
+                  "comment": "One-to-four-family dwelling inspected; common areas of a condominium, if any, were not inspected.",
+                  "default": false
+                },
+                {
+                  "id": "ai_property-and-attendance_1",
+                  "title": "Presence and location",
+                  "comment": "Client was present during the inspection.",
+                  "default": false
+                },
+                {
+                  "id": "ai_property-and-attendance_2",
+                  "title": "Method and scope",
+                  "comment": "Weather, occupancy and utility status at the time of inspection are recorded in the inspection details.",
+                  "default": false
+                }
+              ],
+              "limitations": [
+                {
+                  "id": "al_property-and-attendance_0",
+                  "title": "Limitation",
+                  "comment": "Areas that were not readily accessible were not inspected; each such system or component present but not inspected is identified in this report with the reason.",
+                  "default": true
+                }
+              ],
+              "defects": [
+                {
+                  "id": "ad_property-and-attendance_0",
+                  "title": "Present but not inspected",
+                  "category": "recommendation",
+                  "location": "",
+                  "comment": "This system or component was present at the time of inspection but was not inspected for the reason stated. Because its condition is unknown, recommend further evaluation once access is available.",
+                  "photos": [],
+                  "default": false
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "id": "2-purpose-and-scope",
+        "title": "2. Purpose and Scope",
+        "items": [
+          {
+            "id": "scope-and-standard-version",
+            "label": "Scope and Standard Version",
+            "type": "rich",
+            "ratingOptions": [
+              "Inspected",
+              "Not Inspected",
+              "Not Present",
+              "Repair",
+              "Safety Hazard"
+            ],
+            "tabs": {
+              "information": [
+                {
+                  "id": "ai_scope-and-standard-version_0",
+                  "title": "Description",
+                  "comment": "This inspection was performed to the ASHI Standard of Practice effective January 1, 2027. This template is aligned with that standard and is not approved or endorsed by ASHI.",
+                  "default": false
+                },
+                {
+                  "id": "ai_scope-and-standard-version_1",
+                  "title": "Presence and location",
+                  "comment": "Where state law or licensing rules require more than this standard, state law prevails and governs the report.",
+                  "default": false
+                }
+              ],
+              "limitations": [
+                {
+                  "id": "al_scope-and-standard-version_0",
+                  "title": "Limitation",
+                  "comment": "This is a visual, non-exhaustive inspection of readily accessible systems and components. It is not a code-compliance inspection, a warranty, or a guarantee of future performance.",
+                  "default": true
+                }
+              ],
+              "defects": [
+                {
+                  "id": "ad_scope-and-standard-version_0",
+                  "title": "State requirement applies",
+                  "category": "recommendation",
+                  "location": "",
+                  "comment": "A state reporting requirement applies to this item and is reported in the form the state requires, which may differ from the standard format used elsewhere in this report.",
+                  "photos": [],
+                  "default": false
+                }
+              ]
+            }
+          },
+          {
+            "id": "reporting-basis",
+            "label": "Reporting Basis",
+            "type": "rich",
+            "ratingOptions": [
+              "Inspected",
+              "Not Inspected",
+              "Not Present",
+              "Repair",
+              "Safety Hazard"
+            ],
+            "tabs": {
+              "information": [
+                {
+                  "id": "ai_reporting-basis_0",
+                  "title": "Description",
+                  "comment": "Systems and components are reported when they do not function properly, are significantly deficient, are unsafe, or are near the end of their normal useful life. In this template, Safety Hazard corresponds to unsafe, and Repair covers not functioning properly and significantly deficient.",
+                  "default": false
+                },
+                {
+                  "id": "ai_reporting-basis_1",
+                  "title": "Presence and location",
+                  "comment": "Each reported condition includes a recommendation to repair, replace, monitor, or obtain further evaluation, and an explanation of why it matters.",
+                  "default": false
+                }
+              ],
+              "limitations": [
+                {
+                  "id": "al_reporting-basis_0",
+                  "title": "Limitation",
+                  "comment": "Age alone is not a significant deficiency: a component near the end of its normal useful life that still functions is reported for planning, not as a defect requiring correction.",
+                  "default": true
+                }
+              ],
+              "defects": [
+                {
+                  "id": "ad_reporting-basis_0",
+                  "title": "Near end of normal useful life",
+                  "category": "maintenance",
+                  "location": "",
+                  "comment": "This component is near the end of its normal useful life based on age and visible condition. It still functions, so this is a budgeting and planning item rather than a repair item; recommend planning for replacement and monitoring performance.",
+                  "photos": [],
+                  "default": false
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "id": "3-structure",
+        "title": "3. Structure",
+        "items": [
+          {
+            "id": "foundation",
+            "label": "Foundation",
+            "type": "rich",
+            "ratingOptions": [
+              "Inspected",
+              "Not Inspected",
+              "Not Present",
+              "Repair",
+              "Safety Hazard"
+            ],
+            "tabs": {
+              "information": [
+                {
+                  "id": "ai_foundation_0",
+                  "title": "Description",
+                  "comment": "Foundation type and material are described from visible portions (for example poured concrete, concrete block, or stone).",
+                  "default": false
+                }
+              ],
+              "limitations": [
+                {
+                  "id": "al_foundation_0",
+                  "title": "Limitation",
+                  "comment": "Foundation areas concealed by finishes, soil, or stored items were not inspected. Structural adequacy and engineering analysis are outside this inspection.",
+                  "default": true
+                }
+              ],
+              "defects": [
+                {
+                  "id": "ad_foundation_0",
+                  "title": "Foundation cracking or movement",
+                  "category": "recommendation",
+                  "location": "",
+                  "comment": "Cracking or displacement was observed in the foundation. Movement can allow water entry and affect the structure above, so recommend further evaluation by a qualified foundation contractor or structural engineer.",
+                  "photos": [],
+                  "default": false
+                }
+              ]
+            }
+          },
+          {
+            "id": "framing",
+            "label": "Framing",
+            "type": "rich",
+            "ratingOptions": [
+              "Inspected",
+              "Not Inspected",
+              "Not Present",
+              "Repair",
+              "Safety Hazard"
+            ],
+            "tabs": {
+              "information": [
+                {
+                  "id": "ai_framing_0",
+                  "title": "Description",
+                  "comment": "Floor, wall, ceiling and roof framing type and material are described where visible.",
+                  "default": false
+                }
+              ],
+              "limitations": [
+                {
+                  "id": "al_framing_0",
+                  "title": "Limitation",
+                  "comment": "Framing concealed by finishes was not inspected; no destructive investigation was performed.",
+                  "default": true
+                }
+              ],
+              "defects": [
+                {
+                  "id": "ad_framing_0",
+                  "title": "Damaged or altered framing",
+                  "category": "safety",
+                  "location": "",
+                  "comment": "Framing members are damaged, cut, or improperly altered. Weakened framing can fail under load, so recommend repair by a qualified contractor.",
+                  "photos": [],
+                  "default": false
+                }
+              ]
+            }
+          },
+          {
+            "id": "attic-and-crawlspace-access",
+            "label": "Attic and Crawlspace Access",
+            "type": "rich",
+            "ratingOptions": [
+              "Inspected",
+              "Not Inspected",
+              "Not Present",
+              "Repair",
+              "Safety Hazard"
+            ],
+            "tabs": {
+              "information": [
+                {
+                  "id": "ai_attic-and-crawlspace-access_0",
+                  "title": "Description",
+                  "comment": "Attic and crawlspace entry locations and the method used to inspect each space are described (entered, viewed from the entry, or not entered).",
+                  "default": false
+                }
+              ],
+              "limitations": [
+                {
+                  "id": "al_attic-and-crawlspace-access_0",
+                  "title": "Limitation",
+                  "comment": "Spaces with less than 30 inches of clearance or entries smaller than 18 by 24 inches were not entered; those areas were viewed from the entry where possible.",
+                  "default": true
+                }
+              ],
+              "defects": [
+                {
+                  "id": "ad_attic-and-crawlspace-access_0",
+                  "title": "Access not available",
+                  "category": "recommendation",
+                  "location": "",
+                  "comment": "The attic or crawlspace could not be entered for the reason stated, so concealed structure, insulation and ventilation there are unknown. Recommend providing access and further evaluation.",
+                  "photos": [],
+                  "default": false
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "id": "4-exterior",
+        "title": "4. Exterior",
+        "items": [
+          {
+            "id": "wall-cladding-trim-eaves-soffits-and-fascias",
+            "label": "Wall Cladding, Trim, Eaves, Soffits and Fascias",
+            "type": "rich",
+            "ratingOptions": [
+              "Inspected",
+              "Not Inspected",
+              "Not Present",
+              "Repair",
+              "Safety Hazard"
+            ],
+            "tabs": {
+              "information": [
+                {
+                  "id": "ai_wall-cladding-trim-eaves-soffits-and-fascias_0",
+                  "title": "Description",
+                  "comment": "Wall cladding type and material are described; trim, eaves, soffits and fascias were inspected where readily accessible.",
+                  "default": false
+                }
+              ],
+              "limitations": [
+                {
+                  "id": "al_wall-cladding-trim-eaves-soffits-and-fascias_0",
+                  "title": "Limitation",
+                  "comment": "Cladding and trim above safe ladder reach were viewed from the ground.",
+                  "default": true
+                }
+              ],
+              "defects": [
+                {
+                  "id": "ad_wall-cladding-trim-eaves-soffits-and-fascias_0",
+                  "title": "Cladding or trim damage",
+                  "category": "recommendation",
+                  "location": "",
+                  "comment": "Damaged or deteriorated cladding or trim was observed. Openings in the exterior envelope admit water and pests, so recommend repair by a qualified contractor.",
+                  "photos": [],
+                  "default": false
+                }
+              ]
+            }
+          },
+          {
+            "id": "exterior-windows-and-doors",
+            "label": "Exterior Windows and Doors",
+            "type": "rich",
+            "ratingOptions": [
+              "Inspected",
+              "Not Inspected",
+              "Not Present",
+              "Repair",
+              "Safety Hazard"
+            ],
+            "tabs": {
+              "information": [
+                {
+                  "id": "ai_exterior-windows-and-doors_0",
+                  "title": "Description",
+                  "comment": "A representative number of exterior windows and doors were inspected and operated.",
+                  "default": false
+                }
+              ],
+              "limitations": [
+                {
+                  "id": "al_exterior-windows-and-doors_0",
+                  "title": "Limitation",
+                  "comment": "Windows and doors blocked by furnishings, coverings, or stored items were not operated.",
+                  "default": true
+                }
+              ],
+              "defects": [
+                {
+                  "id": "ad_exterior-windows-and-doors_0",
+                  "title": "Window or door does not operate",
+                  "category": "recommendation",
+                  "location": "",
+                  "comment": "An exterior window or door does not operate properly or does not seal. Failed operation affects egress, security and weather resistance, so recommend repair.",
+                  "photos": [],
+                  "default": false
+                }
+              ]
+            }
+          },
+          {
+            "id": "grading-drainage-vegetation-and-retaining-walls",
+            "label": "Grading, Drainage, Vegetation and Retaining Walls",
+            "type": "rich",
+            "ratingOptions": [
+              "Inspected",
+              "Not Inspected",
+              "Not Present",
+              "Repair",
+              "Safety Hazard"
+            ],
+            "tabs": {
+              "information": [
+                {
+                  "id": "ai_grading-drainage-vegetation-and-retaining-walls_0",
+                  "title": "Description",
+                  "comment": "Grading and surface drainage around the foundation, vegetation in contact with the structure, and retaining walls were inspected.",
+                  "default": false
+                }
+              ],
+              "limitations": [
+                {
+                  "id": "al_grading-drainage-vegetation-and-retaining-walls_0",
+                  "title": "Limitation",
+                  "comment": "Underground drainage systems and their performance during rain were not determined.",
+                  "default": true
+                }
+              ],
+              "defects": [
+                {
+                  "id": "ad_grading-drainage-vegetation-and-retaining-walls_0",
+                  "title": "Grading directs water to foundation",
+                  "category": "recommendation",
+                  "location": "",
+                  "comment": "Soil or paving slopes toward the foundation. Water directed at the foundation promotes basement moisture and foundation damage, so recommend regrading to direct water away.",
+                  "photos": [],
+                  "default": false
+                }
+              ]
+            }
+          },
+          {
+            "id": "walkways-driveway-porches-guards-and-handrails",
+            "label": "Walkways, Driveway, Porches, Guards and Handrails",
+            "type": "rich",
+            "ratingOptions": [
+              "Inspected",
+              "Not Inspected",
+              "Not Present",
+              "Repair",
+              "Safety Hazard"
+            ],
+            "tabs": {
+              "information": [
+                {
+                  "id": "ai_walkways-driveway-porches-guards-and-handrails_0",
+                  "title": "Description",
+                  "comment": "Walkways, driveway, porches, guards and handrails were inspected.",
+                  "default": false
+                }
+              ],
+              "limitations": [
+                {
+                  "id": "al_walkways-driveway-porches-guards-and-handrails_0",
+                  "title": "Limitation",
+                  "comment": "Snow, ice, or stored items covering surfaces limited the inspection of those areas.",
+                  "default": true
+                }
+              ],
+              "defects": [
+                {
+                  "id": "ad_walkways-driveway-porches-guards-and-handrails_0",
+                  "title": "Missing or loose guard or handrail",
+                  "category": "safety",
+                  "location": "",
+                  "comment": "A guard or handrail is missing, loose, or damaged. Falls from porches and steps are a leading injury risk, so recommend repair or installation by a qualified contractor.",
+                  "photos": [],
+                  "default": false
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "id": "5-deck-and-balcony",
+        "title": "5. Deck and Balcony",
+        "items": [
+          {
+            "id": "deck-and-balcony-framing-ledger-and-footings",
+            "label": "Deck and Balcony Framing, Ledger and Footings",
+            "type": "rich",
+            "ratingOptions": [
+              "Inspected",
+              "Not Inspected",
+              "Not Present",
+              "Repair",
+              "Safety Hazard"
+            ],
+            "tabs": {
+              "information": [
+                {
+                  "id": "ai_deck-and-balcony-framing-ledger-and-footings_0",
+                  "title": "Description",
+                  "comment": "Deck or balcony framing, ledger connection, posts and footings, and the walking-surface material are described. If no deck or balcony is present, this section is rated Not Present.",
+                  "default": false
+                }
+              ],
+              "limitations": [
+                {
+                  "id": "al_deck-and-balcony-framing-ledger-and-footings_0",
+                  "title": "Limitation",
+                  "comment": "Footings below grade and concealed ledger fasteners were not inspected. Load capacity was not determined.",
+                  "default": true
+                }
+              ],
+              "defects": [
+                {
+                  "id": "ad_deck-and-balcony-framing-ledger-and-footings_0",
+                  "title": "Ledger or framing deficiency",
+                  "category": "safety",
+                  "location": "",
+                  "comment": "The deck ledger connection or framing is deficient. Deck collapse is a serious injury risk, so recommend further evaluation and repair by a qualified deck contractor before use by groups.",
+                  "photos": [],
+                  "default": false
+                }
+              ]
+            }
+          },
+          {
+            "id": "walking-surface-stairs-guards-and-handrails",
+            "label": "Walking Surface, Stairs, Guards and Handrails",
+            "type": "rich",
+            "ratingOptions": [
+              "Inspected",
+              "Not Inspected",
+              "Not Present",
+              "Repair",
+              "Safety Hazard"
+            ],
+            "tabs": {
+              "information": [
+                {
+                  "id": "ai_walking-surface-stairs-guards-and-handrails_0",
+                  "title": "Description",
+                  "comment": "Walking surface, stairs, guards and handrails were inspected; each deck or balcony present is reported separately where they differ.",
+                  "default": false
+                }
+              ],
+              "limitations": [
+                {
+                  "id": "al_walking-surface-stairs-guards-and-handrails_0",
+                  "title": "Limitation",
+                  "comment": "Areas under low decks with less than 30 inches of clearance were not entered; decks more than 14 feet above grade were viewed from accessible locations only.",
+                  "default": true
+                }
+              ],
+              "defects": [
+                {
+                  "id": "ad_walking-surface-stairs-guards-and-handrails_0",
+                  "title": "Guard or stair deficiency",
+                  "category": "safety",
+                  "location": "",
+                  "comment": "Guards, handrails, or stairs at the deck or balcony are missing, loose, or damaged, creating a fall hazard. Recommend repair by a qualified contractor.",
+                  "photos": [],
+                  "default": false
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "id": "6-roofing",
+        "title": "6. Roofing",
+        "items": [
+          {
+            "id": "roof-covering-and-inspection-method",
+            "label": "Roof Covering and Inspection Method",
+            "type": "rich",
+            "ratingOptions": [
+              "Inspected",
+              "Not Inspected",
+              "Not Present",
+              "Repair",
+              "Safety Hazard"
+            ],
+            "tabs": {
+              "information": [
+                {
+                  "id": "ai_roof-covering-and-inspection-method_0",
+                  "title": "Description",
+                  "comment": "Roof covering type and material are described, together with the method used to inspect the roof (walked, viewed from eaves, viewed from the ground, or by drone where recorded in Section 16).",
+                  "default": false
+                }
+              ],
+              "limitations": [
+                {
+                  "id": "al_roof-covering-and-inspection-method_0",
+                  "title": "Limitation",
+                  "comment": "Walking the roof is not required and was not done where it was unsafe or could damage the covering; concealed decking and underlayment were not inspected.",
+                  "default": true
+                }
+              ],
+              "defects": [
+                {
+                  "id": "ad_roof-covering-and-inspection-method_0",
+                  "title": "Roof covering damage or wear",
+                  "category": "recommendation",
+                  "location": "",
+                  "comment": "The roof covering is damaged or worn. A failed covering admits water into the structure, so recommend repair or replacement evaluation by a qualified roofing contractor.",
+                  "photos": [],
+                  "default": false
+                }
+              ]
+            }
+          },
+          {
+            "id": "flashings-penetrations-and-skylights",
+            "label": "Flashings, Penetrations and Skylights",
+            "type": "rich",
+            "ratingOptions": [
+              "Inspected",
+              "Not Inspected",
+              "Not Present",
+              "Repair",
+              "Safety Hazard"
+            ],
+            "tabs": {
+              "information": [
+                {
+                  "id": "ai_flashings-penetrations-and-skylights_0",
+                  "title": "Description",
+                  "comment": "Flashings, roof penetrations and skylights present were inspected.",
+                  "default": false
+                }
+              ],
+              "limitations": [
+                {
+                  "id": "al_flashings-penetrations-and-skylights_0",
+                  "title": "Limitation",
+                  "comment": "Sealant condition at concealed flashing joints could not be determined.",
+                  "default": true
+                }
+              ],
+              "defects": [
+                {
+                  "id": "ad_flashings-penetrations-and-skylights_0",
+                  "title": "Flashing deficiency",
+                  "category": "recommendation",
+                  "location": "",
+                  "comment": "Flashing at a penetration, valley, or skylight is damaged, missing, or improperly installed. Flashing failures are a common source of roof leaks, so recommend repair by a qualified roofing contractor.",
+                  "photos": [],
+                  "default": false
+                }
+              ]
+            }
+          },
+          {
+            "id": "gutters-downspouts-and-roof-drainage",
+            "label": "Gutters, Downspouts and Roof Drainage",
+            "type": "rich",
+            "ratingOptions": [
+              "Inspected",
+              "Not Inspected",
+              "Not Present",
+              "Repair",
+              "Safety Hazard"
+            ],
+            "tabs": {
+              "information": [
+                {
+                  "id": "ai_gutters-downspouts-and-roof-drainage_0",
+                  "title": "Description",
+                  "comment": "Gutters, downspouts and roof drainage discharge locations were inspected.",
+                  "default": false
+                }
+              ],
+              "limitations": [
+                {
+                  "id": "al_gutters-downspouts-and-roof-drainage_0",
+                  "title": "Limitation",
+                  "comment": "Underground drain lines were not inspected or tested.",
+                  "default": true
+                }
+              ],
+              "defects": [
+                {
+                  "id": "ad_gutters-downspouts-and-roof-drainage_0",
+                  "title": "Gutter or downspout deficiency",
+                  "category": "recommendation",
+                  "location": "",
+                  "comment": "Gutters or downspouts are damaged, clogged, or discharge at the foundation. Concentrated roof water at the foundation promotes moisture intrusion, so recommend repair and extension of discharge away from the house.",
+                  "photos": [],
+                  "default": false
+                }
+              ]
+            }
+          },
+          {
+            "id": "chimney-exterior",
+            "label": "Chimney Exterior",
+            "type": "rich",
+            "ratingOptions": [
+              "Inspected",
+              "Not Inspected",
+              "Not Present",
+              "Repair",
+              "Safety Hazard"
+            ],
+            "tabs": {
+              "information": [
+                {
+                  "id": "ai_chimney-exterior_0",
+                  "title": "Description",
+                  "comment": "Chimney type and material and its visible exterior condition are described.",
+                  "default": false
+                }
+              ],
+              "limitations": [
+                {
+                  "id": "al_chimney-exterior_0",
+                  "title": "Limitation",
+                  "comment": "The flue interior was not inspected; a chimney sweep or camera inspection is a separate service.",
+                  "default": true
+                }
+              ],
+              "defects": [
+                {
+                  "id": "ad_chimney-exterior_0",
+                  "title": "Chimney damage",
+                  "category": "safety",
+                  "location": "",
+                  "comment": "The chimney crown, flashing, or masonry is damaged. Deterioration admits water and can allow flue gases to escape where they should not, so recommend evaluation by a qualified chimney contractor.",
+                  "photos": [],
+                  "default": false
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "id": "7-plumbing",
+        "title": "7. Plumbing",
+        "items": [
+          {
+            "id": "water-supply-piping-materials-and-shutoffs",
+            "label": "Water Supply, Piping Materials and Shutoffs",
+            "type": "rich",
+            "ratingOptions": [
+              "Inspected",
+              "Not Inspected",
+              "Not Present",
+              "Repair",
+              "Safety Hazard"
+            ],
+            "tabs": {
+              "information": [
+                {
+                  "id": "ai_water-supply-piping-materials-and-shutoffs_0",
+                  "title": "Description",
+                  "comment": "Main water supply piping material, interior supply piping material, and the locations of the main water shutoff and main fuel shutoff are described.",
+                  "default": false
+                }
+              ],
+              "limitations": [
+                {
+                  "id": "al_water-supply-piping-materials-and-shutoffs_0",
+                  "title": "Limitation",
+                  "comment": "Concealed piping was not inspected. Water quality, flow rate measurement, and private well or septic performance are outside this inspection unless separately reported.",
+                  "default": true
+                }
+              ],
+              "defects": [
+                {
+                  "id": "ad_water-supply-piping-materials-and-shutoffs_0",
+                  "title": "Supply piping leak or deterioration",
+                  "category": "recommendation",
+                  "location": "",
+                  "comment": "Supply piping is leaking or deteriorated. Active leaks damage finishes and promote mold growth, so recommend repair by a qualified plumber.",
+                  "photos": [],
+                  "default": false
+                }
+              ]
+            }
+          },
+          {
+            "id": "drain-waste-vent-and-sewage-ejector",
+            "label": "Drain, Waste, Vent and Sewage Ejector",
+            "type": "rich",
+            "ratingOptions": [
+              "Inspected",
+              "Not Inspected",
+              "Not Present",
+              "Repair",
+              "Safety Hazard"
+            ],
+            "tabs": {
+              "information": [
+                {
+                  "id": "ai_drain-waste-vent-and-sewage-ejector_0",
+                  "title": "Description",
+                  "comment": "Drain, waste and vent piping materials are described; the presence or absence of a sewage ejector or sump pump is stated.",
+                  "default": false
+                }
+              ],
+              "limitations": [
+                {
+                  "id": "al_drain-waste-vent-and-sewage-ejector_0",
+                  "title": "Limitation",
+                  "comment": "Sewer lines below grade were not inspected unless a sewer camera is recorded in Section 16. Polybutylene supply piping, where identified, is reported for the client's information; its remaining life was not determined.",
+                  "default": true
+                }
+              ],
+              "defects": [
+                {
+                  "id": "ad_drain-waste-vent-and-sewage-ejector_0",
+                  "title": "Drain leak or improper venting",
+                  "category": "recommendation",
+                  "location": "",
+                  "comment": "Drain, waste, or vent piping is leaking or improperly configured. Drain defects allow sewer gas and wastewater into the house, so recommend repair by a qualified plumber.",
+                  "photos": [],
+                  "default": false
+                }
+              ]
+            }
+          },
+          {
+            "id": "water-heater",
+            "label": "Water Heater",
+            "type": "rich",
+            "ratingOptions": [
+              "Inspected",
+              "Not Inspected",
+              "Not Present",
+              "Repair",
+              "Safety Hazard"
+            ],
+            "tabs": {
+              "information": [
+                {
+                  "id": "ai_water-heater_0",
+                  "title": "Description",
+                  "comment": "Water heater type, energy source, capacity where legible, and location are described.",
+                  "default": false
+                }
+              ],
+              "limitations": [
+                {
+                  "id": "al_water-heater_0",
+                  "title": "Limitation",
+                  "comment": "The interior of the tank and the anode rod were not inspected; remaining life was not determined beyond age and visible condition.",
+                  "default": true
+                }
+              ],
+              "defects": [
+                {
+                  "id": "ad_water-heater_0",
+                  "title": "Water heater safety deficiency",
+                  "category": "safety",
+                  "location": "",
+                  "comment": "The water heater temperature-and-pressure relief discharge, venting, or installation is deficient. These defects can cause scalding, carbon monoxide entry, or tank rupture, so recommend correction by a qualified plumber.",
+                  "photos": [],
+                  "default": false
+                }
+              ]
+            }
+          },
+          {
+            "id": "fixtures-faucets-and-functional-flow-and-drainage",
+            "label": "Fixtures, Faucets and Functional Flow and Drainage",
+            "type": "rich",
+            "ratingOptions": [
+              "Inspected",
+              "Not Inspected",
+              "Not Present",
+              "Repair",
+              "Safety Hazard"
+            ],
+            "tabs": {
+              "information": [
+                {
+                  "id": "ai_fixtures-faucets-and-functional-flow-and-drainage_0",
+                  "title": "Description",
+                  "comment": "A representative number of fixtures and faucets were operated; functional flow and functional drainage were observed.",
+                  "default": false
+                }
+              ],
+              "limitations": [
+                {
+                  "id": "al_fixtures-faucets-and-functional-flow-and-drainage_0",
+                  "title": "Limitation",
+                  "comment": "Fixtures that were shut off, winterized, or inaccessible were not operated.",
+                  "default": true
+                }
+              ],
+              "defects": [
+                {
+                  "id": "ad_fixtures-faucets-and-functional-flow-and-drainage_0",
+                  "title": "Fixture does not function",
+                  "category": "recommendation",
+                  "location": "",
+                  "comment": "A plumbing fixture or faucet does not function properly, leaks, or drains poorly. Recommend repair by a qualified plumber.",
+                  "photos": [],
+                  "default": false
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "id": "8-electrical",
+        "title": "8. Electrical",
+        "items": [
+          {
+            "id": "service-entrance-amperage-and-voltage",
+            "label": "Service Entrance, Amperage and Voltage",
+            "type": "rich",
+            "ratingOptions": [
+              "Inspected",
+              "Not Inspected",
+              "Not Present",
+              "Repair",
+              "Safety Hazard"
+            ],
+            "tabs": {
+              "information": [
+                {
+                  "id": "ai_service-entrance-amperage-and-voltage_0",
+                  "title": "Description",
+                  "comment": "Service entrance type, service amperage and voltage as labelled or observed are described.",
+                  "default": false
+                }
+              ],
+              "limitations": [
+                {
+                  "id": "al_service-entrance-amperage-and-voltage_0",
+                  "title": "Limitation",
+                  "comment": "Utility-owned equipment and concealed service conductors were not inspected.",
+                  "default": true
+                }
+              ],
+              "defects": [
+                {
+                  "id": "ad_service-entrance-amperage-and-voltage_0",
+                  "title": "Service equipment damage",
+                  "category": "safety",
+                  "location": "",
+                  "comment": "Service entrance equipment is damaged or deteriorated, which can cause shock, arcing, or fire. Recommend evaluation by a qualified electrician.",
+                  "photos": [],
+                  "default": false
+                }
+              ]
+            }
+          },
+          {
+            "id": "main-disconnect-panels-and-overcurrent-protection",
+            "label": "Main Disconnect, Panels and Overcurrent Protection",
+            "type": "rich",
+            "ratingOptions": [
+              "Inspected",
+              "Not Inspected",
+              "Not Present",
+              "Repair",
+              "Safety Hazard"
+            ],
+            "tabs": {
+              "information": [
+                {
+                  "id": "ai_main-disconnect-panels-and-overcurrent-protection_0",
+                  "title": "Description",
+                  "comment": "Main disconnect and panel locations, panel type, and overcurrent protection type (breakers or fuses) are described.",
+                  "default": false
+                }
+              ],
+              "limitations": [
+                {
+                  "id": "al_main-disconnect-panels-and-overcurrent-protection_0",
+                  "title": "Limitation",
+                  "comment": "Panels that could not be opened safely were not inspected internally; concealed wiring was not inspected.",
+                  "default": true
+                }
+              ],
+              "defects": [
+                {
+                  "id": "ad_main-disconnect-panels-and-overcurrent-protection_0",
+                  "title": "Panel deficiency",
+                  "category": "safety",
+                  "location": "",
+                  "comment": "The electrical panel has a deficiency such as double-tapped breakers, overheating, or improper overcurrent protection. Panel defects are a fire and shock hazard, so recommend correction by a qualified electrician.",
+                  "photos": [],
+                  "default": false
+                }
+              ]
+            }
+          },
+          {
+            "id": "branch-wiring",
+            "label": "Branch Wiring",
+            "type": "rich",
+            "ratingOptions": [
+              "Inspected",
+              "Not Inspected",
+              "Not Present",
+              "Repair",
+              "Safety Hazard"
+            ],
+            "tabs": {
+              "information": [
+                {
+                  "id": "ai_branch-wiring_0",
+                  "title": "Description",
+                  "comment": "Branch circuit wiring type is described where visible, including the presence or absence of solid-conductor aluminum branch wiring and knob-and-tube wiring.",
+                  "default": false
+                }
+              ],
+              "limitations": [
+                {
+                  "id": "al_branch-wiring_0",
+                  "title": "Limitation",
+                  "comment": "Wiring concealed in walls and ceilings was not inspected; every circuit was not traced.",
+                  "default": true
+                }
+              ],
+              "defects": [
+                {
+                  "id": "ad_branch-wiring_0",
+                  "title": "Unsafe wiring condition",
+                  "category": "safety",
+                  "location": "",
+                  "comment": "Branch wiring is damaged, improperly spliced, or otherwise unsafe. Exposed or overheated conductors can cause shock or fire, so recommend correction by a qualified electrician.",
+                  "photos": [],
+                  "default": false
+                }
+              ]
+            }
+          },
+          {
+            "id": "outlets-switches-gfci-and-afci",
+            "label": "Outlets, Switches, GFCI and AFCI",
+            "type": "rich",
+            "ratingOptions": [
+              "Inspected",
+              "Not Inspected",
+              "Not Present",
+              "Repair",
+              "Safety Hazard"
+            ],
+            "tabs": {
+              "information": [
+                {
+                  "id": "ai_outlets-switches-gfci-and-afci_0",
+                  "title": "Description",
+                  "comment": "A representative number of outlets, switches and light fixtures were tested, including GFCI and AFCI protection where present.",
+                  "default": false
+                }
+              ],
+              "limitations": [
+                {
+                  "id": "al_outlets-switches-gfci-and-afci_0",
+                  "title": "Limitation",
+                  "comment": "Outlets blocked by furnishings were not tested. Alarm systems, low-voltage systems, and smart-home devices were not tested.",
+                  "default": true
+                }
+              ],
+              "defects": [
+                {
+                  "id": "ad_outlets-switches-gfci-and-afci_0",
+                  "title": "Missing GFCI protection",
+                  "category": "safety",
+                  "location": "",
+                  "comment": "GFCI protection is missing or does not function at a wet location. Ground-fault protection prevents electrocution, so recommend installation or repair by a qualified electrician.",
+                  "photos": [],
+                  "default": false
+                }
+              ]
+            }
+          },
+          {
+            "id": "smoke-and-carbon-monoxide-alarms",
+            "label": "Smoke and Carbon Monoxide Alarms",
+            "type": "rich",
+            "ratingOptions": [
+              "Inspected",
+              "Not Inspected",
+              "Not Present",
+              "Repair",
+              "Safety Hazard"
+            ],
+            "tabs": {
+              "information": [
+                {
+                  "id": "ai_smoke-and-carbon-monoxide-alarms_0",
+                  "title": "Description",
+                  "comment": "The presence or absence of smoke alarms and carbon monoxide alarms is stated, with locations where observed.",
+                  "default": false
+                }
+              ],
+              "limitations": [
+                {
+                  "id": "al_smoke-and-carbon-monoxide-alarms_0",
+                  "title": "Limitation",
+                  "comment": "Alarms were not tested for sensing function or remaining sensor life; alarm monitoring services were not evaluated.",
+                  "default": true
+                }
+              ],
+              "defects": [
+                {
+                  "id": "ad_smoke-and-carbon-monoxide-alarms_0",
+                  "title": "Smoke or CO alarm missing",
+                  "category": "safety",
+                  "location": "",
+                  "comment": "Smoke or carbon monoxide alarms are missing where they are expected. Working alarms provide early warning of fire and carbon monoxide, so recommend installation per manufacturer instructions and local requirements.",
+                  "photos": [],
+                  "default": false
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "id": "9-hvac",
+        "title": "9. HVAC",
+        "items": [
+          {
+            "id": "heating-system",
+            "label": "Heating System",
+            "type": "rich",
+            "ratingOptions": [
+              "Inspected",
+              "Not Inspected",
+              "Not Present",
+              "Repair",
+              "Safety Hazard"
+            ],
+            "tabs": {
+              "information": [
+                {
+                  "id": "ai_heating-system_0",
+                  "title": "Description",
+                  "comment": "Heating system type, energy source, and distribution type are described. A heat-pump-only system is reported here and under Cooling.",
+                  "default": false
+                }
+              ],
+              "limitations": [
+                {
+                  "id": "al_heating-system_0",
+                  "title": "Limitation",
+                  "comment": "Heat exchangers, concealed ductwork, humidifiers, air cleaners, and heat or energy recovery ventilators were not inspected internally.",
+                  "default": true
+                }
+              ],
+              "defects": [
+                {
+                  "id": "ad_heating-system_0",
+                  "title": "Heating system does not function",
+                  "category": "recommendation",
+                  "location": "",
+                  "comment": "The heating system does not function properly or did not respond to normal controls. Loss of heat risks frozen piping and uninhabitable conditions, so recommend service by a qualified HVAC contractor.",
+                  "photos": [],
+                  "default": false
+                }
+              ]
+            }
+          },
+          {
+            "id": "cooling-system-and-heat-pump",
+            "label": "Cooling System and Heat Pump",
+            "type": "rich",
+            "ratingOptions": [
+              "Inspected",
+              "Not Inspected",
+              "Not Present",
+              "Repair",
+              "Safety Hazard"
+            ],
+            "tabs": {
+              "information": [
+                {
+                  "id": "ai_cooling-system-and-heat-pump_0",
+                  "title": "Description",
+                  "comment": "Cooling system or heat pump type and energy source are described; operation was observed where outdoor conditions permitted.",
+                  "default": false
+                }
+              ],
+              "limitations": [
+                {
+                  "id": "al_cooling-system-and-heat-pump_0",
+                  "title": "Limitation",
+                  "comment": "Cooling was not operated when outdoor temperature was low enough to risk equipment damage; refrigerant charge was not measured.",
+                  "default": true
+                }
+              ],
+              "defects": [
+                {
+                  "id": "ad_cooling-system-and-heat-pump_0",
+                  "title": "Cooling system does not function",
+                  "category": "recommendation",
+                  "location": "",
+                  "comment": "The cooling system does not function properly. Recommend service by a qualified HVAC contractor to restore operation and check for refrigerant or condensate problems.",
+                  "photos": [],
+                  "default": false
+                }
+              ]
+            }
+          },
+          {
+            "id": "ductwork-distribution-and-filters",
+            "label": "Ductwork, Distribution and Filters",
+            "type": "rich",
+            "ratingOptions": [
+              "Inspected",
+              "Not Inspected",
+              "Not Present",
+              "Repair",
+              "Safety Hazard"
+            ],
+            "tabs": {
+              "information": [
+                {
+                  "id": "ai_ductwork-distribution-and-filters_0",
+                  "title": "Description",
+                  "comment": "Distribution type (ducts, radiators, radiant, or other), visible duct condition, and filter location are described.",
+                  "default": false
+                }
+              ],
+              "limitations": [
+                {
+                  "id": "al_ductwork-distribution-and-filters_0",
+                  "title": "Limitation",
+                  "comment": "Duct interiors and concealed runs were not inspected; airflow balance was not measured.",
+                  "default": true
+                }
+              ],
+              "defects": [
+                {
+                  "id": "ad_ductwork-distribution-and-filters_0",
+                  "title": "Duct damage or disconnection",
+                  "category": "recommendation",
+                  "location": "",
+                  "comment": "Ductwork is damaged, disconnected, or improperly supported. Leaking ducts waste energy and can draw pollutants into the airstream, so recommend repair by a qualified HVAC contractor.",
+                  "photos": [],
+                  "default": false
+                }
+              ]
+            }
+          },
+          {
+            "id": "controls-and-whole-house-fans",
+            "label": "Controls and Whole-House Fans",
+            "type": "rich",
+            "ratingOptions": [
+              "Inspected",
+              "Not Inspected",
+              "Not Present",
+              "Repair",
+              "Safety Hazard"
+            ],
+            "tabs": {
+              "information": [
+                {
+                  "id": "ai_controls-and-whole-house-fans_0",
+                  "title": "Description",
+                  "comment": "Thermostat and normal operating controls were operated; the presence or absence of a whole-house fan is stated.",
+                  "default": false
+                }
+              ],
+              "limitations": [
+                {
+                  "id": "al_controls-and-whole-house-fans_0",
+                  "title": "Limitation",
+                  "comment": "Programmable schedules, smart-thermostat accounts, and remote access were not evaluated.",
+                  "default": true
+                }
+              ],
+              "defects": [
+                {
+                  "id": "ad_controls-and-whole-house-fans_0",
+                  "title": "Controls do not operate system",
+                  "category": "recommendation",
+                  "location": "",
+                  "comment": "Normal controls do not operate the HVAC system as intended. Recommend service by a qualified HVAC contractor.",
+                  "photos": [],
+                  "default": false
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "id": "10-interior",
+        "title": "10. Interior",
+        "items": [
+          {
+            "id": "walls-ceilings-and-floors",
+            "label": "Walls, Ceilings and Floors",
+            "type": "rich",
+            "ratingOptions": [
+              "Inspected",
+              "Not Inspected",
+              "Not Present",
+              "Repair",
+              "Safety Hazard"
+            ],
+            "tabs": {
+              "information": [
+                {
+                  "id": "ai_walls-ceilings-and-floors_0",
+                  "title": "Description",
+                  "comment": "Wall, ceiling and floor finishes were inspected in readily accessible rooms.",
+                  "default": false
+                }
+              ],
+              "limitations": [
+                {
+                  "id": "al_walls-ceilings-and-floors_0",
+                  "title": "Limitation",
+                  "comment": "Furnishings, floor coverings, and stored items concealed portions of finishes.",
+                  "default": true
+                }
+              ],
+              "defects": [
+                {
+                  "id": "ad_walls-ceilings-and-floors_0",
+                  "title": "Interior finish damage or moisture staining",
+                  "category": "recommendation",
+                  "location": "",
+                  "comment": "Staining or damage suggests past or active moisture intrusion. Moisture damages finishes and structure and promotes mold, so recommend identifying and correcting the source.",
+                  "photos": [],
+                  "default": false
+                }
+              ]
+            }
+          },
+          {
+            "id": "interior-doors-and-windows",
+            "label": "Interior Doors and Windows",
+            "type": "rich",
+            "ratingOptions": [
+              "Inspected",
+              "Not Inspected",
+              "Not Present",
+              "Repair",
+              "Safety Hazard"
+            ],
+            "tabs": {
+              "information": [
+                {
+                  "id": "ai_interior-doors-and-windows_0",
+                  "title": "Description",
+                  "comment": "A representative number of interior doors and windows were operated.",
+                  "default": false
+                }
+              ],
+              "limitations": [
+                {
+                  "id": "al_interior-doors-and-windows_0",
+                  "title": "Limitation",
+                  "comment": "Doors and windows blocked by furnishings were not operated; window treatments were not inspected.",
+                  "default": true
+                }
+              ],
+              "defects": [
+                {
+                  "id": "ad_interior-doors-and-windows_0",
+                  "title": "Door or window does not operate",
+                  "category": "recommendation",
+                  "location": "",
+                  "comment": "An interior door or window does not operate properly. Recommend repair for function, ventilation, and emergency egress where applicable.",
+                  "photos": [],
+                  "default": false
+                }
+              ]
+            }
+          },
+          {
+            "id": "stairs-guards-and-handrails",
+            "label": "Stairs, Guards and Handrails",
+            "type": "rich",
+            "ratingOptions": [
+              "Inspected",
+              "Not Inspected",
+              "Not Present",
+              "Repair",
+              "Safety Hazard"
+            ],
+            "tabs": {
+              "information": [
+                {
+                  "id": "ai_stairs-guards-and-handrails_0",
+                  "title": "Description",
+                  "comment": "Interior stairs, guards and handrails were inspected.",
+                  "default": false
+                }
+              ],
+              "limitations": [
+                {
+                  "id": "al_stairs-guards-and-handrails_0",
+                  "title": "Limitation",
+                  "comment": "Stairs concealed by stored items were inspected where visible only.",
+                  "default": true
+                }
+              ],
+              "defects": [
+                {
+                  "id": "ad_stairs-guards-and-handrails_0",
+                  "title": "Stair, guard or handrail deficiency",
+                  "category": "safety",
+                  "location": "",
+                  "comment": "Stairs, guards, or handrails are missing, loose, or damaged, creating a fall hazard. Recommend repair by a qualified contractor.",
+                  "photos": [],
+                  "default": false
+                }
+              ]
+            }
+          },
+          {
+            "id": "kitchen-countertops-cabinets-and-built-in-appliances",
+            "label": "Kitchen, Countertops, Cabinets and Built-In Appliances",
+            "type": "rich",
+            "ratingOptions": [
+              "Inspected",
+              "Not Inspected",
+              "Not Present",
+              "Repair",
+              "Safety Hazard"
+            ],
+            "tabs": {
+              "information": [
+                {
+                  "id": "ai_kitchen-countertops-cabinets-and-built-in-appliances_0",
+                  "title": "Description",
+                  "comment": "Countertops and a representative number of cabinets were inspected; built-in appliances present were operated with normal controls.",
+                  "default": false
+                }
+              ],
+              "limitations": [
+                {
+                  "id": "al_kitchen-countertops-cabinets-and-built-in-appliances_0",
+                  "title": "Limitation",
+                  "comment": "Appliance features, timers, self-cleaning cycles, and refrigeration temperatures were not tested.",
+                  "default": true
+                }
+              ],
+              "defects": [
+                {
+                  "id": "ad_kitchen-countertops-cabinets-and-built-in-appliances_0",
+                  "title": "Built-in appliance does not function",
+                  "category": "recommendation",
+                  "location": "",
+                  "comment": "A built-in appliance does not function properly with normal controls. Recommend service or replacement evaluation.",
+                  "photos": [],
+                  "default": false
+                }
+              ]
+            }
+          },
+          {
+            "id": "bathrooms",
+            "label": "Bathrooms",
+            "type": "rich",
+            "ratingOptions": [
+              "Inspected",
+              "Not Inspected",
+              "Not Present",
+              "Repair",
+              "Safety Hazard"
+            ],
+            "tabs": {
+              "information": [
+                {
+                  "id": "ai_bathrooms_0",
+                  "title": "Description",
+                  "comment": "Bathroom fixtures, walls and floors around tubs and showers, and exhaust provisions were inspected.",
+                  "default": false
+                }
+              ],
+              "limitations": [
+                {
+                  "id": "al_bathrooms_0",
+                  "title": "Limitation",
+                  "comment": "Tub and shower enclosures were not flood-tested; concealed plumbing was not inspected.",
+                  "default": true
+                }
+              ],
+              "defects": [
+                {
+                  "id": "ad_bathrooms_0",
+                  "title": "Bathroom moisture damage",
+                  "category": "recommendation",
+                  "location": "",
+                  "comment": "Moisture damage or failed sealant was observed at a tub or shower. Water behind finishes damages structure and promotes mold, so recommend repair and resealing.",
+                  "photos": [],
+                  "default": false
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "id": "11-insulation",
+        "title": "11. Insulation",
+        "items": [
+          {
+            "id": "attic-insulation",
+            "label": "Attic Insulation",
+            "type": "rich",
+            "ratingOptions": [
+              "Inspected",
+              "Not Inspected",
+              "Not Present",
+              "Repair",
+              "Safety Hazard"
+            ],
+            "tabs": {
+              "information": [
+                {
+                  "id": "ai_attic-insulation_0",
+                  "title": "Description",
+                  "comment": "Attic insulation type and approximate depth where visible, and the presence or absence of insulation at conditioned surfaces, are described.",
+                  "default": false
+                }
+              ],
+              "limitations": [
+                {
+                  "id": "al_attic-insulation_0",
+                  "title": "Limitation",
+                  "comment": "Insulation composition and R-value were not determined; insulation concealed by decking or finishes was not inspected.",
+                  "default": true
+                }
+              ],
+              "defects": [
+                {
+                  "id": "ad_attic-insulation_0",
+                  "title": "Missing or displaced insulation",
+                  "category": "recommendation",
+                  "location": "",
+                  "comment": "Insulation is missing, displaced, or compressed in areas. Gaps increase energy loss and condensation risk, so recommend correction by a qualified insulation contractor.",
+                  "photos": [],
+                  "default": false
+                }
+              ]
+            }
+          },
+          {
+            "id": "wall-and-floor-insulation-vapor-retarders-and-radiant-barriers",
+            "label": "Wall and Floor Insulation, Vapor Retarders and Radiant Barriers",
+            "type": "rich",
+            "ratingOptions": [
+              "Inspected",
+              "Not Inspected",
+              "Not Present",
+              "Repair",
+              "Safety Hazard"
+            ],
+            "tabs": {
+              "information": [
+                {
+                  "id": "ai_wall-and-floor-insulation-vapor-retarders-and-radiant-barriers_0",
+                  "title": "Description",
+                  "comment": "The presence or absence of wall and floor insulation, vapor retarders, and radiant barriers is stated where observable.",
+                  "default": false
+                }
+              ],
+              "limitations": [
+                {
+                  "id": "al_wall-and-floor-insulation-vapor-retarders-and-radiant-barriers_0",
+                  "title": "Limitation",
+                  "comment": "Insulation inside finished wall and floor assemblies could not be observed without destructive investigation.",
+                  "default": true
+                }
+              ],
+              "defects": [
+                {
+                  "id": "ad_wall-and-floor-insulation-vapor-retarders-and-radiant-barriers_0",
+                  "title": "Vapor retarder deficiency",
+                  "category": "recommendation",
+                  "location": "",
+                  "comment": "A vapor retarder is missing or damaged where one is expected. Moisture migration into assemblies promotes condensation and decay, so recommend correction.",
+                  "photos": [],
+                  "default": false
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "id": "12-venting-systems",
+        "title": "12. Venting Systems",
+        "items": [
+          {
+            "id": "attic-and-crawlspace-ventilation",
+            "label": "Attic and Crawlspace Ventilation",
+            "type": "rich",
+            "ratingOptions": [
+              "Inspected",
+              "Not Inspected",
+              "Not Present",
+              "Repair",
+              "Safety Hazard"
+            ],
+            "tabs": {
+              "information": [
+                {
+                  "id": "ai_attic-and-crawlspace-ventilation_0",
+                  "title": "Description",
+                  "comment": "The presence or absence of attic and crawlspace ventilation and the vent types observed are described.",
+                  "default": false
+                }
+              ],
+              "limitations": [
+                {
+                  "id": "al_attic-and-crawlspace-ventilation_0",
+                  "title": "Limitation",
+                  "comment": "Ventilation adequacy calculations were not performed.",
+                  "default": true
+                }
+              ],
+              "defects": [
+                {
+                  "id": "ad_attic-and-crawlspace-ventilation_0",
+                  "title": "Ventilation blocked or missing",
+                  "category": "recommendation",
+                  "location": "",
+                  "comment": "Attic or crawlspace ventilation is blocked or missing. Poor ventilation promotes moisture accumulation, decay, and ice damming, so recommend correction.",
+                  "photos": [],
+                  "default": false
+                }
+              ]
+            }
+          },
+          {
+            "id": "kitchen-bathroom-and-laundry-exhaust",
+            "label": "Kitchen, Bathroom and Laundry Exhaust",
+            "type": "rich",
+            "ratingOptions": [
+              "Inspected",
+              "Not Inspected",
+              "Not Present",
+              "Repair",
+              "Safety Hazard"
+            ],
+            "tabs": {
+              "information": [
+                {
+                  "id": "ai_kitchen-bathroom-and-laundry-exhaust_0",
+                  "title": "Description",
+                  "comment": "Kitchen, bathroom and laundry exhaust provisions and their discharge locations where determinable are described.",
+                  "default": false
+                }
+              ],
+              "limitations": [
+                {
+                  "id": "al_kitchen-bathroom-and-laundry-exhaust_0",
+                  "title": "Limitation",
+                  "comment": "Exhaust duct interiors and fan performance measurement were not inspected.",
+                  "default": true
+                }
+              ],
+              "defects": [
+                {
+                  "id": "ad_kitchen-bathroom-and-laundry-exhaust_0",
+                  "title": "Exhaust discharges into attic or crawlspace",
+                  "category": "recommendation",
+                  "location": "",
+                  "comment": "An exhaust fan discharges into the attic or crawlspace instead of outdoors. Moist air discharged into concealed spaces promotes mold and decay, so recommend ducting to the exterior.",
+                  "photos": [],
+                  "default": false
+                }
+              ]
+            }
+          },
+          {
+            "id": "dryer-exhaust",
+            "label": "Dryer Exhaust",
+            "type": "rich",
+            "ratingOptions": [
+              "Inspected",
+              "Not Inspected",
+              "Not Present",
+              "Repair",
+              "Safety Hazard"
+            ],
+            "tabs": {
+              "information": [
+                {
+                  "id": "ai_dryer-exhaust_0",
+                  "title": "Description",
+                  "comment": "Dryer exhaust duct type, routing where visible, and discharge location are described.",
+                  "default": false
+                }
+              ],
+              "limitations": [
+                {
+                  "id": "al_dryer-exhaust_0",
+                  "title": "Limitation",
+                  "comment": "The dryer itself and concealed duct runs were not inspected; lint accumulation inside ducts was not determined.",
+                  "default": true
+                }
+              ],
+              "defects": [
+                {
+                  "id": "ad_dryer-exhaust_0",
+                  "title": "Dryer exhaust deficiency",
+                  "category": "safety",
+                  "location": "",
+                  "comment": "The dryer exhaust is disconnected, crushed, made of improper material, or discharges indoors. Lint accumulation and restricted exhaust are a fire hazard, so recommend correction.",
+                  "photos": [],
+                  "default": false
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "id": "13-fireplaces-and-fuel-burning-appliances",
+        "title": "13. Fireplaces and Fuel-Burning Appliances",
+        "items": [
+          {
+            "id": "fireplace-stove-and-insert",
+            "label": "Fireplace, Stove and Insert",
+            "type": "rich",
+            "ratingOptions": [
+              "Inspected",
+              "Not Inspected",
+              "Not Present",
+              "Repair",
+              "Safety Hazard"
+            ],
+            "tabs": {
+              "information": [
+                {
+                  "id": "ai_fireplace-stove-and-insert_0",
+                  "title": "Description",
+                  "comment": "Fireplace, stove, or insert type and fuel, including electric fireplaces where present, and the mantel, hearth and surround are described.",
+                  "default": false
+                }
+              ],
+              "limitations": [
+                {
+                  "id": "al_fireplace-stove-and-insert_0",
+                  "title": "Limitation",
+                  "comment": "Fireplaces and stoves were not operated where doing so was unsafe or where fuel was shut off. A Level II chimney inspection under NFPA 211 is a separate service and was not performed.",
+                  "default": true
+                }
+              ],
+              "defects": [
+                {
+                  "id": "ad_fireplace-stove-and-insert_0",
+                  "title": "Fireplace or stove deficiency",
+                  "category": "safety",
+                  "location": "",
+                  "comment": "The fireplace, stove, or insert is damaged or improperly installed. Defects can allow fire or carbon monoxide into living spaces, so recommend evaluation by a qualified chimney or hearth professional before use.",
+                  "photos": [],
+                  "default": false
+                }
+              ]
+            }
+          },
+          {
+            "id": "chimney-flue-and-venting",
+            "label": "Chimney, Flue and Venting",
+            "type": "rich",
+            "ratingOptions": [
+              "Inspected",
+              "Not Inspected",
+              "Not Present",
+              "Repair",
+              "Safety Hazard"
+            ],
+            "tabs": {
+              "information": [
+                {
+                  "id": "ai_chimney-flue-and-venting_0",
+                  "title": "Description",
+                  "comment": "Chimney and flue type and visible condition and venting of fuel-burning appliances are described.",
+                  "default": false
+                }
+              ],
+              "limitations": [
+                {
+                  "id": "al_chimney-flue-and-venting_0",
+                  "title": "Limitation",
+                  "comment": "Flue interiors were not inspected; creosote accumulation was not determined.",
+                  "default": true
+                }
+              ],
+              "defects": [
+                {
+                  "id": "ad_chimney-flue-and-venting_0",
+                  "title": "Flue or venting deficiency",
+                  "category": "safety",
+                  "location": "",
+                  "comment": "Flue or venting components are damaged, disconnected, or improperly sloped. Venting defects can spill carbon monoxide into the house, so recommend correction by a qualified professional.",
+                  "photos": [],
+                  "default": false
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "id": "14-garage-and-carport",
+        "title": "14. Garage and Carport",
+        "items": [
+          {
+            "id": "garage-structure-floor-and-fire-separation",
+            "label": "Garage Structure, Floor and Fire Separation",
+            "type": "rich",
+            "ratingOptions": [
+              "Inspected",
+              "Not Inspected",
+              "Not Present",
+              "Repair",
+              "Safety Hazard"
+            ],
+            "tabs": {
+              "information": [
+                {
+                  "id": "ai_garage-structure-floor-and-fire-separation_0",
+                  "title": "Description",
+                  "comment": "Garage structure, floor, and fire separation between the garage and living spaces are described. If no garage is present, this section is rated Not Present.",
+                  "default": false
+                }
+              ],
+              "limitations": [
+                {
+                  "id": "al_garage-structure-floor-and-fire-separation_0",
+                  "title": "Limitation",
+                  "comment": "Stored items concealed portions of walls and floors.",
+                  "default": true
+                }
+              ],
+              "defects": [
+                {
+                  "id": "ad_garage-structure-floor-and-fire-separation_0",
+                  "title": "Fire separation deficiency",
+                  "category": "safety",
+                  "location": "",
+                  "comment": "The fire separation between the garage and living space is breached or incomplete. Openings allow fire and vehicle exhaust gases into the house, so recommend repair by a qualified contractor.",
+                  "photos": [],
+                  "default": false
+                }
+              ]
+            }
+          },
+          {
+            "id": "vehicle-door-opener-and-entrapment-protection",
+            "label": "Vehicle Door, Opener and Entrapment Protection",
+            "type": "rich",
+            "ratingOptions": [
+              "Inspected",
+              "Not Inspected",
+              "Not Present",
+              "Repair",
+              "Safety Hazard"
+            ],
+            "tabs": {
+              "information": [
+                {
+                  "id": "ai_vehicle-door-opener-and-entrapment-protection_0",
+                  "title": "Description",
+                  "comment": "Vehicle door operation, opener, and entrapment protection (photo-eye sensors and auto-reverse where present) were tested.",
+                  "default": false
+                }
+              ],
+              "limitations": [
+                {
+                  "id": "al_vehicle-door-opener-and-entrapment-protection_0",
+                  "title": "Limitation",
+                  "comment": "Remote controls and keypads were not tested or programmed.",
+                  "default": true
+                }
+              ],
+              "defects": [
+                {
+                  "id": "ad_vehicle-door-opener-and-entrapment-protection_0",
+                  "title": "Entrapment protection does not function",
+                  "category": "safety",
+                  "location": "",
+                  "comment": "The garage door opener entrapment protection does not function. A closing door without working entrapment protection can crush a child or pet, so recommend repair before use.",
+                  "photos": [],
+                  "default": false
+                }
+              ]
+            }
+          },
+          {
+            "id": "garage-systems-windows-and-doors",
+            "label": "Garage Systems, Windows and Doors",
+            "type": "rich",
+            "ratingOptions": [
+              "Inspected",
+              "Not Inspected",
+              "Not Present",
+              "Repair",
+              "Safety Hazard"
+            ],
+            "tabs": {
+              "information": [
+                {
+                  "id": "ai_garage-systems-windows-and-doors_0",
+                  "title": "Description",
+                  "comment": "Electrical, plumbing, heating, windows and doors within the garage were inspected, including a representative number of windows and doors.",
+                  "default": false
+                }
+              ],
+              "limitations": [
+                {
+                  "id": "al_garage-systems-windows-and-doors_0",
+                  "title": "Limitation",
+                  "comment": "Garage contents and stored chemicals were not inspected.",
+                  "default": true
+                }
+              ],
+              "defects": [
+                {
+                  "id": "ad_garage-systems-windows-and-doors_0",
+                  "title": "Garage system deficiency",
+                  "category": "recommendation",
+                  "location": "",
+                  "comment": "A system or component within the garage is deficient as described. Recommend repair by a qualified contractor.",
+                  "photos": [],
+                  "default": false
+                }
+              ]
+            }
+          },
+          {
+            "id": "carport",
+            "label": "Carport",
+            "type": "rich",
+            "ratingOptions": [
+              "Inspected",
+              "Not Inspected",
+              "Not Present",
+              "Repair",
+              "Safety Hazard"
+            ],
+            "tabs": {
+              "information": [
+                {
+                  "id": "ai_carport_0",
+                  "title": "Description",
+                  "comment": "Carport structure, roof, posts and footings are described where a carport is present; if none is present, this item is rated Not Present.",
+                  "default": false
+                }
+              ],
+              "limitations": [
+                {
+                  "id": "al_carport_0",
+                  "title": "Limitation",
+                  "comment": "Footings below grade were not inspected.",
+                  "default": true
+                }
+              ],
+              "defects": [
+                {
+                  "id": "ad_carport_0",
+                  "title": "Carport structure deficiency",
+                  "category": "safety",
+                  "location": "",
+                  "comment": "Carport posts, beams, or roof structure are damaged or deteriorated. Structural failure can injure occupants and damage vehicles, so recommend repair by a qualified contractor.",
+                  "photos": [],
+                  "default": false
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "id": "15-limitations-and-exclusions",
+        "title": "15. Limitations and Exclusions",
+        "items": [
+          {
+            "id": "general-limitations",
+            "label": "General Limitations",
+            "type": "rich",
+            "ratingOptions": [
+              "Inspected",
+              "Not Inspected",
+              "Not Present",
+              "Repair",
+              "Safety Hazard"
+            ],
+            "tabs": {
+              "information": [
+                {
+                  "id": "ai_general-limitations_0",
+                  "title": "Description",
+                  "comment": "This report describes conditions observed at the time of inspection. Systems and components present but not inspected are identified with the reason.",
+                  "default": false
+                }
+              ],
+              "limitations": [
+                {
+                  "id": "al_general-limitations_0",
+                  "title": "Limitation",
+                  "comment": "This inspection is visual and non-exhaustive. It does not determine compliance with codes or manufacturer instructions, remaining life beyond normal useful life observations, or the cost of corrections.",
+                  "default": true
+                }
+              ],
+              "defects": [
+                {
+                  "id": "ad_general-limitations_0",
+                  "title": "Further evaluation recommended",
+                  "category": "recommendation",
+                  "location": "",
+                  "comment": "Conditions observed warrant further evaluation by a qualified specialist as described in the relevant section, because the full extent of the condition could not be determined within this inspection.",
+                  "photos": [],
+                  "default": false
+                }
+              ]
+            }
+          },
+          {
+            "id": "exclusions",
+            "label": "Exclusions",
+            "type": "rich",
+            "ratingOptions": [
+              "Inspected",
+              "Not Inspected",
+              "Not Present",
+              "Repair",
+              "Safety Hazard"
+            ],
+            "tabs": {
+              "information": [
+                {
+                  "id": "ai_exclusions_0",
+                  "title": "Description",
+                  "comment": "The following were not inspected unless expressly reported in another section: Wi-Fi and Bluetooth systems, outdoor kitchens and fire pits, elevators, solar and energy-storage systems, alarm and security systems, EV charging equipment, standby generators, surge protection, and smart-home devices.",
+                  "default": false
+                }
+              ],
+              "limitations": [
+                {
+                  "id": "al_exclusions_0",
+                  "title": "Limitation",
+                  "comment": "Environmental hazards, pests, and concealed conditions are outside this inspection unless separately contracted and reported.",
+                  "default": true
+                }
+              ],
+              "defects": [
+                {
+                  "id": "ad_exclusions_0",
+                  "title": "Excluded system observed deficient",
+                  "category": "recommendation",
+                  "location": "",
+                  "comment": "An excluded system was incidentally observed to be deficient as described. Because it was outside the scope of this inspection, recommend evaluation by a qualified specialist.",
+                  "photos": [],
+                  "default": false
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "id": "16-specialized-tools",
+        "title": "16. Specialized Tools",
+        "items": [
+          {
+            "id": "tools-used",
+            "label": "Tools Used",
+            "type": "rich",
+            "ratingOptions": [
+              "Inspected",
+              "Not Inspected",
+              "Not Present",
+              "Repair",
+              "Safety Hazard"
+            ],
+            "tabs": {
+              "information": [
+                {
+                  "id": "ai_tools-used_0",
+                  "title": "Description",
+                  "comment": "Tools used during this inspection are recorded here, for example thermal imaging camera, moisture meter, drone, sewer camera, combustible-gas detector, or circuit analyzer, with the sections where each was used.",
+                  "default": false
+                }
+              ],
+              "limitations": [
+                {
+                  "id": "al_tools-used_0",
+                  "title": "Limitation",
+                  "comment": "Specialized tools are not required by the standard. Tool readings are screening information and do not by themselves confirm concealed conditions.",
+                  "default": true
+                }
+              ],
+              "defects": [
+                {
+                  "id": "ad_tools-used_0",
+                  "title": "Tool indication requires confirmation",
+                  "category": "recommendation",
+                  "location": "",
+                  "comment": "A specialized tool indicated a possible concealed condition as described. Because screening tools can produce false indications, recommend confirmation by a qualified specialist before corrective work.",
+                  "photos": [],
+                  "default": false
+                }
+              ]
+            }
+          },
+          {
+            "id": "no-specialized-tools-used",
+            "label": "No Specialized Tools Used",
+            "type": "rich",
+            "ratingOptions": [
+              "Inspected",
+              "Not Inspected",
+              "Not Present",
+              "Repair",
+              "Safety Hazard"
+            ],
+            "tabs": {
+              "information": [
+                {
+                  "id": "ai_no-specialized-tools-used_0",
+                  "title": "Description",
+                  "comment": "No specialized tools beyond normal inspection equipment were used, or the tools used are recorded under Tools Used above.",
+                  "default": false
+                }
+              ],
+              "limitations": [
+                {
+                  "id": "al_no-specialized-tools-used_0",
+                  "title": "Limitation",
+                  "comment": "The absence of specialized tools does not reduce the scope of the visual inspection described in Section 2.",
+                  "default": true
+                }
+              ],
+              "defects": [
+                {
+                  "id": "ad_no-specialized-tools-used_0",
+                  "title": "Specialized evaluation recommended",
+                  "category": "recommendation",
+                  "location": "",
+                  "comment": "Conditions observed would benefit from specialized tools or testing as described. Recommend engaging a qualified specialist.",
+                  "photos": [],
+                  "default": false
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "id": "17-definitions",
+        "title": "17. Definitions",
+        "items": [
+          {
+            "id": "definitions",
+            "label": "Definitions",
+            "type": "rich",
+            "ratingOptions": [
+              "Inspected",
+              "Not Inspected",
+              "Not Present",
+              "Repair",
+              "Safety Hazard"
+            ],
+            "tabs": {
+              "information": [
+                {
+                  "id": "ai_definitions_0",
+                  "title": "Description",
+                  "comment": "Significantly deficient: a condition that adversely affects performance or function, or creates a safety concern, beyond normal wear. Unsafe: a condition that creates a significant risk of personal injury. Normal useful life: the period over which a component is expected to perform its function with normal maintenance. Representative number: enough of a repeated component to form a reasonable opinion of the whole, without inspecting every one.",
+                  "default": false
+                }
+              ],
+              "limitations": [
+                {
+                  "id": "al_definitions_0",
+                  "title": "Limitation",
+                  "comment": "Definitions in this section explain terms as used in this report; the standard itself and applicable state law govern in case of any difference.",
+                  "default": true
+                }
+              ],
+              "defects": [
+                {
+                  "id": "ad_definitions_0",
+                  "title": "Term applied in this report",
+                  "category": "recommendation",
+                  "location": "",
+                  "comment": "A defined term is applied to the condition described in the relevant section, together with the recommendation stated there.",
+                  "photos": [],
+                  "default": false
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  }
+}
