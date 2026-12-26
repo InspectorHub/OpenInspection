@@ -101,7 +101,7 @@ export function assertMoneyWriteAllowed(
             if (caps[bucket]) continue;
             if (current === null) {
                 if (value !== null) throw Errors.FinancialRequired(key, bucket);
-            } else if (!sameValue(current[key], value)) {
+            } else if (!sameValue(current[key], value) || marksExplicitZeroPrice(key, value, current)) {
                 throw Errors.FinancialRequired(key, bucket);
             }
             continue;
@@ -109,6 +109,16 @@ export function assertMoneyWriteAllowed(
         const nested = firstNestedMoneyKey(value, fields);
         if (nested && !caps[nested.bucket]) throw Errors.FinancialRequired(nested.key, nested.bucket);
     }
+}
+
+/**
+ * Sending `price: 0` for an inspection whose price was never set is a
+ * change even though the stored cache already holds 0: the PATCH stamps
+ * `is_price_set`, turning "not priced yet" into a stated $0. An unchanged
+ * resend is only exempt when it changes nothing, and this changes that.
+ */
+function marksExplicitZeroPrice(key: string, value: unknown, current: Record<string, unknown>): boolean {
+    return key === 'price' && value === 0 && current.price === 0 && current.priceSet !== true;
 }
 
 /** Whether `body` mentions a money field at all, at any depth. Only then is the caller's capability worth reading. */

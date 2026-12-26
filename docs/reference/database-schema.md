@@ -10,10 +10,10 @@ from the Drizzle definitions in `server/lib/db/schema/` — the two that
 | | |
 |---|---|
 | Tables | 121 |
-| Columns | 1366 |
+| Columns | 1367 |
 | Indexes (excluding primary keys) | 270 |
 | Database foreign keys (all legacy, frozen) | 51 |
-| Columns carrying a source comment | 631 (46%) |
+| Columns carrying a source comment | 632 (46%) |
 
 **Tables without `tenant_id`.** Every table holding tenant data must carry it —
 `npm run gate -- tenant-scope` is the gate. These are the tables that are not *about*
@@ -1379,7 +1379,7 @@ neither is left blank. `[more]` marks a column whose source comment runs past
 
 ## `inspections`
 
-<sub>server/lib/db/schema/inspection/core.ts · 78 columns · primary key `id`</sub>
+<sub>server/lib/db/schema/inspection/core.ts · 79 columns · primary key `id`</sub>
 
 | Column | Type | Flags | Default | Values | Description |
 |---|---|---|---|---|---|
@@ -1461,6 +1461,7 @@ neither is left blank. `[more]` marks a column whose source comment runs past
 | `is_deposit_overridden` | integer | NN | `false` |  | Tier 3 — a human set the number above, so nothing may recompute it. Without this flag one column has to mean two things, and a later re-resolve silently overwrites the figure an operator agreed with a client over the phone. |
 | `deleted_at` | integer | IX |  |  | Recycle bin (#610). NULL = live. **[more]** |
 | `deleted_by` | text |  |  |  | users.id of whoever deleted it, app-layer soft ref. Shown in the recycle bin so a restore decision can ask that person; cleared with deleted_at on restore. |
+| `is_price_set` | integer | NN | `false` |  | A price was explicitly set on this inspection (the order-price edit), as opposed to the `price_cents` cache merely holding its 0 default. **[more]** |
 
 **Indexes**
 

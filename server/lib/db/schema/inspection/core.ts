@@ -327,6 +327,15 @@ export const inspections = sqliteTable('inspections', {
     // recycle bin so a restore decision can ask that person; cleared with
     // deleted_at on restore.
     deletedBy:           text('deleted_by'),
+    // A price was explicitly set on this inspection (the order-price edit),
+    // as opposed to the `price_cents` cache merely holding its 0 default.
+    // Without this flag one value has to mean two things — "free, somebody
+    // said so" and "not priced yet" — and the dashboard could only render
+    // both as no price, so an explicit $0 never showed. Same marker shape
+    // as `is_deposit_overridden` above, for the same reason. Set by the
+    // inspection PATCH whenever it carries a price; copied by clone.
+    // Appended at table end for D1 rebuild safety.
+    priceSet:            integer('is_price_set', { mode: 'boolean' }).notNull().default(false),
 }, (t) => [
     index('idx_inspections_request').on(t.requestId),
     index('idx_inspections_tenant_status').on(t.tenantId, t.status),

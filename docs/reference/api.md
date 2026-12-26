@@ -479,7 +479,7 @@ Update editable metadata on an inspection. Only the fields included in the reque
 
 **Roles:** `owner`, `manager`, `inspector`. Changing `inspectorId` requires the `scheduleOthers` capability. Changing `date` requires it too, unless the caller is on the inspection (lead or helper), who may move the date of their own job. Repeating the stored assignee or date is not a change. Anyone else receives `403` for such a change and can still edit the other fields.
 
-**Allowed fields:** `propertyAddress`, `date`, `inspectorId`, `price`, `status`, `paymentRequired`, `agreementRequired`, `propertyType` and the other fields of the update schema (`UpdateInspectionSchema`). Client identity is managed through the People endpoints, not here.
+**Allowed fields:** `propertyAddress`, `date`, `inspectorId`, `price`, `status`, `paymentRequired`, `agreementRequired`, `propertyType` and the other fields of the update schema (`UpdateInspectionSchema`). Client identity is managed through the People endpoints, not here. A `price` in the body is a price somebody set — including `0`, which states a free job: with no invoice and no service lines it shows as $0 on the inspections list, where an inspection nobody has priced yet shows no price (an invoice amount, else the service-line total, still takes precedence over this cached price). Setting a price, $0 included, needs the `inspectionFees` capability.
 
 Valid `status` values: `draft`, `completed`, `delivered`
 

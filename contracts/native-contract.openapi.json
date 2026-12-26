@@ -25251,6 +25251,10 @@
                 "type": "number",
                 "description": "Denormalized price cache in cents. ABSENT without the inspectionFees capability."
               },
+              "priceSet": {
+                "type": "boolean",
+                "description": "True when a price was explicitly set on this inspection, so a price of 0 means free rather than not priced yet. ABSENT without the inspectionFees capability."
+              },
               "discountAmount": {
                 "type": "number",
                 "nullable": true,
@@ -26385,6 +26389,10 @@
                 "type": "string",
                 "nullable": true,
                 "description": "Closing date of the property sale (YYYY-MM-DD), or null."
+              },
+              "priceSet": {
+                "type": "boolean",
+                "description": "True when a price was explicitly set on this inspection, so a price of 0 means free rather than not priced yet. ABSENT without the inspectionFees capability."
               },
               "discountAmount": {
                 "type": "number",
