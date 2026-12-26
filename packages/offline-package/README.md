@@ -86,8 +86,10 @@ request abandoned by a timeout should reject, and it will be sent again.
 ## Compatibility
 
 The format is versioned by its manifest. This package is pre-1.0: a minor
-version can change the exported surface, so pin a minor range such as `~0.1.0`
-until 1.0.
+version can change the exported surface, and a patch release should not. Pin
+the exact version you tested (or a `~`/`^` range, which for `0.x` only receives
+patch releases) and upgrade deliberately after reading the
+[changelog](./CHANGELOG.md); your lockfile records the version you built with.
 
 ## Licence
 

@@ -43,8 +43,9 @@
  * c5 — the starter seeds' Information comments no longer start out
  *      included by default. (Both changes were prepared against c3 in
  *      parallel; c4 shipped first, so this one is c5.)
+ * c6 — the ASHI 2027 template joins the marketplace catalogue.
  */
-export const STARTER_CONTENT_VERSION = 'c5';
+export const STARTER_CONTENT_VERSION = 'c6';
 
 /**
  * The stamp of a workspace created without the bundled content, at the operator's

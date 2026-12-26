@@ -125,4 +125,22 @@ describe('catalogue seeding', () => {
         const second = await seedStarterContent(testD1.binding, TENANT);
         expect(second.marketplaceLibrariesSeeded).toBe(0);
     });
+
+    it('keeps one catalogue row per pack name under concurrent seeding', async () => {
+        // The seeder reads existing names, then inserts the missing packs;
+        // two sweeps racing that read must not land the same pack twice
+        // under different ids, splitting import references between copies.
+        const { seedMarketplaceLibraries } = await import(
+            '../../../server/services/starter-content/seed-marketplace-libraries');
+        await Promise.all([seedMarketplaceLibraries(db), seedMarketplaceLibraries(db)]);
+        const all = await db.select().from(schema.marketplaceLibraries).all();
+        expect(new Set(all.map(r => r.name)).size).toBe(all.length);
+
+        // And the name itself is unique in the schema, not just by seeder
+        // convention: a direct duplicate insert is refused.
+        const row = all[0]!;
+        await expect(db.insert(schema.marketplaceLibraries).values({
+            ...row, id: 'duplicate-name-row',
+        })).rejects.toThrow();
+    });
 });

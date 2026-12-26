@@ -6,8 +6,10 @@ share one editor.
 
 **Status: pre-1.0.** The editor page component (`FieldEditor`) is exported,
 together with the host contract it runs on. While the version is below 1.0 a
-minor release can change the exported surface; pin a minor range such as
-`~0.15.0` until 1.0.
+minor release can change the exported surface, and a patch release should not.
+Pin the exact version you tested (or a `~`/`^` range, which for `0.x` only
+receives patch releases) and upgrade deliberately after reading the
+[changelog](./CHANGELOG.md); your lockfile records the version you built with.
 
 ## What the build exports
 

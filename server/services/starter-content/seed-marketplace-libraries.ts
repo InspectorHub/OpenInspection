@@ -10,7 +10,6 @@
 import { eq } from 'drizzle-orm';
 import { marketplaceLibraries } from '../../lib/db/schema';
 import { MARKETPLACE_LIBRARIES } from './fixtures/marketplace';
-import { batchInsert } from './batch-insert';
 
 /**
  * Bring the catalogue up to what this release ships.
@@ -61,7 +60,21 @@ export async function seedMarketplaceLibraries(
         createdAt:     now,
         updatedAt:     now,
     }));
-    await batchInsert(d, marketplaceLibraries, rows);
+    // The read above and this insert are not atomic: two concurrent sweeps
+    // can both see a pack missing. `uq_marketplace_libraries_name` turns the
+    // loser's insert into a conflict, and ignoring it keeps exactly one
+    // catalogue row per pack instead of two ids splitting import references.
+    // Chunked like batchInsert to stay under D1's bound-parameter limit.
+    let inserted = 0;
+    const colsPerRow = rows.length ? Object.keys(rows[0]!).length : 1;
+    const maxRowsPerStmt = Math.max(1, Math.floor(100 / colsPerRow));
+    for (let i = 0; i < rows.length; i += maxRowsPerStmt) {
+        const done = await d.insert(marketplaceLibraries)
+            .values(rows.slice(i, i + maxRowsPerStmt))
+            .onConflictDoNothing()
+            .returning({ id: marketplaceLibraries.id });
+        inserted += done.length;
+    }
 
     // Only rows whose semver actually moved. Refreshing unconditionally would
     // rewrite `updated_at` on every deployment, which is the column a reader
@@ -84,5 +97,5 @@ export async function seedMarketplaceLibraries(
         refreshed += 1;
     }
 
-    return rows.length + refreshed;
+    return inserted + refreshed;
 }

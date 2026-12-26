@@ -8,7 +8,10 @@ to the people on the job, the message thread (with its attachment port),
 on-site agreement signing, and the invoice payment surfaces.
 
 **Status: pre-1.0.** While the version is below 1.0 a minor release can change
-the exported surface; pin a minor range such as `~0.3.0` until 1.0.
+the exported surface, and a patch release should not. Pin the exact version you
+tested (or a `~`/`^` range, which for `0.x` only receives patch releases) and
+upgrade deliberately after reading the [changelog](./CHANGELOG.md); your
+lockfile records the version you built with.
 
 ## What the build exports
 

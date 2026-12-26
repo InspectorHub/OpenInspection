@@ -24,6 +24,7 @@ import trecRei76 from '../../../data/seed-templates/trec-rei-7-6.json';
 import flCitizensRoof from '../../../data/seed-templates/fl-citizens-roof-rcf-1.json';
 import flCitizens4point from '../../../data/seed-templates/fl-citizens-4point-insp4pt.json';
 import flOirB11802 from '../../../data/seed-templates/fl-oir-b1-1802-rev-04-26.json';
+import ashi2027 from '../../../data/seed-templates/ashi-2027.json';
 
 export interface StarterMarketplaceLibraryFixture {
     name:      string;
@@ -270,5 +271,19 @@ export const MARKETPLACE_LIBRARIES: ReadonlyArray<StarterMarketplaceLibraryFixtu
             + 'unchanged, as are all stored values.',
         featured:  false,
         jurisdiction: 'FL',
+    },
+    {
+        // A standards-aligned residential template is a marketplace install,
+        // not an auto-seed: workspaces that report to a different standard
+        // should not receive a second full residential template unasked, and
+        // the inspector who does report to this standard installs it
+        // deliberately. Bump semver whenever ashi-2027.json changes, for
+        // the refresh reason recorded on the TREC entry above.
+        name:      ashi2027.name,
+        kind:      'templates',
+        semver:    '1.0.0',
+        schema:    ashi2027.schema,
+        changelog: 'Initial template aligned with the ASHI Standard of Practice effective January 1, 2027.',
+        featured:  false,
     },
 ];

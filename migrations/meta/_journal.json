@@ -36,6 +36,13 @@
       "when": 1798249355071,
       "tag": "0004_inspection_price_set",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1798271506124,
+      "tag": "0005_marketplace_library_name_unique",
+      "breakpoints": true
     }
   ]
 }
