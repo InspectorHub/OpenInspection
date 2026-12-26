@@ -89,17 +89,17 @@ describe("CustomItemsList", () => {
         // would derive defect from the word's label again.
         expect(h.get()[0].items[0].ratingCustom).toEqual({ nonDefectOptions: ["Poor"] });
         expect(screen.queryByText("· Needs review")).toBeNull();
-        expect(screen.getByText("· Not defect")).toBeTruthy();
+        expect(screen.getByText("· Not a defect")).toBeTruthy();
     });
 
     it("marking an unchecked word defect again moves it back", () => {
         const h = harness();
         fireEvent.click(screen.getByText("Uncheck"));
         h.rerender();
-        fireEvent.click(screen.getByText("Mark defect"));
+        fireEvent.click(screen.getByText("Mark as defect"));
         h.rerender();
         expect(h.get()[0].items[0].ratingCustom).toEqual({ defectOptions: ["Poor"] });
-        expect(screen.queryByText("· Not defect")).toBeNull();
+        expect(screen.queryByText("· Not a defect")).toBeNull();
     });
 
     it("fixing the order moves only the severity-bearing words", () => {
