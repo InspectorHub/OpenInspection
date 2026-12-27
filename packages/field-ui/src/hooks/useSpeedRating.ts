@@ -74,7 +74,7 @@ const SPEED_DONE_LINGER_MS = 3500;
  * pause while `defectPromptDismissed` is set, a monitor rating while
  * `monitorPauseDismissed` is set.
  */
-export function useSpeedRating({ state, commitRating, doc, activeUnitId, writesReady, onUndoUnavailable, onIgnore }: {
+export function useSpeedRating({ state, commitRating, doc, activeUnitId, writesReady, restoreRatingForUnit, onUndoUnavailable, onIgnore }: {
   state: SpeedStateSlice;
   commitRating: (sectionId: string, itemId: string, rating: string | null) => void;
   doc: Y.Doc | null;
@@ -85,6 +85,11 @@ export function useSpeedRating({ state, commitRating, doc, activeUnitId, writesR
    *  silently dropped instead of queueing behind the rating it undoes.
    *  Omitted means writes land immediately (the check always runs). */
   writesReady?: boolean;
+  /** Queue a rating restore in a named unit (the findings pre-sync queue).
+   *  Required for a cross-unit Undo while `writesReady === false`: the
+   *  restore must queue behind the rating it undoes, because a direct doc
+   *  write would be overwritten when that queue flushes. */
+  restoreRatingForUnit?: (unitId: string | null, sectionId: string, itemId: string, rating: string | null) => void;
   /** Called when an Undo cannot be written (no live document to write the other unit's finding into), so the person is told instead of seeing nothing happen. */
   onUndoUnavailable?: () => void;
   /** Persist a pause ignore for one item (the host writes the collab-doc flag). */
@@ -220,6 +225,18 @@ export function useSpeedRating({ state, commitRating, doc, activeUnitId, writesR
         if ((typeof current === "string" && current ? current : null) !== expectedCurrent) return false;
       }
       if (unit !== unitRef.current) {
+        // Pre-sync the rating only queued in its unit: the restore must
+        // queue behind it there, or the flush writes the rating back over
+        // a direct doc write. Without a queue entry point the restore
+        // cannot be made safely, so say so instead of writing the doc.
+        if (writesReady === false) {
+          if (restoreRatingForUnit) {
+            restoreRatingForUnit(unit, sid, itemId, restored);
+            return true;
+          }
+          onUndoUnavailable?.();
+          return false;
+        }
         // The unit on screen is not the one this was rated in: write to that unit's finding directly.
         if (doc) {
           bindingSetRating(doc, sid, itemId, restored, unit);
@@ -232,7 +249,7 @@ export function useSpeedRating({ state, commitRating, doc, activeUnitId, writesR
       commitRating(sid, itemId, restored);
       return true;
     },
-    [state, commitRating, doc, writesReady, onUndoUnavailable],
+    [state, commitRating, doc, writesReady, restoreRatingForUnit, onUndoUnavailable],
   );
 
   const undoSpeedRating = useCallback(

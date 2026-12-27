@@ -29,7 +29,7 @@ const LEVELS = [
   { id: "def", label: "Def", severity: "significant", isDefect: true, pausesAdvance: true },
 ];
 
-function setup(opts: { activeUnitId?: string | null; noDoc?: boolean; writesReady?: boolean; onUndoUnavailable?: () => void; results?: Record<string, Record<string, unknown>>; onIgnore?: (itemId: string, kind: "defect" | "monitor") => void } = {}) {
+function setup(opts: { activeUnitId?: string | null; noDoc?: boolean; writesReady?: boolean; onUndoUnavailable?: () => void; results?: Record<string, Record<string, unknown>>; onIgnore?: (itemId: string, kind: "defect" | "monitor") => void; restoreRatingForUnit?: (unitId: string | null, sectionId: string, itemId: string, rating: string | null) => void } = {}) {
   const doc = new Y.Doc();
   const writes: unknown[][] = [];
   const results = opts.results ?? {};
@@ -47,7 +47,7 @@ function setup(opts: { activeUnitId?: string | null; noDoc?: boolean; writesRead
         setDirty: () => {},
       };
       const commitRating = (sid: string, id: string, r: string | null) => { writes.push([sid, id, r]); };
-      return { state, api: useSpeedRating({ state, commitRating, doc: opts.noDoc ? null : doc, activeUnitId, writesReady: opts.writesReady, onUndoUnavailable: opts.onUndoUnavailable, onIgnore: opts.onIgnore }) };
+      return { state, api: useSpeedRating({ state, commitRating, doc: opts.noDoc ? null : doc, activeUnitId, writesReady: opts.writesReady, onUndoUnavailable: opts.onUndoUnavailable, onIgnore: opts.onIgnore, restoreRatingForUnit: opts.restoreRatingForUnit }) };
     },
     { initialProps: { activeUnitId: opts.activeUnitId ?? null } },
   );
@@ -268,6 +268,24 @@ describe("useSpeedRating", () => {
     act(() => { restored = hook.result.current.api.restoreRating("i1", null, null, "ok"); });
     expect(restored).toBe(true);
     expect(writes).toEqual([["s1", "i1", null]]);
+  });
+
+  it("cross-unit Undo before first sync queues the restore in that unit instead of writing the doc directly", () => {
+    // Rated in u_a pre-sync (write queued), switched to u_b, Undo inside
+    // the toast window. A direct doc write here would be overwritten when
+    // the queue flushes the original rating; the restore must join u_a's
+    // queue behind it.
+    const queued: unknown[][] = [];
+    const { hook, doc } = setup({
+      activeUnitId: "u_b",
+      writesReady: false,
+      restoreRatingForUnit: (unitId, sid, itemId, rating) => { queued.push([unitId, sid, itemId, rating]); },
+    });
+    let restored = false;
+    act(() => { restored = hook.result.current.api.restoreRating("i1", null, "u_a", "ok"); });
+    expect(restored).toBe(true);
+    expect(queued).toEqual([["u_a", "s1", "i1", null]]);
+    expect(readResultMap(doc)).toEqual({});
   });
 
   it("Undo after sync still refuses to overwrite a superseding rating", () => {

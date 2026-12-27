@@ -171,8 +171,8 @@ export function useFindings(
   // live handle. `cloneLast` / `batchSetRating` / `addVideoToItem` are the
   // exceptions: they answer from current state (or report placement), so
   // they keep reporting "not written" instead of queueing a stale read.
-  const queueWrite = (write: (api: CollabFindingsApi) => void): void => {
-    pendingWritesRef.current.push({ unitId: activeUnitId, write });
+  const queueWrite = (write: (api: CollabFindingsApi) => void, unitId: string | null = activeUnitId): void => {
+    pendingWritesRef.current.push({ unitId, write });
     setSaveStatus("saving");
   };
   // A save flush with nothing queued has nothing to wait for: leave the
@@ -186,6 +186,12 @@ export function useFindings(
     ready,
     getResult,
     setRating: (sectionId, itemId, rating) => queueWrite((api) => api.setRating(sectionId, itemId, rating)),
+    // Cross-unit Undo restore pre-sync: queue in the rated unit, behind
+    // the rating it undoes, so the flush cannot write the rating back
+    // over the restore. The flush binds the API to that unit, so the
+    // queued write itself is the ordinary setRating.
+    setRatingForUnit: (unitId, sectionId, itemId, rating) =>
+      queueWrite((api) => api.setRating(sectionId, itemId, rating), unitId),
     // setNotes is the optimistic keystroke echo (React state only, no doc
     // write): apply it immediately when the doc exists so typing never
     // freezes while doc writes wait for the sync. Before the doc connects

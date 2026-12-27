@@ -85,6 +85,7 @@ export interface CollabFindingsApi {
     ready: boolean;
     getResult: (itemId: string, sectionId?: string) => Record<string, unknown>;
     setRating: (sectionId: string, itemId: string, rating: string | null) => void;
+    setRatingForUnit?: (unitId: string | null, sectionId: string, itemId: string, rating: string | null) => void; // cross-unit Undo restore; pre-sync queues in that unit
     setNotes: (sectionId: string, itemId: string, notes: string) => void;
     commitNotes: (sectionId: string, itemId: string, notes: string) => void;
     setItemValue: (sectionId: string, itemId: string, value: unknown) => void;
@@ -187,10 +188,8 @@ export function buildCollabFindingsApi(doc: Y.Doc, deps: CollabFindingsDeps): Co
     // into every write binding so a non-null unit keys ONLY that unit's finding.
     const unit = deps.activeUnitId ?? null;
 
-    const setRating = (sectionId: string, itemId: string, rating: string | null): void => {
-        bindingSetRating(doc, sectionId, itemId, rating, unit);
-        setDirty(true);
-    };
+    const setRating = (sectionId: string, itemId: string, rating: string | null): void => { bindingSetRating(doc, sectionId, itemId, rating, unit); setDirty(true); };
+    const setRatingForUnit = (unitId: string | null, sectionId: string, itemId: string, rating: string | null): void => { bindingSetRating(doc, sectionId, itemId, rating, unitId); setDirty(true); };
 
     // OPTIMISTIC LOCAL ONLY — do NOT write the doc here. Writing every keystroke
     // through the doc/observer round-trips back into `results` and jumps the
@@ -461,6 +460,7 @@ export function buildCollabFindingsApi(doc: Y.Doc, deps: CollabFindingsDeps): Co
         ready: true,
         getResult,
         setRating,
+        setRatingForUnit,
         setNotes,
         commitNotes,
         setItemValue,

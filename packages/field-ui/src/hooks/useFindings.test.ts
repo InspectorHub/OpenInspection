@@ -159,6 +159,35 @@ describe('useFindings (results, setResults, options)', () => {
     expect(readResultMap(doc)[findingKey('u_b', 's1', 'i1')]).toBeUndefined();
   });
 
+  // Pre-sync cross-unit Undo: rating in u_a queues, the inspector switches
+  // to u_b and undoes within the toast window. The restore must queue
+  // behind the rating in u_a's queue — writing it straight to the doc
+  // would be overwritten when the queue flushes the original rating.
+  it('queues a pre-sync cross-unit rating restore behind the rating it undoes', () => {
+    const doc = new Y.Doc();
+    const { result, rerender } = renderHook(
+      ({ activeUnitId, synced }: { activeUnitId: string; synced: boolean }) =>
+        useFindings({}, vi.fn(), {
+          sectionIdForItem: (itemId: string) => (itemId.startsWith('i') ? 's1' : null),
+          setDirty: vi.fn(),
+          setSaveStatus: vi.fn(),
+          inspectionId: 'insp-1',
+          activeUnitId,
+          collab: { doc, synced },
+        }),
+      { initialProps: { activeUnitId: 'u_a', synced: false } },
+    );
+    result.current.setRating('s1', 'i1', 'good');
+    rerender({ activeUnitId: 'u_b', synced: false });
+    result.current.setRatingForUnit?.('u_a', 's1', 'i1', null);
+    // Nothing reached the doc yet: both writes are still queued.
+    expect(readResultMap(doc)[findingKey('u_a', 's1', 'i1')]).toBeUndefined();
+    rerender({ activeUnitId: 'u_b', synced: true });
+    // Queue order wins: rating then restore, so the restored value stands.
+    expect(readResultMap(doc)[findingKey('u_a', 's1', 'i1')]?.rating ?? null).toBeNull();
+    expect(readResultMap(doc)[findingKey('u_b', 's1', 'i1')]).toBeUndefined();
+  });
+
   // Dead-socket backstop — if the first sync never arrives, the queue still
   // reaches the local doc after PRE_SYNC_FLUSH_TIMEOUT_MS.
   it('if the first sync never arrives, the queue flushes on the timeout', () => {
