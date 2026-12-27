@@ -17,6 +17,7 @@ import { createWebMediaPool } from "./web-media-pool";
 import { createWebRepairItems } from "./web-repair-items";
 import { createWebTemplateSearch } from "./web-template-search";
 import { createWebVersionHistory } from "./web-version-history";
+import { onSessionExpired, reportSessionExpired, webSignIn } from "./web-session-expired";
 
 /**
  * What the composed data source reads and calls. Every member is a function, so the host can
@@ -55,8 +56,15 @@ export function createWebFieldDataSource(parts: WebDataSourceParts): FieldDataSo
         // a restructure carries it on the command (absent means the primary
         // report), the cover/annotation writes in `opts.reportId` (null means
         // the primary report explicitly, absent leaves it to this host).
-        if (cmd.type === "restructure" || opts?.reportId !== undefined) return realExecute(inspectionId, cmd, opts);
-        return realExecute(inspectionId, cmd, { ...opts, ...(current.reportId ? { reportId: current.reportId } : {}) });
+        const pending = cmd.type === "restructure" || opts?.reportId !== undefined
+            ? realExecute(inspectionId, cmd, opts)
+            : realExecute(inspectionId, cmd, { ...opts, ...(current.reportId ? { reportId: current.reportId } : {}) });
+        // An expired sign-in answers with the fixed decode wording; surface it as the blocking
+        // screen, not as one more failed save the inspector can miss.
+        return pending.then((res) => {
+            if (!res.ok && res.error === "Session expired") reportSessionExpired();
+            return res;
+        });
     };
     return {
         async load(inspectionId, scope) {
@@ -79,6 +87,7 @@ export function createWebFieldDataSource(parts: WebDataSourceParts): FieldDataSo
             window.open(url, "_blank", "noopener");
         },
         exit: () => parts.exit(),
+        auth: { onSessionExpired, signIn: webSignIn },
         isOnline: webIsOnline,
         onOnlineChange: webOnOnlineChange,
         collab: webCollabConnector,

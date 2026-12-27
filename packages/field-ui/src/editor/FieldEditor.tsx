@@ -29,6 +29,7 @@ import { EditorItemPane } from "./FieldEditor.item-editor";
 import { EditorOverlays } from "./FieldEditor.overlays";
 import { PhoneLayout, TabletLayout, DesktopLayout } from "./FieldEditor.layouts";
 import type { EditorPage } from "./FieldEditor.page";
+import { SessionExpiredGate } from "./SessionExpiredGate";
 
 function FieldEditorInner({ data, pageReadOnly, liveWhenReadOnly, onServerLocked, initialJump }: { data: EditorData; pageReadOnly: boolean; liveWhenReadOnly: boolean; onServerLocked: (locked: boolean) => void; initialJump?: EditorJump | null }) {
 
@@ -327,5 +328,5 @@ export function FieldEditor({ data, readOnly = false, liveWhenReadOnly = true, i
  // One editor instance per report: switching reports remounts, so no
  // queued finding, discarded-copy backup or version comparison from the
  // previous report can land in the next one's document.
- return <ReadOnlyScope readOnly={readOnly || serverLocked}><FieldEditorInner key={`${data.inspection.id}:${data.reportId ?? ""}`} data={data} pageReadOnly={readOnly} liveWhenReadOnly={liveWhenReadOnly} onServerLocked={setServerLocked} initialJump={initialJump} /></ReadOnlyScope>;
+ return <ReadOnlyScope readOnly={readOnly || serverLocked}><FieldEditorInner key={`${data.inspection.id}:${data.reportId ?? ""}`} data={data} pageReadOnly={readOnly} liveWhenReadOnly={liveWhenReadOnly} onServerLocked={setServerLocked} initialJump={initialJump} />{!readOnly && <SessionExpiredGate />}</ReadOnlyScope>;
 }

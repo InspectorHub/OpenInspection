@@ -220,5 +220,8 @@
   "editor_publish_banner_locked": "Este informe se publicó desde otro dispositivo o pestaña, por lo que aquí se rechazarían los cambios. Recargue para ver su estado.",
   "editor_publish_banner_reload": "Recargar",
   "editor_item_position": "{n} de {total}",
-  "editor_publish_banner_error": "No se pudo abrir el informe para editarlo. Inténtelo de nuevo."
+  "editor_publish_banner_error": "No se pudo abrir el informe para editarlo. Inténtelo de nuevo.",
+  "editor_session_expired_title": "Inicie sesión para seguir guardando",
+  "editor_session_expired_body": "Su sesión expiró. El trabajo realizado hasta ahora se guarda en este dispositivo y se guardará después de iniciar sesión de nuevo.",
+  "editor_session_expired_action": "Iniciar sesión"
 }

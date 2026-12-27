@@ -373,6 +373,16 @@ export interface FieldDataSource {
    * cannot leaves the member out: the editor then tells the person the preview is unavailable. */
   openUrl?(url: string): void;
   exit(): void;
+  /**
+   * Optional sign-in expiry signal. A host that can tell the sign-in has expired while the editor
+   * is open reports it here; the editor then blocks the whole screen with a sign-in action instead
+   * of letting the inspector keep editing into a session that cannot save. `signIn` takes the
+   * person to sign in and back to this editor. Absent: no blocking screen, as before.
+   */
+  auth?: {
+    onSessionExpired(cb: () => void): () => void;
+    signIn(): void;
+  };
   isOnline(): boolean;
   onOnlineChange(cb: (online: boolean) => void): () => void;
   collab: CollabConnector;
