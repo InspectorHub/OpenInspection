@@ -110,6 +110,9 @@ export interface CustomCommentEntry {
      *  `sanitizeDefectStates` is what narrows it. */
     trade?:    string | null;
     photos?:   PhotoEntry[];
+    /** Copy-of markers (see CustomDefect): presentation only. */
+    sourceCannedId?: string;
+    sourceCustomId?: string;
 }
 
 /**

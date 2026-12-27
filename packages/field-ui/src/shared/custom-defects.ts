@@ -31,6 +31,13 @@ export interface CustomDefect {
    *  the trade exactly as a canned one does, from the same `DEFECT_TRADES`
    *  vocabulary. The server sanitizer nulls anything outside it. */
   trade?: DefectTrade | null;
+  /** Set when this defect is a Copy of a canned row: the copy renders directly
+   *  under its source instead of at the bottom of the tab, where an off-screen
+   *  copy read as "the red line won't clear" (the original still looked
+   *  unfinished). Presentation only; the report reads it as any custom defect. */
+  sourceCannedId?: string;
+  /** Same, for a Copy of another custom defect. */
+  sourceCustomId?: string;
 }
 
 export interface CannedEntryLike {
@@ -66,6 +73,8 @@ export function makeCustomDefect(
     category?: CustomDefectCategory;
     location?: string;
     trade?: DefectTrade | null;
+    sourceCannedId?: string;
+    sourceCustomId?: string;
   },
   genId: () => string = () => crypto.randomUUID(),
 ): CustomDefect | null {
@@ -77,6 +86,8 @@ export function makeCustomDefect(
     title,
     ...(comment ? { comment } : {}),
     category: input.category ?? 'recommendation',
+    ...(input.sourceCannedId ? { sourceCannedId: input.sourceCannedId } : {}),
+    ...(input.sourceCustomId ? { sourceCustomId: input.sourceCustomId } : {}),
     included: true,
     ...(input.location ? { location: input.location } : {}),
     // Absent stays absent: an explicit null here would merge over a value a

@@ -227,5 +227,8 @@
   "editor_addmedia_from_inspection": "From this inspection",
   "editor_reuse_add_count": "Add {count} photo{s}",
   "editor_reuse_empty": "No photos in this inspection yet.",
-  "editor_clone_none": "No earlier rated item in this section to copy."
+  "editor_clone_none": "No earlier rated item in this section to copy.",
+  "editor_defect_copy": "Copy",
+  "editor_defect_copy_aria": "Copy this defect",
+  "editor_defect_camera_aria": "Take a photo for this defect"
 }

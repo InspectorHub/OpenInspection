@@ -15,7 +15,7 @@ export function EditorItemPane({ page }: { page: EditorPage }) {
   const {
     state, readOnly, findings, coverKey, onOpenPhoto, videoPosterUrl, pendingPhotoUrl, itemUi,
     notesFlushRef, data, handleRating, pendingPhotoTargetRef, setAddMediaChooser, libraryInputRef,
-    openPhotoEntry, isMobile, photoUpload, defectStates, locationSuggestions, missingFields, requiredDefectFields,
+    openPhotoEntry, cameraInputRef, isMobile, photoUpload, defectStates, locationSuggestions, missingFields, requiredDefectFields,
     catColor, handleItemAttribute, handleCloneLast, inspectionPrefs, tagChipRow, caps, comments,
     notify, onReorderPhotos, onBulkDetachPhotos, moveTargets, onBulkMovePhotos, setMobileDrawer,
     openSnippets, lastRatingSource, leavePrompt, excludeLeaveDefects, dismissLeavePrompt,
@@ -91,6 +91,10 @@ export function EditorItemPane({ page }: { page: EditorPage }) {
   } else {
   libraryInputRef.current?.click();
   }
+  }}
+  onAddDefectPhotoCamera={(target) => {
+  pendingPhotoTargetRef.current = target;
+  cameraInputRef.current?.click();
   }}
   photoUploading={photoUpload.busy}
   onAddCustomDefect={(input) => {

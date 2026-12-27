@@ -209,6 +209,10 @@ function FieldEditorInner({ data, pageReadOnly, liveWhenReadOnly, onServerLocked
   libraryInputRef.current?.click();
   }
   },
+  onAddDefectPhotoCamera: (_itemId, target) => {
+  pendingPhotoTargetRef.current = target;
+  cameraInputRef.current?.click();
+  },
  });
 
   const { tagChipRow, toggleTag, handleCloneLast, PRESET_TAGS } = useEditorTags({

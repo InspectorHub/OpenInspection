@@ -70,7 +70,7 @@ export interface ItemEditorProps {
  onAddPhotoChooser?: () => void;
  photoUploading?: boolean;
  /** B-20 — add a field-authored defect into result.customComments.defects. */
- onAddCustomDefect?: (input: { title: string; comment: string; category: CustomDefectCategory; trade?: DefectTrade | null }) => void;
+ onAddCustomDefect?: (input: { title: string; comment: string; category: CustomDefectCategory; trade?: DefectTrade | null; location?: string; sourceCannedId?: string; sourceCustomId?: string }) => void;
  /** #514 — edit a saved custom defect in place (same id, new field values).
   *  The write is an upsert by id: photos and the included flag survive. */
  onUpdateCustomDefect?: (input: { id: string; title: string; comment: string; category: CustomDefectCategory; trade?: DefectTrade | null; included: boolean }) => void;
@@ -83,6 +83,8 @@ export interface ItemEditorProps {
  onToggleCustomLimitation?: (customId: string, included: boolean) => void;
  /** FE-3 — open the photo picker targeting a specific defect row. */
  onAddDefectPhoto?: (target: { kind: "canned" | "custom"; id: string }) => void;
+ /** Camera straight to this defect, skipping the source chooser/remembered source. */
+ onAddDefectPhotoCamera?: (target: { kind: "canned" | "custom"; id: string }) => void;
  defectStates?: Map<string, DefectFieldsValue>;
  locationSuggestions?: string[];
  onDefectFields?: (cannedId: string, patch: Partial<DefectFieldsValue>) => void;
