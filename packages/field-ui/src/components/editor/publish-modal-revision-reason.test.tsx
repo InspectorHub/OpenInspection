@@ -218,3 +218,21 @@ describe("PublishModal — the in-flight latch", () => {
     }
   });
 });
+
+describe("PublishModal — backdrop tap and draft preservation", () => {
+  it("does not close on a backdrop tap, and keeps the typed summary when explicitly closed and reopened", () => {
+    const onClose = vi.fn();
+    const view = render(<PM {...props({ onClose })} />);
+    fireEvent.change(reasonBox(), { target: { value: "Corrected the roof rating" } });
+    // The overlay behind the dialog is the backdrop: an errant tap there used to discard the draft.
+    fireEvent.click(screen.getByRole("dialog").parentElement as HTMLElement);
+    expect(onClose).not.toHaveBeenCalled();
+    expect((reasonBox() as HTMLTextAreaElement).value).toBe("Corrected the roof rating");
+
+    view.rerender(<PM {...props({ onClose, open: false })} />);
+    view.rerender(<PM {...props({ onClose, open: true })} />);
+    expect((reasonBox() as HTMLTextAreaElement).value).toBe("Corrected the roof rating");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
