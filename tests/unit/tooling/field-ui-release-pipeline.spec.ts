@@ -404,10 +404,9 @@ describe('release-please configuration', () => {
     expect(rp.jobs.check_subject.outputs.release).toBe('${{ steps.subject.outputs.release }}');
     const [checkoutStep, subjectStep] = rp.jobs.check_subject.steps;
     expect(checkoutStep.uses).toContain('actions/checkout@');
-    expect(subjectStep.env).toEqual({
-      COMMITS_JSON: '${{ toJSON(github.event.commits) }}',
-      HEAD_COMMIT_MESSAGE: '${{ github.event.head_commit.message }}',
-    });
+    // The script reads $GITHUB_EVENT_PATH instead of a serialized env var so a
+    // large push payload cannot hit Linux's per-environment-string limit.
+    expect(subjectStep.env).toBeUndefined();
     expect(subjectStep.run).toBe('node scripts/check-release-push.mjs');
     expect(rp.jobs['release-please'].needs).toBe('check_subject');
     expect(rp.jobs['release-please'].if.replace(/\s+/g, ' ').trim()).toBe(
@@ -470,14 +469,24 @@ describe('release-please push subject matcher (real script)', () => {
     expect(hasReleaseCommit(null, 'feat: unrelated change')).toBe(false);
   });
 
-  it('writes release=true|false to GITHUB_OUTPUT and fails closed on malformed JSON', () => {
-    const output = join(mkdtempSync(join(tmpdir(), 'oi-release-push-')), 'output');
-    const env = { GITHUB_OUTPUT: output, COMMITS_JSON: JSON.stringify([{ message: 'feat: x' }, { message: merge(681, RP_BRANCH) }]), HEAD_COMMIT_MESSAGE: 'feat: x' };
+  it('reads $GITHUB_EVENT_PATH, writes release=true|false to GITHUB_OUTPUT and fails closed on malformed JSON', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'oi-release-push-'));
+    const output = join(dir, 'output');
+    const eventPath = join(dir, 'event.json');
+    const writeEvent = (payload: object) => writeFileSync(eventPath, JSON.stringify(payload));
+    const env = { GITHUB_OUTPUT: output, GITHUB_EVENT_PATH: eventPath };
+
+    writeEvent({ commits: [{ message: 'feat: x' }, { message: merge(681, RP_BRANCH) }], head_commit: { message: 'feat: x' } });
     expect(checkReleasePush([], env)).toBe(true);
     expect(readFileSync(output, 'utf8')).toBe('release=true\n');
+
     writeFileSync(output, '');
-    expect(checkReleasePush([], { ...env, COMMITS_JSON: '[]', HEAD_COMMIT_MESSAGE: 'feat: x' })).toBe(false);
+    writeEvent({ commits: [{ message: 'feat: x' }], head_commit: { message: 'feat: x' } });
+    expect(checkReleasePush([], env)).toBe(false);
     expect(readFileSync(output, 'utf8')).toBe('release=false\n');
-    expect(() => checkReleasePush([], { ...env, COMMITS_JSON: '{not json' })).toThrow(/COMMITS_JSON is not valid JSON/);
+
+    writeFileSync(eventPath, '{not json');
+    expect(() => checkReleasePush([], env)).toThrow(/cannot read GitHub event/);
+    expect(() => checkReleasePush([], { GITHUB_OUTPUT: output })).toThrow(/GITHUB_EVENT_PATH is required/);
   });
 });

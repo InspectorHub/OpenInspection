@@ -60,9 +60,8 @@ jobs:
         with:
           persist-credentials: false
       - id: subject
-        env:
-          COMMITS_JSON: ${{ toJSON(github.event.commits) }}
-          HEAD_COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+        # GITHUB_EVENT_PATH is set by the runner; reading the webhook file avoids
+        # the Linux per-environment-variable limit on a large push payload.
         run: node scripts/check-release-push.mjs
 
   release-please:
