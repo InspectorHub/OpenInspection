@@ -337,7 +337,7 @@ export function useEditorMedia(ctx: {
 
   const addMediaOverlaysEl = (
     <MediaOverlays state={state} findings={findings} dataSource={dataSource} notify={notify} writeDoc={writeDoc}
-      activeUnitId={activeUnitId} caps={caps} videoProvider={videoProvider} streamCustomerSubdomain={streamCustomerSubdomain}
+      activeUnitId={activeUnitId} caps={caps} videoProvider={videoProvider}
       cameraInputRef={cameraInputRef} libraryInputRef={libraryInputRef} pendingPhotoTargetRef={pendingPhotoTargetRef}
       addMediaChooser={addMediaChooser} setAddMediaChooser={setAddMediaChooser}
       videoCaptureTarget={videoCaptureTarget} setVideoCaptureTarget={setVideoCaptureTarget} />

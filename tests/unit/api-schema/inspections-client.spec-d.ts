@@ -22,7 +22,7 @@ type Keys<T> = Exclude<keyof T, '$url' | '$path'>;
  * Every path the inspections router served when it was one chain of `.route('/', child)` calls, read from the
  * declaration the chain produced before the conversion (126 distinct paths), less the two native collab routes
  * (`/:id/collab/ws`, `/:id/collab/import`: a WebSocket upgrade and a binary body, neither reachable through the typed
- * client) plus `/:id/sign`, `/:id/copy-report` and #519's `/:id/reports`: 127 paths.
+ * client) plus `/:id/sign`, `/:id/copy-report`, #519's `/:id/reports` and `/:id/photos/copy`: 128 paths.
  */
 type ChainPaths =
     | '/'
@@ -32,6 +32,7 @@ type ChainPaths =
     | '/:id/agreement-requests'
     | '/:id/cancel'
     | '/:id/copy-report'
+    | '/:id/photos/copy'
     | '/:id/cancellation-quote'
     | '/:id/clone'
     | '/:id/collab/followup'

@@ -19,7 +19,7 @@ export type MediaChooserTarget = { itemId: string } | null;
 export type ReuseTarget = { itemId: string; target: { kind: "canned" | "custom"; id: string } | null } | null;
 
 export function MediaOverlays({ state, findings, dataSource, notify, writeDoc, activeUnitId, caps,
-  videoProvider, streamCustomerSubdomain, cameraInputRef, libraryInputRef, pendingPhotoTargetRef,
+  videoProvider, cameraInputRef, libraryInputRef, pendingPhotoTargetRef,
   addMediaChooser, setAddMediaChooser, videoCaptureTarget, setVideoCaptureTarget }: {
   state: ReturnType<typeof useInspectionState>;
   findings: ReturnType<typeof useFindings>;
@@ -29,7 +29,6 @@ export function MediaOverlays({ state, findings, dataSource, notify, writeDoc, a
   activeUnitId: string | null;
   caps: ReturnType<typeof useEditorCapabilities>;
   videoProvider: ReturnType<FieldDataSource["session"]>["videoProvider"];
-  streamCustomerSubdomain: ReturnType<FieldDataSource["session"]>["streamCustomerSubdomain"];
   cameraInputRef: MutableRefObject<HTMLInputElement | null>;
   libraryInputRef: MutableRefObject<HTMLInputElement | null>;
   pendingPhotoTargetRef: MutableRefObject<{ kind: "canned" | "custom"; id: string } | null>;
