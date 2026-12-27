@@ -393,12 +393,19 @@ describe('release-please configuration', () => {
     const rp = loadWorkflow('release-please.yml');
     expect(Object.keys(rp.on)).toEqual(['workflow_dispatch', 'push']);
     expect(rp.on.push).toEqual({ branches: ['main'] });
-    // Pin the whole gate: manual dispatch always runs, and a push runs only when
-    // its head commit is a Release PR merge commit (subject names the branch,
-    // body carries the release title). Token checks alone would not catch a broken
-    // `||` / `&&` structure letting ordinary pushes through or blocking releases.
+    // Pin the whole gate: a manual dispatch always runs, and a push runs only
+    // when the cheap subject check recognized a Release PR commit. Matching the
+    // subject alone (not the body) keeps an ordinary commit or revert that quotes
+    // a release marker from rewriting Release PR branches without a dispatch.
+    expect(rp.jobs.check_subject.if).toBe("github.event_name == 'push'");
+    expect(rp.jobs.check_subject.outputs.release).toBe('${{ steps.subject.outputs.release }}');
+    const subjectStep = rp.jobs.check_subject.steps[0].run as string;
+    expect(subjectStep).toContain("subject=\"${COMMIT_MESSAGE%%$'\\n'*}\"");
+    expect(subjectStep).toContain("'chore(main): release'*)");
+    expect(subjectStep).toContain("'Merge pull request #'*' from '*/release-please--branches--main*)");
+    expect(rp.jobs['release-please'].needs).toBe('check_subject');
     expect(rp.jobs['release-please'].if.replace(/\s+/g, ' ').trim()).toBe(
-      "github.event_name == 'workflow_dispatch' || (github.event.head_commit != null && (contains(github.event.head_commit.message, 'release-please--branches--main') || contains(github.event.head_commit.message, 'chore(main): release')))",
+      "github.event_name == 'workflow_dispatch' || (!cancelled() && needs.check_subject.result == 'success' && needs.check_subject.outputs.release == 'true')",
     );
     // Job-level concurrency: a skipped job does not enter the group, so an
     // unrelated push to main cannot cancel or replace a pending release run.

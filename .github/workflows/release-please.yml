@@ -16,13 +16,14 @@ name: release-please
 # CI re-runs do not loop back here.
 #
 # One manual dispatch is enough: an admin/maintainer dispatches this workflow
-# on `main` to open or refresh the Release PRs. Merging a Release PR lands its
-# merge commit on `main` (subject names `release-please--branches--main`, body
-# carries `chore(main): release ...`), which automatically triggers a second
-# run via the bounded `push` trigger below to cut the tag and GitHub Release
-# and dispatch the publish-*.yml workflows. All other pushes to `main` skip the
-# job. (The `release` environment below is restricted to `main`; add required
-# reviewers there if admin approval is wanted.)
+# on `main` to open or refresh the Release PRs. Merging a Release PR lands a
+# commit on `main` whose subject is either `Merge pull request #... from
+# .../release-please--branches--main` or `chore(main): release ...` (squash),
+# which automatically triggers a second run via the bounded `push` trigger
+# below to cut the tag and GitHub Release and dispatch the publish-*.yml
+# workflows. All other pushes to `main` skip the release job. (The `release`
+# environment below is restricted to `main`; add required reviewers there if
+# admin approval is wanted.)
 # See docs/operate/upgrade.md and the Versioning & Deprecation Policy in
 # CONTRIBUTING.md.
 
@@ -38,16 +39,38 @@ permissions:
   actions: write
 
 jobs:
+  # GitHub Actions expressions cannot extract a commit's first line, so check
+  # the subject in a cheap job instead of searching the whole message (whose
+  # body could quote a release marker in an ordinary commit or a revert).
+  check_subject:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      release: ${{ steps.subject.outputs.release }}
+    steps:
+      - id: subject
+        env:
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          set -euo pipefail
+          subject="${COMMIT_MESSAGE%%$'\n'*}"
+          case "$subject" in
+            'chore(main): release'*) echo 'release=true' >> "$GITHUB_OUTPUT" ;;
+            'Merge pull request #'*' from '*/release-please--branches--main*) echo 'release=true' >> "$GITHUB_OUTPUT" ;;
+            *) echo 'release=false' >> "$GITHUB_OUTPUT" ;;
+          esac
+
   release-please:
-    # Only a manual dispatch or the merge commit of a release-please Release PR
-    # runs the workflow; every other push to main is a no-op. Merge commits put
-    # the Release PR's branch name in the subject and its `chore(main): release`
-    # title in the body (with PR_TITLE merge messages), so match both anywhere.
+    needs: check_subject
+    # Only a manual dispatch or a Release PR merge on main runs the release.
+    # `!cancelled()` is required: a skipped needed job makes implicit success()
+    # false, which would otherwise block manual dispatches.
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      (github.event.head_commit != null &&
-       (contains(github.event.head_commit.message, 'release-please--branches--main') ||
-        contains(github.event.head_commit.message, 'chore(main): release')))
+      (!cancelled() && needs.check_subject.result == 'success' &&
+       needs.check_subject.outputs.release == 'true')
     # Two eligible runs would race rewriting the same Release PR branches; queue
     # them instead of cancelling an in-flight rewrite. Key the group by ref so a
     # dispatch on a non-main ref cannot queue ahead of a main release run.
