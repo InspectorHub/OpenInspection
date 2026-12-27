@@ -144,7 +144,7 @@ describe("SpeedMode rating and undo", () => {
     // The host removes the rated item from the queue, so the next item is on screen when the toast shows.
     rerender(<SpeedMode {...base} item={{ id: "i2", label: "Gutter", type: "rich" }} onUndoRating={onUndoRating} />);
     fireEvent.click(screen.getByRole("button", { name: m.common_undo() }));
-    expect(onUndoRating).toHaveBeenCalledWith("i1", null);
+    expect(onUndoRating).toHaveBeenCalledWith("i1", null, "def");
   });
 
   it("CONTROL: without onUndoRating the toast is still cleared by an item change (the old behaviour)", () => {
@@ -161,7 +161,7 @@ describe("SpeedMode rating and undo", () => {
     fireEvent.click(screen.getByRole("button", { name: /Defect/ }));
     act(() => {});
     fireEvent.click(screen.getByRole("button", { name: m.common_undo() }));
-    expect(onUndoRating).toHaveBeenCalledWith("i1", "mon");
+    expect(onUndoRating).toHaveBeenCalledWith("i1", "mon", "def");
   });
 });
 
@@ -192,7 +192,7 @@ describe("SpeedMode toast placement and state", () => {
     expect(screen.getByRole("heading", { level: 2 }).textContent).toBe(m.editor_speedmode_all_rated());
     expect(screen.queryByTestId("speedmode-ratings")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: m.common_undo() }));
-    expect(onUndoRating).toHaveBeenCalledWith("i1", null);
+    expect(onUndoRating).toHaveBeenCalledWith("i1", null, "def");
   });
 
   it("a cleared rating stored as an empty string is undone to null, not ''", () => {
@@ -200,7 +200,7 @@ describe("SpeedMode toast placement and state", () => {
     render(<SpeedMode {...base} result={{ rating: "" }} onUndoRating={onUndoRating} />);
     fireEvent.click(screen.getByRole("button", { name: /Defect/ }));
     fireEvent.click(screen.getByRole("button", { name: m.common_undo() }));
-    expect(onUndoRating).toHaveBeenCalledWith("i1", null);
+    expect(onUndoRating).toHaveBeenCalledWith("i1", null, "def");
   });
 
   it("host-held toast state survives a remount of the overlay", () => {
