@@ -60,7 +60,10 @@ export function useFindings(
 
   // #477 — pre-connect write queue (see above). Held in a ref so it survives
   // the re-renders between first paint and the doc connecting.
-  const pendingWritesRef = useRef<Array<(api: CollabFindingsApi) => void>>([]);
+  // Each queued write carries the unit it was made in: the flush may run
+  // after a unit switch, and the write must land on its own unit's
+  // finding, not the matching item in the unit now on screen.
+  const pendingWritesRef = useRef<Array<{ unitId: string | null; write: (api: CollabFindingsApi) => void }>>([]);
   const doc = options.collab?.doc ?? null;
   // Early-edit race (see above): a connected-but-unsynced doc queues writes
   // exactly like a missing doc. `synced` is optional — a caller that does not
@@ -110,15 +113,28 @@ export function useFindings(
     const queued = pendingWritesRef.current;
     if (queued.length === 0) return;
     pendingWritesRef.current = [];
-    const api = buildCollabFindingsApi(doc, {
-      getResult,
+    // One API per unit the queue touched, each bound to that unit (its
+    // reads resolve that unit's composite keys, not the screen's).
+    const apiForUnit = (unitId: string | null) => buildCollabFindingsApi(doc, {
+      getResult: (itemId, sectionId) => {
+        const sid = sectionId || sectionIdForItem(itemId);
+        if (sid) {
+          const ck = findingKey(unitId, sid, itemId);
+          if (results[ck]) return results[ck];
+        }
+        return unitId == null ? results[itemId] || {} : {};
+      },
       sectionIdForItem,
       setResults,
       setDirty,
       setSaveStatus,
-      activeUnitId,
+      activeUnitId: unitId,
     });
-    for (const write of queued) write(api);
+    const apis = new Map<string | null, CollabFindingsApi>();
+    for (const { unitId, write } of queued) {
+      if (!apis.has(unitId)) apis.set(unitId, apiForUnit(unitId));
+      write(apis.get(unitId)!);
+    }
     setDirty(true);
     setSaveStatus("saved-local");
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -155,8 +171,8 @@ export function useFindings(
   // live handle. `cloneLast` / `batchSetRating` / `addVideoToItem` are the
   // exceptions: they answer from current state (or report placement), so
   // they keep reporting "not written" instead of queueing a stale read.
-  const queueWrite = (write: (api: CollabFindingsApi) => void): void => {
-    pendingWritesRef.current.push(write);
+  const queueWrite = (write: (api: CollabFindingsApi) => void, unitId: string | null = activeUnitId): void => {
+    pendingWritesRef.current.push({ unitId, write });
     setSaveStatus("saving");
   };
   // A save flush with nothing queued has nothing to wait for: leave the
@@ -170,6 +186,12 @@ export function useFindings(
     ready,
     getResult,
     setRating: (sectionId, itemId, rating) => queueWrite((api) => api.setRating(sectionId, itemId, rating)),
+    // Cross-unit Undo restore pre-sync: queue in the rated unit, behind
+    // the rating it undoes, so the flush cannot write the rating back
+    // over the restore. The flush binds the API to that unit, so the
+    // queued write itself is the ordinary setRating.
+    setRatingForUnit: (unitId, sectionId, itemId, rating) =>
+      queueWrite((api) => api.setRating(sectionId, itemId, rating), unitId),
     // setNotes is the optimistic keystroke echo (React state only, no doc
     // write): apply it immediately when the doc exists so typing never
     // freezes while doc writes wait for the sync. Before the doc connects

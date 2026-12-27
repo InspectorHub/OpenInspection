@@ -297,19 +297,7 @@ export function ratingIsDefect(
   return orphanIsDefect(value);
 }
 
-/**
- * §3 — is a level a Monitor (a pausing non-defect level)? The Monitor
- * ignore (`monitorPauseDismissed`) only applies to these: a defect level
- * always pauses, a plain level never does.
- */
-export function isMonitorLevel(level: EditorRatingLevel | undefined): level is EditorRatingLevel {
-  return (
-    level !== undefined &&
-    level.isDefect !== true &&
-    level.severity !== 'significant' &&
-    level.pausesAdvance === true
-  );
-}
+export { isMonitorLevel, ratingPauseKind } from './rating-pause';
 
 function colorForSeverity(
   severity: KeywordSeverity,

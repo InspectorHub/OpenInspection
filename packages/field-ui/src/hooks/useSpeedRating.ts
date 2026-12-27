@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 import type * as Y from "yjs";
-import { setRating as bindingSetRating } from "../collab/results-binding";
+import { readResultMap, setRating as bindingSetRating } from "../collab/results-binding";
+import { findingKey } from "./findings/shared";
 import type { SpeedUndo } from "../components/editor/SpeedMode";
 import {
-  isMonitorLevel,
+  ratingPauseKind,
   resolveItemLevels,
   type EditorRatingLevel,
   type ItemRatingWords,
@@ -73,11 +74,22 @@ const SPEED_DONE_LINGER_MS = 3500;
  * pause while `defectPromptDismissed` is set, a monitor rating while
  * `monitorPauseDismissed` is set.
  */
-export function useSpeedRating({ state, commitRating, doc, activeUnitId, onUndoUnavailable, onIgnore }: {
+export function useSpeedRating({ state, commitRating, doc, activeUnitId, writesReady, restoreRatingForUnit, onUndoUnavailable, onIgnore }: {
   state: SpeedStateSlice;
   commitRating: (sectionId: string, itemId: string, rating: string | null) => void;
   doc: Y.Doc | null;
   activeUnitId: string | null;
+  /** False in the pre-sync window, where rating writes only queue and
+   *  neither doc nor state carries them yet. The Undo expected-current
+   *  check must not run then: it cannot match, and the restore would be
+   *  silently dropped instead of queueing behind the rating it undoes.
+   *  Omitted means writes land immediately (the check always runs). */
+  writesReady?: boolean;
+  /** Queue a rating restore in a named unit (the findings pre-sync queue).
+   *  Required for a cross-unit Undo while `writesReady === false`: the
+   *  restore must queue behind the rating it undoes, because a direct doc
+   *  write would be overwritten when that queue flushes. */
+  restoreRatingForUnit?: (unitId: string | null, sectionId: string, itemId: string, rating: string | null) => void;
   /** Called when an Undo cannot be written (no live document to write the other unit's finding into), so the person is told instead of seeing nothing happen. */
   onUndoUnavailable?: () => void;
   /** Persist a pause ignore for one item (the host writes the collab-doc flag). */
@@ -123,15 +135,11 @@ export function useSpeedRating({ state, commitRating, doc, activeUnitId, onUndoU
       ratedUnit.current.set(item.id, unitRef.current);
       lastRated.current = item;
       const result = state.getResult(item.id, sid ?? undefined);
-      const isDefect = level.isDefect === true || level.severity === "significant";
-      const ignoredDefect = result.defectPromptDismissed === true;
-      const ignoredMonitor = result.monitorPauseDismissed === true;
-      if (isDefect && !ignoredDefect) {
-        setPaused({ itemId: item.id, kind: "defect", formOpen: true });
-        return true;
-      }
-      if (isMonitorLevel(level) && !ignoredMonitor) {
-        setPaused({ itemId: item.id, kind: "monitor", formOpen: true });
+      // The pause decision is shared with the mobile checklist's inline
+      // rows (`ratingPauseKind`): same defect/monitor pause, same ignores.
+      const pauseKind = ratingPauseKind(level, result);
+      if (pauseKind) {
+        setPaused({ itemId: item.id, kind: pauseKind, formOpen: true });
         return true;
       }
       // A non-pausing rating (or an ignored pause) leaves the item: the
@@ -189,23 +197,67 @@ export function useSpeedRating({ state, commitRating, doc, activeUnitId, onUndoU
     setPaused((p) => (p && !p.formOpen ? { ...p, formOpen: true } : p));
   }, []);
 
-  const undoSpeedRating = useCallback(
-    (itemId: string, previous: string | null) => {
+  /**
+   * Write a rating back to its exact previous value ('' reads as null),
+   * in the unit it was rated in — the one Undo write both quick-rating
+   * surfaces share. Speed Mode's Undo adds its queue repair on top; the
+   * mobile checklist's inline rows call this directly, because their item
+   * never left the list. `ratedUnitId` is the unit captured when the
+   * rating was made; omitted, the unit Speed Mode recorded (or the one on
+   * screen) is used. `expectedCurrent` is the rating the Undo is undoing:
+   * when the finding no longer carries it, a newer rating has superseded
+   * the one being undone and the snapshot restore must not overwrite it.
+   * Returns false when the write could not be made (no live document for
+   * another unit's finding, after saying so, or a superseded rating).
+   */
+  const restoreRating = useCallback(
+    (itemId: string, previous: string | null, ratedUnitId?: string | null, expectedCurrent?: string): boolean => {
       const sid = state.sectionIdForItem(itemId);
-      if (!sid) return;
+      if (!sid) return false;
       const restored = previous || null;
-      const unit = ratedUnit.current.has(itemId) ? ratedUnit.current.get(itemId) ?? null : unitRef.current;
+      const unit = ratedUnitId !== undefined
+        ? ratedUnitId
+        : ratedUnit.current.has(itemId) ? ratedUnit.current.get(itemId) ?? null : unitRef.current;
+      if (expectedCurrent !== undefined && writesReady !== false) {
+        const current = doc
+          ? readResultMap(doc)[findingKey(unit, sid, itemId)]?.rating
+          : unit === unitRef.current ? state.getResult(itemId, sid)?.rating : undefined;
+        if ((typeof current === "string" && current ? current : null) !== expectedCurrent) return false;
+      }
       if (unit !== unitRef.current) {
+        // Pre-sync the rating only queued in its unit: the restore must
+        // queue behind it there, or the flush writes the rating back over
+        // a direct doc write. Without a queue entry point the restore
+        // cannot be made safely, so say so instead of writing the doc.
+        if (writesReady === false) {
+          if (restoreRatingForUnit) {
+            restoreRatingForUnit(unit, sid, itemId, restored);
+            return true;
+          }
+          onUndoUnavailable?.();
+          return false;
+        }
         // The unit on screen is not the one this was rated in: write to that unit's finding directly.
         if (doc) {
           bindingSetRating(doc, sid, itemId, restored, unit);
           state.setDirty(true);
-        } else {
-          onUndoUnavailable?.();
+          return true;
         }
-        return;
+        onUndoUnavailable?.();
+        return false;
       }
       commitRating(sid, itemId, restored);
+      return true;
+    },
+    [state, commitRating, doc, writesReady, restoreRatingForUnit, onUndoUnavailable],
+  );
+
+  const undoSpeedRating = useCallback(
+    (itemId: string, previous: string | null, expectedCurrent?: string) => {
+      const restored = previous || null;
+      const unit = ratedUnit.current.has(itemId) ? ratedUnit.current.get(itemId) ?? null : unitRef.current;
+      if (!restoreRating(itemId, previous, undefined, expectedCurrent)) return;
+      if (unit !== unitRef.current) return;
       if (pausedRef.current?.itemId === itemId) setPaused(null);
       if (restored) return;
       const flatIdx = state.speedItemsRef.current.findIndex((it) => it.id === itemId);
@@ -214,7 +266,7 @@ export function useSpeedRating({ state, commitRating, doc, activeUnitId, onUndoU
       state.setSpeedQueue(queue);
       state.setSpeedCurrent(queue.indexOf(flatIdx));
     },
-    [state, commitRating, doc, onUndoUnavailable],
+    [state, restoreRating],
   );
 
   // Everything rated: linger for the toast, then close. An Undo refills the queue, which cancels this.
@@ -232,5 +284,5 @@ export function useSpeedRating({ state, commitRating, doc, activeUnitId, onUndoU
     }
   }, [state.speedMode]);
 
-  return { speedRate, undoSpeedRating, finishedItem: done ? lastRated.current : null, pendingUndo, setPendingUndo, paused, speedContinue, speedSkip, speedIgnore, speedCollapseForm, speedExpandForm, clearPause };
+  return { speedRate, undoSpeedRating, restoreRating, finishedItem: done ? lastRated.current : null, pendingUndo, setPendingUndo, paused, speedContinue, speedSkip, speedIgnore, speedCollapseForm, speedExpandForm, clearPause };
 }

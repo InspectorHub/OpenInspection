@@ -71,4 +71,28 @@ describe('inspection prefs - pinned tags that no longer exist', () => {
         expect(stored?.p?.pinnedTagIds).toEqual(['live']);
         expect(stored?.p?.autoAdvanceDelayMs).toBe(300);
     });
+
+    it('PATCH of a display choice preserves the external access policy and the defect-fields column', async () => {
+        await testDb.update(schema.tenantConfigs)
+            .set({
+                inspectionPrefs: { cloneDefault: 'rating_notes', autoAdvanceDelayMs: 200, pinnedTagIds: ['live'], agentRepairAccess: 'off', reportLinkTtl: { count: 30, unit: 'days' } },
+                requireDefectFields: 'both',
+            })
+            .where(eq(schema.tenantConfigs.tenantId, TENANT));
+        const res = await app().request('/', {
+            method: 'PATCH',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ mobileRatingMode: 'inline' }),
+        }, { DB: testD1.binding });
+        expect(res.status).toBe(200);
+        const body = await res.json() as { mobileRatingMode: string; agentRepairAccess: string; requireDefectFields: string };
+        expect(body.mobileRatingMode).toBe('inline');
+        expect(body.agentRepairAccess).toBe('off');
+        expect(body.requireDefectFields).toBe('both');
+        const stored = await testDb.select().from(schema.tenantConfigs)
+            .where(eq(schema.tenantConfigs.tenantId, TENANT)).get();
+        expect(stored?.inspectionPrefs?.agentRepairAccess).toBe('off');
+        expect(stored?.inspectionPrefs?.reportLinkTtl).toEqual({ count: 30, unit: 'days' });
+        expect(stored?.requireDefectFields).toBe('both');
+    });
 });

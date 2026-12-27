@@ -1,29 +1,27 @@
-import { useState, useRef, type KeyboardEvent } from "react";
-import { Button, IconButton, MenuItem, Popover } from "@core/shared-ui";
+import { useState, useRef } from "react";
+import { Button } from "@core/shared-ui";
 import type { EditorMode } from "./editor-mode";
 import { useSortableReorder } from "./useSortableReorder";
 import { InlineRename } from "./InlineRename";
 import { findingKey } from "../../hooks/findings/shared";
 import type { EditorGroup } from "../../shared/statutory-groups";
 import { m } from "../../i18n";
-import { itemDepths, outlineNumbers, subtreeOf, MAX_ITEM_DEPTH } from "../../shared/template-hierarchy";
+import { itemDepths, outlineNumbers, subtreeOf } from "../../shared/template-hierarchy";
 import { useItemRowMenu } from "../../hooks/useItemRowMenu";
 import { ItemRowIndent } from "./ItemRowIndent";
+import { slotHeadings } from "./slot-headings";
+import { ItemRowMenu, REVEAL } from "./ItemRowMenu";
 import { ratingDot } from "./rating-dot";
 import { ItemSubtreeDeleteModal, type PendingSubtreeDelete } from "./ItemSubtreeDeleteModal";
+import type { ItemRatingWords } from "../../shared/rating-levels";
+import {
+  InlineRatingRow,
+  MobileRatingHeader,
+  useUpNextItem,
+  type MobileRatingListProps,
+} from "./MobileRatingList";
 
-// Handle + ⋯ occupy reserved flex slots so they never cover the item number,
-// label, or rating dot. Desktop reveals on hover; touch always shows them.
-// Opacity, not visibility: a visibility:hidden ⋯ cannot take focus, so closing the confirm
-// dialog it opened (no hover, focus not in the row) could not hand focus back to it.
-const REVEAL = "opacity-0 group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100 has-[[aria-expanded=true]]:opacity-100";
-
-// Keys typed in the portaled menu are not the row's, so the row's Alt+Arrow / F2 handler
-// must not see them. Escape and Tab stay: stopping them also stops the native event before
-// the window-level layer handler (Escape) and the dialog trap (Tab).
-function stopMenuKeys(e: KeyboardEvent) {
-  if (e.key !== "Escape" && e.key !== "Tab") e.stopPropagation();
-}
+export type { MobileRatingListProps } from "./MobileRatingList";
 
 interface SharedItemListProps {
   mode: EditorMode;
@@ -35,7 +33,15 @@ interface SharedItemListProps {
    * array stays one-dimensional: its order IS the pre-order walk of the tree,
    * which is what lets this list keep rendering one row per entry.
    */
-  items: Array<{ id: string; label: string; type: string; parentId?: string | null }>;
+  items: Array<{
+    id: string;
+    label: string;
+    type: string;
+    parentId?: string | null;
+    /** Per-item rating words + override marker, for the mobile inline rows. Absent = the template levels. */
+    ratingOptions?: readonly string[];
+    ratingCustom?: ItemRatingWords["ratingCustom"];
+  }>;
   sectionId: string;
   activeItemId: string | null;
   onSelect: (id: string) => void;
@@ -91,42 +97,8 @@ interface SharedItemListProps {
   fullWidth?: boolean; // phone drawer: fills the sheet, not the desktop's 280px column with its rule
   /** The colour of a rating id (tenant level colour); the row dot uses it, so any rating id has its colour. */
   getRatingColor?: (id: string) => string;
-}
-
-/**
- * itemId -> the slot heading to print above it, and the group it closes.
- *
- * Position is decided by where the items SIT IN THE LIST, never by the order the
- * declaration happens to list a slot's fields. A declaration's bindings are a
- * map; their insertion order says nothing about the section. Anchoring to "the
- * slot's first field as written" puts the heading one row off, and one row off
- * is a heading that claims the panel above it is the Second one. Found in the
- * browser, not by a fixture whose bindings happened to be in a helpful order.
- */
-function slotHeadings(
-  groups: readonly EditorGroup[] | undefined,
-  items: ReadonlyArray<{ id: string }>,
-) {
-  const heading = new Map<string, { slotLabel: string }>();
-  const closes = new Map<string, EditorGroup>();
-  const position = new Map(items.map((item, i) => [item.id, i]));
-  const earliest = (ids: string[]) =>
-    ids.filter((id) => position.has(id))
-       .sort((a, b) => (position.get(a) as number) - (position.get(b) as number));
-
-  for (const group of groups ?? []) {
-    let lastPresent: string | null = null;
-    for (const slot of group.slots) {
-      const present = earliest(Object.values(slot.fields));
-      if (present.length === 0) continue;
-      heading.set(present[0], { slotLabel: slot.label });
-      lastPresent = present[present.length - 1];
-    }
-    // Only the LAST printed slot closes the group: the add belongs after every
-    // slot the form prints, not after each one.
-    if (lastPresent) closes.set(lastPresent, group);
-  }
-  return { heading, closes };
+  /** Mobile list rating + mode switch. See {@link MobileRatingListProps}. */
+  mobileRating?: MobileRatingListProps;
 }
 
 const PANE_SELECTED = "bg-ih-primary-tint border-l-[3px] border-ih-primary font-bold text-ih-primary-text";
@@ -153,7 +125,7 @@ export function ItemList({
   activeUnitId = null,
   groups,
   onAddGroupInstance,
-  pane = false, fullWidth = false, getRatingColor,
+  pane = false, fullWidth = false, getRatingColor, mobileRating,
 }: SharedItemListProps) {
   const { heading: slotHeading, closes: groupClosedBy } = slotHeadings(groups, items);
   const grouped = Boolean(groups?.length);
@@ -186,6 +158,14 @@ export function ItemList({
     resultsMap[findingKey(activeUnitId, sectionId, itemId)] ||
     (activeUnitId == null ? resultsMap[itemId] : undefined) ||
     {};
+  // Mobile list rating. Batch selection owns the rows while it runs (its
+  // checkboxes are the row gesture), and author mode has no ratings to
+  // give, so the switch and the inline rows only exist in fill mode
+  // outside a batch — whatever the host passed.
+  const ratingSwitch = mode === "fill" && !batchMode ? mobileRating : undefined;
+  const inlineRating = ratingSwitch?.mode === "inline" ? ratingSwitch : undefined;
+  const { upNextItem, rowRefs, scrollToItem } = useUpNextItem(inlineRating, items, scopedResult);
+
   // Drag-to-reorder (desktop: grab the handle; touch: 500ms long-press).
   // Available in both fill and author modes; disabled during batch-select and
   // mid-rename so those gestures aren't hijacked.
@@ -199,6 +179,18 @@ export function ItemList({
     <div data-shortcut-scope className={pane ? "w-full min-w-0 flex-1 min-h-0 overflow-y-auto overscroll-contain flex flex-col" : fullWidth ? "w-full min-w-0 overflow-y-auto flex flex-col" : "w-[280px] flex-shrink-0 border-r border-ih-border overflow-y-auto flex flex-col"}>
       {/* Filter chips live in the editor's header row; this list only renders the items it is handed, already filtered. */}
 
+      {/* Mobile rating mode: List rating (levels in each row) beside Speed
+          Mode (the plain checklist; choosing it opens Speed Mode). The
+          choice is remembered by the host in the inspection prefs. */}
+      {ratingSwitch && (
+        <MobileRatingHeader
+          ratingSwitch={ratingSwitch}
+          inlineRating={inlineRating}
+          upNextItem={upNextItem}
+          onUpNext={scrollToItem}
+        />
+      )}
+
       {/* Item list */}
       <div ref={containerRef} className="flex-1 overflow-y-auto p-2 space-y-0.5">
         {items.map((item) => {
@@ -207,6 +199,8 @@ export function ItemList({
           const editing = editingId === item.id;
           const openSlot = slotHeading.get(item.id);
           const closingGroup = groupClosedBy.get(item.id);
+          const isUpNext = upNextItem?.id === item.id;
+          const inlineLevels = Boolean(inlineRating && item.type === "rich");
           return (
             <div key={`wrap-${item.id}`}>
             {openSlot && (
@@ -216,8 +210,13 @@ export function ItemList({
             )}
             <div
               key={item.id}
+              ref={(el) => {
+                if (el) rowRefs.current.set(item.id, el);
+                else rowRefs.current.delete(item.id);
+              }}
               data-sortable-item
               data-sortable-id={item.id}
+              data-up-next={isUpNext ? "true" : undefined}
               onKeyDown={(e) => {
                 if (onMoveItem && e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
                   e.preventDefault();
@@ -227,12 +226,16 @@ export function ItemList({
                   setEditingId(item.id);
                 }
               }}
-              className={`group relative flex items-stretch rounded-md text-[13px] transition-all ${pane ? "min-h-14 " : ""}${
+              className={`group relative flex ${inlineLevels ? "flex-col" : "items-stretch"} rounded-md text-[13px] transition-all ${pane ? "min-h-14 " : ""}${isUpNext ? "ring-1 ring-ih-primary " : ""}${
                 activeItemId === item.id
                   ? pane ? PANE_SELECTED : "bg-ih-bg-card shadow-ih-card border-l-[3px] border-ih-primary font-medium"
                   : "text-ih-fg-3 hover:bg-ih-bg-muted"
               }`}
             >
+              {/* `contents` outside inline rating: the wrapper exists only to
+                  stack the rating row under the item row, and every other
+                  layout keeps the exact row box it always had. */}
+              <div className={inlineLevels ? "flex items-stretch" : "contents"}>
               {/* Reserved drag-handle slot — own column, never covers number/label/dot.
                   Hidden in batch mode (drag is disabled while selecting). */}
               {onReorderItem && !batchMode && (
@@ -293,6 +296,11 @@ export function ItemList({
                       indent rather than instead of it. */}
                   <ItemRowIndent depth={depths.get(item.id) ?? 0} outline={outlines.get(item.id) ?? ""} />
                   <span className="flex-1 truncate">{item.label}</span>
+                  {isUpNext && (
+                    <span className="shrink-0 rounded-full bg-ih-primary px-2 py-0.5 text-[11px] font-bold text-ih-fg-inverse">
+                      {m.editor_inline_up_next()}
+                    </span>
+                  )}
                   {mode === "fill" && Boolean(result.rating) && (() => {
                     const dot = ratingDot(result.rating as string, getRatingColor);
                     return <span className={`w-2 h-2 rounded-full flex-shrink-0 ${dot.className}`} style={dot.style} />;
@@ -305,59 +313,28 @@ export function ItemList({
                 </button>
               )}
 
-              {/* Reserved ⋯ slot — own column, never overlaps the rating dot. */}
               {structuralEditing && !batchMode && (
-                <div className={`shrink-0 w-6 pointer-coarse:min-w-11 flex items-center justify-center ${REVEAL}`}>
-                  <IconButton
-                    onClick={(e) => { e.stopPropagation(); menuAnchorRef.current = e.currentTarget; openItemMenu(item.id); }}
-                    size="sm"
-                    className="w-6 h-6 pointer-coarse:min-w-11 pointer-coarse:min-h-11 text-ih-fg-4 hover:text-ih-fg-2"
-                    aria-label={m.editor_shared_edit_label({ label: item.label })}
-                    aria-haspopup="true"
-                    aria-expanded={menuItemId === item.id}
-                  >
-                    <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" /></svg>
-                  </IconButton>
-                  <Popover open={menuItemId === item.id} onClose={closeItemMenu} anchorRef={menuAnchorRef} align="right" anchorToggles portal panelRole="presentation">
-                      {/* stopPropagation: React events bubble through the portal to the row's
-                          Alt+Arrow / F2 handler; keys typed in the menu are not the row's. */}
-                      <div role="menu" className="w-36 py-1 text-[12px]" onKeyDown={stopMenuKeys}>
-                        {onRenameItem && (
-                          <MenuItem onClick={(e) => { e.stopPropagation(); closeItemMenu(); setEditingId(item.id); }}>{m.editor_shared_menu_rename()}</MenuItem>
-                        )}
-                        {onDuplicateItem && (
-                          <MenuItem onClick={(e) => { e.stopPropagation(); closeItemMenu(); onDuplicateItem(item.id); }}>{m.editor_shared_menu_duplicate()}</MenuItem>
-                        )}
-                        {onCustomizeRating && item.type === "rich" && (
-                          <MenuItem onClick={(e) => { e.stopPropagation(); closeItemMenu(); onCustomizeRating(item.id); }}>{m.editor_shared_menu_customize_rating()}</MenuItem>
-                        )}
-                        {/* At the cap: DISABLED and says why. Omitting it —
-                            the previous behaviour — leaves the author
-                            comparing one row's menu against another's to infer
-                            a rule nothing states. Still HIDDEN in a grouped
-                            template, because there the answer is "not in this
-                            kind of template at all": a free item reaches no
-                            binding, so what is typed into it never arrives on
-                            the authority's form. */}
-                        {onAddSubItem && !grouped && (
-                          (depths.get(item.id) ?? 0) < MAX_ITEM_DEPTH - 1 ? (
-                            <MenuItem onClick={(e) => { e.stopPropagation(); closeItemMenu(); onAddSubItem(item.id); }}>{m.editor_shared_add_sub_item()}</MenuItem>
-                          ) : (
-                            <MenuItem disabled aria-disabled="true">{m.editor_shared_add_sub_item_at_cap()}</MenuItem>
-                          )
-                        )}
-                        {onMoveItem && fullIdx > 0 && (
-                          <MenuItem onClick={(e) => { e.stopPropagation(); closeItemMenu(); onMoveItem(item.id, -1); }}>{m.editor_shared_menu_move_up()}</MenuItem>
-                        )}
-                        {onMoveItem && fullIdx < items.length - 1 && (
-                          <MenuItem onClick={(e) => { e.stopPropagation(); closeItemMenu(); onMoveItem(item.id, 1); }}>{m.editor_shared_menu_move_down()}</MenuItem>
-                        )}
-                        {onDeleteItem && (
-                          <MenuItem tone="danger" onClick={(e) => { e.stopPropagation(); closeItemMenu(); requestDelete(item.id, item.label); }}>{m.common_delete()}</MenuItem>
-                        )}
-                      </div>
-                  </Popover>
-                </div>
+                <ItemRowMenu
+                  item={item}
+                  open={menuItemId === item.id}
+                  anchorRef={menuAnchorRef}
+                  onOpen={() => openItemMenu(item.id)}
+                  onClose={closeItemMenu}
+                  grouped={grouped}
+                  depth={depths.get(item.id) ?? 0}
+                  index={fullIdx}
+                  itemCount={items.length}
+                  onRename={onRenameItem ? () => setEditingId(item.id) : undefined}
+                  onDuplicate={onDuplicateItem ? () => onDuplicateItem(item.id) : undefined}
+                  onCustomizeRating={onCustomizeRating ? () => onCustomizeRating(item.id) : undefined}
+                  onAddSubItem={onAddSubItem ? () => onAddSubItem(item.id) : undefined}
+                  onMove={onMoveItem ? (dir) => onMoveItem(item.id, dir) : undefined}
+                  onDelete={onDeleteItem ? () => requestDelete(item.id, item.label) : undefined}
+                />
+              )}
+              </div>
+              {inlineRating && inlineLevels && (
+                <InlineRatingRow inlineRating={inlineRating} item={item} rating={result.rating} />
               )}
             </div>
             {closingGroup && onAddGroupInstance && (

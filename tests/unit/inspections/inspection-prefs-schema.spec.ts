@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { createFakePrefs } from '../../../packages/field-ui/src/testing/fake-data-source';
-import { InspectionPrefsSchema, InspectionPrefsPatchSchema, DEFAULT_INSPECTION_PREFS } from '../../../server/lib/validations/inspection-prefs.schema';
+import { InspectionPrefsSchema, InspectionPrefsPatchSchema, DEFAULT_INSPECTION_PREFS, stripNullPatchValues } from '../../../server/lib/validations/inspection-prefs.schema';
 import { DEFAULT_AGENT_REPAIR_ACCESS, resolveAgentRepairAccess } from '../../../server/lib/people/agent-repair-access';
 import { resolveReportLinkTtl } from '../../../server/lib/report-link-ttl';
 import { DEFAULT_INSPECTION_PREFS as FIELD_UI_DEFAULT_PREFS } from '../../../packages/field-ui/src/hooks/useInspectionPrefs';
@@ -99,6 +99,37 @@ describe('InspectionPrefsPatchSchema', () => {
     });
 });
 
+describe('mobileRatingMode: the mobile checklist rating mode', () => {
+    // Speed Mode is the default everywhere: a tenant that never chose keeps
+    // the plain checklist plus the Speed Mode entry, exactly as before list
+    // rating existed. Only an explicit choice turns the inline rows on.
+    it('defaults to speed when the field is missing, in every layer', async () => {
+        const parsed = InspectionPrefsSchema.parse({ cloneDefault: 'rating_notes', autoAdvanceDelayMs: 200, pinnedTagIds: [] });
+        expect(parsed.mobileRatingMode).toBe('speed');
+        expect(DEFAULT_INSPECTION_PREFS.mobileRatingMode).toBe('speed');
+        expect(FIELD_UI_DEFAULT_PREFS.mobileRatingMode).toBe('speed');
+        expect((await createFakePrefs().load()).mobileRatingMode).toBe('speed');
+    });
+
+    it('accepts inline in a full object and in a partial patch', () => {
+        const parsed = InspectionPrefsSchema.parse({ cloneDefault: 'rating_notes', autoAdvanceDelayMs: 200, pinnedTagIds: [], mobileRatingMode: 'inline' });
+        expect(parsed.mobileRatingMode).toBe('inline');
+        const patch = InspectionPrefsPatchSchema.safeParse({ mobileRatingMode: 'inline' });
+        expect(patch.success).toBe(true);
+        if (patch.success) expect(patch.data.mobileRatingMode).toBe('inline');
+    });
+
+    it('a patch that does not mention it does not reset it', () => {
+        const patch = InspectionPrefsPatchSchema.safeParse({ cloneDefault: 'rating' });
+        expect(patch.success).toBe(true);
+        if (patch.success) expect('mobileRatingMode' in patch.data).toBe(false);
+    });
+
+    it('rejects an unknown mode', () => {
+        expect(InspectionPrefsPatchSchema.safeParse({ mobileRatingMode: 'both' }).success).toBe(false);
+    });
+});
+
 describe('DEFAULT_INSPECTION_PREFS', () => {
     it('passes the full schema', () => {
         expect(InspectionPrefsSchema.safeParse(DEFAULT_INSPECTION_PREFS).success).toBe(true);
@@ -144,5 +175,27 @@ describe('reportLinkTtl default has ONE answer in every layer', () => {
 
     it('an explicit never is still a choice and survives', () => {
         expect(InspectionPrefsSchema.parse({ cloneDefault: 'rating_notes', autoAdvanceDelayMs: 200, pinnedTagIds: [], reportLinkTtl: 'never' }).reportLinkTtl).toBe('never');
+    });
+});
+
+describe('null never reaches json_patch (RFC 7396 deletes the key)', () => {
+    it('the patch schema rejects null for every field', () => {
+        for (const field of Object.keys(InspectionPrefsPatchSchema.shape)) {
+            expect(InspectionPrefsPatchSchema.safeParse({ [field]: null }).success, field).toBe(false);
+        }
+    });
+
+    it('stripNullPatchValues removes nulls recursively, keeping real values', () => {
+        // Defence in depth for a future nullable field: even if the schema
+        // one day admits null, the merge must not turn it into a key
+        // deletion. Clearing a preference needs an explicit verb, not null.
+        expect(stripNullPatchValues({
+            mobileRatingMode: 'inline',
+            reportLinkTtl: { count: null, unit: 'years' },
+            agentRepairAccess: null,
+        })).toEqual({
+            mobileRatingMode: 'inline',
+            reportLinkTtl: { unit: 'years' },
+        });
     });
 });

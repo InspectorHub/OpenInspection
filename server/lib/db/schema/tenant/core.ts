@@ -139,7 +139,7 @@ export const tenantConfigs = sqliteTable('tenant_configs', {
     // Workflow shortcuts PR — { cloneDefault, autoAdvanceDelayMs, pinnedTagIds }
     // Nullable; server applies hard-coded defaults when NULL.
     inspectionPrefs: text('inspection_prefs', { mode: 'json' })
-        .$type<{ cloneDefault: 'rating' | 'rating_notes'; autoAdvanceDelayMs: number; pinnedTagIds: string[]; agentRepairAccess?: 'off' | 'read' | 'readwrite'; reportLinkTtl?: ReportLinkTtl }>(),
+        .$type<{ cloneDefault: 'rating' | 'rating_notes'; autoAdvanceDelayMs: number; pinnedTagIds: string[]; agentRepairAccess?: 'off' | 'read' | 'readwrite'; reportLinkTtl?: ReportLinkTtl; mobileRatingMode?: 'speed' | 'inline' }>(),
     // `is_estimates_shown` was here. It gated a per-defect "Estimated cost"
     // badge and by the time it was dropped it gated nothing: no tenant's
     // setting reached a renderer and the writer refused every enable. Its

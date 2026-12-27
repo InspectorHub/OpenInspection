@@ -73,12 +73,19 @@ function FieldEditorInner({ data, pageReadOnly, liveWhenReadOnly, onServerLocked
 
   const {
     state, activePropertyPreset, collab, collabSynced, discardedCopy, writeDoc, photoUpload,
-    findings, inspectionPrefs, prefsLoaded, presence, structure, layout, isPhone, isMobile,
+    findings, inspectionPrefs, prefsLoaded, patchPrefs, prefsSaveFailed, prefsSaving, presence, structure, layout, isPhone, isMobile,
     mobileDrawer, setMobileDrawer, phoneSectionId, setPhoneSectionId, itemUi, notesFlushRef, stepper,
     mediaDrain, mediaDrainStatus,
   } = useEditorCore({
   data, dataSource, displayLocale, activeUnitId, liveWhenReadOnly, pageReadOnly, readOnly, slots,
  });
+
+ // A preference save that failed rolls the value back (see
+ // useInspectionPrefs); say so, or the rating-mode switch flipping back
+ // on its own reads as the editor ignoring the inspector.
+ useEffect(() => {
+  if (prefsSaveFailed) notify(m.editor_route_save_failed(), "error", { durationMs: 8000 });
+ }, [prefsSaveFailed, notify]);
 
  // #489 — the phone stack's position in the URL (inspection → section →
  // item). Reads the position back on mount; back walks up a level.
@@ -194,7 +201,7 @@ function FieldEditorInner({ data, pageReadOnly, liveWhenReadOnly, onServerLocked
   const {
     commitRating, handleRating, handleItemAttribute, speedUnrated, toggleSpeedMode, openSpeedMode,
     speedRate, speedModeEl, lastRatingSource, leavePrompt, excludeLeaveDefects, dismissLeavePrompt,
-    speedInlineOpen, speedContinue,
+    speedInlineOpen, speedContinue, handleInlineRating, inlineRatingExtra, inlineUndoEl,
   } = useEditorInteraction({
   state, findings, inspectionPrefs, prefsLoaded, notify, writeDoc, activeUnitId, dataSource,
   isMobile, readOnly, photoUpload, defectCategories: data.defectCategories,
@@ -239,6 +246,7 @@ function FieldEditorInner({ data, pageReadOnly, liveWhenReadOnly, onServerLocked
   onInsert, setLibrarySideOpen, catColor, inspectionPhotoCount, getItemPhotos, coverKey,
   onOpenPhoto, videoPosterUrl, pendingPhotoUrl, onViewerAction, setGalleryCropSource,
   commercialSave, savePropertyFacts, activePropertyPreset, formProgress, setPhoneSectionId,
+  inspectionPrefs, prefsLoaded, patchPrefs, prefsSaving, handleInlineRating, dismissLeavePrompt, inlineRatingExtra, openSpeedMode,
  });
 
  // The per-unit scope switcher (commercial, per_unit mode only: the desktop header's `perUnitControls`), for the
@@ -288,6 +296,7 @@ function FieldEditorInner({ data, pageReadOnly, liveWhenReadOnly, onServerLocked
   requestScope, requiredDefectFields, saveStatusEl, scopeSwitcherEl, sectionRailEl, serverComments,
   sessionCoverCrop, setAddMediaChooser, setReusePicker, setAddingToGroup, setCostItemsOpen, setGalleryCropSource,
   setMobileDrawer, setPhotoCropTarget, setPhotoStudioOpen, setPosterTarget, setRecropWarn,
+  inlineUndoEl,
   setSessionCoverCrop, setShowPublishGate, setSignModalOpen, setTagPickerOpen, setUnitsManagerOpen,
   setVersionHistoryOpen, setVideoCaptureTarget, setViewer, showPublishGate, showUnitsSurface,
   sideRailEl, signModalOpen, slots, speedModeEl, speedUnrated, state, statutoryGroups,

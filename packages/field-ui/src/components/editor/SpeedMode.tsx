@@ -4,10 +4,12 @@ import { usePointerGesture } from '../../hooks/usePointerGesture';
 import { MobileBottomDrawer } from '../MobileBottomDrawer';
 import { SpeedModeUndoToast } from './SpeedModeUndoToast';
 import { SpeedModeInlineArea, type SpeedInlineDefect } from './SpeedModeInlineArea';
+import { SPEED_FALLBACK_LEVELS, ratingButtonClass } from './speed-mode-levels';
 import type { SpeedPause } from '../../hooks/useSpeedRating';
 import type { CustomDefectCategory } from '../../shared/custom-defects';
 import type { DefectTrade } from '../../shared/defect-fields';
 import { shouldShowSpeedModeCoach, markSpeedModeCoached } from '../../shared/speedmode-coach';
+import { ratingUndoMessage } from '../editor-shared/rating-undo';
 import { m } from "../../i18n";
 
 /** The touch Prev and Next buttons: at least 44px high, and no double-tap zoom delay. */
@@ -58,7 +60,7 @@ interface SpeedModeProps {
    * the item that was rated; without it Undo calls `onRating` with the previous value for the item on screen and
    * is cleared as soon as that item changes.
    */
-  onUndoRating?: (itemId: string, previous: string | null) => void;
+  onUndoRating?: (itemId: string, previous: string | null, expectedCurrent?: string) => void;
   /**
    * Every item is rated. The overlay stays up, showing "all rated" in place of the tiles, so the last rating can
    * still be undone from its toast; `item` is then the item that was rated last.
@@ -109,34 +111,17 @@ interface SpeedModeProps {
    * the shared count bar; tapping a row jumps out of Speed Mode.
    */
   summaryBar?: ReactNode;
+  /**
+   * The pause area, built by the host. The editor builds one area for both
+   * quick-rating surfaces (this overlay and the mobile checklist's inline
+   * rows) so the defect form, photo entry and exits cannot drift apart;
+   * a host that does not pass it gets the area built from the pause props
+   * below, as before.
+   */
+  pauseArea?: ReactNode;
 }
 
 export interface SpeedUndo { message: string; onUndo: () => void; keep?: boolean }
-
-/* B-18 — the old hardcoded SAT/MON/DEF buttons emitted ids the route's
- * `ratingLevels.findIndex(l => l.id === rating)` could never match, so
- * TAPPING a rating in Speed Mode was a silent no-op (only keyboard worked).
- * Buttons now render from the inspection's actual levels; this fallback
- * mirrors the server's fallback ids for the no-levels edge. */
-const SPEED_FALLBACK_LEVELS: Array<{ id: string; label?: string; name?: string; abbreviation?: string; severity?: string }> = [
-  { id: "Satisfactory", label: "Satisfactory", severity: "good" },
-  { id: "Monitor", label: "Monitor", severity: "marginal" },
-  { id: "Defect", label: "Defect", severity: "significant" },
-  { id: "Not Inspected", label: "N/I", severity: "minor" },
-  { id: "Not Present", label: "N/P", severity: "minor" },
-];
-
-function ratingButtonClass(severity: string | undefined, isActive: boolean): string {
-  if (!isActive) {
-    return "bg-ih-bg-muted text-ih-fg-2 hover:bg-ih-border border border-ih-border";
-  }
-  switch (severity) {
-    case "good":        return "bg-ih-ok text-ih-fg-inverse ring-4 ring-ih-ok/50";
-    case "marginal":    return "bg-ih-watch text-ih-fg-inverse ring-4 ring-ih-watch/50";
-    case "significant": return "bg-ih-bad text-ih-fg-inverse ring-4 ring-ih-bad/50";
-    default:            return "bg-ih-bg-inverse text-ih-fg-inverse ring-4 ring-ih-fg-4/30";
-  }
-}
 
 export function SpeedMode({
   item,
@@ -180,6 +165,7 @@ export function SpeedMode({
   onKeepDefectComment,
   onExcludeDefectComment,
   summaryBar,
+  pauseArea,
 }: SpeedModeProps) {
   const [showJumpTo, setShowJumpTo] = useState(false);
   const [ownUndo, setOwnUndo] = useState<SpeedUndo | null>(null);
@@ -252,27 +238,49 @@ export function SpeedMode({
 
   const levels = ratingLevels && ratingLevels.length > 0 ? ratingLevels : SPEED_FALLBACK_LEVELS;
 
+  // Undo reads the CURRENT callbacks (a pre-sync rating captures the
+  // pre-sync write API, whose queue stops flushing once sync lands).
+  const undoCallbacksRef = useRef({ onUndoRating, onRating });
+  undoCallbacksRef.current = { onUndoRating, onRating };
   const handleRatingWithUndo = (newRating: string) => {
     // An empty string (an old document's cleared rating) is no rating: undo must write null, not ''.
     const prevRating: string | null = (result?.rating as string | null) || null;
     onRating(newRating);
 
-    const ratingLabel =
-      levels.find((l) => l.id === newRating)?.label
-      ?? newRating;
-    const message = prevRating
-      ? m.editor_speedmode_undo_changed({ rating: ratingLabel })
-      : m.editor_speedmode_undo_rated({ rating: ratingLabel });
+    const message = ratingUndoMessage(levels, newRating, prevRating);
     const ratedId = item.id;
     setPendingUndo({
       message,
       keep: onUndoRating !== undefined,
       onUndo: () => {
-        if (onUndoRating) onUndoRating(ratedId, prevRating);
-        else onRating((prevRating ?? '') as string);
+        const current = undoCallbacksRef.current;
+        if (current.onUndoRating) current.onUndoRating(ratedId, prevRating, newRating);
+        else current.onRating((prevRating ?? '') as string);
       },
     });
   };
+
+  // The host-built pause area wins; without one, build it from the pause
+  // props (the pre-existing host contract).
+  const shownPauseArea = pauseArea ?? (pausedForItem && onAddCustomDefect && onContinue && onSkip && onIgnore && onCollapseForm && onExpandForm && onNotesChange && onNotesCommit ? (
+    <SpeedModeInlineArea
+      key={item.id}
+      itemId={item.id}
+      kind={pausedForItem.kind}
+      formOpen={pausedForItem.formOpen}
+      customDefects={customDefects ?? []}
+      defectCategories={defectCategories}
+      onAddCustomDefect={onAddCustomDefect}
+      onToggleCustomDefect={onToggleCustomDefect}
+      onAddDefectPhoto={onAddDefectPhoto} onAddDefectPhotoCamera={onAddDefectPhotoCamera} onReuseDefectPhoto={onReuseDefectPhoto}
+      photoUploading={photoUploading}
+      notes={typeof result.notes === "string" ? (result.notes as string) : ""}
+      onNotesChange={onNotesChange} onNotesCommit={onNotesCommit}
+      hasDefectComment={hasDefectComment} leavePrompt={leavePrompt}
+      onKeepDefectComment={onKeepDefectComment} onExcludeDefectComment={onExcludeDefectComment}
+      onContinue={onContinue} onSkip={onSkip} onIgnore={onIgnore} onExpandForm={onExpandForm}
+    />
+  ) : null);
 
   const tiles = levels.map((r, idx) => {
     const label = r.label ?? r.name ?? r.id;
@@ -346,31 +354,9 @@ export function SpeedMode({
             defect area (note + photo) or the notes area, with its three
             exits. It sits between the rating row and the nav so Tab from a
             tile reaches its first field. */}
-        {pausedForItem && !finished && onAddCustomDefect && onContinue && onSkip && onIgnore && onCollapseForm && onExpandForm && onNotesChange && onNotesCommit && (
+        {pausedForItem && !finished && shownPauseArea && (
           <div className={`w-full flex justify-center ${touch ? "mt-3 px-1" : "mt-6"}`}>
-            <SpeedModeInlineArea
-              key={item.id}
-              itemId={item.id}
-              kind={pausedForItem.kind}
-              formOpen={pausedForItem.formOpen}
-              customDefects={customDefects ?? []}
-              defectCategories={defectCategories}
-              onAddCustomDefect={onAddCustomDefect}
-              onToggleCustomDefect={onToggleCustomDefect}
-              onAddDefectPhoto={onAddDefectPhoto} onAddDefectPhotoCamera={onAddDefectPhotoCamera} onReuseDefectPhoto={onReuseDefectPhoto}
-              photoUploading={photoUploading}
-              notes={typeof result.notes === "string" ? (result.notes as string) : ""}
-              onNotesChange={onNotesChange}
-              onNotesCommit={onNotesCommit}
-              hasDefectComment={hasDefectComment}
-              leavePrompt={leavePrompt}
-              onKeepDefectComment={onKeepDefectComment}
-              onExcludeDefectComment={onExcludeDefectComment}
-              onContinue={onContinue}
-              onSkip={onSkip}
-              onIgnore={onIgnore}
-              onExpandForm={onExpandForm}
-            />
+            {shownPauseArea}
           </div>
         )}
 

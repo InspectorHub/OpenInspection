@@ -14,6 +14,7 @@ export const DEFAULT_INSPECTION_PREFS: InspectionPrefs = {
     autoAdvance:        'keyboard',
     autoAdvanceDelayMs: 200,
     autoAdvanceTouch:   false,
+    mobileRatingMode:   'speed',
     pinnedTagIds:       [],
     requireDefectFields: 'none',
     // Same value the server enforces when a company never chose one (server/lib/people/agent-repair-access.ts); a

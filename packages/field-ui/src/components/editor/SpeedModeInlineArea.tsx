@@ -5,12 +5,16 @@
  * in place (same defect area as the ordinary editor, with a photo entry;
  * a notes area for Monitor), with three exits whose semantics stay apart:
  * [Continue] advances, [Skip] advances and re-queues once, [Ignore]
- * persistently ignores the pause for this item. The keyboard never moves
+ * persistently ignores the pause for this item. The mobile checklist's
+ * inline rows expand this same area under the rated row and hide [Skip]:
+ * there is no queue there to re-join. The keyboard never moves
  * focus in here: the form never autofocuses, hotkeys keep rating from the
  * rating row, and the inspector Tabs or taps into a field deliberately.
  * The area follows the current rating — Defect shows the defect area,
  * Monitor the notes area — and written content survives a kind switch or
- * leaving the item (notes commit on exit, defect notes are written on Add).
+ * leaving the item (notes commit on exit, defect notes are written on Add;
+ * an unsubmitted defect draft is held by the host per item when it passes
+ * `defectDraft`, so unmounting this area never silently drops it).
  */
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@core/shared-ui";
@@ -19,10 +23,24 @@ import type { CustomDefect, CustomDefectCategory } from "../../shared/custom-def
 import { DEFECT_TRADE_LABELS, type DefectTrade } from "../../shared/defect-fields";
 import { m } from "../../i18n";
 import { DefectCameraButton } from "./DefectCameraButton";
+import { LeaveDefectPrompt } from "./LeaveDefectPrompt";
 
 export interface SpeedInlineDefect extends CustomDefect {
   photos?: Array<{ key: string }>;
 }
+
+/** The defect form's unsubmitted draft. Held by the host (per unit,
+ *  section and item) so rating another row, switching mode or switching
+ *  unit — each of which unmounts this area — restores it on return
+ *  instead of silently dropping typed words. */
+export interface SpeedDefectDraft {
+  title: string;
+  comment: string;
+  category: CustomDefectCategory;
+  trade: DefectTrade | "";
+}
+
+export const EMPTY_DEFECT_DRAFT: SpeedDefectDraft = { title: "", comment: "", category: "safety", trade: "" };
 
 export interface SpeedModeInlineAreaProps {
   itemId: string;
@@ -40,6 +58,12 @@ export interface SpeedModeInlineAreaProps {
   notes: string;
   onNotesChange: (notes: string) => void;
   onNotesCommit: (notes: string) => void;
+  /** Identity of the finding the notes belong to (unit:section:item).
+   *  While it stays the same, a newer `onNotesCommit` is adopted (the
+   *  live writer replacing the pre-sync queue after first sync); when it
+   *  changes, the writer bound at open is kept, so typed notes never
+   *  commit into the unit now on screen. Omitted: bound at open. */
+  notesCommitScope?: string;
   /** A defect comment already exists: [Ignore] hides — the prompt
    *  condition is already satisfied. */
   hasDefectComment: boolean;
@@ -52,6 +76,24 @@ export interface SpeedModeInlineAreaProps {
   onSkip: () => void;
   onIgnore: () => void;
   onExpandForm: () => void;
+  /**
+   * [Skip] re-queues the item in Speed Mode's queue. The mobile checklist's
+   * inline rows have no queue to re-join — the item stays in the list,
+   * rated, where the inspector left it — so that host hides the exit
+   * instead of offering a button whose queue semantics would be a lie.
+   * Default true (Speed Mode unchanged).
+   */
+  showSkip?: boolean;
+  /**
+   * Controlled defect draft: when the host passes it, the form's words
+   * live in the host's per-item store and survive this area unmounting
+   * (another row rated, a mode or unit switch). Without it the draft is
+   * local state, reset per item — the pre-existing host contract.
+   */
+  defectDraft?: SpeedDefectDraft;
+  /** The draft as typed, or null when it is submitted/cancelled and the
+   *  host store entry must go (never an empty draft left behind). */
+  onDefectDraftChange?: (draft: SpeedDefectDraft | null) => void;
 }
 
 const addPhotoIcon = (
@@ -76,6 +118,7 @@ export function SpeedModeInlineArea({
   notes,
   onNotesChange,
   onNotesCommit,
+  notesCommitScope,
   hasDefectComment,
   leavePrompt,
   onKeepDefectComment,
@@ -84,25 +127,75 @@ export function SpeedModeInlineArea({
   onSkip,
   onIgnore,
   onExpandForm,
+  showSkip = true,
+  defectDraft,
+  onDefectDraftChange,
 }: SpeedModeInlineAreaProps) {
   // The defect form is a draft until Add: keep it across a kind switch
   // (Defect → Monitor → Defect) and only reset it for a new item.
-  const [title, setTitle] = useState("");
-  const [comment, setComment] = useState("");
+  const [localTitle, setLocalTitle] = useState(defectDraft?.title ?? "");
+  const [localComment, setLocalComment] = useState(defectDraft?.comment ?? "");
   // User decision 2026-12-06 — this form only exists for the Defect
   // pause ("Paused for a defect note"), i.e. the Defect-prompt flow, so
   // its category defaults to Safety: only `safety` drives the report
   // summary among the seed categories, and a prompt note must clear the
   // item's pending state. The global custom-defect default stays
   // `recommendation` (makeCustomDefect); only this flow overrides it.
-  const [category, setCategory] = useState<CustomDefectCategory>("safety");
-  const [trade, setTrade] = useState<DefectTrade | "">("");
+  const [localCategory, setLocalCategory] = useState<CustomDefectCategory>(defectDraft?.category ?? "safety");
+  const [localTrade, setLocalTrade] = useState<DefectTrade | "">(defectDraft?.trade ?? "");
+  // The words render from local state, seeded from the host's stored
+  // draft at mount. The host keeps its store in a ref so a keystroke
+  // never re-renders the editor tree around this area; `defectDraft`
+  // therefore stays at its mount value while typing, and the local echo
+  // is what the field shows. Every change is reported up for storage,
+  // so unmounting (another row, a mode or unit switch) loses nothing.
+  const draft: SpeedDefectDraft = {
+    title: localTitle, comment: localComment, category: localCategory, trade: localTrade,
+  };
+  const { title, comment, category, trade } = draft;
+  const applyDraft = (next: SpeedDefectDraft) => {
+    setLocalTitle(next.title);
+    setLocalComment(next.comment);
+    setLocalCategory(next.category);
+    setLocalTrade(next.trade);
+  };
+  // The last draft this form reported up. A host store shared by two
+  // mounted copies of this form (phone checklist + Items drawer) echoes
+  // it back as the prop; that echo is not new words. A DIFFERENT draft
+  // arriving as the prop was typed in the other copy and must be adopted,
+  // or this copy's next keystroke overwrites it with its stale fields.
+  const lastReportedDraftRef = useRef<SpeedDefectDraft | null>(defectDraft ?? null);
+  const updateDraft = (patch: Partial<SpeedDefectDraft>) => {
+    const next = { ...draft, ...patch };
+    applyDraft(next);
+    lastReportedDraftRef.current = next;
+    onDefectDraftChange?.(next);
+  };
+  const setTitle = (v: string) => updateDraft({ title: v });
+  const setComment = (v: string) => updateDraft({ comment: v });
+  const setCategory = (v: CustomDefectCategory) => updateDraft({ category: v });
+  const setTrade = (v: DefectTrade | "") => updateDraft({ trade: v });
+  // Submitted or cancelled: clear the field AND the host entry (null),
+  // never an empty draft rewritten into the store.
+  const resetDraft = () => {
+    applyDraft({ ...EMPTY_DEFECT_DRAFT });
+    lastReportedDraftRef.current = null;
+    onDefectDraftChange?.(null);
+  };
   useEffect(() => {
-    setTitle("");
-    setComment("");
-    setCategory("safety");
-    setTrade("");
+    // A new item in the same mount: seed from its stored draft (or empty).
+    applyDraft(defectDraft ?? { ...EMPTY_DEFECT_DRAFT });
+    lastReportedDraftRef.current = defectDraft ?? null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [itemId]);
+  useEffect(() => {
+    if (!defectDraft || defectDraft === lastReportedDraftRef.current) return;
+    if (defectDraft.title === title && defectDraft.comment === comment
+      && defectDraft.category === category && defectDraft.trade === trade) return;
+    lastReportedDraftRef.current = defectDraft;
+    applyDraft(defectDraft);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [defectDraft]);
 
   // The notes draft commits when the area closes (leaving the item keeps
   // written content) and before any exit — a draft must never be lost to
@@ -111,8 +204,26 @@ export function SpeedModeInlineArea({
   const notesDraftRef = useRef(notesDraft);
   notesDraftRef.current = notesDraft;
   const committedRef = useRef(notes);
+  // Bound to the finding the pause opened on, NOT blindly the latest
+  // render's: a unit switch re-renders with findings rebound to the new
+  // unit before the parent effect closes the pause, and the unmount
+  // cleanup below would otherwise commit this unit's typed notes into
+  // that one. But within the same scope the writer must stay current:
+  // a pause opened before first sync holds the queued writer, and after
+  // sync that queue no longer drains — notes committed through it would
+  // never reach the doc. Adopt a newer writer only while the scope
+  // (unit:section:item) is unchanged, or for a new item in this mount.
   const onNotesCommitRef = useRef(onNotesCommit);
-  onNotesCommitRef.current = onNotesCommit;
+  const notesBindingRef = useRef({ itemId, scope: notesCommitScope });
+  useEffect(() => {
+    const bound = notesBindingRef.current;
+    if (itemId !== bound.itemId) {
+      notesBindingRef.current = { itemId, scope: notesCommitScope };
+      onNotesCommitRef.current = onNotesCommit;
+    } else if (notesCommitScope !== undefined && notesCommitScope === bound.scope) {
+      onNotesCommitRef.current = onNotesCommit;
+    }
+  }, [itemId, notesCommitScope, onNotesCommit]);
   useEffect(() => {
     setNotesDraft(notes);
     committedRef.current = notes;
@@ -131,10 +242,7 @@ export function SpeedModeInlineArea({
     const t = title.trim();
     if (!t) return;
     onAddCustomDefect({ title: t, comment: comment.trim(), category, trade: trade || null });
-    setTitle("");
-    setComment("");
-    setCategory("safety");
-    setTrade("");
+    resetDraft();
   };
 
   const exit = (fn: () => void) => () => {
@@ -206,7 +314,7 @@ export function SpeedModeInlineArea({
                 onCategoryChange={setCategory}
                 onTradeChange={setTrade}
                 onSaveToLibraryChange={() => {}}
-                onCancel={() => { setTitle(""); setComment(""); setCategory("safety"); setTrade(""); }}
+                onCancel={resetDraft}
                 onSubmit={submitDefect}
               />
             </div>
@@ -240,13 +348,12 @@ export function SpeedModeInlineArea({
           with an included defect comment that will still reach the summary.
           Leaving the item without choosing keeps the note. */}
       {leavePrompt && (
-        <div data-testid="speedmode-leave-prompt" className="mt-2 rounded-lg border border-ih-watch/40 bg-ih-watch-bg px-3 py-2">
-          <p className="text-[12px] font-bold text-ih-watch-fg">{m.editor_leave_defect_text()}</p>
-          <div className="mt-1.5 flex gap-2">
-            <Button variant="secondary" size="sm" onClick={() => onKeepDefectComment?.()} className="h-auto px-2 py-1 text-[12px]">{m.editor_leave_defect_keep()}</Button>
-            <Button variant="link" size="sm" onClick={() => onExcludeDefectComment?.()} className="h-auto px-0 py-1 text-[12px] text-ih-watch-fg underline decoration-ih-watch hover:text-ih-fg-1">{m.editor_leave_defect_exclude()}</Button>
-          </div>
-        </div>
+        <LeaveDefectPrompt
+          testId="speedmode-leave-prompt"
+          className="mt-2"
+          onKeep={onKeepDefectComment}
+          onExclude={onExcludeDefectComment}
+        />
       )}
 
       {/* The three exits, semantics kept apart: [Continue] advances,
@@ -254,7 +361,9 @@ export function SpeedModeInlineArea({
           this item's pause. [Ignore] hides once a defect comment exists. */}
       <div className="mt-2.5 flex gap-2">
         <Button variant="primary" size="sm" onClick={exit(onContinue)} className="h-auto min-h-11 px-3 py-1.5 text-[13px]">{m.common_continue()}</Button>
-        <Button variant="secondary" size="sm" onClick={exit(onSkip)} className="h-auto min-h-11 px-3 py-1.5 text-[13px]">{m.editor_speedmode_skip()}</Button>
+        {showSkip && (
+          <Button variant="secondary" size="sm" onClick={exit(onSkip)} className="h-auto min-h-11 px-3 py-1.5 text-[13px]">{m.editor_speedmode_skip()}</Button>
+        )}
         {showIgnore && (
           <Button variant="link" size="sm" onClick={exit(onIgnore)} className="h-auto px-1 py-1.5 text-[13px] text-ih-fg-3 underline decoration-ih-border-strong hover:text-ih-fg-1">{m.editor_defect_prompt_ignore()}</Button>
         )}

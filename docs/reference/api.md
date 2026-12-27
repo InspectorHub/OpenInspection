@@ -641,7 +641,7 @@ List all users (inspectors) in the tenant.
 ```
 
 #### `GET /api/tenant/inspection-prefs`
-Company inspection preferences (editor defaults, defect-field policy, external access policy).
+Company inspection preferences (editor defaults, defect-field policy, external access policy). Editor defaults include `mobileRatingMode` (`speed` by default, or `inline` for rating levels in each mobile checklist row).
 
 **Roles:** `owner`, `manager`, `inspector`
 

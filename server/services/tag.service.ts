@@ -187,8 +187,12 @@ export class TagService {
             .get();
         const pinned = row?.prefs?.pinnedTagIds;
         if (!row?.prefs || !Array.isArray(pinned) || !pinned.includes(id)) return;
+        // Patch only pinnedTagIds against current storage: writing the
+        // whole read snapshot back would discard a preference (e.g. the
+        // mobile rating mode) saved between the read and this update.
+        const patch = JSON.stringify({ pinnedTagIds: pinned.filter((pin) => pin !== id) });
         await db.update(tenantConfigs)
-            .set({ inspectionPrefs: { ...row.prefs, pinnedTagIds: pinned.filter((pin) => pin !== id) } })
+            .set({ inspectionPrefs: sql`json_patch(coalesce(${tenantConfigs.inspectionPrefs}, '{}'), ${patch})` })
             .where(eq(tenantConfigs.tenantId, tenantId));
     }
 

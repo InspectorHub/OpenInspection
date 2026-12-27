@@ -5,6 +5,7 @@ import { flattenItemTabs, replaceFragmentBeforeCaret } from "../../shared/commen
 import { CloneLastButton } from "./CloneLastButton"; import { DefectCameraButton } from "./DefectCameraButton";
 import { ItemAttributesPanel, type ItemAttributeValue } from "./ItemAttributesPanel";
 import { RatingButtonRow } from "./RatingButtonRow";
+import { LeaveDefectPrompt } from "./LeaveDefectPrompt";
 import type { CannedTabId, LibraryMatch } from "./CannedCommentTabs";
 import type { StripPhoto } from "../media-studio/ItemPhotoStrip";
 import { findRatingLevel, resolveItemLevels, hasRatingCustom, orphanIsDefect, isMonitorLevel } from "../../shared/rating-levels";
@@ -388,13 +389,7 @@ export function ItemEditor({
  will still reach the summary. Repeats on every Defect→non-defect
  transition; leaving the item dismisses it as "keep". */}
  {leaveDefectPrompt && (
- <div data-testid="leave-defect-prompt" className="rounded-lg border border-ih-watch/40 bg-ih-watch-bg px-3 py-2">
- <p className="text-[12px] font-bold text-ih-watch-fg">{m.editor_leave_defect_text()}</p>
- <div className="mt-1.5 flex gap-2">
- <Button variant="secondary" size="sm" onClick={() => onKeepDefectComment?.()} className="h-auto px-2 py-1 text-[12px]">{m.editor_leave_defect_keep()}</Button>
- <Button variant="link" size="sm" onClick={() => onExcludeDefectComment?.()} className="h-auto px-0 py-1 text-[12px] text-ih-watch-fg underline decoration-ih-watch hover:text-ih-fg-1">{m.editor_leave_defect_exclude()}</Button>
- </div>
- </div>
+ <LeaveDefectPrompt testId="leave-defect-prompt" onKeep={onKeepDefectComment} onExclude={onExcludeDefectComment} />
  )}
 
  {/* Rating-model scheme v11.6, §3 — the Defect prompt: rated defect with
