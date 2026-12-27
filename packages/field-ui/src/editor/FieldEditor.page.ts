@@ -131,6 +131,7 @@ export interface EditorPage {
   serverComments: ReturnType<typeof useEditorComments>["serverComments"];
   sessionCoverCrop: ReturnType<typeof useEditorMedia>["sessionCoverCrop"];
   setAddMediaChooser: ReturnType<typeof useEditorMedia>["setAddMediaChooser"];
+  setReusePicker: ReturnType<typeof useEditorMedia>["setReusePicker"];
   setAddingToGroup: ReturnType<typeof useEditorDerived>["setAddingToGroup"];
   setCostItemsOpen: ReturnType<typeof useEditorUnits>["setCostItemsOpen"];
   setGalleryCropSource: ReturnType<typeof useEditorMedia>["setGalleryCropSource"];

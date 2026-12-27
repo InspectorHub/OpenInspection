@@ -71,6 +71,7 @@ export function SpeedModeInlineArea({
   onToggleCustomDefect,
   onAddDefectPhoto,
   onAddDefectPhotoCamera,
+  onReuseDefectPhoto,
   photoUploading,
   notes,
   onNotesChange,

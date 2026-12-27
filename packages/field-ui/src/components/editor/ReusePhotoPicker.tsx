@@ -88,7 +88,7 @@ export function ReusePhotoPicker({
           ))}
         </div>
         <div className="mt-3 flex gap-2">
-          <Button variant="secondary" className="min-h-11 flex-1" disabled={busy} onClick={onClose}>
+          <Button variant="secondary" className="min-h-11 flex-1" pending={busy} onClick={onClose}>
             {m.common_cancel()}
           </Button>
           <Button

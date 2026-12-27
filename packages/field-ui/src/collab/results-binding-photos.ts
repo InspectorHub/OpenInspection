@@ -92,7 +92,6 @@ export function setPhotoCrop(
     void _a; void _j;
     const next: PhotoEntry = { ...keep, key, croppedKey, crop };
     docReplacePhoto(doc, findingKey, key, next);
-    return findPhotoEntry(doc, findingKey, key)?.pendingId === pendingId;
 }
 
 /**
@@ -179,6 +178,7 @@ export function markPhotoPending(
         next.annotationsJson = extra.annotationsJson;
     }
     docReplacePhoto(doc, findingKey, key, next);
+    return findPhotoEntry(doc, findingKey, key)?.pendingId === pendingId;
 }
 
 /**
