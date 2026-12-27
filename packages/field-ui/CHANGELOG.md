@@ -1,5 +1,38 @@
 # Changelog
 
+## [0.19.0](https://github.com/InspectorHub/OpenInspection/compare/field-ui-v0.18.1...field-ui-v0.19.0) (2026-12-27)
+
+
+### Features
+
+* **editor:** add a mobile rating mode inspection preference ([361c2c8](https://github.com/InspectorHub/OpenInspection/commit/361c2c803d2aee50430ee8d46590122c8d06f528))
+* **editor:** rate items inline in the mobile checklist, beside Speed Mode ([581cd09](https://github.com/InspectorHub/OpenInspection/commit/581cd09bd9c9ed02013018198ab7fc912049870b))
+* **editor:** rate items inline in the mobile checklist, beside Speed Mode ([#684](https://github.com/InspectorHub/OpenInspection/issues/684)) ([bf86dcc](https://github.com/InspectorHub/OpenInspection/commit/bf86dcc8ae5cc0fcc4466e683fcc66273fa68ed7))
+* **field-ui:** block the editor with a sign-in screen when the sign-in expires ([be02a44](https://github.com/InspectorHub/OpenInspection/commit/be02a447d64935d5f1d4c4182e17df4a9ed5ae6b))
+* **field-ui:** copy a defect next to its original and shoot straight to it ([840f4db](https://github.com/InspectorHub/OpenInspection/commit/840f4dbd5e3b84728fae1b3c96b70e6a24614d5b))
+* **field-ui:** reuse a photo already taken in this inspection on another item ([1b3bf3d](https://github.com/InspectorHub/OpenInspection/commit/1b3bf3dc65a1591e954611e7cf255ebd3624a3d4))
+
+
+### Bug Fixes
+
+* **editor:** address bot review on queued writes, Undo and prefs merge ([e02e30f](https://github.com/InspectorHub/OpenInspection/commit/e02e30fd1d70402846265cdf707657d8e5c4083d))
+* **editor:** address review findings on list rating ([db1df1e](https://github.com/InspectorHub/OpenInspection/commit/db1df1ed106a1c53b4abba6647161220ca4c96ab))
+* **editor:** address review findings on queueing, reuse, copy and the expiry gate ([9024e40](https://github.com/InspectorHub/OpenInspection/commit/9024e4064ca1c79e1acae22195a1c98033d2cbd9))
+* **editor:** classify the photo copy route and align kept-photo notices with queueing ([790902e](https://github.com/InspectorHub/OpenInspection/commit/790902e105259a1b4a44108cb63ccdee3ab3ca0f))
+* **editor:** count and queue only rich items as unrated ([ce1058f](https://github.com/InspectorHub/OpenInspection/commit/ce1058fca8ac8f3e2777ca3eb9c1a551566126f7))
+* **editor:** fall back to the level name in the Undo toast ([d3236ce](https://github.com/InspectorHub/OpenInspection/commit/d3236ce1662011f4e165d7bf6769e61771aa589c))
+* **editor:** give the synced draft a server snapshot and cover monitor notes Continue ([2cbd106](https://github.com/InspectorHub/OpenInspection/commit/2cbd10641f7b5d71dbc374946050716e051b759a))
+* **editor:** keep a bare inspection date on its own day and drop the fake Clone last scope ([13c2b30](https://github.com/InspectorHub/OpenInspection/commit/13c2b304ced434eb1b43e5bed9a21e059912bc1f))
+* **editor:** keep pause writers and drafts current across sync and surfaces ([d28dd60](https://github.com/InspectorHub/OpenInspection/commit/d28dd60b9d8d9a864f3ccc85fae5473681d85d01))
+* **editor:** keep unsubmitted defect drafts across rows, modes and units ([157efd5](https://github.com/InspectorHub/OpenInspection/commit/157efd5bcb0e81a1f84ac6d1495b039d387b8756))
+* **editor:** queue a pre-sync cross-unit Undo restore behind its rating ([0ad7938](https://github.com/InspectorHub/OpenInspection/commit/0ad793847632a3d97b899b094aef1ddeca18b2f2))
+* **editor:** repair the pending-marker return and reuse wiring ([fc4f028](https://github.com/InspectorHub/OpenInspection/commit/fc4f0289ab15716ac60423abb14be6ceeac104ac))
+* **editor:** satisfy the overlay, isolation, dead-code and budget gates ([dc230e8](https://github.com/InspectorHub/OpenInspection/commit/dc230e8c6312320ac4ec67a434d6909af5674aa1))
+* **editor:** seven field-feedback fixes — icon presses, photo queueing, header address, sign-in expiry, photo reuse, date and Clone last, defect Copy ([c2985ba](https://github.com/InspectorHub/OpenInspection/commit/c2985ba0b2b95931130cf1eaac600ed680f97ab2))
+* **editor:** undo pre-sync, monitor notes unit binding, shift arrows, draft store ([e8c4596](https://github.com/InspectorHub/OpenInspection/commit/e8c45960b114eaa3ed48843038d433474cd0558d))
+* **field-ui:** keep a readable property address in the desktop editor header ([d39d63a](https://github.com/InspectorHub/OpenInspection/commit/d39d63abc1d13b4ee0bfd9ebea9826c7b7a864be))
+* **field-ui:** queue transient online photo and derivative failures instead of losing them ([b0b85f2](https://github.com/InspectorHub/OpenInspection/commit/b0b85f23b38f60ea8211e1eafad65ff2adca9f93))
+
 ## [0.18.1](https://github.com/InspectorHub/OpenInspection/compare/field-ui-v0.18.0...field-ui-v0.18.1) (2026-12-27)
 
 
