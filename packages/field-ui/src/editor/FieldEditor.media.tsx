@@ -26,6 +26,8 @@ import { bakePhoto } from "../components/media-studio/bakePhoto";
 import { bakeBatch } from "../components/media-studio/bakeBatch";
 import { type PhotoStudioItem } from "../components/media-studio/photo-studio-target";
 import { AddMediaChooser } from "../components/editor/AddMediaChooser";
+import { ReusePhotoPicker, type ReusablePhoto } from "../components/editor/ReusePhotoPicker";
+import { collectReusablePhotos } from "./reuse-photos";
 import { readPhotoSource, rememberPhotoSource } from "./photo-source-memory";
 import { m } from "../i18n";
 import { guardPhotoOps } from "../read-only-guards";
@@ -64,6 +66,8 @@ export function useEditorMedia(ctx: {
    * use the offline photo queue — clip sizes make IndexedDB replay impractical). */
   const [addMediaChooser, setAddMediaChooser] = useState<{ itemId: string } | null>(null);
   const [videoCaptureTarget, setVideoCaptureTarget] = useState<{ itemId: string } | null>(null);
+  const [reusePicker, setReusePicker] = useState<{ itemId: string; target: { kind: "canned" | "custom"; id: string } | null } | null>(null);
+  const [reuseBusy, setReuseBusy] = useState(false);
 
   /**
    * #494 — the remembered-source fast path for the add tile: the last-used
@@ -355,10 +359,61 @@ export function useEditorMedia(ctx: {
   }}
   // A clip is added by writing it into the results document, so with no writable document (read-only, locked, not yet
   // connected) there is nowhere to put one: the entry is not offered rather than letting a long upload end in a clip no one can see.
+  onFromInspection={!dataSource.media.copyPhotos || !writeDoc ? undefined : () => {
+  const t = addMediaChooser;
+  const target = pendingPhotoTargetRef.current;
+  pendingPhotoTargetRef.current = null;
+  setAddMediaChooser(null);
+  setReusePicker({ itemId: t.itemId, target });
+  }}
   onPickVideo={!caps.video || !writeDoc ? undefined : () => {
   const t = addMediaChooser;
   setAddMediaChooser(null);
   setVideoCaptureTarget(t);
+  }}
+  />
+  )}
+
+  {reusePicker && (
+  <ReusePhotoPicker
+  groups={collectReusablePhotos(state.sections, state.results, activeUnitId)}
+  photoUrl={(key) => dataSource.urls.photo(String(state.inspection.id), key, "thumb")}
+  busy={reuseBusy}
+  onClose={() => setReusePicker(null)}
+  onAdd={(photos: ReusablePhoto[]) => {
+  const copyPhotos = dataSource.media.copyPhotos;
+  if (!copyPhotos || reuseBusy) return;
+  const { itemId, target } = reusePicker;
+  setReuseBusy(true);
+  void (async () => {
+  try {
+  const copies = await copyPhotos(String(state.inspection.id), photos.map((p) => ({ key: p.key, ...(p.croppedKey ? { croppedKey: p.croppedKey } : {}), ...(p.annotatedKey ? { annotatedKey: p.annotatedKey } : {}), ...(p.mediaId ? { mediaId: p.mediaId } : {}) })));
+  let added = 0;
+  copies.forEach((copy, i) => {
+  if (!copy) return;
+  const source = photos[i];
+  const entry: Record<string, unknown> = {
+  ...(copy.croppedKey ? { croppedKey: copy.croppedKey } : {}),
+  ...(copy.annotatedKey ? { annotatedKey: copy.annotatedKey } : {}),
+  ...(copy.mediaId ? { mediaId: copy.mediaId } : {}),
+  ...(source.caption ? { caption: source.caption } : {}),
+  ...(source.crop !== undefined ? { crop: source.crop } : {}),
+  ...(source.annotationsJson ? { annotationsJson: source.annotationsJson } : {}),
+  mediaType: "photo",
+  };
+  if (target) findings.addPhotoToDefect(itemId, target, copy.key, entry);
+  else findings.addPhotoToItem(itemId, copy.key, entry);
+  added += 1;
+  });
+  setReusePicker(null);
+  if (added > 0) notify(m.editor_route_photos_added({ count: added, s: added === 1 ? "" : "s", toDefect: target ? " to defect" : "" }), "success", { durationMs: 2000 });
+  if (added < photos.length) notify(m.editor_route_photo_upload_failed(), "error", { durationMs: 8000 });
+  } catch {
+  notify(m.editor_route_photo_upload_failed(), "error", { durationMs: 8000 });
+  } finally {
+  setReuseBusy(false);
+  }
+  })();
   }}
   />
   )}

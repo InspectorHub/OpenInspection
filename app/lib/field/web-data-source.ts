@@ -1,5 +1,5 @@
 import type { EditorData, FieldDataSource, SessionInfo } from "@core/field-ui/data-source";
-import { createWebMediaUploader } from "./web-uploader";
+import { copyPhotosWeb, createWebMediaUploader } from "./web-uploader";
 import { webMediaStore } from "./web-media-store";
 import { webCollabConnector } from "./web-collab";
 import { webSessionInfo, type SessionContextLike, type SessionLoaderBits } from "./web-session";
@@ -91,7 +91,7 @@ export function createWebFieldDataSource(parts: WebDataSourceParts): FieldDataSo
         isOnline: webIsOnline,
         onOnlineChange: webOnOnlineChange,
         collab: webCollabConnector,
-        media: { store: webMediaStore, uploader: createWebMediaUploader },
+        media: { store: webMediaStore, uploader: createWebMediaUploader, copyPhotos: copyPhotosWeb },
         urls: createWebUrls(),
         resources: {
             prefs: createWebPrefs(),

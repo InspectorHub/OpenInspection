@@ -132,7 +132,7 @@ export interface CollabFindingsApi {
         selected: Record<string, boolean>,
         levelId: string,
     ) => number;
-    addPhotoToItem: (itemId: string, photoKey: string) => void;
+    addPhotoToItem: (itemId: string, photoKey: string, entry?: Record<string, unknown>) => void;
     /** Add a finished clip to the item. `true` when it was written into the document, `false` when it could not be (an item the
      *  editor cannot place): the caller must not tell the user it worked. */
     addVideoToItem: (itemId: string, video: VideoEntry) => boolean;
@@ -140,6 +140,7 @@ export interface CollabFindingsApi {
         itemId: string,
         target: { kind: 'canned' | 'custom'; id: string },
         photoKey: string,
+        entry?: Record<string, unknown>,
     ) => void;
     /** Put an upload batch's photos on the item back in selection order; see `orderPhotoBatch` in shared/photo-batch-order. */
     orderPhotoBatch: (itemId: string, selection: ReadonlyArray<BatchPhotoName>) => void;
@@ -342,10 +343,10 @@ export function buildCollabFindingsApi(doc: Y.Doc, deps: CollabFindingsDeps): Co
         return count;
     };
 
-    const addPhotoToItem = (itemId: string, photoKey: string): void => {
+    const addPhotoToItem = (itemId: string, photoKey: string, entry?: Record<string, unknown>): void => {
         const sid = sectionIdForItem(itemId);
         if (!sid) return;
-        bindingAppendPhoto(doc, sid, itemId, { key: photoKey }, unit);
+        bindingAppendPhoto(doc, sid, itemId, { ...entry, key: photoKey }, unit);
         setDirty(true);
     };
 
@@ -361,13 +362,14 @@ export function buildCollabFindingsApi(doc: Y.Doc, deps: CollabFindingsDeps): Co
         itemId: string,
         target: { kind: 'canned' | 'custom'; id: string },
         photoKey: string,
+        entry?: Record<string, unknown>,
     ): void => {
         const sid = sectionIdForItem(itemId);
         if (!sid) return;
         if (target.kind === 'canned') {
-            bindingAddPhotoToCannedDefect(doc, sid, itemId, target.id, { key: photoKey }, unit);
+            bindingAddPhotoToCannedDefect(doc, sid, itemId, target.id, { ...entry, key: photoKey }, unit);
         } else {
-            bindingAddPhotoToCustomDefect(doc, sid, itemId, target.id, { key: photoKey }, unit);
+            bindingAddPhotoToCustomDefect(doc, sid, itemId, target.id, { ...entry, key: photoKey }, unit);
         }
         setDirty(true);
     };

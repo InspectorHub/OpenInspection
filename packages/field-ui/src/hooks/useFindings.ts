@@ -186,9 +186,9 @@ export function useFindings(
     insertComment: (sectionId, itemId, text, withExtraNewline) => queueWrite((api) => api.insertComment(sectionId, itemId, text, withExtraNewline)),
     cloneLast: () => false,
     batchSetRating: () => 0,
-    addPhotoToItem: (itemId, photoKey) => queueWrite((api) => api.addPhotoToItem(itemId, photoKey)),
+    addPhotoToItem: (itemId, photoKey, entry) => queueWrite((api) => api.addPhotoToItem(itemId, photoKey, entry)),
     addVideoToItem: () => false,
-    addPhotoToDefect: (itemId, target, photoKey) => queueWrite((api) => api.addPhotoToDefect(itemId, target, photoKey)),
+    addPhotoToDefect: (itemId, target, photoKey, entry) => queueWrite((api) => api.addPhotoToDefect(itemId, target, photoKey, entry)),
     orderPhotoBatch: (itemId, selection) => queueWrite((api) => api.orderPhotoBatch(itemId, selection)),
     getPhotoCount: (itemId: string) => {
       const photos = getResult(itemId).photos as unknown[] | undefined;

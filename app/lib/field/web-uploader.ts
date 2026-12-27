@@ -166,3 +166,19 @@ export function createWebMediaUploader(inspectionId: string, doc: Y.Doc | null):
         },
     };
 }
+
+/** Copy stored photos within one inspection onto fresh keys (the reuse picker). Throws on failure. */
+export async function copyPhotosWeb(
+    inspectionId: string,
+    entries: Array<{ key: string; croppedKey?: string; annotatedKey?: string; mediaId?: string }>,
+): Promise<Array<{ key: string; croppedKey?: string; annotatedKey?: string; mediaId?: string } | null>> {
+    const fd = new FormData();
+    fd.append("kind", "copy");
+    fd.append("inspectionId", inspectionId);
+    fd.append("entries", JSON.stringify(entries));
+    const res = await post(fd);
+    if (!res.ok) throw new Error(`photo copy failed: ${res.status}`);
+    const copies = (res.body?.data as { copies?: unknown } | undefined)?.copies;
+    if (!Array.isArray(copies)) throw new Error("photo copy returned no copies");
+    return copies as Array<{ key: string; croppedKey?: string; annotatedKey?: string; mediaId?: string } | null>;
+}

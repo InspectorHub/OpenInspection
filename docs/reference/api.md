@@ -564,6 +564,28 @@ Upload a photo to R2 storage for a specific checklist item.
 
 ---
 
+#### `POST /api/inspections/:id/photos/copy`
+Copy photos already stored under this inspection onto fresh keys in the same
+inspection, so one shot can be referenced from another checklist item or defect
+row as an independent file. The original plus its cropped/annotated variants
+are copied; only keys directly inside this inspection's own photos folder are
+read, and a key naming anything else answers `404` before any object is
+touched. This route only stores the copies — the client records the returned
+keys on the item or defect row itself.
+
+**Roles:** `owner`, `manager`, `inspector`
+
+**Request:** `application/json`
+- `entries` — up to 10 of `{ key, croppedKey?, annotatedKey?, mediaId? }`
+
+**Response:** one slot per requested entry, in order; `null` when that entry
+could not be copied.
+```json
+{ "success": true, "data": { "copies": [{ "key": "tenant-id/inspections/id/photos/new-media.jpg" }] } }
+```
+
+---
+
 #### Inspection video (`/api/inspections/:id/media/video/*`)
 
 Video lives on R2 by default; Cloudflare Stream is an optional backend that

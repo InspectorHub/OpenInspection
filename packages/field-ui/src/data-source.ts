@@ -400,6 +400,16 @@ export interface FieldDataSource {
      * that is recognised but cannot be decoded. Absent: photos behave exactly as before.
      */
     decodeImage?: DecodeImage;
+    /**
+     * Optional. Copy photos already stored under this inspection onto fresh keys, so one shot can
+     * be referenced from another item or defect row as an independent file. Answers one slot per
+     * requested entry, in order: the new keys, or null when that entry could not be copied.
+     * Absent: the editor does not offer reuse.
+     */
+    copyPhotos?(
+      inspectionId: string,
+      entries: Array<{ key: string; croppedKey?: string; annotatedKey?: string; mediaId?: string }>,
+    ): Promise<Array<{ key: string; croppedKey?: string; annotatedKey?: string; mediaId?: string } | null>>;
   };
   urls: FieldUrls;
   resources: FieldResources;

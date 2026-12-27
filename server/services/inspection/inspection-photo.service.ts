@@ -15,6 +15,7 @@ import type { InspectionService } from '../inspection.service';
 import { r2Keys, photoMediaId } from '../../lib/r2-keys';
 import { parseResultData } from '../../lib/inspection/results-data';
 import { isExistingDerivative } from '../../lib/media/derivative-key';
+import { copyPhotoEntries, photoIdentity, type CopiedPhotoKeys } from './copy-report-photos';
 
 
 /**
@@ -92,6 +93,37 @@ export class InspectionPhotoService extends InspectionSubService {
         const key = r2Keys.inspectionPhoto(tenantId, id, mediaId, await sniffedPhotoExt(file));
         await this.putPhoto(this.r2, key, file);
         return key;
+    }
+
+    /**
+     * Copy photos already stored under this inspection onto fresh keys in the same inspection,
+     * so one shot can be referenced from another item or defect row as an independent file:
+     * deleting or re-cropping either copy never touches the other, and the report numbers each
+     * copy separately. Only keys directly inside this inspection's own photos folder are read;
+     * anything else is refused before any object is touched. Answers one slot per requested
+     * entry, in order: the new keys, or null when that entry could not be copied.
+     */
+    async copyPhotosWithinInspection(
+        id: string,
+        tenantId: string,
+        entries: Array<{ key: string; croppedKey?: string; annotatedKey?: string; mediaId?: string }>,
+    ): Promise<Array<CopiedPhotoKeys | null>> {
+        if (!this.r2) throw Errors.BadRequest('Storage not available');
+        await this.facade.getInspection(id, tenantId); // Ownership check
+        const prefix = r2Keys.inspectionPhotosPrefix(tenantId, id);
+        for (const entry of entries) {
+            for (const key of [entry.key, entry.croppedKey, entry.annotatedKey]) {
+                if (key && (!key.startsWith(prefix) || key.slice(prefix.length).includes('/'))) {
+                    throw Errors.NotFound('Photo not found');
+                }
+            }
+        }
+        const outcome = await copyPhotoEntries(
+            this.r2,
+            { tenantId, sourceInspectionId: id, targetInspectionId: id, freshIds: true, maxCalls: entries.length * 15 },
+            entries,
+        );
+        return entries.map((entry) => outcome.copies.get(photoIdentity(entry)) ?? null);
     }
 
     /**

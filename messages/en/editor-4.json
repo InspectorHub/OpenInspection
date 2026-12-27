@@ -223,5 +223,8 @@
   "editor_item_position": "{n} of {total}",
   "editor_session_expired_title": "Sign in to keep saving",
   "editor_session_expired_body": "Your sign-in has expired. The work you have done so far is kept on this device and will save after you sign in again.",
-  "editor_session_expired_action": "Sign in"
+  "editor_session_expired_action": "Sign in",
+  "editor_addmedia_from_inspection": "From this inspection",
+  "editor_reuse_add_count": "Add {count} photo{s}",
+  "editor_reuse_empty": "No photos in this inspection yet."
 }
