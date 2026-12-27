@@ -192,6 +192,10 @@ export function EditorOverlays({ page }: { page: EditorPage }) {
   {scopeSwitcherEl && <div className="px-2 pt-2">{scopeSwitcherEl}</div>}
   {speedUnrated > 0 && <div className="px-2 pt-2"><SpeedEntryButton unrated={speedUnrated} onOpen={openSpeedFromDrawer} className="w-full" /></div>}
   {itemListEl}
+  {/* The inline Undo toast lives inside the open drawer: the sheet traps
+      focus and paints over the floating toast (both z-50, drawer later),
+      so a rating made here would otherwise hide its own Undo. */}
+  {inlineUndoEl}
   </MobileBottomDrawer>
   )}
   <MobileBottomDrawer open={mobileDrawer === 'preview'} onClose={() => setMobileDrawer(null)} title={m.editor_route_drawer_preview()}>
@@ -246,7 +250,7 @@ export function EditorOverlays({ page }: { page: EditorPage }) {
   {addMediaOverlaysEl}
   {sharedOverlaysEl}
   {speedModeEl}
-  {inlineUndoEl}
+  {mobileDrawer === 'items' ? null : inlineUndoEl}
   {!isPhone && state.showCheatsheet && <KeyboardHud onClose={() => state.setShowCheatsheet(false)} />}
   {isMobile && mobileDrawersEl}
   {finishActionsEl}{finishDialog}

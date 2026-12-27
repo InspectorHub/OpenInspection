@@ -94,9 +94,14 @@ export async function openItem(page: Page, label: string, layout: EditorLayout):
     }).toPass({ timeout: 30_000 });
 }
 
-/** The rating radios of the open item, in the rating system's order. */
+/**
+ * The rating radios of the open item, in the rating system's order.
+ * `exact` matters: the mobile checklist's "Rating mode" switch is also a
+ * radiogroup, and Playwright's name match is a substring match — without
+ * it, the tablet pane's switch (first in the DOM) is what gets clicked.
+ */
 export function ratingRadios(page: Page) {
-    return page.getByRole('radiogroup', { name: 'Rating' }).getByRole('radio');
+    return page.getByRole('radiogroup', { name: 'Rating', exact: true }).getByRole('radio');
 }
 
 /** Marks the one-time Speed mode coach as seen, so its overlay does not cover the rating tiles. */

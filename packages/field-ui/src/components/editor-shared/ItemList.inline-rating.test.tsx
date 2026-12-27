@@ -88,6 +88,12 @@ describe("mobile list rating", () => {
     expect(screen.queryByRole("radiogroup", { name: /Roof age/ })).toBeNull();
   });
 
+  it("a stored legacy alias (SAT) checks the level it resolves to, as in the item editor", () => {
+    renderList({}, { i1: { rating: "SAT" } });
+    const group = screen.getByRole("radiogroup", { name: m.editor_inline_rating_aria({ label: "Flashing condition" }) });
+    expect(within(group).getByRole("radio", { name: "Satisfactory" }).getAttribute("aria-checked")).toBe("true");
+  });
+
   it("rating tiles are at least 56px touch targets", () => {
     renderList();
     const group = screen.getByRole("radiogroup", { name: m.editor_inline_rating_aria({ label: "Flashing condition" }) });

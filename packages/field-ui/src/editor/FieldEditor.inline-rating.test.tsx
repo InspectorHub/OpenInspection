@@ -217,6 +217,18 @@ describe("mobile list rating", () => {
     expect(docEntry(h, "s1", "i1")?.rating).toBe("ok");
   });
 
+  it("rating from the Items drawer keeps Undo inside the drawer, above its sheet", async () => {
+    const h = mountPhone(createFakePrefs({ mobileRatingMode: "inline" }));
+    // The phone opens on the first item; the bottom bar opens the Items drawer.
+    fireEvent.click(await screen.findByRole("button", { name: m.editor_mobile_drawer_items() }));
+    const drawer = await screen.findByRole("dialog", { name: m.editor_route_drawer_items() });
+    const group = await within(drawer).findByRole("radiogroup", { name: m.editor_inline_rating_aria({ label: "Flashing condition" }) });
+    fireEvent.click(within(group).getByRole("radio", { name: "Satisfactory" }));
+    const undo = await within(drawer).findByRole("button", { name: m.common_undo() });
+    fireEvent.click(undo);
+    await waitFor(() => expect(docEntry(h, "s1", "i1")?.rating ?? null).toBeNull());
+  });
+
   it("switching to Speed Mode opens Speed Mode and remembers the choice", async () => {
     const h = mountPhone(createFakePrefs({ mobileRatingMode: "inline" }));
     await openChecklist();

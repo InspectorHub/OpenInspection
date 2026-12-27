@@ -166,6 +166,10 @@ export function RatingSegment({
   }
 
   function onKeyDown(e: React.KeyboardEvent<HTMLButtonElement>, index: number) {
+    // Modified arrows belong to the surface around the group (Alt+Arrow
+    // reorders the checklist row this group sits in): rating must not
+    // change on the way through.
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
     switch (e.key) {
       case "ArrowRight":
       case "ArrowDown":

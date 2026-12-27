@@ -104,7 +104,7 @@ test.describe('the editor', () => {
         // only SHOW the word when their box is wide enough (`hidden
         // @min-[6.5rem]:inline`, otherwise the "SAT 1" abbreviation), so a text
         // locator lands on a hidden span. Address the control, not its label.
-        const satisfactory = page.getByRole('radiogroup', { name: 'Rating' }).getByRole('radio', { name: 'Satisfactory' });
+        const satisfactory = page.getByRole('radiogroup', { name: 'Rating', exact: true }).getByRole('radio', { name: 'Satisfactory' });
         await expect(satisfactory).toBeVisible();
         await satisfactory.click();
         await expect(satisfactory).toBeChecked();

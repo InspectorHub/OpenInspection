@@ -3,6 +3,7 @@ import { SegmentedControl } from "@core/shared-ui";
 import { m } from "../../i18n";
 import { RatingSegment, ratingToneForSeverity, type RatingOption } from "./RatingSegment";
 import {
+  findRatingLevel,
   hasRatingCustom,
   resolveItemLevels,
   type EditorRatingLevel,
@@ -147,7 +148,7 @@ export function InlineRatingRow({
             label: level.label ?? level.name ?? level.id,
             tone: ratingToneForSeverity(level.severity),
           }))}
-          value={typeof rating === "string" && rating ? rating : null}
+          value={findRatingLevel(levels, typeof rating === "string" ? rating : null)?.id ?? null}
           onChange={(next) => inlineRating.onRate(item.id, next)}
           size="touch"
           ariaLabel={m.editor_inline_rating_aria({ label: item.label })}

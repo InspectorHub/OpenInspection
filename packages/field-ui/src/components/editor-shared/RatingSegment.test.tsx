@@ -70,6 +70,16 @@ describe("RatingSegment", () => {
     expect(onChange).toHaveBeenCalledWith("bad");
   });
 
+  it("modified arrows do not rate: Alt+Arrow belongs to the row reorder around the group", () => {
+    const onChange = vi.fn();
+    render(<RatingSegment ratings={ratings} value="ok" onChange={onChange} />);
+    const tile = screen.getByRole("radio", { name: "Serviceable" });
+    fireEvent.keyDown(tile, { key: "ArrowDown", altKey: true });
+    fireEvent.keyDown(tile, { key: "ArrowRight", ctrlKey: true });
+    fireEvent.keyDown(tile, { key: "ArrowRight", metaKey: true });
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it("Home / End jump to the first / last tile", () => {
     const onChange = vi.fn();
     const three = [

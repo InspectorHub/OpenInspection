@@ -9,7 +9,7 @@
  * `restoreRating` with the same toast wording. Only where it renders
  * differs — under the rated row, without leaving the list.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { findRatingLevel, ratingPauseKind, resolveItemLevels } from "../shared/rating-levels";
 import { ratingUndoMessage } from "../components/editor-shared/rating-undo";
 import { assessItemSummary, type SummaryCheckCategory, type SummaryCheckItem } from "../shared/summary-check";
@@ -64,6 +64,24 @@ export function useInlineRating(ctx: {
       setInlineUndo(null);
     }
   }, [state.speedMode, readOnly]);
+  // The pause (and its draft) belongs to the unit it was rated in. A unit
+  // switch rebinds `findings` to the new unit, so a pause left open would
+  // save its draft — and its Ignore flag — into the wrong unit. Close it
+  // (and the leave-defect prompt, whose Exclude writes the same way)
+  // rather than render another unit's pause here.
+  const pauseUnitRef = useRef(activeUnitId);
+  useEffect(() => {
+    if (pauseUnitRef.current === activeUnitId) return;
+    pauseUnitRef.current = activeUnitId;
+    setInlinePause(null);
+    dismissLeavePrompt();
+  }, [activeUnitId, dismissLeavePrompt]);
+  // Undo must call the CURRENT restoration callback: a rating made before
+  // the collab doc syncs captures the pre-sync write API, whose queue no
+  // longer flushes once sync has landed. The item, previous rating and
+  // unit stay captured; only the callback is read fresh.
+  const restoreRatingRef = useRef(restoreRating);
+  restoreRatingRef.current = restoreRating;
 
   const handleInlineRating = useCallback((sectionId: string, itemId: string, rating: string) => {
     if (readOnly) return;
@@ -84,7 +102,7 @@ export function useInlineRating(ctx: {
       message: ratingUndoMessage(itemLevels, rating, prevRating),
       keep: true,
       onUndo: () => {
-        if (!restoreRating(itemId, prevRating, ratedUnitId)) return;
+        if (!restoreRatingRef.current(itemId, prevRating, ratedUnitId)) return;
         setInlinePause((p) => (p?.itemId === itemId ? null : p));
         setLeavePrompt((p) => (p?.itemId === itemId ? null : p));
       },
@@ -102,7 +120,7 @@ export function useInlineRating(ctx: {
     } else {
       setLeavePrompt((prev) => prev?.itemId === itemId && prev.sectionId === sectionId ? { ...prev, targetRating: rating } : prev);
     }
-  }, [readOnly, state.findItemById, state.ratingLevels, state.getResult, checkLeaveDefect, commitRating, activeUnitId, restoreRating, setLeavePrompt]);
+  }, [readOnly, state.findItemById, state.ratingLevels, state.getResult, checkLeaveDefect, commitRating, activeUnitId, setLeavePrompt]);
 
   const inlineContinue = useCallback(() => {
     dismissLeavePrompt();

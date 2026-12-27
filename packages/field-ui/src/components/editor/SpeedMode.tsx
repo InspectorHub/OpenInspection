@@ -238,6 +238,11 @@ export function SpeedMode({
 
   const levels = ratingLevels && ratingLevels.length > 0 ? ratingLevels : SPEED_FALLBACK_LEVELS;
 
+  // Undo reads the CURRENT callbacks: a rating made before the collab doc
+  // syncs captures the pre-sync write API, whose queue stops flushing
+  // once sync lands. Item and previous rating stay captured.
+  const undoCallbacksRef = useRef({ onUndoRating, onRating });
+  undoCallbacksRef.current = { onUndoRating, onRating };
   const handleRatingWithUndo = (newRating: string) => {
     // An empty string (an old document's cleared rating) is no rating: undo must write null, not ''.
     const prevRating: string | null = (result?.rating as string | null) || null;
@@ -249,8 +254,9 @@ export function SpeedMode({
       message,
       keep: onUndoRating !== undefined,
       onUndo: () => {
-        if (onUndoRating) onUndoRating(ratedId, prevRating);
-        else onRating((prevRating ?? '') as string);
+        const current = undoCallbacksRef.current;
+        if (current.onUndoRating) current.onUndoRating(ratedId, prevRating);
+        else current.onRating((prevRating ?? '') as string);
       },
     });
   };
