@@ -84,8 +84,13 @@ describe('InspectionPrefsSchema', () => {
 
 describe('InspectionPrefsPatchSchema', () => {
     it('accepts a partial patch', () => {
-        const r = InspectionPrefsPatchSchema.safeParse({ cloneDefault: 'all' });
+        const r = InspectionPrefsPatchSchema.safeParse({ cloneDefault: 'rating' });
         expect(r.success).toBe(true);
+    });
+
+    it("refuses the retired 'all' clone scope, which never copied more than rating + notes", () => {
+        const r = InspectionPrefsPatchSchema.safeParse({ cloneDefault: 'all' });
+        expect(r.success).toBe(false);
     });
 
     it('accepts empty object', () => {

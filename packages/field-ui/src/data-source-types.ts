@@ -219,7 +219,7 @@ export type ReportLinkTtl = 'never' | { count: number; unit: 'days' | 'months' |
  * patches them (packages/field-ui/src/hooks/useInspectionPrefs.ts, `InspectionPrefs`).
  */
 export interface InspectionPrefs {
-  cloneDefault: 'rating' | 'rating_notes' | 'all';
+  cloneDefault: 'rating' | 'rating_notes';
   autoAdvance: AutoAdvanceMode;
   autoAdvanceDelayMs: number;
   /** #493 — when true, a tap rating also advances in 'keyboard' mode (default off: taps stay deliberate). */

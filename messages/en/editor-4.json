@@ -226,5 +226,6 @@
   "editor_session_expired_action": "Sign in",
   "editor_addmedia_from_inspection": "From this inspection",
   "editor_reuse_add_count": "Add {count} photo{s}",
-  "editor_reuse_empty": "No photos in this inspection yet."
+  "editor_reuse_empty": "No photos in this inspection yet.",
+  "editor_clone_none": "No earlier rated item in this section to copy."
 }

@@ -226,5 +226,6 @@
   "editor_session_expired_action": "Iniciar sesión",
   "editor_addmedia_from_inspection": "De esta inspección",
   "editor_reuse_add_count": "Agregar {count} foto{s}",
-  "editor_reuse_empty": "Aún no hay fotos en esta inspección."
+  "editor_reuse_empty": "Aún no hay fotos en esta inspección.",
+  "editor_clone_none": "No hay un elemento anterior calificado en esta sección para copiar."
 }

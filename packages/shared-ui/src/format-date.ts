@@ -95,9 +95,11 @@ export function formatShapedDate(
 ): string {
     const d = toInstant(value);
     if (!d) return '';
+    // A bare civil date keeps its own day in every zone (see formatDate).
+    const civil = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
     return formatDatePart(
         d,
-        timeZone || 'UTC',
+        civil ? 'UTC' : timeZone || 'UTC',
         fmt.locale || 'en-US',
         fmt.dateFormat ?? DEFAULT_DISPLAY_PREFS.dateFormat,
         true,

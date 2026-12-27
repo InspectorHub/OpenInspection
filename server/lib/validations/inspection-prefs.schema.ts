@@ -10,7 +10,7 @@ import { DEFAULT_AGENT_REPAIR_ACCESS } from '../people/agent-repair-access';
 import { REPORT_LINK_TTL_MAX_COUNT, resolveReportLinkTtl } from '../report-link-ttl';
 
 export const InspectionPrefsSchema = z.object({
-    cloneDefault:       z.enum(['rating', 'rating_notes', 'all']),
+    cloneDefault:       z.enum(['rating', 'rating_notes']),
     /** B-18 — 'keyboard' (default) advances only on keyboard rating; pointer
      *  clicks stay put. Defaulted so pre-existing rows / full-object payloads
      *  without the field stay valid. */
@@ -82,5 +82,9 @@ export const DEFAULT_INSPECTION_PREFS: InspectionPrefs = {
 
 /** Merge a possibly-partial DB row with the defaults. */
 export function withDefaults(row: Partial<InspectionPrefs> | null | undefined): InspectionPrefs {
-    return { ...DEFAULT_INSPECTION_PREFS, ...(row ?? {}) };
+    const merged = { ...DEFAULT_INSPECTION_PREFS, ...(row ?? {}) };
+    // 'all' (Everything) was offered but never copied more than rating + notes; a stored
+    // value reads as what it always did, and the next save rewrites it.
+    if ((merged.cloneDefault as string) === 'all') merged.cloneDefault = 'rating_notes';
+    return merged;
 }
