@@ -1,6 +1,6 @@
 {
   ".": "2.11.1",
-  "packages/field-ui": "0.18.0",
+  "packages/field-ui": "0.18.1",
   "packages/offline-package": "0.5.0",
   "packages/data-package": "0.1.1",
   "packages/hub-ui": "0.5.0"
