@@ -26,7 +26,7 @@ export function SessionExpiredGate() {
       role="alertdialog"
       aria-modal="true"
       aria-labelledby="session-expired-title"
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-ih-bg-app/95 p-6"
+      className="fixed inset-0 z-[10000] flex items-center justify-center bg-ih-bg-app/95 p-6"
     >
       <div className="max-w-md text-center">
         <h2 id="session-expired-title" className="text-xl font-bold">

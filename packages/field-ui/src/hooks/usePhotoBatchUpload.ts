@@ -144,12 +144,10 @@ export function usePhotoBatchUpload(inspectionId: string, doc: Y.Doc | null, rep
         return false;
       }
       try {
-        if (batch.target === null) {
-          appendPendingPhoto(liveDoc, batch.findingKey, rec.pendingId);
-        } else {
-          const { unitId, sectionId } = parseFindingKey(batch.findingKey);
-          appendPendingPhotoToDefect(liveDoc, sectionId, batch.itemId, batch.target, rec.pendingId, unitId === '_default' ? null : unitId);
-        }
+        const appended = batch.target === null
+          ? (appendPendingPhoto(liveDoc, batch.findingKey, rec.pendingId), true)
+          : appendPendingPhotoToDefect(liveDoc, parseFindingKey(batch.findingKey).sectionId, batch.itemId, batch.target, rec.pendingId, parseFindingKey(batch.findingKey).unitId === '_default' ? null : parseFindingKey(batch.findingKey).unitId);
+        if (!appended) throw new Error('defect row gone');
       } catch {
         await dataSourceRef.current.media.store.delete(rec.pendingId).catch(() => undefined);
         return false;

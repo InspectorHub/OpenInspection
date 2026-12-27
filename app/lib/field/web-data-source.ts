@@ -72,6 +72,7 @@ export function createWebFieldDataSource(parts: WebDataSourceParts): FieldDataSo
             if (current === null) throw new Error(`${NO_INSPECTION} Nothing to load.`);
             if (scope === undefined) return current;
             const res = await realExecute(inspectionId, { type: "load-scope", scope }, current.reportId ? { reportId: current.reportId } : undefined);
+            if (!res.ok && res.error === "Session expired") reportSessionExpired();
             if (!res.ok) throw new Error(res.error ?? "Could not load this scope.");
             if (!res.data) throw new Error("The scope answer carried no results.");
             return { ...current, results: res.data.results };

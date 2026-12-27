@@ -35,6 +35,7 @@ export interface SpeedModeInlineAreaProps {
   onToggleCustomDefect?: (customId: string, included: boolean) => void;
   onAddDefectPhoto?: (target: { kind: "canned" | "custom"; id: string }) => void;
   onAddDefectPhotoCamera?: (target: { kind: "canned" | "custom"; id: string }) => void;
+  onReuseDefectPhoto?: (target: { kind: "canned" | "custom"; id: string }) => void;
   photoUploading?: boolean;
   notes: string;
   onNotesChange: (notes: string) => void;
@@ -185,7 +186,7 @@ export function SpeedModeInlineArea({
                           )}
                         </span>
                       </label>
-                      {cd.included !== false && (<span className="inline-flex items-center gap-1.5">{defectPhotoChip({ kind: "custom", id: cd.id }, Array.isArray(cd.photos) ? cd.photos.length : 0)}{defectCameraButton({ kind: "custom", id: cd.id })}</span>)}
+                      {cd.included !== false && (<span className="inline-flex items-center gap-1.5">{defectPhotoChip({ kind: "custom", id: cd.id }, Array.isArray(cd.photos) ? cd.photos.length : 0)}{defectCameraButton({ kind: "custom", id: cd.id })}{onReuseDefectPhoto && <button type="button" onClickCapture={(e) => { e.preventDefault(); }} onClick={(e) => { e.preventDefault(); e.stopPropagation(); onReuseDefectPhoto({ kind: "custom", id: cd.id }); }} className="mt-1.5 min-h-11 px-2.5 rounded-lg border border-ih-border-strong text-[12px] font-bold text-ih-fg-3 hover:border-ih-primary hover:text-ih-primary-text">{m.editor_addmedia_from_inspection()}</button>}</span>)}
                     </li>
                   ))}
                 </ul>

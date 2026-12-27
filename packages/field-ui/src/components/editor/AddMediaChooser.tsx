@@ -53,7 +53,7 @@ export function AddMediaChooser({ onClose, onTakePhoto, onAddFromLibrary, onPick
        type="button"
        disabled={offline}
        onClick={onFromInspection}
-       title={offline ? m.editor_addmedia_video_offline_title() : undefined}
+       title={offline ? m.editor_addmedia_requires_connection() : undefined}
        className="min-h-[44px] rounded-xl border border-ih-border bg-ih-bg-muted px-2 py-3 text-center text-[13px] font-bold leading-tight text-ih-fg-1 hover:border-ih-primary disabled:opacity-40"
       >
        {m.editor_addmedia_from_inspection()}

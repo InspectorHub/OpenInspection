@@ -207,7 +207,7 @@ export function CannedCommentTabs({
   const visibleCannedIds = new Set(currentTabEntries.map((e) => e.id));
   const bottomCustomDefects = customDefects.filter((cd) =>
     !(cd.sourceCannedId && visibleCannedIds.has(cd.sourceCannedId)) &&
-    !(cd.sourceCustomId && customDefects.some((o) => o.id === cd.sourceCustomId && !(o.sourceCannedId && visibleCannedIds.has(o.sourceCannedId)))));
+    !(cd.sourceCustomId && customDefects.some((o) => o.id === cd.sourceCustomId)));
 
   const scrollToCopy = (sourceId: string) => {
     // The copy lands after the doc round-trip; poll briefly for its row.
@@ -353,10 +353,10 @@ export function CannedCommentTabs({
                       {defectPhotoChip({ kind: "canned", id: entry.id }, cannedDefectPhotoCount(entry.id))}
                       {copyButton(() => onAddCustomDefect?.({
                         title: entry.title,
-                        comment: stripHtml(entry.comment),
+                        comment: vars ? renderTemplate(stripHtml(entry.comment), vars) : stripHtml(entry.comment),
                         category: (st?.category ?? ("category" in entry ? (entry as CannedDefect).category : undefined)) || "recommendation",
                         trade: st?.trade ?? null,
-                        ...(st?.location ? { location: st.location } : {}),
+                        ...((st?.location || ("location" in entry ? (entry as CannedDefect).location : "")) ? { location: st?.location || (entry as CannedDefect).location } : {}),
                         sourceCannedId: entry.id,
                       }), entry.id)}
                     </div>

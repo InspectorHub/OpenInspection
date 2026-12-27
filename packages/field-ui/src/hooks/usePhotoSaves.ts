@@ -72,8 +72,9 @@ export function usePhotoSaves(args: {
    * If even queueing fails, that is said too: a derivative edit must never vanish quietly.
    */
   const queueFailedDerivative = useCallback(
-    async (rec: PendingMediaRecord, res: { ok: false; error: string; permanent?: true }, mark: () => void) => {
+    async (rec: PendingMediaRecord, res: { ok: false; error: string; permanent?: true }, mark: () => boolean, restore?: () => void) => {
       if (res.permanent === true) {
+        restore?.();
         for (const message of onlinePhotoRejectionMessages([{ index: 0, ok: false, error: res.error, permanent: true }])) {
           dataSource.notify(message, "error", { durationMs: 8000 });
         }
@@ -81,7 +82,12 @@ export function usePhotoSaves(args: {
       }
       try {
         await enqueueMedia(dataSource.media.store, rec);
-        mark();
+        if (!mark()) {
+          // Source photo removed while uploading: an unmarked record would retry forever.
+          await dataSource.media.store.delete(rec.pendingId).catch(() => undefined);
+          restore?.();
+          dataSource.notify(m.editor_route_photo_upload_failed(), "error", { durationMs: 8000 });
+        }
       } catch {
         dataSource.notify(m.editor_route_photo_upload_failed(), "error", { durationMs: 8000 });
       }
@@ -131,6 +137,7 @@ export function usePhotoSaves(args: {
           const at = photos.findIndex((p) => p?.key === originalKey);
           return photos.map((p, i) => (i === at ? clearAnnotationOnRecrop(p, p.croppedKey ?? p.key, cropTransform) : p));
         });
+        const restoreCrop = () => patchItemPhotos(itemId, (photos) => photos.map((p) => (p?.key === originalKey ? current : p)));
 
         // #181 PR-G — offline: persist the baked crop locally + mark the doc photo
         // pending-crop (KEEP the base key so the report still serves the original).
@@ -145,7 +152,7 @@ export function usePhotoSaves(args: {
         // nothing further: no toast, no revalidate — the doc drives the UI.
         const res = await dataSource.media.uploader(String(inspectionId), collabDoc).upload(rec);
         if (res.ok) { followCover(resolvePhotoDisplayKey(current), res.key, true); bindingSetPhotoCrop(collabDoc, fk, originalKey, res.key, cropTransform, current as PhotoEntry); }
-        else await queueFailedDerivative(rec, res, () => bindingMarkPhotoPending(collabDoc, fk, originalKey, rec.pendingId, "crop", { crop: cropTransform }));
+        else await queueFailedDerivative(rec, res, () => bindingMarkPhotoPending(collabDoc, fk, originalKey, rec.pendingId, "crop", { crop: cropTransform }), restoreCrop);
       });
     },
     [patchItemPhotos, followCover, inspectionId, reportId, collabDoc, docFindingKey, getItemPhotos, dataSource, queueFailedDerivative],

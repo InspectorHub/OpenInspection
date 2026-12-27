@@ -178,7 +178,7 @@ function FieldEditorInner({ data, pageReadOnly, liveWhenReadOnly, onServerLocked
  const { openPreview, previewReportUrl } = useHostActions(String(state.inspection.id));
 
   const {
-    libraryInputRef, cameraInputRef, openPhotoEntry, handleBurstCommit, pendingPhotoTargetRef, photoStudioOpen,
+    libraryInputRef, cameraInputRef, openPhotoEntry, handleBurstCommit, pendingPhotoTargetRef, pendingPhotoItemRef, setReusePicker, photoStudioOpen,
     setPhotoStudioOpen, photoStudioUrl, photoStudioKey, photoStudioIndex, photoStudioTotal,
     photoStudioItem, openPhotoStudio, coverWrites, photoInputsEl, addMediaOverlaysEl, viewer,
     setViewer, photoCropTarget, setPhotoCropTarget, recropWarn, setRecropWarn, galleryCropSource,
@@ -203,15 +203,20 @@ function FieldEditorInner({ data, pageReadOnly, liveWhenReadOnly, onServerLocked
   // entry, scoped to the Speed Mode item instead of the active item.
   // #494 — on a phone the remembered source opens straight away.
   pendingPhotoTargetRef.current = target;
+  pendingPhotoItemRef.current = itemId;
   if (isMobile) {
   openPhotoEntry(itemId);
   } else {
   libraryInputRef.current?.click();
   }
   },
-  onAddDefectPhotoCamera: (_itemId, target) => {
+  onAddDefectPhotoCamera: (itemId, target) => {
   pendingPhotoTargetRef.current = target;
+  pendingPhotoItemRef.current = itemId;
   cameraInputRef.current?.click();
+  },
+  onReuseDefectPhoto: (itemId, target) => {
+  if (dataSource.media.copyPhotos && writeDoc) setReusePicker({ itemId, target });
   },
  });
 
@@ -281,7 +286,7 @@ function FieldEditorInner({ data, pageReadOnly, liveWhenReadOnly, onServerLocked
   photoStudioOpen, photoStudioTotal, photoStudioUrl, photoUpload, posterTarget, presence,
   previewReportUrl, propertyOverviewEl, publishFlow, publishReadiness, readinessUnavailable, readOnly, recropWarn,
   requestScope, requiredDefectFields, saveStatusEl, scopeSwitcherEl, sectionRailEl, serverComments,
-  sessionCoverCrop, setAddMediaChooser, setAddingToGroup, setCostItemsOpen, setGalleryCropSource,
+  sessionCoverCrop, setAddMediaChooser, setReusePicker, setAddingToGroup, setCostItemsOpen, setGalleryCropSource,
   setMobileDrawer, setPhotoCropTarget, setPhotoStudioOpen, setPosterTarget, setRecropWarn,
   setSessionCoverCrop, setShowPublishGate, setSignModalOpen, setTagPickerOpen, setUnitsManagerOpen,
   setVersionHistoryOpen, setVideoCaptureTarget, setViewer, showPublishGate, showUnitsSurface,

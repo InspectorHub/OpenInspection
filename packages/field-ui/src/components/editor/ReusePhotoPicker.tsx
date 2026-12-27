@@ -39,7 +39,7 @@ export function ReusePhotoPicker({
   onClose: () => void;
   onAdd: (photos: ReusablePhoto[]) => void;
 }) {
-  useLayer(true, { onEscape: onClose, lockScroll: true });
+  useLayer(true, { onEscape: () => { if (!busy) onClose(); }, lockScroll: true });
   const [selected, setSelected] = useState<Map<string, ReusablePhoto>>(new Map());
   const toggle = (photo: ReusablePhoto) => {
     setSelected((prev) => {
@@ -52,7 +52,7 @@ export function ReusePhotoPicker({
   const count = selected.size;
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-label={m.editor_addmedia_from_inspection()}>
-      <button type="button" aria-label={m.common_close()} className="absolute inset-0 bg-ih-backdrop" onClick={onClose} />
+      <button type="button" aria-label={m.common_close()} className="absolute inset-0 bg-ih-backdrop" onClick={() => { if (!busy) onClose(); }} />
       <div className="relative flex max-h-[85dvh] w-full max-w-lg flex-col rounded-t-2xl bg-ih-bg-card p-4 shadow-ih-popover sm:rounded-2xl">
         <h2 className="mb-3 text-[15px] font-bold text-ih-fg-1">{m.editor_addmedia_from_inspection()}</h2>
         <div className="min-h-0 flex-1 overflow-y-auto">
@@ -63,18 +63,18 @@ export function ReusePhotoPicker({
                 {group.sectionTitle} › {group.itemLabel}
               </div>
               <div className="grid grid-cols-4 gap-2">
-                {group.photos.map((photo) => {
+                {group.photos.map((photo, index) => {
                   const isSelected = selected.has(photo.key);
                   return (
                     <button
                       key={photo.key}
                       type="button"
                       aria-pressed={isSelected}
-                      aria-label={`${group.sectionTitle} ${group.itemLabel}`}
+                      aria-label={`${group.sectionTitle} ${group.itemLabel} ${index + 1}${photo.caption ? `: ${photo.caption}` : ""}`}
                       onClick={() => toggle(photo)}
                       className={`relative aspect-square overflow-hidden rounded-lg border-2 ${isSelected ? "border-ih-primary" : "border-transparent"}`}
                     >
-                      <img src={photoUrl(photo.croppedKey ?? photo.key)} alt="" className="h-full w-full object-cover" loading="lazy" />
+                      <img src={photoUrl(photo.annotatedKey ?? photo.croppedKey ?? photo.key)} alt={photo.caption ?? ""} className="h-full w-full object-cover" loading="lazy" />
                       {isSelected && (
                         <span className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-ih-primary text-[11px] font-bold text-ih-fg-inverse">
                           ✓
@@ -88,7 +88,7 @@ export function ReusePhotoPicker({
           ))}
         </div>
         <div className="mt-3 flex gap-2">
-          <Button variant="secondary" className="min-h-11 flex-1" onClick={onClose}>
+          <Button variant="secondary" className="min-h-11 flex-1" disabled={busy} onClick={onClose}>
             {m.common_cancel()}
           </Button>
           <Button

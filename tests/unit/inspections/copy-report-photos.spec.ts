@@ -275,6 +275,7 @@ describe('copyPhotoEntries with fresh ids (reuse inside one inspection)', () => 
         expect(a.key.startsWith(`${T}/inspections/${SRC}/photos/`)).toBe(true);
         expect(b.key).not.toBe(a.key);
         expect(sha(r2.store.get(a.key)!.bytes)).toBe(sha(bytesOf(1)));
+        expect(sha(r2.store.get(a.croppedKey!)!.bytes)).toBe(sha(bytesOf(2)));
         // The originals are untouched.
         expect(sha(r2.store.get(entry.key)!.bytes)).toBe(sha(bytesOf(1)));
     });

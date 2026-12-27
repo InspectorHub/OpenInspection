@@ -13,7 +13,7 @@ type Entry = Record<string, unknown>;
 function reusable(entry: Entry): ReusablePhoto | null {
   const key = entry.key;
   if (typeof key !== "string" || key === "") return null;
-  if (entry.mediaType === "video" || entry.pendingUpload === true) return null;
+  if (entry.mediaType === "video" || entry.pendingUpload === true || entry.pendingId) return null;
   const photo: ReusablePhoto = { key };
   if (typeof entry.croppedKey === "string") photo.croppedKey = entry.croppedKey;
   if (typeof entry.annotatedKey === "string") photo.annotatedKey = entry.annotatedKey;
@@ -46,7 +46,7 @@ export function collectReusablePhotos(
   const seen = new Set<string>();
   for (const section of sections) {
     for (const item of section.items) {
-      const entry = results[findingKey(activeUnitId, section.id, item.id)] ?? results[`${section.id}:${item.id}`] ?? {};
+      const entry = results[findingKey(activeUnitId, section.id, item.id)] ?? (activeUnitId ? {} : results[`${section.id}:${item.id}`] ?? {});
       const photos: ReusablePhoto[] = [];
       const add = (list: ReusablePhoto[]) => {
         for (const photo of list) {

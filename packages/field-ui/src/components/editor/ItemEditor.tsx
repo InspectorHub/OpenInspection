@@ -47,7 +47,7 @@ export function ItemEditor({
  onToggleCanned,
  onAddPhoto,
  onAddPhotoChooser,
- onAddDefectPhoto, onAddDefectPhotoCamera,
+ onAddDefectPhoto, onAddDefectPhotoCamera, onReuseDefectPhoto,
  photoUploading,
  onAddCustomDefect,
  onUpdateCustomDefect,
@@ -292,7 +292,7 @@ export function ItemEditor({
  >
  {count > 0 ? (count === 1 ? m.editor_item_defect_photo_count_one({ count }) : m.editor_item_defect_photo_count_other({ count })) : m.editor_item_add_photo()}
  </Button>
- {onAddDefectPhotoCamera && <DefectCameraButton onClick={() => onAddDefectPhotoCamera(target)} />}</span>
+ {onAddDefectPhotoCamera && <DefectCameraButton onClick={() => onAddDefectPhotoCamera(target)} />} {onReuseDefectPhoto && <button type="button" onClickCapture={(e) => { e.preventDefault(); }} onClick={(e) => { e.preventDefault(); e.stopPropagation(); onReuseDefectPhoto(target); }} className="mt-1.5 min-h-11 px-2.5 rounded-lg border border-ih-border-strong text-[12px] font-bold text-ih-fg-3 hover:border-ih-primary hover:text-ih-primary-text">{m.editor_addmedia_from_inspection()}</button>}</span>
  ) : null;
 
  const submitCustomDefect = () => {

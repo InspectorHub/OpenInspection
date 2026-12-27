@@ -48,6 +48,7 @@ export function readOnlyView(ds: FieldDataSource): FieldDataSource {
         delete: () => Promise.reject(new Error(m.editor_read_only())),
       },
       uploader: () => ({ upload: async () => ({ ok: false as const, error: m.editor_read_only() }) }),
+      copyPhotos: () => Promise.reject(new Error(m.editor_read_only())),
     },
     resources: readOnlyResources(ds.resources),
   };

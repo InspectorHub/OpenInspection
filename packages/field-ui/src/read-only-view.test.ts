@@ -45,6 +45,7 @@ describe('readOnlyView', () => {
     await expect(view.media.store.put(REC)).rejects.toThrow(reason);
     await expect(view.media.store.delete('p1')).rejects.toThrow(reason);
     expect(await view.media.uploader('i1', null).upload(REC)).toEqual({ ok: false, error: reason });
+    await expect(view.media.copyPhotos!('i1', [{ key: 'k' }])).rejects.toThrow(reason);
     expect(await view.resources.commentsLibrary!.save({ text: 't' } as never)).toEqual({ ok: false, error: reason });
     expect(await view.resources.costItems!.save('i1', {} as never)).toEqual({ ok: false, error: reason });
     expect(await view.resources.versionHistory!.restore('i1', 1)).toEqual({ ok: false, error: reason });

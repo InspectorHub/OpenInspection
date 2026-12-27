@@ -20,7 +20,7 @@ export type ReuseTarget = { itemId: string; target: { kind: "canned" | "custom";
 
 export function MediaOverlays({ state, findings, dataSource, notify, writeDoc, activeUnitId, caps,
   videoProvider, cameraInputRef, libraryInputRef, pendingPhotoTargetRef,
-  addMediaChooser, setAddMediaChooser, videoCaptureTarget, setVideoCaptureTarget }: {
+  addMediaChooser, setAddMediaChooser, videoCaptureTarget, setVideoCaptureTarget, reusePicker, setReusePicker }: {
   state: ReturnType<typeof useInspectionState>;
   findings: ReturnType<typeof useFindings>;
   dataSource: FieldDataSource;
@@ -36,8 +36,9 @@ export function MediaOverlays({ state, findings, dataSource, notify, writeDoc, a
   setAddMediaChooser: (v: MediaChooserTarget) => void;
   videoCaptureTarget: MediaChooserTarget;
   setVideoCaptureTarget: (v: MediaChooserTarget) => void;
+  reusePicker: ReuseTarget;
+  setReusePicker: (v: ReuseTarget) => void;
 }) {
-  const [reusePicker, setReusePicker] = useState<ReuseTarget>(null);
   const [reuseBusy, setReuseBusy] = useState(false);
   return (
     <>

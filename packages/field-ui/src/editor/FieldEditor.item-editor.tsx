@@ -15,7 +15,7 @@ export function EditorItemPane({ page }: { page: EditorPage }) {
   const {
     state, readOnly, findings, coverKey, onOpenPhoto, videoPosterUrl, pendingPhotoUrl, itemUi,
     notesFlushRef, data, handleRating, pendingPhotoTargetRef, setAddMediaChooser, libraryInputRef,
-    openPhotoEntry, cameraInputRef, isMobile, photoUpload, defectStates, locationSuggestions, missingFields, requiredDefectFields,
+    openPhotoEntry, cameraInputRef, setReusePicker, dataSource, writeDoc, isMobile, photoUpload, defectStates, locationSuggestions, missingFields, requiredDefectFields,
     catColor, handleItemAttribute, handleCloneLast, inspectionPrefs, tagChipRow, caps, comments,
     notify, onReorderPhotos, onBulkDetachPhotos, moveTargets, onBulkMovePhotos, setMobileDrawer,
     openSnippets, lastRatingSource, leavePrompt, excludeLeaveDefects, dismissLeavePrompt,
@@ -96,6 +96,7 @@ export function EditorItemPane({ page }: { page: EditorPage }) {
   pendingPhotoTargetRef.current = target;
   cameraInputRef.current?.click();
   }}
+  onReuseDefectPhoto={dataSource.media.copyPhotos && writeDoc && state.activeItemId ? (target) => setReusePicker({ itemId: state.activeItemId!, target }) : undefined}
   photoUploading={photoUpload.busy}
   onAddCustomDefect={(input) => {
   if (state.activeItemId && state.currentSection) {

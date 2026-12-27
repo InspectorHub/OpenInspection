@@ -85,6 +85,7 @@ export interface ItemEditorProps {
  onAddDefectPhoto?: (target: { kind: "canned" | "custom"; id: string }) => void;
  /** Camera straight to this defect, skipping the source chooser/remembered source. */
  onAddDefectPhotoCamera?: (target: { kind: "canned" | "custom"; id: string }) => void;
+ onReuseDefectPhoto?: (target: { kind: "canned" | "custom"; id: string }) => void;
  defectStates?: Map<string, DefectFieldsValue>;
  locationSuggestions?: string[];
  onDefectFields?: (cannedId: string, patch: Partial<DefectFieldsValue>) => void;

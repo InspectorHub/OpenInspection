@@ -160,6 +160,9 @@ export function useEditorMedia(ctx: {
   // of the item; armed by ItemEditor's per-defect chip right before the
   // picker opens, consumed (and cleared) by handlePhotoUpload.
   const pendingPhotoTargetRef = useRef<{ kind: "canned" | "custom"; id: string } | null>(null);
+  // Speed Mode arms a defect on an item that is not the active one; the upload must land there.
+  const pendingPhotoItemRef = useRef<string | null>(null);
+  const [reusePicker, setReusePicker] = useState<{ itemId: string; target: { kind: "canned" | "custom"; id: string } | null } | null>(null);
 
   // Task 16 — Worker subrequest safety: a batch fans out one upstream upload
   // call per file, so an unbounded selection could blow the host's request
@@ -175,8 +178,10 @@ export function useEditorMedia(ctx: {
   // straight to it instead of costing a chooser tap. (Burst never reaches
   // this handler — it commits through handleBurstCommit.)
   if (source === 'camera' || source === 'library') rememberPhotoSource(source);
-  if (all.length === 0 || !state.activeItemId || readOnly) return;
-  const itemId = state.activeItemId;
+  const armedItemId = pendingPhotoItemRef.current;
+  pendingPhotoItemRef.current = null;
+  if (all.length === 0 || !(armedItemId ?? state.activeItemId) || readOnly) return;
+  const itemId = armedItemId ?? state.activeItemId!;
   const overflow = all.length > MAX_BATCH_PHOTOS;
   const files = overflow ? all.slice(0, MAX_BATCH_PHOTOS) : all;
 
@@ -340,10 +345,10 @@ export function useEditorMedia(ctx: {
       activeUnitId={activeUnitId} caps={caps} videoProvider={videoProvider}
       cameraInputRef={cameraInputRef} libraryInputRef={libraryInputRef} pendingPhotoTargetRef={pendingPhotoTargetRef}
       addMediaChooser={addMediaChooser} setAddMediaChooser={setAddMediaChooser}
-      videoCaptureTarget={videoCaptureTarget} setVideoCaptureTarget={setVideoCaptureTarget} />
+      videoCaptureTarget={videoCaptureTarget} setVideoCaptureTarget={setVideoCaptureTarget} reusePicker={reusePicker} setReusePicker={setReusePicker} />
   );
   return {
-    cameraInputRef, libraryInputRef, handleBurstCommit, pendingPhotoTargetRef, photoStudioOpen,
+    cameraInputRef, libraryInputRef, handleBurstCommit, pendingPhotoTargetRef, pendingPhotoItemRef, setReusePicker, photoStudioOpen,
     setPhotoStudioOpen, photoStudioUrl, photoStudioKey, photoStudioIndex, photoStudioTotal,
     photoStudioItem, openPhotoStudio, coverWrites, photoInputsEl, addMediaOverlaysEl, viewer,
     setViewer, photoCropTarget, setPhotoCropTarget, recropWarn, setRecropWarn, galleryCropSource,

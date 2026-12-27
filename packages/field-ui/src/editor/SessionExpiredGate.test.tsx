@@ -32,6 +32,8 @@ describe("SessionExpiredGate", () => {
     act(() => report?.());
     expect(screen.getByTestId("session-expired-gate")).toBeTruthy();
     expect(screen.getByText("Sign in to keep saving")).toBeTruthy();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.getByTestId("session-expired-gate")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
     expect(signIn).toHaveBeenCalledTimes(1);
   });

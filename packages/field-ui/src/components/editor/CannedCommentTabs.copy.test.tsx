@@ -4,7 +4,7 @@
  * under its source row. A copy at the bottom of the tab was off-screen, so
  * the original still looked unfinished ("the red line won't clear").
  */
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { CannedCommentTabs, type CannedCommentTabsProps } from "./CannedCommentTabs";
 
@@ -49,7 +49,9 @@ function baseProps(overrides: Partial<CannedCommentTabsProps> = {}): CannedComme
 }
 
 describe("CannedCommentTabs — defect Copy next to the original", () => {
+    afterEach(() => { vi.useRealTimers(); });
     it("Copy on an included canned defect adds a sourced custom defect without toggling it off", () => {
+        vi.useFakeTimers();
         const onAddCustomDefect = vi.fn();
         const onToggleCanned = vi.fn();
         render(<CannedCommentTabs {...baseProps({ onAddCustomDefect, onToggleCanned })} />);
@@ -58,6 +60,7 @@ describe("CannedCommentTabs — defect Copy next to the original", () => {
             title: "Cracked tile", comment: "Tile is cracked.", sourceCannedId: "d1",
         }));
         expect(onToggleCanned).not.toHaveBeenCalled();
+        vi.runAllTimers();
     });
 
     it("renders a sourced copy directly under its source, before the next canned row", () => {

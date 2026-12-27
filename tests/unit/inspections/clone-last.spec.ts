@@ -1,27 +1,10 @@
 import { describe, it, expect } from 'vitest';
+import { cloneByScope } from '../../../packages/field-ui/src/shared/findings-shared';
 
 /**
- * Pure-logic spec test for cloneByScope. The function under test is
- * duplicated below to lock the contract; the production helper lives in
- * packages/field-ui/src/hooks/useFindings.ts. Keeping the duplicate in the api
- * workspace avoids cross-workspace import issues.
+ * The production helper, exercised directly: Clone last offers rating and
+ * rating + notes only (the old "all" scope never copied more than that).
  */
-function cloneByScope(
-    src: Record<string, unknown>,
-    scope: 'rating' | 'rating_notes' | 'all',
-): Record<string, unknown> {
-    if (scope === 'all') return { ...src };
-    if (scope === 'rating_notes') {
-        const next: Record<string, unknown> = {};
-        if ('rating' in src) next.rating = src.rating;
-        if ('notes' in src)  next.notes  = src.notes;
-        return next;
-    }
-    const next: Record<string, unknown> = {};
-    if ('rating' in src) next.rating = src.rating;
-    return next;
-}
-
 describe('cloneByScope', () => {
     const src = {
         rating: 'SAT',
@@ -36,11 +19,6 @@ describe('cloneByScope', () => {
     });
     it('"rating_notes" copies rating + notes', () => {
         expect(cloneByScope(src, 'rating_notes')).toEqual({ rating: 'SAT', notes: 'Roof in good condition.' });
-    });
-    it('"all" shallow-copies everything', () => {
-        const out = cloneByScope(src, 'all');
-        expect(out).toEqual(src);
-        expect(out).not.toBe(src);
     });
     it('handles missing rating gracefully', () => {
         expect(cloneByScope({ notes: 'X' }, 'rating')).toEqual({});
