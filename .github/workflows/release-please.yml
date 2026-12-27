@@ -31,14 +31,6 @@ on:
   push:
     branches: [main]
 
-# Two simultaneous dispatches would race rewriting the same Release PR
-# branches; queue them instead of cancelling an in-flight rewrite. Key the
-# group by ref so a dispatch on a non-main ref cannot queue ahead of a main
-# release run (the `release` environment rejects non-main jobs anyway).
-concurrency:
-  group: release-please-${{ github.ref }}
-  cancel-in-progress: false
-
 permissions:
   contents: write
   pull-requests: write
@@ -56,6 +48,14 @@ jobs:
       (github.event.head_commit != null &&
        (contains(github.event.head_commit.message, 'release-please--branches--main') ||
         contains(github.event.head_commit.message, 'chore(main): release')))
+    # Two eligible runs would race rewriting the same Release PR branches; queue
+    # them instead of cancelling an in-flight rewrite. Key the group by ref so a
+    # dispatch on a non-main ref cannot queue ahead of a main release run.
+    # The group is JOB-level: a skipped job does not enter it, so an unrelated
+    # push to main cannot replace a pending release or dispatch run.
+    concurrency:
+      group: release-please-${{ github.ref }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     # The token lives in this environment, which only the main branch may use, so a workflow on any other
     # branch cannot read it.

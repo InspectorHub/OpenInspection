@@ -393,9 +393,17 @@ describe('release-please configuration', () => {
     const rp = loadWorkflow('release-please.yml');
     expect(Object.keys(rp.on)).toEqual(['workflow_dispatch', 'push']);
     expect(rp.on.push).toEqual({ branches: ['main'] });
-    expect(rp.jobs['release-please'].if).toContain('release-please--branches--main');
-    expect(rp.jobs['release-please'].if).toContain('workflow_dispatch');
-    expect(rp.concurrency).toEqual({ group: 'release-please-${{ github.ref }}', 'cancel-in-progress': false });
+    // Pin the whole gate: manual dispatch always runs, and a push runs only when
+    // its head commit is a Release PR merge commit (subject names the branch,
+    // body carries the release title). Token checks alone would not catch a broken
+    // `||` / `&&` structure letting ordinary pushes through or blocking releases.
+    expect(rp.jobs['release-please'].if.replace(/\s+/g, ' ').trim()).toBe(
+      "github.event_name == 'workflow_dispatch' || (github.event.head_commit != null && (contains(github.event.head_commit.message, 'release-please--branches--main') || contains(github.event.head_commit.message, 'chore(main): release')))",
+    );
+    // Job-level concurrency: a skipped job does not enter the group, so an
+    // unrelated push to main cannot cancel or replace a pending release run.
+    expect(rp.concurrency).toBeUndefined();
+    expect(rp.jobs['release-please'].concurrency).toEqual({ group: 'release-please-${{ github.ref }}', 'cancel-in-progress': false });
     expect(rp.jobs['release-please'].environment).toBe('release');
   });
 });
