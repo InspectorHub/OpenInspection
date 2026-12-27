@@ -139,8 +139,7 @@ export interface CollabFindingsApi {
     addPhotoToDefect: (
         itemId: string,
         target: { kind: 'canned' | 'custom'; id: string },
-        photoKey: string,
-        entry?: Record<string, unknown>,
+        photoKey: string, entry?: Record<string, unknown>,
     ) => void;
     /** Put an upload batch's photos on the item back in selection order; see `orderPhotoBatch` in shared/photo-batch-order. */
     orderPhotoBatch: (itemId: string, selection: ReadonlyArray<BatchPhotoName>) => void;
@@ -361,8 +360,7 @@ export function buildCollabFindingsApi(doc: Y.Doc, deps: CollabFindingsDeps): Co
     const addPhotoToDefect = (
         itemId: string,
         target: { kind: 'canned' | 'custom'; id: string },
-        photoKey: string,
-        entry?: Record<string, unknown>,
+        photoKey: string, entry?: Record<string, unknown>,
     ): void => {
         const sid = sectionIdForItem(itemId);
         if (!sid) return;

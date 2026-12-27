@@ -33,8 +33,7 @@ export function useEditorInteraction(ctx: {
   photoUpload: ReturnType<typeof usePhotoBatchUpload>;
   defectCategories?: SummaryCheckCategory[];
   /** Start a photo capture/pick pinned to one of the item's defects. */
-  onAddDefectPhoto?: (itemId: string, target: { kind: "canned" | "custom"; id: string }) => void;
-  onAddDefectPhotoCamera?: (itemId: string, target: { kind: "canned" | "custom"; id: string }) => void;
+  onAddDefectPhoto?: (itemId: string, target: { kind: "canned" | "custom"; id: string }) => void; onAddDefectPhotoCamera?: (itemId: string, target: { kind: "canned" | "custom"; id: string }) => void;
 }) {
   const {
     state, findings, inspectionPrefs, prefsLoaded, notify, writeDoc, activeUnitId, dataSource,
@@ -414,8 +413,7 @@ export function useEditorInteraction(ctx: {
   const sid = state.sectionIdForItem(shownSpeedItem.id);
   if (sid) findings.toggleCustomDefect(sid, shownSpeedItem.id, customId, included);
   }}
-  onAddDefectPhoto={(target) => onAddDefectPhoto?.(shownSpeedItem.id, target)}
-  onAddDefectPhotoCamera={(target) => onAddDefectPhotoCamera?.(shownSpeedItem.id, target)}
+  onAddDefectPhoto={(target) => onAddDefectPhoto?.(shownSpeedItem.id, target)} onAddDefectPhotoCamera={(target) => onAddDefectPhotoCamera?.(shownSpeedItem.id, target)}
   photoUploading={photoUpload.busy}
   onNotesChange={(notes) => {
   const sid = state.sectionIdForItem(shownSpeedItem.id);

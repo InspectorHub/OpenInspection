@@ -92,8 +92,7 @@ interface SpeedModeProps {
   defectCategories?: Array<{ id: string; name: string; drivesSummary?: boolean }>;
   onAddCustomDefect?: (input: { title: string; comment: string; category: CustomDefectCategory; trade?: DefectTrade | null }) => void;
   onToggleCustomDefect?: (customId: string, included: boolean) => void;
-  onAddDefectPhoto?: (target: { kind: "canned" | "custom"; id: string }) => void;
-  onAddDefectPhotoCamera?: (target: { kind: "canned" | "custom"; id: string }) => void;
+  onAddDefectPhoto?: (target: { kind: "canned" | "custom"; id: string }) => void; onAddDefectPhotoCamera?: (target: { kind: "canned" | "custom"; id: string }) => void;
   photoUploading?: boolean;
   onNotesChange?: (notes: string) => void;
   onNotesCommit?: (notes: string) => void;
@@ -172,8 +171,7 @@ export function SpeedMode({
   defectCategories,
   onAddCustomDefect,
   onToggleCustomDefect,
-  onAddDefectPhoto,
-  onAddDefectPhotoCamera,
+  onAddDefectPhoto, onAddDefectPhotoCamera,
   photoUploading,
   onNotesChange,
   onNotesCommit,
@@ -359,8 +357,7 @@ export function SpeedMode({
               defectCategories={defectCategories}
               onAddCustomDefect={onAddCustomDefect}
               onToggleCustomDefect={onToggleCustomDefect}
-              onAddDefectPhoto={onAddDefectPhoto}
-              onAddDefectPhotoCamera={onAddDefectPhotoCamera}
+              onAddDefectPhoto={onAddDefectPhoto} onAddDefectPhotoCamera={onAddDefectPhotoCamera}
               photoUploading={photoUploading}
               notes={typeof result.notes === "string" ? (result.notes as string) : ""}
               onNotesChange={onNotesChange}

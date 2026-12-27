@@ -76,7 +76,7 @@ export function ReusePhotoPicker({
                     >
                       <img src={photoUrl(photo.croppedKey ?? photo.key)} alt="" className="h-full w-full object-cover" loading="lazy" />
                       {isSelected && (
-                        <span className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-ih-primary text-[11px] font-bold text-white">
+                        <span className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-ih-primary text-[11px] font-bold text-ih-fg-inverse">
                           ✓
                         </span>
                       )}

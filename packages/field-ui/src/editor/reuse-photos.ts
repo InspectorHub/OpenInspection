@@ -77,3 +77,30 @@ export function collectReusablePhotos(
   }
   return groups;
 }
+
+/** Copy the picked photos onto fresh keys and attach each copy to the target
+ * item/defect row. Answers how many landed; throws when the copy call fails. */
+export async function applyReuseCopies(args: {
+  copyPhotos: (inspectionId: string, entries: Array<{ key: string; croppedKey?: string; annotatedKey?: string; mediaId?: string }>) => Promise<Array<{ key: string; croppedKey?: string; annotatedKey?: string; mediaId?: string } | null>>;
+  inspectionId: string;
+  photos: ReusablePhoto[];
+  attach: (key: string, entry: Record<string, unknown>) => void;
+}): Promise<number> {
+  const copies = await args.copyPhotos(args.inspectionId, args.photos.map((p) => ({ key: p.key, ...(p.croppedKey ? { croppedKey: p.croppedKey } : {}), ...(p.annotatedKey ? { annotatedKey: p.annotatedKey } : {}), ...(p.mediaId ? { mediaId: p.mediaId } : {}) })));
+  let added = 0;
+  copies.forEach((copy, i) => {
+    if (!copy) return;
+    const source = args.photos[i];
+    args.attach(copy.key, {
+      ...(copy.croppedKey ? { croppedKey: copy.croppedKey } : {}),
+      ...(copy.annotatedKey ? { annotatedKey: copy.annotatedKey } : {}),
+      ...(copy.mediaId ? { mediaId: copy.mediaId } : {}),
+      ...(source.caption ? { caption: source.caption } : {}),
+      ...(source.crop !== undefined ? { crop: source.crop } : {}),
+      ...(source.annotationsJson ? { annotationsJson: source.annotationsJson } : {}),
+      mediaType: "photo",
+    });
+    added += 1;
+  });
+  return added;
+}

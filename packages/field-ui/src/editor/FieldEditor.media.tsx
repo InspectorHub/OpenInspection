@@ -20,15 +20,11 @@ import {
   offlinePhotoRejectionMessages,
   onlinePhotoRejectionMessages,
 } from "./photo-rejection-messages";
-import { VideoCapture } from "../components/media-studio/VideoCapture";
-import { attachUploadedVideo } from "../components/media-studio/attach-uploaded-video";
 import { bakePhoto } from "../components/media-studio/bakePhoto";
 import { bakeBatch } from "../components/media-studio/bakeBatch";
 import { type PhotoStudioItem } from "../components/media-studio/photo-studio-target";
-import { AddMediaChooser } from "../components/editor/AddMediaChooser";
-import { ReusePhotoPicker, type ReusablePhoto } from "../components/editor/ReusePhotoPicker";
-import { collectReusablePhotos } from "./reuse-photos";
 import { readPhotoSource, rememberPhotoSource } from "./photo-source-memory";
+import { MediaOverlays } from "./FieldEditor.media-overlays";
 import { m } from "../i18n";
 import { guardPhotoOps } from "../read-only-guards";
 import type * as Y from "yjs";
@@ -66,8 +62,6 @@ export function useEditorMedia(ctx: {
    * use the offline photo queue — clip sizes make IndexedDB replay impractical). */
   const [addMediaChooser, setAddMediaChooser] = useState<{ itemId: string } | null>(null);
   const [videoCaptureTarget, setVideoCaptureTarget] = useState<{ itemId: string } | null>(null);
-  const [reusePicker, setReusePicker] = useState<{ itemId: string; target: { kind: "canned" | "custom"; id: string } | null } | null>(null);
-  const [reuseBusy, setReuseBusy] = useState(false);
 
   /**
    * #494 — the remembered-source fast path for the add tile: the last-used
@@ -342,97 +336,11 @@ export function useEditorMedia(ctx: {
   );
 
   const addMediaOverlaysEl = (
-  <>
-  {/* Plan 7 — add-media chooser: take a photo, add from library, or video.
-  * Video requires a connection (no offline queue); the Video option
-  * disables + hints when offline. */}
-  {addMediaChooser && (
-  <AddMediaChooser
-  onClose={() => setAddMediaChooser(null)}
-  onTakePhoto={() => {
-  setAddMediaChooser(null);
-  cameraInputRef.current?.click();
-  }}
-  onAddFromLibrary={() => {
-  setAddMediaChooser(null);
-  libraryInputRef.current?.click();
-  }}
-  // A clip is added by writing it into the results document, so with no writable document (read-only, locked, not yet
-  // connected) there is nowhere to put one: the entry is not offered rather than letting a long upload end in a clip no one can see.
-  onFromInspection={!dataSource.media.copyPhotos || !writeDoc ? undefined : () => {
-  const t = addMediaChooser;
-  const target = pendingPhotoTargetRef.current;
-  pendingPhotoTargetRef.current = null;
-  setAddMediaChooser(null);
-  setReusePicker({ itemId: t.itemId, target });
-  }}
-  onPickVideo={!caps.video || !writeDoc ? undefined : () => {
-  const t = addMediaChooser;
-  setAddMediaChooser(null);
-  setVideoCaptureTarget(t);
-  }}
-  />
-  )}
-
-  {reusePicker && (
-  <ReusePhotoPicker
-  groups={collectReusablePhotos(state.sections, state.results, activeUnitId)}
-  photoUrl={(key) => dataSource.urls.photo(String(state.inspection.id), key, "thumb")}
-  busy={reuseBusy}
-  onClose={() => setReusePicker(null)}
-  onAdd={(photos: ReusablePhoto[]) => {
-  const copyPhotos = dataSource.media.copyPhotos;
-  if (!copyPhotos || reuseBusy) return;
-  const { itemId, target } = reusePicker;
-  setReuseBusy(true);
-  void (async () => {
-  try {
-  const copies = await copyPhotos(String(state.inspection.id), photos.map((p) => ({ key: p.key, ...(p.croppedKey ? { croppedKey: p.croppedKey } : {}), ...(p.annotatedKey ? { annotatedKey: p.annotatedKey } : {}), ...(p.mediaId ? { mediaId: p.mediaId } : {}) })));
-  let added = 0;
-  copies.forEach((copy, i) => {
-  if (!copy) return;
-  const source = photos[i];
-  const entry: Record<string, unknown> = {
-  ...(copy.croppedKey ? { croppedKey: copy.croppedKey } : {}),
-  ...(copy.annotatedKey ? { annotatedKey: copy.annotatedKey } : {}),
-  ...(copy.mediaId ? { mediaId: copy.mediaId } : {}),
-  ...(source.caption ? { caption: source.caption } : {}),
-  ...(source.crop !== undefined ? { crop: source.crop } : {}),
-  ...(source.annotationsJson ? { annotationsJson: source.annotationsJson } : {}),
-  mediaType: "photo",
-  };
-  if (target) findings.addPhotoToDefect(itemId, target, copy.key, entry);
-  else findings.addPhotoToItem(itemId, copy.key, entry);
-  added += 1;
-  });
-  setReusePicker(null);
-  if (added > 0) notify(m.editor_route_photos_added({ count: added, s: added === 1 ? "" : "s", toDefect: target ? " to defect" : "" }), "success", { durationMs: 2000 });
-  if (added < photos.length) notify(m.editor_route_photo_upload_failed(), "error", { durationMs: 8000 });
-  } catch {
-  notify(m.editor_route_photo_upload_failed(), "error", { durationMs: 8000 });
-  } finally {
-  setReuseBusy(false);
-  }
-  })();
-  }}
-  />
-  )}
-
-  {/* Plan 7 — video capture + pluggable backend upload overlay. */}
-  {videoCaptureTarget && (
-  <VideoCapture
-  inspectionId={String(state.inspection.id)}
-  provider={videoProvider}
-  itemId={videoCaptureTarget.itemId}
-  onClose={() => setVideoCaptureTarget(null)}
-  onUploaded={(clip) => attachUploadedVideo(clip, videoCaptureTarget.itemId, {
-  addVideoToItem: findings.addVideoToItem,
-  notify: (message, variant, opts) => dataSource.notify(message, variant, opts),
-  reload: () => dataSource.reload(),
-  })}
-  />
-  )}
-  </>
+    <MediaOverlays state={state} findings={findings} dataSource={dataSource} notify={notify} writeDoc={writeDoc}
+      activeUnitId={activeUnitId} caps={caps} videoProvider={videoProvider} streamCustomerSubdomain={streamCustomerSubdomain}
+      cameraInputRef={cameraInputRef} libraryInputRef={libraryInputRef} pendingPhotoTargetRef={pendingPhotoTargetRef}
+      addMediaChooser={addMediaChooser} setAddMediaChooser={setAddMediaChooser}
+      videoCaptureTarget={videoCaptureTarget} setVideoCaptureTarget={setVideoCaptureTarget} />
   );
   return {
     cameraInputRef, libraryInputRef, handleBurstCommit, pendingPhotoTargetRef, photoStudioOpen,
