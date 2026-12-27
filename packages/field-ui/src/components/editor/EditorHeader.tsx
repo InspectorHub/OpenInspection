@@ -127,14 +127,17 @@ export function EditorHeader({
  <div className="h-14 bg-ih-bg-card border-b border-ih-border flex items-center px-4 gap-3">
 
  {/* Left zone: navigation + identity + progress + save status + status badge */}
- <div data-testid="header-identity" className="flex items-center gap-3 min-w-0 flex-1 overflow-hidden">
+ {/* The identity zone keeps a floor from lg up: back + a 160px address + save status.
+     Without it the shrink-0 action zones squeeze the address to 0px at common laptop
+     widths and the inspector cannot tell which house they are editing. */}
+ <div data-testid="header-identity" className="flex items-center gap-3 min-w-0 min-[1024px]:min-w-[16rem] flex-1 overflow-hidden">
  {listHref ? (
   <a href={listHref} onClick={onBackClick} aria-label={m.common_back()} className={BACK_CLASS}>{backIcon}</a>
  ) : (
   <button type="button" onClick={exit} aria-label={m.common_back()} className={BACK_CLASS}>{backIcon}</button>
  )}
- <div className="min-w-0">
-  <div className="text-[14px] font-bold truncate">
+ <div className="min-w-[10rem] flex-1">
+  <div className="text-[14px] font-bold truncate" title={(state.inspection.propertyAddress as string) || undefined}>
   {(state.inspection.propertyAddress as string) || m.editor_header_property_fallback()}
   </div>
   <div className="text-[11px] text-ih-fg-3 truncate">
