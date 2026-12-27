@@ -238,9 +238,8 @@ export function SpeedMode({
 
   const levels = ratingLevels && ratingLevels.length > 0 ? ratingLevels : SPEED_FALLBACK_LEVELS;
 
-  // Undo reads the CURRENT callbacks: a rating made before the collab doc
-  // syncs captures the pre-sync write API, whose queue stops flushing
-  // once sync lands. Item and previous rating stay captured.
+  // Undo reads the CURRENT callbacks (a pre-sync rating captures the
+  // pre-sync write API, whose queue stops flushing once sync lands).
   const undoCallbacksRef = useRef({ onUndoRating, onRating });
   undoCallbacksRef.current = { onUndoRating, onRating };
   const handleRatingWithUndo = (newRating: string) => {
@@ -276,16 +275,10 @@ export function SpeedMode({
       onAddDefectPhoto={onAddDefectPhoto} onAddDefectPhotoCamera={onAddDefectPhotoCamera} onReuseDefectPhoto={onReuseDefectPhoto}
       photoUploading={photoUploading}
       notes={typeof result.notes === "string" ? (result.notes as string) : ""}
-      onNotesChange={onNotesChange}
-      onNotesCommit={onNotesCommit}
-      hasDefectComment={hasDefectComment}
-      leavePrompt={leavePrompt}
-      onKeepDefectComment={onKeepDefectComment}
-      onExcludeDefectComment={onExcludeDefectComment}
-      onContinue={onContinue}
-      onSkip={onSkip}
-      onIgnore={onIgnore}
-      onExpandForm={onExpandForm}
+      onNotesChange={onNotesChange} onNotesCommit={onNotesCommit}
+      hasDefectComment={hasDefectComment} leavePrompt={leavePrompt}
+      onKeepDefectComment={onKeepDefectComment} onExcludeDefectComment={onExcludeDefectComment}
+      onContinue={onContinue} onSkip={onSkip} onIgnore={onIgnore} onExpandForm={onExpandForm}
     />
   ) : null);
 

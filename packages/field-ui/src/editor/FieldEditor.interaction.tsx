@@ -393,9 +393,7 @@ export function useEditorInteraction(ctx: {
   touch={isMobile}
   ratingLevels={speedItemLevels}
   isCustom={hasRatingCustom(speedTemplateItem ?? {})}
-  paused={paused}
-  onContinue={speedContinueExit}
-  onCollapseForm={speedCollapseForm}
+  paused={paused} onContinue={speedContinueExit} onCollapseForm={speedCollapseForm}
   pauseArea={paused && paused.itemId === shownSpeedItem.id ? buildPauseArea({
   itemId: shownSpeedItem.id,
   sectionId: state.sectionIdForItem(shownSpeedItem.id) ?? "",
