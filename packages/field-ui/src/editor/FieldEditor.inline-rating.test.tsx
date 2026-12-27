@@ -15,6 +15,9 @@ import { readResultMap, setRating as bindingSetRating } from "../collab/results-
 import { createEmptyEditorData, createFakePrefs, type FakePrefs } from "../testing/fake-data-source";
 import type { EditorData } from "../data-source";
 import { mountForRatings, type RatingMount } from "./FieldEditor.rating.fixtures";
+import { renderToString } from "react-dom/server";
+import { SyncedDraft } from "./FieldEditor.inline-rating";
+import { EMPTY_DEFECT_DRAFT } from "../components/editor/SpeedModeInlineArea";
 
 const ratingCalls = vi.hoisted(() => [] as unknown[][]);
 vi.mock("../collab/collab-findings-api", async (importOriginal) => {
@@ -88,6 +91,22 @@ async function switchToListRating() {
   fireEvent.click(within(modeGroup()).getByRole("radio", { name: m.editor_rating_mode_list() }));
   await screen.findByRole("radiogroup", { name: m.editor_inline_rating_aria({ label: "Flashing condition" }) });
 }
+
+describe("SyncedDraft server snapshot", () => {
+  it("renderToString uses the stable empty draft instead of throwing for a missing getServerSnapshot", () => {
+    const seen: unknown[] = [];
+    const html = renderToString(
+      <SyncedDraft draftKey="u1:s1:i1" draftsRef={{ current: {} }} listenersRef={{ current: new Set() }}>
+        {(draft) => {
+          seen.push(draft);
+          return <span>{draft.title || "empty"}</span>;
+        }}
+      </SyncedDraft>,
+    );
+    expect(html).toContain("empty");
+    expect(seen[0]).toBe(EMPTY_DEFECT_DRAFT);
+  });
+});
 
 describe("mobile list rating", () => {
   it("defaults to Speed Mode: plain checklist, no inline radios, existing entry untouched", async () => {
@@ -418,5 +437,32 @@ describe("mobile list rating", () => {
     fireEvent.click(within(modeGroup()).getByRole("radio", { name: m.editor_rating_mode_list() }));
     await screen.findByRole("radiogroup", { name: m.editor_inline_rating_aria({ label: "Flashing condition" }) });
     expect(within(stack).queryByTestId("inline-leave-prompt")).toBeNull();
+  });
+
+  it("monitor notes typed after sync and confirmed with Continue land in the originating unit only", async () => {
+    const unitData = createEmptyEditorData({
+      ...DATA,
+      inspection: { ...DATA.inspection, propertyType: "commercial" },
+      units: [
+        { id: "u1", name: "Unit 1", kind: "unit", type: "unit", parentUnitId: null, sortOrder: 1 },
+        { id: "u2", name: "Unit 2", kind: "unit", type: "unit", parentUnitId: null, sortOrder: 2 },
+      ],
+      unitInspectionMode: "per_unit",
+    });
+    const h = mountForRatings(834, { data: unitData, resources: { prefs: createFakePrefs({ mobileRatingMode: "inline" }) } });
+    await screen.findByRole("radiogroup", { name: m.editor_inline_rating_aria({ label: "Flashing condition" }) });
+    const stack = screen.getByTestId("tablet-list-pane");
+    // Rate inside Unit 1 (the originating unit for the notes).
+    fireEvent.click(within(stack).getByRole("button", { name: new RegExp(m.editor_scope_common()) }));
+    fireEvent.click(await screen.findByText("Unit 1"));
+    fireEvent.click(within(listGroup("Flashing condition")).getByRole("radio", { name: "Monitor" }));
+    const area = await within(stack).findByTestId("speedmode-inline-area");
+    fireEvent.change(within(area).getByTestId("speedmode-notes"), { target: { value: "Watch the flashing" } });
+    fireEvent.click(within(stack).getByRole("button", { name: m.common_continue() }));
+    await waitFor(() => expect(within(stack).queryByTestId("speedmode-inline-area")).toBeNull());
+    const results = readResultMap(h.doc());
+    expect(results["u1:s1:i1"]?.notes).toBe("Watch the flashing");
+    expect(results["u2:s1:i1"]?.notes).toBeUndefined();
+    expect(results["_default:s1:i1"]?.notes).toBeUndefined();
   });
 });

@@ -30,7 +30,7 @@ import { LeaveDefectPrompt } from "../components/editor/LeaveDefectPrompt";
  * stored draft with its stale fields. Only the subscribed forms
  * re-render per keystroke — never the editor tree around them.
  */
-function SyncedDraft(props: {
+export function SyncedDraft(props: {
   draftKey: string;
   draftsRef: MutableRefObject<Record<string, SpeedDefectDraft>>;
   listenersRef: MutableRefObject<Set<() => void>>;
@@ -43,6 +43,10 @@ function SyncedDraft(props: {
       return () => { listenersRef.current.delete(onStoreChange); };
     }, [listenersRef]),
     () => draftsRef.current[draftKey] ?? EMPTY_DEFECT_DRAFT,
+    // The pause only appears after client interaction, but every other
+    // useSyncExternalStore in the repo passes a server snapshot; the
+    // empty draft is a module-level constant, so this is stable.
+    () => EMPTY_DEFECT_DRAFT,
   );
   const onChange = useCallback((next: SpeedDefectDraft | null) => {
     if (next === null) delete draftsRef.current[draftKey];
