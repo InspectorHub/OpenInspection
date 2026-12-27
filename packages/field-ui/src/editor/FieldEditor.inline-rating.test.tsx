@@ -11,7 +11,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { m } from "../i18n";
-import { readResultMap } from "../collab/results-binding";
+import { readResultMap, setRating as bindingSetRating } from "../collab/results-binding";
 import { createEmptyEditorData, createFakePrefs, type FakePrefs } from "../testing/fake-data-source";
 import type { EditorData } from "../data-source";
 import { mountForRatings, type RatingMount } from "./FieldEditor.rating.fixtures";
@@ -283,6 +283,20 @@ describe("mobile list rating", () => {
     await screen.findAllByText("Flashing condition");
     expect(screen.queryByRole("radiogroup", { name: m.editor_rating_mode_aria() })).toBeNull();
     expect(screen.queryByRole("radiogroup", { name: m.editor_inline_rating_aria({ label: "Flashing condition" }) })).toBeNull();
+  });
+
+  it("Undo does not overwrite a newer rating recorded after the toast appeared", async () => {
+    const h = mountPhone(createFakePrefs({ mobileRatingMode: "inline" }));
+    await openChecklist();
+    await screen.findByRole("radiogroup", { name: m.editor_inline_rating_aria({ label: "Flashing condition" }) });
+    fireEvent.click(within(listGroup("Flashing condition")).getByRole("radio", { name: "Satisfactory" }));
+    await waitFor(() => expect(docEntry(h, "s1", "i1")?.rating).toBe("ok"));
+    // Another writer records Defect for the same finding while Undo is up.
+    bindingSetRating(h.doc(), "s1", "i1", "def", null);
+    await waitFor(() => expect(docEntry(h, "s1", "i1")?.rating).toBe("def"));
+    fireEvent.click(await screen.findByRole("button", { name: m.common_undo() }));
+    // The snapshot Undo must not clear the newer rating.
+    await waitFor(() => expect(docEntry(h, "s1", "i1")?.rating).toBe("def"));
   });
 
   const draftTitle = (root: HTMLElement) =>

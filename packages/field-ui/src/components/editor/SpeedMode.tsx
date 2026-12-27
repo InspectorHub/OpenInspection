@@ -60,7 +60,7 @@ interface SpeedModeProps {
    * the item that was rated; without it Undo calls `onRating` with the previous value for the item on screen and
    * is cleared as soon as that item changes.
    */
-  onUndoRating?: (itemId: string, previous: string | null) => void;
+  onUndoRating?: (itemId: string, previous: string | null, expectedCurrent?: string) => void;
   /**
    * Every item is rated. The overlay stays up, showing "all rated" in place of the tiles, so the last rating can
    * still be undone from its toast; `item` is then the item that was rated last.
@@ -254,7 +254,7 @@ export function SpeedMode({
       keep: onUndoRating !== undefined,
       onUndo: () => {
         const current = undoCallbacksRef.current;
-        if (current.onUndoRating) current.onUndoRating(ratedId, prevRating);
+        if (current.onUndoRating) current.onUndoRating(ratedId, prevRating, newRating);
         else current.onRating((prevRating ?? '') as string);
       },
     });

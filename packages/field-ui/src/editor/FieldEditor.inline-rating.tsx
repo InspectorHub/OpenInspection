@@ -35,7 +35,7 @@ export function useInlineRating(ctx: {
   activeUnitId: string | null;
   commitRating: (sectionId: string, itemId: string, rating: string | null) => void;
   checkLeaveDefect: (itemId: string, sectionId: string, prevRating: string | null, newRating: string) => boolean;
-  restoreRating: (itemId: string, previous: string | null, ratedUnitId?: string | null) => boolean;
+  restoreRating: (itemId: string, previous: string | null, ratedUnitId?: string | null, expectedCurrent?: string) => boolean;
   leavePrompt: LeavePromptState | null;
   setLeavePrompt: (next: LeavePromptState | null | ((prev: LeavePromptState | null) => LeavePromptState | null)) => void;
   dismissLeavePrompt: () => void;
@@ -118,7 +118,7 @@ export function useInlineRating(ctx: {
       message: ratingUndoMessage(itemLevels, rating, prevRating),
       keep: true,
       onUndo: () => {
-        if (!restoreRatingRef.current(itemId, prevRating, ratedUnitId)) return;
+        if (!restoreRatingRef.current(itemId, prevRating, ratedUnitId, rating)) return;
         setInlinePause((p) => (p?.itemId === itemId ? null : p));
         setLeavePrompt((p) => (p?.itemId === itemId ? null : p));
       },

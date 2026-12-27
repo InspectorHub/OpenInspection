@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 import type * as Y from "yjs";
-import { setRating as bindingSetRating } from "../collab/results-binding";
+import { readResultMap, setRating as bindingSetRating } from "../collab/results-binding";
+import { findingKey } from "./findings/shared";
 import type { SpeedUndo } from "../components/editor/SpeedMode";
 import {
   ratingPauseKind,
@@ -192,17 +193,26 @@ export function useSpeedRating({ state, commitRating, doc, activeUnitId, onUndoU
    * mobile checklist's inline rows call this directly, because their item
    * never left the list. `ratedUnitId` is the unit captured when the
    * rating was made; omitted, the unit Speed Mode recorded (or the one on
-   * screen) is used. Returns false when the write could not be made (no
-   * live document for another unit's finding), after saying so.
+   * screen) is used. `expectedCurrent` is the rating the Undo is undoing:
+   * when the finding no longer carries it, a newer rating has superseded
+   * the one being undone and the snapshot restore must not overwrite it.
+   * Returns false when the write could not be made (no live document for
+   * another unit's finding, after saying so, or a superseded rating).
    */
   const restoreRating = useCallback(
-    (itemId: string, previous: string | null, ratedUnitId?: string | null): boolean => {
+    (itemId: string, previous: string | null, ratedUnitId?: string | null, expectedCurrent?: string): boolean => {
       const sid = state.sectionIdForItem(itemId);
       if (!sid) return false;
       const restored = previous || null;
       const unit = ratedUnitId !== undefined
         ? ratedUnitId
         : ratedUnit.current.has(itemId) ? ratedUnit.current.get(itemId) ?? null : unitRef.current;
+      if (expectedCurrent !== undefined) {
+        const current = doc
+          ? readResultMap(doc)[findingKey(unit, sid, itemId)]?.rating
+          : unit === unitRef.current ? state.getResult(itemId, sid)?.rating : undefined;
+        if ((typeof current === "string" && current ? current : null) !== expectedCurrent) return false;
+      }
       if (unit !== unitRef.current) {
         // The unit on screen is not the one this was rated in: write to that unit's finding directly.
         if (doc) {
@@ -220,10 +230,10 @@ export function useSpeedRating({ state, commitRating, doc, activeUnitId, onUndoU
   );
 
   const undoSpeedRating = useCallback(
-    (itemId: string, previous: string | null) => {
+    (itemId: string, previous: string | null, expectedCurrent?: string) => {
       const restored = previous || null;
       const unit = ratedUnit.current.has(itemId) ? ratedUnit.current.get(itemId) ?? null : unitRef.current;
-      if (!restoreRating(itemId, previous)) return;
+      if (!restoreRating(itemId, previous, undefined, expectedCurrent)) return;
       if (unit !== unitRef.current) return;
       if (pausedRef.current?.itemId === itemId) setPaused(null);
       if (restored) return;

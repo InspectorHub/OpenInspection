@@ -136,6 +136,29 @@ describe('useFindings (results, setResults, options)', () => {
     expect(readResultMap(doc)[findingKey(null, 's1', 'i1')]).toBeUndefined();
   });
 
+  // A queued write belongs to the unit it was made in: switching unit
+  // before the queue drains must not land it on the other unit's finding.
+  it('flushes a queued write into the unit it was made in, not the unit on screen at flush', () => {
+    const doc = new Y.Doc();
+    const { result, rerender } = renderHook(
+      ({ activeUnitId, synced }: { activeUnitId: string; synced: boolean }) =>
+        useFindings({}, vi.fn(), {
+          sectionIdForItem: (itemId: string) => (itemId.startsWith('i') ? 's1' : null),
+          setDirty: vi.fn(),
+          setSaveStatus: vi.fn(),
+          inspectionId: 'insp-1',
+          activeUnitId,
+          collab: { doc, synced },
+        }),
+      { initialProps: { activeUnitId: 'u_a', synced: false } },
+    );
+    result.current.setRating('s1', 'i1', 'good');
+    rerender({ activeUnitId: 'u_b', synced: false });
+    rerender({ activeUnitId: 'u_b', synced: true });
+    expect(readResultMap(doc)[findingKey('u_a', 's1', 'i1')]?.rating).toBe('good');
+    expect(readResultMap(doc)[findingKey('u_b', 's1', 'i1')]).toBeUndefined();
+  });
+
   // Dead-socket backstop — if the first sync never arrives, the queue still
   // reaches the local doc after PRE_SYNC_FLUSH_TIMEOUT_MS.
   it('if the first sync never arrives, the queue flushes on the timeout', () => {

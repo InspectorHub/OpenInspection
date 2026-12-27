@@ -4,7 +4,7 @@
  */
 import { createRoute, z } from '@hono/zod-openapi';
 import { drizzle, type DrizzleD1Database } from 'drizzle-orm/d1';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { tenantConfigs } from '../lib/db/schema/tenant';
 import { tags } from '../lib/db/schema';
 import { createApiRouter } from '../lib/openapi-router';
@@ -162,6 +162,22 @@ app.openapi(patchRoute, async (c) => {
         throw deniedNeedsRole(c, ['owner', 'manager'], 'The external access policy is a company decision');
     }
     const db = drizzle(c.env.DB as never);
+    // Merge in the database, not in this handler: a read-merge-write of
+    // the whole blob replays a stale snapshot over any field committed
+    // between the read and the write — an inspector saving a display
+    // choice could silently restore an external-access policy an owner
+    // had just restricted. json_patch applies only the supplied fields
+    // to whatever is stored when the update runs. Split storage:
+    // requireDefectFields → its own column, and only when supplied.
+    const { requireDefectFields, ...jsonPatch } = patch;
+    const set: Record<string, unknown> = {};
+    if (Object.keys(jsonPatch).length > 0) {
+        set.inspectionPrefs = sql`json_patch(coalesce(${tenantConfigs.inspectionPrefs}, '{}'), ${JSON.stringify(jsonPatch)})`;
+    }
+    if (requireDefectFields !== undefined) set.requireDefectFields = requireDefectFields;
+    if (Object.keys(set).length > 0) {
+        await db.update(tenantConfigs).set(set).where(eq(tenantConfigs.tenantId, tenantId));
+    }
     const existing = await db.select({
         prefs:               tenantConfigs.inspectionPrefs,
         requireDefectFields: tenantConfigs.requireDefectFields,
@@ -170,19 +186,21 @@ app.openapi(patchRoute, async (c) => {
         .where(eq(tenantConfigs.tenantId, tenantId))
         .get();
     const current = withDefaults(existing?.prefs ?? null);
+    const livePinned = await livePinnedTagIds(db, tenantId, current.pinnedTagIds);
+    if (livePinned.length !== current.pinnedTagIds.length) {
+        // Drop dead pinned ids from storage too, patching only that key
+        // so no other field can be replayed by the cleanup.
+        await db.update(tenantConfigs)
+            .set({ inspectionPrefs: sql`json_patch(coalesce(${tenantConfigs.inspectionPrefs}, '{}'), ${JSON.stringify({ pinnedTagIds: livePinned })})` })
+            .where(eq(tenantConfigs.tenantId, tenantId));
+    }
     const merged = {
         ...current,
-        pinnedTagIds: await livePinnedTagIds(db, tenantId, current.pinnedTagIds),
+        pinnedTagIds: livePinned,
         requireDefectFields: existing?.requireDefectFields ?? 'none',
-        ...patch,
     };
-    // Re-validate merged in case the patch claimed a valid field but the merged result violates max constraints.
+    // Re-validate the merged result before answering with it.
     const parsed = InspectionPrefsSchema.parse(merged);
-    // Split storage: requireDefectFields → its own column; everything else → the JSON blob.
-    const { requireDefectFields, ...jsonPrefs } = parsed;
-    await db.update(tenantConfigs)
-        .set({ inspectionPrefs: jsonPrefs, requireDefectFields })
-        .where(eq(tenantConfigs.tenantId, tenantId));
     return c.json(parsed, 200);
 });
 

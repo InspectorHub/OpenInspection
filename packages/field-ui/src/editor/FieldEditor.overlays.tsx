@@ -250,7 +250,11 @@ export function EditorOverlays({ page }: { page: EditorPage }) {
   {addMediaOverlaysEl}
   {sharedOverlaysEl}
   {speedModeEl}
-  {mobileDrawer === 'items' ? null : inlineUndoEl}
+  {/* The Items drawer carries its own Undo inside its sheet — but only
+      on the phone layout that mounts it. A rotation to tablet leaves
+      mobileDrawer 'items' with no drawer, and the standalone toast must
+      come back rather than leave tablet ratings without Undo. */}
+  {isPhone && mobileDrawer === 'items' ? null : inlineUndoEl}
   {!isPhone && state.showCheatsheet && <KeyboardHud onClose={() => state.setShowCheatsheet(false)} />}
   {isMobile && mobileDrawersEl}
   {finishActionsEl}{finishDialog}
