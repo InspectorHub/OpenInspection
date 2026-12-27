@@ -12,24 +12,28 @@ name: release-please
 # leave the other's branch stale. Top-level `"always-update": true` makes
 # release-please rewrite every open Release PR branch on each run, including
 # when its release notes did not change, so manifest skew like #625 cannot
-# linger. Because that rewrite pushes commits and re-triggers CI on those PRs,
-# this workflow has no push trigger: an admin/maintainer with write access
-# dispatches it by hand on `main` when ready to cut or refresh releases (the
-# `release` environment below is restricted to `main`; add required reviewers
-# there if admin approval is wanted).
+# linger. That rewrite pushes to Release PR branches (not `main`), so ordinary
+# CI re-runs do not loop back here.
+#
+# One manual dispatch is enough: an admin/maintainer dispatches this workflow
+# on `main` to open or refresh the Release PRs. Merging a Release PR lands a
+# commit on `main` whose subject is either `Merge pull request #... from
+# InspectorHub/release-please--branches--main` (optionally with release-please's
+# `--components--<slug>` suffix) or a generated release title like
+# `chore(main): release npm packages` / `chore(main): release <version>` (squash,
+# optionally with GitHub's `(#<n>)` suffix),
+# which automatically triggers a second run via the bounded `push` trigger
+# below to cut the tag and GitHub Release and dispatch the publish-*.yml
+# workflows. All other pushes to `main` skip the release job. (The `release`
+# environment below is restricted to `main`; add required reviewers there if
+# admin approval is wanted.)
 # See docs/operate/upgrade.md and the Versioning & Deprecation Policy in
 # CONTRIBUTING.md.
 
 on:
   workflow_dispatch:
-
-# Two simultaneous dispatches would race rewriting the same Release PR
-# branches; queue them instead of cancelling an in-flight rewrite. Key the
-# group by ref so a dispatch on a non-main ref cannot queue ahead of a main
-# release run (the `release` environment rejects non-main jobs anyway).
-concurrency:
-  group: release-please-${{ github.ref }}
-  cancel-in-progress: false
+  push:
+    branches: [main]
 
 permissions:
   contents: write
@@ -38,7 +42,45 @@ permissions:
   actions: write
 
 jobs:
+  # GitHub Actions expressions cannot extract a commit's first line, so check
+  # the subjects in a cheap job instead of searching whole messages (whose body
+  # could quote a release marker in an ordinary commit or a revert). Scan every
+  # commit in the push, not just head_commit: a merge queue batch can land the
+  # Release PR before the final commit. The real matcher lives in a script so
+  # tests can execute the exact production logic.
+  check_subject:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      release: ${{ steps.subject.outputs.release }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: subject
+        # GITHUB_EVENT_PATH is set by the runner; reading the webhook file avoids
+        # the Linux per-environment-variable limit on a large push payload.
+        run: node scripts/check-release-push.mjs
+
   release-please:
+    needs: check_subject
+    # Only a manual dispatch or a Release PR merge on main runs the release.
+    # `!cancelled()` is required: a skipped needed job makes implicit success()
+    # false, which would otherwise block manual dispatches.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (!cancelled() && needs.check_subject.result == 'success' &&
+       needs.check_subject.outputs.release == 'true')
+    # Two eligible runs would race rewriting the same Release PR branches; queue
+    # them instead of cancelling an in-flight rewrite. Key the group by ref so a
+    # dispatch on a non-main ref cannot queue ahead of a main release run.
+    # The group is JOB-level: a skipped job does not enter it, so an unrelated
+    # push to main cannot replace a pending release or dispatch run.
+    concurrency:
+      group: release-please-${{ github.ref }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     # The token lives in this environment, which only the main branch may use, so a workflow on any other
     # branch cannot read it.

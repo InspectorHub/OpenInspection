@@ -1,8 +1,11 @@
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parse } from 'yaml';
 import { describe, expect, it } from 'vitest';
+// @ts-expect-error - plain .mjs script, no type declarations
+import { hasReleaseCommit, isReleaseCommitSubject, main as checkReleasePush } from '../../../scripts/check-release-push.mjs';
 // @ts-expect-error - plain .mjs script, no type declarations
 import { checkCoherence, formatReport, parsePackJson } from '../../../scripts/release-check-field-ui.mjs';
 // @ts-expect-error - plain .mjs script, no type declarations
@@ -458,16 +461,109 @@ describe('release-please configuration', () => {
     expect(config['group-pull-request-title-pattern']).toBe('chore${scope}: release${component} npm packages');
   });
 
-  it('always-update refreshes all open Release PRs and the workflow is admin-dispatched only', () => {
+  it('always-update refreshes all open Release PRs and a merged Release PR auto-triggers the release', () => {
     // Without always-update, release-please only rewrites an existing PR when
     // its release notes change, leaving .release-please-manifest.json skewed
     // across the app PR and the combined npm PR (#625 after #676). Rewriting
-    // every PR branch re-triggers CI, so the workflow has no push trigger.
+    // every PR branch pushes to Release PR branches, not main, so it cannot loop.
+    // Maintainers dispatch once to open/refresh the PR; merging it lands a
+    // release-please merge commit on main that triggers the second run to cut
+    // the tag and dispatch publish-*.yml.
     expect(config['always-update']).toBe(true);
     const rp = loadWorkflow('release-please.yml');
-    expect(Object.keys(rp.on)).toEqual(['workflow_dispatch']);
-    expect(rp.on.push).toBeUndefined();
-    expect(rp.concurrency).toEqual({ group: 'release-please-${{ github.ref }}', 'cancel-in-progress': false });
+    expect(Object.keys(rp.on)).toEqual(['workflow_dispatch', 'push']);
+    expect(rp.on.push).toEqual({ branches: ['main'] });
+    // Pin the whole gate: a manual dispatch always runs, and a push runs only
+    // when the cheap subject check recognized a Release PR commit in ANY commit
+    // of the push (merge queue batches can land the Release PR before head).
+    // The matcher is a script executed by the tests below, not inline shell.
+    expect(rp.jobs.check_subject.if).toBe("github.event_name == 'push'");
+    expect(rp.jobs.check_subject.outputs.release).toBe('${{ steps.subject.outputs.release }}');
+    const [checkoutStep, subjectStep] = rp.jobs.check_subject.steps;
+    expect(checkoutStep.uses).toContain('actions/checkout@');
+    // The script reads $GITHUB_EVENT_PATH instead of a serialized env var so a
+    // large push payload cannot hit Linux's per-environment-string limit.
+    expect(subjectStep.env).toBeUndefined();
+    expect(subjectStep.run).toBe('node scripts/check-release-push.mjs');
+    expect(rp.jobs['release-please'].needs).toBe('check_subject');
+    expect(rp.jobs['release-please'].if.replace(/\s+/g, ' ').trim()).toBe(
+      "github.event_name == 'workflow_dispatch' || (!cancelled() && needs.check_subject.result == 'success' && needs.check_subject.outputs.release == 'true')",
+    );
+    // Job-level concurrency: a skipped job does not enter the group, so an
+    // unrelated push to main cannot cancel or replace a pending release run.
+    expect(rp.concurrency).toBeUndefined();
+    expect(rp.jobs['release-please'].concurrency).toEqual({ group: 'release-please-${{ github.ref }}', 'cancel-in-progress': false });
     expect(rp.jobs['release-please'].environment).toBe('release');
+  });
+});
+
+describe('release-please push subject matcher (real script)', () => {
+  const merge = (n: number, branch: string) => `Merge pull request #${n} from ${branch}`;
+  const RP_BRANCH = 'InspectorHub/release-please--branches--main';
+
+  it('accepts only release-please squash and exact-owner merge subjects', () => {
+    expect(isReleaseCommitSubject('chore(main): release npm packages')).toBe(true);
+    expect(isReleaseCommitSubject('chore(main): release 2.12.1')).toBe(true);
+    expect(isReleaseCommitSubject('chore(main): release field-ui 0.18.1')).toBe(true);
+    // GitHub's squash merge appends " (#<n>)" to the PR title.
+    expect(isReleaseCommitSubject('chore(main): release npm packages (#676)')).toBe(true);
+    expect(isReleaseCommitSubject('chore(main): release openinspection 2.7.0 (#457)')).toBe(true);
+    expect(isReleaseCommitSubject(merge(676, RP_BRANCH))).toBe(true);
+    // release-please creates a `--components--<slug>` branch for a per-component PR.
+    expect(isReleaseCommitSubject(merge(666, `${RP_BRANCH}--components--field-ui`))).toBe(true);
+    expect(isReleaseCommitSubject(merge(621, `${RP_BRANCH}--components--openinspection`))).toBe(true);
+    // Only the subject is inspected; a release commit's body does not matter.
+    expect(isReleaseCommitSubject('chore(main): release npm packages\n\nCloses #123')).toBe(true);
+  });
+
+  it('rejects foreign owners, -evil suffixes, missing space and ordinary commits', () => {
+    const rejected = [
+      merge(1, 'important-new/release-please--branches--main'),
+      merge(1, `${RP_BRANCH}-evil`),
+      merge(1, `${RP_BRANCH}--components--evil/../evil`),
+      merge(1, 'InspectorHub/fork/release-please--branches--main'),
+      'chore(main): release-notes 1.0.0',
+      'chore(main): releaseevil',
+      'chore(main): release',
+      'chore(main): release arbitrary text',
+      'chore(main): release npm packages and more',
+      `fix: quote ${merge(676, RP_BRANCH)}`,
+      `Revert "${merge(676, RP_BRANCH)}"`,
+      'feat: something else',
+      '',
+    ];
+    for (const message of rejected) expect(isReleaseCommitSubject(message), message).toBe(false);
+  });
+
+  it('scans every commit in a push, so a Release PR inside a merge queue batch is not missed', () => {
+    const nonRelease = { message: 'feat: unrelated change' };
+    const release = { message: 'chore(main): release npm packages' };
+    expect(hasReleaseCommit([nonRelease, release, nonRelease], 'feat: unrelated change')).toBe(true);
+    expect(hasReleaseCommit([{ message: merge(676, RP_BRANCH) }, nonRelease], nonRelease.message)).toBe(true);
+    expect(hasReleaseCommit([nonRelease, nonRelease], nonRelease.message)).toBe(false);
+    // head_commit fallback alone is checked too.
+    expect(hasReleaseCommit([], 'chore(main): release npm packages')).toBe(true);
+    expect(hasReleaseCommit(null, 'feat: unrelated change')).toBe(false);
+  });
+
+  it('reads $GITHUB_EVENT_PATH, writes release=true|false to GITHUB_OUTPUT and fails closed on malformed JSON', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'oi-release-push-'));
+    const output = join(dir, 'output');
+    const eventPath = join(dir, 'event.json');
+    const writeEvent = (payload: object) => writeFileSync(eventPath, JSON.stringify(payload));
+    const env = { GITHUB_OUTPUT: output, GITHUB_EVENT_PATH: eventPath };
+
+    writeEvent({ commits: [{ message: 'feat: x' }, { message: merge(681, RP_BRANCH) }], head_commit: { message: 'feat: x' } });
+    expect(checkReleasePush([], env)).toBe(true);
+    expect(readFileSync(output, 'utf8')).toBe('release=true\n');
+
+    writeFileSync(output, '');
+    writeEvent({ commits: [{ message: 'feat: x' }], head_commit: { message: 'feat: x' } });
+    expect(checkReleasePush([], env)).toBe(false);
+    expect(readFileSync(output, 'utf8')).toBe('release=false\n');
+
+    writeFileSync(eventPath, '{not json');
+    expect(() => checkReleasePush([], env)).toThrow(/cannot read GitHub event/);
+    expect(() => checkReleasePush([], { GITHUB_OUTPUT: output })).toThrow(/GITHUB_EVENT_PATH is required/);
   });
 });
