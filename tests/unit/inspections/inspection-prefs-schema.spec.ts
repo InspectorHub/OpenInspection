@@ -99,6 +99,37 @@ describe('InspectionPrefsPatchSchema', () => {
     });
 });
 
+describe('mobileRatingMode: the mobile checklist rating mode', () => {
+    // Speed Mode is the default everywhere: a tenant that never chose keeps
+    // the plain checklist plus the Speed Mode entry, exactly as before list
+    // rating existed. Only an explicit choice turns the inline rows on.
+    it('defaults to speed when the field is missing, in every layer', async () => {
+        const parsed = InspectionPrefsSchema.parse({ cloneDefault: 'rating_notes', autoAdvanceDelayMs: 200, pinnedTagIds: [] });
+        expect(parsed.mobileRatingMode).toBe('speed');
+        expect(DEFAULT_INSPECTION_PREFS.mobileRatingMode).toBe('speed');
+        expect(FIELD_UI_DEFAULT_PREFS.mobileRatingMode).toBe('speed');
+        expect((await createFakePrefs().load()).mobileRatingMode).toBe('speed');
+    });
+
+    it('accepts inline in a full object and in a partial patch', () => {
+        const parsed = InspectionPrefsSchema.parse({ cloneDefault: 'rating_notes', autoAdvanceDelayMs: 200, pinnedTagIds: [], mobileRatingMode: 'inline' });
+        expect(parsed.mobileRatingMode).toBe('inline');
+        const patch = InspectionPrefsPatchSchema.safeParse({ mobileRatingMode: 'inline' });
+        expect(patch.success).toBe(true);
+        if (patch.success) expect(patch.data.mobileRatingMode).toBe('inline');
+    });
+
+    it('a patch that does not mention it does not reset it', () => {
+        const patch = InspectionPrefsPatchSchema.safeParse({ cloneDefault: 'rating' });
+        expect(patch.success).toBe(true);
+        if (patch.success) expect('mobileRatingMode' in patch.data).toBe(false);
+    });
+
+    it('rejects an unknown mode', () => {
+        expect(InspectionPrefsPatchSchema.safeParse({ mobileRatingMode: 'both' }).success).toBe(false);
+    });
+});
+
 describe('DEFAULT_INSPECTION_PREFS', () => {
     it('passes the full schema', () => {
         expect(InspectionPrefsSchema.safeParse(DEFAULT_INSPECTION_PREFS).success).toBe(true);

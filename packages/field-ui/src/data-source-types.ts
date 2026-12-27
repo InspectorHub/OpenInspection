@@ -224,6 +224,13 @@ export interface InspectionPrefs {
   autoAdvanceDelayMs: number;
   /** #493 — when true, a tap rating also advances in 'keyboard' mode (default off: taps stay deliberate). */
   autoAdvanceTouch: boolean;
+  /**
+   * Mobile checklist rating mode: 'speed' (plain checklist + Speed Mode
+   * entry) or 'inline' (rating levels in each checklist row). Optional so a
+   * host whose preference store predates the field keeps working: absent
+   * reads as 'speed', the behaviour that host already had.
+   */
+  mobileRatingMode?: 'speed' | 'inline';
   pinnedTagIds: string[];
   /** Which defect fields the publish gate requires tenant-wide. */
   requireDefectFields: 'none' | 'location' | 'trade' | 'both';

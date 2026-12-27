@@ -18,6 +18,11 @@ export const InspectionPrefsSchema = z.object({
     autoAdvanceDelayMs: z.number().int().min(0).max(2000),
     /** #493 — opt-in: a tap rating advances in 'keyboard' mode too. Default off: taps stay deliberate. */
     autoAdvanceTouch:   z.boolean().default(false),
+    /** Mobile checklist rating mode: 'speed' (the default — plain checklist
+     *  plus the Speed Mode entry, as before list rating existed) or 'inline'
+     *  (each checklist row carries its rating levels). Chosen from the
+     *  checklist's mode switch; stored with the other editor preferences. */
+    mobileRatingMode:   z.enum(['speed', 'inline']).default('speed'),
     pinnedTagIds:       z.array(z.string().min(1)).max(5),
     /** Track H (IA-7 / P-6②) — which defect fields the publish gate REQUIRES.
      *  Rides this prefs endpoint but is STORED in its own
@@ -63,6 +68,7 @@ export const InspectionPrefsPatchSchema = z.object({
     autoAdvance:         S.autoAdvance.unwrap().optional(),
     autoAdvanceDelayMs:  S.autoAdvanceDelayMs.optional(),
     autoAdvanceTouch:    S.autoAdvanceTouch.unwrap().optional(),
+    mobileRatingMode:    S.mobileRatingMode.unwrap().optional(),
     pinnedTagIds:        S.pinnedTagIds.optional(),
     requireDefectFields: S.requireDefectFields.unwrap().optional(),
     agentRepairAccess:   S.agentRepairAccess.unwrap().optional(),
@@ -74,6 +80,7 @@ export const DEFAULT_INSPECTION_PREFS: InspectionPrefs = {
     autoAdvance:        'keyboard',
     autoAdvanceDelayMs: 200,
     autoAdvanceTouch:   false,
+    mobileRatingMode:   'speed',
     pinnedTagIds:       [],
     requireDefectFields: 'none',
     agentRepairAccess:  DEFAULT_AGENT_REPAIR_ACCESS,
