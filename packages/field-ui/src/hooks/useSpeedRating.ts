@@ -74,11 +74,17 @@ const SPEED_DONE_LINGER_MS = 3500;
  * pause while `defectPromptDismissed` is set, a monitor rating while
  * `monitorPauseDismissed` is set.
  */
-export function useSpeedRating({ state, commitRating, doc, activeUnitId, onUndoUnavailable, onIgnore }: {
+export function useSpeedRating({ state, commitRating, doc, activeUnitId, writesReady, onUndoUnavailable, onIgnore }: {
   state: SpeedStateSlice;
   commitRating: (sectionId: string, itemId: string, rating: string | null) => void;
   doc: Y.Doc | null;
   activeUnitId: string | null;
+  /** False in the pre-sync window, where rating writes only queue and
+   *  neither doc nor state carries them yet. The Undo expected-current
+   *  check must not run then: it cannot match, and the restore would be
+   *  silently dropped instead of queueing behind the rating it undoes.
+   *  Omitted means writes land immediately (the check always runs). */
+  writesReady?: boolean;
   /** Called when an Undo cannot be written (no live document to write the other unit's finding into), so the person is told instead of seeing nothing happen. */
   onUndoUnavailable?: () => void;
   /** Persist a pause ignore for one item (the host writes the collab-doc flag). */
@@ -207,7 +213,7 @@ export function useSpeedRating({ state, commitRating, doc, activeUnitId, onUndoU
       const unit = ratedUnitId !== undefined
         ? ratedUnitId
         : ratedUnit.current.has(itemId) ? ratedUnit.current.get(itemId) ?? null : unitRef.current;
-      if (expectedCurrent !== undefined) {
+      if (expectedCurrent !== undefined && writesReady !== false) {
         const current = doc
           ? readResultMap(doc)[findingKey(unit, sid, itemId)]?.rating
           : unit === unitRef.current ? state.getResult(itemId, sid)?.rating : undefined;
@@ -226,7 +232,7 @@ export function useSpeedRating({ state, commitRating, doc, activeUnitId, onUndoU
       commitRating(sid, itemId, restored);
       return true;
     },
-    [state, commitRating, doc, onUndoUnavailable],
+    [state, commitRating, doc, writesReady, onUndoUnavailable],
   );
 
   const undoSpeedRating = useCallback(

@@ -54,6 +54,29 @@ export const InspectionPrefsSchema = z.object({
 export type InspectionPrefs = z.infer<typeof InspectionPrefsSchema>;
 
 /**
+ * Drop null values (recursively) from a prefs patch before it reaches
+ * SQLite `json_patch`: RFC 7396 merge-patch treats a null member as
+ * "delete this key", so a null would silently erase the stored
+ * preference instead of setting it. No field is nullable today and the
+ * patch schema rejects null outright; this is the second lock, so a
+ * future nullable field cannot turn a save into a deletion by accident.
+ * Clearing a preference, if it is ever wanted, gets an explicit verb.
+ */
+export function stripNullPatchValues<T>(patch: T): T {
+    if (Array.isArray(patch)) {
+        const items: unknown[] = patch;
+        return items.map((v: unknown) => stripNullPatchValues(v)) as T;
+    }
+    if (patch === null || typeof patch !== 'object') return patch;
+    const out: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(patch as Record<string, unknown>)) {
+        if (value === null) continue;
+        out[key] = stripNullPatchValues(value);
+    }
+    return out as T;
+}
+
+/**
  * All fields optional - used by PATCH to support partial updates.
  *
  * Built from the unwrapped fields, NOT from `.partial()`: zod keeps a field's

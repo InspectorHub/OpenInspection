@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { createFakePrefs } from '../../../packages/field-ui/src/testing/fake-data-source';
-import { InspectionPrefsSchema, InspectionPrefsPatchSchema, DEFAULT_INSPECTION_PREFS } from '../../../server/lib/validations/inspection-prefs.schema';
+import { InspectionPrefsSchema, InspectionPrefsPatchSchema, DEFAULT_INSPECTION_PREFS, stripNullPatchValues } from '../../../server/lib/validations/inspection-prefs.schema';
 import { DEFAULT_AGENT_REPAIR_ACCESS, resolveAgentRepairAccess } from '../../../server/lib/people/agent-repair-access';
 import { resolveReportLinkTtl } from '../../../server/lib/report-link-ttl';
 import { DEFAULT_INSPECTION_PREFS as FIELD_UI_DEFAULT_PREFS } from '../../../packages/field-ui/src/hooks/useInspectionPrefs';
@@ -175,5 +175,27 @@ describe('reportLinkTtl default has ONE answer in every layer', () => {
 
     it('an explicit never is still a choice and survives', () => {
         expect(InspectionPrefsSchema.parse({ cloneDefault: 'rating_notes', autoAdvanceDelayMs: 200, pinnedTagIds: [], reportLinkTtl: 'never' }).reportLinkTtl).toBe('never');
+    });
+});
+
+describe('null never reaches json_patch (RFC 7396 deletes the key)', () => {
+    it('the patch schema rejects null for every field', () => {
+        for (const field of Object.keys(InspectionPrefsPatchSchema.shape)) {
+            expect(InspectionPrefsPatchSchema.safeParse({ [field]: null }).success, field).toBe(false);
+        }
+    });
+
+    it('stripNullPatchValues removes nulls recursively, keeping real values', () => {
+        // Defence in depth for a future nullable field: even if the schema
+        // one day admits null, the merge must not turn it into a key
+        // deletion. Clearing a preference needs an explicit verb, not null.
+        expect(stripNullPatchValues({
+            mobileRatingMode: 'inline',
+            reportLinkTtl: { count: null, unit: 'years' },
+            agentRepairAccess: null,
+        })).toEqual({
+            mobileRatingMode: 'inline',
+            reportLinkTtl: { unit: 'years' },
+        });
     });
 });

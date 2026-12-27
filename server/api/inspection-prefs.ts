@@ -18,6 +18,7 @@ import { ReportLinkTtlSchema } from '../lib/validations/report-link-ttl.schema';
 import {
     InspectionPrefsSchema,
     InspectionPrefsPatchSchema,
+    stripNullPatchValues,
     withDefaults,
 } from '../lib/validations/inspection-prefs.schema';
 
@@ -169,7 +170,8 @@ app.openapi(patchRoute, async (c) => {
     // had just restricted. json_patch applies only the supplied fields
     // to whatever is stored when the update runs. Split storage:
     // requireDefectFields → its own column, and only when supplied.
-    const { requireDefectFields, ...jsonPatch } = patch;
+    // Nulls never reach json_patch: RFC 7396 would delete the key.
+    const { requireDefectFields, ...jsonPatch } = stripNullPatchValues(patch);
     const set: Record<string, unknown> = {};
     if (Object.keys(jsonPatch).length > 0) {
         set.inspectionPrefs = sql`json_patch(coalesce(${tenantConfigs.inspectionPrefs}, '{}'), ${JSON.stringify(jsonPatch)})`;

@@ -280,7 +280,7 @@ export function useEditorInteraction(ctx: {
 
   // Rating and Undo in Speed mode (every write goes through `commitRating`); see the hook for the queue rules.
   const { speedRate, undoSpeedRating, restoreRating, finishedItem, pendingUndo, setPendingUndo, paused, speedContinue, speedSkip, speedIgnore, speedCollapseForm, speedExpandForm, clearPause } = useSpeedRating({
-  state, commitRating, doc: writeDoc, activeUnitId,
+  state, commitRating, doc: writeDoc, activeUnitId, writesReady: findings.ready,
   onUndoUnavailable: () => dataSource.notify(m.editor_speedmode_undo_unavailable(), "error"),
   // Rating-model scheme v11.6, §3 — [Ignore] persists per item per
   // inspection in the collab doc (same flags the ordinary editor uses).

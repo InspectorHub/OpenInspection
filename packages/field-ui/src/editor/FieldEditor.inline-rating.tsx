@@ -62,7 +62,11 @@ export function useInlineRating(ctx: {
   // of being silently dropped with the form. The unit is part of the key:
   // the same item in another unit is another result, and its pause starts
   // empty rather than offering the first unit's words to submit there.
-  const [defectDrafts, setDefectDrafts] = useState<Record<string, SpeedDefectDraft>>({});
+  // A ref, not state: a keystroke in the defect form must not re-render
+  // the whole editor tree. The pause area echoes typing from its own
+  // local state and reports each change here for storage; the stored
+  // draft is read back only when a pause (re)mounts.
+  const defectDraftsRef = useRef<Record<string, SpeedDefectDraft>>({});
   // Opening Speed Mode (or the report turning read-only) takes the screen:
   // an inline pause or toast left behind it would act on a list nobody is
   // looking at any more. The leave-defect prompt goes with them: left
@@ -180,27 +184,27 @@ export function useInlineRating(ctx: {
     const draftKey = `${activeUnitId ?? ""}:${args.sectionId}:${args.itemId}`;
     return (
       <SpeedModeInlineArea
-        key={args.itemId}
+        key={draftKey}
         itemId={args.itemId}
         kind={args.kind}
         formOpen={args.formOpen}
         showSkip={args.showSkip}
         customDefects={customDefects}
         defectCategories={defectCategories}
-        defectDraft={defectDrafts[draftKey] ?? EMPTY_DEFECT_DRAFT}
-        onDefectDraftChange={(draft) => setDefectDrafts((prev) => ({ ...prev, [draftKey]: draft }))}
+        defectDraft={defectDraftsRef.current[draftKey] ?? EMPTY_DEFECT_DRAFT}
+        onDefectDraftChange={(draft) => {
+          if (draft === null) delete defectDraftsRef.current[draftKey];
+          else defectDraftsRef.current[draftKey] = draft;
+        }}
         onAddCustomDefect={(input) => {
           // Forwarded and spread WHOLE — never destructured (same rule as
           // the ordinary editor's defect form: a dropped field is a lost `trade`).
           const d = makeCustomDefect(input);
           if (d) {
             findings.addCustomDefect(args.sectionId, args.itemId, { ...d, comment: d.comment ?? "" });
-            // Submitted: the stored draft has done its job.
-            setDefectDrafts((prev) => {
-              const next = { ...prev };
-              delete next[draftKey];
-              return next;
-            });
+            // Submitted: the stored draft has done its job. The form's
+            // reset also reports null, which deletes the same key.
+            delete defectDraftsRef.current[draftKey];
           }
         }}
         onToggleCustomDefect={(customId, included) => findings.toggleCustomDefect(args.sectionId, args.itemId, customId, included)}

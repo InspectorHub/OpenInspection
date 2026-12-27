@@ -77,6 +77,7 @@ describe("RatingSegment", () => {
     fireEvent.keyDown(tile, { key: "ArrowDown", altKey: true });
     fireEvent.keyDown(tile, { key: "ArrowRight", ctrlKey: true });
     fireEvent.keyDown(tile, { key: "ArrowRight", metaKey: true });
+    fireEvent.keyDown(tile, { key: "ArrowRight", shiftKey: true });
     expect(onChange).not.toHaveBeenCalled();
   });
 

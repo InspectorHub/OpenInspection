@@ -29,7 +29,7 @@ const LEVELS = [
   { id: "def", label: "Def", severity: "significant", isDefect: true, pausesAdvance: true },
 ];
 
-function setup(opts: { activeUnitId?: string | null; noDoc?: boolean; onUndoUnavailable?: () => void; results?: Record<string, Record<string, unknown>>; onIgnore?: (itemId: string, kind: "defect" | "monitor") => void } = {}) {
+function setup(opts: { activeUnitId?: string | null; noDoc?: boolean; writesReady?: boolean; onUndoUnavailable?: () => void; results?: Record<string, Record<string, unknown>>; onIgnore?: (itemId: string, kind: "defect" | "monitor") => void } = {}) {
   const doc = new Y.Doc();
   const writes: unknown[][] = [];
   const results = opts.results ?? {};
@@ -47,7 +47,7 @@ function setup(opts: { activeUnitId?: string | null; noDoc?: boolean; onUndoUnav
         setDirty: () => {},
       };
       const commitRating = (sid: string, id: string, r: string | null) => { writes.push([sid, id, r]); };
-      return { state, api: useSpeedRating({ state, commitRating, doc: opts.noDoc ? null : doc, activeUnitId, onUndoUnavailable: opts.onUndoUnavailable, onIgnore: opts.onIgnore }) };
+      return { state, api: useSpeedRating({ state, commitRating, doc: opts.noDoc ? null : doc, activeUnitId, writesReady: opts.writesReady, onUndoUnavailable: opts.onUndoUnavailable, onIgnore: opts.onIgnore }) };
     },
     { initialProps: { activeUnitId: opts.activeUnitId ?? null } },
   );
@@ -256,5 +256,25 @@ describe("useSpeedRating", () => {
     act(() => { hook.result.current.api.speedRate(2); });
     act(() => { hook.result.current.state.setSpeedMode(false); });
     expect(hook.result.current.api.paused).toBeNull();
+  });
+
+  it("Undo before first sync queues the restore instead of dropping it on the expected-current check", () => {
+    // Pre-sync the rating write only queued: neither doc nor state carries
+    // it yet, so expectedCurrent cannot match. The restore must queue
+    // behind it (queue order makes the previous value win on flush), not
+    // silently vanish with the toast.
+    const { hook, writes } = setup({ writesReady: false });
+    let restored = false;
+    act(() => { restored = hook.result.current.api.restoreRating("i1", null, null, "ok"); });
+    expect(restored).toBe(true);
+    expect(writes).toEqual([["s1", "i1", null]]);
+  });
+
+  it("Undo after sync still refuses to overwrite a superseding rating", () => {
+    const { hook, writes } = setup({ writesReady: true, results: { i1: { rating: "def" } } });
+    let restored = true;
+    act(() => { restored = hook.result.current.api.restoreRating("i1", null, null, "ok"); });
+    expect(restored).toBe(false);
+    expect(writes).toEqual([]);
   });
 });

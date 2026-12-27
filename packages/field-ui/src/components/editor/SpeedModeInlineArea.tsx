@@ -85,7 +85,9 @@ export interface SpeedModeInlineAreaProps {
    * local state, reset per item — the pre-existing host contract.
    */
   defectDraft?: SpeedDefectDraft;
-  onDefectDraftChange?: (draft: SpeedDefectDraft) => void;
+  /** The draft as typed, or null when it is submitted/cancelled and the
+   *  host store entry must go (never an empty draft left behind). */
+  onDefectDraftChange?: (draft: SpeedDefectDraft | null) => void;
 }
 
 const addPhotoIcon = (
@@ -124,38 +126,50 @@ export function SpeedModeInlineArea({
 }: SpeedModeInlineAreaProps) {
   // The defect form is a draft until Add: keep it across a kind switch
   // (Defect → Monitor → Defect) and only reset it for a new item.
-  const [localTitle, setLocalTitle] = useState("");
-  const [localComment, setLocalComment] = useState("");
+  const [localTitle, setLocalTitle] = useState(defectDraft?.title ?? "");
+  const [localComment, setLocalComment] = useState(defectDraft?.comment ?? "");
   // User decision 2026-12-06 — this form only exists for the Defect
   // pause ("Paused for a defect note"), i.e. the Defect-prompt flow, so
   // its category defaults to Safety: only `safety` drives the report
   // summary among the seed categories, and a prompt note must clear the
   // item's pending state. The global custom-defect default stays
   // `recommendation` (makeCustomDefect); only this flow overrides it.
-  const [localCategory, setLocalCategory] = useState<CustomDefectCategory>("safety");
-  const [localTrade, setLocalTrade] = useState<DefectTrade | "">("");
-  // A host that passes `defectDraft` owns the words per item, so they
-  // survive this area unmounting; the local state above is the fallback
-  // for hosts that do not, reset per item as before.
-  const draft: SpeedDefectDraft = defectDraft ?? {
+  const [localCategory, setLocalCategory] = useState<CustomDefectCategory>(defectDraft?.category ?? "safety");
+  const [localTrade, setLocalTrade] = useState<DefectTrade | "">(defectDraft?.trade ?? "");
+  // The words render from local state, seeded from the host's stored
+  // draft at mount. The host keeps its store in a ref so a keystroke
+  // never re-renders the editor tree around this area; `defectDraft`
+  // therefore stays at its mount value while typing, and the local echo
+  // is what the field shows. Every change is reported up for storage,
+  // so unmounting (another row, a mode or unit switch) loses nothing.
+  const draft: SpeedDefectDraft = {
     title: localTitle, comment: localComment, category: localCategory, trade: localTrade,
   };
   const { title, comment, category, trade } = draft;
-  const updateDraft = (patch: Partial<SpeedDefectDraft>) => {
-    const next = { ...draft, ...patch };
-    onDefectDraftChange?.(next);
+  const applyDraft = (next: SpeedDefectDraft) => {
     setLocalTitle(next.title);
     setLocalComment(next.comment);
     setLocalCategory(next.category);
     setLocalTrade(next.trade);
   };
+  const updateDraft = (patch: Partial<SpeedDefectDraft>) => {
+    const next = { ...draft, ...patch };
+    applyDraft(next);
+    onDefectDraftChange?.(next);
+  };
   const setTitle = (v: string) => updateDraft({ title: v });
   const setComment = (v: string) => updateDraft({ comment: v });
   const setCategory = (v: CustomDefectCategory) => updateDraft({ category: v });
   const setTrade = (v: DefectTrade | "") => updateDraft({ trade: v });
-  const resetDraft = () => updateDraft({ ...EMPTY_DEFECT_DRAFT });
+  // Submitted or cancelled: clear the field AND the host entry (null),
+  // never an empty draft rewritten into the store.
+  const resetDraft = () => {
+    applyDraft({ ...EMPTY_DEFECT_DRAFT });
+    onDefectDraftChange?.(null);
+  };
   useEffect(() => {
-    if (!defectDraft) resetDraft();
+    // A new item in the same mount: seed from its stored draft (or empty).
+    applyDraft(defectDraft ?? { ...EMPTY_DEFECT_DRAFT });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [itemId]);
 
@@ -166,8 +180,15 @@ export function SpeedModeInlineArea({
   const notesDraftRef = useRef(notesDraft);
   notesDraftRef.current = notesDraft;
   const committedRef = useRef(notes);
+  // Bound when the pause opened (per item), NOT the latest render's:
+  // a unit switch re-renders with findings rebound to the new unit
+  // before the parent effect closes the pause, and the unmount cleanup
+  // below would otherwise commit this unit's typed notes into that one.
   const onNotesCommitRef = useRef(onNotesCommit);
-  onNotesCommitRef.current = onNotesCommit;
+  useEffect(() => {
+    onNotesCommitRef.current = onNotesCommit;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [itemId]);
   useEffect(() => {
     setNotesDraft(notes);
     committedRef.current = notes;
