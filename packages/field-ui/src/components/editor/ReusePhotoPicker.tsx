@@ -20,7 +20,7 @@ export interface ReusePhotoGroup {
 }
 
 /** The copy endpoint takes at most ten entries per call. */
-export const MAX_REUSE_PHOTOS = 10;
+const MAX_REUSE_PHOTOS = 10;
 
 /**
  * Pick photos already taken in this inspection to reference from another item or defect row.

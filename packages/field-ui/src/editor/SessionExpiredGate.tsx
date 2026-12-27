@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { Button } from "@core/shared-ui";
+import { useEffect, useRef, useState } from "react";
+import { Button, useDialogBehavior } from "@core/shared-ui";
 import { useFieldDataSource } from "../context";
 import { m } from "../i18n";
 
@@ -12,10 +12,16 @@ import { m } from "../i18n";
 export function SessionExpiredGate() {
   const dataSource = useFieldDataSource();
   const [expired, setExpired] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
   useEffect(() => dataSource.auth?.onSessionExpired(() => setExpired(true)), [dataSource]);
+  // Focus trap + scroll lock from the shared overlay stack. Escape cannot
+  // dismiss this screen — signing in is the only way past it — so onClose
+  // deliberately does nothing.
+  useDialogBehavior(expired, () => {}, rootRef);
   if (!expired || !dataSource.auth) return null;
   return (
     <div
+      ref={rootRef}
       data-testid="session-expired-gate"
       role="alertdialog"
       aria-modal="true"
