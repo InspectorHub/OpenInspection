@@ -381,15 +381,20 @@ describe('release-please configuration', () => {
     expect(config['group-pull-request-title-pattern']).toBe('chore${scope}: release${component} npm packages');
   });
 
-  it('always-update refreshes all open Release PRs and the workflow is admin-dispatched only', () => {
+  it('always-update refreshes all open Release PRs and a merged Release PR auto-triggers the release', () => {
     // Without always-update, release-please only rewrites an existing PR when
     // its release notes change, leaving .release-please-manifest.json skewed
     // across the app PR and the combined npm PR (#625 after #676). Rewriting
-    // every PR branch re-triggers CI, so the workflow has no push trigger.
+    // every PR branch pushes to Release PR branches, not main, so it cannot loop.
+    // Maintainers dispatch once to open/refresh the PR; merging it lands a
+    // release-please merge commit on main that triggers the second run to cut
+    // the tag and dispatch publish-*.yml.
     expect(config['always-update']).toBe(true);
     const rp = loadWorkflow('release-please.yml');
-    expect(Object.keys(rp.on)).toEqual(['workflow_dispatch']);
-    expect(rp.on.push).toBeUndefined();
+    expect(Object.keys(rp.on)).toEqual(['workflow_dispatch', 'push']);
+    expect(rp.on.push).toEqual({ branches: ['main'] });
+    expect(rp.jobs['release-please'].if).toContain('release-please--branches--main');
+    expect(rp.jobs['release-please'].if).toContain('workflow_dispatch');
     expect(rp.concurrency).toEqual({ group: 'release-please-${{ github.ref }}', 'cancel-in-progress': false });
     expect(rp.jobs['release-please'].environment).toBe('release');
   });
