@@ -39,6 +39,8 @@ process.env.SEED_E2E = '1';
 // --var below in case a real .dev.vars carries it.
 process.env.WRANGLER_CONFIG = 'wrangler.jsonc';
 
+const baseWebServer = Array.isArray(base.webServer) ? base.webServer[0] : base.webServer;
+
 export default defineConfig({
     ...base,
     reporter: [['list'], ['./tests/docs-shots/meta-reporter.ts']],
@@ -52,9 +54,9 @@ export default defineConfig({
     // ways that look like product bugs (send dialog never closes). A port
     // clash fails loudly instead, which is the honest outcome.
     webServer: {
-        ...base.webServer,
+        ...baseWebServer,
         reuseExistingServer: false,
-        command: `${base.webServer.command} --var APP_MODE:standalone`,
+        command: `${baseWebServer?.command} --var APP_MODE:standalone`,
     },
     testDir: './tests/docs-shots',
     testMatch: '**/*.shots.ts',
