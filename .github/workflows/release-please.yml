@@ -18,7 +18,8 @@ name: release-please
 # One manual dispatch is enough: an admin/maintainer dispatches this workflow
 # on `main` to open or refresh the Release PRs. Merging a Release PR lands a
 # commit on `main` whose subject is either `Merge pull request #... from
-# .../release-please--branches--main` or `chore(main): release ...` (squash),
+# InspectorHub/release-please--branches--main` (optionally with release-please's
+# `--components--<slug>` suffix) or `chore(main): release ...` (squash),
 # which automatically triggers a second run via the bounded `push` trigger
 # below to cut the tag and GitHub Release and dispatch the publish-*.yml
 # workflows. All other pushes to `main` skip the release job. (The `release`
@@ -40,8 +41,11 @@ permissions:
 
 jobs:
   # GitHub Actions expressions cannot extract a commit's first line, so check
-  # the subject in a cheap job instead of searching the whole message (whose
-  # body could quote a release marker in an ordinary commit or a revert).
+  # the subjects in a cheap job instead of searching whole messages (whose body
+  # could quote a release marker in an ordinary commit or a revert). Scan every
+  # commit in the push, not just head_commit: a merge queue batch can land the
+  # Release PR before the final commit. The real matcher lives in a script so
+  # tests can execute the exact production logic.
   check_subject:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
@@ -50,17 +54,14 @@ jobs:
     outputs:
       release: ${{ steps.subject.outputs.release }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - id: subject
         env:
-          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
-        run: |
-          set -euo pipefail
-          subject="${COMMIT_MESSAGE%%$'\n'*}"
-          case "$subject" in
-            'chore(main): release'*) echo 'release=true' >> "$GITHUB_OUTPUT" ;;
-            'Merge pull request #'*' from '*/release-please--branches--main*) echo 'release=true' >> "$GITHUB_OUTPUT" ;;
-            *) echo 'release=false' >> "$GITHUB_OUTPUT" ;;
-          esac
+          COMMITS_JSON: ${{ toJSON(github.event.commits) }}
+          HEAD_COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+        run: node scripts/check-release-push.mjs
 
   release-please:
     needs: check_subject
