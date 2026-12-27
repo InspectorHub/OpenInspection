@@ -208,6 +208,9 @@ export function PublishModal({ open, inspectionId, progress, status, publishErro
  <Modal
  open={open}
  onClose={onClose}
+ // The amendment summary is typed into this dialog. A tap outside the panel — especially when the iOS keyboard
+ // shifts the sheet — must not discard it: Close, Cancel and Escape remain the explicit ways out.
+ closeOnBackdropClick={false}
  title={m.editor_publish_title()}
  footer={
  <>

@@ -116,6 +116,16 @@ describe("Modal", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it("does not close on backdrop click when closeOnBackdropClick is false, but explicit controls still do", () => {
+    const { onClose } = renderModal({ closeOnBackdropClick: false });
+    fireEvent.click(screen.getByRole("dialog").parentElement as HTMLElement);
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByLabelText("Close"));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
   it("keeps focus stable when the parent re-renders with a new onClose identity", () => {
     // Real callers pass an inline arrow fn as onClose, so its identity changes on
     // every parent re-render. The focus effect must NOT re-run on those renders —

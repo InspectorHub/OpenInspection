@@ -14,11 +14,18 @@ interface ModalProps {
    * Without it the first focusable — the header close button — is focused.
    */
   initialFocusRef?: React.RefObject<HTMLElement | null>;
+  /**
+   * Whether a click on the dim backdrop closes the dialog. Defaults to true.
+   * Dialogs holding unsaved typed input set this to false so a stray tap outside
+   * the panel (e.g. while the iOS keyboard shifts the sheet) cannot discard the
+   * draft; the header Close, an explicit Cancel, and Escape still call `onClose`.
+   */
+  closeOnBackdropClick?: boolean;
 }
 
 const sizeClasses = { sm: "max-w-sm", md: "max-w-md", lg: "max-w-lg", xl: "max-w-xl" };
 
-export function Modal({ open, onClose, title, size = "md", children, footer, initialFocusRef }: ModalProps) {
+export function Modal({ open, onClose, title, size = "md", children, footer, initialFocusRef, closeOnBackdropClick = true }: ModalProps) {
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
 
@@ -31,7 +38,7 @@ export function Modal({ open, onClose, title, size = "md", children, footer, ini
     <div
       className="fixed inset-x-0 top-0 bottom-[var(--keyboard-height,0px)] z-50 flex items-end sm:items-center justify-center sm:p-4 bg-ih-backdrop"
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (closeOnBackdropClick && e.target === e.currentTarget) onClose();
       }}
     >
       <div
