@@ -1,62 +1,27 @@
-import { useState, useRef, type KeyboardEvent, type ReactNode } from "react";
-import { Button, IconButton, MenuItem, Popover, SegmentedControl } from "@core/shared-ui";
+import { useState, useRef } from "react";
+import { Button } from "@core/shared-ui";
 import type { EditorMode } from "./editor-mode";
 import { useSortableReorder } from "./useSortableReorder";
 import { InlineRename } from "./InlineRename";
 import { findingKey } from "../../hooks/findings/shared";
 import type { EditorGroup } from "../../shared/statutory-groups";
 import { m } from "../../i18n";
-import { itemDepths, outlineNumbers, subtreeOf, MAX_ITEM_DEPTH } from "../../shared/template-hierarchy";
+import { itemDepths, outlineNumbers, subtreeOf } from "../../shared/template-hierarchy";
 import { useItemRowMenu } from "../../hooks/useItemRowMenu";
 import { ItemRowIndent } from "./ItemRowIndent";
+import { slotHeadings } from "./slot-headings";
+import { ItemRowMenu, REVEAL } from "./ItemRowMenu";
 import { ratingDot } from "./rating-dot";
 import { ItemSubtreeDeleteModal, type PendingSubtreeDelete } from "./ItemSubtreeDeleteModal";
-import { RatingSegment, ratingToneForSeverity, type RatingOption } from "./RatingSegment";
+import type { ItemRatingWords } from "../../shared/rating-levels";
 import {
-  hasRatingCustom,
-  resolveItemLevels,
-  type EditorRatingLevel,
-  type ItemRatingWords,
-} from "../../shared/rating-levels";
+  InlineRatingRow,
+  MobileRatingHeader,
+  useUpNextItem,
+  type MobileRatingListProps,
+} from "./MobileRatingList";
 
-// Handle + ⋯ occupy reserved flex slots so they never cover the item number,
-// label, or rating dot. Desktop reveals on hover; touch always shows them.
-// Opacity, not visibility: a visibility:hidden ⋯ cannot take focus, so closing the confirm
-// dialog it opened (no hover, focus not in the row) could not hand focus back to it.
-const REVEAL = "opacity-0 group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100 has-[[aria-expanded=true]]:opacity-100";
-
-// Keys typed in the portaled menu are not the row's, so the row's Alt+Arrow / F2 handler
-// must not see them. Escape and Tab stay: stopping them also stops the native event before
-// the window-level layer handler (Escape) and the dialog trap (Tab).
-function stopMenuKeys(e: KeyboardEvent) {
-  if (e.key !== "Escape" && e.key !== "Tab") e.stopPropagation();
-}
-
-/**
- * Mobile list rating beside Speed Mode. Present only on the touch layouts
- * (phone checklist, tablet pane, phone Items drawer) in fill mode outside
- * batch selection; absent — desktop, author mode, read-only, an older
- * host — the list renders exactly as it always has. `mode` is the
- * remembered preference: 'speed' is the plain checklist (Speed Mode's own
- * entry points are unchanged), 'inline' expands each rich row with its
- * rating levels. The layered Next under the switch walks this section
- * first (the Up next marker), then the whole report (`nextSection`).
- */
-export interface MobileRatingListProps {
-  mode: "inline" | "speed";
-  onModeChange: (mode: "inline" | "speed") => void;
-  /** The template's rating levels (ratingSystem); per-item overrides resolve against these, row by row. */
-  levels: EditorRatingLevel[];
-  onRate: (itemId: string, rating: string) => void;
-  /** Extra content under a row in inline mode (the defect/monitor pause area, the leave-defect prompt). */
-  renderItemExtra?: (itemId: string) => ReactNode;
-  /** The next section with unrated items, once this section is done. Null when there is none. */
-  nextSection?: { title: string; unrated: number; onOpen: () => void } | null;
-  /** This section still has unrated items, but search/filter hides every one of them. */
-  sectionHasHiddenUnrated?: boolean;
-  /** Every rated item in the report is rated. */
-  allRated?: boolean;
-}
+export type { MobileRatingListProps } from "./MobileRatingList";
 
 interface SharedItemListProps {
   mode: EditorMode;
@@ -136,42 +101,6 @@ interface SharedItemListProps {
   mobileRating?: MobileRatingListProps;
 }
 
-/**
- * itemId -> the slot heading to print above it, and the group it closes.
- *
- * Position is decided by where the items SIT IN THE LIST, never by the order the
- * declaration happens to list a slot's fields. A declaration's bindings are a
- * map; their insertion order says nothing about the section. Anchoring to "the
- * slot's first field as written" puts the heading one row off, and one row off
- * is a heading that claims the panel above it is the Second one. Found in the
- * browser, not by a fixture whose bindings happened to be in a helpful order.
- */
-function slotHeadings(
-  groups: readonly EditorGroup[] | undefined,
-  items: ReadonlyArray<{ id: string }>,
-) {
-  const heading = new Map<string, { slotLabel: string }>();
-  const closes = new Map<string, EditorGroup>();
-  const position = new Map(items.map((item, i) => [item.id, i]));
-  const earliest = (ids: string[]) =>
-    ids.filter((id) => position.has(id))
-       .sort((a, b) => (position.get(a) as number) - (position.get(b) as number));
-
-  for (const group of groups ?? []) {
-    let lastPresent: string | null = null;
-    for (const slot of group.slots) {
-      const present = earliest(Object.values(slot.fields));
-      if (present.length === 0) continue;
-      heading.set(present[0], { slotLabel: slot.label });
-      lastPresent = present[present.length - 1];
-    }
-    // Only the LAST printed slot closes the group: the add belongs after every
-    // slot the form prints, not after each one.
-    if (lastPresent) closes.set(lastPresent, group);
-  }
-  return { heading, closes };
-}
-
 const PANE_SELECTED = "bg-ih-primary-tint border-l-[3px] border-ih-primary font-bold text-ih-primary-text";
 export function ItemList({
   mode,
@@ -235,21 +164,7 @@ export function ItemList({
   // outside a batch — whatever the host passed.
   const ratingSwitch = mode === "fill" && !batchMode ? mobileRating : undefined;
   const inlineRating = ratingSwitch?.mode === "inline" ? ratingSwitch : undefined;
-  // Up next: the first unrated rich item THIS list is showing. The list
-  // arrives already searched/filtered, so the marker can never point at a
-  // row the inspector cannot see; unrated rows hidden by the filter are
-  // named by the header line instead (`sectionHasHiddenUnrated`).
-  const upNextItem = inlineRating
-    ? items.find((item) => item.type === "rich" && !scopedResult(item.id).rating)
-    : undefined;
-  const rowRefs = useRef(new Map<string, HTMLDivElement>());
-  const scrollToItem = (itemId: string) => {
-    const row = rowRefs.current.get(itemId);
-    row?.scrollIntoView({ block: "center", behavior: "smooth" });
-    // Land on the row's rating group (its checked tile, or the first) so
-    // the next tap or keypress rates the item Up next named.
-    row?.querySelector<HTMLElement>('[role="radio"][tabindex="0"]')?.focus({ preventScroll: true });
-  };
+  const { upNextItem, rowRefs, scrollToItem } = useUpNextItem(inlineRating, items, scopedResult);
 
   // Drag-to-reorder (desktop: grab the handle; touch: 500ms long-press).
   // Available in both fill and author modes; disabled during batch-select and
@@ -268,44 +183,12 @@ export function ItemList({
           Mode (the plain checklist; choosing it opens Speed Mode). The
           choice is remembered by the host in the inspection prefs. */}
       {ratingSwitch && (
-        <div className="px-2 pt-2">
-          <SegmentedControl
-            size="md"
-            ariaLabel={m.editor_rating_mode_aria()}
-            className="flex w-full [&>button]:min-h-11 [&>button]:touch-manipulation"
-            options={[
-              { value: "inline", label: m.editor_rating_mode_list() },
-              { value: "speed", label: m.editor_rating_mode_speed() },
-            ]}
-            value={ratingSwitch.mode}
-            onChange={(value) => ratingSwitch.onModeChange(value === "inline" ? "inline" : "speed")}
-          />
-          {inlineRating && (
-            <div className="pt-2 text-[13px]">
-              {upNextItem ? (
-                <button
-                  type="button"
-                  onClick={() => scrollToItem(upNextItem.id)}
-                  className="min-h-11 w-full touch-manipulation rounded-lg border border-ih-border bg-ih-bg-card px-3 text-left font-bold text-ih-primary-text"
-                >
-                  {m.editor_inline_up_next_item({ label: upNextItem.label })}
-                </button>
-              ) : inlineRating.sectionHasHiddenUnrated ? (
-                <p className="px-1 py-2 text-ih-fg-3">{m.editor_inline_hidden_unrated()}</p>
-              ) : inlineRating.nextSection ? (
-                <button
-                  type="button"
-                  onClick={inlineRating.nextSection.onOpen}
-                  className="min-h-11 w-full touch-manipulation rounded-lg border border-ih-border bg-ih-bg-card px-3 text-left font-bold text-ih-primary-text"
-                >
-                  {m.editor_inline_next_section({ section: inlineRating.nextSection.title, count: inlineRating.nextSection.unrated })}
-                </button>
-              ) : inlineRating.allRated ? (
-                <p className="px-1 py-2 font-bold text-ih-fg-2">{m.editor_speedmode_all_rated()}</p>
-              ) : null}
-            </div>
-          )}
-        </div>
+        <MobileRatingHeader
+          ratingSwitch={ratingSwitch}
+          inlineRating={inlineRating}
+          upNextItem={upNextItem}
+          onUpNext={scrollToItem}
+        />
       )}
 
       {/* Item list */}
@@ -317,13 +200,7 @@ export function ItemList({
           const openSlot = slotHeading.get(item.id);
           const closingGroup = groupClosedBy.get(item.id);
           const isUpNext = upNextItem?.id === item.id;
-          // This row's own levels: the template ratingSystem, or the item's
-          // override words resolved against it (same resolver as the item
-          // editor and Speed Mode, so a word means the same in every row).
-          const inlineLevels = inlineRating && item.type === "rich"
-            ? resolveItemLevels(inlineRating.levels, item)
-            : null;
-          const inlineCustom = inlineLevels ? hasRatingCustom(item) : false;
+          const inlineLevels = Boolean(inlineRating && item.type === "rich");
           return (
             <div key={`wrap-${item.id}`}>
             {openSlot && (
@@ -436,87 +313,28 @@ export function ItemList({
                 </button>
               )}
 
-              {/* Reserved ⋯ slot — own column, never overlaps the rating dot. */}
               {structuralEditing && !batchMode && (
-                <div className={`shrink-0 w-6 pointer-coarse:min-w-11 flex items-center justify-center ${REVEAL}`}>
-                  <IconButton
-                    onClick={(e) => { e.stopPropagation(); menuAnchorRef.current = e.currentTarget; openItemMenu(item.id); }}
-                    size="sm"
-                    className="w-6 h-6 pointer-coarse:min-w-11 pointer-coarse:min-h-11 text-ih-fg-4 hover:text-ih-fg-2"
-                    aria-label={m.editor_shared_edit_label({ label: item.label })}
-                    aria-haspopup="true"
-                    aria-expanded={menuItemId === item.id}
-                  >
-                    <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" /></svg>
-                  </IconButton>
-                  <Popover open={menuItemId === item.id} onClose={closeItemMenu} anchorRef={menuAnchorRef} align="right" anchorToggles portal panelRole="presentation">
-                      {/* stopPropagation: React events bubble through the portal to the row's
-                          Alt+Arrow / F2 handler; keys typed in the menu are not the row's. */}
-                      <div role="menu" className="w-36 py-1 text-[12px]" onKeyDown={stopMenuKeys}>
-                        {onRenameItem && (
-                          <MenuItem onClick={(e) => { e.stopPropagation(); closeItemMenu(); setEditingId(item.id); }}>{m.editor_shared_menu_rename()}</MenuItem>
-                        )}
-                        {onDuplicateItem && (
-                          <MenuItem onClick={(e) => { e.stopPropagation(); closeItemMenu(); onDuplicateItem(item.id); }}>{m.editor_shared_menu_duplicate()}</MenuItem>
-                        )}
-                        {onCustomizeRating && item.type === "rich" && (
-                          <MenuItem onClick={(e) => { e.stopPropagation(); closeItemMenu(); onCustomizeRating(item.id); }}>{m.editor_shared_menu_customize_rating()}</MenuItem>
-                        )}
-                        {/* At the cap: DISABLED and says why. Omitting it —
-                            the previous behaviour — leaves the author
-                            comparing one row's menu against another's to infer
-                            a rule nothing states. Still HIDDEN in a grouped
-                            template, because there the answer is "not in this
-                            kind of template at all": a free item reaches no
-                            binding, so what is typed into it never arrives on
-                            the authority's form. */}
-                        {onAddSubItem && !grouped && (
-                          (depths.get(item.id) ?? 0) < MAX_ITEM_DEPTH - 1 ? (
-                            <MenuItem onClick={(e) => { e.stopPropagation(); closeItemMenu(); onAddSubItem(item.id); }}>{m.editor_shared_add_sub_item()}</MenuItem>
-                          ) : (
-                            <MenuItem disabled aria-disabled="true">{m.editor_shared_add_sub_item_at_cap()}</MenuItem>
-                          )
-                        )}
-                        {onMoveItem && fullIdx > 0 && (
-                          <MenuItem onClick={(e) => { e.stopPropagation(); closeItemMenu(); onMoveItem(item.id, -1); }}>{m.editor_shared_menu_move_up()}</MenuItem>
-                        )}
-                        {onMoveItem && fullIdx < items.length - 1 && (
-                          <MenuItem onClick={(e) => { e.stopPropagation(); closeItemMenu(); onMoveItem(item.id, 1); }}>{m.editor_shared_menu_move_down()}</MenuItem>
-                        )}
-                        {onDeleteItem && (
-                          <MenuItem tone="danger" onClick={(e) => { e.stopPropagation(); closeItemMenu(); requestDelete(item.id, item.label); }}>{m.common_delete()}</MenuItem>
-                        )}
-                      </div>
-                  </Popover>
-                </div>
+                <ItemRowMenu
+                  item={item}
+                  open={menuItemId === item.id}
+                  anchorRef={menuAnchorRef}
+                  onOpen={() => openItemMenu(item.id)}
+                  onClose={closeItemMenu}
+                  grouped={grouped}
+                  depth={depths.get(item.id) ?? 0}
+                  index={fullIdx}
+                  itemCount={items.length}
+                  onRename={onRenameItem ? () => setEditingId(item.id) : undefined}
+                  onDuplicate={onDuplicateItem ? () => onDuplicateItem(item.id) : undefined}
+                  onCustomizeRating={onCustomizeRating ? () => onCustomizeRating(item.id) : undefined}
+                  onAddSubItem={onAddSubItem ? () => onAddSubItem(item.id) : undefined}
+                  onMove={onMoveItem ? (dir) => onMoveItem(item.id, dir) : undefined}
+                  onDelete={onDeleteItem ? () => requestDelete(item.id, item.label) : undefined}
+                />
               )}
               </div>
-              {/* Mobile list rating: this row's levels, full words wrapping
-                  (never an abbreviation), each tile a 56px touch target so a
-                  gloved tap lands on one level of one row. A custom item's
-                  group is outlined and badged, as in Speed Mode, because
-                  inspectors tap by position. */}
               {inlineRating && inlineLevels && (
-                <div className="px-3 pb-3">
-                  <div className={inlineCustom ? "rounded-xl border-2 border-ih-primary/60 bg-ih-primary-tint/40 p-2" : undefined}>
-                    <RatingSegment
-                      ratings={inlineLevels.map((level): RatingOption => ({
-                        value: level.id,
-                        label: level.label ?? level.name ?? level.id,
-                        tone: ratingToneForSeverity(level.severity),
-                      }))}
-                      value={typeof result.rating === "string" && result.rating ? result.rating : null}
-                      onChange={(rating) => inlineRating.onRate(item.id, rating)}
-                      size="touch"
-                      ariaLabel={m.editor_inline_rating_aria({ label: item.label })}
-                      className="grid grid-cols-[repeat(auto-fit,minmax(6rem,1fr))] gap-2"
-                    />
-                    {inlineCustom && (
-                      <p className="mt-2 text-[11px] font-bold text-ih-fg-3">{m.editor_item_custom_badge()}</p>
-                    )}
-                  </div>
-                  {inlineRating.renderItemExtra?.(item.id)}
-                </div>
+                <InlineRatingRow inlineRating={inlineRating} item={item} rating={result.rating} />
               )}
             </div>
             {closingGroup && onAddGroupInstance && (
