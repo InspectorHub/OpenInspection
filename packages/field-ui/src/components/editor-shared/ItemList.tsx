@@ -1,5 +1,5 @@
-import { useState, useRef, type KeyboardEvent } from "react";
-import { Button, IconButton, MenuItem, Popover } from "@core/shared-ui";
+import { useState, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { Button, IconButton, MenuItem, Popover, SegmentedControl } from "@core/shared-ui";
 import type { EditorMode } from "./editor-mode";
 import { useSortableReorder } from "./useSortableReorder";
 import { InlineRename } from "./InlineRename";
@@ -11,6 +11,13 @@ import { useItemRowMenu } from "../../hooks/useItemRowMenu";
 import { ItemRowIndent } from "./ItemRowIndent";
 import { ratingDot } from "./rating-dot";
 import { ItemSubtreeDeleteModal, type PendingSubtreeDelete } from "./ItemSubtreeDeleteModal";
+import { RatingSegment, ratingToneForSeverity, type RatingOption } from "./RatingSegment";
+import {
+  hasRatingCustom,
+  resolveItemLevels,
+  type EditorRatingLevel,
+  type ItemRatingWords,
+} from "../../shared/rating-levels";
 
 // Handle + ⋯ occupy reserved flex slots so they never cover the item number,
 // label, or rating dot. Desktop reveals on hover; touch always shows them.
@@ -25,6 +32,32 @@ function stopMenuKeys(e: KeyboardEvent) {
   if (e.key !== "Escape" && e.key !== "Tab") e.stopPropagation();
 }
 
+/**
+ * Mobile list rating beside Speed Mode. Present only on the touch layouts
+ * (phone checklist, tablet pane, phone Items drawer) in fill mode outside
+ * batch selection; absent — desktop, author mode, read-only, an older
+ * host — the list renders exactly as it always has. `mode` is the
+ * remembered preference: 'speed' is the plain checklist (Speed Mode's own
+ * entry points are unchanged), 'inline' expands each rich row with its
+ * rating levels. The layered Next under the switch walks this section
+ * first (the Up next marker), then the whole report (`nextSection`).
+ */
+export interface MobileRatingListProps {
+  mode: "inline" | "speed";
+  onModeChange: (mode: "inline" | "speed") => void;
+  /** The template's rating levels (ratingSystem); per-item overrides resolve against these, row by row. */
+  levels: EditorRatingLevel[];
+  onRate: (itemId: string, rating: string) => void;
+  /** Extra content under a row in inline mode (the defect/monitor pause area, the leave-defect prompt). */
+  renderItemExtra?: (itemId: string) => ReactNode;
+  /** The next section with unrated items, once this section is done. Null when there is none. */
+  nextSection?: { title: string; unrated: number; onOpen: () => void } | null;
+  /** This section still has unrated items, but search/filter hides every one of them. */
+  sectionHasHiddenUnrated?: boolean;
+  /** Every rated item in the report is rated. */
+  allRated?: boolean;
+}
+
 interface SharedItemListProps {
   mode: EditorMode;
   /**
@@ -35,7 +68,15 @@ interface SharedItemListProps {
    * array stays one-dimensional: its order IS the pre-order walk of the tree,
    * which is what lets this list keep rendering one row per entry.
    */
-  items: Array<{ id: string; label: string; type: string; parentId?: string | null }>;
+  items: Array<{
+    id: string;
+    label: string;
+    type: string;
+    parentId?: string | null;
+    /** Per-item rating words + override marker, for the mobile inline rows. Absent = the template levels. */
+    ratingOptions?: readonly string[];
+    ratingCustom?: ItemRatingWords["ratingCustom"];
+  }>;
   sectionId: string;
   activeItemId: string | null;
   onSelect: (id: string) => void;
@@ -91,6 +132,8 @@ interface SharedItemListProps {
   fullWidth?: boolean; // phone drawer: fills the sheet, not the desktop's 280px column with its rule
   /** The colour of a rating id (tenant level colour); the row dot uses it, so any rating id has its colour. */
   getRatingColor?: (id: string) => string;
+  /** Mobile list rating + mode switch. See {@link MobileRatingListProps}. */
+  mobileRating?: MobileRatingListProps;
 }
 
 /**
@@ -153,7 +196,7 @@ export function ItemList({
   activeUnitId = null,
   groups,
   onAddGroupInstance,
-  pane = false, fullWidth = false, getRatingColor,
+  pane = false, fullWidth = false, getRatingColor, mobileRating,
 }: SharedItemListProps) {
   const { heading: slotHeading, closes: groupClosedBy } = slotHeadings(groups, items);
   const grouped = Boolean(groups?.length);
@@ -186,6 +229,28 @@ export function ItemList({
     resultsMap[findingKey(activeUnitId, sectionId, itemId)] ||
     (activeUnitId == null ? resultsMap[itemId] : undefined) ||
     {};
+  // Mobile list rating. Batch selection owns the rows while it runs (its
+  // checkboxes are the row gesture), and author mode has no ratings to
+  // give, so the switch and the inline rows only exist in fill mode
+  // outside a batch — whatever the host passed.
+  const ratingSwitch = mode === "fill" && !batchMode ? mobileRating : undefined;
+  const inlineRating = ratingSwitch?.mode === "inline" ? ratingSwitch : undefined;
+  // Up next: the first unrated rich item THIS list is showing. The list
+  // arrives already searched/filtered, so the marker can never point at a
+  // row the inspector cannot see; unrated rows hidden by the filter are
+  // named by the header line instead (`sectionHasHiddenUnrated`).
+  const upNextItem = inlineRating
+    ? items.find((item) => item.type === "rich" && !scopedResult(item.id).rating)
+    : undefined;
+  const rowRefs = useRef(new Map<string, HTMLDivElement>());
+  const scrollToItem = (itemId: string) => {
+    const row = rowRefs.current.get(itemId);
+    row?.scrollIntoView({ block: "center", behavior: "smooth" });
+    // Land on the row's rating group (its checked tile, or the first) so
+    // the next tap or keypress rates the item Up next named.
+    row?.querySelector<HTMLElement>('[role="radio"][tabindex="0"]')?.focus({ preventScroll: true });
+  };
+
   // Drag-to-reorder (desktop: grab the handle; touch: 500ms long-press).
   // Available in both fill and author modes; disabled during batch-select and
   // mid-rename so those gestures aren't hijacked.
@@ -199,6 +264,50 @@ export function ItemList({
     <div data-shortcut-scope className={pane ? "w-full min-w-0 flex-1 min-h-0 overflow-y-auto overscroll-contain flex flex-col" : fullWidth ? "w-full min-w-0 overflow-y-auto flex flex-col" : "w-[280px] flex-shrink-0 border-r border-ih-border overflow-y-auto flex flex-col"}>
       {/* Filter chips live in the editor's header row; this list only renders the items it is handed, already filtered. */}
 
+      {/* Mobile rating mode: List rating (levels in each row) beside Speed
+          Mode (the plain checklist; choosing it opens Speed Mode). The
+          choice is remembered by the host in the inspection prefs. */}
+      {ratingSwitch && (
+        <div className="px-2 pt-2">
+          <SegmentedControl
+            size="md"
+            ariaLabel={m.editor_rating_mode_aria()}
+            className="flex w-full [&>button]:min-h-11 [&>button]:touch-manipulation"
+            options={[
+              { value: "inline", label: m.editor_rating_mode_list() },
+              { value: "speed", label: m.editor_rating_mode_speed() },
+            ]}
+            value={ratingSwitch.mode}
+            onChange={(value) => ratingSwitch.onModeChange(value === "inline" ? "inline" : "speed")}
+          />
+          {inlineRating && (
+            <div className="pt-2 text-[13px]">
+              {upNextItem ? (
+                <button
+                  type="button"
+                  onClick={() => scrollToItem(upNextItem.id)}
+                  className="min-h-11 w-full touch-manipulation rounded-lg border border-ih-border bg-ih-bg-card px-3 text-left font-bold text-ih-primary-text"
+                >
+                  {m.editor_inline_up_next_item({ label: upNextItem.label })}
+                </button>
+              ) : inlineRating.sectionHasHiddenUnrated ? (
+                <p className="px-1 py-2 text-ih-fg-3">{m.editor_inline_hidden_unrated()}</p>
+              ) : inlineRating.nextSection ? (
+                <button
+                  type="button"
+                  onClick={inlineRating.nextSection.onOpen}
+                  className="min-h-11 w-full touch-manipulation rounded-lg border border-ih-border bg-ih-bg-card px-3 text-left font-bold text-ih-primary-text"
+                >
+                  {m.editor_inline_next_section({ section: inlineRating.nextSection.title, count: inlineRating.nextSection.unrated })}
+                </button>
+              ) : inlineRating.allRated ? (
+                <p className="px-1 py-2 font-bold text-ih-fg-2">{m.editor_speedmode_all_rated()}</p>
+              ) : null}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Item list */}
       <div ref={containerRef} className="flex-1 overflow-y-auto p-2 space-y-0.5">
         {items.map((item) => {
@@ -207,6 +316,14 @@ export function ItemList({
           const editing = editingId === item.id;
           const openSlot = slotHeading.get(item.id);
           const closingGroup = groupClosedBy.get(item.id);
+          const isUpNext = upNextItem?.id === item.id;
+          // This row's own levels: the template ratingSystem, or the item's
+          // override words resolved against it (same resolver as the item
+          // editor and Speed Mode, so a word means the same in every row).
+          const inlineLevels = inlineRating && item.type === "rich"
+            ? resolveItemLevels(inlineRating.levels, item)
+            : null;
+          const inlineCustom = inlineLevels ? hasRatingCustom(item) : false;
           return (
             <div key={`wrap-${item.id}`}>
             {openSlot && (
@@ -216,8 +333,13 @@ export function ItemList({
             )}
             <div
               key={item.id}
+              ref={(el) => {
+                if (el) rowRefs.current.set(item.id, el);
+                else rowRefs.current.delete(item.id);
+              }}
               data-sortable-item
               data-sortable-id={item.id}
+              data-up-next={isUpNext ? "true" : undefined}
               onKeyDown={(e) => {
                 if (onMoveItem && e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
                   e.preventDefault();
@@ -227,12 +349,16 @@ export function ItemList({
                   setEditingId(item.id);
                 }
               }}
-              className={`group relative flex items-stretch rounded-md text-[13px] transition-all ${pane ? "min-h-14 " : ""}${
+              className={`group relative flex ${inlineLevels ? "flex-col" : "items-stretch"} rounded-md text-[13px] transition-all ${pane ? "min-h-14 " : ""}${isUpNext ? "ring-1 ring-ih-primary " : ""}${
                 activeItemId === item.id
                   ? pane ? PANE_SELECTED : "bg-ih-bg-card shadow-ih-card border-l-[3px] border-ih-primary font-medium"
                   : "text-ih-fg-3 hover:bg-ih-bg-muted"
               }`}
             >
+              {/* `contents` outside inline rating: the wrapper exists only to
+                  stack the rating row under the item row, and every other
+                  layout keeps the exact row box it always had. */}
+              <div className={inlineLevels ? "flex items-stretch" : "contents"}>
               {/* Reserved drag-handle slot — own column, never covers number/label/dot.
                   Hidden in batch mode (drag is disabled while selecting). */}
               {onReorderItem && !batchMode && (
@@ -293,6 +419,11 @@ export function ItemList({
                       indent rather than instead of it. */}
                   <ItemRowIndent depth={depths.get(item.id) ?? 0} outline={outlines.get(item.id) ?? ""} />
                   <span className="flex-1 truncate">{item.label}</span>
+                  {isUpNext && (
+                    <span className="shrink-0 rounded-full bg-ih-primary px-2 py-0.5 text-[11px] font-bold text-ih-fg-inverse">
+                      {m.editor_inline_up_next()}
+                    </span>
+                  )}
                   {mode === "fill" && Boolean(result.rating) && (() => {
                     const dot = ratingDot(result.rating as string, getRatingColor);
                     return <span className={`w-2 h-2 rounded-full flex-shrink-0 ${dot.className}`} style={dot.style} />;
@@ -357,6 +488,34 @@ export function ItemList({
                         )}
                       </div>
                   </Popover>
+                </div>
+              )}
+              </div>
+              {/* Mobile list rating: this row's levels, full words wrapping
+                  (never an abbreviation), each tile a 56px touch target so a
+                  gloved tap lands on one level of one row. A custom item's
+                  group is outlined and badged, as in Speed Mode, because
+                  inspectors tap by position. */}
+              {inlineRating && inlineLevels && (
+                <div className="px-3 pb-3">
+                  <div className={inlineCustom ? "rounded-xl border-2 border-ih-primary/60 bg-ih-primary-tint/40 p-2" : undefined}>
+                    <RatingSegment
+                      ratings={inlineLevels.map((level): RatingOption => ({
+                        value: level.id,
+                        label: level.label ?? level.name ?? level.id,
+                        tone: ratingToneForSeverity(level.severity),
+                      }))}
+                      value={typeof result.rating === "string" && result.rating ? result.rating : null}
+                      onChange={(rating) => inlineRating.onRate(item.id, rating)}
+                      size="touch"
+                      ariaLabel={m.editor_inline_rating_aria({ label: item.label })}
+                      className="grid grid-cols-[repeat(auto-fit,minmax(6rem,1fr))] gap-2"
+                    />
+                    {inlineCustom && (
+                      <p className="mt-2 text-[11px] font-bold text-ih-fg-3">{m.editor_item_custom_badge()}</p>
+                    )}
+                  </div>
+                  {inlineRating.renderItemExtra?.(item.id)}
                 </div>
               )}
             </div>

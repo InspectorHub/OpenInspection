@@ -1,21 +1,6 @@
 import type { EditorRatingLevel } from "../../shared/rating-levels";
-import { RatingSegment, type RatingOption, type RatingTone } from "../editor-shared/RatingSegment";
+import { RatingSegment, ratingToneForSeverity, type RatingOption } from "../editor-shared/RatingSegment";
 import { m } from "../../i18n";
-
-/* Severity → RatingSegment tone. `good`/`marginal`/`significant` map to the
- * ok/warn/bad tone tokens (readable in direct sunlight per field eval
- * FE/C-14a); any other severity — including the pre-migration `minor` tier's
- * inverse-fill treatment, or an absent severity — falls back to `neutral`,
- * mirroring the old SEVERITY_STYLES[r.severity ?? "minor"] ?? .minor default. */
-const SEVERITY_TONE: Record<string, RatingTone> = {
-  good: "ok",
-  marginal: "warn",
-  significant: "bad",
-};
-
-function toneFor(severity: string | undefined): RatingTone {
-  return SEVERITY_TONE[severity ?? ""] ?? "neutral";
-}
 
 export interface RatingButtonRowProps {
   levels: EditorRatingLevel[];
@@ -37,7 +22,7 @@ export function RatingButtonRow({ levels, activeLevel, onRating }: RatingButtonR
       value: r.id,
       label: full,
       shortLabel: r.abbreviation ?? full,
-      tone: toneFor(r.severity),
+      tone: ratingToneForSeverity(r.severity),
       hint: String(idx + 1),
     };
   });

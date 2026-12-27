@@ -4,6 +4,23 @@ import { isFallbackRatingColor, readableTextOn, safeCssColor } from "../../lib/r
 
 export type RatingTone = "ok" | "warn" | "bad" | "info" | "neutral";
 
+/* Severity → RatingSegment tone. `good`/`marginal`/`significant` map to the
+ * ok/warn/bad tone tokens (readable in direct sunlight per field eval
+ * FE/C-14a); any other severity — including the pre-migration `minor` tier's
+ * inverse-fill treatment, or an absent severity — falls back to `neutral`,
+ * mirroring the old SEVERITY_STYLES[r.severity ?? "minor"] ?? .minor default.
+ * One map for every rating row (item editor, mobile checklist inline rows),
+ * so a severity never changes colour between surfaces. */
+const SEVERITY_TONE: Record<string, RatingTone> = {
+  good: "ok",
+  marginal: "warn",
+  significant: "bad",
+};
+
+export function ratingToneForSeverity(severity: string | undefined): RatingTone {
+  return SEVERITY_TONE[severity ?? ""] ?? "neutral";
+}
+
 export interface RatingOption {
   value: string;
   label: string;
@@ -30,8 +47,10 @@ export interface RatingSegmentProps {
   value: string | null | undefined;
   onChange: (value: string) => void;
   /** `sm` (compact/icon tiles) · `md` (default row, RatingButtonRow-like) ·
-   *  `lg` (large touch tiles, SpeedMode-like). Default `md`. */
-  size?: "sm" | "md" | "lg";
+   *  `touch` (56px tiles for the mobile checklist's inline rows, where a
+   *  gloved tap must land on one level of one row) · `lg` (large touch
+   *  tiles, SpeedMode-like). Default `md`. */
+  size?: "sm" | "md" | "touch" | "lg";
   /** Accessible name for the radiogroup. */
   ariaLabel?: string;
   className?: string;
@@ -68,6 +87,7 @@ const TONE_IDLE: Record<RatingTone, string> = {
 const SIZE_CLASSES: Record<NonNullable<RatingSegmentProps["size"]>, string> = {
   sm: "h-8 min-w-8 px-2 rounded text-[11px] font-bold",
   md: "min-h-11 min-w-0 flex-1 px-0 py-1 rounded-lg text-[13px] font-bold @container",
+  touch: "min-h-14 min-w-0 flex-1 px-1 py-1 rounded-lg text-[13px] font-bold touch-manipulation @container",
   lg: "h-20 w-20 rounded-xl text-sm font-bold @container",
 };
 
@@ -230,7 +250,7 @@ export function RatingSegment({
                 throughout the defect and clipped nothing — the label simply
                 painted past the tile and over its neighbour. As a block it
                 fills the tile's content box and can finally cut the text off. */}
-            <span className={size === "md" ? "block px-0.5 text-center leading-tight [overflow-wrap:anywhere]" : "block truncate px-0.5"}>{text}</span>
+            <span className={size === "md" || size === "touch" ? "block px-0.5 text-center leading-tight [overflow-wrap:anywhere]" : "block truncate px-0.5"}>{text}</span>
             {r.hint != null && (
               <span className="block text-[9px] font-mono opacity-60 mt-0.5">{r.hint}</span>
             )}

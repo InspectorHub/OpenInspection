@@ -311,6 +311,26 @@ export function isMonitorLevel(level: EditorRatingLevel | undefined): level is E
   );
 }
 
+/**
+ * §3 — does rating this level pause for a note, and which kind? One
+ * decision for every quick-rating surface: Speed Mode's queue and the
+ * mobile checklist's inline rows both stop on a defect or monitor level
+ * and expand the same inline area, unless the inspector already ignored
+ * that pause for this item (`defectPromptDismissed` /
+ * `monitorPauseDismissed`, persisted per item). A plain level never
+ * pauses. Returns null when the rating just lands.
+ */
+export function ratingPauseKind(
+  level: EditorRatingLevel | undefined,
+  result: Record<string, unknown> | undefined,
+): 'defect' | 'monitor' | null {
+  if (!level) return null;
+  const isDefect = level.isDefect === true || level.severity === 'significant';
+  if (isDefect) return result?.defectPromptDismissed === true ? null : 'defect';
+  if (isMonitorLevel(level)) return result?.monitorPauseDismissed === true ? null : 'monitor';
+  return null;
+}
+
 function colorForSeverity(
   severity: KeywordSeverity,
   standard: readonly EditorRatingLevel[],

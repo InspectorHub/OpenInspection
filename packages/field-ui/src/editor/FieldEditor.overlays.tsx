@@ -35,7 +35,7 @@ export function EditorOverlays({ page }: { page: EditorPage }) {
     scopeSwitcherEl, speedUnrated, openSpeedFromDrawer, itemListEl, sideRailEl, handlePublishClick,
     readOnly, previewReportUrl, openPreview, fieldSession, setAddMediaChooser,
     setVideoCaptureTarget, photoInputsEl, addMediaOverlaysEl, speedModeEl, finishDialog,
-    unsavedGuardEl, mobileDrawer, handleFinishFieldwork, openSpeedMode, notify, libraryInputRef,
+    unsavedGuardEl, mobileDrawer, handleFinishFieldwork, openSpeedMode, notify, libraryInputRef, inlineUndoEl,
   } = page;
   /* ---------------------------------------------------------------- */
   /* Render */
@@ -246,6 +246,7 @@ export function EditorOverlays({ page }: { page: EditorPage }) {
   {addMediaOverlaysEl}
   {sharedOverlaysEl}
   {speedModeEl}
+  {inlineUndoEl}
   {!isPhone && state.showCheatsheet && <KeyboardHud onClose={() => state.setShowCheatsheet(false)} />}
   {isMobile && mobileDrawersEl}
   {finishActionsEl}{finishDialog}

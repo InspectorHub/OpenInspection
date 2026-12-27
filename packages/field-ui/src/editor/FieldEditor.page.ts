@@ -154,6 +154,8 @@ export interface EditorPage {
   signModalOpen: boolean;
   slots: ReturnType<typeof useFieldSlots>;
   speedModeEl: ReactNode;
+  /** Mobile list rating's Undo toast, mounted with the overlays so it survives a layout flip. */
+  inlineUndoEl: ReactNode;
   speedUnrated: number;
   state: ReturnType<typeof useInspectionState>;
   statutoryGroups: ReturnType<typeof useEditorDerived>["statutoryGroups"];

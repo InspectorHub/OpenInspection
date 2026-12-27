@@ -4,12 +4,14 @@
  * item filter bar. Built here so the layout trees stay small; the item
  * editor itself lives in FieldEditor.item-editor.tsx.
  */
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { EditorData } from "../data-source";
 import { useInspectionState } from "../hooks/useInspection";
 import { usePropertyFactsSave } from "../hooks/usePropertyFactsSave";
 import { SectionRail } from "../components/editor-shared/SectionRail";
-import { ItemList } from "../components/editor-shared/ItemList";
+import { ItemList, type MobileRatingListProps } from "../components/editor-shared/ItemList";
+import type { useInspectionPrefs } from "../hooks/useInspectionPrefs";
+import type { useEditorInteraction } from "./FieldEditor.interaction";
 import { SideRail } from "../components/editor/SideRail";
 import { reorderItemBySwap } from "../shared/reorder-by-swap";
 import { useStructureEdit } from "../hooks/useStructureEdit";
@@ -56,6 +58,14 @@ export function useEditorPanels(ctx: {
   formProgress: ReturnType<typeof useEditorDerived>["formProgress"];
   /** #489 — the phone stack's section level, so the Sections drawer opens the section's items, not its first item. */
   setPhoneSectionId: ReturnType<typeof useEditorCore>["setPhoneSectionId"];
+  /** Tenant editor prefs: the mobile rating mode lives here, beside Clone last's scope. */
+  inspectionPrefs: ReturnType<typeof useInspectionPrefs>["prefs"];
+  prefsLoaded: boolean;
+  patchPrefs: ReturnType<typeof useInspectionPrefs>["patch"];
+  prefsSaving: boolean;
+  handleInlineRating: ReturnType<typeof useEditorInteraction>["handleInlineRating"];
+  inlineRatingExtra: ReturnType<typeof useEditorInteraction>["inlineRatingExtra"];
+  openSpeedMode: ReturnType<typeof useEditorInteraction>["openSpeedMode"];
 }) {
   const {
     state, data, structure, canEditStructure, statutoryGroups, readOnly, isMobile, isPhone, layout,
@@ -63,6 +73,7 @@ export function useEditorPanels(ctx: {
     onInsert, setLibrarySideOpen, catColor, inspectionPhotoCount, getItemPhotos,
     onViewerAction, setGalleryCropSource,
     commercialSave, savePropertyFacts, activePropertyPreset, formProgress, setPhoneSectionId,
+    inspectionPrefs, prefsLoaded, patchPrefs, prefsSaving, handleInlineRating, inlineRatingExtra, openSpeedMode,
   } = ctx;
   /* ---------------------------------------------------------------- */
   /* Visible items (filtered + searched) */
@@ -79,6 +90,99 @@ export function useEditorPanels(ctx: {
   return true;
   });
   }, [state]);
+
+  /* ---------------------------------------------------------------- */
+  /* Mobile list rating beside Speed Mode */
+  /* ---------------------------------------------------------------- */
+
+  // Touch layouts only, and only once the tenant's preference is actually
+  // known: until then the checklist is the plain list it has always been,
+  // so nobody's default experience changes while prefs load (or if the
+  // load fails offline — the defaults answer 'speed'). Desktop never gets
+  // the switch or the inline rows; the rating write path underneath is
+  // the same one desktop Speed Mode and the item editor use.
+  const richUnratedIn = (section: (typeof state.sections)[number]) =>
+    section.items.filter((item) => item.type === "rich" && !state.getResult(item.id, section.id)?.rating).length;
+  const currentSectionId = state.currentSection?.id || "";
+  const currentUnrated = state.currentSection ? richUnratedIn(state.currentSection) : 0;
+  const visibleUnrated = visibleItems.filter(
+    (item) => item.type === "rich" && !state.getResult(item.id, currentSectionId)?.rating,
+  ).length;
+  // Layered Next: this section first (the Up next marker in the list),
+  // then the whole report — the next section with unrated items, wrapping
+  // past the end, once this section is done.
+  const nextSection = (() => {
+    if (currentUnrated > 0) return null;
+    const order = [
+      ...state.sections.slice(state.currentSectionIdx + 1),
+      ...state.sections.slice(0, state.currentSectionIdx),
+    ];
+    const found = order.find((section) => richUnratedIn(section) > 0);
+    if (!found) return null;
+    return {
+      title: found.title || found.name || "",
+      unrated: richUnratedIn(found),
+      onOpen: () => {
+        if (isPhone) {
+          const idx = state.sections.findIndex((s) => s.id === found.id);
+          if (idx >= 0) state.setCurrentSectionIdx(idx);
+          state.setActiveItemId(null);
+          state.setActiveView("items");
+          setPhoneSectionId(found.id);
+        } else {
+          state.selectSectionById(found.id);
+          state.setActiveView("items");
+        }
+        setMobileDrawer(null);
+      },
+    };
+  })();
+  const totalRich = state.sections.reduce(
+    (sum, section) => sum + section.items.filter((item) => item.type === "rich").length,
+    0,
+  );
+  // The chosen mode for THIS session, ahead of the stored preference.
+  // Switching writes the preference (the remembered choice), but a save
+  // that fails — offline in the field is the ordinary case — rolls the
+  // stored value back; the inspector keeps the mode they just chose for
+  // the session instead of watching the checklist flip back under their
+  // thumb. The failure itself is announced by the editor shell. Once the
+  // stored preference catches up, the override has nothing left to do.
+  const [sessionRatingMode, setSessionRatingMode] = useState<"inline" | "speed" | null>(null);
+  const storedRatingMode = inspectionPrefs.mobileRatingMode ?? "speed";
+  useEffect(() => {
+    // Not while the save is in flight: the optimistic value already equals
+    // the choice, and clearing then would hand the mode back to a stored
+    // value the failed save is about to roll back.
+    if (!prefsSaving && sessionRatingMode !== null && sessionRatingMode === storedRatingMode) {
+      setSessionRatingMode(null);
+    }
+  }, [prefsSaving, sessionRatingMode, storedRatingMode]);
+  const mobileRating: MobileRatingListProps | undefined =
+    isMobile && !readOnly && prefsLoaded
+      ? {
+          mode: sessionRatingMode ?? storedRatingMode,
+          onModeChange: (mode) => {
+            setSessionRatingMode(mode);
+            patchPrefs({ mobileRatingMode: mode });
+            // Choosing Speed Mode enters it (its existing entry points are
+            // untouched); with nothing left to rate it simply stays the
+            // plain checklist in Speed Mode. The drawer, if this list is
+            // in it, lets go of the screen first — the same courtesy the
+            // drawer's own Speed entry pays.
+            if (mode === "speed") {
+              setMobileDrawer(null);
+              openSpeedMode();
+            }
+          },
+          levels: state.ratingLevels,
+          onRate: (itemId, rating) => handleInlineRating(currentSectionId, itemId, rating),
+          renderItemExtra: (itemId) => inlineRatingExtra(currentSectionId, itemId),
+          nextSection,
+          sectionHasHiddenUnrated: currentUnrated > 0 && visibleUnrated === 0,
+          allRated: totalRich > 0 && !nextSection && currentUnrated === 0,
+        }
+      : undefined;
 
   /* ---------------------------------------------------------------- */
   /* Hoisted column elements (shared between desktop + mobile shells) */
@@ -154,6 +258,7 @@ export function useEditorPanels(ctx: {
   groups={statutoryGroups}
   onAddGroupInstance={readOnly ? undefined : (groupId) => setAddingToGroup(groupId)}
   pane={layout === "tablet"} fullWidth={isPhone}
+  mobileRating={mobileRating}
   />
   );
 

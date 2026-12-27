@@ -142,7 +142,7 @@ export function useEditorCore(ctx: {
   // of every session, and forever if the fetch failed. Auto-advance is the core
   // interaction of a field speed-scan, so behaving differently from the
   // configuration — silently — is the worst shape this could take.
-  const { prefs: inspectionPrefs, loaded: prefsLoaded } = useInspectionPrefs();
+  const { prefs: inspectionPrefs, loaded: prefsLoaded, patch: patchPrefs, saveFailed: prefsSaveFailed, saving: prefsSaving } = useInspectionPrefs();
 
   /* ---------------------------------------------------------------- */
   /* Presence roster (multi-inspector collaboration) */
@@ -194,7 +194,7 @@ export function useEditorCore(ctx: {
   useResetBatchOnPhone(isPhone, state.batchMode, state.setBatchMode, state.setBatchSelected);
   return {
     state, activePropertyPreset, collab, collabSynced, discardedCopy, writeDoc, photoUpload,
-    findings, inspectionPrefs, prefsLoaded, presence, structure, layout, isPhone, isMobile,
+    findings, inspectionPrefs, prefsLoaded, patchPrefs, prefsSaveFailed, prefsSaving, presence, structure, layout, isPhone, isMobile,
     mobileDrawer, setMobileDrawer, phoneSectionId, setPhoneSectionId, itemUi, notesFlushRef, stepper,
     mediaDrain, mediaDrainStatus,
   };

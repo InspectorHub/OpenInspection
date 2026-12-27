@@ -5,7 +5,8 @@
  */
 import { useCallback, useMemo, useEffect, useState } from "react";
 import type { FieldDataSource } from "../data-source";
-import { findRatingLevel, ratingAdvanceDecision, resolveItemLevels, isMonitorLevel, hasRatingCustom } from "../shared/rating-levels";
+import { findRatingLevel, ratingAdvanceDecision, ratingPauseKind, resolveItemLevels, isMonitorLevel, hasRatingCustom } from "../shared/rating-levels";
+import { ratingUndoMessage } from "../components/editor-shared/rating-undo";
 import { assessItemSummary, hasIncludedDrivingDefectComment, includedDefectRefs, type SummaryCheckCategory, type SummaryCheckItem } from "../shared/summary-check";
 import { makeCustomDefect, type CustomDefect } from "../shared/custom-defects";
 import { useInspectionState } from "../hooks/useInspection";
@@ -13,7 +14,10 @@ import { useFindings } from "../hooks/useFindings";
 import { useInspectionPrefs } from "../hooks/useInspectionPrefs";
 import { usePhotoBatchUpload } from "../hooks/usePhotoBatchUpload";
 import { useSpeedRating } from "../hooks/useSpeedRating";
-import { SpeedMode } from "../components/editor/SpeedMode";
+import { SpeedMode, type SpeedUndo } from "../components/editor/SpeedMode";
+import { SpeedModeInlineArea } from "../components/editor/SpeedModeInlineArea";
+import { SpeedModeUndoToast } from "../components/editor/SpeedModeUndoToast";
+import { LeaveDefectPrompt } from "../components/editor/LeaveDefectPrompt";
 import { SummaryCountBar } from "../components/editor/SummaryCountBar";
 import { countUnratedItems } from "./speed-queue";
 import { m } from "../i18n";
@@ -281,7 +285,7 @@ export function useEditorInteraction(ctx: {
   const openSpeedMode = useCallback(() => { if (!state.speedMode) toggleSpeedMode(); }, [state.speedMode, toggleSpeedMode]);
 
   // Rating and Undo in Speed mode (every write goes through `commitRating`); see the hook for the queue rules.
-  const { speedRate, undoSpeedRating, finishedItem, pendingUndo, setPendingUndo, paused, speedContinue, speedSkip, speedIgnore, speedCollapseForm, speedExpandForm, clearPause } = useSpeedRating({
+  const { speedRate, undoSpeedRating, restoreRating, finishedItem, pendingUndo, setPendingUndo, paused, speedContinue, speedSkip, speedIgnore, speedCollapseForm, speedExpandForm, clearPause } = useSpeedRating({
   state, commitRating, doc: writeDoc, activeUnitId,
   onUndoUnavailable: () => dataSource.notify(m.editor_speedmode_undo_unavailable(), "error"),
   // Rating-model scheme v11.6, §3 — [Ignore] persists per item per
@@ -297,6 +301,82 @@ export function useEditorInteraction(ctx: {
   const speedContinueExit = useCallback(() => { dismissLeavePrompt(); speedContinue(); }, [dismissLeavePrompt, speedContinue]);
   const speedSkipExit = useCallback(() => { dismissLeavePrompt(); speedSkip(); }, [dismissLeavePrompt, speedSkip]);
   const speedIgnoreExit = useCallback(() => { dismissLeavePrompt(); speedIgnore(); }, [dismissLeavePrompt, speedIgnore]);
+
+  /* ---------------------------------------------------------------- */
+  /* Mobile list rating (inline rows beside Speed Mode) */
+  /* ---------------------------------------------------------------- */
+
+  // The checklist's inline rows are a second presentation of the same
+  // quick-rating flow, not a second flow: the write is `commitRating`,
+  // the defect/monitor pause decision is `ratingPauseKind`, the pause
+  // area is the same component Speed Mode expands, the leave-defect
+  // prompt is the same state, and Undo restores through `restoreRating`
+  // with the same toast wording. Only where it renders differs — under
+  // the rated row, without leaving the list.
+  const [inlinePause, setInlinePause] = useState<{ itemId: string; sectionId: string; kind: "defect" | "monitor"; formOpen: boolean } | null>(null);
+  const [inlineUndo, setInlineUndo] = useState<SpeedUndo | null>(null);
+  // Opening Speed Mode (or the report turning read-only) takes the screen:
+  // an inline pause or toast left behind it would act on a list nobody is
+  // looking at any more.
+  useEffect(() => {
+    if (state.speedMode || readOnly) {
+      setInlinePause(null);
+      setInlineUndo(null);
+    }
+  }, [state.speedMode, readOnly]);
+
+  const handleInlineRating = useCallback((sectionId: string, itemId: string, rating: string) => {
+    if (readOnly) return;
+    const item = state.findItemById(itemId);
+    const itemLevels = resolveItemLevels(state.ratingLevels, item ?? {});
+    const level = findRatingLevel(itemLevels, rating);
+    if (!level) return;
+    const prevResult = state.getResult(itemId, sectionId);
+    const prevRating = typeof prevResult?.rating === "string" ? (prevResult.rating as string) : null;
+    // Re-tapping the stored rating is not a new rating: no write, no
+    // toast, and an open pause area stays exactly as it was.
+    if (prevRating === rating) return;
+    // Read BEFORE the write, exactly as Speed Mode reads it.
+    const triggersLeave = checkLeaveDefect(itemId, sectionId, prevRating, rating);
+    commitRating(sectionId, itemId, rating);
+    const ratedUnitId = activeUnitId;
+    setInlineUndo({
+      message: ratingUndoMessage(itemLevels, rating, prevRating),
+      keep: true,
+      onUndo: () => {
+        if (!restoreRating(itemId, prevRating, ratedUnitId)) return;
+        setInlinePause((p) => (p?.itemId === itemId ? null : p));
+        setLeavePrompt((p) => (p?.itemId === itemId ? null : p));
+      },
+    });
+    const pauseKind = ratingPauseKind(level, prevResult);
+    if (pauseKind) {
+      setInlinePause({ itemId, sectionId, kind: pauseKind, formOpen: true });
+    } else {
+      setInlinePause((p) => (p?.itemId === itemId ? null : p));
+    }
+    if (level.isDefect === true) {
+      setLeavePrompt(null);
+    } else if (triggersLeave) {
+      setLeavePrompt({ itemId, sectionId, targetRating: rating });
+    } else {
+      setLeavePrompt((prev) => prev?.itemId === itemId && prev.sectionId === sectionId ? { ...prev, targetRating: rating } : prev);
+    }
+  }, [readOnly, state.findItemById, state.ratingLevels, state.getResult, checkLeaveDefect, commitRating, activeUnitId, restoreRating]);
+
+  const inlineContinue = useCallback(() => {
+    dismissLeavePrompt();
+    setInlinePause(null);
+  }, [dismissLeavePrompt]);
+  const inlineIgnore = useCallback(() => {
+    if (!inlinePause) return;
+    findings.setItemFlag(inlinePause.sectionId, inlinePause.itemId, inlinePause.kind === "defect" ? "defectPromptDismissed" : "monitorPauseDismissed", true);
+    dismissLeavePrompt();
+    setInlinePause(null);
+  }, [inlinePause, findings, dismissLeavePrompt]);
+  const inlineExpandForm = useCallback(() => {
+    setInlinePause((p) => (p && !p.formOpen ? { ...p, formOpen: true } : p));
+  }, []);
 
   /* ---------------------------------------------------------------- */
   /* Speed mode derived data */
@@ -336,15 +416,101 @@ export function useEditorInteraction(ctx: {
   const speedTemplateItem = shownSpeedItem ? state.findItemById(shownSpeedItem.id) : undefined;
   const speedItemLevels = resolveItemLevels(state.ratingLevels, speedTemplateItem ?? {});
   const speedResult = shownSpeedItem ? state.getResult(shownSpeedItem.id) : undefined;
-  // Rating-model scheme v11.6, §3/§4 — the inline [Ignore] hides once a
-  // defect comment exists (the prompt condition is already satisfied).
-  const speedSummary = shownSpeedItem && speedTemplateItem ? assessItemSummary(
-  { id: shownSpeedItem.id, sectionId: state.sectionIdForItem(shownSpeedItem.id) ?? "", label: shownSpeedItem.label, ratingOptions: speedTemplateItem.ratingOptions, ratingCustom: speedTemplateItem.ratingCustom, tabs: (speedTemplateItem.tabs ?? {}) as SummaryCheckItem["tabs"] },
-  speedResult,
-  speedItemLevels,
-  defectCategories ?? [],
-  ) : null;
-  const speedCustomDefects = (((speedResult?.customComments as { defects?: CustomDefect[] } | undefined)?.defects) ?? []);
+  // One pause-area builder for both quick-rating surfaces: Speed Mode
+  // renders it in the overlay (with [Skip], which re-queues), the mobile
+  // checklist renders it under the rated row (without [Skip] — no queue).
+  // The defect form, photo entry, notes and leave-defect prompt inside
+  // are the same component with the same wiring either way.
+  const buildPauseArea = (args: {
+    itemId: string;
+    sectionId: string;
+    kind: "defect" | "monitor";
+    formOpen: boolean;
+    showSkip: boolean;
+    onContinue: () => void;
+    onSkip: () => void;
+    onIgnore: () => void;
+    onExpandForm: () => void;
+  }) => {
+    const item = state.findItemById(args.itemId);
+    const result = state.getResult(args.itemId, args.sectionId);
+    const summary = item ? assessItemSummary(
+      { id: args.itemId, sectionId: args.sectionId, label: item.label ?? "", ratingOptions: item.ratingOptions, ratingCustom: item.ratingCustom, tabs: (item.tabs ?? {}) as SummaryCheckItem["tabs"] },
+      result,
+      resolveItemLevels(state.ratingLevels, item),
+      defectCategories ?? [],
+    ) : null;
+    const customDefects = (((result?.customComments as { defects?: CustomDefect[] } | undefined)?.defects) ?? []);
+    return (
+      <SpeedModeInlineArea
+        key={args.itemId}
+        itemId={args.itemId}
+        kind={args.kind}
+        formOpen={args.formOpen}
+        showSkip={args.showSkip}
+        customDefects={customDefects}
+        defectCategories={defectCategories}
+        onAddCustomDefect={(input) => {
+          // Forwarded and spread WHOLE — never destructured (same rule as
+          // the ordinary editor's defect form: a dropped field is a lost `trade`).
+          const d = makeCustomDefect(input);
+          if (d) findings.addCustomDefect(args.sectionId, args.itemId, { ...d, comment: d.comment ?? "" });
+        }}
+        onToggleCustomDefect={(customId, included) => findings.toggleCustomDefect(args.sectionId, args.itemId, customId, included)}
+        onAddDefectPhoto={(target) => onAddDefectPhoto?.(args.itemId, target)}
+        onAddDefectPhotoCamera={(target) => onAddDefectPhotoCamera?.(args.itemId, target)}
+        onReuseDefectPhoto={(target) => onReuseDefectPhoto?.(args.itemId, target)}
+        photoUploading={photoUpload.busy}
+        notes={typeof result?.notes === "string" ? (result.notes as string) : ""}
+        onNotesChange={(notes) => findings.setNotes(args.sectionId, args.itemId, notes)}
+        onNotesCommit={(notes) => findings.commitNotes(args.sectionId, args.itemId, notes)}
+        hasDefectComment={summary?.hasAnyDefect === true}
+        leavePrompt={leavePrompt?.itemId === args.itemId}
+        onKeepDefectComment={dismissLeavePrompt}
+        onExcludeDefectComment={excludeLeaveDefects}
+        onContinue={args.onContinue}
+        onSkip={args.onSkip}
+        onIgnore={args.onIgnore}
+        onExpandForm={args.onExpandForm}
+      />
+    );
+  };
+
+  // What renders under an inline-rated row: its pause area while one is
+  // open, otherwise the leave-defect prompt when the rating just left
+  // Defect with a driving comment behind it.
+  const inlineRatingExtra = (sectionId: string, itemId: string) => {
+    if (inlinePause?.itemId === itemId && inlinePause.sectionId === sectionId) {
+      return (
+        <div className="mt-2">
+          {buildPauseArea({
+            itemId, sectionId, kind: inlinePause.kind, formOpen: inlinePause.formOpen,
+            showSkip: false, onContinue: inlineContinue, onSkip: inlineContinue,
+            onIgnore: inlineIgnore, onExpandForm: inlineExpandForm,
+          })}
+        </div>
+      );
+    }
+    if (leavePrompt?.itemId === itemId && leavePrompt.sectionId === sectionId) {
+      return (
+        <LeaveDefectPrompt
+          testId="inline-leave-prompt"
+          className="mt-2"
+          touch
+          onKeep={dismissLeavePrompt}
+          onExclude={excludeLeaveDefects}
+        />
+      );
+    }
+    return null;
+  };
+
+  // The inline Undo toast, held above the layouts like Speed Mode's, so a
+  // rotation across a breakpoint does not lose the chance to undo.
+  const inlineUndoEl = (
+    <SpeedModeUndoToast pending={inlineUndo} onDismiss={() => setInlineUndo(null)} />
+  );
+
   const speedModeEl = state.speedMode && shownSpeedItem ? (
   <SpeedMode
   item={{
@@ -394,39 +560,18 @@ export function useEditorInteraction(ctx: {
   ratingLevels={speedItemLevels}
   isCustom={hasRatingCustom(speedTemplateItem ?? {})}
   paused={paused}
-  onContinue={speedContinueExit}
-  onSkip={speedSkipExit}
-  onIgnore={speedIgnoreExit}
   onCollapseForm={speedCollapseForm}
-  onExpandForm={speedExpandForm}
-  customDefects={speedCustomDefects}
-  defectCategories={defectCategories}
-  onAddCustomDefect={(input) => {
-  const sid = state.sectionIdForItem(shownSpeedItem.id);
-  if (!sid) return;
-  // Forwarded and spread WHOLE — never destructured (same rule as the
-  // ordinary editor's defect form: a dropped field is a lost `trade`).
-  const d = makeCustomDefect(input);
-  if (d) findings.addCustomDefect(sid, shownSpeedItem.id, { ...d, comment: d.comment ?? "" });
-  }}
-  onToggleCustomDefect={(customId, included) => {
-  const sid = state.sectionIdForItem(shownSpeedItem.id);
-  if (sid) findings.toggleCustomDefect(sid, shownSpeedItem.id, customId, included);
-  }}
-  onAddDefectPhoto={(target) => onAddDefectPhoto?.(shownSpeedItem.id, target)} onAddDefectPhotoCamera={(target) => onAddDefectPhotoCamera?.(shownSpeedItem.id, target)} onReuseDefectPhoto={(target) => onReuseDefectPhoto?.(shownSpeedItem.id, target)}
-  photoUploading={photoUpload.busy}
-  onNotesChange={(notes) => {
-  const sid = state.sectionIdForItem(shownSpeedItem.id);
-  if (sid) findings.setNotes(sid, shownSpeedItem.id, notes);
-  }}
-  onNotesCommit={(notes) => {
-  const sid = state.sectionIdForItem(shownSpeedItem.id);
-  if (sid) findings.commitNotes(sid, shownSpeedItem.id, notes);
-  }}
-  hasDefectComment={speedSummary?.hasAnyDefect === true}
-  leavePrompt={leavePrompt?.itemId === shownSpeedItem.id}
-  onKeepDefectComment={dismissLeavePrompt}
-  onExcludeDefectComment={excludeLeaveDefects}
+  pauseArea={paused && paused.itemId === shownSpeedItem.id ? buildPauseArea({
+  itemId: shownSpeedItem.id,
+  sectionId: state.sectionIdForItem(shownSpeedItem.id) ?? "",
+  kind: paused.kind,
+  formOpen: paused.formOpen,
+  showSkip: true,
+  onContinue: speedContinueExit,
+  onSkip: speedSkipExit,
+  onIgnore: speedIgnoreExit,
+  onExpandForm: speedExpandForm,
+  }) : undefined}
   summaryBar={
   <SummaryCountBar
   state={state}
@@ -450,6 +595,7 @@ export function useEditorInteraction(ctx: {
   return {
     commitRating, handleRating, handleItemAttribute, speedUnrated, toggleSpeedMode, openSpeedMode,
     speedRate, speedModeEl, lastRatingSource, leavePrompt, excludeLeaveDefects, dismissLeavePrompt,
+    handleInlineRating, inlineRatingExtra, inlineUndoEl,
     // Rating-model scheme v11.6, §3 — the keyboard needs the pause: while
     // the inline form is open, Tab walks into it and Enter is [Continue].
     speedInlineOpen: paused?.formOpen === true,

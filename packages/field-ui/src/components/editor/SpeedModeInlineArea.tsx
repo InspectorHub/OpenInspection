@@ -5,7 +5,9 @@
  * in place (same defect area as the ordinary editor, with a photo entry;
  * a notes area for Monitor), with three exits whose semantics stay apart:
  * [Continue] advances, [Skip] advances and re-queues once, [Ignore]
- * persistently ignores the pause for this item. The keyboard never moves
+ * persistently ignores the pause for this item. The mobile checklist's
+ * inline rows expand this same area under the rated row and hide [Skip]:
+ * there is no queue there to re-join. The keyboard never moves
  * focus in here: the form never autofocuses, hotkeys keep rating from the
  * rating row, and the inspector Tabs or taps into a field deliberately.
  * The area follows the current rating — Defect shows the defect area,
@@ -19,6 +21,7 @@ import type { CustomDefect, CustomDefectCategory } from "../../shared/custom-def
 import { DEFECT_TRADE_LABELS, type DefectTrade } from "../../shared/defect-fields";
 import { m } from "../../i18n";
 import { DefectCameraButton } from "./DefectCameraButton";
+import { LeaveDefectPrompt } from "./LeaveDefectPrompt";
 
 export interface SpeedInlineDefect extends CustomDefect {
   photos?: Array<{ key: string }>;
@@ -52,6 +55,14 @@ export interface SpeedModeInlineAreaProps {
   onSkip: () => void;
   onIgnore: () => void;
   onExpandForm: () => void;
+  /**
+   * [Skip] re-queues the item in Speed Mode's queue. The mobile checklist's
+   * inline rows have no queue to re-join — the item stays in the list,
+   * rated, where the inspector left it — so that host hides the exit
+   * instead of offering a button whose queue semantics would be a lie.
+   * Default true (Speed Mode unchanged).
+   */
+  showSkip?: boolean;
 }
 
 const addPhotoIcon = (
@@ -84,6 +95,7 @@ export function SpeedModeInlineArea({
   onSkip,
   onIgnore,
   onExpandForm,
+  showSkip = true,
 }: SpeedModeInlineAreaProps) {
   // The defect form is a draft until Add: keep it across a kind switch
   // (Defect → Monitor → Defect) and only reset it for a new item.
@@ -240,13 +252,12 @@ export function SpeedModeInlineArea({
           with an included defect comment that will still reach the summary.
           Leaving the item without choosing keeps the note. */}
       {leavePrompt && (
-        <div data-testid="speedmode-leave-prompt" className="mt-2 rounded-lg border border-ih-watch/40 bg-ih-watch-bg px-3 py-2">
-          <p className="text-[12px] font-bold text-ih-watch-fg">{m.editor_leave_defect_text()}</p>
-          <div className="mt-1.5 flex gap-2">
-            <Button variant="secondary" size="sm" onClick={() => onKeepDefectComment?.()} className="h-auto px-2 py-1 text-[12px]">{m.editor_leave_defect_keep()}</Button>
-            <Button variant="link" size="sm" onClick={() => onExcludeDefectComment?.()} className="h-auto px-0 py-1 text-[12px] text-ih-watch-fg underline decoration-ih-watch hover:text-ih-fg-1">{m.editor_leave_defect_exclude()}</Button>
-          </div>
-        </div>
+        <LeaveDefectPrompt
+          testId="speedmode-leave-prompt"
+          className="mt-2"
+          onKeep={onKeepDefectComment}
+          onExclude={onExcludeDefectComment}
+        />
       )}
 
       {/* The three exits, semantics kept apart: [Continue] advances,
@@ -254,7 +265,9 @@ export function SpeedModeInlineArea({
           this item's pause. [Ignore] hides once a defect comment exists. */}
       <div className="mt-2.5 flex gap-2">
         <Button variant="primary" size="sm" onClick={exit(onContinue)} className="h-auto min-h-11 px-3 py-1.5 text-[13px]">{m.common_continue()}</Button>
-        <Button variant="secondary" size="sm" onClick={exit(onSkip)} className="h-auto min-h-11 px-3 py-1.5 text-[13px]">{m.editor_speedmode_skip()}</Button>
+        {showSkip && (
+          <Button variant="secondary" size="sm" onClick={exit(onSkip)} className="h-auto min-h-11 px-3 py-1.5 text-[13px]">{m.editor_speedmode_skip()}</Button>
+        )}
         {showIgnore && (
           <Button variant="link" size="sm" onClick={exit(onIgnore)} className="h-auto px-1 py-1.5 text-[13px] text-ih-fg-3 underline decoration-ih-border-strong hover:text-ih-fg-1">{m.editor_defect_prompt_ignore()}</Button>
         )}

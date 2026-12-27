@@ -8,6 +8,7 @@ import type { SpeedPause } from '../../hooks/useSpeedRating';
 import type { CustomDefectCategory } from '../../shared/custom-defects';
 import type { DefectTrade } from '../../shared/defect-fields';
 import { shouldShowSpeedModeCoach, markSpeedModeCoached } from '../../shared/speedmode-coach';
+import { ratingUndoMessage } from '../editor-shared/rating-undo';
 import { m } from "../../i18n";
 
 /** The touch Prev and Next buttons: at least 44px high, and no double-tap zoom delay. */
@@ -109,6 +110,14 @@ interface SpeedModeProps {
    * the shared count bar; tapping a row jumps out of Speed Mode.
    */
   summaryBar?: ReactNode;
+  /**
+   * The pause area, built by the host. The editor builds one area for both
+   * quick-rating surfaces (this overlay and the mobile checklist's inline
+   * rows) so the defect form, photo entry and exits cannot drift apart;
+   * a host that does not pass it gets the area built from the pause props
+   * below, as before.
+   */
+  pauseArea?: ReactNode;
 }
 
 export interface SpeedUndo { message: string; onUndo: () => void; keep?: boolean }
@@ -180,6 +189,7 @@ export function SpeedMode({
   onKeepDefectComment,
   onExcludeDefectComment,
   summaryBar,
+  pauseArea,
 }: SpeedModeProps) {
   const [showJumpTo, setShowJumpTo] = useState(false);
   const [ownUndo, setOwnUndo] = useState<SpeedUndo | null>(null);
@@ -257,12 +267,7 @@ export function SpeedMode({
     const prevRating: string | null = (result?.rating as string | null) || null;
     onRating(newRating);
 
-    const ratingLabel =
-      levels.find((l) => l.id === newRating)?.label
-      ?? newRating;
-    const message = prevRating
-      ? m.editor_speedmode_undo_changed({ rating: ratingLabel })
-      : m.editor_speedmode_undo_rated({ rating: ratingLabel });
+    const message = ratingUndoMessage(levels, newRating, prevRating);
     const ratedId = item.id;
     setPendingUndo({
       message,
@@ -273,6 +278,34 @@ export function SpeedMode({
       },
     });
   };
+
+  // The host-built pause area wins; without one, build it from the pause
+  // props (the pre-existing host contract).
+  const shownPauseArea = pauseArea ?? (pausedForItem && onAddCustomDefect && onContinue && onSkip && onIgnore && onCollapseForm && onExpandForm && onNotesChange && onNotesCommit ? (
+    <SpeedModeInlineArea
+      key={item.id}
+      itemId={item.id}
+      kind={pausedForItem.kind}
+      formOpen={pausedForItem.formOpen}
+      customDefects={customDefects ?? []}
+      defectCategories={defectCategories}
+      onAddCustomDefect={onAddCustomDefect}
+      onToggleCustomDefect={onToggleCustomDefect}
+      onAddDefectPhoto={onAddDefectPhoto} onAddDefectPhotoCamera={onAddDefectPhotoCamera} onReuseDefectPhoto={onReuseDefectPhoto}
+      photoUploading={photoUploading}
+      notes={typeof result.notes === "string" ? (result.notes as string) : ""}
+      onNotesChange={onNotesChange}
+      onNotesCommit={onNotesCommit}
+      hasDefectComment={hasDefectComment}
+      leavePrompt={leavePrompt}
+      onKeepDefectComment={onKeepDefectComment}
+      onExcludeDefectComment={onExcludeDefectComment}
+      onContinue={onContinue}
+      onSkip={onSkip}
+      onIgnore={onIgnore}
+      onExpandForm={onExpandForm}
+    />
+  ) : null);
 
   const tiles = levels.map((r, idx) => {
     const label = r.label ?? r.name ?? r.id;
@@ -346,31 +379,9 @@ export function SpeedMode({
             defect area (note + photo) or the notes area, with its three
             exits. It sits between the rating row and the nav so Tab from a
             tile reaches its first field. */}
-        {pausedForItem && !finished && onAddCustomDefect && onContinue && onSkip && onIgnore && onCollapseForm && onExpandForm && onNotesChange && onNotesCommit && (
+        {pausedForItem && !finished && shownPauseArea && (
           <div className={`w-full flex justify-center ${touch ? "mt-3 px-1" : "mt-6"}`}>
-            <SpeedModeInlineArea
-              key={item.id}
-              itemId={item.id}
-              kind={pausedForItem.kind}
-              formOpen={pausedForItem.formOpen}
-              customDefects={customDefects ?? []}
-              defectCategories={defectCategories}
-              onAddCustomDefect={onAddCustomDefect}
-              onToggleCustomDefect={onToggleCustomDefect}
-              onAddDefectPhoto={onAddDefectPhoto} onAddDefectPhotoCamera={onAddDefectPhotoCamera} onReuseDefectPhoto={onReuseDefectPhoto}
-              photoUploading={photoUploading}
-              notes={typeof result.notes === "string" ? (result.notes as string) : ""}
-              onNotesChange={onNotesChange}
-              onNotesCommit={onNotesCommit}
-              hasDefectComment={hasDefectComment}
-              leavePrompt={leavePrompt}
-              onKeepDefectComment={onKeepDefectComment}
-              onExcludeDefectComment={onExcludeDefectComment}
-              onContinue={onContinue}
-              onSkip={onSkip}
-              onIgnore={onIgnore}
-              onExpandForm={onExpandForm}
-            />
+            {shownPauseArea}
           </div>
         )}
 
