@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.18.1](https://github.com/InspectorHub/OpenInspection/compare/field-ui-v0.18.0...field-ui-v0.18.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* **field-ui:** keep the publish dialog and its draft on backdrop taps ([6af0203](https://github.com/InspectorHub/OpenInspection/commit/6af020324e544491f1c012844558c36f6854881a))
+* **field-ui:** keep the publish dialog and its draft on backdrop taps ([56af6ab](https://github.com/InspectorHub/OpenInspection/commit/56af6ab0a1e9edfe21788ea797084fcbe3af1fc2))
+
 ## [0.18.0](https://github.com/InspectorHub/OpenInspection/compare/field-ui-v0.17.0...field-ui-v0.18.0) (2026-12-26)
 
 
