@@ -1607,6 +1607,73 @@
     "description": "Creates a new inspection whose report starts from the findings of an existing one. The booking and property details, price and requirements come across as they do for a clone; findings are copied per the chosen scope (rating, rating and notes, or everything the allow-list carries) into the places the new inspection's template has for them, and findings with no matching place are dropped and counted. Carried verbatim, and so able to name the previous client, a door or lockbox code or the old street: notes, value, attributes, and the comment, title and location of canned and custom defects and comments, and a photo's annotationsJson; a defect's deadline is the old job's absolute date. Without an explicit scope a copy at a different property takes ratings only. Photos are copied only when asked for (never for a different property), as new files under the new report, keeping only their content type; the source's files are never shared or changed. Videos are never copied, and photos stored under an older key layout (not directly in the inspection's photos folder) are skipped. Photos are copied within a small, conservative per-request storage budget: about six plain photos, or two with two baked variants each (the platform allowance behind this is unmeasured, so the figure is deliberately low). summary.photos reports copied, failed, skipped, unsupported, droppedVariants and deferred, and complete is null when photos were not asked for, false when anything photo-like is missing and true only when nothing is. Nothing continues a partial copy later. summary.people and summary.roster say whether the client/agent links and the lead and helpers came across. If the new inspection cannot be read back, the answer is still 201 with its basic header. Nothing about the source's sign-off comes across: no signature, no published version or verification token, no agreement, no payment, no client-portal access, no editing history. The copy is an ordinary editable inspection with status requested, payment unpaid and a draft report. Counts as one new inspection against the plan allowance, consumed before anything is written. Sends nothing to anyone. Not idempotent: each call makes another copy, so send an Idempotency-Key header to make a retry safe. Available to owner, manager and inspector roles (office staff get 403); an inspector restricted to their own inspections must be on the source inspection."
   },
   {
+    "operationId": "copyInspectionPhotos",
+    "method": "POST",
+    "pathTemplate": "/api/inspections/{id}/photos/copy",
+    "scopes": [
+      "write"
+    ],
+    "tag": "inspections",
+    "tier": "excluded",
+    "inputSchema": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "description": "Inspection the photos belong to.",
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Inspection the photos belong to."
+          }
+        }
+      ],
+      "body": {
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Stored key of the photo to copy."
+                },
+                "croppedKey": {
+                  "type": "string",
+                  "description": "Stored key of its cropped variant, copied with it."
+                },
+                "annotatedKey": {
+                  "type": "string",
+                  "description": "Stored key of its annotated variant, copied with it."
+                },
+                "mediaId": {
+                  "type": "string",
+                  "description": "Media id of the source entry; a fresh one is minted for the copy."
+                }
+              },
+              "required": [
+                "key"
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 10,
+            "description": "Photos to copy, at most ten per call. 1-10 items."
+          }
+        },
+        "required": [
+          "entries"
+        ],
+        "description": "Photos already stored under this inspection to copy onto fresh keys."
+      }
+    },
+    "summary": "Copy photos within one inspection onto fresh keys",
+    "description": "Copies photos already stored under this inspection (original plus cropped/annotated variants) onto fresh keys in the same inspection, so the same shot can be referenced from another checklist item or defect row as an independent file: deleting or re-cropping either copy never affects the other. Only keys directly inside this inspection's own photos folder are read; a key naming anything else answers 404 before any object is touched. This route only stores the copies: it does not attach them to any item, so the client must record the returned keys itself. At most ten entries per call. Available to owner, manager and inspector roles."
+  },
+  {
     "operationId": "correctInspectionPaySplit",
     "method": "POST",
     "pathTemplate": "/api/inspections/{id}/pay-splits/{splitId}/corrections",

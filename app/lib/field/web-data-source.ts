@@ -1,5 +1,5 @@
 import type { EditorData, FieldDataSource, SessionInfo } from "@core/field-ui/data-source";
-import { createWebMediaUploader } from "./web-uploader";
+import { copyPhotosWeb, createWebMediaUploader } from "./web-uploader";
 import { webMediaStore } from "./web-media-store";
 import { webCollabConnector } from "./web-collab";
 import { webSessionInfo, type SessionContextLike, type SessionLoaderBits } from "./web-session";
@@ -17,6 +17,7 @@ import { createWebMediaPool } from "./web-media-pool";
 import { createWebRepairItems } from "./web-repair-items";
 import { createWebTemplateSearch } from "./web-template-search";
 import { createWebVersionHistory } from "./web-version-history";
+import { onSessionExpired, reportSessionExpired, webSignIn } from "./web-session-expired";
 
 /**
  * What the composed data source reads and calls. Every member is a function, so the host can
@@ -55,8 +56,15 @@ export function createWebFieldDataSource(parts: WebDataSourceParts): FieldDataSo
         // a restructure carries it on the command (absent means the primary
         // report), the cover/annotation writes in `opts.reportId` (null means
         // the primary report explicitly, absent leaves it to this host).
-        if (cmd.type === "restructure" || opts?.reportId !== undefined) return realExecute(inspectionId, cmd, opts);
-        return realExecute(inspectionId, cmd, { ...opts, ...(current.reportId ? { reportId: current.reportId } : {}) });
+        const pending = cmd.type === "restructure" || opts?.reportId !== undefined
+            ? realExecute(inspectionId, cmd, opts)
+            : realExecute(inspectionId, cmd, { ...opts, ...(current.reportId ? { reportId: current.reportId } : {}) });
+        // An expired sign-in answers with the fixed decode wording; surface it as the blocking
+        // screen, not as one more failed save the inspector can miss.
+        return pending.then((res) => {
+            if (!res.ok && res.error === "Session expired") reportSessionExpired();
+            return res;
+        });
     };
     return {
         async load(inspectionId, scope) {
@@ -64,6 +72,7 @@ export function createWebFieldDataSource(parts: WebDataSourceParts): FieldDataSo
             if (current === null) throw new Error(`${NO_INSPECTION} Nothing to load.`);
             if (scope === undefined) return current;
             const res = await realExecute(inspectionId, { type: "load-scope", scope }, current.reportId ? { reportId: current.reportId } : undefined);
+            if (!res.ok && res.error === "Session expired") reportSessionExpired();
             if (!res.ok) throw new Error(res.error ?? "Could not load this scope.");
             if (!res.data) throw new Error("The scope answer carried no results.");
             return { ...current, results: res.data.results };
@@ -79,10 +88,11 @@ export function createWebFieldDataSource(parts: WebDataSourceParts): FieldDataSo
             window.open(url, "_blank", "noopener");
         },
         exit: () => parts.exit(),
+        auth: { onSessionExpired, signIn: webSignIn },
         isOnline: webIsOnline,
         onOnlineChange: webOnOnlineChange,
         collab: webCollabConnector,
-        media: { store: webMediaStore, uploader: createWebMediaUploader },
+        media: { store: webMediaStore, uploader: createWebMediaUploader, copyPhotos: copyPhotosWeb },
         urls: createWebUrls(),
         resources: {
             prefs: createWebPrefs(),

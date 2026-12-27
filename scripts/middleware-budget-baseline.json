@@ -7,7 +7,7 @@
   "globalMiddlewareUse": 12,
   "fanOutTotals": {
     "files": 180,
-    "dollarMethods": 623,
+    "dollarMethods": 624,
     "apiWorker": 11
   },
   "fanOut": {
@@ -524,7 +524,7 @@
       "apiWorker": 0
     },
     "app/routes/resources/media-upload.ts": {
-      "dollarMethods": 3,
+      "dollarMethods": 4,
       "apiWorker": 0
     },
     "app/routes/resources/places.tsx": {

@@ -26,11 +26,16 @@ export function formatDate(
 ): string {
   const d = toDate(value);
   if (!d) return "";
+  // A bare YYYY-MM-DD is a civil date with no zone: it is anchored at UTC
+  // midnight, so it must also RENDER in UTC or a viewer west of UTC sees the
+  // previous day. An instant keeps the caller's zone.
+  const civil = typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
+  const timeZone = civil ? "UTC" : opts.timeZone;
   return cachedDateTimeFormat(opts.locale, {
     year: "numeric",
     month: opts.month ?? "short",
     day: "numeric",
-    ...(opts.timeZone ? { timeZone: opts.timeZone } : {}),
+    ...(timeZone ? { timeZone } : {}),
   }).format(d);
 }
 

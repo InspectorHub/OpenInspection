@@ -72,27 +72,24 @@ describe("photos kept on the device", () => {
     expect(out.sent.filter((x) => x.variant === "error")).toEqual([]);
   });
 
-  it("a mixed batch shows the red failure notice and the neutral one", async () => {
+  it("a transient online failure is queued and joins the neutral kept notice", async () => {
     const out = await commitBurst([{ ok: false, error: "HTTP_500", kept: true }, { ok: false, error: "HTTP_500" }]);
-    const kept = m.editor_route_photos_kept({ count: 1, s: "" });
-    const partial = m.editor_route_photos_partial_upload({ success: 0, total: 1, failed: 1 });
+    const kept = m.editor_route_photos_kept({ count: 2, s: "s" });
     expect(out.messages).toContain(kept);
-    expect(out.messages).toContain(partial);
-    expect(out.messages).toContain(m.editor_route_save_failed());
+    expect(out.messages).not.toContain(m.editor_route_save_failed());
     expect(out.variantOf(kept)).toBe("info");
-    expect(out.variantOf(partial)).toBe("error");
+    expect(out.sent.filter((x) => x.variant === "error")).toEqual([]);
   });
 
   it("CONTROL - a real failure without kept keeps the red toasts and has no neutral notice", async () => {
-    const out = await commitBurst([{ ok: false, error: "HTTP_500" }, { ok: false, error: "HTTP_500" }]);
+    const out = await commitBurst([{ ok: false, error: "HTTP_500", permanent: true }, { ok: false, error: "HTTP_500", permanent: true }]);
     expect(out.messages).toContain(m.editor_route_photos_partial_upload({ success: 0, total: 2, failed: 2 }));
-    expect(out.messages).toContain(m.editor_route_save_failed());
-    expect(out.variantOf(m.editor_route_save_failed())).toBe("error");
+    expect(out.variantOf(m.editor_route_photos_partial_upload({ success: 0, total: 2, failed: 2 }))).toBe("error");
     expect(out.sent.filter((x) => x.variant === "info")).toEqual([]);
   });
 
   it("a known oversized upload shows its fixed reason instead of a generic count", async () => {
-    const out = await commitBurst([{ ok: false, error: "TOO_LARGE" }]);
+    const out = await commitBurst([{ ok: false, error: "TOO_LARGE", permanent: true }]);
     const tooLarge = m.editor_route_photo_too_large_single();
     expect(out.messages).toContain(tooLarge);
     expect(out.messages).not.toContain(m.editor_route_photos_partial_upload({ success: 0, total: 1, failed: 1 }));
@@ -109,14 +106,15 @@ describe("photos kept on the device", () => {
     expect(document.querySelector('[data-testid="save-status"][data-status="error"]')).toBeNull();
   });
 
-  it("CONTROL - the same refusal next to a transient failure still raises the save-failed message", async () => {
+  it("the same refusal next to a transient failure queues the transient one instead of failing the save", async () => {
     const out = await commitBurst([{ ok: false, error: "TOO_LARGE", permanent: true }, { ok: false, error: "upload failed: 503" }]);
-    expect(out.messages).toContain(m.editor_route_save_failed());
-    expect(document.querySelector('[data-testid="save-status"][data-status="error"]')).not.toBeNull();
+    expect(out.messages).toContain(m.editor_route_photos_kept({ count: 1, s: "" }));
+    expect(out.messages).not.toContain(m.editor_route_save_failed());
+    expect(document.querySelector('[data-testid="save-status"][data-status="error"]')).toBeNull();
   });
 
   it("a mixed batch with a known reason still reports how many photos uploaded", async () => {
-    const out = await commitBurst([{ ok: true, key: "k1" }, { ok: false, error: "TOO_LARGE" }]);
+    const out = await commitBurst([{ ok: true, key: "k1" }, { ok: false, error: "TOO_LARGE", permanent: true }]);
     expect(out.messages).toContain(m.editor_route_photos_partial_upload({ success: 1, total: 2, failed: 1 }));
     expect(out.messages).toContain(m.editor_route_photo_too_large_single());
   });

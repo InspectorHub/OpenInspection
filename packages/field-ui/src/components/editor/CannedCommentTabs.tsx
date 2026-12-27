@@ -1,8 +1,10 @@
+import { Fragment } from "react";
 import { TabStrip, Button } from "@core/shared-ui";
 import { CannedCommentRow } from "../editor-shared/CannedCommentRow";
 import { DefectFieldsRow, type DefectFieldsValue } from "./DefectFieldsRow";
 import { RepairItemsPanel } from "./RepairItemsPanel";
 import { CustomDefectForm } from "./CustomDefectForm";
+import { CustomDefectRow } from "./CustomDefectRow";
 import type { AttachedRepairItem } from "../../hooks/useFindings";
 import { renderTemplate } from "../../shared/mustache";
 import { stripHtml } from "../../shared/strip-html";
@@ -102,7 +104,7 @@ export interface CannedCommentTabsProps {
   editingCustomDefectId?: string | null;
 
   /** B-20 — add a field-authored custom defect. When unset the form is hidden. */
-  onAddCustomDefect?: (input: { title: string; comment: string; category: CustomDefectCategory; trade?: DefectTrade | null }) => void;
+  onAddCustomDefect?: (input: { title: string; comment: string; category: CustomDefectCategory; trade?: DefectTrade | null; location?: string; sourceCannedId?: string; sourceCustomId?: string }) => void;
   customFormOpen: boolean;
   /** Opens the custom-defect form (seeds title from query when no matches). */
   onOpenCustomForm: () => void;
@@ -193,6 +195,57 @@ export function CannedCommentTabs({
       }
     }
   };
+
+  // A Copy of a defect renders directly under its source row, not at the
+  // bottom of the tab: an off-screen copy read as "the red line won't
+  // clear" because the original still looked unfinished. The copy is a
+  // plain custom defect carrying a source marker; when the source row is
+  // filtered out by search the copy falls back to the bottom list so it
+  // never disappears.
+  const copiesOf = (key: "sourceCannedId" | "sourceCustomId", id: string) =>
+    customDefects.filter((cd) => cd[key] === id);
+  const visibleCannedIds = new Set(currentTabEntries.map((e) => e.id));
+  const bottomCustomDefects = customDefects.filter((cd) =>
+    !(cd.sourceCannedId && visibleCannedIds.has(cd.sourceCannedId)) &&
+    !(cd.sourceCustomId && customDefects.some((o) => o.id === cd.sourceCustomId)));
+
+  const scrollToCopy = (sourceId: string) => {
+    // The copy lands after the doc round-trip; poll briefly for its row.
+    let tries = 0;
+    const tick = () => {
+      const rows = document.querySelectorAll(`[data-defect-copy-of="${CSS.escape(sourceId)}"]`);
+      const last = rows[rows.length - 1];
+      if (last) { last.scrollIntoView({ block: "nearest", behavior: "smooth" }); return; }
+      if (++tries < 20) setTimeout(tick, 100);
+    };
+    setTimeout(tick, 50);
+  };
+  const copyButton = (onCopy: () => void, sourceId: string) => onAddCustomDefect ? (
+    <button
+      type="button"
+      aria-label={m.editor_defect_copy_aria()}
+      onClickCapture={(e) => { e.preventDefault(); }}
+      onClick={(e) => { e.preventDefault(); e.stopPropagation(); onCopy(); scrollToCopy(sourceId); }}
+      className="mt-1.5 min-h-11 px-2.5 rounded-lg border border-ih-border-strong text-[12px] font-bold text-ih-fg-3 hover:border-ih-primary hover:text-ih-primary-text"
+    >
+      {m.editor_defect_copy()}
+    </button>
+  ) : null;
+  const copyCustom = (cd: CustomDefect & { photos?: Array<{ key: string }> }) => {
+    onAddCustomDefect?.({
+      title: cd.title, comment: cd.comment ?? "", category: cd.category,
+      trade: cd.trade ?? null, ...(cd.location ? { location: cd.location } : {}),
+      sourceCustomId: cd.id,
+    });
+  };
+  const renderCustomDefect = (cd: CustomDefect & { photos?: Array<{ key: string }> }): React.ReactNode => (
+    <div key={cd.id} data-defect-copy-of={cd.sourceCannedId ?? cd.sourceCustomId ?? undefined}>
+      <CustomDefectRow cd={cd} categoryColor={categoryColor} onToggleCustomDefect={onToggleCustomDefect}
+        onEditCustomDefect={onEditCustomDefect} defectPhotoChip={defectPhotoChip}
+        copyButton={copyButton(() => copyCustom(cd), cd.id)} />
+      {copiesOf("sourceCustomId", cd.id).map((copy) => renderCustomDefect(copy))}
+    </div>
+  );
   return (
     <div>
       {/* Tab strip (shared Design System component) */}
@@ -251,8 +304,8 @@ export function CannedCommentTabs({
               ...attrVars,
             } : null;
             return (
+              <Fragment key={entry.id}>
               <CannedCommentRow
-                key={entry.id}
                 as="label"
                 selected={isIncluded}
                 title={entry.title}
@@ -296,10 +349,22 @@ export function CannedCommentTabs({
                       defaultCategory={"category" in entry ? (entry as CannedDefect).category || undefined : undefined}
                     />
                     {/* FE-3 — photo pinned to THIS defect, not the item */}
-                    {defectPhotoChip({ kind: "canned", id: entry.id }, cannedDefectPhotoCount(entry.id))}
+                    <div className="flex items-center gap-1.5">
+                      {defectPhotoChip({ kind: "canned", id: entry.id }, cannedDefectPhotoCount(entry.id))}
+                      {copyButton(() => onAddCustomDefect?.({
+                        title: entry.title,
+                        comment: vars ? renderTemplate(stripHtml(entry.comment), vars) : stripHtml(entry.comment),
+                        category: (st?.category ?? ("category" in entry ? (entry as CannedDefect).category : undefined)) || "recommendation",
+                        trade: st?.trade ?? null,
+                        ...((st?.location || ("location" in entry ? (entry as CannedDefect).location : "")) ? { location: st?.location || (entry as CannedDefect).location } : {}),
+                        sourceCannedId: entry.id,
+                      }), entry.id)}
+                    </div>
                   </>
                 )}
               </CannedCommentRow>
+              {activeTab === "defects" && copiesOf("sourceCannedId", entry.id).map((copy) => renderCustomDefect(copy))}
+              </Fragment>
             );
           })
         )}
@@ -339,77 +404,7 @@ export function CannedCommentTabs({
         {/* B-20 — field-authored custom defects + inline add form */}
         {activeTab === "defects" && (
           <>
-            {customDefects.map((cd) => (
-              <CannedCommentRow
-                key={cd.id}
-                as="label"
-                selected={cd.included !== false}
-                title={cd.title}
-                category={cd.category}
-                categoryColor={categoryColor?.get(cd.category)}
-                extraBadge={
-                  <span className="ml-1.5 text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-ih-primary-tint text-ih-primary-text">
-                    {m.editor_canned_custom_badge()}
-                  </span>
-                }
-                leading={
-                  <span className="min-w-11 min-h-11 flex items-center justify-center">
-                    <input
-                      type="checkbox"
-                      checked={cd.included !== false}
-                      onChange={() => onToggleCustomDefect?.(cd.id, !(cd.included !== false))}
-                      className="w-4 h-4 rounded border-ih-border-strong text-ih-primary focus:ring-ih-primary/30"
-                    />
-                  </span>
-                }
-                // #514 — a saved custom defect can be fixed in place instead
-                // of deleted and re-typed. The row is a <label>, so the click
-                // must not reach the checkbox (same guard as the photo chip).
-                // The preventDefault runs on capture: the label's activation
-                // fires while the click bubbles through it, before React's
-                // bubble-phase handler would run.
-                trailing={onEditCustomDefect ? (
-                  <button
-                    type="button"
-                    aria-label={m.editor_customdefect_edit_aria({ title: cd.title })}
-                    onClickCapture={(e) => { e.preventDefault(); }}
-                    onClick={(e) => { e.preventDefault(); e.stopPropagation(); onEditCustomDefect(cd); }}
-                    className="shrink-0 text-[11px] font-bold text-ih-primary-text hover:text-ih-primary-600 px-1 py-0.5"
-                  >
-                    {m.editor_customdefect_edit()}
-                  </button>
-                ) : undefined}
-                bodySlot={
-                  // IA-85 — the comment AND the trade. A canned defect shows its
-                  // trade in a labelled control on the row; a custom one showed
-                  // nothing, so an inspector who had just picked one could not
-                  // see what they picked, let alone notice a wrong one.
-                  // Read-only here: there is no edit surface for a saved custom
-                  // defect yet, and showing the value is the prerequisite for it.
-                  (cd.comment || cd.trade) ? (
-                    <>
-                      {cd.comment && (
-                        <p className="text-[12px] mt-0.5 leading-relaxed text-ih-fg-3">{cd.comment}</p>
-                      )}
-                      {/* fg-3, not fg-4: fg-4 measured 2.64:1 against the selected
-                          row's tinted background at 11px, under the 4.5:1 AA floor
-                          for small text, while the comment line above measures 4.9.
-                          `gate -- contrast` cannot see this — it reads the stylesheet,
-                          not a background composited from a row tint at runtime. */}
-                      {cd.trade && DEFECT_TRADE_LABELS[cd.trade] && (
-                        <p className="text-[11px] mt-0.5 text-ih-fg-3">
-                          {m.editor_customdefect_trade_summary({ trade: DEFECT_TRADE_LABELS[cd.trade] })}
-                        </p>
-                      )}
-                    </>
-                  ) : null
-                }
-              >
-                {/* FE-3 — photo pinned to this custom defect */}
-                {cd.included !== false &&
-                  defectPhotoChip({ kind: "custom", id: cd.id }, Array.isArray(cd.photos) ? cd.photos.length : 0)}
-              </CannedCommentRow>
-            ))}
+            {bottomCustomDefects.map((cd) => renderCustomDefect(cd))}
 
             {onAddCustomDefect && (
               customFormOpen ? (

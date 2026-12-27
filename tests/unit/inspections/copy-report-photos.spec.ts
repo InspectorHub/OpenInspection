@@ -258,3 +258,25 @@ describe('copyPhotoEntries', () => {
         expect(r2.keys(newPrefix)).toHaveLength(1);
     });
 });
+
+describe('copyPhotoEntries with fresh ids (reuse inside one inspection)', () => {
+    it('copies onto new keys under the same prefix, never onto the source keys, and each run is a new copy', async () => {
+        const r2 = makeMemoryR2();
+        r2.seed(srcKey('m1.jpg'), bytesOf(1));
+        r2.seed(srcKey('m1.cropped.jpg'), bytesOf(2));
+        const samePlan: PhotoCopyPlan = { tenantId: T, sourceInspectionId: SRC, targetInspectionId: SRC, freshIds: true };
+        const entry = { key: srcKey('m1.jpg'), croppedKey: srcKey('m1.cropped.jpg'), mediaId: 'm1' };
+        const first = await copyPhotoEntries(r2.bucket, samePlan, [entry]);
+        const second = await copyPhotoEntries(r2.bucket, samePlan, [entry]);
+        const a = [...first.copies.values()][0]!;
+        const b = [...second.copies.values()][0]!;
+        expect(a.key).not.toBe(entry.key);
+        expect(a.croppedKey).not.toBe(entry.croppedKey);
+        expect(a.key.startsWith(`${T}/inspections/${SRC}/photos/`)).toBe(true);
+        expect(b.key).not.toBe(a.key);
+        expect(sha(r2.store.get(a.key)!.bytes)).toBe(sha(bytesOf(1)));
+        expect(sha(r2.store.get(a.croppedKey!)!.bytes)).toBe(sha(bytesOf(2)));
+        // The originals are untouched.
+        expect(sha(r2.store.get(entry.key)!.bytes)).toBe(sha(bytesOf(1)));
+    });
+});

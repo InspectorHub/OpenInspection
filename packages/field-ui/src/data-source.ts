@@ -38,7 +38,7 @@ import type {
   VersionSnapshotContent,
   VersionSnapshotEntry,
   VideoFinalizeInput,
-  VideoUploadTicket,
+  VideoUploadTicket, NotifyVariant, NotifyOptions, ExecuteOptions,
 } from './data-source-types';
 
 /** Everything the editor reads on open. Mirrors the inspection-edit loader's return value. */
@@ -150,29 +150,7 @@ export interface SessionInfo {
   tenantTimeFormat: TimeFormat;
 }
 
-/** What `notify` can say: a neutral note, a success, a degraded outcome that is not a failure, or a failure. */
-export type NotifyVariant = 'info' | 'success' | 'warning' | 'error';
-
-/**
- * Per-call options of `notify`. `durationMs` replaces the host's default display time for the variant.
- * `action` adds one button to the message (the editor's "Undo"): `run` is called when it is pressed.
- */
-export interface NotifyOptions {
-  durationMs?: number;
-  action?: { label: string; run: () => void };
-}
-
-/**
- * Per-call options of `execute`. The key is the write's idempotency key; how it reaches the server is the host's
- * business. The web host sends it as the `idempotencyKey` form field and its route action lifts it to an
- * `Idempotency-Key` header on the one write of each command that would duplicate a record if repeated (unit create,
- * statutory instance, cover upload); other commands are idempotent and ignore it. `useFieldCommand` holds the key
- * across a retry of a failed attempt and rotates it after an `ok` answer; without one `execute` is not idempotent.
- */
-export interface ExecuteOptions {
-  idempotencyKey?: string;
-  reportId?: string | null; // captured destination: a string names it, null is the primary report explicitly, absent leaves it to the host
-}
+export type { NotifyVariant, NotifyOptions, ExecuteOptions } from './data-source-types';
 
 export type {
   AutofillReason,
@@ -373,6 +351,9 @@ export interface FieldDataSource {
    * cannot leaves the member out: the editor then tells the person the preview is unavailable. */
   openUrl?(url: string): void;
   exit(): void;
+  /** Optional sign-in expiry signal: the editor blocks the whole screen with a sign-in action instead
+   * of letting the inspector keep editing into a session that cannot save. Absent: no screen. */
+  auth?: { onSessionExpired(cb: () => void): () => void; signIn(): void };
   isOnline(): boolean;
   onOnlineChange(cb: (online: boolean) => void): () => void;
   collab: CollabConnector;
@@ -390,6 +371,9 @@ export interface FieldDataSource {
      * that is recognised but cannot be decoded. Absent: photos behave exactly as before.
      */
     decodeImage?: DecodeImage;
+    /** Optional. Copy photos already stored under this inspection onto fresh keys (independent
+     * files). One slot per entry: new keys, or null when uncopyable. Absent: no reuse offered. */
+    copyPhotos?(inspectionId: string, entries: Array<{ key: string; croppedKey?: string; annotatedKey?: string; mediaId?: string }>): Promise<Array<{ key: string; croppedKey?: string; annotatedKey?: string; mediaId?: string } | null>>;
   };
   urls: FieldUrls;
   resources: FieldResources;

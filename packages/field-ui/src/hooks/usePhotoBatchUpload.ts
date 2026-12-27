@@ -3,6 +3,10 @@ import type * as Y from 'yjs';
 import { useFieldDataSource } from '../context';
 import type { MediaFileResult, PendingMediaRecord, PhotoSource, PhotoUploadMeta } from '../media-types';
 import { photoRefusal } from '../shared/photo-admission';
+import { enqueueMedia } from '../collab/media-upload-queue';
+import { appendPendingPhoto } from '../collab/results-binding';
+import { appendPendingPhotoToDefect } from '../collab/defect-photo-binding';
+import { parseFindingKey } from '../shared/finding-key';
 
 /** The defect row an uploaded photo is pinned to instead of the item. */
 interface PhotoBatchTarget {
@@ -92,7 +96,7 @@ function metaOf(batch: PhotoBatch): PhotoUploadMeta {
  * never answers is abandoned by the host's own time limit and shows as a failed file; and a file that fails
  * does not stop its siblings, exactly as before.
  */
-export function usePhotoBatchUpload(inspectionId: string, doc: Y.Doc | null): PhotoBatchUploader {
+export function usePhotoBatchUpload(inspectionId: string, doc: Y.Doc | null, reportId?: string): PhotoBatchUploader {
   const dataSource = useFieldDataSource();
   const dataSourceRef = useRef(dataSource);
   dataSourceRef.current = dataSource;
@@ -100,6 +104,8 @@ export function usePhotoBatchUpload(inspectionId: string, doc: Y.Doc | null): Ph
   docRef.current = doc;
   const inspectionRef = useRef(inspectionId);
   inspectionRef.current = inspectionId;
+  const reportRef = useRef(reportId);
+  reportRef.current = reportId;
 
   const [pending, setPending] = useState(0);
   const [outcomes, setOutcomes] = useState<PhotoBatchOutcome[]>([]);
@@ -121,6 +127,33 @@ export function usePhotoBatchUpload(inspectionId: string, doc: Y.Doc | null): Ph
     const meta = metaOf(batch);
     const results: MediaFileResult[] = new Array<MediaFileResult>(batch.files.length);
     const pendingIds: string[] = new Array<string>(batch.files.length).fill('');
+    /**
+     * Queue one transiently failed file on the device with its pending doc entry, exactly as an
+     * offline capture is queued. False when there is no live document to hold the entry (the file
+     * then stays a plain failure) or the store refuses the bytes. The entry is appended only
+     * after the bytes are stored, and removed again if appending throws, so no pending entry
+     * points at bytes that were not kept.
+     */
+    const keepOnDevice = async (rec: PendingMediaRecord): Promise<boolean> => {
+      const liveDoc = docRef.current;
+      if (!liveDoc || !mounted.current) return false;
+      const queued: PendingMediaRecord = { ...rec, ...(reportRef.current ? { reportId: reportRef.current } : {}) };
+      try {
+        await enqueueMedia(dataSourceRef.current.media.store, queued);
+      } catch {
+        return false;
+      }
+      try {
+        const appended = batch.target === null
+          ? (appendPendingPhoto(liveDoc, batch.findingKey, rec.pendingId), true)
+          : appendPendingPhotoToDefect(liveDoc, parseFindingKey(batch.findingKey).sectionId, batch.itemId, batch.target, rec.pendingId, parseFindingKey(batch.findingKey).unitId === '_default' ? null : parseFindingKey(batch.findingKey).unitId);
+        if (!appended) throw new Error('defect row gone');
+      } catch {
+        await dataSourceRef.current.media.store.delete(rec.pendingId).catch(() => undefined);
+        return false;
+      }
+      return true;
+    };
     let next = 0;
     const worker = async (): Promise<void> => {
       for (;;) {
@@ -145,11 +178,22 @@ export function usePhotoBatchUpload(inspectionId: string, doc: Y.Doc | null): Ph
             continue;
           }
           const out = await uploader.upload(rec);
-          results[index] = out.ok
-            ? { index, ok: true, key: out.key }
-            : { index, ok: false, error: out.error, ...(out.kept === true ? { kept: true } : {}), ...(out.permanent === true ? { permanent: true } : {}) };
+          if (out.ok) {
+            results[index] = { index, ok: true, key: out.key };
+          } else if (out.permanent === true) {
+            results[index] = { index, ok: false, error: out.error, permanent: true };
+          } else if (out.kept === true || (await keepOnDevice(rec))) {
+            // A transient failure (weak signal, a 5xx, an expired sign-in) must not lose the
+            // photo: it joins the same offline queue an offline capture takes, pending entry
+            // and all, and the drain uploads it when the connection (or sign-in) is back.
+            results[index] = { index, ok: false, error: out.error, kept: true };
+          } else {
+            results[index] = { index, ok: false, error: out.error };
+          }
         } catch {
-          results[index] = { index, ok: false, error: 'EXCEPTION' };
+          results[index] = (await keepOnDevice(rec))
+            ? { index, ok: false, error: 'EXCEPTION', kept: true }
+            : { index, ok: false, error: 'EXCEPTION' };
         }
       }
     };

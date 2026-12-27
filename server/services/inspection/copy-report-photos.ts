@@ -46,6 +46,13 @@ export interface PhotoCopyPlan {
     targetInspectionId: string;
     /** Storage calls this run may spend; defaults to `MAX_STORAGE_CALLS_PER_RUN`. */
     maxCalls?: number;
+    /**
+     * Mint a fresh media id per copy instead of deriving one from (target, source key). Required
+     * when source and target are the same inspection (reusing a photo on another item): the
+     * derived id would land the copy on the source's own keys, sharing the file instead of
+     * copying it, so deleting or re-cropping one would break the other.
+     */
+    freshIds?: boolean;
 }
 
 /** The new keys of one copied photo; merged over the source entry so its other fields (crop transform, annotations) stay. */
@@ -150,7 +157,7 @@ export async function copyPhotoEntries(r2: R2Bucket, plan: PhotoCopyPlan, entrie
     }
 
     async function copyGroup(group: Group): Promise<void> {
-        const mediaId = await deterministicMediaId(to, group.key);
+        const mediaId = plan.freshIds ? crypto.randomUUID() : await deterministicMediaId(to, group.key);
         const baseKey = r2Keys.inspectionPhoto(tenantId, to, mediaId, extensionOf(group.key));
         try {
             await copyObject(group.key, baseKey);

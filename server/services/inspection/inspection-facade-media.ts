@@ -15,6 +15,14 @@ export class InspectionServiceMedia extends InspectionServiceBase {
         return this.photo.uploadPhoto(id, tenantId, itemId, file);
     }
 
+    async copyPhotosWithinInspection(
+        id: string,
+        tenantId: string,
+        entries: Array<{ key: string; croppedKey?: string; annotatedKey?: string; mediaId?: string }>,
+    ) {
+        return this.photo.copyPhotosWithinInspection(id, tenantId, entries);
+    }
+
     async getMediaCenter(
         inspectionId: string,
         tenantId: string,

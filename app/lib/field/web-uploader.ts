@@ -20,6 +20,7 @@ import type { MediaUploader, UploadResult } from "@core/field-ui/collab/media-up
 import type { MediaUploader as FieldMediaUploader, PendingMediaRecord } from "@core/field-ui/media-types";
 import { readResultMap } from "@core/field-ui/collab/results-binding";
 import type { PhotoEntry } from "@core/field-ui/shared/results-doc.types";
+import { reportSessionExpired } from "./web-session-expired";
 
 /** The BFF route every upload goes to. */
 const MEDIA_UPLOAD_ENDPOINT = "/resources/media-upload";
@@ -61,6 +62,9 @@ async function post(fd: FormData): Promise<MediaAnswer> {
         return { ok: true, status: res.status, body: (await res.json().catch(() => null)) as { data?: Record<string, string | undefined> } | null, code: undefined };
     }
     const failure = (await res.json().catch(() => null)) as { code?: unknown } | null;
+    // A 401 here is the sign-in expiring mid-edit: the photo stays queued and the
+    // editor blocks with a sign-in screen instead of retrying quietly forever.
+    if (res.status === 401) reportSessionExpired();
     return { ok: false, status: res.status, body: null, code: typeof failure?.code === "string" ? failure.code : undefined };
 }
 
@@ -161,4 +165,20 @@ export function createWebMediaUploader(inspectionId: string, doc: Y.Doc | null):
             }
         },
     };
+}
+
+/** Copy stored photos within one inspection onto fresh keys (the reuse picker). Throws on failure. */
+export async function copyPhotosWeb(
+    inspectionId: string,
+    entries: Array<{ key: string; croppedKey?: string; annotatedKey?: string; mediaId?: string }>,
+): Promise<Array<{ key: string; croppedKey?: string; annotatedKey?: string; mediaId?: string } | null>> {
+    const fd = new FormData();
+    fd.append("kind", "copy");
+    fd.append("inspectionId", inspectionId);
+    fd.append("entries", JSON.stringify(entries));
+    const res = await post(fd);
+    if (!res.ok) throw new Error(`photo copy failed: ${res.status}`);
+    const copies = (res.body?.data as { copies?: unknown } | undefined)?.copies;
+    if (!Array.isArray(copies)) throw new Error("photo copy returned no copies");
+    return copies as Array<{ key: string; croppedKey?: string; annotatedKey?: string; mediaId?: string } | null>;
 }

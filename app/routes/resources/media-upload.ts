@@ -40,15 +40,31 @@ export async function action({ request, context }: Route.ActionArgs): Promise<Re
     const kind = text(fd, "kind");
     const inspectionId = text(fd, "inspectionId");
     const itemId = text(fd, "itemId");
-    if (kind !== "photo" && kind !== "crop" && kind !== "annotate") return fail(400, "Unknown kind");
+    if (kind !== "photo" && kind !== "crop" && kind !== "annotate" && kind !== "copy") return fail(400, "Unknown kind");
     if (!inspectionId) return fail(400, "inspectionId is required");
-    if (!itemId) return fail(400, "itemId is required");
+    if (kind !== "copy" && !itemId) return fail(400, "itemId is required");
     if (!isPathSegment(inspectionId)) return fail(400, "inspectionId is not a valid id");
-    if (!isPathSegment(itemId)) return fail(400, "itemId is not a valid id");
+    if (kind !== "copy" && !isPathSegment(itemId)) return fail(400, "itemId is not a valid id");
 
     const api = createApi(context, { token });
 
     try {
+        if (kind === "copy") {
+            // Reuse a photo already stored under this inspection on another item/defect row:
+            // the API copies the objects onto fresh keys; `entries` is the JSON list to copy.
+            let entries: unknown;
+            try {
+                entries = JSON.parse(text(fd, "entries"));
+            } catch {
+                return fail(400, "entries must be JSON");
+            }
+            if (!Array.isArray(entries)) return fail(400, "entries must be a list");
+            const res = await api.inspections[":id"].photos.copy.$post({
+                param: { id: inspectionId },
+                json: { entries },
+            });
+            return await relay(res);
+        }
         if (kind === "photo") {
             const file = fd.get("file");
             const reportId = text(fd, "reportId");

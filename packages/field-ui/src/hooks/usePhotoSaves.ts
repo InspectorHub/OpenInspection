@@ -26,6 +26,7 @@ import type { PendingMediaRecord } from "../media-types";
 import type { PhotoEntry } from "../shared/results-doc.types";
 import { dropMediaSave, guardedSave, refuseInadmissibleImage, type OnChecked } from "./photo-save-guard";
 import { m } from "../i18n";
+import { onlinePhotoRejectionMessages } from "../editor/photo-rejection-messages";
 import type { ItemPhoto } from "./usePhotoOps";
 
 /** The photo-save slice of `usePhotoOps`. */
@@ -63,6 +64,36 @@ export function usePhotoSaves(args: {
   // The latest reader, for a save that awaits: photos may be removed or reordered while it waits.
   const photosNow = useRef(getItemPhotos);
   photosNow.current = getItemPhotos;
+
+  /**
+   * An online crop/annotation upload that failed transiently (weak signal, a 5xx, an expired
+   * sign-in) joins the same retry queue an offline save takes, pending marker and all, so the
+   * edit is not silently lost. A permanent refusal is not queued and the person is told why.
+   * If even queueing fails, that is said too: a derivative edit must never vanish quietly.
+   */
+  const queueFailedDerivative = useCallback(
+    async (rec: PendingMediaRecord, res: { ok: false; error: string; permanent?: true }, mark: () => boolean, restore?: () => void) => {
+      if (res.permanent === true) {
+        restore?.();
+        for (const message of onlinePhotoRejectionMessages([{ index: 0, ok: false, error: res.error, permanent: true }])) {
+          dataSource.notify(message, "error", { durationMs: 8000 });
+        }
+        return;
+      }
+      try {
+        await enqueueMedia(dataSource.media.store, rec);
+        if (!mark()) {
+          // Source photo removed while uploading: an unmarked record would retry forever.
+          await dataSource.media.store.delete(rec.pendingId).catch(() => undefined);
+          restore?.();
+          dataSource.notify(m.editor_route_photo_upload_failed(), "error", { durationMs: 8000 });
+        }
+      } catch {
+        dataSource.notify(m.editor_route_photo_upload_failed(), "error", { durationMs: 8000 });
+      }
+    },
+    [dataSource],
+  );
 
   /* Plan 4 (Task 8/9) — persist a baked crop for the targeted photo. When online,
    * POST multipart to the new crop endpoint; when offline, enqueue for replay
@@ -106,6 +137,7 @@ export function usePhotoSaves(args: {
           const at = photos.findIndex((p) => p?.key === originalKey);
           return photos.map((p, i) => (i === at ? clearAnnotationOnRecrop(p, p.croppedKey ?? p.key, cropTransform) : p));
         });
+        const restoreCrop = () => patchItemPhotos(itemId, (photos) => photos.map((p) => (p?.key === originalKey ? current : p)));
 
         // #181 PR-G — offline: persist the baked crop locally + mark the doc photo
         // pending-crop (KEEP the base key so the report still serves the original).
@@ -120,9 +152,10 @@ export function usePhotoSaves(args: {
         // nothing further: no toast, no revalidate — the doc drives the UI.
         const res = await dataSource.media.uploader(String(inspectionId), collabDoc).upload(rec);
         if (res.ok) { followCover(resolvePhotoDisplayKey(current), res.key, true); bindingSetPhotoCrop(collabDoc, fk, originalKey, res.key, cropTransform, current as PhotoEntry); }
+        else await queueFailedDerivative(rec, res, () => bindingMarkPhotoPending(collabDoc, fk, originalKey, rec.pendingId, "crop", { crop: cropTransform }), restoreCrop);
       });
     },
-    [patchItemPhotos, followCover, inspectionId, reportId, collabDoc, docFindingKey, getItemPhotos, dataSource],
+    [patchItemPhotos, followCover, inspectionId, reportId, collabDoc, docFindingKey, getItemPhotos, dataSource, queueFailedDerivative],
   );
 
   /* #181 — collab-aware annotation save. Returns true when it HANDLED the save (collab is ON); the caller then skips
@@ -172,10 +205,11 @@ export function usePhotoSaves(args: {
         // further. No revalidate — the doc drives the UI under collab.
         const res = await dataSource.media.uploader(String(inspectionId), collabDoc).upload(rec);
         if (res.ok) { followCover(resolvePhotoDisplayKey(photosNow.current(itemId, sectionId).find((p) => p?.key === originalKey) ?? { key: originalKey }), res.key, false); bindingSetPhotoAnnotation(collabDoc, fk, originalKey, res.key, nodesJson); }
+        else await queueFailedDerivative(rec, res, () => bindingMarkPhotoPending(collabDoc, fk, originalKey, rec.pendingId, "annotate", { annotationsJson: nodesJson }));
       });
       return true;
     },
-    [collabDoc, followCover, docFindingKey, getItemPhotos, inspectionId, reportId, dataSource],
+    [collabDoc, followCover, docFindingKey, getItemPhotos, inspectionId, reportId, dataSource, queueFailedDerivative],
   );
 
   return { performPhotoCropSave, performPhotoAnnotationSave };

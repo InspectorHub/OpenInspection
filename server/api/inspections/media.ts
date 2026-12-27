@@ -236,6 +236,51 @@ const approveConciergeRoute = createRoute(withMcpMetadata({
 }, { scopes: ['write'], tier: 'extended' }));
 
 
+const copyPhotosRoute = createRoute(withMcpMetadata({
+    method: 'post',
+    path: '/{id}/photos/copy',
+    tags: ["inspections"],
+    summary: 'Copy photos within one inspection onto fresh keys',
+    middleware: [requireRole('owner', 'manager', 'inspector')] as const,
+    request: {
+        params: z.object({ id: z.string().trim().min(1).describe('Inspection the photos belong to.') }),
+        body: {
+            content: {
+                'application/json': {
+                    schema: z.object({
+                        entries: z.array(z.object({
+                            key: z.string().min(1).describe('Stored key of the photo to copy.'),
+                            croppedKey: z.string().optional().describe('Stored key of its cropped variant, copied with it.'),
+                            annotatedKey: z.string().optional().describe('Stored key of its annotated variant, copied with it.'),
+                            mediaId: z.string().optional().describe('Media id of the source entry; a fresh one is minted for the copy.'),
+                        })).min(1).max(10).describe('Photos to copy, at most ten per call.'),
+                    }).describe('Photos already stored under this inspection to copy onto fresh keys.'),
+                },
+            },
+        },
+    },
+    responses: {
+        200: {
+            content: {
+                'application/json': {
+                    schema: createApiResponseSchema(z.object({
+                        copies: z.array(z.object({
+                            key: z.string(),
+                            croppedKey: z.string().optional(),
+                            annotatedKey: z.string().optional(),
+                            mediaId: z.string().optional(),
+                        }).nullable()).describe('One slot per requested entry, in order; null when that entry could not be copied.'),
+                    })),
+                },
+            },
+            description: 'Success',
+        },
+        404: { description: 'A named photo is not stored under this inspection' },
+    },
+    operationId: "copyInspectionPhotos",
+    description: "Copies photos already stored under this inspection (original plus cropped/annotated variants) onto fresh keys in the same inspection, so the same shot can be referenced from another checklist item or defect row as an independent file: deleting or re-cropping either copy never affects the other. Only keys directly inside this inspection's own photos folder are read; a key naming anything else answers 404 before any object is touched. This route only stores the copies: it does not attach them to any item, so the client must record the returned keys itself. At most ten entries per call. Available to owner, manager and inspector roles."
+}, { scopes: ['write'], tier: 'excluded' }));
+
 const app = createApiRouter();
 app.openapi(uploadPhotoRoute, async (c) => {
     const { id } = c.req.valid('param');
@@ -257,6 +302,12 @@ app.openapi(uploadPhotoRoute, async (c) => {
     const service = c.var.services.inspection;
     const key = await service.uploadPhoto(id, c.get('tenantId'), itemId, file);
     return c.json({ success: true, data: { key, targetType, itemId, customId } }, 200);
+});
+app.openapi(copyPhotosRoute, async (c) => {
+    const { id } = c.req.valid('param');
+    const { entries } = c.req.valid('json');
+    const copies = await c.var.services.inspection.copyPhotosWithinInspection(id, c.get('tenantId'), entries.map((e) => ({ key: e.key, ...(e.croppedKey ? { croppedKey: e.croppedKey } : {}), ...(e.annotatedKey ? { annotatedKey: e.annotatedKey } : {}), ...(e.mediaId ? { mediaId: e.mediaId } : {}) })));
+    return c.json({ success: true, data: { copies } }, 200);
 });
 app.openapi(servePhotoRoute, async (c) => {
     const tenantId = c.get('tenantId') as string;
@@ -343,6 +394,6 @@ app.openapi(approveConciergeRoute, async (c) => {
 });
 
 /** Registration order. Drives the typed client; a test pins it to what `app` really registered. */
-export const mediaRouteConfigs = [uploadPhotoRoute, servePhotoRoute, mediaCenterRoute, mediaUploadRoute, mediaAttachRoute, mediaPoolDeleteRoute, itemPhotosReorderRoute, itemPhotoDetachRoute, itemPhotoRevertRoute, itemPhotoMoveRoute, approveConciergeRoute] as const;
+export const mediaRouteConfigs = [uploadPhotoRoute, copyPhotosRoute, servePhotoRoute, mediaCenterRoute, mediaUploadRoute, mediaAttachRoute, mediaPoolDeleteRoute, itemPhotosReorderRoute, itemPhotoDetachRoute, itemPhotoRevertRoute, itemPhotoMoveRoute, approveConciergeRoute] as const;
 
 export default app;

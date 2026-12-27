@@ -20,13 +20,11 @@ import {
   offlinePhotoRejectionMessages,
   onlinePhotoRejectionMessages,
 } from "./photo-rejection-messages";
-import { VideoCapture } from "../components/media-studio/VideoCapture";
-import { attachUploadedVideo } from "../components/media-studio/attach-uploaded-video";
 import { bakePhoto } from "../components/media-studio/bakePhoto";
 import { bakeBatch } from "../components/media-studio/bakeBatch";
 import { type PhotoStudioItem } from "../components/media-studio/photo-studio-target";
-import { AddMediaChooser } from "../components/editor/AddMediaChooser";
 import { readPhotoSource, rememberPhotoSource } from "./photo-source-memory";
+import { MediaOverlays } from "./FieldEditor.media-overlays";
 import { m } from "../i18n";
 import { guardPhotoOps } from "../read-only-guards";
 import type * as Y from "yjs";
@@ -162,6 +160,9 @@ export function useEditorMedia(ctx: {
   // of the item; armed by ItemEditor's per-defect chip right before the
   // picker opens, consumed (and cleared) by handlePhotoUpload.
   const pendingPhotoTargetRef = useRef<{ kind: "canned" | "custom"; id: string } | null>(null);
+  // Speed Mode arms a defect on an item that is not the active one; the upload must land there.
+  const pendingPhotoItemRef = useRef<string | null>(null);
+  const [reusePicker, setReusePicker] = useState<{ itemId: string; target: { kind: "canned" | "custom"; id: string } | null } | null>(null);
 
   // Task 16 — Worker subrequest safety: a batch fans out one upstream upload
   // call per file, so an unbounded selection could blow the host's request
@@ -177,8 +178,10 @@ export function useEditorMedia(ctx: {
   // straight to it instead of costing a chooser tap. (Burst never reaches
   // this handler — it commits through handleBurstCommit.)
   if (source === 'camera' || source === 'library') rememberPhotoSource(source);
-  if (all.length === 0 || !state.activeItemId || readOnly) return;
-  const itemId = state.activeItemId;
+  const armedItemId = pendingPhotoItemRef.current;
+  pendingPhotoItemRef.current = null;
+  if (all.length === 0 || !(armedItemId ?? state.activeItemId) || readOnly) return;
+  const itemId = armedItemId ?? state.activeItemId!;
   const overflow = all.length > MAX_BATCH_PHOTOS;
   const files = overflow ? all.slice(0, MAX_BATCH_PHOTOS) : all;
 
@@ -338,49 +341,14 @@ export function useEditorMedia(ctx: {
   );
 
   const addMediaOverlaysEl = (
-  <>
-  {/* Plan 7 — add-media chooser: take a photo, add from library, or video.
-  * Video requires a connection (no offline queue); the Video option
-  * disables + hints when offline. */}
-  {addMediaChooser && (
-  <AddMediaChooser
-  onClose={() => setAddMediaChooser(null)}
-  onTakePhoto={() => {
-  setAddMediaChooser(null);
-  cameraInputRef.current?.click();
-  }}
-  onAddFromLibrary={() => {
-  setAddMediaChooser(null);
-  libraryInputRef.current?.click();
-  }}
-  // A clip is added by writing it into the results document, so with no writable document (read-only, locked, not yet
-  // connected) there is nowhere to put one: the entry is not offered rather than letting a long upload end in a clip no one can see.
-  onPickVideo={!caps.video || !writeDoc ? undefined : () => {
-  const t = addMediaChooser;
-  setAddMediaChooser(null);
-  setVideoCaptureTarget(t);
-  }}
-  />
-  )}
-
-  {/* Plan 7 — video capture + pluggable backend upload overlay. */}
-  {videoCaptureTarget && (
-  <VideoCapture
-  inspectionId={String(state.inspection.id)}
-  provider={videoProvider}
-  itemId={videoCaptureTarget.itemId}
-  onClose={() => setVideoCaptureTarget(null)}
-  onUploaded={(clip) => attachUploadedVideo(clip, videoCaptureTarget.itemId, {
-  addVideoToItem: findings.addVideoToItem,
-  notify: (message, variant, opts) => dataSource.notify(message, variant, opts),
-  reload: () => dataSource.reload(),
-  })}
-  />
-  )}
-  </>
+    <MediaOverlays state={state} findings={findings} dataSource={dataSource} notify={notify} writeDoc={writeDoc}
+      activeUnitId={activeUnitId} caps={caps} videoProvider={videoProvider}
+      cameraInputRef={cameraInputRef} libraryInputRef={libraryInputRef} pendingPhotoTargetRef={pendingPhotoTargetRef}
+      addMediaChooser={addMediaChooser} setAddMediaChooser={setAddMediaChooser}
+      videoCaptureTarget={videoCaptureTarget} setVideoCaptureTarget={setVideoCaptureTarget} reusePicker={reusePicker} setReusePicker={setReusePicker} />
   );
   return {
-    cameraInputRef, libraryInputRef, handleBurstCommit, pendingPhotoTargetRef, photoStudioOpen,
+    cameraInputRef, libraryInputRef, handleBurstCommit, pendingPhotoTargetRef, pendingPhotoItemRef, setReusePicker, photoStudioOpen,
     setPhotoStudioOpen, photoStudioUrl, photoStudioKey, photoStudioIndex, photoStudioTotal,
     photoStudioItem, openPhotoStudio, coverWrites, photoInputsEl, addMediaOverlaysEl, viewer,
     setViewer, photoCropTarget, setPhotoCropTarget, recropWarn, setRecropWarn, galleryCropSource,

@@ -220,5 +220,15 @@
   "editor_publish_banner_locked": "This report was published from another device or tab, so edits here would be refused. Reload to see where it stands.",
   "editor_publish_banner_reload": "Reload",
   "editor_publish_banner_error": "Could not open the report for editing. Please try again.",
-  "editor_item_position": "{n} of {total}"
+  "editor_item_position": "{n} of {total}",
+  "editor_session_expired_title": "Sign in to keep saving",
+  "editor_session_expired_body": "Your sign-in has expired. The work you have done so far is kept on this device and will save after you sign in again.",
+  "editor_session_expired_action": "Sign in",
+  "editor_addmedia_from_inspection": "From this inspection",
+  "editor_reuse_add_count": "Add {count} photo{s}",
+  "editor_reuse_empty": "No photos in this inspection yet.",
+  "editor_clone_none": "No earlier rated item in this section to copy.",
+  "editor_defect_copy": "Copy",
+  "editor_defect_copy_aria": "Copy this defect",
+  "editor_defect_camera_aria": "Take a photo for this defect"
 }

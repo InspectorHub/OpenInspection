@@ -23,7 +23,7 @@
  * data, out of scope for per-tenant list, meter and purge by construction.
  */
 const PLAIN_ID = /^[A-Za-z0-9_-]+$/;
-export const PHOTO_FILENAME = /^[A-Za-z0-9_-]+\.(?:png|jpe?g|webp)$/i;
+export const PHOTO_FILENAME = /^[A-Za-z0-9_-]+\.(?:png|jpe?g|webp|heic|heif)$/i;
 
 /**
  * The mediaId of a new-convention photo key (`{t}/inspections/{i}/photos/{mediaId}.{ext}`), or null for the old ad-hoc

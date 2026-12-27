@@ -110,7 +110,7 @@ export function useEditorCore(ctx: {
 
   // Online photo upload, on its own channel so an autosave can never cancel an in-flight upload (and vice
   // versa). `busy` is true while a batch is out; `outcomes` are the finished batches the effect below attaches.
-  const photoUpload = usePhotoBatchUpload(String(data.inspection.id), writeDoc);
+  const photoUpload = usePhotoBatchUpload(String(data.inspection.id), writeDoc, data.reportId);
 
   // Once the doc is live, project it into the editor's `results`. First paint uses
   // data.results; until the doc has synced its projection is merged, not adopted.

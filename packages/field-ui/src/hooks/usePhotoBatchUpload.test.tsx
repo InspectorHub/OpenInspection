@@ -6,6 +6,8 @@ import type { FieldDataSource, MediaUploader, PendingMediaRecord } from '../data
 import { createEmptyEditorData, createFakeDataSource } from '../testing/fake-data-source';
 import { MAX_PHOTO_BYTES } from '../shared/photo-limits';
 import { onlinePhotoRejectionMessages } from '../editor/photo-rejection-messages';
+import * as Y from 'yjs';
+import { readResultMap } from '../collab/results-binding';
 import { usePhotoBatchUpload } from './usePhotoBatchUpload';
 import type { PhotoBatch, PhotoBatchUploader } from './usePhotoBatchUpload';
 
@@ -39,15 +41,15 @@ function parkedSource() {
 }
 
 let latest: PhotoBatchUploader;
-function Harness({ doc = null }: { doc?: null }) {
+function Harness({ doc = null }: { doc?: Y.Doc | null }) {
   latest = usePhotoBatchUpload('insp-1', doc);
   return <span data-testid="busy">{String(latest.busy)}</span>;
 }
 
-function mount(ds: FieldDataSource) {
+function mount(ds: FieldDataSource, doc: Y.Doc | null = null) {
   return render(
     <FieldDataSourceProvider dataSource={ds}>
-      <Harness />
+      <Harness doc={doc} />
     </FieldDataSourceProvider>,
   );
 }
@@ -382,5 +384,49 @@ describe('usePhotoBatchUpload pendingIds', () => {
     expect(out.pendingIds[2]).toBe(fake.uploads[1].rec.pendingId);
     expect(fake.uploads).toHaveLength(2);
     expect(new Set(out.pendingIds).size).toBe(3);
+  });
+});
+
+describe('usePhotoBatchUpload keeps a transient online failure on the device', () => {
+  it('queues the file and appends its pending entry instead of losing it', async () => {
+    const fake = createFakeDataSource({ data: createEmptyEditorData() });
+    fake.failUpload('upload failed: 503');
+    const doc = new Y.Doc();
+    mount(fake, doc);
+    act(() => latest.submit(batch({ files: [file('a')] })));
+    await flush();
+    const [out] = latest.outcomes;
+    expect(out.results[0]).toMatchObject({ ok: false, kept: true });
+    expect(out.ok).toBe(true);
+    expect(out.unsaved).toBe(false);
+    expect(latest.failedSinceIdle).toBe(false);
+    const queued = await fake.media.store.list('insp-1');
+    expect(queued).toHaveLength(1);
+    expect(queued[0].pendingId).toBe(out.pendingIds[0]);
+    const photos = (readResultMap(doc)['_default:sec-1:item-1'] as { photos?: Array<{ pendingId?: string }> }).photos ?? [];
+    expect(photos.map((p) => p.pendingId)).toEqual([out.pendingIds[0]]);
+  });
+
+  it('CONTROL - a permanent refusal is not queued', async () => {
+    const fake = createFakeDataSource({ data: createEmptyEditorData() });
+    fake.failUpload('TOO_LARGE', { permanent: true });
+    const doc = new Y.Doc();
+    mount(fake, doc);
+    act(() => latest.submit(batch({ files: [file('a')] })));
+    await flush();
+    expect(latest.outcomes[0].results[0]).toMatchObject({ ok: false, permanent: true });
+    expect(latest.outcomes[0].results[0]).not.toHaveProperty('kept');
+    expect(await fake.media.store.list('insp-1')).toEqual([]);
+  });
+
+  it('CONTROL - without a live document the failure stays a failure', async () => {
+    const fake = createFakeDataSource({ data: createEmptyEditorData() });
+    fake.failUpload('upload failed: 503');
+    mount(fake);
+    act(() => latest.submit(batch({ files: [file('a')] })));
+    await flush();
+    expect(latest.outcomes[0].results[0]).not.toHaveProperty('kept');
+    expect(latest.failedSinceIdle).toBe(true);
+    expect(await fake.media.store.list('insp-1')).toEqual([]);
   });
 });

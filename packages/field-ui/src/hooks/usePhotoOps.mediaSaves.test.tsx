@@ -8,7 +8,7 @@
  * source. What they pin is what the editor saw before:
  *  - online: the baked key lands in the results document, nothing else happens (no toast);
  *  - offline: the blob is queued and the doc photo is marked pending, the base key is kept;
- *  - a failed online bake changes nothing and says nothing;
+ *  - a transiently failed online bake joins the offline queue (pending marker kept), a permanent refusal says so;
  *  - a repeat while the first save is still in flight sends nothing (same frame included) and says so;
  *  - a save that cannot be addressed or has no live document sends nothing, shows nothing as saved and says so;
  *  - the viewer / studio urls come from `urls.photo`;
@@ -115,14 +115,27 @@ describe('online crop', () => {
     expect(await ds.media.store.list()).toEqual([]);
   });
 
-  it('applies the optimistic edit once the image is admitted, and a failed bake leaves the doc and the user alone', async () => {
+  it('applies the optimistic edit once the image is admitted, and a transiently failed bake queues for retry instead of vanishing', async () => {
     const { ds, doc, hook, ctx } = setup();
     ds.failUpload('HTTP_500');
     act(() => hook.result.current.performPhotoCropSave(target, blob(), CROP));
     await flush();
     expect(ctx.state.setResults).toHaveBeenCalledTimes(1);
-    expect(photoOf(doc!)).toEqual({ key: 'base.jpg', mediaType: 'photo' });
+    const queued = await ds.media.store.list('insp1');
+    expect(queued.map((r) => r.kind)).toEqual(['crop']);
+    expect(photoOf(doc!)).toMatchObject({ key: 'base.jpg', pendingId: queued[0]!.pendingId, pendingKind: 'crop', crop: TRANSFORM });
     expect(ds.notifications).toEqual([]);
+  });
+
+  it('CONTROL - a permanently refused bake is not queued and the person is told', async () => {
+    const { ds, doc, hook } = setup();
+    ds.failUpload('TOO_LARGE', { permanent: true });
+    act(() => hook.result.current.performPhotoCropSave(target, blob(), CROP));
+    await flush();
+    expect(await ds.media.store.list('insp1')).toEqual([]);
+    expect(photoOf(doc!)).toEqual({ key: 'base.jpg', mediaType: 'photo' });
+    expect(ds.notifications).toHaveLength(1);
+    expect(ds.notifications[0]).toMatchObject({ variant: 'error' });
   });
 
   it('omits sectionId from the record when the target has none', async () => {
@@ -261,14 +274,16 @@ describe('annotation', () => {
     expect(ds.notifications[0]!.message).toMatch(/cannot be found/i);
   });
 
-  it('a failed online bake changes nothing and says nothing, but still reports the save as handled', async () => {
+  it('a transiently failed online bake queues for retry and still reports the save as handled', async () => {
     const { ds, doc, hook } = setup();
     ds.failUpload('HTTP_500');
     let handled = false;
     act(() => { handled = hook.result.current.performPhotoAnnotationSave(target, blob(), '[]'); });
     await flush();
     expect(handled).toBe(true);
-    expect(photoOf(doc!)).toEqual({ key: 'base.jpg', mediaType: 'photo' });
+    const queued = await ds.media.store.list('insp1');
+    expect(queued.map((r) => r.kind)).toEqual(['annotate']);
+    expect(photoOf(doc!)).toMatchObject({ key: 'base.jpg', pendingId: queued[0]!.pendingId, pendingKind: 'annotate' });
     expect(ds.notifications).toEqual([]);
   });
 

@@ -29,6 +29,7 @@ import { EditorItemPane } from "./FieldEditor.item-editor";
 import { EditorOverlays } from "./FieldEditor.overlays";
 import { PhoneLayout, TabletLayout, DesktopLayout } from "./FieldEditor.layouts";
 import type { EditorPage } from "./FieldEditor.page";
+import { SessionExpiredGate } from "./SessionExpiredGate";
 
 function FieldEditorInner({ data, pageReadOnly, liveWhenReadOnly, onServerLocked, initialJump }: { data: EditorData; pageReadOnly: boolean; liveWhenReadOnly: boolean; onServerLocked: (locked: boolean) => void; initialJump?: EditorJump | null }) {
 
@@ -177,7 +178,7 @@ function FieldEditorInner({ data, pageReadOnly, liveWhenReadOnly, onServerLocked
  const { openPreview, previewReportUrl } = useHostActions(String(state.inspection.id));
 
   const {
-    libraryInputRef, cameraInputRef, openPhotoEntry, handleBurstCommit, pendingPhotoTargetRef, photoStudioOpen,
+    libraryInputRef, cameraInputRef, openPhotoEntry, handleBurstCommit, pendingPhotoTargetRef, pendingPhotoItemRef, setReusePicker, photoStudioOpen,
     setPhotoStudioOpen, photoStudioUrl, photoStudioKey, photoStudioIndex, photoStudioTotal,
     photoStudioItem, openPhotoStudio, coverWrites, photoInputsEl, addMediaOverlaysEl, viewer,
     setViewer, photoCropTarget, setPhotoCropTarget, recropWarn, setRecropWarn, galleryCropSource,
@@ -202,11 +203,20 @@ function FieldEditorInner({ data, pageReadOnly, liveWhenReadOnly, onServerLocked
   // entry, scoped to the Speed Mode item instead of the active item.
   // #494 — on a phone the remembered source opens straight away.
   pendingPhotoTargetRef.current = target;
+  pendingPhotoItemRef.current = itemId;
   if (isMobile) {
   openPhotoEntry(itemId);
   } else {
   libraryInputRef.current?.click();
   }
+  },
+  onAddDefectPhotoCamera: (itemId, target) => {
+  pendingPhotoTargetRef.current = target;
+  pendingPhotoItemRef.current = itemId;
+  cameraInputRef.current?.click();
+  },
+  onReuseDefectPhoto: (itemId, target) => {
+  if (dataSource.media.copyPhotos && writeDoc) setReusePicker({ itemId, target });
   },
  });
 
@@ -276,7 +286,7 @@ function FieldEditorInner({ data, pageReadOnly, liveWhenReadOnly, onServerLocked
   photoStudioOpen, photoStudioTotal, photoStudioUrl, photoUpload, posterTarget, presence,
   previewReportUrl, propertyOverviewEl, publishFlow, publishReadiness, readinessUnavailable, readOnly, recropWarn,
   requestScope, requiredDefectFields, saveStatusEl, scopeSwitcherEl, sectionRailEl, serverComments,
-  sessionCoverCrop, setAddMediaChooser, setAddingToGroup, setCostItemsOpen, setGalleryCropSource,
+  sessionCoverCrop, setAddMediaChooser, setReusePicker, setAddingToGroup, setCostItemsOpen, setGalleryCropSource,
   setMobileDrawer, setPhotoCropTarget, setPhotoStudioOpen, setPosterTarget, setRecropWarn,
   setSessionCoverCrop, setShowPublishGate, setSignModalOpen, setTagPickerOpen, setUnitsManagerOpen,
   setVersionHistoryOpen, setVideoCaptureTarget, setViewer, showPublishGate, showUnitsSurface,
@@ -327,5 +337,5 @@ export function FieldEditor({ data, readOnly = false, liveWhenReadOnly = true, i
  // One editor instance per report: switching reports remounts, so no
  // queued finding, discarded-copy backup or version comparison from the
  // previous report can land in the next one's document.
- return <ReadOnlyScope readOnly={readOnly || serverLocked}><FieldEditorInner key={`${data.inspection.id}:${data.reportId ?? ""}`} data={data} pageReadOnly={readOnly} liveWhenReadOnly={liveWhenReadOnly} onServerLocked={setServerLocked} initialJump={initialJump} /></ReadOnlyScope>;
+ return <ReadOnlyScope readOnly={readOnly || serverLocked}><FieldEditorInner key={`${data.inspection.id}:${data.reportId ?? ""}`} data={data} pageReadOnly={readOnly} liveWhenReadOnly={liveWhenReadOnly} onServerLocked={setServerLocked} initialJump={initialJump} />{!readOnly && <SessionExpiredGate />}</ReadOnlyScope>;
 }

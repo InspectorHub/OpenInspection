@@ -58,6 +58,15 @@ describe('the header bar', () => {
     expect(screen.getByTestId('units-cluster').parentElement?.className).toContain('shrink-0');
   });
 
+  it('keeps a readable address floor from lg up, so the controls cannot squeeze it to nothing', () => {
+    mountHeader();
+    expect(cls('header-identity')).toContain('min-[1024px]:min-w-[16rem]');
+    const address = screen.getByText('1 Main St');
+    expect(address.className).toContain('truncate');
+    expect(address.parentElement?.className).toContain('min-w-[10rem]');
+    expect(address.getAttribute('title')).toBe('1 Main St');
+  });
+
   it('never wraps or shrinks the status badge, and shows it only from 1400px where the identity zone has room', () => {
     mountHeader();
     expect(cls('header-status')).toEqual(expect.arrayContaining(['hidden', 'min-[1400px]:inline-flex', 'shrink-0', 'whitespace-nowrap']));

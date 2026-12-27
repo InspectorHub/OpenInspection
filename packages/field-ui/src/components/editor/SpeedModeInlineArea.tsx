@@ -18,6 +18,7 @@ import { CustomDefectForm } from "./CustomDefectForm";
 import type { CustomDefect, CustomDefectCategory } from "../../shared/custom-defects";
 import { DEFECT_TRADE_LABELS, type DefectTrade } from "../../shared/defect-fields";
 import { m } from "../../i18n";
+import { DefectCameraButton } from "./DefectCameraButton";
 
 export interface SpeedInlineDefect extends CustomDefect {
   photos?: Array<{ key: string }>;
@@ -33,6 +34,8 @@ export interface SpeedModeInlineAreaProps {
   onAddCustomDefect: (input: { title: string; comment: string; category: CustomDefectCategory; trade?: DefectTrade | null }) => void;
   onToggleCustomDefect?: (customId: string, included: boolean) => void;
   onAddDefectPhoto?: (target: { kind: "canned" | "custom"; id: string }) => void;
+  onAddDefectPhotoCamera?: (target: { kind: "canned" | "custom"; id: string }) => void;
+  onReuseDefectPhoto?: (target: { kind: "canned" | "custom"; id: string }) => void;
   photoUploading?: boolean;
   notes: string;
   onNotesChange: (notes: string) => void;
@@ -67,6 +70,8 @@ export function SpeedModeInlineArea({
   onAddCustomDefect,
   onToggleCustomDefect,
   onAddDefectPhoto,
+  onAddDefectPhotoCamera,
+  onReuseDefectPhoto,
   photoUploading,
   notes,
   onNotesChange,
@@ -151,6 +156,8 @@ export function SpeedModeInlineArea({
         {count > 0 ? (count === 1 ? m.editor_item_defect_photo_count_one({ count }) : m.editor_item_defect_photo_count_other({ count })) : m.editor_item_add_photo()}
       </Button>
     ) : null;
+  const defectCameraButton = (target: { kind: "canned" | "custom"; id: string }) =>
+    onAddDefectPhotoCamera ? <DefectCameraButton onClick={() => onAddDefectPhotoCamera(target)} /> : null;
 
   const showIgnore = !(kind === "defect" && hasDefectComment);
 
@@ -180,7 +187,7 @@ export function SpeedModeInlineArea({
                           )}
                         </span>
                       </label>
-                      {cd.included !== false && defectPhotoChip({ kind: "custom", id: cd.id }, Array.isArray(cd.photos) ? cd.photos.length : 0)}
+                      {cd.included !== false && (<span className="inline-flex items-center gap-1.5">{defectPhotoChip({ kind: "custom", id: cd.id }, Array.isArray(cd.photos) ? cd.photos.length : 0)}{defectCameraButton({ kind: "custom", id: cd.id })}{onReuseDefectPhoto && <button type="button" onClickCapture={(e) => { e.preventDefault(); }} onClick={(e) => { e.preventDefault(); e.stopPropagation(); onReuseDefectPhoto({ kind: "custom", id: cd.id }); }} className="mt-1.5 min-h-11 px-2.5 rounded-lg border border-ih-border-strong text-[12px] font-bold text-ih-fg-3 hover:border-ih-primary hover:text-ih-primary-text">{m.editor_addmedia_from_inspection()}</button>}</span>)}
                     </li>
                   ))}
                 </ul>

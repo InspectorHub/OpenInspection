@@ -98,7 +98,7 @@ export function appendPendingPhotoToDefect(
     ref: DefectRef,
     pendingId: string,
     unitId: string | null = null,
-): void {
+): boolean {
     const photo = {
         key: '',
         pendingUpload: true,
@@ -111,6 +111,10 @@ export function appendPendingPhotoToDefect(
     } else {
         addPhotoToCustomDefect(doc, sectionId, itemId, ref.id, photo, unitId);
     }
+    // The add helpers no-op when the defect row is gone (removed mid-upload);
+    // the caller must not report the photo as kept then.
+    const fk = `${unitId || '_default'}:${sectionId}:${itemId}`;
+    return (readDefectPhotos(doc, fk, ref) ?? []).some((p) => p.pendingId === pendingId);
 }
 
 /**

@@ -7,6 +7,8 @@ import { useInspectionState } from "../hooks/useInspection";
 import { useFindings } from "../hooks/useFindings";
 import { useItemTags } from "../hooks/useItemTags";
 import { TagChipRow, type TagPin } from "../components/editor/TagChipRow";
+import { useFieldDataSource } from "../context";
+import { m } from "../i18n";
 
 export function useEditorTags(ctx: {
   state: ReturnType<typeof useInspectionState>;
@@ -18,6 +20,7 @@ export function useEditorTags(ctx: {
   setTagPickerOpen: (v: boolean) => void;
 }) {
   const { state, findings, tagLibrary, pinnedTags, activeTagIds, readOnly, setTagPickerOpen } = ctx;
+  const dataSource = useFieldDataSource();
   // Reads the saved tags when the editor opens and saves each toggle; see the hook.
   const { toggle: toggleItemTag, canSave: canSaveTags } = useItemTags(String(state.inspection.id), state.setTagsByItem);
   // The picker lists the company's own tags: only those have ids the host can store. The five names below are what
@@ -50,14 +53,17 @@ export function useEditorTags(ctx: {
    />
   ) : null;
 
-  const handleCloneLast = useCallback((scope: 'rating' | 'rating_notes' | 'all') => {
+  const handleCloneLast = useCallback((scope: 'rating' | 'rating_notes') => {
    if (!state.activeItemId || !state.currentSection) return;
-   findings.cloneLast(
+   const cloned = findings.cloneLast(
     state.currentSection.id,
     state.activeItemId,
     state.currentSectionItems as Array<{ id: string }>,
     scope,
    );
-  }, [findings, state.activeItemId, state.currentSection, state.currentSectionItems]);
+   // Nothing earlier to copy must say so; a silent no-op reads as a broken button.
+   // (Pre-connect cloneLast also answers false, but that is not "nothing to copy".)
+   if (!cloned && findings.ready) dataSource.notify(m.editor_clone_none(), "info", { durationMs: 4000 });
+  }, [findings, state.activeItemId, state.currentSection, state.currentSectionItems, dataSource]);
   return { tagChipRow, toggleTag, handleCloneLast, PRESET_TAGS };
 }

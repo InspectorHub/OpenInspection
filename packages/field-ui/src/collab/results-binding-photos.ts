@@ -153,9 +153,9 @@ export function markPhotoPending(
     pendingId: string,
     kind: 'crop' | 'annotate',
     extra: { crop?: PhotoEntry['crop']; annotationsJson?: string },
-): void {
+): boolean {
     const entry = findPhotoEntry(doc, findingKey, key);
-    if (!entry) return;
+    if (!entry) return false;
     // A re-crop discards any prior annotation (its coords were in the OLD cropped
     // space). Strip annotation derivatives when the pending op is a crop; keep
     // them for an annotate (annotation layers on top of the crop).
@@ -178,6 +178,7 @@ export function markPhotoPending(
         next.annotationsJson = extra.annotationsJson;
     }
     docReplacePhoto(doc, findingKey, key, next);
+    return findPhotoEntry(doc, findingKey, key)?.pendingId === pendingId;
 }
 
 /**

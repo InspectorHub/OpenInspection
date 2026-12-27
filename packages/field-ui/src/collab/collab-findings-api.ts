@@ -124,7 +124,7 @@ export interface CollabFindingsApi {
         sectionId: string,
         itemId: string,
         sectionItems: Array<{ id: string }>,
-        scope: 'rating' | 'rating_notes' | 'all',
+        scope: 'rating' | 'rating_notes',
     ) => boolean;
     batchSetRating: (
         sectionId: string,
@@ -132,14 +132,14 @@ export interface CollabFindingsApi {
         selected: Record<string, boolean>,
         levelId: string,
     ) => number;
-    addPhotoToItem: (itemId: string, photoKey: string) => void;
+    addPhotoToItem: (itemId: string, photoKey: string, entry?: Record<string, unknown>) => void;
     /** Add a finished clip to the item. `true` when it was written into the document, `false` when it could not be (an item the
      *  editor cannot place): the caller must not tell the user it worked. */
     addVideoToItem: (itemId: string, video: VideoEntry) => boolean;
     addPhotoToDefect: (
         itemId: string,
         target: { kind: 'canned' | 'custom'; id: string },
-        photoKey: string,
+        photoKey: string, entry?: Record<string, unknown>,
     ) => void;
     /** Put an upload batch's photos on the item back in selection order; see `orderPhotoBatch` in shared/photo-batch-order. */
     orderPhotoBatch: (itemId: string, selection: ReadonlyArray<BatchPhotoName>) => void;
@@ -303,7 +303,7 @@ export function buildCollabFindingsApi(doc: Y.Doc, deps: CollabFindingsDeps): Co
         sectionId: string,
         itemId: string,
         sectionItems: Array<{ id: string }>,
-        scope: 'rating' | 'rating_notes' | 'all',
+        scope: 'rating' | 'rating_notes',
     ): boolean => {
         const activeIdx = sectionItems.findIndex((it) => it.id === itemId);
         let priorResult: Record<string, unknown> | null = null;
@@ -342,10 +342,10 @@ export function buildCollabFindingsApi(doc: Y.Doc, deps: CollabFindingsDeps): Co
         return count;
     };
 
-    const addPhotoToItem = (itemId: string, photoKey: string): void => {
+    const addPhotoToItem = (itemId: string, photoKey: string, entry?: Record<string, unknown>): void => {
         const sid = sectionIdForItem(itemId);
         if (!sid) return;
-        bindingAppendPhoto(doc, sid, itemId, { key: photoKey }, unit);
+        bindingAppendPhoto(doc, sid, itemId, { ...entry, key: photoKey }, unit);
         setDirty(true);
     };
 
@@ -360,14 +360,14 @@ export function buildCollabFindingsApi(doc: Y.Doc, deps: CollabFindingsDeps): Co
     const addPhotoToDefect = (
         itemId: string,
         target: { kind: 'canned' | 'custom'; id: string },
-        photoKey: string,
+        photoKey: string, entry?: Record<string, unknown>,
     ): void => {
         const sid = sectionIdForItem(itemId);
         if (!sid) return;
         if (target.kind === 'canned') {
-            bindingAddPhotoToCannedDefect(doc, sid, itemId, target.id, { key: photoKey }, unit);
+            bindingAddPhotoToCannedDefect(doc, sid, itemId, target.id, { ...entry, key: photoKey }, unit);
         } else {
-            bindingAddPhotoToCustomDefect(doc, sid, itemId, target.id, { key: photoKey }, unit);
+            bindingAddPhotoToCustomDefect(doc, sid, itemId, target.id, { ...entry, key: photoKey }, unit);
         }
         setDirty(true);
     };

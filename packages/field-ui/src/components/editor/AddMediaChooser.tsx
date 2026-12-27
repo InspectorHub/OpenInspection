@@ -13,12 +13,14 @@ export interface AddMediaChooserProps {
   *  cannot run (no camera capability or no active item): the choice is
   *  left out, so the chooser is also burst's phone entry point. */
  onBurstCamera?: () => void;
+ /** "From this inspection" — reuse a photo already taken here. Absent when the host cannot copy stored photos. */
+ onFromInspection?: () => void;
 }
 
-export function AddMediaChooser({ onClose, onTakePhoto, onAddFromLibrary, onPickVideo, onBurstCamera }: AddMediaChooserProps) {
+export function AddMediaChooser({ onClose, onTakePhoto, onAddFromLibrary, onPickVideo, onBurstCamera, onFromInspection }: AddMediaChooserProps) {
  // Full-screen overlay: it takes Escape (and the scroll lock) so a dialog under it stays put.
  useLayer(true, { onEscape: onClose, lockScroll: true });
- const count = 2 + (onPickVideo ? 1 : 0) + (onBurstCamera ? 1 : 0);
+ const count = 2 + (onPickVideo ? 1 : 0) + (onBurstCamera ? 1 : 0) + (onFromInspection ? 1 : 0);
  return (
  <div className="fixed inset-0 z-50 flex items-end justify-center" role="dialog" aria-modal="true" aria-label={m.editor_addmedia_title()}>
   <button
@@ -44,6 +46,21 @@ export function AddMediaChooser({ onClose, onTakePhoto, onAddFromLibrary, onPick
     >
      {m.editor_addmedia_add_from_library()}
     </button>
+    {onFromInspection && (() => {
+     const offline = typeof navigator !== "undefined" && navigator.onLine === false;
+     return (
+      <button
+       type="button"
+       disabled={offline}
+       onClick={onFromInspection}
+       title={offline ? m.editor_addmedia_requires_connection() : undefined}
+       className="min-h-[44px] rounded-xl border border-ih-border bg-ih-bg-muted px-2 py-3 text-center text-[13px] font-bold leading-tight text-ih-fg-1 hover:border-ih-primary disabled:opacity-40"
+      >
+       {m.editor_addmedia_from_inspection()}
+       {offline && <span className="mt-1 block text-[10px] font-normal text-ih-fg-3">{m.editor_addmedia_requires_connection()}</span>}
+      </button>
+     );
+    })()}
     {onBurstCamera && (
      <button
       type="button"

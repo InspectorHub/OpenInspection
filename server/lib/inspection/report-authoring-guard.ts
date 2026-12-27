@@ -32,7 +32,7 @@ const AUTHORING_SUFFIXES = [
     'results', 'results/*',
     'template-snapshot', 'template/upgrade', 'switch-rating-system',
     'units', 'units/*', 'unit-mode',
-    'media/*', 'upload', 'cover',
+    'media/*', 'upload', 'photos/copy', 'cover',
     'items/*',
     'collab/ticket', 'collab/followup', 'collab/import', 'collab/restore', 'collab/restructure', 'collab/snapshots',
     'compliance/*', 'statutory-details', 'statutory-inputs', 'statutory-inputs/*', 'statutory-form/*',
