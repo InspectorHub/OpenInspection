@@ -18,7 +18,7 @@ import { useInspectionState } from "../hooks/useInspection";
 import { useFindings } from "../hooks/useFindings";
 import { usePhotoBatchUpload } from "../hooks/usePhotoBatchUpload";
 import type { SpeedUndo } from "../components/editor/SpeedMode";
-import { SpeedModeInlineArea } from "../components/editor/SpeedModeInlineArea";
+import { EMPTY_DEFECT_DRAFT, SpeedModeInlineArea, type SpeedDefectDraft } from "../components/editor/SpeedModeInlineArea";
 import { SpeedModeUndoToast } from "../components/editor/SpeedModeUndoToast";
 import { LeaveDefectPrompt } from "../components/editor/LeaveDefectPrompt";
 
@@ -55,18 +55,34 @@ export function useInlineRating(ctx: {
 
   const [inlinePause, setInlinePause] = useState<{ itemId: string; sectionId: string; kind: "defect" | "monitor"; formOpen: boolean } | null>(null);
   const [inlineUndo, setInlineUndo] = useState<SpeedUndo | null>(null);
+  // Unsubmitted defect-note drafts, held here — above both surfaces — per
+  // unit, section and item. Rating another row, switching mode or
+  // switching unit unmounts the pause form; the words typed into it must
+  // come back when that item's pause reopens, on either surface, instead
+  // of being silently dropped with the form. The unit is part of the key:
+  // the same item in another unit is another result, and its pause starts
+  // empty rather than offering the first unit's words to submit there.
+  const [defectDrafts, setDefectDrafts] = useState<Record<string, SpeedDefectDraft>>({});
   // Opening Speed Mode (or the report turning read-only) takes the screen:
   // an inline pause or toast left behind it would act on a list nobody is
-  // looking at any more.
+  // looking at any more. The leave-defect prompt goes with them: left
+  // parked, it would revive under the row when the inspector returns to
+  // the list, asking about a rating change they have moved on from.
+  // (Choosing Speed Mode with an empty queue opens no overlay at all, so
+  // nothing else dismisses it on that path.) The defect drafts above are
+  // deliberately kept — they are the inspector's typed words, restored
+  // when the item's pause reopens.
   useEffect(() => {
     if (state.speedMode || readOnly) {
       setInlinePause(null);
       setInlineUndo(null);
+      dismissLeavePrompt();
     }
-  }, [state.speedMode, readOnly]);
-  // The pause (and its draft) belongs to the unit it was rated in. A unit
-  // switch rebinds `findings` to the new unit, so a pause left open would
-  // save its draft — and its Ignore flag — into the wrong unit. Close it
+  }, [state.speedMode, readOnly, dismissLeavePrompt]);
+  // The pause belongs to the unit it was rated in. A unit switch rebinds
+  // `findings` to the new unit, so a pause left open would save its
+  // Ignore flag into the wrong unit. Close it (the typed draft is kept
+  // under its own unit's key above and restored on return)
   // (and the leave-defect prompt, whose Exclude writes the same way)
   // rather than render another unit's pause here.
   const pauseUnitRef = useRef(activeUnitId);
@@ -161,6 +177,7 @@ export function useInlineRating(ctx: {
       defectCategories ?? [],
     ) : null;
     const customDefects = (((result?.customComments as { defects?: CustomDefect[] } | undefined)?.defects) ?? []);
+    const draftKey = `${activeUnitId ?? ""}:${args.sectionId}:${args.itemId}`;
     return (
       <SpeedModeInlineArea
         key={args.itemId}
@@ -170,11 +187,21 @@ export function useInlineRating(ctx: {
         showSkip={args.showSkip}
         customDefects={customDefects}
         defectCategories={defectCategories}
+        defectDraft={defectDrafts[draftKey] ?? EMPTY_DEFECT_DRAFT}
+        onDefectDraftChange={(draft) => setDefectDrafts((prev) => ({ ...prev, [draftKey]: draft }))}
         onAddCustomDefect={(input) => {
           // Forwarded and spread WHOLE — never destructured (same rule as
           // the ordinary editor's defect form: a dropped field is a lost `trade`).
           const d = makeCustomDefect(input);
-          if (d) findings.addCustomDefect(args.sectionId, args.itemId, { ...d, comment: d.comment ?? "" });
+          if (d) {
+            findings.addCustomDefect(args.sectionId, args.itemId, { ...d, comment: d.comment ?? "" });
+            // Submitted: the stored draft has done its job.
+            setDefectDrafts((prev) => {
+              const next = { ...prev };
+              delete next[draftKey];
+              return next;
+            });
+          }
         }}
         onToggleCustomDefect={(customId, included) => findings.toggleCustomDefect(args.sectionId, args.itemId, customId, included)}
         onAddDefectPhoto={(target) => onAddDefectPhoto?.(args.itemId, target)}

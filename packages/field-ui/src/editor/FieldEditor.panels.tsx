@@ -24,6 +24,7 @@ import type { useEditorCore } from "./FieldEditor.core";
 import type { useEditorComments } from "./FieldEditor.comments";
 import type { useEditorMedia } from "./FieldEditor.media";
 import type { useEditorPublish } from "./FieldEditor.publish";
+import { countUnratedItems } from "./speed-queue";
 
 export function useEditorPanels(ctx: {
   state: ReturnType<typeof useInspectionState>;
@@ -64,6 +65,7 @@ export function useEditorPanels(ctx: {
   patchPrefs: ReturnType<typeof useInspectionPrefs>["patch"];
   prefsSaving: boolean;
   handleInlineRating: ReturnType<typeof useEditorInteraction>["handleInlineRating"];
+  dismissLeavePrompt: ReturnType<typeof useEditorInteraction>["dismissLeavePrompt"];
   inlineRatingExtra: ReturnType<typeof useEditorInteraction>["inlineRatingExtra"];
   openSpeedMode: ReturnType<typeof useEditorInteraction>["openSpeedMode"];
 }) {
@@ -73,7 +75,7 @@ export function useEditorPanels(ctx: {
     onInsert, setLibrarySideOpen, catColor, inspectionPhotoCount, getItemPhotos,
     onViewerAction, setGalleryCropSource,
     commercialSave, savePropertyFacts, activePropertyPreset, formProgress, setPhoneSectionId,
-    inspectionPrefs, prefsLoaded, patchPrefs, prefsSaving, handleInlineRating, inlineRatingExtra, openSpeedMode,
+    inspectionPrefs, prefsLoaded, patchPrefs, prefsSaving, handleInlineRating, dismissLeavePrompt, inlineRatingExtra, openSpeedMode,
   } = ctx;
   /* ---------------------------------------------------------------- */
   /* Visible items (filtered + searched) */
@@ -101,8 +103,10 @@ export function useEditorPanels(ctx: {
   // load fails offline — the defaults answer 'speed'). Desktop never gets
   // the switch or the inline rows; the rating write path underneath is
   // the same one desktop Speed Mode and the item editor use.
+  // The same counter Speed Mode's entry points use, so list rating and
+  // Speed Mode agree on what is left to rate (rich items only).
   const richUnratedIn = (section: (typeof state.sections)[number]) =>
-    section.items.filter((item) => item.type === "rich" && !state.getResult(item.id, section.id)?.rating).length;
+    countUnratedItems([section], state.getResult);
   const currentSectionId = state.currentSection?.id || "";
   const currentUnrated = state.currentSection ? richUnratedIn(state.currentSection) : 0;
   const visibleUnrated = visibleItems.filter(
@@ -171,6 +175,10 @@ export function useEditorPanels(ctx: {
             // in it, lets go of the screen first — the same courtesy the
             // drawer's own Speed entry pays.
             if (mode === "speed") {
+              // Leaving the list leaves its leave-defect prompt behind:
+              // with an empty queue no overlay opens to dismiss it, and
+              // parked it would revive under the row on return.
+              dismissLeavePrompt();
               setMobileDrawer(null);
               openSpeedMode();
             }

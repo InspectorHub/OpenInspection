@@ -12,7 +12,9 @@
  * rating row, and the inspector Tabs or taps into a field deliberately.
  * The area follows the current rating — Defect shows the defect area,
  * Monitor the notes area — and written content survives a kind switch or
- * leaving the item (notes commit on exit, defect notes are written on Add).
+ * leaving the item (notes commit on exit, defect notes are written on Add;
+ * an unsubmitted defect draft is held by the host per item when it passes
+ * `defectDraft`, so unmounting this area never silently drops it).
  */
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@core/shared-ui";
@@ -26,6 +28,19 @@ import { LeaveDefectPrompt } from "./LeaveDefectPrompt";
 export interface SpeedInlineDefect extends CustomDefect {
   photos?: Array<{ key: string }>;
 }
+
+/** The defect form's unsubmitted draft. Held by the host (per unit,
+ *  section and item) so rating another row, switching mode or switching
+ *  unit — each of which unmounts this area — restores it on return
+ *  instead of silently dropping typed words. */
+export interface SpeedDefectDraft {
+  title: string;
+  comment: string;
+  category: CustomDefectCategory;
+  trade: DefectTrade | "";
+}
+
+export const EMPTY_DEFECT_DRAFT: SpeedDefectDraft = { title: "", comment: "", category: "safety", trade: "" };
 
 export interface SpeedModeInlineAreaProps {
   itemId: string;
@@ -63,6 +78,14 @@ export interface SpeedModeInlineAreaProps {
    * Default true (Speed Mode unchanged).
    */
   showSkip?: boolean;
+  /**
+   * Controlled defect draft: when the host passes it, the form's words
+   * live in the host's per-item store and survive this area unmounting
+   * (another row rated, a mode or unit switch). Without it the draft is
+   * local state, reset per item — the pre-existing host contract.
+   */
+  defectDraft?: SpeedDefectDraft;
+  onDefectDraftChange?: (draft: SpeedDefectDraft) => void;
 }
 
 const addPhotoIcon = (
@@ -96,24 +119,44 @@ export function SpeedModeInlineArea({
   onIgnore,
   onExpandForm,
   showSkip = true,
+  defectDraft,
+  onDefectDraftChange,
 }: SpeedModeInlineAreaProps) {
   // The defect form is a draft until Add: keep it across a kind switch
   // (Defect → Monitor → Defect) and only reset it for a new item.
-  const [title, setTitle] = useState("");
-  const [comment, setComment] = useState("");
+  const [localTitle, setLocalTitle] = useState("");
+  const [localComment, setLocalComment] = useState("");
   // User decision 2026-12-06 — this form only exists for the Defect
   // pause ("Paused for a defect note"), i.e. the Defect-prompt flow, so
   // its category defaults to Safety: only `safety` drives the report
   // summary among the seed categories, and a prompt note must clear the
   // item's pending state. The global custom-defect default stays
   // `recommendation` (makeCustomDefect); only this flow overrides it.
-  const [category, setCategory] = useState<CustomDefectCategory>("safety");
-  const [trade, setTrade] = useState<DefectTrade | "">("");
+  const [localCategory, setLocalCategory] = useState<CustomDefectCategory>("safety");
+  const [localTrade, setLocalTrade] = useState<DefectTrade | "">("");
+  // A host that passes `defectDraft` owns the words per item, so they
+  // survive this area unmounting; the local state above is the fallback
+  // for hosts that do not, reset per item as before.
+  const draft: SpeedDefectDraft = defectDraft ?? {
+    title: localTitle, comment: localComment, category: localCategory, trade: localTrade,
+  };
+  const { title, comment, category, trade } = draft;
+  const updateDraft = (patch: Partial<SpeedDefectDraft>) => {
+    const next = { ...draft, ...patch };
+    onDefectDraftChange?.(next);
+    setLocalTitle(next.title);
+    setLocalComment(next.comment);
+    setLocalCategory(next.category);
+    setLocalTrade(next.trade);
+  };
+  const setTitle = (v: string) => updateDraft({ title: v });
+  const setComment = (v: string) => updateDraft({ comment: v });
+  const setCategory = (v: CustomDefectCategory) => updateDraft({ category: v });
+  const setTrade = (v: DefectTrade | "") => updateDraft({ trade: v });
+  const resetDraft = () => updateDraft({ ...EMPTY_DEFECT_DRAFT });
   useEffect(() => {
-    setTitle("");
-    setComment("");
-    setCategory("safety");
-    setTrade("");
+    if (!defectDraft) resetDraft();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [itemId]);
 
   // The notes draft commits when the area closes (leaving the item keeps
@@ -143,10 +186,7 @@ export function SpeedModeInlineArea({
     const t = title.trim();
     if (!t) return;
     onAddCustomDefect({ title: t, comment: comment.trim(), category, trade: trade || null });
-    setTitle("");
-    setComment("");
-    setCategory("safety");
-    setTrade("");
+    resetDraft();
   };
 
   const exit = (fn: () => void) => () => {
@@ -218,7 +258,7 @@ export function SpeedModeInlineArea({
                 onCategoryChange={setCategory}
                 onTradeChange={setTrade}
                 onSaveToLibraryChange={() => {}}
-                onCancel={() => { setTitle(""); setComment(""); setCategory("safety"); setTrade(""); }}
+                onCancel={resetDraft}
                 onSubmit={submitDefect}
               />
             </div>

@@ -246,7 +246,7 @@ function FieldEditorInner({ data, pageReadOnly, liveWhenReadOnly, onServerLocked
   onInsert, setLibrarySideOpen, catColor, inspectionPhotoCount, getItemPhotos, coverKey,
   onOpenPhoto, videoPosterUrl, pendingPhotoUrl, onViewerAction, setGalleryCropSource,
   commercialSave, savePropertyFacts, activePropertyPreset, formProgress, setPhoneSectionId,
-  inspectionPrefs, prefsLoaded, patchPrefs, prefsSaving, handleInlineRating, inlineRatingExtra, openSpeedMode,
+  inspectionPrefs, prefsLoaded, patchPrefs, prefsSaving, handleInlineRating, dismissLeavePrompt, inlineRatingExtra, openSpeedMode,
  });
 
  // The per-unit scope switcher (commercial, per_unit mode only: the desktop header's `perUnitControls`), for the

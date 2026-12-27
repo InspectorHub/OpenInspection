@@ -284,4 +284,125 @@ describe("mobile list rating", () => {
     expect(screen.queryByRole("radiogroup", { name: m.editor_rating_mode_aria() })).toBeNull();
     expect(screen.queryByRole("radiogroup", { name: m.editor_inline_rating_aria({ label: "Flashing condition" }) })).toBeNull();
   });
+
+  const draftTitle = (root: HTMLElement) =>
+    within(root).getByPlaceholderText(m.editor_customdefect_title_placeholder()) as HTMLInputElement;
+  const draftNarrative = (root: HTMLElement) =>
+    within(root).getByPlaceholderText(m.editor_customdefect_narrative_placeholder()) as HTMLTextAreaElement;
+
+  it("an unsubmitted defect draft survives rating another row and is restored on return", async () => {
+    mountPhone(createFakePrefs({ mobileRatingMode: "inline" }));
+    await openChecklist();
+    await screen.findByRole("radiogroup", { name: m.editor_inline_rating_aria({ label: "Flashing condition" }) });
+    const stack = screen.getByTestId("phone-stack");
+    fireEvent.click(within(listGroup("Flashing condition")).getByRole("radio", { name: "Defect" }));
+    const area = await within(stack).findByTestId("speedmode-inline-area");
+    fireEvent.change(draftTitle(area), { target: { value: "Flashing lifted" } });
+    fireEvent.change(draftNarrative(area), { target: { value: "Nails backed out" } });
+    // Rating the next row Defect replaces the open pause; the draft must
+    // not be silently lost with the unmounted form.
+    fireEvent.click(within(listGroup("Gutter condition")).getByRole("radio", { name: "Defect" }));
+    const gutterArea = await within(stack).findByTestId("speedmode-inline-area");
+    expect(draftTitle(gutterArea).value).toBe("");
+    // Back to the first row (away and back reopens its pause): restored.
+    fireEvent.click(within(listGroup("Flashing condition")).getByRole("radio", { name: "Satisfactory" }));
+    fireEvent.click(within(listGroup("Flashing condition")).getByRole("radio", { name: "Defect" }));
+    const restored = await within(stack).findByTestId("speedmode-inline-area");
+    expect(draftTitle(restored).value).toBe("Flashing lifted");
+    expect(draftNarrative(restored).value).toBe("Nails backed out");
+  });
+
+  it("the defect draft is shared across modes: typed in the list, restored in Speed Mode, and back", async () => {
+    mountPhone(createFakePrefs({ mobileRatingMode: "inline" }));
+    await openChecklist();
+    await screen.findByRole("radiogroup", { name: m.editor_inline_rating_aria({ label: "Flashing condition" }) });
+    const stack = screen.getByTestId("phone-stack");
+    fireEvent.click(within(listGroup("Flashing condition")).getByRole("radio", { name: "Defect" }));
+    const area = await within(stack).findByTestId("speedmode-inline-area");
+    fireEvent.change(draftTitle(area), { target: { value: "Flashing lifted" } });
+    // Undo puts the item back in Speed Mode's queue with its draft kept.
+    fireEvent.click(await screen.findByRole("button", { name: m.common_undo() }));
+    fireEvent.click(within(modeGroup()).getByRole("radio", { name: m.editor_rating_mode_speed() }));
+    const dialog = await screen.findByRole("dialog", { name: m.editor_speedmode_aria_label() });
+    fireEvent.click(within(dialog).getByRole("button", { name: /^Defect/ }));
+    const speedArea = await within(dialog).findByTestId("speedmode-inline-area");
+    expect(draftTitle(speedArea).value).toBe("Flashing lifted");
+    fireEvent.change(draftTitle(speedArea), { target: { value: "Flashing lifted, seam open" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: m.common_continue() }));
+    fireEvent.click(within(dialog).getByRole("button", { name: m.editor_speedmode_exit() }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: m.editor_speedmode_aria_label() })).toBeNull());
+    // Back in the list, the same draft (with the Speed Mode edit) returns.
+    fireEvent.click(within(modeGroup()).getByRole("radio", { name: m.editor_rating_mode_list() }));
+    await screen.findByRole("radiogroup", { name: m.editor_inline_rating_aria({ label: "Flashing condition" }) });
+    fireEvent.click(within(listGroup("Flashing condition")).getByRole("radio", { name: "Satisfactory" }));
+    fireEvent.click(within(listGroup("Flashing condition")).getByRole("radio", { name: "Defect" }));
+    const restored = await within(stack).findByTestId("speedmode-inline-area");
+    expect(draftTitle(restored).value).toBe("Flashing lifted, seam open");
+  });
+
+  it("the defect draft survives a unit switch, without leaking into the other unit", async () => {
+    const unitData = createEmptyEditorData({
+      ...DATA,
+      inspection: { ...DATA.inspection, propertyType: "commercial" },
+      units: [
+        { id: "u1", name: "Unit 1", kind: "unit", type: "unit", parentUnitId: null, sortOrder: 1 },
+        { id: "u2", name: "Unit 2", kind: "unit", type: "unit", parentUnitId: null, sortOrder: 2 },
+      ],
+      unitInspectionMode: "per_unit",
+    });
+    mountForRatings(834, { data: unitData, resources: { prefs: createFakePrefs({ mobileRatingMode: "inline" }) } });
+    await screen.findByRole("radiogroup", { name: m.editor_inline_rating_aria({ label: "Flashing condition" }) });
+    const stack = screen.getByTestId("tablet-list-pane");
+    fireEvent.click(within(listGroup("Flashing condition")).getByRole("radio", { name: "Defect" }));
+    const area = await within(stack).findByTestId("speedmode-inline-area");
+    fireEvent.change(draftTitle(area), { target: { value: "Common flashing lifted" } });
+    // Switch scope to Unit 1: the pause closes, and the same item's pause
+    // there starts empty — the common draft is not Unit 1's to submit.
+    fireEvent.click(within(stack).getByRole("button", { name: new RegExp(m.editor_scope_common()) }));
+    fireEvent.click(await screen.findByText("Unit 1"));
+    await waitFor(() => expect(within(stack).queryByTestId("speedmode-inline-area")).toBeNull());
+    fireEvent.click(within(listGroup("Flashing condition")).getByRole("radio", { name: "Defect" }));
+    const unitArea = await within(stack).findByTestId("speedmode-inline-area");
+    expect(draftTitle(unitArea).value).toBe("");
+    fireEvent.click(within(stack).getByRole("button", { name: m.common_continue() }));
+    // Back to the common scope: the draft is still there on return.
+    fireEvent.click(within(stack).getByRole("button", { name: /Unit 1/ }));
+    fireEvent.click(await screen.findByText(m.editor_scope_common()));
+    fireEvent.click(within(listGroup("Flashing condition")).getByRole("radio", { name: "Satisfactory" }));
+    fireEvent.click(within(listGroup("Flashing condition")).getByRole("radio", { name: "Defect" }));
+    const restored = await within(stack).findByTestId("speedmode-inline-area");
+    expect(draftTitle(restored).value).toBe("Common flashing lifted");
+  });
+
+  it("switching into Speed Mode dismisses the leave-defect prompt instead of reviving it on return", async () => {
+    // One section, two items, so rating both empties Speed Mode's queue.
+    mountForRatings(390, {
+      data: createEmptyEditorData({
+        ...DATA,
+        schema: { sections: [{ id: "s1", title: "Roofing", items: DATA.schema.sections[0].items }] },
+      }),
+      resources: { prefs: createFakePrefs({ mobileRatingMode: "inline" }) },
+    });
+    await openChecklist();
+    await screen.findByRole("radiogroup", { name: m.editor_inline_rating_aria({ label: "Flashing condition" }) });
+    const stack = screen.getByTestId("phone-stack");
+    fireEvent.click(within(listGroup("Flashing condition")).getByRole("radio", { name: "Defect" }));
+    const area = await within(stack).findByTestId("speedmode-inline-area");
+    fireEvent.change(draftTitle(area), { target: { value: "Flashing lifted" } });
+    fireEvent.click(within(area).getByRole("button", { name: m.editor_customdefect_add() }));
+    fireEvent.click(within(stack).getByRole("button", { name: m.common_continue() }));
+    await waitFor(() => expect(within(stack).queryByTestId("speedmode-inline-area")).toBeNull());
+    fireEvent.click(within(listGroup("Gutter condition")).getByRole("radio", { name: "Satisfactory" }));
+    fireEvent.click(within(listGroup("Flashing condition")).getByRole("radio", { name: "Satisfactory" }));
+    expect(await within(stack).findByTestId("inline-leave-prompt")).toBeTruthy();
+    // Everything is rated, so choosing Speed Mode opens no overlay (its
+    // queue is empty) — the checklist just flips presentation. The prompt
+    // must be dismissed by the switch, not parked behind it to revive
+    // when the inspector switches back to the list.
+    fireEvent.click(within(modeGroup()).getByRole("radio", { name: m.editor_rating_mode_speed() }));
+    expect(screen.queryByRole("dialog", { name: m.editor_speedmode_aria_label() })).toBeNull();
+    fireEvent.click(within(modeGroup()).getByRole("radio", { name: m.editor_rating_mode_list() }));
+    await screen.findByRole("radiogroup", { name: m.editor_inline_rating_aria({ label: "Flashing condition" }) });
+    expect(within(stack).queryByTestId("inline-leave-prompt")).toBeNull();
+  });
 });
