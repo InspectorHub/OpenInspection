@@ -19,7 +19,9 @@ name: release-please
 # on `main` to open or refresh the Release PRs. Merging a Release PR lands a
 # commit on `main` whose subject is either `Merge pull request #... from
 # InspectorHub/release-please--branches--main` (optionally with release-please's
-# `--components--<slug>` suffix) or `chore(main): release ...` (squash),
+# `--components--<slug>` suffix) or a generated release title like
+# `chore(main): release npm packages` / `chore(main): release <version>` (squash,
+# optionally with GitHub's `(#<n>)` suffix),
 # which automatically triggers a second run via the bounded `push` trigger
 # below to cut the tag and GitHub Release and dispatch the publish-*.yml
 # workflows. All other pushes to `main` skip the release job. (The `release`

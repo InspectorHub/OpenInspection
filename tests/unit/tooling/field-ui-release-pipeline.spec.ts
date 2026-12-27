@@ -428,6 +428,10 @@ describe('release-please push subject matcher (real script)', () => {
   it('accepts only release-please squash and exact-owner merge subjects', () => {
     expect(isReleaseCommitSubject('chore(main): release npm packages')).toBe(true);
     expect(isReleaseCommitSubject('chore(main): release 2.12.1')).toBe(true);
+    expect(isReleaseCommitSubject('chore(main): release field-ui 0.18.1')).toBe(true);
+    // GitHub's squash merge appends " (#<n>)" to the PR title.
+    expect(isReleaseCommitSubject('chore(main): release npm packages (#676)')).toBe(true);
+    expect(isReleaseCommitSubject('chore(main): release openinspection 2.7.0 (#457)')).toBe(true);
     expect(isReleaseCommitSubject(merge(676, RP_BRANCH))).toBe(true);
     // release-please creates a `--components--<slug>` branch for a per-component PR.
     expect(isReleaseCommitSubject(merge(666, `${RP_BRANCH}--components--field-ui`))).toBe(true);
@@ -445,6 +449,8 @@ describe('release-please push subject matcher (real script)', () => {
       'chore(main): release-notes 1.0.0',
       'chore(main): releaseevil',
       'chore(main): release',
+      'chore(main): release arbitrary text',
+      'chore(main): release npm packages and more',
       `fix: quote ${merge(676, RP_BRANCH)}`,
       `Revert "${merge(676, RP_BRANCH)}"`,
       'feat: something else',
