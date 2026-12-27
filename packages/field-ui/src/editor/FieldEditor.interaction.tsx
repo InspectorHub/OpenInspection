@@ -232,13 +232,14 @@ export function useEditorInteraction(ctx: {
   /* Speed mode helpers */
   /* ---------------------------------------------------------------- */
 
-  // The flat list of every item in the inspection and the queue of the ones still unrated: what Speed mode walks.
+  // The flat list of every rich item (rating is a rich-item concept; the other types carry inputs, not ratings) and the queue of the ones still unrated: what Speed mode walks.
   const buildSpeedQueue = useCallback(() => {
   const flatItems: typeof state.speedItemsRef.current = [];
   for (let s = 0; s < state.sections.length; s++) {
   const sec = state.sections[s];
   for (let i = 0; i < sec.items.length; i++) {
   const item = sec.items[i];
+  if (item.type !== "rich") continue;
   const r = state.getResult(item.id, sec.id);
   flatItems.push({
   id: item.id,
@@ -254,10 +255,7 @@ export function useEditorInteraction(ctx: {
   });
   }
   }
-  const queue = flatItems
-  .map((it, idx) => ({ idx, rating: it.rating }))
-  .filter((x) => !x.rating)
-  .map((x) => x.idx);
+  const queue = flatItems.map((it, idx) => ({ idx, rating: it.rating })).filter((x) => !x.rating).map((x) => x.idx);
   return { flatItems, queue };
   }, [state.sections, state.getResult]);
 

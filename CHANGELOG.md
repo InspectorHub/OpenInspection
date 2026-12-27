@@ -39,6 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+* Speed Mode now walks and counts only the items that carry a rating. Text, boolean and the other input-only item types were included in its queue and its remaining count, where rating them wrote a rating those items never show; they are skipped now, and the count matches the queue and the checklist's own remaining count.
 * An order price explicitly set to $0 now shows as $0 on the inspections list when no invoice or service lines price the job instead. It was indistinguishable from an inspection nobody had priced yet, which correctly shows no price; the two are now told apart, and stating a $0 price needs the same permission as setting any other price.
 * Push credentials that are malformed — a service account whose private key is not PEM, or a credential value that is not a string — now resolve that platform's push to off with one log line, instead of failing requests and the cron sweep or retrying every notice. With no credentials configured, the Worker, device registration, the in-app inbox and the sweep behave exactly as before, with no push sent.
 * Sending a report no longer hangs in "Sending…" when the PDF render session never answers; after 45 seconds the render is treated as failed and the email goes out text-only, as it already did for other render failures.
