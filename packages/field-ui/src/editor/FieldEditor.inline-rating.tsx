@@ -9,7 +9,7 @@
  * `restoreRating` with the same toast wording. Only where it renders
  * differs — under the rated row, without leaving the list.
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type MutableRefObject, type ReactNode } from "react";
 import { findRatingLevel, ratingPauseKind, resolveItemLevels } from "../shared/rating-levels";
 import { ratingUndoMessage } from "../components/editor-shared/rating-undo";
 import { assessItemSummary, type SummaryCheckCategory, type SummaryCheckItem } from "../shared/summary-check";
@@ -21,6 +21,36 @@ import type { SpeedUndo } from "../components/editor/SpeedMode";
 import { EMPTY_DEFECT_DRAFT, SpeedModeInlineArea, type SpeedDefectDraft } from "../components/editor/SpeedModeInlineArea";
 import { SpeedModeUndoToast } from "../components/editor/SpeedModeUndoToast";
 import { LeaveDefectPrompt } from "../components/editor/LeaveDefectPrompt";
+
+/**
+ * Subscribes ONE mounted pause form to the shared draft store. The phone
+ * mounts the checklist twice (stack + Items drawer, both kept mounted),
+ * so two copies of the same form can be alive: typing in one must show
+ * in the other, or the second copy's next keystroke overwrites the
+ * stored draft with its stale fields. Only the subscribed forms
+ * re-render per keystroke — never the editor tree around them.
+ */
+function SyncedDraft(props: {
+  draftKey: string;
+  draftsRef: MutableRefObject<Record<string, SpeedDefectDraft>>;
+  listenersRef: MutableRefObject<Set<() => void>>;
+  children: (draft: SpeedDefectDraft, onChange: (draft: SpeedDefectDraft | null) => void) => ReactNode;
+}) {
+  const { draftKey, draftsRef, listenersRef } = props;
+  const draft = useSyncExternalStore(
+    useCallback((onStoreChange: () => void) => {
+      listenersRef.current.add(onStoreChange);
+      return () => { listenersRef.current.delete(onStoreChange); };
+    }, [listenersRef]),
+    () => draftsRef.current[draftKey] ?? EMPTY_DEFECT_DRAFT,
+  );
+  const onChange = useCallback((next: SpeedDefectDraft | null) => {
+    if (next === null) delete draftsRef.current[draftKey];
+    else draftsRef.current[draftKey] = next;
+    for (const listener of listenersRef.current) listener();
+  }, [draftKey, draftsRef, listenersRef]);
+  return <>{props.children(draft, onChange)}</>;
+}
 
 export interface LeavePromptState {
   itemId: string;
@@ -67,6 +97,15 @@ export function useInlineRating(ctx: {
   // local state and reports each change here for storage; the stored
   // draft is read back only when a pause (re)mounts.
   const defectDraftsRef = useRef<Record<string, SpeedDefectDraft>>({});
+  const defectDraftListenersRef = useRef(new Set<() => void>());
+  // Ratings tapped before first sync only queue: neither doc nor state
+  // carries them, so a second tap on the same row would capture the
+  // stored (stale) value as Undo's previous instead of the queued first
+  // tap. Track the latest queued rating per finding until sync lands.
+  const pendingRatingsRef = useRef(new Map<string, string | null>());
+  useEffect(() => {
+    if (findings.ready) pendingRatingsRef.current.clear();
+  }, [findings.ready]);
   // Opening Speed Mode (or the report turning read-only) takes the screen:
   // an inline pause or toast left behind it would act on a list nobody is
   // looking at any more. The leave-defect prompt goes with them: left
@@ -110,19 +149,25 @@ export function useInlineRating(ctx: {
     const level = findRatingLevel(itemLevels, rating);
     if (!level) return;
     const prevResult = state.getResult(itemId, sectionId);
-    const prevRating = typeof prevResult?.rating === "string" ? (prevResult.rating as string) : null;
+    const storedRating = typeof prevResult?.rating === "string" ? (prevResult.rating as string) : null;
+    const pendingKey = `${activeUnitId ?? ""}:${sectionId}:${itemId}`;
+    const prevRating = !findings.ready && pendingRatingsRef.current.has(pendingKey)
+      ? pendingRatingsRef.current.get(pendingKey) ?? null
+      : storedRating;
     // Re-tapping the stored rating is not a new rating: no write, no
     // toast, and an open pause area stays exactly as it was.
     if (prevRating === rating) return;
     // Read BEFORE the write, exactly as Speed Mode reads it.
     const triggersLeave = checkLeaveDefect(itemId, sectionId, prevRating, rating);
     commitRating(sectionId, itemId, rating);
+    if (!findings.ready) pendingRatingsRef.current.set(pendingKey, rating);
     const ratedUnitId = activeUnitId;
     setInlineUndo({
       message: ratingUndoMessage(itemLevels, rating, prevRating),
       keep: true,
       onUndo: () => {
         if (!restoreRatingRef.current(itemId, prevRating, ratedUnitId, rating)) return;
+        pendingRatingsRef.current.set(pendingKey, prevRating);
         setInlinePause((p) => (p?.itemId === itemId ? null : p));
         setLeavePrompt((p) => (p?.itemId === itemId ? null : p));
       },
@@ -140,7 +185,7 @@ export function useInlineRating(ctx: {
     } else {
       setLeavePrompt((prev) => prev?.itemId === itemId && prev.sectionId === sectionId ? { ...prev, targetRating: rating } : prev);
     }
-  }, [readOnly, state.findItemById, state.ratingLevels, state.getResult, checkLeaveDefect, commitRating, activeUnitId, setLeavePrompt]);
+  }, [readOnly, state.findItemById, state.ratingLevels, state.getResult, checkLeaveDefect, commitRating, activeUnitId, setLeavePrompt, findings.ready]);
 
   const inlineContinue = useCallback(() => {
     dismissLeavePrompt();
@@ -183,19 +228,17 @@ export function useInlineRating(ctx: {
     const customDefects = (((result?.customComments as { defects?: CustomDefect[] } | undefined)?.defects) ?? []);
     const draftKey = `${activeUnitId ?? ""}:${args.sectionId}:${args.itemId}`;
     return (
+      <SyncedDraft key={draftKey} draftKey={draftKey} draftsRef={defectDraftsRef} listenersRef={defectDraftListenersRef}>
+        {(syncedDraft, onSyncedDraftChange) => (
       <SpeedModeInlineArea
-        key={draftKey}
         itemId={args.itemId}
         kind={args.kind}
         formOpen={args.formOpen}
         showSkip={args.showSkip}
         customDefects={customDefects}
         defectCategories={defectCategories}
-        defectDraft={defectDraftsRef.current[draftKey] ?? EMPTY_DEFECT_DRAFT}
-        onDefectDraftChange={(draft) => {
-          if (draft === null) delete defectDraftsRef.current[draftKey];
-          else defectDraftsRef.current[draftKey] = draft;
-        }}
+        defectDraft={syncedDraft}
+        onDefectDraftChange={onSyncedDraftChange}
         onAddCustomDefect={(input) => {
           // Forwarded and spread WHOLE — never destructured (same rule as
           // the ordinary editor's defect form: a dropped field is a lost `trade`).
@@ -204,7 +247,7 @@ export function useInlineRating(ctx: {
             findings.addCustomDefect(args.sectionId, args.itemId, { ...d, comment: d.comment ?? "" });
             // Submitted: the stored draft has done its job. The form's
             // reset also reports null, which deletes the same key.
-            delete defectDraftsRef.current[draftKey];
+            onSyncedDraftChange(null);
           }
         }}
         onToggleCustomDefect={(customId, included) => findings.toggleCustomDefect(args.sectionId, args.itemId, customId, included)}
@@ -215,6 +258,7 @@ export function useInlineRating(ctx: {
         notes={typeof result?.notes === "string" ? (result.notes as string) : ""}
         onNotesChange={(notes) => findings.setNotes(args.sectionId, args.itemId, notes)}
         onNotesCommit={(notes) => findings.commitNotes(args.sectionId, args.itemId, notes)}
+        notesCommitScope={draftKey}
         hasDefectComment={summary?.hasAnyDefect === true}
         leavePrompt={leavePrompt?.itemId === args.itemId}
         onKeepDefectComment={dismissLeavePrompt}
@@ -224,6 +268,8 @@ export function useInlineRating(ctx: {
         onIgnore={args.onIgnore}
         onExpandForm={args.onExpandForm}
       />
+        )}
+      </SyncedDraft>
     );
   };
 

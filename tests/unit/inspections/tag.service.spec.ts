@@ -177,6 +177,20 @@ describe('TagService', () => {
             expect(await readPins(TENANT_A)).toEqual([keep.id]);
         });
 
+        it('unpinning preserves the other saved preferences', async () => {
+            const gone = await svc.create(TENANT_A, { name: 'Gone' });
+            await testDb.insert(schema.tenantConfigs).values({
+                tenantId: TENANT_A, updatedAt: new Date(),
+                inspectionPrefs: { ...prefs([gone.id]), mobileRatingMode: 'inline' as const },
+            });
+            await svc.delete(gone.id, TENANT_A);
+            const row = await testDb.select({ p: schema.tenantConfigs.inspectionPrefs }).from(schema.tenantConfigs)
+                .where(eq(schema.tenantConfigs.tenantId, TENANT_A)).get();
+            expect(row?.p?.pinnedTagIds).toEqual([]);
+            expect(row?.p?.mobileRatingMode).toBe('inline');
+            expect(row?.p?.cloneDefault).toBe('rating_notes');
+        });
+
         it('leaves the pins of a different company alone', async () => {
             const gone = await svc.create(TENANT_A, { name: 'Gone' });
             await testDb.insert(schema.tenantConfigs).values({ tenantId: TENANT_B, updatedAt: new Date(), inspectionPrefs: prefs([gone.id]) });

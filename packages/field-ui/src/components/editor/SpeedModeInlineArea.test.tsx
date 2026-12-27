@@ -47,6 +47,36 @@ describe("SpeedModeInlineArea", () => {
     expect(commitUnitB).not.toHaveBeenCalled();
   });
 
+  it("same scope adopts the live notes writer after sync, without changing unit", () => {
+    const commitPreSync = vi.fn();
+    const commitLive = vi.fn();
+    const { rerender, unmount } = render(
+      <SpeedModeInlineArea {...props({ onNotesCommit: commitPreSync, notesCommitScope: "u_a:s1:i1" })} />,
+    );
+    fireEvent.change(screen.getByTestId("speedmode-notes"), { target: { value: "Watch the flashing" } });
+    // First sync lands: findings rebinds to the live writer for the SAME
+    // unit. The pause stays mounted; Continue/unmount must use the live
+    // writer, not queue into the drained pre-sync queue.
+    rerender(<SpeedModeInlineArea {...props({ onNotesCommit: commitLive, notesCommitScope: "u_a:s1:i1" })} />);
+    unmount();
+    expect(commitLive).toHaveBeenCalledWith("Watch the flashing");
+    expect(commitPreSync).not.toHaveBeenCalled();
+  });
+
+  it("a second mounted form adopts a draft typed in the first", () => {
+    const draft = { title: "Flashing lifted", comment: "", category: "safety" as const, trade: "" as const };
+    const { rerender } = render(
+      <SpeedModeInlineArea {...props({ kind: "defect", defectDraft: EMPTY_DEFECT_DRAFT, onDefectDraftChange: () => {} })} />,
+    );
+    const title = screen.getByPlaceholderText(m.editor_customdefect_title_placeholder()) as HTMLInputElement;
+    expect(title.value).toBe("");
+    // The other mounted list (phone drawer) typed into the shared store;
+    // this form receives the updated draft and must show it, not keep
+    // its empty local copy to overwrite the store on its next keystroke.
+    rerender(<SpeedModeInlineArea {...props({ kind: "defect", defectDraft: draft, onDefectDraftChange: () => {} })} />);
+    expect(title.value).toBe("Flashing lifted");
+  });
+
   it("defect draft echoes locally while the host prop stays stale, and submit clears it to null", () => {
     const onDefectDraftChange = vi.fn();
     const onAddCustomDefect = vi.fn();

@@ -58,6 +58,12 @@ export interface SpeedModeInlineAreaProps {
   notes: string;
   onNotesChange: (notes: string) => void;
   onNotesCommit: (notes: string) => void;
+  /** Identity of the finding the notes belong to (unit:section:item).
+   *  While it stays the same, a newer `onNotesCommit` is adopted (the
+   *  live writer replacing the pre-sync queue after first sync); when it
+   *  changes, the writer bound at open is kept, so typed notes never
+   *  commit into the unit now on screen. Omitted: bound at open. */
+  notesCommitScope?: string;
   /** A defect comment already exists: [Ignore] hides — the prompt
    *  condition is already satisfied. */
   hasDefectComment: boolean;
@@ -112,6 +118,7 @@ export function SpeedModeInlineArea({
   notes,
   onNotesChange,
   onNotesCommit,
+  notesCommitScope,
   hasDefectComment,
   leavePrompt,
   onKeepDefectComment,
@@ -152,9 +159,16 @@ export function SpeedModeInlineArea({
     setLocalCategory(next.category);
     setLocalTrade(next.trade);
   };
+  // The last draft this form reported up. A host store shared by two
+  // mounted copies of this form (phone checklist + Items drawer) echoes
+  // it back as the prop; that echo is not new words. A DIFFERENT draft
+  // arriving as the prop was typed in the other copy and must be adopted,
+  // or this copy's next keystroke overwrites it with its stale fields.
+  const lastReportedDraftRef = useRef<SpeedDefectDraft | null>(defectDraft ?? null);
   const updateDraft = (patch: Partial<SpeedDefectDraft>) => {
     const next = { ...draft, ...patch };
     applyDraft(next);
+    lastReportedDraftRef.current = next;
     onDefectDraftChange?.(next);
   };
   const setTitle = (v: string) => updateDraft({ title: v });
@@ -165,13 +179,23 @@ export function SpeedModeInlineArea({
   // never an empty draft rewritten into the store.
   const resetDraft = () => {
     applyDraft({ ...EMPTY_DEFECT_DRAFT });
+    lastReportedDraftRef.current = null;
     onDefectDraftChange?.(null);
   };
   useEffect(() => {
     // A new item in the same mount: seed from its stored draft (or empty).
     applyDraft(defectDraft ?? { ...EMPTY_DEFECT_DRAFT });
+    lastReportedDraftRef.current = defectDraft ?? null;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [itemId]);
+  useEffect(() => {
+    if (!defectDraft || defectDraft === lastReportedDraftRef.current) return;
+    if (defectDraft.title === title && defectDraft.comment === comment
+      && defectDraft.category === category && defectDraft.trade === trade) return;
+    lastReportedDraftRef.current = defectDraft;
+    applyDraft(defectDraft);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [defectDraft]);
 
   // The notes draft commits when the area closes (leaving the item keeps
   // written content) and before any exit — a draft must never be lost to
@@ -180,15 +204,26 @@ export function SpeedModeInlineArea({
   const notesDraftRef = useRef(notesDraft);
   notesDraftRef.current = notesDraft;
   const committedRef = useRef(notes);
-  // Bound when the pause opened (per item), NOT the latest render's:
-  // a unit switch re-renders with findings rebound to the new unit
-  // before the parent effect closes the pause, and the unmount cleanup
-  // below would otherwise commit this unit's typed notes into that one.
+  // Bound to the finding the pause opened on, NOT blindly the latest
+  // render's: a unit switch re-renders with findings rebound to the new
+  // unit before the parent effect closes the pause, and the unmount
+  // cleanup below would otherwise commit this unit's typed notes into
+  // that one. But within the same scope the writer must stay current:
+  // a pause opened before first sync holds the queued writer, and after
+  // sync that queue no longer drains — notes committed through it would
+  // never reach the doc. Adopt a newer writer only while the scope
+  // (unit:section:item) is unchanged, or for a new item in this mount.
   const onNotesCommitRef = useRef(onNotesCommit);
+  const notesBindingRef = useRef({ itemId, scope: notesCommitScope });
   useEffect(() => {
-    onNotesCommitRef.current = onNotesCommit;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [itemId]);
+    const bound = notesBindingRef.current;
+    if (itemId !== bound.itemId) {
+      notesBindingRef.current = { itemId, scope: notesCommitScope };
+      onNotesCommitRef.current = onNotesCommit;
+    } else if (notesCommitScope !== undefined && notesCommitScope === bound.scope) {
+      onNotesCommitRef.current = onNotesCommit;
+    }
+  }, [itemId, notesCommitScope, onNotesCommit]);
   useEffect(() => {
     setNotesDraft(notes);
     committedRef.current = notes;
