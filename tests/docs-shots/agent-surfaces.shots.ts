@@ -138,7 +138,9 @@ test('the dashboard, grouped by property', async ({ page, browser, baseURL, view
         if (await accept.count()) await accept.check();
         // Wait for the challenge's token before submitting: a click before it only shows "verify" and sends nothing. The
         // widget adds an input of its own inside its host; the form's is the direct child.
-        await expect(form.getByTestId('agent-signup-turnstile')).toBeVisible({ timeout: 10_000 });
+        // Attached, not visible: the stub draws nothing, so the host has zero
+        // height and a visibility assertion would time out on a working stub.
+        await expect(form.getByTestId('agent-signup-turnstile')).toBeAttached({ timeout: 10_000 });
         await expect(form.getByTestId('agent-signup-turnstile').locator(':scope > input[name="cf-turnstile-response"]')).not.toHaveValue('', { timeout: 20_000 });
         await form.getByRole('button', { name: /Sign up|Create/i }).first().click();
         await form.waitForURL('**/agent-dashboard', { timeout: 30_000 });
