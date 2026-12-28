@@ -1,4 +1,4 @@
-import { test, shotsFor, expect } from './_harness';
+import { test, shotsFor, expect, waitForChallengeWidget } from './_harness';
 import { apiGet, authedWriteHeaders, loginAsSeedUser } from '../e2e/helpers/seed-login';
 import { SEED_EMAILS } from '../seed-fixtures';
 import { ensureDocsTemplate } from './_docs-fixtures';
@@ -93,6 +93,7 @@ test('the sign-up form, with the terms shown in full', async ({ page }) => {
     await page.context().clearCookies();
     await page.goto('/agent-signup');
     await expect(page.getByRole('button', { name: /Sign up|Create/i }).first()).toBeVisible();
+    await waitForChallengeWidget(page, 'agent-signup');
     await shot(page, 'agent-signup', { fullPage: true });
 });
 
