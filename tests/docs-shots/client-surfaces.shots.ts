@@ -1,4 +1,4 @@
-import { test, shotsFor, expect } from './_harness';
+import { test, shotsFor, expect, waitForChallengeWidget } from './_harness';
 import { SEED_CLIENT_ACCESS, SEED_EMAILS, SEED_TENANT_SLUG } from '../seed-fixtures';
 import { loginAsSeedUser } from '../e2e/helpers/seed-login';
 import {
@@ -83,6 +83,7 @@ test('booking: what the client sees after submitting', async ({ page }) => {
     await page.getByRole('button', { name: /Next|Continue/i }).first().click();
 
     await expect(page.getByText('Confirm details')).toBeVisible();
+    await waitForChallengeWidget(page, 'client-booking-confirmation');
     await shot(page, 'client-booking-confirmation', { fullPage: true });
 });
 

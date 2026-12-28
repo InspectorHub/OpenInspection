@@ -201,6 +201,32 @@ export function resetGuide(guideSlug: string): void {
 }
 
 /**
+ * Give the Turnstile widget a chance to render before photographing a page
+ * that carries one, without failing the run when it cannot.
+ *
+ * The widget script comes from challenges.cloudflare.com. A capture machine
+ * that cannot reach that host photographs a blank gap where the widget
+ * belongs — the 2026-12-28 run shipped exactly that in the agent sign-up
+ * and booking confirmation captures, silently. Waiting turns the silent
+ * gap into a named warning in the run output; it does not fail, because
+ * the rest of the capture set is still worth taking and the gap is a
+ * network fact about the capture machine, not a product defect.
+ */
+export async function waitForChallengeWidget(page: Page, label: string): Promise<void> {
+    try {
+        await page
+            .locator('iframe[src*="challenges.cloudflare.com"]')
+            .first()
+            .waitFor({ state: 'visible', timeout: 10_000 });
+    } catch {
+        console.warn(
+            `[docs-shots] WARNING: ${label}: Turnstile widget did not render within 10s ` +
+                '(challenges.cloudflare.com unreachable from this machine?) — the capture will show a blank gap where the widget belongs.',
+        );
+    }
+}
+
+/**
  * `test` with the clock already frozen.
  *
  * Freezing in a fixture rather than in each file means a new guide cannot

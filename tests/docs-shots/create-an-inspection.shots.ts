@@ -113,5 +113,12 @@ test('the client path: the public booking page', async ({ page }) => {
     // see.
     await page.context().clearCookies();
     await page.goto(`/book/${COMPANY_SLUG}`);
+    // The one capture that used to shoot straight after goto. Wait for the
+    // booking form itself; warn rather than fail, like the challenge waits.
+    try {
+        await page.getByText('Property', { exact: true }).first().waitFor({ state: 'visible', timeout: 10_000 });
+    } catch {
+        console.warn('[docs-shots] WARNING: public-booking: booking form did not render within 10s — the capture may show a loading page.');
+    }
     await shot(page, 'public-booking', { fullPage: true });
 });
