@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+## [2.12.0](https://github.com/InspectorHub/OpenInspection/compare/openinspection-v2.11.1...openinspection-v2.12.0) (2026-12-27)
+
 ### Added
 
 * On a phone or tablet, the inspection checklist can now rate items in the list itself: a List rating / Speed Mode switch at the top of the checklist chooses between rating levels in each row (with an Up next marker and the same defect prompt and Undo as Speed Mode) and the existing Speed Mode flow. Speed Mode stays the default, the choice is remembered with the other editor preferences, and the desktop checklist is unchanged.
@@ -18,24 +20,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * The dedicated-number registration form in Settings now collects city, state, ZIP code, website and contact phone alongside the street address. Toll-free verification requires those fields (plus a contact email and the representative's full name), because the carrier filing carries them exactly as entered; a local 10DLC registration can still leave them blank.
 * Attachments in the company Messages inbox. A file can now be attached to a contact conversation — including a pre-booking thread with no inspection yet — from the Messages page and from the mobile app, and every attachment in the thread can be opened from the same place. Uploads nobody sent are cleaned up after a day.
 * Push notifications for the mobile app. Staff notifications — a client message, an office alert such as a new booking or a published report — can now reach a closed app: Android through Firebase Cloud Messaging, iOS through APNs. The credentials are deployment-level (`PUSH_FCM_SERVICE_ACCOUNT`, `PUSH_APNS_KEY`/`PUSH_APNS_KEY_ID`/`PUSH_APNS_TEAM_ID`), because a device token only accepts delivery from the app identity that issued it; see `docs/integrations/push-notifications.md`. With no credentials configured nothing changes: devices may register, the in-app inbox works as before, and no push is sent.
-* A recycle bin for deleted inspections. Deleting an inspection now moves it to the recycle bin (Inspections → Recycle bin) for 30 days instead of erasing it at once: it disappears from every list and its report, client and signing links stop working, but its findings, photos, reports, invoice and agreement records are kept untouched, so restoring it brings it back exactly as it was and its links work again. After 30 days it is permanently erased with everything stored with it; it can also be permanently deleted from the bin sooner. Restoring and permanently deleting need the same permission as deleting.
-
-### Changed
-
-* Calendar feeds no longer publish inspection ids. Each event UID is a keyed hash of the id, so subscribed calendars will show each event replaced once after the update. The company feed covers yesterday through 90 days ahead, and the inspector busy feed no longer lists inspections older than yesterday. A deployment with no `JWT_SECRET` answers `404` for every feed.
-* An inspection id alone no longer leads to a signer's signing link. `GET /sign/:tenant/:inspectionId` goes to the client portal unless the request carries the recipient's own portal token, and the report gate returns a signer link only to a recipient who proved who they are. Recipients using their emailed links are unaffected.
-* The signed audit export needs a signer email. A postal code is an optional second factor that must match when supplied; it never releases the export by itself.
-* Portal sign-in links open a page with a Continue button and are spent by that button, once. Mail scanners that fetch the link first no longer use it up.
-* The emailed agent sign-in link opens the same kind of Continue page and is spent by that button, once.
-* SVG uploads for logos and credential badges are accepted only when made of plain drawing elements. A logo may embed a raster picture (png, jpeg, gif or webp as base64 data, up to 1 MB). Everything else is refused: scripts, event attributes, animation elements, external links, nested SVG, any other `data:` link, non-UTF-8 files and oversized files. Stored brand assets are served with a sandbox policy.
-* Public sign-in, sign-up, setup, portal and OAuth registration doors are limited per caller network (an IPv6 caller counts as its /64). The OAuth token endpoint has its own limiter binding, `OAUTH_TOKEN_RATE_LIMITER` (120 per minute); add it to your Wrangler configuration if you maintain your own, otherwise the endpoint is not limited. Its refusal is an OAuth error (`temporarily_unavailable`) with `Retry-After`.
-* Webhook callbacks for SMS, compliance status and email are never refused for volume while their signature verifies; only repeated failed verifications from one source are limited.
-* Public file uploads on client message threads must declare their size (`411` without a length, `413` above the limit) before the body is read.
-
-### Removed
-
-* Unused API routes that no client called: `PUT /api/event-types/:id`, `DELETE /api/event-types/:id`, `POST /api/event-types/seed`, `GET /api/events/upcoming`, `GET /api/calendar/connections/:id/calendars`, `GET /api/inspections/{id}/full`, `GET /api/inspections/{id}/sign-status`, the `statusFlags` object on dashboard rows, `POST /api/auth/setup/skip` and `POST /api/auth/onboarding/flag`. Missing default event types are filled in by `POST /api/admin/data/install-bundled-content`; the signed state of an inspection is still returned as `signedByClient` by the inspection read.
-* The unreachable `feature-disabled` page and its translation strings.
 
 ### Fixed
 
@@ -43,8 +27,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * An order price explicitly set to $0 now shows as $0 on the inspections list when no invoice or service lines price the job instead. It was indistinguishable from an inspection nobody had priced yet, which correctly shows no price; the two are now told apart, and stating a $0 price needs the same permission as setting any other price.
 * Push credentials that are malformed — a service account whose private key is not PEM, or a credential value that is not a string — now resolve that platform's push to off with one log line, instead of failing requests and the cron sweep or retrying every notice. With no credentials configured, the Worker, device registration, the in-app inbox and the sweep behave exactly as before, with no push sent.
 * Sending a report no longer hangs in "Sending…" when the PDF render session never answers; after 45 seconds the render is treated as failed and the email goes out text-only, as it already did for other render failures.
-* Event types no longer show a default price of $0.00 to a manager who may not see company finances. The price is withheld from them, so the list now shows no price, the edit dialog hides the price field, and saving other changes leaves the stored price untouched instead of sending back a zero.
-* The delete dialogs no longer say signer records are erased with an inspection. Permanently deleting an inspection removes its agreements, but signer records and signing audit entries are kept; both the delete dialog and the recycle bin's permanent-delete confirmation now say so.
 * The bundled templates no longer start with their Information comments checked. Those comments are claims about a specific house — its material, its condition, "no visible defects" — and they were included before anyone had inspected anything; they now start unchecked for the inspector to switch on as observed, while the generic Limitations explanations stay on. A starter template copy in an existing workspace that was never edited is updated in place when the bundled content is swept or installed; an edited copy is left exactly as it is, and inspections already started keep the template they were created from.
 * Unchecking a guessed defect word in the template editor's custom-items list now actually takes it out of the report summary. The uncheck is recorded on the item, so a word like "Safety Hazard" or "Repair" is no longer re-derived as a defect from its label; it resolves as a neutral rating — not a defect, and not satisfactory either — until the owner marks it defect again from the same list or in the per-item rating editor.
 * Rating buttons now show their full labels — Satisfactory, Not Inspected, Not Present — at every editor width, wrapping onto another line in a narrow column instead of shrinking to abbreviations.
@@ -53,6 +35,143 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * The template editor's item preview now shows the same rating words as the full preview. Renaming the rating standard's words no longer leaves the side preview showing the old words, and an item with its own custom words keeps them.
 * A fresh standalone deployment now sends visitors from the site root and the sign-in page to first-run setup, instead of showing a sign-in form no account exists for yet. Once setup is done, both go to sign-in as before.
 * A long company name now truncates in the sidebar, the mobile header and the mobile menu instead of pushing the controls beside it off screen; the full name is on hover. On phones, each inspections-list row's checkbox lines up with the address's first line, and a long address truncates instead of widening the row.
+
+
+### Features
+
+* **agreements:** sign the agreement on site from the inspection hub ([5051ace](https://github.com/InspectorHub/OpenInspection/commit/5051ace8a098e91dde55416fd12fb7ea0962ba4f))
+* **editor:** add a mobile rating mode inspection preference ([361c2c8](https://github.com/InspectorHub/OpenInspection/commit/361c2c803d2aee50430ee8d46590122c8d06f528))
+* **editor:** give the publish receipt View report and Send report ([bb774eb](https://github.com/InspectorHub/OpenInspection/commit/bb774ebb6fa195e2b54674fe10b6ba81ae013b1d))
+* **editor:** rate items inline in the mobile checklist, beside Speed Mode ([581cd09](https://github.com/InspectorHub/OpenInspection/commit/581cd09bd9c9ed02013018198ab7fc912049870b))
+* **editor:** unify the publish dialogs on one footer and two lines ([b7b45b7](https://github.com/InspectorHub/OpenInspection/commit/b7b45b752b935d0681dd5d4b11e679659f23bbc1))
+* **field-ui:** block the editor with a sign-in screen when the sign-in expires ([be02a44](https://github.com/InspectorHub/OpenInspection/commit/be02a447d64935d5f1d4c4182e17df4a9ed5ae6b))
+* **field-ui:** copy a defect next to its original and shoot straight to it ([840f4db](https://github.com/InspectorHub/OpenInspection/commit/840f4dbd5e3b84728fae1b3c96b70e6a24614d5b))
+* **field-ui:** reuse a photo already taken in this inspection on another item ([1b3bf3d](https://github.com/InspectorHub/OpenInspection/commit/1b3bf3dc65a1591e954611e7cf255ebd3624a3d4))
+* **gates:** check sibling peer ranges against the release manifest ([bee8b24](https://github.com/InspectorHub/OpenInspection/commit/bee8b249ae9fbc1728f76ddd028af44e93633f63))
+* **hub-ui:** bundle shared-ui primitives and stop publishing shared-ui separately ([04bc791](https://github.com/InspectorHub/OpenInspection/commit/04bc791bb1d37646c6ef55d9d8160b06d3ecfa7d))
+* **hub-ui:** extract calendar helpers and views ([60c9121](https://github.com/InspectorHub/OpenInspection/commit/60c9121cc8352a6422220c04b4a94ece6fc71f42))
+* **hub-ui:** extract contacts surfaces ([5e075c7](https://github.com/InspectorHub/OpenInspection/commit/5e075c76b3318a2d7d3eca47beae206f0991abca))
+* **hub-ui:** extract inspection detail cards ([faee934](https://github.com/InspectorHub/OpenInspection/commit/faee934b299072b0930bbaf2c4f7338c6ee78511))
+* **hub-ui:** extract the new-inspection wizard ([f183ae1](https://github.com/InspectorHub/OpenInspection/commit/f183ae1e96f25f089d3ee06e70cbe53289872410))
+* **invoices:** name the unconfirmed-overpayment refusal with its own error code ([c893483](https://github.com/InspectorHub/OpenInspection/commit/c893483e23c9af16f7d429210701c82034513556))
+* **messages:** attach files in contact conversations ([da121ec](https://github.com/InspectorHub/OpenInspection/commit/da121ec7190a84ef089a9933afe43be14417c1b1))
+* **notifications:** complete push preferences and delivery handling ([6adfe12](https://github.com/InspectorHub/OpenInspection/commit/6adfe122e2b3183ebbd2fb3b862d4fb63ba57991))
+* **notifications:** deliver staff notifications as push to registered devices ([d329b38](https://github.com/InspectorHub/OpenInspection/commit/d329b383e7688835ed379c2dd6722ed48c61188d))
+* **packages:** publish shared-ui and extract hub-ui surfaces ([d8869b7](https://github.com/InspectorHub/OpenInspection/commit/d8869b7c472e9c95a643d918434a1984dece9ce9))
+* **settings:** collect structured business details in the SMS compliance wizard ([439d0dc](https://github.com/InspectorHub/OpenInspection/commit/439d0dca4c186ab711875aad30b03f257f8b182e))
+* **templates:** add ASHI 2027 standard template to marketplace ([333707f](https://github.com/InspectorHub/OpenInspection/commit/333707f1ab688bd94ad440e508a6e1759aa0e9f6))
+* **templates:** let authors scope a default comment to satisfactory ratings ([1f6e2c0](https://github.com/InspectorHub/OpenInspection/commit/1f6e2c0b089254e3f97a2feefb672d8dfe6271b2))
+* **templates:** order the picker deterministically and badge the standard ([7421d20](https://github.com/InspectorHub/OpenInspection/commit/7421d20809821d3d6f21541f85c9d716ff168209))
+* **templates:** report-shaped full preview and applied-template snapshots ([#519](https://github.com/InspectorHub/OpenInspection/issues/519)) ([6c2ad79](https://github.com/InspectorHub/OpenInspection/commit/6c2ad7920de5cbba7cfdd9755650ffe5039c6a62))
+* **templates:** responsive template editor layout for phone and tablet ([f448d58](https://github.com/InspectorHub/OpenInspection/commit/f448d58c1f2cd739e21723b0d1230d09d149f7fd)), closes [#522](https://github.com/InspectorHub/OpenInspection/issues/522)
+* **templates:** strip retired settings at ingress and author page breaks ([f3f5f8e](https://github.com/InspectorHub/OpenInspection/commit/f3f5f8e787d7bd8a9900d78d9e1aa2e006d8bddf))
+* **wizard:** confirm an empty service selection at its price ([ac1882c](https://github.com/InspectorHub/OpenInspection/commit/ac1882cc59799113fa674d452db24d365041b025))
+* **wizard:** warn when no timezone is set instead of naming the device zone as the workspace's ([58a702e](https://github.com/InspectorHub/OpenInspection/commit/58a702ef72c0897a08cfdf19a508de0752fb336c))
+
+
+### Bug Fixes
+
+* address four P2 review findings on [#677](https://github.com/InspectorHub/OpenInspection/issues/677) ([ce80546](https://github.com/InspectorHub/OpenInspection/commit/ce80546804e06d4be16d78fe69ab4aae20c407ce))
+* **agent:** build booking links on this deployment's own origin ([dbd1524](https://github.com/InspectorHub/OpenInspection/commit/dbd15242758b6c2307d5e7c779b965de9dfcc0d0))
+* **agreements:** keep the hub page hook and gate baselines in bounds ([65c2610](https://github.com/InspectorHub/OpenInspection/commit/65c26105b8650f4702522260a51fdf71fe336caa))
+* **agreements:** keep the signature pad inside its boundary ([d49f509](https://github.com/InspectorHub/OpenInspection/commit/d49f5098e8a4df8ef3f6964e275485bfb8812459))
+* **agreements:** update the manifests the pad move left behind ([39254a9](https://github.com/InspectorHub/OpenInspection/commit/39254a9393bc9ced2a33a90099be698be6d44ba6))
+* **auth:** carry the post-login destination through first-run setup ([486cb56](https://github.com/InspectorHub/OpenInspection/commit/486cb5685dd2f5eda77d4a7d8d973d731cac2db0))
+* **auth:** log login API failures through the structured logger ([51f76a0](https://github.com/InspectorHub/OpenInspection/commit/51f76a056909e4baddb5cd506300ca026b21fca3))
+* **auth:** send a fresh standalone deployment to first-run setup ([35b961e](https://github.com/InspectorHub/OpenInspection/commit/35b961e9c2148044ddb6bfa2ae6887ef6969c099))
+* **ci:** fail closed on prerelease and unparsed peer-range comparators ([c683027](https://github.com/InspectorHub/OpenInspection/commit/c683027465e2ae1ac0b1358f90a55fe2927fd171))
+* **ci:** fetch .nvmrc in publish jobs so setup-node can read it ([8443eda](https://github.com/InspectorHub/OpenInspection/commit/8443eda5d993d2d28a055095a1ed262992e6ed1a))
+* **ci:** isolate combined-batch publish dispatches from each other ([1c5c4bb](https://github.com/InspectorHub/OpenInspection/commit/1c5c4bbb57f355bd8d158cb5307feeedacbc4006))
+* **ci:** reject empty build-metadata identifiers in peer-range checker ([5826209](https://github.com/InspectorHub/OpenInspection/commit/5826209766f084f5cc28a9567bdec81beb626580))
+* **ci:** run the peer-range gate on release PRs ([27c332e](https://github.com/InspectorHub/OpenInspection/commit/27c332eab72603091f071ed7d4550008cab138d7))
+* **ci:** satisfy the file-size, dead-code and test type checks ([dc32090](https://github.com/InspectorHub/OpenInspection/commit/dc32090ddf788d8b1858308a2d6a4a704a34fff4))
+* **contacts:** include the stated language in the contact detail ([a43033a](https://github.com/InspectorHub/OpenInspection/commit/a43033a562874dfedd70af30efd47e8ce6ace5b3))
+* **dashboard:** keep the historical goldens and register the dashboard money surface ([4714b87](https://github.com/InspectorHub/OpenInspection/commit/4714b87ce93bc65fbe1d92400eb81f8c578811ed))
+* **dashboard:** show the client name and stop pricing unpriced jobs at $0 ([8e654db](https://github.com/InspectorHub/OpenInspection/commit/8e654dbdca1efa9017ab0e49a3a81aa0e1b8e8f5))
+* **deploy:** avoid nested npm in deploy scripts on Windows ([952e555](https://github.com/InspectorHub/OpenInspection/commit/952e55520c61271869696e5127789e1ee5b9bb43))
+* **docs-shots:** do not reuse a stale dev server for captures ([5ee2f04](https://github.com/InspectorHub/OpenInspection/commit/5ee2f0403b57bb3e104801c874746ba82ae1ca50))
+* **docs-shots:** pin captures to the standalone config ([7b467c6](https://github.com/InspectorHub/OpenInspection/commit/7b467c68b9e7218fe5f376739d961b075357422c))
+* **docs-shots:** wait on readiness, not a transient save status ([7b2912a](https://github.com/InspectorHub/OpenInspection/commit/7b2912a3a568489de05d513980e1095e0c2c684a))
+* **e2e:** seed tenants predate the outbound cooling window ([9605161](https://github.com/InspectorHub/OpenInspection/commit/96051610fcea53a7735ea12a98a0566b2b2d5944))
+* **editor:** address bot review on queued writes, Undo and prefs merge ([e02e30f](https://github.com/InspectorHub/OpenInspection/commit/e02e30fd1d70402846265cdf707657d8e5c4083d))
+* **editor:** address review findings on list rating ([db1df1e](https://github.com/InspectorHub/OpenInspection/commit/db1df1ed106a1c53b4abba6647161220ca4c96ab))
+* **editor:** address review findings on queueing, reuse, copy and the expiry gate ([9024e40](https://github.com/InspectorHub/OpenInspection/commit/9024e4064ca1c79e1acae22195a1c98033d2cbd9))
+* **editor:** capture the edited report into structural edits ([24c0eb0](https://github.com/InspectorHub/OpenInspection/commit/24c0eb0f994b859b3e8ebae7dfff474ec9677513))
+* **editor:** classify the photo copy route and align kept-photo notices with queueing ([790902e](https://github.com/InspectorHub/OpenInspection/commit/790902e105259a1b4a44108cb63ccdee3ab3ca0f))
+* **editor:** count and queue only rich items as unrated ([ce1058f](https://github.com/InspectorHub/OpenInspection/commit/ce1058fca8ac8f3e2777ca3eb9c1a551566126f7))
+* **editor:** keep a bare inspection date on its own day and drop the fake Clone last scope ([13c2b30](https://github.com/InspectorHub/OpenInspection/commit/13c2b304ced434eb1b43e5bed9a21e059912bc1f))
+* **editor:** keep addressed-report state separate in the client ([e439c09](https://github.com/InspectorHub/OpenInspection/commit/e439c09d0d02bb83160112bbc3ed9e085e914e72))
+* **editor:** keep pause writers and drafts current across sync and surfaces ([d28dd60](https://github.com/InspectorHub/OpenInspection/commit/d28dd60b9d8d9a864f3ccc85fae5473681d85d01))
+* **editor:** keep queued cover and annotation writes on their report ([a326d53](https://github.com/InspectorHub/OpenInspection/commit/a326d53961398f2e5ebe13f98e22ee7032d7adc2))
+* **editor:** keep the publish delivery sentence host-neutral ([ff96603](https://github.com/InspectorHub/OpenInspection/commit/ff96603e648a72f38f48e0a7b8624c212b2d0604))
+* **editor:** make ancillary offline store names collision-proof ([d4a3372](https://github.com/InspectorHub/OpenInspection/commit/d4a33721c6c04f3ffc3df8eb0b6b55433bc9dd6f))
+* **editor:** run a drain asked for while another drain holds the report ([526097c](https://github.com/InspectorHub/OpenInspection/commit/526097c3be93b37c6ad7b15537967babc6083d7c))
+* **editor:** satisfy the overlay, isolation, dead-code and budget gates ([dc230e8](https://github.com/InspectorHub/OpenInspection/commit/dc230e8c6312320ac4ec67a434d6909af5674aa1))
+* **editor:** undo pre-sync, monitor notes unit binding, shift arrows, draft store ([e8c4596](https://github.com/InspectorHub/OpenInspection/commit/e8c45960b114eaa3ed48843038d433474cd0558d))
+* **field-ui:** keep the leave prompt and defect pre-check current ([2f4e41e](https://github.com/InspectorHub/OpenInspection/commit/2f4e41e624d25504d9d80316695a5bb39bf0a0e2))
+* harden lightweight CI and remove hub-ui's last internal peer ([31151e8](https://github.com/InspectorHub/OpenInspection/commit/31151e8546db9ca0ae2ed2e33d8181cccbd6fa69))
+* **hub-ui:** follow the moved helpers in gates and test resolvers ([cd180dd](https://github.com/InspectorHub/OpenInspection/commit/cd180dd006d40f8f56fedf1d7e5f1580a0c26bb6))
+* **hub-ui:** satisfy lint gates for the extracted surfaces ([974163f](https://github.com/InspectorHub/OpenInspection/commit/974163fcad823c633d720166210e9dad8d09712b))
+* **inspections:** address photo writes and lock checks to their report ([bc4cca4](https://github.com/InspectorHub/OpenInspection/commit/bc4cca415cecc079f5c897b8e03e5734d5acadf0))
+* **inspections:** declare reportId in snapshot audit and pin cross-inspection refusal ([48d87a6](https://github.com/InspectorHub/OpenInspection/commit/48d87a62c633df1f9e5a4f45baa675657f991bc1))
+* **inspections:** guard inherited snapshot on structure-less reports ([8905624](https://github.com/InspectorHub/OpenInspection/commit/8905624126a745c3ed54c52666d4139d5f256277))
+* **inspections:** judge publish readiness on the addressed report ([b049cb4](https://github.com/InspectorHub/OpenInspection/commit/b049cb4c520373e7b7733216bfde46e5ddff7421))
+* **inspections:** keep primary snapshot unified and guard the named report ([c8a63c2](https://github.com/InspectorHub/OpenInspection/commit/c8a63c26024f3a800ebea1cc0b7acbcfe4b86a5f))
+* **inspections:** lock a report-translation write by the report it names ([90dd74b](https://github.com/InspectorHub/OpenInspection/commit/90dd74b5e3bb281da5818000655cebcb46212b76))
+* **inspections:** lock a snapshot write by the report it names ([6d57f64](https://github.com/InspectorHub/OpenInspection/commit/6d57f64ae942cc8c7587eea5302fd3441ddb8b62))
+* **inspections:** read readiness rating levels from the addressed snapshot ([35e9b10](https://github.com/InspectorHub/OpenInspection/commit/35e9b109729698bd7ac3101425938cd56eabbf89))
+* **inspections:** scope applied-report editing and creation to the named report ([f900d4f](https://github.com/InspectorHub/OpenInspection/commit/f900d4f9bf5ac50b663b73806c8f275f9040e6cd))
+* **inspections:** scope findings editing to the addressed report ([6fa6043](https://github.com/InspectorHub/OpenInspection/commit/6fa604364d0f08d73f1ef7945391e89635940111))
+* **inspections:** show an explicitly set $0 price on the dashboard ([e031c10](https://github.com/InspectorHub/OpenInspection/commit/e031c1033093e7007837ebeabb39d233a1b52e0d))
+* **inspections:** store photo-mutation results as the map, not a JSON string ([7e5563d](https://github.com/InspectorHub/OpenInspection/commit/7e5563d9851211bc106919a83e3cf97438fc1d05))
+* **inspections:** validate report addressing on an empty results batch ([55d56e3](https://github.com/InspectorHub/OpenInspection/commit/55d56e37cb73840e449499029297aeaa20458c84))
+* **inspections:** withhold the explicit-price marker with the price ([a7771c0](https://github.com/InspectorHub/OpenInspection/commit/a7771c081ee327f23435cea4d340c1dc4ecd0c06))
+* **invoices:** keep the route file under the size ratchet ([eae63f3](https://github.com/InspectorHub/OpenInspection/commit/eae63f3699af7e5879e294746537a7a81c8f3fa5))
+* **marketplace:** make catalogue pack names unique against concurrent seeding ([1049f46](https://github.com/InspectorHub/OpenInspection/commit/1049f4663a41634dabe59cbd43560b829d39a94b))
+* **messaging:** refuse Telnyx toll-free verification on incomplete business information ([5312bd3](https://github.com/InspectorHub/OpenInspection/commit/5312bd3ac138ac9e3960d89daee791cc73d123fd))
+* **notifications:** declare the push job, thread routes and device index ([a44a696](https://github.com/InspectorHub/OpenInspection/commit/a44a696c976ead1ebf409c50b9102134b09fe56b))
+* **notifications:** keep push constants module-private ([0951da2](https://github.com/InspectorHub/OpenInspection/commit/0951da225872134d25a2fb91f7f138d326569a6d))
+* **notifications:** resolve malformed push credentials to off ([c1c4f00](https://github.com/InspectorHub/OpenInspection/commit/c1c4f002a708d6c3fa8d8eb7705100f94af07ea4))
+* **offline-import:** import a package into the report it names ([3250044](https://github.com/InspectorHub/OpenInspection/commit/32500444a29013cd8fbcfdc68b64b44a4af89c67))
+* **offline-import:** keep the different-report refusal behind edit access ([130d83d](https://github.com/InspectorHub/OpenInspection/commit/130d83dacdd3d5f2ef861fbd3416219ad03f0b52))
+* **offline-import:** refuse a blank report claim in the manifest ([e8632ac](https://github.com/InspectorHub/OpenInspection/commit/e8632ac6cda18cd1825b65da28832c6580f9efa2))
+* **packages:** wire hub-ui into the release and submit-guard checks ([534f077](https://github.com/InspectorHub/OpenInspection/commit/534f07733164257a76859980c14885cc31dc3b4b))
+* **scripts:** resolve the Playwright bin and update script-name assertions ([2398893](https://github.com/InspectorHub/OpenInspection/commit/2398893e2e12f01571966d2c2fd34949277a8354))
+* **setup:** stop carrying the unused app field through the setup form ([50bb40a](https://github.com/InspectorHub/OpenInspection/commit/50bb40a53a2bb7fdda209c59924f17529359df29))
+* **templates:** address preview, apply-flow and layout review findings ([2799cad](https://github.com/InspectorHub/OpenInspection/commit/2799cadfccf7c77e1a07ee646b2b41e7ada1eeac))
+* **templates:** badge only the earliest Standard template ([a8276d4](https://github.com/InspectorHub/OpenInspection/commit/a8276d4d8d94c70995ceca2c636e2a246589859a))
+* **templates:** cancel a pending apply when the in-flight save fails ([52260fb](https://github.com/InspectorHub/OpenInspection/commit/52260fbc4cf662ff7109a59e8b6fc0c90817b573))
+* **templates:** check every same-name copy and label upgrades as updates ([5cdabec](https://github.com/InspectorHub/OpenInspection/commit/5cdabec6c2bc17f014f374f687f52a97b0304cfb))
+* **templates:** close the default-scope review findings ([5780d98](https://github.com/InspectorHub/OpenInspection/commit/5780d988ff8ac89b15a7384d2a99de5032984c12))
+* **templates:** drop dead preview branches and keep phone header in viewport ([6b27223](https://github.com/InspectorHub/OpenInspection/commit/6b272237468f36d0b6f752c0514cbbd6a40f6f21))
+* **templates:** drop the unused destructured rating system ([3b6f920](https://github.com/InspectorHub/OpenInspection/commit/3b6f92056ed4a964e4ab8eac8c0a51183798e068))
+* **templates:** embed the starter templates' own rating system ([3edf386](https://github.com/InspectorHub/OpenInspection/commit/3edf386324f5114fbce84d300008af5692ab226e))
+* **templates:** give moved ASHI declarations unique comment ids ([44100c7](https://github.com/InspectorHub/OpenInspection/commit/44100c7c15a099b22c737c1644e1396f5aea75a4))
+* **templates:** inspect all visible exterior doors and windows in ASHI template ([5242e35](https://github.com/InspectorHub/OpenInspection/commit/5242e35106f17c541750ee5029ca026ff88cc746))
+* **templates:** make ASHI default limitations conditional scope statements ([54bb7ca](https://github.com/InspectorHub/OpenInspection/commit/54bb7ca281f7229e34abc041045dbf79a912509d))
+* **templates:** make the pristine upgrade conditional on the checked row ([a0f7992](https://github.com/InspectorHub/OpenInspection/commit/a0f79924cbe2f322edbfdd80ef8226779dc7157b))
+* **templates:** one age rule for the Recommended badge and the picker order ([87dcf2e](https://github.com/InspectorHub/OpenInspection/commit/87dcf2e3b724240a1e0d58d28a98201f019842de))
+* **templates:** read of and postfix bang by context in the parity scan ([490a35f](https://github.com/InspectorHub/OpenInspection/commit/490a35f6b379ddde3203da202e3a1ad6c59d0bd5))
+* **templates:** recognise of after a destructuring binding in the parity scan ([9f5a1dd](https://github.com/InspectorHub/OpenInspection/commit/9f5a1ddf009889a857351cb2a9c10f168418e3f5))
+* **templates:** record an unchecked defect word so it stays unchecked ([5fec01f](https://github.com/InspectorHub/OpenInspection/commit/5fec01fab03a0fdb17ead0d1c7b667a75e1f7159))
+* **templates:** refresh the native contract for the template list ([55418f1](https://github.com/InspectorHub/OpenInspection/commit/55418f1e3a65be9efdbad5d17d35b2ebeb835ced))
+* **templates:** resolve the item preview's rating words like the full preview ([fcc4498](https://github.com/InspectorHub/OpenInspection/commit/fcc4498e8404105b675e17b287a9ee4ada30cb15))
+* **templates:** show page-break marker for the first section too ([7a9f9a2](https://github.com/InspectorHub/OpenInspection/commit/7a9f9a268bc7db1e7d3754abfe0b2c933d517890))
+* **templates:** stop pre-checking seed Information assertions ([59449af](https://github.com/InspectorHub/OpenInspection/commit/59449afc614a45d90595b8c17191183410d994c1))
+* **templates:** track regex literals in the item-key parity scan ([0513473](https://github.com/InspectorHub/OpenInspection/commit/05134737d1d8b0b668b691f2f85344edb1c89e7d))
+* **templates:** treat only stored defect marks as owner decisions ([f931bde](https://github.com/InspectorHub/OpenInspection/commit/f931bde0e9d541240843b5a247fd9f918b552311))
+* **templates:** upgrade pristine starter copies in existing workspaces ([65ba9ba](https://github.com/InspectorHub/OpenInspection/commit/65ba9ba3c360fdcc9d54f7c9e4d98e74d9d3b37b))
+* **templates:** word the unchecked-word labels idiomatically ([319dd04](https://github.com/InspectorHub/OpenInspection/commit/319dd0493e3a205d66a5cfd65fdaba251b2707b0))
+* **tooling:** narrow the docs-shots web server config for type-check ([e236bca](https://github.com/InspectorHub/OpenInspection/commit/e236bcaaebf6eb0fccc08235a22d6b3454082974))
+* **ui:** truncate a long client name in the list row ([2aed55c](https://github.com/InspectorHub/OpenInspection/commit/2aed55cf5aba755e054819fabe9efe966e3ccc06))
+* **ui:** truncate the company name and align phone list rows ([d44dd04](https://github.com/InspectorHub/OpenInspection/commit/d44dd04ccb978596e699e937287db8e9aaf5e523))
+* **ui:** use token spacing for the phone list checkbox offset ([9fdc8de](https://github.com/InspectorHub/OpenInspection/commit/9fdc8de4388a76b8e32a2633cb8df6feb7db495c))
+* **wizard:** read an empty service selection from the summary ([213c66e](https://github.com/InspectorHub/OpenInspection/commit/213c66e963fc5c3a3f89e69163e05f37ea306839))
+
+
+### Performance Improvements
+
+* **types:** lower tsc heap ceilings to measured cold-run floor ([#633](https://github.com/InspectorHub/OpenInspection/issues/633)) ([d240e85](https://github.com/InspectorHub/OpenInspection/commit/d240e85476d174a9e4d3d5b8e9676895de948eb3))
 
 ## [2.11.1](https://github.com/InspectorHub/OpenInspection/compare/openinspection-v2.11.0...openinspection-v2.11.1) (2026-12-15)
 
