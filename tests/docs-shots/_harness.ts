@@ -1,4 +1,4 @@
-import { test as base, type BrowserContext, type Locator, type Page } from '@playwright/test';
+import { test as base, type Locator, type Page } from '@playwright/test';
 import { mkdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
 
@@ -198,41 +198,6 @@ export function panelAround(heading: Locator): Locator {
  */
 export function resetGuide(guideSlug: string): void {
     rmSync(path.join(SHOT_ROOT, guideSlug), { recursive: true, force: true });
-}
-
-/**
- * Answer the Turnstile challenge locally instead of fetching it.
- *
- * The capture stack runs standalone with no TURNSTILE_SECRET_KEY, so the
- * server does not verify the token — but the page still renders the widget
- * with Cloudflare's always-pass test site key, and the widget script comes
- * from challenges.cloudflare.com. A capture run on a network that cannot
- * reach that host (or whose browser does not inherit the machine's proxy)
- * then waits forever for a token that can never arrive, and the walk that
- * needed to submit the form fails for a reason that has nothing to do with
- * the product being photographed.
- *
- * So the script request is answered here with a stub that implements the
- * two calls the app makes — `render` (which immediately reports a token)
- * and `remove` — and then fires the load callback the real script would.
- * Use it only in a context that is NOT photographed: the stub draws
- * nothing, so a capture of the form itself would show a hole where the
- * widget belongs. The sign-up form capture keeps the real widget; this is
- * for walks that merely need to get past the form.
- */
-export async function stubTurnstileChallenge(context: BrowserContext): Promise<void> {
-    await context.route('https://challenges.cloudflare.com/**', async (route) => {
-        await route.fulfill({
-            contentType: 'application/javascript',
-            body: [
-                'window.turnstile = {',
-                '  render: function (el, opts) { opts.callback("docs-shots-stub-token"); return "docs-shots-stub-widget"; },',
-                '  remove: function () {},',
-                '};',
-                'if (window.onTurnstileLoad) window.onTurnstileLoad();',
-            ].join('\n'),
-        });
-    });
 }
 
 /**
