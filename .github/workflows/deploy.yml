@@ -173,7 +173,7 @@ jobs:
           # deployed commit and require every check run on its head to be
           # completed with success (or skipped). Review bots that did not
           # run report neutral instead of skipped (quota pause, rate
-          # limit), so a neutral conclusion from those two apps counts as
+          # limit), so a neutral conclusion from those apps counts as
           # skipped; neutral from anything else still refuses the deploy.
           # A commit with no merged PR (a direct push) is refused outright.
           # GITHUB_SHA / GITHUB_REPOSITORY are runner-provided env vars;
@@ -191,7 +191,8 @@ jobs:
               elif ([.[] | select(.status != "completed")] | length) > 0 then "not-finished"
               elif ([.[] | select(.conclusion != "success" and .conclusion != "skipped"
                 and (.conclusion != "neutral"
-                  or (.app.slug != "coderabbitai" and .app.slug != "cubic-dev-ai")))] | length) > 0 then "not-green"
+                  or (.app.slug != "coderabbitai" and .app.slug != "cubic-dev-ai"
+                    and .app.slug != "greptile-apps")))] | length) > 0 then "not-green"
               else "green" end')
           if [ "$STATUS" != "green" ]; then
             echo "::error::CI check runs on PR head ${PR_HEAD} are '${STATUS}'; refusing to deploy. Wait for green CI on that PR, then re-run this workflow."
