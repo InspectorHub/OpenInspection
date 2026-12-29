@@ -44,13 +44,14 @@ describe('recall seed SQL', () => {
     const titles = () => sqlite.prepare('SELECT title, updated_at FROM recalls').all();
     const models = () => sqlite.prepare(
         'SELECT model_normalized FROM recall_models ORDER BY model_normalized',
-    ).all().map((r) => r.model_normalized);
+    ).all() as Array<{ model_normalized: string }>;
+    const modelNames = () => models().map((r) => r.model_normalized);
 
     it('fresh seed inserts notice, indexes and sync state', () => {
         const seed = applySeed('OLD123', 'Acme Recalls Refrigerators OLD', 1000);
         expect(seed.notices).toBe(1);
         expect(titles()).toEqual([{ title: 'Acme Recalls Refrigerators OLD', updated_at: 1000 }]);
-        expect(models()).toEqual(['OLD123']);
+        expect(modelNames()).toEqual(['OLD123']);
         const state = sqlite.prepare(
             'SELECT last_success_at, last_publish_cursor, record_count FROM recall_sync_state',
         ).all();
@@ -67,7 +68,7 @@ describe('recall seed SQL', () => {
         applySeed('NEW456', 'Acme Recalls Refrigerators NEW', 2000);
         expect(titles()).toEqual([{ title: 'Acme Recalls Refrigerators NEW', updated_at: 2000 }]);
         // No leftover lookup key from the older version.
-        expect(models()).toEqual(['NEW456']);
+        expect(modelNames()).toEqual(['NEW456']);
         const state = sqlite.prepare(
             'SELECT last_success_at, last_publish_cursor FROM recall_sync_state',
         ).all();
@@ -79,13 +80,13 @@ describe('recall seed SQL', () => {
         applySeed('OLD123', 'Acme Recalls Refrigerators OLD', 1000);
         expect(titles()).toEqual([{ title: 'Acme Recalls Refrigerators NEW', updated_at: 2000 }]);
         // The obsolete model key is not restored.
-        expect(models()).toEqual(['NEW456']);
+        expect(modelNames()).toEqual(['NEW456']);
     });
 
     it('replaying the same seed is idempotent', () => {
         applySeed('NEW456', 'Acme Recalls Refrigerators NEW', 2000);
         applySeed('NEW456', 'Acme Recalls Refrigerators NEW', 2000);
         expect(titles()).toHaveLength(1);
-        expect(models()).toEqual(['NEW456']);
+        expect(modelNames()).toEqual(['NEW456']);
     });
 });
