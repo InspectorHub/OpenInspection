@@ -113,6 +113,8 @@ function renderPanel(opts: {
   answer?: EquipmentRecallResult;
   customDefects?: CustomDefect[];
   defectCategories?: typeof CATEGORIES;
+  unitId?: string | null;
+  sectionId?: string;
 } = {}) {
   const run = vi.fn(async () => opts.answer ?? resultFor("none"));
   const onItemAttribute = vi.fn();
@@ -125,6 +127,8 @@ function renderPanel(opts: {
   });
   const props = {
     inspectionId: "insp-1",
+    unitId: opts.unitId ?? null,
+    sectionId: opts.sectionId ?? "plumbing",
     itemId: "wh",
     itemLabel: "Water Heater",
     sectionTitle: "Plumbing",
@@ -362,5 +366,43 @@ describe("EquipmentCheckPanel — results and comment proposals", () => {
     expect(screen.queryByRole("checkbox")).toBeNull();
     expect(screen.getByText(/every defect category drives the report summary/i)).toBeTruthy();
     expect(onAddCustomDefect).not.toHaveBeenCalled();
+  });
+
+  it("does not carry a conclusion across units or sections sharing the item", async () => {
+    const { rerenderWith } = renderPanel({ answer: resultFor("none"), unitId: "unit-1" });
+    fireEvent.click(checkButton());
+    expect(await screen.findByText("No recalls found")).toBeTruthy();
+    rerenderWith({ unitId: "unit-2" });
+    expect(screen.queryByText("No recalls found")).toBeNull();
+    rerenderWith({ unitId: "unit-1", sectionId: "hvac" });
+    expect(screen.queryByText("No recalls found")).toBeNull();
+    rerenderWith({ unitId: "unit-1", sectionId: "plumbing" });
+    expect(screen.getByText("No recalls found")).toBeTruthy();
+  });
+
+  it("drops the added-comment state when a recheck changes the tier", async () => {
+    const { run, onAddCustomDefect, rerenderWith } = renderPanel({
+      answer: resultFor("recall"),
+    });
+    fireEvent.click(checkButton());
+    expect(await screen.findByText("Recall")).toBeTruthy();
+    await waitFor(() => expect(onAddCustomDefect).toHaveBeenCalledTimes(1));
+    const added = onAddCustomDefect.mock.calls[0][0];
+    rerenderWith({
+      customDefects: [
+        { id: "cd-1", title: added.title, comment: added.comment, category: added.category, included: true },
+      ],
+    });
+    expect((screen.getByRole("checkbox") as HTMLInputElement).checked).toBe(true);
+
+    run.mockResolvedValue(resultFor("possible"));
+    fireEvent.click(checkButton());
+    expect(await screen.findByText("Possible recall")).toBeTruthy();
+    // The recall comment stays on the item, but the new proposal is its
+    // own unchecked row, not the stale added state.
+    expect((screen.getByRole("checkbox") as HTMLInputElement).checked).toBe(false);
+    fireEvent.click(screen.getByRole("checkbox"));
+    expect(onAddCustomDefect).toHaveBeenCalledTimes(2);
+    expect(onAddCustomDefect.mock.calls[1][0].title).toBe("Possible recall: Acme WH-50");
   });
 });

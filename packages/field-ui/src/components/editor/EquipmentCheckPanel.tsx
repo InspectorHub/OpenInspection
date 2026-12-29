@@ -19,6 +19,7 @@ import {
   equipmentTextValue,
   equipmentToday,
   readEquipmentSession,
+  recheckedEquipmentSessionEntry,
   writeEquipmentSession,
   type EquipmentCategoryLike,
   type EquipmentCheckSessionEntry,
@@ -84,6 +85,9 @@ const decodeAge = decodeSerialAge as unknown as (input: {
 
 export interface EquipmentCheckPanelProps {
   inspectionId?: string;
+  /** The unit scope findings are keyed by; null/undefined is the common scope. */
+  unitId?: string | null;
+  sectionId?: string;
   itemId: string;
   itemLabel: string;
   sectionTitle?: string;
@@ -103,6 +107,8 @@ const CHECK_TIMEOUT_MS = 10_000;
 export function EquipmentCheckPanel(props: EquipmentCheckPanelProps) {
   const {
     inspectionId,
+    unitId,
+    sectionId,
     itemId,
     itemLabel,
     sectionTitle,
@@ -141,7 +147,7 @@ export function EquipmentCheckPanel(props: EquipmentCheckPanelProps) {
     ...(equipmentType ? { equipmentType } : {}),
     ...(manufactureYear !== undefined ? { manufactureYear } : {}),
   };
-  const sessionKey = equipmentSessionKey(inspectionId, itemId, input);
+  const sessionKey = equipmentSessionKey(inspectionId, unitId, sectionId, itemId, input);
 
   const [localEntry, setLocalEntry] = useState<{
     key: string;
@@ -251,13 +257,17 @@ export function EquipmentCheckPanel(props: EquipmentCheckPanelProps) {
       if (answer.ok) {
         // Cached under the inputs it answered for: if the nameplate changed
         // mid-flight, the conclusion does not show against the new equipment.
-        // A re-check keeps the proposal state: an added comment stays added,
-        // a dismissed one stays dismissed.
-        storeEntry(keyAtStart, {
-          ...readEquipmentSession(keyAtStart),
-          result: answer,
-          checkedDate: equipmentToday(),
-        });
+        // A same-tier re-check keeps the proposal state; a tier change
+        // starts a fresh proposal (see recheckedEquipmentSessionEntry),
+        // and a confirmed recall may auto-add again for the new tier.
+        const previous = readEquipmentSession(keyAtStart);
+        if (previous && previous.result.tier !== answer.tier) {
+          autoAddedKeys.current.delete(keyAtStart);
+        }
+        storeEntry(
+          keyAtStart,
+          recheckedEquipmentSessionEntry(previous, answer, equipmentToday()),
+        );
       } else {
         setError({ key: keyAtStart, message: answer.error || m.editor_equipment_check_failed() });
       }

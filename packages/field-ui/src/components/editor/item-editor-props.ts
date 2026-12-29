@@ -103,6 +103,9 @@ export interface ItemEditorProps {
  /** Rating-model scheme v11.6, §3/§4 — the section this item belongs to
   *  (the summary-check rows are keyed by item + section). */
  sectionId?: string;
+ /** The unit scope findings are keyed by (null/undefined: common scope);
+  * the equipment check's session cache is scoped the same way. */
+ unitId?: string | null;
  /** Rating-model scheme v11.6, §3 — how the current rating was entered.
   *  Only a keyboard rating opens the defect form (and focuses it); a
   *  pointer tap only expands the defects tab, never moves focus. */

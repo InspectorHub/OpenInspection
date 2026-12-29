@@ -4,6 +4,8 @@ import {
   chooseEquipmentCategory,
   equipmentCommentPrechecked,
   equipmentInputHash,
+  equipmentSessionKey,
+  recheckedEquipmentSessionEntry,
 } from "./equipment-check-logic";
 
 const NOTICE = {
@@ -185,5 +187,42 @@ describe("proposal defaults and input identity", () => {
     expect(equipmentInputHash(base)).toBe(
       equipmentInputHash({ ...base, manufactureYear: 2015, equipmentType: "water_heater" }),
     );
+  });
+});
+
+describe("session identity and rechecks", () => {
+  const input = { brand: "Acme", model: "WH-50", serial: "S123" };
+
+  it("keys conclusions by unit and section as well as inspection and item", () => {
+    const base = equipmentSessionKey("insp-1", "unit-1", "section-1", "wh", input);
+    expect(base).toBe(equipmentSessionKey("insp-1", "unit-1", "section-1", "wh", input));
+    expect(base).not.toBe(equipmentSessionKey("insp-1", "unit-2", "section-1", "wh", input));
+    expect(base).not.toBe(equipmentSessionKey("insp-1", "unit-1", "section-2", "wh", input));
+    expect(base).not.toBe(equipmentSessionKey("insp-1", null, "section-1", "wh", input));
+    expect(base).not.toBe(equipmentSessionKey("insp-2", "unit-1", "section-1", "wh", input));
+  });
+
+  it("keeps proposal state on a same-tier recheck and drops it when the tier changes", () => {
+    const recall = { ok: true, tier: "recall", dataAsOf: "2026-12-28", stale: false, notices: [NOTICE] } as const;
+    const possible = { ...recall, tier: "possible" } as const;
+    const previous = {
+      result: recall,
+      checkedDate: "2026-12-28",
+      commentId: "cd-1",
+      commentAdded: true,
+      commentDismissed: false,
+    };
+    expect(recheckedEquipmentSessionEntry(previous, recall, "2026-12-29")).toEqual({
+      ...previous,
+      checkedDate: "2026-12-29",
+    });
+    expect(recheckedEquipmentSessionEntry(previous, possible, "2026-12-29")).toEqual({
+      result: possible,
+      checkedDate: "2026-12-29",
+    });
+    expect(recheckedEquipmentSessionEntry(undefined, possible, "2026-12-29")).toEqual({
+      result: possible,
+      checkedDate: "2026-12-29",
+    });
   });
 });

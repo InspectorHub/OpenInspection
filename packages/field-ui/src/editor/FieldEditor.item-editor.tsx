@@ -15,7 +15,7 @@ export function EditorItemPane({ page }: { page: EditorPage }) {
   const {
     state, readOnly, findings, coverKey, onOpenPhoto, videoPosterUrl, pendingPhotoUrl, itemUi,
     notesFlushRef, data, handleRating, pendingPhotoTargetRef, setAddMediaChooser, libraryInputRef,
-    openPhotoEntry, cameraInputRef, setReusePicker, dataSource, writeDoc, isMobile, photoUpload, defectStates, locationSuggestions, missingFields, requiredDefectFields,
+    openPhotoEntry, cameraInputRef, setReusePicker, dataSource, writeDoc, isMobile, photoUpload, defectStates, locationSuggestions, missingFields, requiredDefectFields, activeUnitId,
     catColor, handleItemAttribute, handleCloneLast, inspectionPrefs, tagChipRow, caps, comments,
     notify, onReorderPhotos, onBulkDetachPhotos, moveTargets, onBulkMovePhotos, setMobileDrawer,
     openSnippets, lastRatingSource, leavePrompt, excludeLeaveDefects, dismissLeavePrompt,
@@ -28,6 +28,7 @@ export function EditorItemPane({ page }: { page: EditorPage }) {
   item={state.activeItem || undefined}
   sectionTitle={state.currentSection?.title}
   sectionId={state.currentSection?.id}
+  unitId={activeUnitId}
   lastRatingSource={lastRatingSource}
   onDismissDefectPrompt={() => {
   if (state.activeItemId && state.currentSection) {

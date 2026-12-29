@@ -195,7 +195,9 @@ export interface EquipmentCheckSessionEntry {
 }
 
 /**
- * Results for this session only, keyed by inspection + item + input hash.
+ * Results for this session only, keyed by inspection + unit + section +
+ * item + input hash — the same scope findings themselves are keyed by, so
+ * two units (or sections) sharing an item id never share a conclusion.
  * Switching items and back does not re-query; editing the nameplate changes
  * the hash, so the old conclusion stops showing. Nothing here is persisted:
  * a recall conclusion is not stored, only the comment the inspector kept.
@@ -204,10 +206,31 @@ const sessionCache = new Map<string, EquipmentCheckSessionEntry>();
 
 export function equipmentSessionKey(
   inspectionId: string | undefined,
+  unitId: string | null | undefined,
+  sectionId: string | undefined,
   itemId: string,
   input: EquipmentRecallInput,
 ): string {
-  return `${inspectionId ?? ""}:${itemId}:${equipmentInputHash(input)}`;
+  return `${inspectionId ?? ""}:${unitId || "_default"}:${sectionId ?? ""}:${itemId}:${equipmentInputHash(input)}`;
+}
+
+/**
+ * The session entry a recheck leaves behind. A same-tier recheck keeps
+ * the proposal state: an added comment stays added, a dismissed one stays
+ * dismissed. A tier change is a new conclusion with its own proposal, so
+ * the old comment id and added/dismissed flags do not carry into it —
+ * the comment already on the item stays there, but the new proposal
+ * starts unchecked (or pre-checked, for a confirmed recall) on its own.
+ */
+export function recheckedEquipmentSessionEntry(
+  previous: EquipmentCheckSessionEntry | undefined,
+  result: Extract<EquipmentRecallResult, { ok: true }>,
+  checkedDate: string,
+): EquipmentCheckSessionEntry {
+  if (!previous || previous.result.tier !== result.tier) {
+    return { result, checkedDate };
+  }
+  return { ...previous, result, checkedDate };
 }
 
 export function readEquipmentSession(key: string): EquipmentCheckSessionEntry | undefined {
