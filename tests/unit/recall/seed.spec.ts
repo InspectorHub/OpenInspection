@@ -5,6 +5,7 @@
  * parent nor its lookup keys; the sync cursor is never reset.
  */
 import { describe, it, expect, beforeEach } from 'vitest';
+import type { Database } from 'better-sqlite3';
 import { createTestDb } from '../db';
 import { extractRecall, type CpscRecord } from '../../../server/lib/recall/extract';
 import { buildRecallSeedSql } from '../../../scripts/gen-recall-seed';
@@ -23,10 +24,7 @@ function record(model: string, title: string): CpscRecord {
 }
 
 describe('recall seed SQL', () => {
-    let sqlite: {
-        exec: (sql: string) => unknown;
-        prepare: (sql: string) => { all: (...args: unknown[]) => Array<Record<string, unknown>> };
-    };
+    let sqlite: Database;
 
     beforeEach(() => {
         const test = createTestDb();
