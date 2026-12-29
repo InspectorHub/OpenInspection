@@ -91,6 +91,51 @@ export async function fetchCpscText(
     return response.text();
 }
 
+/** A consumed text field: absent, null, or a string — nothing else. */
+function isTextField(value: unknown): boolean {
+    return value === undefined || value === null || typeof value === 'string';
+}
+
+/** A consumed array field: absent, null, or objects with text fields. */
+function isObjectArrayField(value: unknown, textFields: string[]): boolean {
+    if (value === undefined || value === null) return true;
+    if (!Array.isArray(value)) return false;
+    return value.every((entry) => entry !== null && typeof entry === 'object'
+        && !Array.isArray(entry)
+        && textFields.every((field) => isTextField(
+            (entry as Record<string, unknown>)[field],
+        )));
+}
+
+/**
+ * Every field extraction consumes, checked at the boundary. A record that
+ * passes RecallID/Title but carries Products: [null] or a numeric
+ * Description would otherwise throw inside extraction — after earlier
+ * records in the window had already committed. Nullable forms the
+ * CpscRecord interface allows stay allowed; absent fields stay allowed
+ * (extraction treats them as empty).
+ */
+function isValidRecord(record: unknown): boolean {
+    if (record === null || typeof record !== 'object' || Array.isArray(record)) return false;
+    const r = record as Record<string, unknown>;
+    if (typeof r.RecallID !== 'number' || !Number.isInteger(r.RecallID) || r.RecallID <= 0) {
+        return false;
+    }
+    if (typeof r.Title !== 'string' || r.Title.trim().length === 0) return false;
+    if (/^error retrieving recalls/i.test(r.Title)) return false;
+    for (const field of [
+        'RecallNumber', 'RecallDate', 'LastPublishDate', 'Description',
+        'URL', 'ConsumerContact',
+    ]) {
+        if (!isTextField(r[field])) return false;
+    }
+    return isObjectArrayField(r.Products, ['Name', 'Model', 'Type'])
+        && isObjectArrayField(r.Manufacturers, ['Name'])
+        && isObjectArrayField(r.Hazards, ['Name'])
+        && isObjectArrayField(r.Remedies, ['Name'])
+        && isObjectArrayField(r.Images, ['Caption']);
+}
+
 /**
  * Parse and shape-validate a window body. Every record is checked before
  * any is handed to the writer, so a malformed tail cannot leave a
@@ -112,12 +157,8 @@ export function parseCpscText(text: string, maxRecords: number = MAX_WINDOW_RECO
             'absurd-count',
         );
     }
-    for (const record of data as Array<Record<string, unknown>>) {
-        const valid = record !== null && typeof record === 'object'
-            && typeof record.RecallID === 'number' && record.RecallID > 0
-            && typeof record.Title === 'string' && record.Title.trim().length > 0
-            && !/^error retrieving recalls/i.test(record.Title);
-        if (!valid) {
+    for (const record of data as unknown[]) {
+        if (!isValidRecord(record)) {
             throw new CpscFetchError(
                 'CPSC response contained a malformed or error record; refusing the whole window',
                 'shape',

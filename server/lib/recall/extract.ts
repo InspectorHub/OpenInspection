@@ -236,6 +236,19 @@ function parseMonthYear(month: string, day: string | undefined, year: string, en
     return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 }
 
+const MONTH_TOKEN = 'JAN(?:UARY)?|FEB(?:RUARY)?|MAR(?:CH)?|APR(?:IL)?|MAY|JUN(?:E)?|JUL(?:Y)?|AUG(?:UST)?|SEP(?:T(?:EMBER)?)?|OCT(?:OBER)?|NOV(?:EMBER)?|DEC(?:EMBER)?';
+
+/**
+ * A manufacture-date code printed as one token ("01Jan2014", "Jan2014",
+ * "2014Jan01"). Notices tabulate these beside the serial ranges, and they
+ * mix letters and digits exactly like serial bounds — but they are dates,
+ * and treating them as serial bounds excludes every real serial.
+ */
+function isDateCodeToken(normalized: string): boolean {
+    return new RegExp(`^(?:\\d{1,2})?(?:${MONTH_TOKEN})(?:19|20)\\d\\d$`).test(normalized)
+        || new RegExp(`^(?:19|20)\\d\\d(?:${MONTH_TOKEN})(?:\\d{1,2})?$`).test(normalized);
+}
+
 export function extractSerialScope(description: string): SerialScope {
     const text = description.replace(/\s+/g, ' ');
     const scope: SerialScope = {
@@ -256,6 +269,13 @@ export function extractSerialScope(description: string): SerialScope {
         const context = text.slice(Math.max(0, (m.index ?? 0) - 240), (m.index ?? 0) + whole.length + 40);
         if (!/serial/i.test(context)) continue;
         const range = { from: normalizeModel(from), to: normalizeModel(to) };
+        if (isDateCodeToken(range.from) || isDateCodeToken(range.to)) {
+            // A date-code span in serial context: the notice restricts by
+            // manufacture date in a form we do not convert to a serial
+            // bound, so the scope stays unknown rather than wrong.
+            scope.unparsedSerialScope = true;
+            continue;
+        }
         if (range.from <= range.to && !scope.serialRanges.some((r) => r.from === range.from && r.to === range.to)) {
             scope.serialRanges.push(range);
         }
@@ -266,6 +286,8 @@ export function extractSerialScope(description: string): SerialScope {
     // combinations: DR, FR, …" / "starts with "HS" and ends with "P"".
     const prefixPatterns = [
         /serial numbers?\s+(?:beginning with|begin with|starting with|starts with)\s+(?:prefixes?\s+)?([^.]{1,300})/gi,
+        // "serial numbers beginning 0712, 0801, and 0802" (no "with").
+        /serial numbers?\s+beginning\s+(?=\d)([^.]{1,200})/gi,
         /serial numbers?[^:.]{0,80}begin with one of the following[^:]{0,60}:\s*([^.]{1,300})/gi,
         /serial number prefixes?\s*(?:are|:)\s*([^.]{1,200})/gi,
     ];
@@ -292,6 +314,33 @@ export function extractSerialScope(description: string): SerialScope {
         scope.serialSuffixes.push(normalizeModel(startEnd[3]));
     }
 
+    // "serial numbers beginning as follows are included: Beginning of
+    // Serial Number on Rating Label 1001 1002 1003 ..." — the table header
+    // is followed by the bare prefix list.
+    const beginningList = text.match(
+        /beginning of (?:the )?serial number[^0-9]{0,60}((?:\d{3,6}\s+){1,}\d{3,6})/i,
+    );
+    if (beginningList) {
+        for (const token of beginningList[1].split(/\s+/)) {
+            if (!scope.serialPrefixes.includes(token)) scope.serialPrefixes.push(token);
+        }
+    }
+
+    // A summary prefix that the notice then narrows to specific ranges
+    // ("beginning with prefixes LT, MT, RT or ST" followed by LT ranges
+    // per model) is not sufficient evidence on its own: the ranges decide
+    // for that prefix, and because the model association is not parsed,
+    // a serial outside them stays possible instead of excluded. Prefixes
+    // with no ranges (MT, RT, ST above) keep their plain meaning.
+    if (scope.serialRanges.length > 0 && scope.serialPrefixes.length > 0) {
+        const covered = scope.serialPrefixes.filter((prefix) =>
+            scope.serialRanges.some((r) => r.from.startsWith(prefix) || r.to.startsWith(prefix)));
+        if (covered.length > 0) {
+            scope.serialPrefixes = scope.serialPrefixes.filter((p) => !covered.includes(p));
+            scope.unparsedSerialScope = true;
+        }
+    }
+
     // "manufactured from July 2022 through September 2022" /
     // "manufactured between March 19, 2025 and July 24, 2026".
     const window = text.match(
@@ -307,7 +356,9 @@ export function extractSerialScope(description: string): SerialScope {
     }
 
     const restrictsBySerial =
-        /\bonly (?:some|certain) serial\b/i.test(text)
+        /\bserial numbers?\s+beginning\s+as\s+follows\b/i.test(text)
+        || /\bbeginning of (?:the )?serial number\b/i.test(text)
+        || /\bonly (?:some|certain) serial\b/i.test(text)
         || /\bserial numbers?\s+(?:listed|below|in the (?:chart|table))\b/i.test(text)
         || /\bspecific serial numbers?\b/i.test(text)
         || /\bserial number ranges?\s+(?:are\s+)?included\b/i.test(text)

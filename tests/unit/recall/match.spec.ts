@@ -189,6 +189,41 @@ describe('recall matching', () => {
         expect(untyped.tier).toBe('quiet');
     });
 
+    it('brand-only freezer and oven hits are possible on their own type', async () => {
+        await setState(NOW - DAY);
+        await notice({ brands: ['acme'], types: ['freezer'] });
+        await notice({ brands: ['acme'], types: ['oven'] });
+        const freezer = await checkRecalls(db,
+            { brand: 'Acme', model: 'UNKNOWN1', equipmentType: 'freezer' }, NOW);
+        expect(freezer.tier).toBe('possible');
+        const oven = await checkRecalls(db,
+            { brand: 'Acme', model: 'UNKNOWN1', equipmentType: 'oven' }, NOW);
+        expect(oven.tier).toBe('possible');
+        const fridge = await checkRecalls(db,
+            { brand: 'Acme', model: 'UNKNOWN1', equipmentType: 'refrigerator' }, NOW);
+        expect(fridge.tier).toBe('quiet');
+    });
+
+    it('a range-narrowed summary prefix does not confirm an out-of-range serial', async () => {
+        await setState(NOW - DAY);
+        // The extracted shape for a summary prefix narrowed to ranges:
+        // LT is gone from prefixes, ranges remain, scope marked unparsed.
+        await notice({
+            models: [{ normalized: 'JP3030DJ4BB' }], brands: ['ge'], types: ['range'],
+            scope: {
+                serialPrefixes: ['MT', 'RT', 'ST'],
+                serialRanges: [{ from: 'LT081195Q', to: 'LT081286Q' }],
+                unparsedSerialScope: true,
+            },
+        });
+        const inside = await checkRecalls(db,
+            { brand: 'GE', model: 'JP3030DJ4BB', serial: 'LT081200Q' }, NOW);
+        expect(inside.tier).toBe('recall');
+        const outside = await checkRecalls(db,
+            { brand: 'GE', model: 'JP3030DJ4BB', serial: 'LT000001Q' }, NOW);
+        expect(outside.tier).toBe('possible');
+    });
+
     it('no hits is none, with the data date attached', async () => {
         await setState(NOW - DAY);
         await notice({ models: [{ normalized: 'ABC1234' }], brands: ['acme'] });

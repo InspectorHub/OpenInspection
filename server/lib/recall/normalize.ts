@@ -69,7 +69,9 @@ function brandTokens(raw: string): string[] {
 }
 
 function canonicalBrand(joined: string): string {
-    return BRAND_CANONICAL[joined] ?? joined;
+    // Own-property only: a brand normalizing to "constructor" must not
+    // resolve to the inherited Object constructor.
+    return Object.hasOwn(BRAND_CANONICAL, joined) ? BRAND_CANONICAL[joined] : joined;
 }
 
 /**
@@ -143,16 +145,25 @@ export function manufacturerAliases(publishedName: string): string[] {
  * nameplate never shows; the title leads with the consumer brand.
  */
 export function titleBrandAliases(title: string): string[] {
-    const acronyms = acronymAliases(title.split(/\bRecalled?\b|\bRecalls\b/)[0]);
-    const m = title.match(/^(.{2,60}?)\s+Recalls?\b/);
-    if (!m) return acronyms;
-    const tokens = brandTokens(m[1]).filter((t) => !CORPORATE_SUFFIXES.has(t));
-    if (tokens.length === 0 || tokens.length > 5) return [];
-    const aliases = new Set<string>();
-    aliases.add(canonicalBrand(tokens[0]));
-    if (tokens.length > 1) aliases.add(canonicalBrand(tokens.slice(0, 2).join('')));
-    aliases.add(canonicalBrand(tokens.join('')));
-    for (const alias of acronyms) aliases.add(alias);
+    const acronyms = acronymAliases(title.split(/\bRecalls?\b|\bRecalled\b/)[0]);
+    const aliases = new Set<string>(acronyms);
+    const addPhrase = (phrase: string, maxTokens: number) => {
+        const tokens = brandTokens(phrase).filter((t) => !CORPORATE_SUFFIXES.has(t));
+        if (tokens.length === 0 || tokens.length > maxTokens) return;
+        aliases.add(canonicalBrand(tokens[0]));
+        if (tokens.length > 1) aliases.add(canonicalBrand(tokens.slice(0, 2).join('')));
+        aliases.add(canonicalBrand(tokens.join('')));
+    };
+    // Active ("GE Appliances Recalls ...") and passive ("Kenmore Elite
+    // Ranges Recalled by Electrolux ...") titles both lead with the
+    // consumer brand; the passive form is sometimes the only brand source
+    // a notice has, so it must not be skipped.
+    const leading = title.match(/^(.{2,60}?)\s+(?:Recalls?|Recalled)\b/);
+    if (leading) addPhrase(leading[1], 5);
+    // Passive titles also name the recalling firm: "Recalled by
+    // Electrolux" / "Recalled by Watts Regulator Due to ...".
+    const by = title.match(/\bRecalled by\s+(.+?)(?:\s+Due\b|;|$)/i);
+    if (by) addPhrase(by[1], 4);
     return [...aliases].filter((a) => a.length >= 2);
 }
 
@@ -205,7 +216,11 @@ export function equipmentTypesFor(title: string, productTexts: string[]): Equipm
         // An excluded title word only vetoes when the title itself carries no
         // strong equipment noun: "Refrigerator Magnets" is out, a notice
         // titled "… Refrigerators …" that mentions a toy in passing is in.
-        const strong = /\b(?:refrigerators?(?!\s+magnets?)|dishwashers?|water heaters?|furnaces?|boilers?|heat pumps?|air conditioners?|washing machines?|clothes dryers?)\b/i;
+        // Covered cooking/cooling categories count as strong too: a mixed
+        // "Gas Ranges and Range Hoods" notice covers ranges. Bare "oven"
+        // stays out (oven mitts/gloves are exclusions), as does a range
+        // that only appears as part of "range hoods".
+        const strong = /\b(?:refrigerators?(?!\s+magnets?)|freezers?|dishwashers?|water heaters?|furnaces?|boilers?|heat pumps?|air conditioners?|washing machines?|clothes dryers?|microwaves?|cooktops?|wall ovens?|(?:gas|electric|dual[ -]fuel|freestanding|free-standing|slide-in|induction|smoothtop|cooking) ranges?|ranges(?!\s+hoods?))\b/i;
         if (!strong.test(title)) return [];
     }
     // "Ovens/Stoves/Ranges/Microwaves" as a product Type names the shelf, not
@@ -245,5 +260,6 @@ const EQUIPMENT_TYPE_ALIASES: Record<string, EquipmentType> = {
 export function normalizeEquipmentType(raw: string | undefined | null): EquipmentType | null {
     if (!raw) return null;
     const key = raw.toLowerCase().replace(/[^a-z]/g, '');
-    return EQUIPMENT_TYPE_ALIASES[key] ?? null;
+    return Object.hasOwn(EQUIPMENT_TYPE_ALIASES, key)
+        ? EQUIPMENT_TYPE_ALIASES[key] : null;
 }
