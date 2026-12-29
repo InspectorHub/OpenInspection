@@ -493,7 +493,7 @@ export function decodeSerialAge(input: SerialDecodeInput): SerialDecodeResult {
     status: "multiple",
     candidates: merged,
     confidence: "low",
-    ruleId: attempts[0].result.ruleId,
+    ...(attempts[0].result.ruleId ? { ruleId: attempts[0].result.ruleId } : {}),
     explanation: `This brand uses different serial rules by equipment type and more than one matched; give the equipment type to narrow it down. ${attempts.map((a) => a.result.explanation).join(" ")}`,
   };
 }
