@@ -61,7 +61,7 @@ export const RecallSyncRunResponseSchema = createApiResponseSchema(z.object({
     state: RecallSyncStateSchema.describe('Sync state after the triggered chunk.'),
     processed: z.number().int().describe('Notices upserted by this chunk.'),
     examined: z.number().int().describe('Notices read by this chunk, including out-of-scope ones.'),
-    elapsedMs: z.number().describe('Measured synchronous CPU milliseconds this chunk spent parsing and extracting, against the per-invocation budget.'),
+    elapsedMs: z.number().describe('Wall-clock milliseconds this chunk took, fetch wait included. Not a CPU measurement: Workers timers do not advance during synchronous execution, so read CPU from production CPU profiling.'),
     more: z.boolean().describe('True when another chunk is owed; the cron consumer continues it, or trigger again.'),
     locked: z.boolean().describe('True when a sync was already running and this trigger was a no-op.'),
     error: z.string().nullable().describe('Chunk failure message; the library and cursor are unchanged when set.'),

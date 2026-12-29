@@ -614,7 +614,7 @@ ceiling rather than around it. The full CPSC corpus is ~10k notices / ~28 MB of 
 in one invocation would exceed the 10 ms budget many times over, so the equipment-relevant subset
 ships as seed INSERTs in a migration (zero Worker CPU on a fresh deployment) and the job only
 fetches small incremental `LastPublishDate` windows afterwards, split by date before parsing when
-a body is large, under a measured synchronous-CPU budget with a hard record cap per chunk. Its
+a body is large, under deterministic per-chunk caps on records and record text (Workers timers do not advance during synchronous execution, so a timed CPU budget would measure nothing; CPU is read from production profiling). Its
 continuation state lives in the `recall_sync_state` row rather than the KV cursor, because the
 cursor there is load-bearing (window bounds, reconciliation seen-set), not bookkeeping: a lost
 queue message loses nothing, the next probe sees the owed work in the row and resumes it.

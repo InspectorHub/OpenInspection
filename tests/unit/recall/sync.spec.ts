@@ -1,9 +1,11 @@
 /**
  * Recall sync chunking, cursor discipline and failure behaviour, with a
  * stubbed fetch. The claims under test are the free-tier ones: a chunk
- * stops starting records when its measured budget is spent, an oversized
- * window is split before it is parsed, and a failed or killed chunk leaves
- * the library and every cursor exactly where they were.
+ * stops starting records at deterministic caps (Workers timers do not
+ * advance during synchronous execution, so no timed budget), an oversized
+ * window is split before it is parsed, resume is by record identity, an
+ * expired lease cannot write, and a failed chunk reports the work it
+ * completed while leaving every cursor exactly where it was.
  */
 import { describe, it, expect, beforeEach } from 'vitest';
 import { eq } from 'drizzle-orm';
@@ -12,8 +14,10 @@ import {
     recalls, recallModels, recallManufacturers, recallSyncState,
 } from '../../../server/lib/db/schema/recall';
 import {
-    runRecallSyncChunk, readSyncState,
+    runRecallSyncChunk, readSyncState, buildRecallRows,
 } from '../../../server/lib/recall/sync';
+import { upsertRows, chunkByParameters } from '../../../server/lib/recall/sync-rows';
+import { extractRecall } from '../../../server/lib/recall/extract';
 import type { CpscRecord } from '../../../server/lib/recall/extract';
 import type { AppDrizzle } from '../../../server/lib/route-helpers';
 
@@ -47,11 +51,13 @@ function jsonResponse(body: unknown): Response {
 
 describe('recall sync', () => {
     let db: AppDrizzle;
+    let sqlite: { exec: (sql: string) => unknown };
     let urls: string[];
 
     beforeEach(async () => {
         const test = createTestDb();
         db = test.db as unknown as AppDrizzle;
+        sqlite = test.sqlite;
         await db.delete(recallModels);
         await db.delete(recallManufacturers);
         await db.delete(recalls);
@@ -88,11 +94,8 @@ describe('recall sync', () => {
 
     it('incremental chunk upserts, then advances cursor and last-success', async () => {
         await seedState();
-        // budgetMs is raised here: this spec asserts cursor discipline, not
-        // the budget (a cold isolate's first extract can spend 6 ms on JIT
-        // alone, which the adaptive spec covers with a fake clock).
         const result = await runRecallSyncChunk({
-            db, now: () => NOW, budgetMs: 60_000,
+            db, now: () => NOW,
             fetchFn: fetchReturning([record(1), record(2)]),
         });
         expect(result.error).toBeNull();
@@ -119,34 +122,62 @@ describe('recall sync', () => {
         expect(await db.select().from(recallModels)).toHaveLength(1);
     });
 
-    it('adaptive budget stops starting records and persists the offset', async () => {
+    it('deterministic text cap stops starting records and persists done ids', async () => {
         await seedState();
-        let tick = 0;
+        // Each record carries ~600 chars of description; a 1000-char cap
+        // admits two records and stops before the third. No clock is
+        // consulted: in Workers the timer would not advance during the
+        // synchronous extract work, so the cap is on text examined.
+        const padded = [1, 2, 3, 4].map((id) => record(id, {
+            Description: `This recall involves Acme refrigerators with model number ACME${id}. `
+                + 'x'.repeat(600),
+        }));
         const result = await runRecallSyncChunk({
-            db, now: () => NOW,
-            fetchFn: fetchReturning([record(1), record(2), record(3), record(4)]),
-            // Each clock read advances 2 ms. Measured segments: parse (2 ms)
-            // + record 1 extract/build (2 ms) + record 2 (2 ms) spends the
-            // 6 ms budget, so the chunk must stop before record 3.
-            clock: () => (tick++ * 2),
-            budgetMs: 6,
+            db, now: () => NOW, maxTextChars: 1000,
+            fetchFn: fetchReturning(padded),
         });
         expect(result.examined).toBe(2);
         expect(result.more).toBe(true);
+        expect(result.elapsedMs).toBeGreaterThanOrEqual(0);
         const state = await readSyncState(db);
         // Cursor and last-success must NOT have moved: the window is unfinished.
         expect(state?.lastPublishCursor?.getTime()).toBe(NOW - DAY);
         expect(state?.lastSuccessAt?.getTime()).toBe(NOW - DAY);
-        expect(JSON.parse(state?.continuationJson ?? '{}').offset).toBe(2);
+        expect(JSON.parse(state?.continuationJson ?? '{}').doneIds).toEqual(['1', '2']);
 
         const resumed = await runRecallSyncChunk({
-            db, now: () => NOW,
-            fetchFn: fetchReturning([record(1), record(2), record(3), record(4)]),
+            db, now: () => NOW, maxTextChars: 1000,
+            fetchFn: fetchReturning(padded),
         });
         expect(resumed.examined).toBe(2);
         expect(resumed.more).toBe(false);
         expect((await readSyncState(db))?.lastPublishCursor?.getTime()).toBe(NOW);
         expect(await db.select().from(recalls)).toHaveLength(4);
+    });
+
+    it('resume is by record identity when the refetched window changes', async () => {
+        await seedState();
+        const first = await runRecallSyncChunk({
+            db, now: () => NOW, maxRecords: 1,
+            fetchFn: fetchReturning([record(1), record(2), record(3)]),
+        });
+        expect(first.processed).toBe(1);
+        // Record 1 vanishes upstream before the next chunk. Resuming by
+        // array position would skip record 2; identity resume must not.
+        const second = await runRecallSyncChunk({
+            db, now: () => NOW, maxRecords: 1,
+            fetchFn: fetchReturning([record(2), record(3)]),
+        });
+        expect(second.processed).toBe(1);
+        const third = await runRecallSyncChunk({
+            db, now: () => NOW, maxRecords: 1,
+            fetchFn: fetchReturning([record(2), record(3)]),
+        });
+        expect(third.processed).toBe(1);
+        expect(third.more).toBe(false);
+        const stored = await db.select().from(recalls);
+        expect(stored.map((r) => r.sourceId).sort()).toEqual(['1', '2', '3']);
+        expect((await readSyncState(db))?.lastSuccessAt?.getTime()).toBe(NOW);
     });
 
     it('record cap bounds a chunk even when the budget is unspent', async () => {
@@ -301,5 +332,151 @@ describe('recall sync', () => {
         expect(rows.find((r) => r.sourceId === '42')?.isWithdrawn).toBe(false);
         expect(rows.find((r) => r.sourceId === '43')?.isWithdrawn).toBe(true);
         expect((await readSyncState(db))?.lastReconciledAt?.getTime()).toBe(NOW);
+    });
+
+    it('a mid-window write failure reports completed counts and keeps the cursor', async () => {
+        await seedState();
+        sqlite.exec(`CREATE TRIGGER fail_second BEFORE INSERT ON recalls
+            WHEN NEW.source_id = '2'
+            BEGIN SELECT RAISE(ABORT, 'injected write failure'); END;`);
+        const result = await runRecallSyncChunk({
+            db, now: () => NOW,
+            fetchFn: fetchReturning([record(1), record(2)]),
+        });
+        expect(result.error).toMatch(/injected write failure/);
+        // Record 1 committed before the failure: the counts must say so.
+        expect(result.processed).toBe(1);
+        expect(result.examined).toBe(2);
+        const state = await readSyncState(db);
+        expect(state?.lastPublishCursor?.getTime()).toBe(NOW - DAY);
+        expect(state?.lastSuccessAt?.getTime()).toBe(NOW - DAY);
+        expect(await db.select().from(recalls)).toHaveLength(1);
+
+        sqlite.exec('DROP TRIGGER fail_second');
+        const retry = await runRecallSyncChunk({
+            db, now: () => NOW,
+            fetchFn: fetchReturning([record(1), record(2)]),
+        });
+        expect(retry.error).toBeNull();
+        expect(retry.more).toBe(false);
+        expect(await db.select().from(recalls)).toHaveLength(2);
+        expect((await readSyncState(db))?.lastPublishCursor?.getTime()).toBe(NOW);
+    });
+
+    it('backfill work is persisted before the first notice write', async () => {
+        // Seedless: no state row, no notices. The first chunk commits one
+        // notice and fails on the second; the retry must resume backfill,
+        // not mistake the partial library for a synced one.
+        sqlite.exec(`CREATE TRIGGER fail_second BEFORE INSERT ON recalls
+            WHEN NEW.source_id = '2'
+            BEGIN SELECT RAISE(ABORT, 'injected write failure'); END;`);
+        const result = await runRecallSyncChunk({
+            db, now: () => NOW,
+            fetchFn: fetchReturning([record(1), record(2)]),
+        });
+        expect(result.error).toMatch(/injected write failure/);
+        expect(result.processed).toBe(1);
+        const state = await readSyncState(db);
+        expect(state?.lastSuccessAt).toBeNull();
+        expect(JSON.parse(state?.continuationJson ?? '{}').kind).toBe('backfill');
+        expect(state?.backfillCursor).toBe('1973-01');
+
+        sqlite.exec('DROP TRIGGER fail_second');
+        const retry = await runRecallSyncChunk({
+            db, now: () => NOW,
+            fetchFn: async (url: string) => {
+                urls.push(url);
+                return jsonResponse([]);
+            },
+        });
+        expect(retry.error).toBeNull();
+        // Still walking RecallDate windows, not an incremental window.
+        expect(urls[urls.length - 1]).toContain('RecallDateStart');
+        expect((await readSyncState(db))?.lastSuccessAt).toBeNull();
+    });
+
+    it('an expired lease taken over during the fetch cannot overwrite newer rows', async () => {
+        await seedState();
+        let nowMs = NOW;
+        let resolveFetch: (r: Response) => void = () => {};
+        const deferred = new Promise<Response>((resolve) => { resolveFetch = resolve; });
+        let fetchStarted = false;
+        const chunkA = runRecallSyncChunk({
+            db, now: () => nowMs,
+            fetchFn: async () => { fetchStarted = true; return deferred; },
+        });
+        for (let i = 0; i < 100 && !fetchStarted; i++) {
+            await new Promise((r) => setTimeout(r, 1));
+        }
+        expect(fetchStarted).toBe(true);
+        // A's lease expires while its fetch is in flight; B takes over,
+        // stores the updated notice, and completes.
+        nowMs = NOW + 6 * 60 * 1000;
+        const chunkB = await runRecallSyncChunk({
+            db, now: () => nowMs,
+            fetchFn: fetchReturning([record(1, { Title: 'Acme Recalls Refrigerators UPDATED' })]),
+        });
+        expect(chunkB.error).toBeNull();
+        expect(chunkB.processed).toBe(1);
+        // A resumes with its older response: it must write nothing.
+        resolveFetch(jsonResponse([record(1, { Title: 'Acme Recalls Refrigerators OLD' })]));
+        const resultA = await chunkA;
+        expect(resultA.error).toMatch(/lock was lost/);
+        expect(resultA.processed).toBe(0);
+        const rows = await db.select().from(recalls);
+        expect(rows).toHaveLength(1);
+        expect(rows[0].title).toContain('UPDATED');
+        expect((await readSyncState(db))?.lastSuccessAt?.getTime()).toBe(nowMs);
+    });
+
+    it('the write fence aborts a record batch when the lease is not ours', async () => {
+        await seedState({ lockToken: 'owner-token', lockExpiresAt: NOW + 60_000 });
+        const extracted = extractRecall(record(9));
+        expect(extracted).not.toBeNull();
+        const rows = buildRecallRows(extracted!, NOW);
+        await expect(upsertRows(db, rows, { token: 'stale-token', nowMs: NOW }))
+            .rejects.toThrow();
+        expect(await db.select().from(recalls)).toHaveLength(0);
+        await upsertRows(db, rows, { token: 'owner-token', nowMs: NOW });
+        expect(await db.select().from(recalls)).toHaveLength(1);
+        // An expired lease fences even its own token.
+        await expect(upsertRows(db, rows, { token: 'owner-token', nowMs: NOW + 120_000 }))
+            .rejects.toThrow();
+    });
+
+    it('a walk completes against its fixed horizon while the clock advances', async () => {
+        let nowMs = NOW;
+        const fetchFn = async () => jsonResponse([]);
+        let result = await runRecallSyncChunk({ db, now: () => nowMs, fetchFn });
+        for (let i = 0; i < 200 && result.more; i++) {
+            nowMs += 1000;
+            result = await runRecallSyncChunk({ db, now: () => nowMs, fetchFn });
+            expect(result.error).toBeNull();
+        }
+        expect(result.more).toBe(false);
+        const state = await readSyncState(db);
+        expect(state?.lastSuccessAt).not.toBeNull();
+        // The publish cursor is the horizon captured at walk start.
+        expect(state?.lastPublishCursor?.getTime()).toBe(NOW);
+        expect(state?.continuationJson).toBeNull();
+    });
+
+    it('index inserts split under the D1 parameter limit', async () => {
+        expect(chunkByParameters(Array.from({ length: 124 }), 5).map((c) => c.length))
+            .toEqual([20, 20, 20, 20, 20, 20, 4]);
+        expect(chunkByParameters(Array.from({ length: 70 }), 3).map((c) => c.length))
+            .toEqual([33, 33, 4]);
+        await seedState();
+        const models = Array.from({ length: 30 }, (_, i) => `ACME${1000 + i}`);
+        const result = await runRecallSyncChunk({
+            db, now: () => NOW,
+            fetchFn: fetchReturning([record(5, {
+                Description: `This recall involves Acme refrigerators. `
+                    + `The affected model numbers are ${models.join(', ')}.`,
+            })]),
+        });
+        expect(result.error).toBeNull();
+        expect(result.processed).toBe(1);
+        expect(await db.select().from(recallModels)).toHaveLength(30);
     });
 });

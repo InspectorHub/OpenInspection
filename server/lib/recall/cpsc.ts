@@ -21,7 +21,7 @@ export const CPSC_ENDPOINT = 'https://www.saferproducts.gov/RestWebServices/Reca
  * (~15-50 notices, 40-140 KB) fits, a year window (~800 KB) does not and is
  * split by date instead of parsed. JSON.parse is CPU, and the Workers Free
  * ceiling is 10 ms per invocation: the cap is what keeps parse cost bounded
- * before the adaptive record budget even starts.
+ * before the deterministic record caps even start.
  */
 export const MAX_PAYLOAD_BYTES = 256 * 1024;
 

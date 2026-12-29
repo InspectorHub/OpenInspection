@@ -6,11 +6,10 @@
  * the library is per-deployment reference data either way.
  *
  * The job body is one bounded chunk (server/lib/recall/sync.ts): payload
- * cap before parse, measured CPU budget before starting each record, hard
- * record cap for subrequest headroom. Continuation is the registry's own
- * mechanism — `run` returns a non-null cursor while chunked work remains
- * and the queue consumer re-enqueues it as a fresh invocation with a fresh
- * budget. The authoritative continuation state lives in
+ * cap before parse, deterministic caps on records and record text per
+ * chunk. Continuation is the registry's own mechanism — `run` returns a
+ * non-null cursor while chunked work remains and the queue consumer
+ * re-enqueues it as a fresh invocation. The authoritative continuation state lives in
  * `recall_sync_state`, not in the cursor string, so a lost queue message or
  * an expired KV cursor loses nothing: the next tick's probe sees the owed
  * work in the state row and resumes it.
