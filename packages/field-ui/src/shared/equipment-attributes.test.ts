@@ -1,0 +1,91 @@
+// @vitest-environment node
+import { describe, expect, it } from "vitest";
+import { inferEquipmentType, recognizeEquipmentAttributes } from "./equipment-attributes";
+import type { ItemAttribute } from "./types";
+
+const attr = (id: string, name: string): ItemAttribute => ({ id, name, type: "text" });
+
+describe("recognizeEquipmentAttributes", () => {
+  it("matches aliases on id and name, ignoring case, spacing and punctuation", () => {
+    const attributes = [
+      attr("brand_manufacturer", "Brand/Manufacturer"),
+      attr("model_no", "Model No."),
+      attr("sn", "S/N"),
+      attr("year_made", "Year Made"),
+      attr("fd", "FD Number"),
+      attr("fuel_type", "Fuel Type"),
+      attr("equipment_type", "Equipment Type"),
+      attr("age_years", "Age"),
+      attr("tonnage", "Tonnage"),
+    ];
+    const { fields, values } = recognizeEquipmentAttributes(attributes, {
+      brand_manufacturer: "  Rheem ",
+      model_no: "XE50",
+      sn: "A23151234",
+      year_made: 2015,
+      fd: "",
+      fuel_type: "Gas",
+      equipment_type: "water_heater",
+      age_years: "  ",
+      tonnage: "3",
+    });
+    expect(fields.brand?.id).toBe("brand_manufacturer");
+    expect(fields.model?.id).toBe("model_no");
+    expect(fields.serial?.id).toBe("sn");
+    expect(fields.fdNumber?.id).toBe("fd");
+    expect(fields.equipmentType?.id).toBe("equipment_type");
+    expect(values).toEqual({
+      brand: "Rheem",
+      model: "XE50",
+      serial: "A23151234",
+      year: "2015",
+      fuel: "Gas",
+      equipmentType: "water_heater",
+    });
+  });
+
+  it("recognizes make/manufacturer and serial number spellings by name alone", () => {
+    const { fields } = recognizeEquipmentAttributes(
+      [attr("a1", "Make"), attr("a2", "Serial Number"), attr("a3", "Manufacture Year")],
+      {},
+    );
+    expect(fields.brand?.id).toBe("a1");
+    expect(fields.serial?.id).toBe("a2");
+    expect(fields.year?.id).toBe("a3");
+  });
+
+  it("keeps the first attribute per field and tolerates missing inputs", () => {
+    const { fields } = recognizeEquipmentAttributes([attr("brand", "Brand"), attr("make", "Make")], {
+      brand: "GE",
+      make: "LG",
+    });
+    expect(fields.brand?.id).toBe("brand");
+    expect(recognizeEquipmentAttributes(undefined, undefined)).toEqual({ fields: {}, values: {} });
+  });
+});
+
+describe("inferEquipmentType", () => {
+  it("maps common item labels to equipment types", () => {
+    expect(inferEquipmentType("Water Heater")).toBe("water_heater");
+    expect(inferEquipmentType("Tankless water heater")).toBe("water_heater");
+    expect(inferEquipmentType("Furnace")).toBe("furnace");
+    expect(inferEquipmentType("Air Conditioner Condenser")).toBe("air_conditioner");
+    expect(inferEquipmentType("Heat Pump")).toBe("heat_pump");
+    expect(inferEquipmentType("Boiler")).toBe("boiler");
+    expect(inferEquipmentType("Refrigerator")).toBe("refrigerator");
+    expect(inferEquipmentType("Dishwasher")).toBe("dishwasher");
+    expect(inferEquipmentType("Range / Oven")).toBe("range");
+    expect(inferEquipmentType("Washing Machine")).toBe("washer");
+    expect(inferEquipmentType("Clothes Dryer")).toBe("dryer");
+    expect(inferEquipmentType("Microwave")).toBe("microwave");
+    expect(inferEquipmentType("Kitchen Appliances")).toBe("appliance");
+    expect(inferEquipmentType("HVAC System")).toBe("hvac");
+  });
+
+  it("falls back to the section title and returns undefined when unclear", () => {
+    expect(inferEquipmentType("Unit 1", "Water Heater")).toBe("water_heater");
+    expect(inferEquipmentType("Furnace", "Water Heater")).toBe("furnace");
+    expect(inferEquipmentType("Roof Covering")).toBeUndefined();
+    expect(inferEquipmentType("")).toBeUndefined();
+  });
+});
