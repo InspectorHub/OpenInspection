@@ -321,6 +321,33 @@ describe('serial scope extraction', () => {
         expect(merged.manufactureWindows).toBeUndefined();
     });
 
+    it('marks an invalid calendar day in a manufacture window unparsed instead of throwing', () => {
+        // A second window forces the merge loop; an invalid bound there
+        // used to throw RangeError out of extraction and halt the sync
+        // on the same record every run.
+        const scope = extractSerialScope(
+            'Boilers manufactured between February 32, 2021 and March 2021 are included. '
+            + 'Boilers manufactured between June 2024 and April 30, 2025 are also included.',
+        );
+        expect(scope.unparsedSerialScope).toBe(true);
+        expect(scope.manufactureFrom).toBeNull();
+        expect(scope.manufactureTo).toBeNull();
+        expect(scope.manufactureWindows).toBeUndefined();
+
+        // February 29 is real only in a leap year.
+        const nonLeap = extractSerialScope(
+            'Boilers manufactured between February 29, 2021 and March 2021 are included.',
+        );
+        expect(nonLeap.unparsedSerialScope).toBe(true);
+        expect(nonLeap.manufactureFrom).toBeNull();
+        const leap = extractSerialScope(
+            'Boilers manufactured between February 29, 2020 and March 2020 are included.',
+        );
+        expect(leap.unparsedSerialScope).toBe(false);
+        expect(leap.manufactureFrom).toBe('2020-02-29');
+        expect(leap.manufactureTo).toBe('2020-03-31');
+    });
+
     it('reads all-serials-included as unrestricted', () => {
         const scope = extractSerialScope(
             'Recalled washers have the following model and serial number ranges: '

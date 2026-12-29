@@ -55,7 +55,12 @@ function parseMonthYear(month: string, day: string | undefined, year: string, en
     const m = MONTHS[month.toLowerCase()];
     const y = Number(year);
     if (!m || !Number.isInteger(y)) return null;
-    const d = day ? Number(day) : (endOfMonth ? new Date(Date.UTC(y, m, 0)).getUTCDate() : 1);
+    const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    const d = day ? Number(day) : (endOfMonth ? daysInMonth : 1);
+    // A stated day outside the month ("February 32, 2021") is not a
+    // date: returning it would export an invalid ISO bound and throw
+    // when windows merge. Null routes it to the unparsed-window branch.
+    if (!Number.isInteger(d) || d < 1 || d > daysInMonth) return null;
     return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 }
 
