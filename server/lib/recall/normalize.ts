@@ -94,7 +94,7 @@ export function normalizeBrand(raw: string): string {
  * …), which is why a brand-only hit is only ever a possible/quiet tier —
  * never a recall verdict on its own.
  */
-const ACRONYM_STOPWORDS = new Set(['hvac', 'usa', 'inc', 'llc', 'ltd', 'co', 'dba']);
+const ACRONYM_STOPWORDS = new Set(['hvac', 'usa', 'inc', 'llc', 'ltd', 'co', 'dba', 'cpsc']);
 
 /** All-caps brand acronyms in a name ("NTI", "HTP", "GE") — often the only brand a plate shows. */
 function acronymAliases(text: string): string[] {
@@ -144,20 +144,39 @@ export function manufacturerAliases(publishedName: string): string[] {
  * The manufacturer field sometimes names an importer or a parent the
  * nameplate never shows; the title leads with the consumer brand.
  */
+const TITLE_PHRASE_DROP_TOKENS = new Set([
+    'the', 'and', 'cpsc', 'announce', 'announces', 'expands', 'voluntary',
+]);
+
+const TITLE_PHRASE_STOPWORDS = new Set([
+    'cpsc', 'gas', 'electric', 'dual', 'free', 'portable', 'tankless', 'air',
+    'microwave', 'dishwasher', 'ceramic', 'commercial', 'multifunction',
+    'furnaces', 'ovens', 'ranges', 'food', 'expandable', 'upflow', 'combi',
+    'valves', 'temperature', 'combination', 'professional', 'wall',
+]);
+
 export function titleBrandAliases(title: string): string[] {
     const acronyms = acronymAliases(title.split(/\bRecalls?\b|\bRecalled\b/)[0]);
     const aliases = new Set<string>(acronyms);
     const addPhrase = (phrase: string, maxTokens: number) => {
-        const tokens = brandTokens(phrase).filter((t) => !CORPORATE_SUFFIXES.has(t));
+        const tokens = brandTokens(phrase)
+            .filter((t) => !CORPORATE_SUFFIXES.has(t) && !TITLE_PHRASE_DROP_TOKENS.has(t));
         if (tokens.length === 0 || tokens.length > maxTokens) return;
+        // A phrase leading with equipment or a generic adjective ("Gas
+        // Ranges Recalled by Amana", "Tankless Water Heaters Recalled
+        // ...") names the product, not a brand; the by-phrase below is
+        // where that notice's brand lives.
+        if (TITLE_PHRASE_STOPWORDS.has(tokens[0])) return;
         aliases.add(canonicalBrand(tokens[0]));
         if (tokens.length > 1) aliases.add(canonicalBrand(tokens.slice(0, 2).join('')));
         aliases.add(canonicalBrand(tokens.join('')));
     };
-    // Active ("GE Appliances Recalls ...") and passive ("Kenmore Elite
-    // Ranges Recalled by Electrolux ...") titles both lead with the
-    // consumer brand; the passive form is sometimes the only brand source
-    // a notice has, so it must not be skipped.
+    // Active ("GE Appliances Recalls ..."), passive ("Kenmore Elite
+    // Ranges Recalled by Electrolux ...") and announcement ("CPSC, Maytag
+    // Corp. Announce Recall of ...", "Haier America Expands Recall of
+    // ...") titles all lead with the consumer brand once the announcement
+    // words are dropped; the passive form is sometimes the only brand
+    // source a notice has, so it must not be skipped.
     const leading = title.match(/^(.{2,60}?)\s+(?:Recalls?|Recalled)\b/);
     if (leading) addPhrase(leading[1], 5);
     // Passive titles also name the recalling firm: "Recalled by
@@ -220,7 +239,7 @@ export function equipmentTypesFor(title: string, productTexts: string[]): Equipm
         // "Gas Ranges and Range Hoods" notice covers ranges. Bare "oven"
         // stays out (oven mitts/gloves are exclusions), as does a range
         // that only appears as part of "range hoods".
-        const strong = /\b(?:refrigerators?(?!\s+magnets?)|freezers?|dishwashers?|water heaters?|furnaces?|boilers?|heat pumps?|air conditioners?|washing machines?|clothes dryers?|microwaves?|cooktops?|wall ovens?|(?:gas|electric|dual[ -]fuel|freestanding|free-standing|slide-in|induction|smoothtop|cooking) ranges?|ranges(?!\s+hoods?))\b/i;
+        const strong = /\b(?:refrigerators?(?!\s+magnets?)|freezers?(?!\s+magnets?)|dishwashers?|water heaters?|furnaces?|boilers?|heat pumps?|air conditioners?|washing machines?|clothes dryers?|microwaves?(?!\s+grills?)|cooktops?|wall ovens?|(?:gas|electric|dual[ -]fuel|freestanding|free-standing|slide-in|induction|smoothtop|cooking) ranges?|ranges(?!\s+hoods?))\b/i;
         if (!strong.test(title)) return [];
     }
     // "Ovens/Stoves/Ranges/Microwaves" as a product Type names the shelf, not

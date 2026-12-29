@@ -65,6 +65,14 @@ describe('normalization', () => {
         // Active titles keep working.
         expect(titleBrandAliases('GE Appliances Recalls Electric Cooktops'))
             .toContain('ge');
+        // Product-first passive titles do not invent a brand from the
+        // equipment name; the recalling firm is the alias.
+        const productFirst = titleBrandAliases('Gas Ranges Recalled by Amana');
+        expect(productFirst).toContain('amana');
+        expect(productFirst).not.toContain('gas');
+        expect(titleBrandAliases(
+            'CPSC, Maytag Corporation Announce Recall of Kenmore Refrigerators',
+        )).not.toContain('cpsc');
     });
 });
 
@@ -93,6 +101,9 @@ describe('equipment filter', () => {
         // Standalone exclusions stay excluded.
         expect(equipmentTypesFor('Acme Recalls Range Hoods', ['Range Hoods'])).toEqual([]);
         expect(equipmentTypesFor('Acme Recalls Oven Mitts', ['Oven Mitts'])).toEqual([]);
+        expect(equipmentTypesFor(
+            'Whatever Works Recalls Microwave Grills', ['Microwave Grillers'],
+        )).toEqual([]);
     });
 });
 
