@@ -348,15 +348,17 @@ describe('serial scope extraction', () => {
         expect(scope.unparsedSerialScope).toBe(true);
 
         // A short word row in a table is a model series; the serial
-        // row beside it is numeric and unrepresentable, so the scope
-        // stays partly unknown instead of adopting the model range.
+        // row beside it is numeric, and it parses as the restriction
+        // instead of the model range being adopted.
         const modelSeries = extractSerialScope(
             'The following model numbers and serial number ranges are included in this '
             + 'recall: Model Number Serial Number Range ESC3 through ESC9 '
             + '65249110 through 65382278.',
         );
-        expect(modelSeries.serialRanges).toEqual([]);
-        expect(modelSeries.unparsedSerialScope).toBe(true);
+        expect(modelSeries.serialRanges).toEqual([
+            { from: '65249110', to: '65382278' },
+        ]);
+        expect(modelSeries.unparsedSerialScope).toBe(false);
 
         // Placeholder bounds name a family, not literal endpoints.
         const placeholder = extractSerialScope(
@@ -365,6 +367,123 @@ describe('serial scope extraction', () => {
         );
         expect(placeholder.serialRanges).toEqual([]);
         expect(placeholder.unparsedSerialScope).toBe(true);
+    });
+
+    it('keeps spaced, numeric and singleton restrictions beside parsed rows', () => {
+        // A spaced bound in a later sentence never reaches the row
+        // regex; it is detected independently and stays partly
+        // unknown beside the row that parsed.
+        const spaced = extractSerialScope(
+            'Serial numbers: A1000000 to A1000099. Also included are serial numbers '
+            + 'A7182196 to A 7182283.',
+        );
+        expect(spaced.serialRanges).toEqual([{ from: 'A1000000', to: 'A1000099' }]);
+        expect(spaced.unparsedSerialScope).toBe(true);
+
+        // A numeric row beside an alphanumeric one is a restriction,
+        // not a row to drop; numeric rows alone are not unrestricted.
+        const mixed = extractSerialScope(
+            'Serial numbers: A1000000 to A1000099, 65249110 through 65382278.',
+        );
+        expect(mixed.serialRanges).toEqual([
+            { from: 'A1000000', to: 'A1000099' },
+            { from: '65249110', to: '65382278' },
+        ]);
+        expect(mixed.unparsedSerialScope).toBe(false);
+        const numericOnly = extractSerialScope(
+            'Serial numbers: 65249110 through 65382278.',
+        );
+        expect(numericOnly.serialRanges).toEqual([
+            { from: '65249110', to: '65382278' },
+        ]);
+        expect(numericOnly.unparsedSerialScope).toBe(false);
+
+        // A singleton need not match a range endpoint's width to be
+        // a stated serial the ranges do not cover.
+        const singleton = extractSerialScope(
+            'Serial numbers: A1000000 to A1000099, A12345678.',
+        );
+        expect(singleton.serialRanges).toEqual([{ from: 'A1000000', to: 'A1000099' }]);
+        expect(singleton.unparsedSerialScope).toBe(true);
+
+        // Semicolon-listed singletons beside numeric rows count too.
+        const semicolon = extractSerialScope(
+            'The following model numbers and serial number ranges are included: '
+            + 'Model Number Serial Number Range ESC3 through ESC9 '
+            + '65249110 through 65382278 PVG5 through PVG9 '
+            + '64870666 through 65385748; 97939433 '
+            + 'SCG3 through SCG9 35200197; 65283322 through 65858729.',
+        );
+        expect(semicolon.serialRanges).toHaveLength(3);
+        expect(semicolon.unparsedSerialScope).toBe(true);
+    });
+
+    it('identifies model-series cells by column context, not endpoint length', () => {
+        // Six-character model-series endpoints under a model/serial
+        // header occupy the model column; adopting them would let a
+        // serial like ABESC5 satisfy the numeric restriction.
+        const scope = extractSerialScope(
+            'Model Number Serial Number Range ABESC3 through ABESC9 '
+            + '65249110 through 65382278',
+        );
+        expect(scope.serialRanges).toEqual([
+            { from: '65249110', to: '65382278' },
+        ]);
+        expect(scope.unparsedSerialScope).toBe(false);
+
+        // Model tokens before and between serial rows are table
+        // filler, not singletons marking the scope unknown.
+        const table = extractSerialScope(
+            'Model Serial Number Range JX050 or BJX050 (Laars Mini-Therm JX) '
+            + 'V21306297 through V22311517 JX075 or BJX075 '
+            + '(Bradford White Brute Mini) V21306262 through V21311453.',
+        );
+        expect(table.serialRanges).toHaveLength(2);
+        expect(table.unparsedSerialScope).toBe(false);
+    });
+
+    it('does not adopt UPC cells or date-code rows as numeric serial ranges', () => {
+        const upc = extractSerialScope(
+            'Brand Model Number UPC Code Serial Range Frigidaire PRMC2285AF '
+            + 'French Door 0-12505-64714-7 1K10974428 - 1K21374177.',
+        );
+        expect(upc.serialRanges).toEqual([{ from: '1K10974428', to: '1K21374177' }]);
+        expect(upc.unparsedSerialScope).toBe(false);
+
+        // MMDDYY date-code prefixes restrict by manufacture date, not
+        // by full serial bound.
+        const dateCodes = extractSerialScope(
+            'Serial numbers beginning with the following date codes are included: '
+            + 'Model Numbers Serial Number Date Codes VGR5304B From 081021 to 120121.',
+        );
+        expect(dateCodes.serialRanges).toEqual([]);
+        expect(dateCodes.unparsedSerialScope).toBe(true);
+    });
+
+    it('reads between-and rows without swallowing the next row', () => {
+        const between = extractSerialScope(
+            'Serial numbers between A1000000 and A1000099 are included.',
+        );
+        expect(between.serialRanges).toEqual([{ from: 'A1000000', to: 'A1000099' }]);
+        expect(between.unparsedSerialScope).toBe(false);
+
+        // Unlike kinds are stated but unrepresentable.
+        const unlike = extractSerialScope(
+            'The serial numbers range between 207986920110001 and WOAR2112048400.',
+        );
+        expect(unlike.serialRanges).toEqual([]);
+        expect(unlike.unparsedSerialScope).toBe(true);
+
+        // A hyphenated-endpoint row beside a plain numeric row stays
+        // partly unknown; the plain row still parses whole.
+        const hyphenated = extractSerialScope(
+            'Ranges with the following serial numbers: 60-10000000 through '
+            + '60-1099999 and 11000957 through 11006106.',
+        );
+        expect(hyphenated.serialRanges).toEqual([
+            { from: '11000957', to: '11006106' },
+        ]);
+        expect(hyphenated.unparsedSerialScope).toBe(true);
     });
 
     it('marks an explicitly stated serial range it cannot represent as unparsed', () => {

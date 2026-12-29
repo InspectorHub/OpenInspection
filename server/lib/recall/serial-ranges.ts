@@ -9,10 +9,14 @@
  * scope partly unknown instead of vanishing, and a table that also
  * lists single serials beside its ranges is likewise partly unknown:
  * the parsed rows may confirm a unit, but they must never exclude one
- * the omitted part might have covered.
+ * the omitted part might have covered. Numeric rows are serial rows
+ * too in established serial context, and a model-series cell beside
+ * them ("ABESC3 through ABESC9" in the model column) is not one,
+ * however long its endpoints are.
  */
 import { normalizeModel } from './normalize';
 import type { SerialScope } from './serial-scope';
+import { extractSerialLeftovers, type ParsedSerialRow } from './serial-leftovers';
 
 const MONTH_TOKEN = 'JAN(?:UARY)?|FEB(?:RUARY)?|MAR(?:CH)?|APR(?:IL)?|MAY|JUN(?:E)?|JUL(?:Y)?|AUG(?:UST)?|SEP(?:T(?:EMBER)?)?|OCT(?:OBER)?|NOV(?:EMBER)?|DEC(?:EMBER)?';
 
@@ -72,11 +76,11 @@ function isTableGap(gap: string): boolean {
  * not order, would mark the whole scope unknown for no reason.
  */
 /** Shape with each letter/digit run collapsed ("0102V000015S" -> "9A9A"). */
-function collapsedShape(s: string): string {
+export function collapsedShape(s: string): string {
     return s.replace(/[A-Z]+/g, 'A').replace(/\d+/g, '9');
 }
 
-function plausibleSerialRange(from: string, to: string, allowCollapsed: boolean): boolean {
+export function plausibleSerialRange(from: string, to: string, allowCollapsed: boolean): boolean {
     const pattern = (s: string) => s.replace(/[A-Z]/g, 'A').replace(/\d/g, '9');
     if (from.length === to.length && pattern(from) === pattern(to)) return true;
     // A numeric suffix crossing a digit boundary ("ABC999-ABC1000").
@@ -93,33 +97,72 @@ function plausibleSerialRange(from: string, to: string, allowCollapsed: boolean)
     return allowCollapsed && collapsedShape(from) === collapsedShape(to);
 }
 
+/**
+ * A model-series cell ("ESC3 through ESC9", "ABESC3 through ABESC9"):
+ * one letter family with a one- or two-digit suffix. Length alone
+ * does not separate it from a serial row — ABESC3 is six characters —
+ * so this shape only counts as a model series in model-column
+ * context (a model/serial table header, or directly before the
+ * serial row it labels), never after an explicit serial lead-in.
+ */
+/**
+ * A numeric row whose bounds are both calendar dates as printed —
+ * MMDDYY date-code prefixes ("052610 through 091510", the first six
+ * digits of the serial) or YYYYMMDD manufacture dates ("20201101
+ * through 20211231") — restricts by date, not by full serial bound.
+ * Exporting it as a serial range would confirm units by a bound the
+ * notice never stated, so it marks the scope partly unknown instead.
+ */
+export function isNumericDateRange(from: string, to: string): boolean {
+    const mmddyy = (s: string) => s.length === 6
+        && Number(s.slice(0, 2)) >= 1 && Number(s.slice(0, 2)) <= 12
+        && Number(s.slice(2, 4)) >= 1 && Number(s.slice(2, 4)) <= 31;
+    const yyyymmdd = (s: string) => s.length === 8
+        && /^(?:19|20)\d\d$/.test(s.slice(0, 4))
+        && Number(s.slice(4, 6)) >= 1 && Number(s.slice(4, 6)) <= 12
+        && Number(s.slice(6, 8)) >= 1 && Number(s.slice(6, 8)) <= 31;
+    return (mmddyy(from) && mmddyy(to)) || (yyyymmdd(from) && yyyymmdd(to));
+}
+
+function isModelSeries(from: string, to: string): boolean {
+    const a = /^([A-Z]{2,})(\d{1,2})$/.exec(from);
+    const b = /^([A-Z]{2,})(\d{1,2})$/.exec(to);
+    return a !== null && b !== null && a[1] === b[1] && from < to;
+}
+
 /** Fill `scope.serialRanges` (and `unparsedSerialScope`) from the stated rows. */
 export function extractSerialRanges(text: string, scope: SerialScope): void {
     // Explicit ranges "LT081195Q - LT081286Q", and the same row stated
     // with a word separator ("A7093000 to A7093002", "PA044928 through
     // PA139939") — a table that states its rows that way is no less a
     // restriction, and discarding it exports the model as unrestricted.
-    // Both ends must mix letters and digits — that is what separates a
-    // serial range from "36- and 48-inch" and from a year span. Only
-    // read where the surrounding text is about serial numbers, so a
+    // Alphanumeric ends must mix letters and digits — that is what
+    // separates a serial range from "36- and 48-inch" and from a year
+    // span; a purely numeric row ("65249110 through 65382278") is a
+    // serial row only in established serial context below. Only read
+    // where the surrounding text is about serial numbers, so a
     // model-number span is not taken for a serial span. "About serial
     // numbers" is tracked three ways, because a serial table runs far
     // past any fixed context window: the word nearby, the word earlier
     // in the same sentence (the table header sentence), or a previous
     // serial-table row separated only by table filler.
     let lastSerialRowEnd = -1;
-    // Word-separator rows and every consumed row span, for the
+    // Parsed rows and every consumed row span, for the
     // leftover-singleton check after the loop.
-    const wordRows: Array<{ scanStart: number; end: number; shapes: Set<string> }> = [];
+    const wordRows: ParsedSerialRow[] = [];
     const consumedSpans: Array<[number, number]> = [];
-    for (const m of text.matchAll(
+    const rows = [...text.matchAll(
         /\b([A-Za-z0-9]{4,})(?:\s*[-–—]\s*|(\s+(?:to|through)\s+(?:and\s+including\s+)?))([A-Za-z0-9]{4,})\b/g,
-    )) {
+    )];
+    for (let rowIndex = 0; rowIndex < rows.length; rowIndex++) {
+        const m = rows[rowIndex];
         const [whole, from, wordSeparator, to] = m;
         const wordRange = wordSeparator !== undefined;
         const index = m.index ?? 0;
         const mixes = (s: string) => /[A-Za-z]/.test(s) && /\d/.test(s);
-        if (!mixes(from) || !mixes(to)) {
+        const numeric = /^\d{5,}$/.test(from) && /^\d{5,}$/.test(to);
+        const sentenceStart = text.lastIndexOf('. ', index) + 1;
+        if ((!mixes(from) || !mixes(to)) && !numeric) {
             // A word row with one endpoint printed spaced ("A7182196 to
             // A 7182283", "PEA 078169 through PEA143958") still states a
             // restriction we cannot represent whole: partly unknown,
@@ -133,11 +176,15 @@ export function extractSerialRanges(text: string, scope: SerialScope): void {
             }
             continue;
         }
+        // A numeric pair inside a longer hyphenated code is a code
+        // cell, not a serial row ("0-12505-64714-7" in a UPC column
+        // beside the serial ranges).
+        if (numeric && (text[index - 1] === '-'
+            || text[index + whole.length] === '-')) continue;
         // A word separator joins prose as readily as table cells, so a
         // word row's endpoints must be printed as serials are: capitals.
         if (wordRange && (from !== from.toUpperCase() || to !== to.toUpperCase())) continue;
         const context = text.slice(Math.max(0, index - 240), index + whole.length + 40);
-        const sentenceStart = text.lastIndexOf('. ', index) + 1;
         const inSerialSentence = /serial/i.test(text.slice(sentenceStart, index));
         const continuesTable = lastSerialRowEnd >= 0
             && isTableGap(text.slice(lastSerialRowEnd, index));
@@ -164,16 +211,75 @@ export function extractSerialRanges(text: string, scope: SerialScope): void {
         if (wordRange && /\b(?:beginning|starting|begin|starts) with\s+(?:prefixes?\s+)?$/i.test(leadIn)) {
             continue;
         }
-        const explicitSerialLead = !/\bmodels?\s+serial numbers?\s*(?:ranges?\s*)?:?\s*$/i.test(leadIn)
+        // A two-column table header directly before the row ("Model
+        // Number Serial Number Range …") puts the row in the model
+        // column, however the header is punctuated; it is never an
+        // explicit serial lead-in for that first cell.
+        const modelSerialHeader = /\bmodels?\b[^.]{0,40}\bserial numbers?\s+ranges?\s*:?\s*$/i
+            .test(leadIn);
+        const explicitSerialLead = !modelSerialHeader
+            && !/\bmodels?\s+serial numbers?\s*(?:ranges?\s*)?:?\s*$/i.test(leadIn)
             && /\bserial numbers?\s*(?:ranges?\s*:|(?:are\s+|is\s+)?(?:included\s*)?(?::|from\s+|between\s+)?)\s*$/i
                 .test(leadIn);
-        // A short word row inside a table is a model series, not a
-        // serial row ("Model Number Serial Number Range ESC3 through
-        // ESC9 65249110 through 65382278" — the serial row beside it
-        // is the numeric one). Only an explicit serial lead-in
-        // ("serial numbers from NF408 through NF424") identifies a
-        // short row as serials.
-        if (wordRange && !explicitSerialLead && (from.length < 6 || to.length < 6)) continue;
+        // A model-series cell is identified by column context, not
+        // endpoint length: under a model/serial header, or directly
+        // before the serial row it labels ("Model Number Serial
+        // Number Range ABESC3 through ABESC9 65249110 through
+        // 65382278" — the six-character endpoints occupy the model
+        // column, and adopting them would let a serial like ABESC5
+        // satisfy a restriction it was never under). Consuming the
+        // cell keeps table continuity for the serial row beside it.
+        // Only an explicit serial lead-in ("serial numbers from
+        // NF408 through NF424") identifies such a row as serials.
+        const nextRow = rows[rowIndex + 1];
+        const followedBySerialRow = nextRow !== undefined
+            && isTableGap(text.slice(index + whole.length, nextRow.index ?? 0))
+            && !isModelSeries(nextRow[1], nextRow[3]);
+        if (wordRange && !explicitSerialLead && isModelSeries(from, to)
+            && (modelSerialHeader || followedBySerialRow
+                || from.length < 6 || to.length < 6)) {
+            lastSerialRowEnd = index + whole.length;
+            consumedSpans.push([index, index + whole.length]);
+            continue;
+        }
+        // A short word row inside a table that is not a model series
+        // is still not read as serials without an explicit lead-in.
+        if (wordRange && !numeric && !explicitSerialLead
+            && (from.length < 6 || to.length < 6)) continue;
+        if (numeric) {
+            // A numeric row is a serial restriction in established
+            // serial context: an explicit lead-in, a serial list
+            // opened earlier in the sentence ("with the following
+            // serial numbers: … and 11000957 through 11006106"), a
+            // serial-only table header, or table continuity from a
+            // previous row. Dropping it would export the remaining
+            // rows as complete and exclude its units — or, numeric
+            // rows only, export the model as unrestricted — so a
+            // numeric row near a serial mention that cannot be
+            // established that way marks the scope partly unknown
+            // instead of vanishing. Bounds of differing width cannot
+            // be compared as printed strings, so they are likewise
+            // partly unknown rather than a range that misorders.
+            const established = explicitSerialLead || continuesTable
+                || /\bserial numbers?\s*:/i.test(leadIn)
+                || /\bserial numbers?\b[^.]{0,40}\b(?:ranging from|ranges?\s+between|within the range of|in the range from)\s*$/i
+                    .test(leadIn)
+                || /\bserial numbers?(?:\(s\))?\s+(?:or\s+)?ranges?\b/i.test(leadIn)
+                || /\bmodel names?\s+serial numbers?\b/i.test(leadIn)
+                || (inSerialSentence && /\brange from\s*$/i.test(leadIn))
+                || (!modelSerialHeader
+                    && /\bserial numbers?\s+ranges?\s*:?\s*$/i.test(leadIn));
+            const nearSerial = inSerialSentence
+                || /serial/i.test(text.slice(Math.max(0, index - 240), index));
+            if (!established && !(wordRange && nearSerial) && !inSerialSentence) continue;
+            if (!established || from.length !== to.length
+                || isNumericDateRange(from, to)) {
+                scope.unparsedSerialScope = true;
+                lastSerialRowEnd = index + whole.length;
+                consumedSpans.push([index, index + whole.length]);
+                continue;
+            }
+        }
         if (wordRange && (/X{3,}/.test(from) || /X{3,}/.test(to))) {
             // Placeholder bounds ("A0114XXXXX to A5214XXXXX") name a
             // family, not literal endpoints: a real serial sorts before
@@ -207,15 +313,15 @@ export function extractSerialRanges(text: string, scope: SerialScope): void {
         }
         lastSerialRowEnd = index + whole.length;
         consumedSpans.push([index, index + whole.length]);
-        if (wordRange) {
-            const shapes = new Set([from, to].map(
-                (s) => `${collapsedShape(normalizeModel(s))}:${normalizeModel(s).length}`,
-            ));
+        if (wordRange || numeric) {
             // Scan for leftovers from the table's serial header, not
             // the sentence start: a model list stated before the
             // serial lead-in ("model numbers C272B, SEC272 and serial
             // numbers between FD8403 through FD8701") is not a table
             // of single serials.
+            const shapes = new Set([from, to].map(
+                (s) => `${collapsedShape(normalizeModel(s))}:${normalizeModel(s).length}`,
+            ));
             const serialAt = leadIn.toLowerCase().lastIndexOf('serial');
             const scanStart = serialAt === -1 ? sentenceStart : sentenceStart + serialAt;
             wordRows.push({ scanStart, end: index + whole.length, shapes });
@@ -241,32 +347,5 @@ export function extractSerialRanges(text: string, scope: SerialScope): void {
         }
     }
 
-    // A word-row table may also list single serials beside its ranges
-    // ("A7093000, A7176930 to A7176932 … A7177431 …"), and an endpoint
-    // printed spaced ("PTE0000568 through PTE 053690") leaves its other
-    // end standing alone. A leftover token shaped like a parsed row's
-    // endpoint, in the table's sentence and outside every consumed
-    // row, is a stated serial the ranges do not cover: the parsed rows
-    // may confirm a unit, but they must not exclude that one. Hyphen-
-    // adjacent tokens are model-cell parts, not singletons.
-    for (const row of wordRows) {
-        const sentenceEnd = text.indexOf('. ', row.end);
-        const sentence = text.slice(
-            row.scanStart, sentenceEnd === -1 ? text.length : sentenceEnd,
-        );
-        for (const t of sentence.matchAll(/\b[A-Z0-9]{4,}\b/g)) {
-            const token = t[0];
-            const start = row.scanStart + (t.index ?? 0);
-            const end = start + token.length;
-            if (!(/[A-Z]/.test(token) && /\d/.test(token))) continue;
-            if (text[start - 1] === '-' || text[end] === '-') continue;
-            if (consumedSpans.some(([a, b]) => start >= a && end <= b)) continue;
-            const normalized = normalizeModel(token);
-            if (row.shapes.has(`${collapsedShape(normalized)}:${normalized.length}`)) {
-                scope.unparsedSerialScope = true;
-                break;
-            }
-        }
-        if (scope.unparsedSerialScope) break;
-    }
+    extractSerialLeftovers(text, scope, consumedSpans, wordRows);
 }
