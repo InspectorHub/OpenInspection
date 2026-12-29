@@ -11,7 +11,7 @@ import {
     recalls, recallModels, recallManufacturers, recallSyncState,
 } from '../../../server/lib/db/schema/recall';
 import { checkRecalls } from '../../../server/lib/recall/match';
-import type { SerialScope } from '../../../server/lib/recall/extract';
+import { extractSerialScope, type SerialScope } from '../../../server/lib/recall/extract';
 import type { AppDrizzle } from '../../../server/lib/route-helpers';
 
 const NOW = Date.UTC(2026, 11, 29, 12, 0, 0);
@@ -107,6 +107,28 @@ describe('recall matching', () => {
         const inside = await checkRecalls(db, { brand: 'Acme', model: 'ABC1234', serial: 'LT1500' }, NOW);
         expect(inside.tier).toBe('recall');
         const outside = await checkRecalls(db, { brand: 'Acme', model: 'ABC1234', serial: 'ZZ9000' }, NOW);
+        expect(outside.tier).toBe('none');
+        expect(outside.notices).toHaveLength(0);
+    });
+
+    it('a word-separator serial row decides in-range and out-of-range units', async () => {
+        await setState(NOW - DAY);
+        // The scope as extraction reads the stated table: the model
+        // cell is not a serial row, and "A7093000 to A7093002" is the
+        // restriction — not an unrestricted model.
+        const scope = extractSerialScope(
+            'Recalled water heaters have a serial number within the following ranges: '
+            + 'Model Serial Number Range UG30-30MF-N2U-US A7093000 to A7093002.',
+        );
+        await notice({
+            models: [{ normalized: 'UG3030MFN2UUS' }], brands: ['giant'],
+            types: ['water_heater'], scope,
+        });
+        const inside = await checkRecalls(db,
+            { brand: 'Giant', model: 'UG30-30MF-N2U-US', serial: 'A7093001' }, NOW);
+        expect(inside.tier).toBe('recall');
+        const outside = await checkRecalls(db,
+            { brand: 'Giant', model: 'UG30-30MF-N2U-US', serial: 'A9999999' }, NOW);
         expect(outside.tier).toBe('none');
         expect(outside.notices).toHaveLength(0);
     });

@@ -302,15 +302,69 @@ describe('serial scope extraction', () => {
         expect(scope.unparsedSerialScope).toBe(false);
     });
 
-    it('does not mark a serial table model cell as an unparsed serial restriction', () => {
+    it('parses a word-separator serial row beside a serial table model cell', () => {
         // "Model Serial Number Range" heads two columns; its first
-        // cell is a hyphenated model number, not a serial row.
+        // cell is a hyphenated model number, not a serial row, and its
+        // rejection must not mark the scope unknown. The row itself is
+        // stated with "to": discarding it would export the model as
+        // unrestricted and make an out-of-range serial a definite
+        // recall.
         const scope = extractSerialScope(
             'Recalled water heaters have a serial number within the following ranges: '
             + 'Model Serial Number Range UG30-30MF-N2U-US A7093000 to A7093002.',
         );
-        expect(scope.serialRanges).toEqual([]);
+        expect(scope.serialRanges).toEqual([{ from: 'A7093000', to: 'A7093002' }]);
         expect(scope.unparsedSerialScope).toBe(false);
+
+        const through = extractSerialScope(
+            'The recalled boilers have serial numbers PA044928 through PA139939.',
+        );
+        expect(through.serialRanges).toEqual([{ from: 'PA044928', to: 'PA139939' }]);
+        expect(through.unparsedSerialScope).toBe(false);
+
+        // A word row the text named as a model range is not a serial
+        // row, however near an earlier serial mention sits.
+        const modelRange = extractSerialScope(
+            'Units with serial numbers LT1000-LT2000 are included. The model range '
+            + 'ABC1000 to ABC2000 was sold through dealers.',
+        );
+        expect(modelRange.serialRanges).toEqual([{ from: 'LT1000', to: 'LT2000' }]);
+        expect(modelRange.unparsedSerialScope).toBe(false);
+    });
+
+    it('marks a word-row table partly unknown when it also lists single serials', () => {
+        // The ranges parse, but the singletons beside them are stated
+        // serials the ranges do not cover; exporting the ranges as the
+        // complete scope would exclude those units.
+        const scope = extractSerialScope(
+            'Recalled water heaters have a serial number within the following ranges: '
+            + 'Model Serial Number Range UG30-30MF-N2U-US A7093000, A7176930 to A7176932 '
+            + 'UG40-32LF-P1U-US A7125009 to A7125069 A7177431.',
+        );
+        expect(scope.serialRanges).toEqual([
+            { from: 'A7176930', to: 'A7176932' },
+            { from: 'A7125009', to: 'A7125069' },
+        ]);
+        expect(scope.unparsedSerialScope).toBe(true);
+
+        // A short word row in a table is a model series; the serial
+        // row beside it is numeric and unrepresentable, so the scope
+        // stays partly unknown instead of adopting the model range.
+        const modelSeries = extractSerialScope(
+            'The following model numbers and serial number ranges are included in this '
+            + 'recall: Model Number Serial Number Range ESC3 through ESC9 '
+            + '65249110 through 65382278.',
+        );
+        expect(modelSeries.serialRanges).toEqual([]);
+        expect(modelSeries.unparsedSerialScope).toBe(true);
+
+        // Placeholder bounds name a family, not literal endpoints.
+        const placeholder = extractSerialScope(
+            'Recalled water heaters have a serial number within the following ranges: '
+            + 'A0114XXXXX to A5214XXXXX.',
+        );
+        expect(placeholder.serialRanges).toEqual([]);
+        expect(placeholder.unparsedSerialScope).toBe(true);
     });
 
     it('marks an explicitly stated serial range it cannot represent as unparsed', () => {
