@@ -121,7 +121,12 @@ function isTableGap(gap: string): boolean {
  * in a serial table would be read as serial rows — or, when they do
  * not order, would mark the whole scope unknown for no reason.
  */
-function plausibleSerialRange(from: string, to: string, continuesTable: boolean): boolean {
+/** Shape with each letter/digit run collapsed ("0102V000015S" -> "9A9A"). */
+function collapsedShape(s: string): string {
+    return s.replace(/[A-Z]+/g, 'A').replace(/\d+/g, '9');
+}
+
+function plausibleSerialRange(from: string, to: string, allowCollapsed: boolean): boolean {
     const pattern = (s: string) => s.replace(/[A-Z]/g, 'A').replace(/\d/g, '9');
     if (from.length === to.length && pattern(from) === pattern(to)) return true;
     // A numeric suffix crossing a digit boundary ("ABC999-ABC1000").
@@ -130,12 +135,12 @@ function plausibleSerialRange(from: string, to: string, continuesTable: boolean)
     if (common >= 2 && /^\d+$/.test(from.slice(common)) && /^\d+$/.test(to.slice(common))) {
         return true;
     }
-    // Inside a serial table, a row whose bounds differ only in a digit
-    // run's length ("0102V000015S-0902V01118S") is still a serial row;
-    // the table position is what separates it from a model token with
-    // the same collapsed shape elsewhere.
-    const collapsed = (s: string) => s.replace(/[A-Z]+/g, 'A').replace(/\d+/g, '9');
-    return continuesTable && collapsed(from) === collapsed(to);
+    // Inside a serial table, or directly after an explicit serial
+    // lead-in ("Serial numbers: 0102V000015S-0902V01118S"), a row whose
+    // bounds differ only in a digit run's length is still a serial row;
+    // that position is what separates it from a model token with the
+    // same collapsed shape elsewhere.
+    return allowCollapsed && collapsedShape(from) === collapsedShape(to);
 }
 
 export function extractSerialScope(description: string): SerialScope {
@@ -175,7 +180,33 @@ export function extractSerialScope(description: string): SerialScope {
             const lead = text.slice(Math.max(sentenceStart, index - 80), index);
             if (/\bmodels?\s+range\s*$/i.test(lead)) continue;
         }
-        if (!plausibleSerialRange(normalizeModel(from), normalizeModel(to), continuesTable)) continue;
+        // An explicit serial lead-in directly before the range ("Serial
+        // numbers: …", "serial number range: …") identifies it as a
+        // serial row even when it is the first row and no table
+        // continuity exists yet. A bare "Serial Number Range" is a
+        // table header whose first cell is a model, so the range form
+        // needs its colon; likewise "Model Serial Numbers:" heads two
+        // columns and its first cell is not a serial row.
+        const leadIn = text.slice(sentenceStart, index);
+        const explicitSerialLead = !/\bmodels?\s+serial numbers?\s*(?:ranges?\s*)?:?\s*$/i.test(leadIn)
+            && /\bserial numbers?\s*(?:ranges?\s*:|(?:are\s+|is\s+)?(?:included\s*)?(?::|from\s+|between\s+)?)\s*$/i
+                .test(leadIn);
+        if (!plausibleSerialRange(
+            normalizeModel(from), normalizeModel(to), continuesTable || explicitSerialLead,
+        )) {
+            // Never silently discard an explicitly stated serial
+            // restriction: a led range we cannot represent leaves the
+            // scope partly unknown instead of exporting the rest as
+            // complete. Anything else rejected here is model-cell
+            // filtering, which stays separate — model cells sit inside
+            // serial sentences and tables by construction, so their
+            // rejection must not mark the scope unknown.
+            if (explicitSerialLead) {
+                scope.unparsedSerialScope = true;
+                lastSerialRowEnd = index + whole.length;
+            }
+            continue;
+        }
         lastSerialRowEnd = index + whole.length;
         const range = { from: normalizeModel(from), to: normalizeModel(to) };
         if (isDateCodeToken(range.from) || isDateCodeToken(range.to)) {

@@ -278,6 +278,48 @@ describe('serial scope extraction', () => {
         );
         expect(scope.serialRanges).toEqual([{ from: 'LT1000', to: 'LT2000' }]);
         expect(scope.unparsedSerialScope).toBe(false);
+
+        // A different-width model range is still a model range: the
+        // model-cell filter stays separate from serial-row validation.
+        const differentWidth = extractSerialScope(
+            'Units with serial numbers LT1000-LT2000 are included. The model range '
+            + 'ABC100-ABC1000 was sold through dealers.',
+        );
+        expect(differentWidth.serialRanges).toEqual([{ from: 'LT1000', to: 'LT2000' }]);
+        expect(differentWidth.unparsedSerialScope).toBe(false);
+    });
+
+    it('retains an explicitly stated serial range whose endpoints differ in width', () => {
+        // The first (and only) serial row: no table continuity exists
+        // yet, and the endpoints differ only in a digit run's length.
+        // Discarding it would export the model as unrestricted and make
+        // an out-of-range serial a definite recall.
+        const scope = extractSerialScope(
+            'Recalled boilers have model number BW1AAN000105. '
+            + 'Serial numbers: 0102V000015S-0902V01118S.',
+        );
+        expect(scope.serialRanges).toEqual([{ from: '0102V000015S', to: '0902V01118S' }]);
+        expect(scope.unparsedSerialScope).toBe(false);
+    });
+
+    it('does not mark a serial table model cell as an unparsed serial restriction', () => {
+        // "Model Serial Number Range" heads two columns; its first
+        // cell is a hyphenated model number, not a serial row.
+        const scope = extractSerialScope(
+            'Recalled water heaters have a serial number within the following ranges: '
+            + 'Model Serial Number Range UG30-30MF-N2U-US A7093000 to A7093002.',
+        );
+        expect(scope.serialRanges).toEqual([]);
+        expect(scope.unparsedSerialScope).toBe(false);
+    });
+
+    it('marks an explicitly stated serial range it cannot represent as unparsed', () => {
+        const scope = extractSerialScope(
+            'Recalled boilers have model number BW1AAN000105. '
+            + 'Serial numbers: ABC123-98765XYZ.',
+        );
+        expect(scope.serialRanges).toEqual([]);
+        expect(scope.unparsedSerialScope).toBe(true);
     });
 
     it('parses a serial prefix interval instead of keeping only its first prefix', () => {
