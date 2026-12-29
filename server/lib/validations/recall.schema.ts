@@ -64,5 +64,5 @@ export const RecallSyncRunResponseSchema = createApiResponseSchema(z.object({
     elapsedMs: z.number().describe('Wall-clock milliseconds this chunk took, fetch wait included. Not a CPU measurement: Workers timers do not advance during synchronous execution, so read CPU from production CPU profiling.'),
     more: z.boolean().describe('True when another chunk is owed; the cron consumer continues it, or trigger again.'),
     locked: z.boolean().describe('True when a sync was already running and this trigger was a no-op.'),
-    error: z.string().nullable().describe('Chunk failure message; the library and cursor are unchanged when set.'),
+    error: z.string().nullable().describe('Chunk failure message. Records committed before the failure stay committed and are counted in processed/examined; the cursor and last-success do not move, so a retry resumes the same window and replays idempotently.'),
 }).openapi('RecallSyncRun'));

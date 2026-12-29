@@ -298,6 +298,25 @@ describe('recall matching', () => {
         expect(result.tier).toBe('none');
     });
 
+    it('an older exact match is not truncated behind newer brand notices', async () => {
+        await setState(NOW - DAY);
+        // Fifty newer brand-only notices fill the candidate cap; the
+        // exact-model notice is older than all of them. Truncating the
+        // merged candidates by date would drop it before classification
+        // and downgrade the verdict to a brand-level possible.
+        for (let i = 0; i < 50; i++) {
+            await notice({ brands: ['acme'], types: ['refrigerator'] });
+        }
+        const exactId = await notice({
+            models: [{ normalized: 'ABC1234' }], brands: ['acme'], types: ['refrigerator'],
+        });
+        const result = await checkRecalls(db,
+            { brand: 'Acme', model: 'ABC1234', equipmentType: 'refrigerator' }, NOW);
+        expect(result.tier).toBe('recall');
+        expect(result.notices[0].id).toBe(exactId);
+        expect(result.notices[0].match).toBe('model');
+    });
+
     it('notices are capped at 10, recall tier first', async () => {
         await setState(NOW - DAY);
         for (let i = 0; i < 12; i++) {

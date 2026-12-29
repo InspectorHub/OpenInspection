@@ -260,13 +260,17 @@ export async function checkRecalls(
         return { tier: 'none', dataAsOf, stale, notices: [] };
     }
 
+    // Fetch the whole candidate union, with no date-based limit: the
+    // union is already bounded by the four capped lookups above, and
+    // truncating it by notice date here would discard an older exact
+    // match behind newer brand-only notices before classification and
+    // strength sorting ever see it.
     const rows = await db.select().from(recalls)
         .where(and(
             inArray(recalls.id, [...strength.keys()]),
             eq(recalls.isWithdrawn, false),
         ))
-        .orderBy(desc(recalls.recallDate))
-        .limit(MAX_CANDIDATES);
+        .orderBy(desc(recalls.recallDate));
 
     const classified = rows
         .map((row) => classifyNotice(row, strength.get(row.id) ?? 'brand', {

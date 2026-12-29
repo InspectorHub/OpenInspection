@@ -190,6 +190,32 @@ describe('recall sync', () => {
         expect(result.more).toBe(true);
     });
 
+    it('exact record counts do not depend on wall-clock speed', async () => {
+        await seedState();
+        // Chunk bounds are deterministic record/text caps, never a timed
+        // budget: advancing the clock by a second on every read must not
+        // change how many records a chunk examines. (Workers timers do
+        // not advance during synchronous execution, so a timed cutoff
+        // would measure nothing there and flake here.)
+        let tick = NOW;
+        const now = () => { tick += 1000; return tick; };
+        const padded = [1, 2, 3, 4].map((id) => record(id, {
+            Description: `This recall involves Acme refrigerators with model number ACME${id}. `
+                + 'x'.repeat(600),
+        }));
+        const first = await runRecallSyncChunk({
+            db, now, maxTextChars: 1000, fetchFn: fetchReturning(padded),
+        });
+        expect(first.examined).toBe(2);
+        expect(first.more).toBe(true);
+        const resumed = await runRecallSyncChunk({
+            db, now, maxTextChars: 1000, fetchFn: fetchReturning(padded),
+        });
+        expect(resumed.examined).toBe(2);
+        expect(resumed.more).toBe(false);
+        expect(await db.select().from(recalls)).toHaveLength(4);
+    });
+
     it('an oversized window is split by date before parsing, then completed in halves', async () => {
         await seedState({ lastSuccessAt: NOW - 40 * DAY, cursor: NOW - 40 * DAY });
         const fetchFn = async (url: string) => {
