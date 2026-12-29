@@ -160,8 +160,10 @@ describe('recall matching', () => {
             models: [{ normalized: 'GFE26JYM' }],
             scope: { manufactureFrom: '2020-02-01', manufactureTo: '2021-08-31' },
         });
+        // 2020 only partly overlaps the window (it starts 2020-02-01), so a
+        // manufacture year alone cannot place the unit inside it.
         expect((await checkRecalls(db,
-            { brand: 'GE', model: 'GFE26JYM', manufactureYear: 2020 }, NOW)).tier).toBe('recall');
+            { brand: 'GE', model: 'GFE26JYM', manufactureYear: 2020 }, NOW)).tier).toBe('possible');
         expect((await checkRecalls(db,
             { brand: 'GE', model: 'GFE26JYM', manufactureYear: 2015 }, NOW)).tier).toBe('none');
         expect((await checkRecalls(db,
@@ -382,6 +384,28 @@ describe('recall matching', () => {
         const result = await checkRecalls(db,
             { brand: 'Acme', model: 'ABC1234', serial: 'LT1500' }, NOW);
         expect(result.tier).toBe('possible');
+    });
+
+    it('a manufacture year only decides when the window covers or misses the whole year', async () => {
+        await setState(NOW - DAY);
+        await notice({
+            models: [{ normalized: 'PARTIAL1' }],
+            scope: { manufactureFrom: '2021-08-10', manufactureTo: '2021-12-01' },
+        });
+        expect((await checkRecalls(db,
+            { brand: 'Acme', model: 'PARTIAL1', manufactureYear: 2021 }, NOW)).tier).toBe('possible');
+        expect((await checkRecalls(db,
+            { brand: 'Acme', model: 'PARTIAL1', manufactureYear: 2020 }, NOW)).tier).toBe('none');
+        await notice({
+            models: [{ normalized: 'FULLYEAR1' }],
+            scope: { manufactureFrom: '2020-06-01', manufactureTo: '2022-06-30' },
+        });
+        expect((await checkRecalls(db,
+            { brand: 'Acme', model: 'FULLYEAR1', manufactureYear: 2021 }, NOW)).tier).toBe('recall');
+        expect((await checkRecalls(db,
+            { brand: 'Acme', model: 'FULLYEAR1', manufactureYear: 2020 }, NOW)).tier).toBe('possible');
+        expect((await checkRecalls(db,
+            { brand: 'Acme', model: 'FULLYEAR1', manufactureYear: 2022 }, NOW)).tier).toBe('possible');
     });
 
 });

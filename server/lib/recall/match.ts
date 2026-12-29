@@ -120,13 +120,22 @@ function manufactureVerdict(scope: SerialScope, year: number | undefined): Scope
             : []);
     if (windows.length === 0) return 'unrestricted';
     if (year === undefined) return 'unknown';
-    const covered = windows.some((w) => {
-        const fromYear = Number(w.from.slice(0, 4));
-        const toYear = Number(w.to.slice(0, 4));
-        return Number.isInteger(fromYear) && Number.isInteger(toYear)
-            && year >= fromYear && year <= toYear;
-    });
-    return covered ? 'in' : 'out';
+    // A manufacture year names a whole calendar year, not a date. It
+    // decides only when a window covers that entire year (in) or every
+    // window misses it entirely (out). A window covering part of the
+    // year — August to December, say — leaves the unit's month unknown,
+    // so the verdict is unknown however the years compare.
+    const yearFrom = `${year}-01-01`;
+    const yearTo = `${year}-12-31`;
+    let overlaps = false;
+    for (const w of windows) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(w.from) || !/^\d{4}-\d{2}-\d{2}$/.test(w.to)) {
+            return 'unknown';
+        }
+        if (w.from <= yearFrom && w.to >= yearTo) return 'in';
+        if (w.from <= yearTo && w.to >= yearFrom) overlaps = true;
+    }
+    return overlaps ? 'unknown' : 'out';
 }
 
 function combineVerdicts(a: ScopeVerdict, b: ScopeVerdict): ScopeVerdict {
