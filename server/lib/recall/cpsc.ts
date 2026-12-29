@@ -22,8 +22,13 @@ export const CPSC_ENDPOINT = 'https://www.saferproducts.gov/RestWebServices/Reca
  * split by date instead of parsed. JSON.parse is CPU, and the Workers Free
  * ceiling is 10 ms per invocation: the cap is what keeps parse cost bounded
  * before the deterministic record caps even start.
+ *
+ * The unit is UTF-16 code units (`text.length`), not bytes: parse cost
+ * scales with the string the parser walks, and the name says which
+ * quantity is capped so nobody "fixes" the comparison into a byte count
+ * the budget was never measured against.
  */
-export const MAX_PAYLOAD_BYTES = 256 * 1024;
+export const MAX_PAYLOAD_CODE_UNITS = 256 * 1024;
 
 /**
  * A window returning more notices than this is not a window — it is the
@@ -65,7 +70,7 @@ export function buildCpscUrl(
 export type FetchFn = (url: string) => Promise<Response>;
 
 /**
- * Fetch a window body as text. The caller checks the byte length BEFORE
+ * Fetch a window body as text. The caller checks the length BEFORE
  * parsing: an oversized body is split by date and re-fetched smaller, so
  * its parse cost is never paid.
  */
