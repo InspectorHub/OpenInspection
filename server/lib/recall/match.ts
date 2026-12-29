@@ -85,12 +85,18 @@ const MIN_FAMILY_PREFIX = 5;
 type ScopeVerdict = 'in' | 'out' | 'unknown' | 'unrestricted';
 
 function serialVerdict(scope: SerialScope, serial: string | undefined): ScopeVerdict {
-    const hasSerialScope = scope.serialRanges.length > 0 || scope.serialPrefixes.length > 0;
+    const prefixRanges = scope.serialPrefixRanges ?? [];
+    const hasSerialScope = scope.serialRanges.length > 0 || scope.serialPrefixes.length > 0
+        || prefixRanges.length > 0;
     if (!hasSerialScope) return scope.unparsedSerialScope ? 'unknown' : 'unrestricted';
     if (!serial) return 'unknown';
     const normalized = normalizeSerial(serial);
     if (scope.serialRanges.some((r) => normalized >= r.from && normalized <= r.to)) return 'in';
-    const prefixHit = scope.serialPrefixes.some((p) => normalized.startsWith(p));
+    const prefixHit = scope.serialPrefixes.some((p) => normalized.startsWith(p))
+        || prefixRanges.some((r) => {
+            const opening = normalized.slice(0, r.from.length);
+            return opening.length === r.from.length && opening >= r.from && opening <= r.to;
+        });
     const suffixOk = scope.serialSuffixes.length === 0
         || scope.serialSuffixes.some((s) => normalized.endsWith(s));
     if (prefixHit && suffixOk) return 'in';
@@ -101,11 +107,23 @@ function serialVerdict(scope: SerialScope, serial: string | undefined): ScopeVer
 }
 
 function manufactureVerdict(scope: SerialScope, year: number | undefined): ScopeVerdict {
-    if (!scope.manufactureFrom || !scope.manufactureTo) return 'unrestricted';
+    // Separate windows when the notice stated disjoint groups; the
+    // outermost span alone would count the gap between groups as
+    // covered. Older stored scopes carry only the single span.
+    const windows = scope.manufactureWindows && scope.manufactureWindows.length > 0
+        ? scope.manufactureWindows
+        : (scope.manufactureFrom && scope.manufactureTo
+            ? [{ from: scope.manufactureFrom, to: scope.manufactureTo }]
+            : []);
+    if (windows.length === 0) return 'unrestricted';
     if (year === undefined) return 'unknown';
-    const fromYear = Number(scope.manufactureFrom.slice(0, 4));
-    const toYear = Number(scope.manufactureTo.slice(0, 4));
-    return year >= fromYear && year <= toYear ? 'in' : 'out';
+    const covered = windows.some((w) => {
+        const fromYear = Number(w.from.slice(0, 4));
+        const toYear = Number(w.to.slice(0, 4));
+        return Number.isInteger(fromYear) && Number.isInteger(toYear)
+            && year >= fromYear && year <= toYear;
+    });
+    return covered ? 'in' : 'out';
 }
 
 function combineVerdicts(a: ScopeVerdict, b: ScopeVerdict): ScopeVerdict {

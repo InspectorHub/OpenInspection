@@ -72,8 +72,9 @@ export const recalls = sqliteTable('recalls', {
     manufacturersJson: text('manufacturers_json').notNull(),
     /**
      * JSON: the parsed serial/manufacture-date scope
-     * ({serialRanges, serialPrefixes, manufactureFrom, manufactureTo,
-     * unrestricted, unparsedSerialScope}). Parsed conservatively from the
+     * ({serialRanges, serialPrefixes, serialPrefixRanges?,
+     * manufactureFrom, manufactureTo, manufactureWindows?, unrestricted,
+     * unparsedSerialScope}). Parsed conservatively from the
      * notice text; anything not clearly parseable sets unparsedSerialScope
      * and matching downgrades to possible rather than guessing.
      */

@@ -146,6 +146,45 @@ describe('recall matching', () => {
             { brand: 'GE', model: 'GFE26JYM' }, NOW)).tier).toBe('possible');
     });
 
+    it('a serial prefix interval includes its whole span, not only its first prefix', async () => {
+        await setState(NOW - DAY);
+        await notice({
+            models: [{ normalized: 'TDC1B060A9361AE' }], brands: ['trane'], types: ['furnace'],
+            scope: { serialPrefixRanges: [{ from: '16304', to: '16324' }] },
+        });
+        for (const serial of ['163040001', '163050001', '163240001']) {
+            const result = await checkRecalls(db,
+                { brand: 'Trane', model: 'TDC1B060A9361AE', serial }, NOW);
+            expect(result.tier).toBe('recall');
+        }
+        const outside = await checkRecalls(db,
+            { brand: 'Trane', model: 'TDC1B060A9361AE', serial: '163250001' }, NOW);
+        expect(outside.tier).toBe('none');
+        const noSerial = await checkRecalls(db,
+            { brand: 'Trane', model: 'TDC1B060A9361AE' }, NOW);
+        expect(noSerial.tier).toBe('possible');
+    });
+
+    it('separate manufacture windows do not cover the gap between them', async () => {
+        await setState(NOW - DAY);
+        await notice({
+            models: [{ normalized: 'CX199' }],
+            scope: {
+                manufactureFrom: '2020-01-01', manufactureTo: '2022-12-31',
+                manufactureWindows: [
+                    { from: '2020-01-01', to: '2020-12-31' },
+                    { from: '2022-01-01', to: '2022-12-31' },
+                ],
+            },
+        });
+        expect((await checkRecalls(db,
+            { brand: 'IBC', model: 'CX199', manufactureYear: 2022 }, NOW)).tier).toBe('recall');
+        expect((await checkRecalls(db,
+            { brand: 'IBC', model: 'CX199', manufactureYear: 2021 }, NOW)).tier).toBe('none');
+        expect((await checkRecalls(db,
+            { brand: 'IBC', model: 'CX199' }, NOW)).tier).toBe('possible');
+    });
+
     it('model family hits are possible in both prefix directions', async () => {
         await setState(NOW - DAY);
         await notice({ models: [{ normalized: 'JP3030DJ4BB' }] });

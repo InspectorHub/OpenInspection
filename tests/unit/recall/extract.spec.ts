@@ -243,6 +243,84 @@ describe('serial scope extraction', () => {
         expect(scope.unparsedSerialScope).toBe(true);
     });
 
+    it('tracks a serial table past the context window, row by row', () => {
+        // Each row is separated by a model cell and a sentence break, so
+        // neither the 240-character context nor the header sentence
+        // reaches the later rows; only table continuity does.
+        const rows = Array.from({ length: 12 }, (_, i) => {
+            const n = String(1000 + i * 100);
+            const m = String(1050 + i * 100);
+            return `WGKM00${n}-WGKM00${m} FL8B08016UH12.`;
+        });
+        const scope = extractSerialScope(
+            `The serial numbers of the suspect units are as follows. ${rows.join(' ')}`,
+        );
+        expect(scope.serialRanges).toHaveLength(12);
+        expect(scope.serialRanges[11]).toEqual({ from: 'WGKM002100', to: 'WGKM002150' });
+        expect(scope.unparsedSerialScope).toBe(false);
+    });
+
+    it('marks a serial table partly unknown when a row cannot be ordered', () => {
+        const scope = extractSerialScope(
+            'The serial numbers are as follows. WGKM007655-WGKM007659 FL8B08016UH12 '
+            + 'WGKM007661-WFKM007709 G8T08016UHB11 WGKM007605-WGKM007619.',
+        );
+        // The readable rows still confirm a unit; the reversed row means
+        // the rest must not exclude one.
+        expect(scope.serialRanges).toHaveLength(2);
+        expect(scope.unparsedSerialScope).toBe(true);
+    });
+
+    it('does not sweep an unrelated model range after prose into the serial scope', () => {
+        const scope = extractSerialScope(
+            'Units with serial numbers LT1000-LT2000 are included. The model range '
+            + 'ABC1000-ABC2000 was sold through dealers and is described in the manual.',
+        );
+        expect(scope.serialRanges).toEqual([{ from: 'LT1000', to: 'LT2000' }]);
+        expect(scope.unparsedSerialScope).toBe(false);
+    });
+
+    it('parses a serial prefix interval instead of keeping only its first prefix', () => {
+        const scope = extractSerialScope(
+            'The recalled furnaces include serial numbers beginning with 16304 through 16324.',
+        );
+        expect(scope.serialPrefixRanges).toEqual([{ from: '16304', to: '16324' }]);
+        expect(scope.serialPrefixes).not.toContain('16304');
+        expect(scope.unparsedSerialScope).toBe(false);
+
+        const including = extractSerialScope(
+            'Units have serial numbers beginning with R21 through and including R33.',
+        );
+        expect(including.serialPrefixRanges).toEqual([{ from: 'R21', to: 'R33' }]);
+
+        const placeholder = extractSerialScope(
+            'Serial numbers starting with 0609xxxxx through 0727xxxxx are included.',
+        );
+        expect(placeholder.serialPrefixRanges).toEqual([{ from: '0609', to: '0727' }]);
+    });
+
+    it('keeps separate manufacture windows instead of only the first', () => {
+        const scope = extractSerialScope(
+            'CX Series boilers manufactured between April 2023 and April 2024 are included. '
+            + 'CX Series boilers manufactured between June 2024 and April 2025 are also included.',
+        );
+        expect(scope.manufactureFrom).toBe('2023-04-01');
+        expect(scope.manufactureTo).toBe('2025-04-30');
+        expect(scope.manufactureWindows).toEqual([
+            { from: '2023-04-01', to: '2024-04-30' },
+            { from: '2024-06-01', to: '2025-04-30' },
+        ]);
+
+        // Overlapping windows merge into one; a repeated window is one window.
+        const merged = extractSerialScope(
+            'Dishwashers manufactured between July 2003 and December 2005 and dishwashers '
+            + 'manufactured between January 2004 and December 2006 are included.',
+        );
+        expect(merged.manufactureFrom).toBe('2003-07-01');
+        expect(merged.manufactureTo).toBe('2006-12-31');
+        expect(merged.manufactureWindows).toBeUndefined();
+    });
+
     it('reads all-serials-included as unrestricted', () => {
         const scope = extractSerialScope(
             'Recalled washers have the following model and serial number ranges: '
