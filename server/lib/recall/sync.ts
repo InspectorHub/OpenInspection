@@ -48,9 +48,16 @@
  * populated library. Resume within a window is by record identity
  * (`doneIds`), not array position, because the window is re-fetched and
  * the source may have changed. Walks carry a fixed completion horizon
- * (`targetMs`) captured when they start. Notice writes are fenced
- * against the sync lease inside their own batch, so an owner whose lease
- * expired during the fetch cannot overwrite a newer owner's rows.
+ * (`targetMs`) captured when they start, and completion stamps that
+ * covered horizon — never the completion time — as the data date: a
+ * walk resumed days later has covered only its horizon, and the gap
+ * is owed as an immediate catch-up chunk. Likewise, a completed
+ * incremental chunk schedules overdue reconciliation as follow-up
+ * work instead of ending the chain, because the daily planner would
+ * otherwise pick incremental work again and reconciliation would
+ * never run. Notice writes are fenced against the sync lease inside
+ * their own batch, so an owner whose lease expired during the fetch
+ * cannot overwrite a newer owner's rows.
  *
  * ── Failure ─────────────────────────────────────────────────────────────────
  * Fetch/shape/count failures keep the old library serving, record
@@ -72,7 +79,7 @@ import {
     readSyncState, refreshRecordCount, releaseLock, renewLock,
     type SyncContinuation,
 } from './sync-state';
-import { addMonths, nextWork, normalizeWork } from './sync-plan';
+import { addMonths, followUpWork, nextWork, normalizeWork } from './sync-plan';
 
 export { recallSyncDue } from './sync-plan';
 
@@ -262,10 +269,24 @@ export async function runRecallSyncChunk(deps: SyncDeps): Promise<SyncChunkResul
             };
         } else if (work.kind === 'incremental') {
             // The whole incremental window is in: only now may the cursor
-            // and last-success move. A killed chunk never reaches this line.
-            patch.lastPublishCursor = new Date(work.finalCursorMs ?? work.endMs);
-            patch.lastSuccessAt = new Date(now());
+            // and last-success move. A killed chunk never reaches this
+            // line. Both stamp the covered horizon, not the completion
+            // time: a window resumed days later covered only its
+            // horizon, and stamping now would claim a current library
+            // and suppress catch-up through the 20-hour guard.
+            const coveredMs = work.finalCursorMs ?? work.endMs;
+            patch.lastPublishCursor = new Date(coveredMs);
+            patch.lastSuccessAt = new Date(coveredMs);
             patch.recordCount = await refreshRecordCount(db);
+            // Owed follow-up (catch-up past an old horizon, then overdue
+            // reconciliation) is scheduled now and reported as `more`,
+            // so the consumer re-enqueues it instead of the daily
+            // planner picking incremental work again tomorrow.
+            continuation = followUpWork({
+                coveredMs,
+                lastReconciledMs: state.lastReconciledAt?.getTime() ?? null,
+                nowMs: now(),
+            });
         } else {
             // Walk (backfill/reconcile): advance toward the fixed horizon
             // captured when the walk started, growing the window when this
@@ -282,10 +303,18 @@ export async function runRecallSyncChunk(deps: SyncDeps): Promise<SyncChunkResul
                     offset: 0, doneIds: [], windowMonths, seenIds,
                 };
             } else if (work.kind === 'backfill') {
-                patch.lastSuccessAt = new Date(now());
+                // The covered horizon is the data date, however late the
+                // walk resumed and completed; the gap to now is owed as
+                // catch-up follow-up work, not hidden by a fresh stamp.
+                patch.lastSuccessAt = new Date(targetMs);
                 patch.lastPublishCursor = new Date(targetMs);
-                patch.lastReconciledAt = new Date(now());
+                patch.lastReconciledAt = new Date(targetMs);
                 patch.recordCount = await refreshRecordCount(db);
+                continuation = followUpWork({
+                    coveredMs: targetMs,
+                    lastReconciledMs: targetMs,
+                    nowMs: now(),
+                });
             } else {
                 // Reconcile walk complete: anything stored that the source no
                 // longer lists is withdrawn. Seen rows were upserted (which
@@ -313,6 +342,14 @@ export async function runRecallSyncChunk(deps: SyncDeps): Promise<SyncChunkResul
                 patch.recordCount = await refreshRecordCount(db);
                 logger.info('recall reconciliation complete', {
                     seen: seen.size, withdrawn: missing.length,
+                });
+                // A walk that took over a day leaves incremental work
+                // overdue; schedule it now rather than waiting for the
+                // next daily tick.
+                continuation = followUpWork({
+                    coveredMs: state.lastSuccessAt?.getTime() ?? 0,
+                    lastReconciledMs: now(),
+                    nowMs: now(),
                 });
             }
         }

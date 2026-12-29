@@ -334,6 +334,92 @@ describe('recall sync', () => {
         expect((await readSyncState(db))?.lastReconciledAt?.getTime()).toBe(NOW);
     });
 
+    it('overdue reconciliation is scheduled after incremental sync, not starved by it', async () => {
+        // Both owed: incremental (a day old) and reconciliation (31 days).
+        // The daily planner picks incremental first; completing it must
+        // schedule reconciliation as follow-up instead of ending the
+        // chain, or tomorrow's tick picks incremental again forever.
+        await seedState({ lastReconciledAt: NOW - 31 * DAY });
+        const fetchFn = async (url: string) => {
+            urls.push(url);
+            const params = new URL(url).searchParams;
+            if (params.has('LastPublishDateStart')) return jsonResponse([record(1)]);
+            const start = params.get('RecallDateStart') ?? '';
+            const end = params.get('RecallDateEnd') ?? '';
+            return jsonResponse(start <= '2026-12-20' && end >= '2026-12-20'
+                ? [record(1)] : []);
+        };
+        const first = await runRecallSyncChunk({ db, now: () => NOW, fetchFn });
+        expect(first.error).toBeNull();
+        expect(first.more).toBe(true);
+        const midway = await readSyncState(db);
+        expect(midway?.lastSuccessAt?.getTime()).toBe(NOW);
+        expect(JSON.parse(midway?.continuationJson ?? '{}').kind).toBe('reconcile');
+        expect(midway?.lastReconciledAt?.getTime()).toBe(NOW - 31 * DAY);
+
+        let result = first;
+        for (let i = 0; i < 300 && result.more; i++) {
+            result = await runRecallSyncChunk({ db, now: () => NOW, fetchFn });
+            expect(result.error).toBeNull();
+        }
+        expect(result.more).toBe(false);
+        // The follow-up really walked RecallDate windows.
+        expect(urls.some((u) => u.includes('RecallDateStart'))).toBe(true);
+        expect((await readSyncState(db))?.lastReconciledAt?.getTime()).toBe(NOW);
+        expect(await db.select().from(recalls)).toHaveLength(1);
+    });
+
+    it('a backfill completing days after its horizon stamps the horizon and catches up', async () => {
+        const horizon = NOW - 4 * DAY;
+        const fetchFn = async () => jsonResponse([]);
+        // The walk starts four days ago and resumes today.
+        let result = await runRecallSyncChunk({ db, now: () => horizon, fetchFn });
+        let midway: Awaited<ReturnType<typeof readSyncState>> = null;
+        for (let i = 0; i < 300 && result.more; i++) {
+            result = await runRecallSyncChunk({ db, now: () => NOW, fetchFn });
+            expect(result.error).toBeNull();
+            const state = await readSyncState(db);
+            if (state?.lastSuccessAt && state.continuationJson) midway = state;
+        }
+        expect(result.more).toBe(false);
+        // At walk completion the data date was the covered horizon, with
+        // catch-up incremental work scheduled — not a fresh stamp that
+        // would claim a current library and suppress catch-up.
+        expect(midway?.lastSuccessAt?.getTime()).toBe(horizon);
+        expect(midway?.lastPublishCursor?.getTime()).toBe(horizon);
+        expect(JSON.parse(midway?.continuationJson ?? '{}').kind).toBe('incremental');
+        // After catch-up the library really is current.
+        const state = await readSyncState(db);
+        expect(state?.lastSuccessAt?.getTime()).toBe(NOW);
+        expect(state?.lastPublishCursor?.getTime()).toBe(NOW);
+    });
+
+    it('an incremental window resumed after its horizon stamps the horizon and catches up', async () => {
+        const horizon = NOW - 4 * DAY;
+        await seedState({
+            lastSuccessAt: NOW - 5 * DAY, cursor: NOW - 5 * DAY,
+            lastReconciledAt: NOW - DAY,
+        });
+        await db.update(recallSyncState).set({
+            continuationJson: JSON.stringify({
+                kind: 'incremental', startMs: NOW - 6 * DAY, endMs: horizon,
+                offset: 0, doneIds: [], windowMonths: 0, finalCursorMs: horizon,
+            }),
+        });
+        const fetchFn = fetchReturning([]);
+        const first = await runRecallSyncChunk({ db, now: () => NOW, fetchFn });
+        expect(first.error).toBeNull();
+        expect(first.more).toBe(true);
+        const midway = await readSyncState(db);
+        expect(midway?.lastSuccessAt?.getTime()).toBe(horizon);
+        expect(midway?.lastPublishCursor?.getTime()).toBe(horizon);
+        expect(JSON.parse(midway?.continuationJson ?? '{}').kind).toBe('incremental');
+
+        const second = await runRecallSyncChunk({ db, now: () => NOW, fetchFn });
+        expect(second.more).toBe(false);
+        expect((await readSyncState(db))?.lastSuccessAt?.getTime()).toBe(NOW);
+    });
+
     it('a mid-window write failure reports completed counts and keeps the cursor', async () => {
         await seedState();
         sqlite.exec(`CREATE TRIGGER fail_second BEFORE INSERT ON recalls
@@ -426,7 +512,9 @@ describe('recall sync', () => {
         const rows = await db.select().from(recalls);
         expect(rows).toHaveLength(1);
         expect(rows[0].title).toContain('UPDATED');
-        expect((await readSyncState(db))?.lastSuccessAt?.getTime()).toBe(nowMs);
+        // B completed A's persisted window, whose horizon was NOW; the
+        // data date is that covered horizon, not B's completion time.
+        expect((await readSyncState(db))?.lastSuccessAt?.getTime()).toBe(NOW);
     });
 
     it('the write fence aborts a record batch when the lease is not ours', async () => {
