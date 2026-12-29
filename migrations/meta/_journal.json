@@ -43,6 +43,13 @@
       "when": 1798271506124,
       "tag": "0005_marketplace_library_name_unique",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1798554600358,
+      "tag": "0006_equipment_recalls",
+      "breakpoints": true
     }
   ]
 }

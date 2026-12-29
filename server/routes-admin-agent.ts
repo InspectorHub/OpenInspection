@@ -54,6 +54,7 @@ import inspectionTypesRoutes from './api/inspection-types';
 import conciergeRoutes from './api/concierge';
 import sessionContextRoutes from './api/session-context';
 import evidenceRoutes from './api/evidence';
+import equipmentRoutes from './api/equipment';
 
 export function mountAdminAgentRoutes(app: ReturnType<typeof mountPublicRoutes>) {
   return app
@@ -123,5 +124,7 @@ export function mountAdminAgentRoutes(app: ReturnType<typeof mountPublicRoutes>)
   .route('/api/messages', messageRoutes)
   .route('/api/notifications', notificationsRoutes)
   .route('/api', notificationPreferenceRoutes)   // reader's own preferences (§4)
+  // Equipment recall check against the locally synced CPSC library.
+  .route('/api/equipment', equipmentRoutes)
 ;
 }

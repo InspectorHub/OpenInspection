@@ -31,6 +31,7 @@ export type { DataApi }               from '../../server/api/data';
 export type { AdminDefectCategoriesApi } from '../../server/api/admin/admin-defect-categories';
 export type { EventsApi }             from '../../server/api/events';
 export type { EvidenceApi }           from '../../server/api/evidence';
+export type { EquipmentApi }          from '../../server/api/equipment';
 export type { IdentityApi }           from '../../server/api/identity';
 export type { InspectionPrefsApi }    from '../../server/api/inspection-prefs';
 export type { InspectionRequestsApi } from '../../server/api/inspection-requests';

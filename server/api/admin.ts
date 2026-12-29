@@ -39,6 +39,7 @@ import adminStatutorySourceRoutes, { adminStatutorySourceRouteConfigs } from './
 import adminIntegrationSourcesRoutes, { adminIntegrationSourcesRouteConfigs } from './admin/admin-integration-sources';
 import adminDataPackageRoutes, { adminDataPackageRouteConfigs } from './admin/admin-data-package';
 import adminDataPackageImportRoutes, { adminDataPackageImportRouteConfigs } from './admin/data-package-import.routes';
+import adminRecallSyncRoutes, { adminRecallSyncRouteConfigs } from './admin/admin-recall-sync';
 
 const app = createApiRouter();
 app.route('/', adminAgreementsRoutes);
@@ -59,6 +60,7 @@ app.route('/', adminStatutorySourceRoutes);
 app.route('/', adminIntegrationSourcesRoutes);
 app.route('/', adminDataPackageRoutes);
 app.route('/', adminDataPackageImportRoutes);
+app.route('/', adminRecallSyncRoutes);
 
 /** Registration order, mounts included. Drives `AdminApi`; a test pins it to what `app` really registered. */
 export const adminRouteParts = [
@@ -80,6 +82,7 @@ export const adminRouteParts = [
     mounted('/', adminIntegrationSourcesRoutes, adminIntegrationSourcesRouteConfigs),
     mounted('/', adminDataPackageRoutes, adminDataPackageRouteConfigs),
     mounted('/', adminDataPackageImportRoutes, adminDataPackageImportRouteConfigs),
+    mounted('/', adminRecallSyncRoutes, adminRecallSyncRouteConfigs),
 ] as const;
 
 export type AdminApi = ApiOf<typeof adminRouteParts>;

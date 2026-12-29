@@ -28,6 +28,7 @@ import type {
     EventsApi,
     EmailTemplatesApi,
     EvidenceApi,
+    EquipmentApi,
     IdentityApi,
     InspectionPrefsApi,
     InspectionRequestsApi,
@@ -194,6 +195,7 @@ export interface Api {
     inspectionTypes:    ReturnType<typeof hc<InspectionTypesApi>>;
     emailTemplates:     ReturnType<typeof hc<EmailTemplatesApi>>;
     evidence:           ReturnType<typeof hc<EvidenceApi>>;
+    equipment:          ReturnType<typeof hc<EquipmentApi>>;
     identity:           ReturnType<typeof hc<IdentityApi>>;
     inspectionPrefs:    ReturnType<typeof hc<InspectionPrefsApi>>;
     inspectionRequests: ReturnType<typeof hc<InspectionRequestsApi>>;
@@ -303,6 +305,7 @@ export function createApi(context: LoadContext, opts: CreateApiOptions = {}): Ap
         inspectionTypes:    mk<InspectionTypesApi>(MOUNT.inspectionTypes),
         emailTemplates:     mk<EmailTemplatesApi>(MOUNT.emailTemplates),
         evidence:           mk<EvidenceApi>(MOUNT.evidence),
+        equipment:          mk<EquipmentApi>(MOUNT.equipment),
         identity:           mk<IdentityApi>(MOUNT.identity),
         inspectionPrefs:    mk<InspectionPrefsApi>(MOUNT.inspectionPrefs),
         inspectionRequests: mk<InspectionRequestsApi>(MOUNT.inspectionRequests),
