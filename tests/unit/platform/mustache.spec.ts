@@ -34,6 +34,12 @@ describe('renderTemplate', () => {
             .toBe('x');
     });
 
+    it('substitutes the equipment serial attribute', () => {
+        expect(renderTemplate('{{brand}} {{model}} (serial {{serial}})', { brand: 'Acme', model: 'WH-50', serial: 'S123' }))
+            .toBe('Acme WH-50 (serial S123)');
+        expect(listUnresolved('serial {{serial}}', {})).toEqual(['serial']);
+    });
+
     it('does not recurse into substituted values (no infinite loop)', () => {
         expect(renderTemplate('{{a}}', { a: '{{b}}', b: 'oops' }))
             .toBe('{{b}}');

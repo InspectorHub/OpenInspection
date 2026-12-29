@@ -2,7 +2,7 @@
  * Minimal Mustache-style `{{var}}` substitution.
  *
  * Used to render structured defect fields (location, trade, deadline,
- * timeframe) and item attributes (brand, year, model) into canned-comment
+ * timeframe) and item attributes (brand, year, model, serial) into canned-comment
  * prose. Intentionally tiny — no helpers, no partials, no escaping,
  * no recursion. Unresolved (missing / null / undefined) variables stay as
  * their literal `{{key}}` token so the publish-readiness gate can detect
