@@ -204,3 +204,42 @@ export function writeEquipmentSession(key: string, entry: EquipmentCheckSessionE
 export function clearEquipmentSessionCache(): void {
   sessionCache.clear();
 }
+
+/**
+ * Reading the recognized equipment fields: a field reference is either the
+ * attribute itself or its id, and a recorded value may be text, a number,
+ * or absent. Structural types keep this module free of the recognition
+ * contract the panel imports.
+ */
+export function equipmentFieldId(
+  field: { id: string } | string | undefined,
+): string | undefined {
+  if (!field) return undefined;
+  return typeof field === "string" ? field : field.id;
+}
+
+export function equipmentFieldType(
+  field: { id: string; type?: string } | string | undefined,
+  attributes: readonly { id: string; type?: string }[],
+): string | undefined {
+  if (!field) return undefined;
+  if (typeof field !== "string") return field.type;
+  return attributes.find((a) => a.id === field)?.type;
+}
+
+export function equipmentTextValue(value: string | number | null | undefined): string {
+  if (value === null || value === undefined) return "";
+  return String(value).trim();
+}
+
+export function equipmentNumberValue(value: string | number | null | undefined): number | undefined {
+  const parsed = typeof value === "number" ? value : Number(equipmentTextValue(value));
+  return Number.isFinite(parsed) && equipmentTextValue(value) !== "" ? parsed : undefined;
+}
+
+export function equipmentToday(): string {
+  const now = new Date();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${now.getFullYear()}-${month}-${day}`;
+}

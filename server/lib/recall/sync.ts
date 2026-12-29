@@ -47,45 +47,31 @@
  * record `last_error`, and do not advance any cursor. The next daily tick
  * (or an admin trigger) retries from the same place.
  */
-import { and, eq, isNull, lt, or, sql } from 'drizzle-orm';
-import {
-    recalls, recallModels, recallManufacturers, recallSyncState,
-    type RecallSyncStateRow,
-} from '../db/schema/recall';
+import { and, eq, sql } from 'drizzle-orm';
+import { recalls, type RecallSyncStateRow } from '../db/schema/recall';
 import type { AppDrizzle } from '../route-helpers';
 import { logger } from '../logger';
-import { extractRecall, type ExtractedRecall } from './extract';
+import { extractRecall } from './extract';
 import {
     fetchCpscText, parseCpscText, MAX_PAYLOAD_BYTES, type FetchFn,
 } from './cpsc';
+import { buildRecallRows, upsertRows } from './sync-rows';
+import {
+    RECALL_SOURCE, claimLock, ensureState, parseContinuation, readSyncState,
+    refreshRecordCount, releaseLock, type SyncContinuation,
+} from './sync-state';
 
-const RECALL_SOURCE = 'cpsc' as const;
+export { buildRecallRows, readSyncState };
+export type { SyncContinuation };
+
 /** No new record starts after this much measured CPU in one invocation. */
 const DEFAULT_BUDGET_MS = 6;
 /** Hard record cap per chunk: D1 subrequest headroom under the Free limit. */
 export const MAX_RECORDS_PER_CHUNK = 40;
-const LOCK_TTL_MS = 5 * 60 * 1000;
 const OVERLAP_MS = 2 * 24 * 60 * 60 * 1000;
 const RECONCILE_INTERVAL_MS = 30 * 24 * 60 * 60 * 1000;
 /** CPSC corpus begins 1973; backfill/reconcile walks start there. */
 const WALK_START_MS = Date.UTC(1973, 0, 1);
-
-export interface SyncContinuation {
-    kind: 'incremental' | 'backfill' | 'reconcile';
-    /** Current window [startMs, endMs] being read. */
-    startMs: number;
-    endMs: number;
-    /** Records of the current window already processed (window is re-fetched per chunk). */
-    offset: number;
-    /** Walk window size in months, adapted to payload size (backfill/reconcile). */
-    windowMonths: number;
-    /** Incremental only: cursor value to store when the whole window completes. */
-    finalCursorMs?: number | undefined;
-    /** Incremental only: end of the whole window when it was split for size. */
-    overallEndMs?: number | undefined;
-    /** Reconcile only: source ids the source still lists, accumulated over the walk. */
-    seenIds?: string[] | undefined;
-}
 
 export interface SyncChunkResult {
     /** Equipment-relevant notices upserted in this chunk. */
@@ -111,141 +97,6 @@ export interface SyncDeps {
     clock?: () => number;
     budgetMs?: number;
     maxRecords?: number;
-}
-
-/** Deterministic row id shared by seed and sync: `<source>:<source_id>`. */
-function recallRowId(sourceId: string): string {
-    return `${RECALL_SOURCE}:${sourceId}`;
-}
-
-export function buildRecallRows(extracted: ExtractedRecall, nowMs: number) {
-    const id = recallRowId(extracted.sourceId);
-    return {
-        recall: {
-            id,
-            source: RECALL_SOURCE,
-            sourceId: extracted.sourceId,
-            recallNumber: extracted.recallNumber,
-            recallDate: extracted.recallDateMs === null ? null : new Date(extracted.recallDateMs),
-            title: extracted.title,
-            hazard: extracted.hazard,
-            remedy: extracted.remedy,
-            consumerContact: extracted.consumerContact,
-            url: extracted.url,
-            productsJson: JSON.stringify(extracted.products),
-            manufacturersJson: JSON.stringify(extracted.manufacturerNames),
-            serialRangesJson: JSON.stringify(extracted.serialScope),
-            rawJson: JSON.stringify(extracted.raw),
-            withdrawn: false,
-            createdAt: new Date(nowMs),
-            updatedAt: new Date(nowMs),
-        },
-        models: extracted.models.map((m) => ({
-            id: `${id}:${m.kind}:${m.normalized}`,
-            recallId: id,
-            modelNormalized: m.normalized,
-            modelRaw: m.raw,
-            matchKind: m.kind,
-        })),
-        manufacturers: extracted.manufacturerAliases.map((alias) => ({
-            id: `${id}:${alias}`,
-            recallId: id,
-            manufacturerNormalized: alias,
-        })),
-    };
-}
-
-/**
- * Run statements as one D1 batch when the driver supports it (production),
- * sequentially otherwise (better-sqlite3 in unit tests has no batch). One
- * batch per record keeps a record's recall/models/manufacturers atomic and
- * counts as one D1 subrequest.
- */
-async function runBatch(db: AppDrizzle, statements: unknown[]): Promise<void> {
-    const maybeBatch = (db as { batch?: (s: unknown[]) => Promise<unknown> }).batch;
-    if (typeof maybeBatch === 'function') {
-        await maybeBatch.call(db, statements);
-        return;
-    }
-    for (const statement of statements) await statement;
-}
-
-async function upsertRows(
-    db: AppDrizzle, rows: ReturnType<typeof buildRecallRows>,
-): Promise<void> {
-    const update: Record<string, unknown> = { ...rows.recall };
-    delete update.id;
-    delete update.createdAt;
-    const statements: unknown[] = [
-        db.insert(recalls).values(rows.recall).onConflictDoUpdate({
-            target: [recalls.source, recalls.sourceId],
-            set: update,
-        }),
-        db.delete(recallModels).where(eq(recallModels.recallId, rows.recall.id)),
-        db.delete(recallManufacturers).where(eq(recallManufacturers.recallId, rows.recall.id)),
-    ];
-    if (rows.models.length > 0) statements.push(db.insert(recallModels).values(rows.models));
-    if (rows.manufacturers.length > 0) statements.push(db.insert(recallManufacturers).values(rows.manufacturers));
-    await runBatch(db, statements);
-}
-
-export async function readSyncState(db: AppDrizzle): Promise<RecallSyncStateRow | null> {
-    const rows = await db.select().from(recallSyncState)
-        .where(eq(recallSyncState.source, RECALL_SOURCE)).limit(1);
-    return rows[0] ?? null;
-}
-
-async function ensureState(db: AppDrizzle, nowMs: number): Promise<RecallSyncStateRow> {
-    await db.insert(recallSyncState).values({
-        source: RECALL_SOURCE, recordCount: 0, updatedAt: new Date(nowMs),
-    }).onConflictDoNothing();
-    const state = await readSyncState(db);
-    if (!state) throw new Error('recall sync state row could not be created');
-    return state;
-}
-
-/**
- * Claim the sync lock by compare-and-swap: the update only lands where the
- * lock is absent, expired, or already ours. Two triggers racing (cron tick
- * plus an admin click) therefore produce one worker and one polite no-op,
- * never two writers interleaving continuation state.
- */
-async function claimLock(db: AppDrizzle, token: string, nowMs: number): Promise<boolean> {
-    const claimed = await db.update(recallSyncState).set({
-        lockToken: token,
-        lockExpiresAt: new Date(nowMs + LOCK_TTL_MS),
-        updatedAt: new Date(nowMs),
-    }).where(and(
-        eq(recallSyncState.source, RECALL_SOURCE),
-        or(
-            isNull(recallSyncState.lockToken),
-            lt(recallSyncState.lockExpiresAt, new Date(nowMs)),
-            eq(recallSyncState.lockToken, token),
-        ),
-    )).returning({ source: recallSyncState.source });
-    return claimed.length > 0;
-}
-
-async function releaseLock(
-    db: AppDrizzle, token: string, patch: Partial<RecallSyncStateRow>, nowMs: number,
-): Promise<RecallSyncStateRow | null> {
-    await db.update(recallSyncState).set({
-        ...patch, lockToken: null, lockExpiresAt: null, updatedAt: new Date(nowMs),
-    }).where(and(
-        eq(recallSyncState.source, RECALL_SOURCE),
-        eq(recallSyncState.lockToken, token),
-    ));
-    return readSyncState(db);
-}
-
-function parseContinuation(state: RecallSyncStateRow): SyncContinuation | null {
-    if (!state.continuationJson) return null;
-    try {
-        const parsed = JSON.parse(state.continuationJson) as SyncContinuation;
-        if (parsed && typeof parsed.startMs === 'number' && typeof parsed.endMs === 'number') return parsed;
-    } catch { /* fall through: a corrupt continuation restarts from state, below */ }
-    logger.warn('recall sync continuation was unreadable; restarting from sync state', {});
-    return null;
 }
 
 function addMonths(ms: number, months: number): number {
@@ -304,12 +155,6 @@ export async function recallSyncDue(db: AppDrizzle, nowMs: number): Promise<bool
     if (nowMs - state.lastSuccessAt.getTime() >= 20 * 60 * 60 * 1000) return true;
     return state.lastReconciledAt === null
         || nowMs - state.lastReconciledAt.getTime() >= RECONCILE_INTERVAL_MS;
-}
-
-async function refreshRecordCount(db: AppDrizzle): Promise<number> {
-    const rows = await db.select({ n: sql<number>`count(*)` }).from(recalls)
-        .where(and(eq(recalls.source, RECALL_SOURCE), eq(recalls.withdrawn, false)));
-    return Number(rows[0]?.n ?? 0);
 }
 
 /**

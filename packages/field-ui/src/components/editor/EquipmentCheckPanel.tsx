@@ -12,7 +12,12 @@ import {
   buildEquipmentComment,
   chooseEquipmentCategory,
   equipmentCommentPrechecked,
+  equipmentFieldId,
+  equipmentFieldType,
+  equipmentNumberValue,
   equipmentSessionKey,
+  equipmentTextValue,
+  equipmentToday,
   readEquipmentSession,
   writeEquipmentSession,
   type EquipmentCategoryLike,
@@ -95,37 +100,6 @@ export interface EquipmentCheckPanelProps {
 
 const CHECK_TIMEOUT_MS = 10_000;
 
-function fieldId(field: ItemAttribute | string | undefined): string | undefined {
-  if (!field) return undefined;
-  return typeof field === "string" ? field : field.id;
-}
-
-function fieldType(
-  field: ItemAttribute | string | undefined,
-  attributes: ItemAttribute[],
-): string | undefined {
-  if (!field) return undefined;
-  if (typeof field !== "string") return field.type;
-  return attributes.find((a) => a.id === field)?.type;
-}
-
-function textValue(value: string | number | null | undefined): string {
-  if (value === null || value === undefined) return "";
-  return String(value).trim();
-}
-
-function numberValue(value: string | number | null | undefined): number | undefined {
-  const parsed = typeof value === "number" ? value : Number(textValue(value));
-  return Number.isFinite(parsed) && textValue(value) !== "" ? parsed : undefined;
-}
-
-function today(): string {
-  const now = new Date();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  return `${now.getFullYear()}-${month}-${day}`;
-}
-
 export function EquipmentCheckPanel(props: EquipmentCheckPanelProps) {
   const {
     inspectionId,
@@ -152,13 +126,13 @@ export function EquipmentCheckPanel(props: EquipmentCheckPanelProps) {
     () => recognize(attributes, values),
     [attributes, values],
   );
-  const brand = textValue(recognized.values.brand);
-  const model = textValue(recognized.values.model);
-  const serial = textValue(recognized.values.serial);
-  const fdNumber = textValue(recognized.values.fdNumber);
+  const brand = equipmentTextValue(recognized.values.brand);
+  const model = equipmentTextValue(recognized.values.model);
+  const serial = equipmentTextValue(recognized.values.serial);
+  const fdNumber = equipmentTextValue(recognized.values.fdNumber);
   const equipmentType =
-    textValue(recognized.values.equipmentType) || inferType(itemLabel, sectionTitle);
-  const manufactureYear = numberValue(recognized.values.year);
+    equipmentTextValue(recognized.values.equipmentType) || inferType(itemLabel, sectionTitle);
+  const manufactureYear = equipmentNumberValue(recognized.values.year);
 
   const input: EquipmentRecallInput = {
     brand,
@@ -282,7 +256,7 @@ export function EquipmentCheckPanel(props: EquipmentCheckPanelProps) {
         storeEntry(keyAtStart, {
           ...readEquipmentSession(keyAtStart),
           result: answer,
-          checkedDate: today(),
+          checkedDate: equipmentToday(),
         });
       } else {
         setError({ key: keyAtStart, message: answer.error || m.editor_equipment_check_failed() });
@@ -332,17 +306,17 @@ export function EquipmentCheckPanel(props: EquipmentCheckPanelProps) {
   const currentYear = new Date().getFullYear();
   const recordedYear =
     manufactureYear ??
-    (numberValue(recognized.values.age) !== undefined
-      ? currentYear - (numberValue(recognized.values.age) as number)
+    (equipmentNumberValue(recognized.values.age) !== undefined
+      ? currentYear - (equipmentNumberValue(recognized.values.age) as number)
       : undefined);
   const useYear = (year: number) => {
-    const id = fieldId(targetField);
+    const id = equipmentFieldId(targetField);
     if (!id || !onItemAttribute || readOnly) return;
     const value = yearField ? year : currentYear - year;
     onItemAttribute(
       itemId,
       id,
-      fieldType(targetField, attributes) === "number" ? value : String(value),
+      equipmentFieldType(targetField, attributes) === "number" ? value : String(value),
     );
   };
   const canUseYear = Boolean(targetField && onItemAttribute && !readOnly);
