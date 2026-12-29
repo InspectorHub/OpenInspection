@@ -127,13 +127,33 @@ describe("appliance families", () => {
   it("Whirlpool family: year character + week, 30-year letter cycle", () => {
     const dual = decode({ brand: "Whirlpool", serial: "CX1212345", equipmentType: "washer" });
     expect(dual.status).toBe("multiple");
-    expect(dual.candidates).toEqual([{ year: 2020, week: 12 }, { year: 1990, week: 12 }]);
+    // CX1212345 also reads as two factory letters + year digit 1 (2011,
+    // week 21); both readings are offered, neither picked silently.
+    expect(dual.candidates).toEqual([
+      { year: 2020, week: 12 }, { year: 2011, week: 21 }, { year: 1990, week: 12 },
+    ]);
+    expect(dual.confidence).toBe("low");
     expect(decode({ brand: "Maytag", serial: "C51212345", equipmentType: "washer" }).candidates)
       .toEqual([{ year: 2015, week: 12 }]);
     expect(decode({ brand: "KitchenAid", serial: "HRG121234", equipmentType: "dishwasher" }).candidates)
       .toEqual([{ year: 1997, week: 12 }]);
     expect(decode({ brand: "Amana", serial: "CA1212345", equipmentType: "refrigerator" }).candidates)
-      .toEqual([{ year: 2021, week: 12 }, { year: 1991, week: 12 }]);
+      .toEqual([{ year: 2021, week: 12 }, { year: 2011, week: 21 }, { year: 1991, week: 12 }]);
+  });
+
+  it("Whirlpool two-letter prefix: both readings, and single-reading controls", () => {
+    const both = decode({ brand: "KitchenAid", serial: "HR5121234", equipmentType: "dishwasher" });
+    expect(both.status).toBe("multiple");
+    expect(both.candidates).toEqual([{ year: 2015, week: 12 }, { year: 2005, week: 51 }]);
+    expect(both.confidence).toBe("low");
+    expect(both.explanation).toContain("reads two ways");
+    // Second letter is not a year letter: only the two-factory-letter
+    // digit reading parses.
+    expect(decode({ brand: "Whirlpool", serial: "HZ5121234", equipmentType: "washer" }).candidates)
+      .toEqual([{ year: 2015, week: 12 }]);
+    // Digit reading's week is invalid (61): only the year-letter reading.
+    expect(decode({ brand: "Whirlpool", serial: "HR1611234", equipmentType: "washer" }).candidates)
+      .toEqual([{ year: 2005, week: 16 }]);
   });
 
   it("Frigidaire/Electrolux: year digit + week, decade candidates", () => {
@@ -176,7 +196,7 @@ describe("appliance families", () => {
 
   it("Kenmore: routed by model prefix to the original manufacturer", () => {
     expect(decode({ brand: "Kenmore", model: "106.51133210", serial: "CX1212345", equipmentType: "refrigerator" }).candidates)
-      .toEqual([{ year: 2020, week: 12 }, { year: 1990, week: 12 }]);
+      .toEqual([{ year: 2020, week: 12 }, { year: 2011, week: 21 }, { year: 1990, week: 12 }]);
     expect(decode({ brand: "Kenmore", model: "253.7041341", serial: "AB51234567", equipmentType: "refrigerator" }).candidates[0])
       .toEqual({ year: 2025, week: 12 });
     expect(decode({ brand: "Kenmore", model: "362.723254", serial: "AA123456", equipmentType: "range" }).candidates)
@@ -242,5 +262,58 @@ describe("ambiguous brands and failure modes", () => {
     // water-heater rules instead of refusing outright.
     expect(decode({ brand: "Rheem", serial: "A23151234", equipmentType: "refrigerator" }).candidates.length)
       .toBeGreaterThan(0);
+  });
+
+  it("GE serials missing a date character do not fabricate a year", () => {
+    expect(decode({ brand: "GE", serial: "L", equipmentType: "refrigerator" }).status)
+      .toBe("undecodable");
+    expect(decode({ brand: "GE", serial: "", equipmentType: "refrigerator" }).status)
+      .toBe("undecodable");
+    expect(decode({ brand: "GE", serial: "A", equipmentType: "freezer" }).candidates)
+      .toEqual([]);
+  });
+
+  it("freezer and oven route through appliance serial decoding", () => {
+    expect(decode({ brand: "GE", serial: "AA123456", equipmentType: "freezer" }).candidates)
+      .toEqual([{ year: 2025, month: 1 }, { year: 2013, month: 1 }]);
+    expect(decode({ brand: "GE", serial: "AA123456", equipmentType: "oven" }).candidates)
+      .toEqual([{ year: 2025, month: 1 }, { year: 2013, month: 1 }]);
+  });
+
+  it("a non-matching FD field falls back to the serial FD code", () => {
+    expect(decode({ brand: "Bosch", fdNumber: "9405", serial: "FD9405" }).candidates)
+      .toEqual([{ year: 2014, month: 5 }]);
+    const neither = decode({ brand: "Bosch", fdNumber: "9405", serial: "123456789" });
+    expect(neither.status).toBe("undecodable");
+    expect(neither.explanation).toContain("FD number");
+  });
+
+  it("brand names colliding with Object.prototype do not throw", () => {
+    const result = decode({ brand: "Constructor", serial: "123456" });
+    expect(result.status).toBe("unsupported_brand");
+    expect(decode({ brand: "toString", serial: "123456" }).status).toBe("unsupported_brand");
+  });
+
+  it("fallback downgrades confidence and names the stated type on every branch", () => {
+    const inCategory = decode({ brand: "Trane", serial: "1612ABCDEF", equipmentType: "furnace" });
+    const fallback = decode({ brand: "Trane", serial: "1612ABCDEF", equipmentType: "refrigerator" });
+    expect(inCategory.confidence).toBe("medium");
+    expect(fallback.confidence).toBe("low");
+    expect(fallback.explanation).toContain("refrigerator equipment");
+
+    // Both Rheem fallback rules agree; the explanation must not claim the
+    // equipment type was not given, and confidence stays downgraded.
+    const agree = decode({ brand: "Rheem", serial: "A23151234", equipmentType: "refrigerator" });
+    expect(agree.candidates).toEqual([{ year: 2015, week: 23 }]);
+    expect(agree.confidence).toBe("low");
+    expect(agree.explanation).not.toContain("was not given");
+    expect(agree.explanation).toContain("refrigerator equipment");
+
+    // Fallback rules disagreeing: wording names the stated type too.
+    const disagree = decode({ brand: "Rheem", serial: "0615B2318", equipmentType: "refrigerator" });
+    expect(disagree.status).toBe("multiple");
+    expect(disagree.confidence).toBe("low");
+    expect(disagree.explanation).toContain("refrigerator equipment");
+    expect(disagree.explanation).not.toContain("give the equipment type");
   });
 });

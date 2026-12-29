@@ -80,6 +80,8 @@ function categoryOf(equipmentType: string | undefined): Category | undefined {
     case "hvac":
       return "hvac";
     case "refrigerator":
+    case "freezer":
+    case "oven":
     case "dishwasher":
     case "range":
     case "washer":
@@ -126,7 +128,14 @@ function toResult(p: Parsed, now: Date, note?: string): SerialDecodeResult | und
 
 export function decodeSerialAge(input: SerialDecodeInput): SerialDecodeResult {
   const now = input.now ?? new Date();
-  const brandKey = normalizeBrand(BRAND_ALIASES[normalizeBrand(input.brand ?? "")] ?? input.brand ?? "");
+  // Own-property lookup only: brand "Constructor" normalizes to
+  // "constructor", and a plain-object lookup would return the inherited
+  // Object constructor instead of no alias.
+  const aliasKey = normalizeBrand(input.brand ?? "");
+  const brandKey = normalizeBrand(
+    (Object.hasOwn(BRAND_ALIASES, aliasKey) ? BRAND_ALIASES[aliasKey] : undefined)
+      ?? input.brand ?? "",
+  );
   const routes = ROUTES.get(brandKey);
   if (!routes) {
     return {
@@ -146,6 +155,7 @@ export function decodeSerialAge(input: SerialDecodeInput): SerialDecodeResult {
   // under an HVAC item, say): fall back to the brand's other rules rather
   // than refusing, and say so in the explanation at reduced confidence.
   const fellBack = category !== undefined && inCategory.length === 0;
+  const statedType = (input.equipmentType ?? "").toLowerCase().replace(/[\s-]+/g, " ");
   const applicable = fellBack ? routes : inCategory;
 
   const attempts = applicable
@@ -155,7 +165,9 @@ export function decodeSerialAge(input: SerialDecodeInput): SerialDecodeResult {
     .filter((a): a is { parsed: Parsed; result: SerialDecodeResult } => a.result !== undefined);
 
   if (attempts.length === 0) {
-    const needsFd = applicable.some((r) => r.id === "bosch-appliance") && !clean(input.fdNumber);
+    const needsFd = applicable.some((r) => r.id === "bosch-appliance")
+      || (applicable.some((r) => r.id === "kenmore-appliance")
+        && clean(input.model).startsWith("630"));
     const needsModel = applicable.some((r) => r.id === "kenmore-appliance") && !clean(input.model);
     return {
       status: "undecodable",
@@ -175,8 +187,8 @@ export function decodeSerialAge(input: SerialDecodeInput): SerialDecodeResult {
     if (fellBack) {
       return {
         ...result,
-        confidence: result.confidence === "high" ? "medium" : result.confidence,
-        explanation: `${result.explanation} No serial rule is known for this brand as ${category?.replace("_", " ")} equipment; decoded with the brand's other rule.`,
+        confidence: downgrade(result.confidence),
+        explanation: `${result.explanation} No serial rule is known for this brand as ${statedType} equipment; decoded with the brand's other rule.`,
       };
     }
     if (!category && routes.length > 1) {
@@ -197,10 +209,14 @@ export function decodeSerialAge(input: SerialDecodeInput): SerialDecodeResult {
     (a) => JSON.stringify(a.result.candidates) === JSON.stringify(attempts[0].result.candidates),
   );
   if (same) {
+    // Agreement does not cancel the fallback: when the stated type had no
+    // rule, say so (the type WAS given) and keep the downgrade.
     return {
       ...attempts[0].result,
-      confidence: "medium",
-      explanation: `${attempts[0].result.explanation} Equipment type was not given, but every matching rule agrees.`,
+      confidence: fellBack ? downgrade(attempts[0].result.confidence) : "medium",
+      explanation: fellBack
+        ? `${attempts[0].result.explanation} No serial rule is known for this brand as ${statedType} equipment; every matching rule agrees.`
+        : `${attempts[0].result.explanation} Equipment type was not given, but every matching rule agrees.`,
     };
   }
   return {
@@ -208,6 +224,8 @@ export function decodeSerialAge(input: SerialDecodeInput): SerialDecodeResult {
     candidates: merged,
     confidence: "low",
     ...(attempts[0].result.ruleId ? { ruleId: attempts[0].result.ruleId } : {}),
-    explanation: `This brand uses different serial rules by equipment type and more than one matched; give the equipment type to narrow it down. ${attempts.map((a) => a.result.explanation).join(" ")}`,
+    explanation: fellBack
+      ? `No serial rule is known for this brand as ${statedType} equipment, and its other rules matched differently. ${attempts.map((a) => a.result.explanation).join(" ")}`
+      : `This brand uses different serial rules by equipment type and more than one matched; give the equipment type to narrow it down. ${attempts.map((a) => a.result.explanation).join(" ")}`,
   };
 }

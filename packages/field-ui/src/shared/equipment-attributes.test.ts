@@ -79,6 +79,16 @@ describe("inferEquipmentType", () => {
     expect(inferEquipmentType("Clothes Dryer")).toBe("dryer");
     expect(inferEquipmentType("Microwave")).toBe("microwave");
     expect(inferEquipmentType("Kitchen Appliances")).toBe("appliance");
+    // Explicit names beat generic aliases, and freezer/oven keep the
+    // recall library's distinct categories.
+    expect(inferEquipmentType("Hot Water Boiler")).toBe("boiler");
+    expect(inferEquipmentType("Hot Water")).toBe("water_heater");
+    expect(inferEquipmentType("Freezer")).toBe("freezer");
+    expect(inferEquipmentType("Chest Freezer")).toBe("freezer");
+    expect(inferEquipmentType("Wall Oven")).toBe("oven");
+    expect(inferEquipmentType("Oven")).toBe("oven");
+    expect(inferEquipmentType("Laundry Dryer")).toBe("dryer");
+    expect(inferEquipmentType("Laundry")).toBe("washer");
     expect(inferEquipmentType("HVAC System")).toBe("hvac");
   });
 

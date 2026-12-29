@@ -73,6 +73,8 @@ export type EquipmentType =
   | "heat_pump"
   | "boiler"
   | "refrigerator"
+  | "freezer"
+  | "oven"
   | "dishwasher"
   | "range"
   | "washer"
@@ -92,18 +94,25 @@ export function inferEquipmentType(label: string, sectionTitle?: string): string
   return matchEquipmentType(label) ?? (sectionTitle ? matchEquipmentType(sectionTitle) : undefined);
 }
 
+// Explicit appliance names win over generic aliases: a hot-water boiler is
+// a boiler (not a water heater), a laundry dryer is a dryer (not a washer),
+// and freezer/oven stay distinct because the recall library files notices
+// under those exact categories.
 const TYPE_PATTERNS: [EquipmentType, RegExp][] = [
+  ["boiler", /\bboiler\b/],
   ["water_heater", /\b(water\s*heater|tankless|hot\s*water)\b/],
   ["heat_pump", /\bheat\s*pump\b/],
   ["furnace", /\bfurnace\b/],
   ["air_conditioner", /\b(air\s*condition\w*|condenser|a\/?c\s*unit|cooling\s*unit)\b/],
-  ["boiler", /\bboiler\b/],
-  ["refrigerator", /\b(refrigerator|fridge|freezer)\b/],
+  ["refrigerator", /\b(refrigerator|fridge)\b/],
+  ["freezer", /\bfreezer\b/],
   ["dishwasher", /\bdishwasher\b/],
   ["microwave", /\bmicrowave\b/],
-  ["range", /\b(range|stove|oven|cooktop)\b/],
-  ["washer", /\b(washer|washing\s*machine|laundry)\b/],
+  ["range", /\b(range|stove|cooktop)\b/],
+  ["oven", /\boven\b/],
+  ["washer", /\b(washer|washing\s*machine)\b/],
   ["dryer", /\bdryer\b/],
+  ["washer", /\blaundry\b/],
   ["hvac", /\b(hvac|heating|cooling|air\s*handler|ductwork)\b/],
   ["appliance", /\bappliances?\b/],
 ];

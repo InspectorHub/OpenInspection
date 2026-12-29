@@ -24,6 +24,8 @@ export interface Parsed {
 
 /** Month letters A-M skipping I: A=1 ... H=8, J=9, K=10, L=11, M=12. */
 function monthLetter(ch: string): number | undefined {
+  // indexOf("") is 0: a missing character must not decode as January.
+  if (ch.length !== 1) return undefined;
   const idx = "ABCDEFGHJKLM".indexOf(ch);
   return idx >= 0 ? idx + 1 : undefined;
 }
@@ -170,8 +172,11 @@ export const PARSERS: Record<string, (serial: string, input: SerialDecodeInput) 
   },
   "ge-appliance": (s, input) => {
     const seq = "ADFGHLMRSTVZ"; // 12 letters; A = 2013/2025, Z = 2012/2024
-    const monthIdx = seq.indexOf(s[0] ?? "");
-    const yearIdx = seq.indexOf(s[1] ?? "");
+    // Both date characters must be present: indexOf("") is 0, so a missing
+    // year character would otherwise fabricate a year.
+    if (s.length < 2) return undefined;
+    const monthIdx = seq.indexOf(s[0]);
+    const yearIdx = seq.indexOf(s[1]);
     if (monthIdx < 0 || yearIdx < 0) return undefined;
     const nowYear = (input.now ?? new Date()).getFullYear();
     let newest = 2013 + yearIdx;
@@ -180,24 +185,59 @@ export const PARSERS: Record<string, (serial: string, input: SerialDecodeInput) 
     return parsed("ge-appliance", [{ year: newest, month: monthIdx + 1 }, { year: newest - 12, month: monthIdx + 1 }], "GE-family serials use a month letter plus a year letter that repeats every 12 years, so two cycles are shown.");
   },
   "whirlpool-appliance": (s) => {
-    let rest: string;
-    if (/^[A-Z]\d/.test(s) || /^[A-Z][A-Z]\d/.test(s)) rest = s.slice(1);
-    else if (/^[A-Z]{2}[A-Z]\d/.test(s)) rest = s.slice(2);
-    else return undefined;
-    const yearChar = rest[0];
-    const week = +rest.slice(1, 3);
-    if (!validWeek(week)) return undefined;
-    if (/\d/.test(yearChar)) {
-      return parsed("whirlpool-appliance", [{ year: 2010 + +yearChar, week }], "Whirlpool-family serials carry a year character then week after the factory letter; digits are 2010-2019.");
+    // Year-letter candidates for one reading, or undefined when the letter
+    // is not a year letter. Digits are handled by the callers below.
+    const letterYears = (yearChar: string): number[] | undefined => {
+      const cycle: Record<string, number> = { X: 2020, A: 2021, B: 2022, C: 2023, D: 2024, E: 2025, F: 2026 };
+      if (yearChar in cycle) return [cycle[yearChar], cycle[yearChar] - 30];
+      const legacy = "GHJKLMNPRSTWY"; // G = 1997 ... Y = 2009
+      const idx = legacy.indexOf(yearChar);
+      return idx < 0 ? undefined : [1997 + idx];
+    };
+    const digitResult = (rest: string) => parsed(
+      "whirlpool-appliance",
+      [{ year: 2010 + +rest[0], week: +rest.slice(1, 3) }],
+      "Whirlpool-family serials carry a year character then week after the factory letter; digits are 2010-2019.",
+    );
+    const letterResult = (yearChar: string, week: number) => {
+      const years = letterYears(yearChar);
+      if (!years) return undefined;
+      const cyclic = years.length > 1;
+      return parsed(
+        "whirlpool-appliance",
+        years.map((year) => ({ year, week })),
+        cyclic
+          ? "Whirlpool-family year letters X and A-F repeat on a 30-year cycle, so both cycles are shown."
+          : "Whirlpool-family year letters G-Y are 1997-2009, followed by the week.",
+      );
+    };
+    if (/^[A-Z]\d/.test(s)) {
+      return validWeek(+s.slice(2, 4)) ? digitResult(s.slice(1)) : undefined;
     }
-    const cycle: Record<string, number> = { X: 2020, A: 2021, B: 2022, C: 2023, D: 2024, E: 2025, F: 2026 };
-    if (yearChar in cycle) {
-      return parsed("whirlpool-appliance", [{ year: cycle[yearChar], week }, { year: cycle[yearChar] - 30, week }], "Whirlpool-family year letters X and A-F repeat on a 30-year cycle, so both cycles are shown.");
+    if (/^[A-Z]{2}\d/.test(s)) {
+      // Two letters then a digit is genuinely ambiguous: one factory
+      // letter + a year letter + week, or two factory letters + a year
+      // digit + week. Offer every reading that parses instead of
+      // silently picking the year-letter one.
+      const letterWeek = +s.slice(2, 4);
+      const letter = validWeek(letterWeek) ? letterResult(s[1], letterWeek) : undefined;
+      const digitWeek = +s.slice(3, 5);
+      const digit = s.length >= 5 && validWeek(digitWeek) ? digitResult(s.slice(2)) : undefined;
+      if (letter && digit) {
+        return parsed(
+          "whirlpool-appliance",
+          [...digit.candidates, ...letter.candidates],
+          "This serial reads two ways: one factory letter plus a year letter, or two factory letters plus a year digit. Both readings are shown.",
+          "low",
+        );
+      }
+      return letter ?? digit;
     }
-    const legacy = "GHJKLMNPRSTWY"; // G = 1997 ... Y = 2009
-    const idx = legacy.indexOf(yearChar);
-    if (idx < 0) return undefined;
-    return parsed("whirlpool-appliance", [{ year: 1997 + idx, week }], "Whirlpool-family year letters G-Y are 1997-2009, followed by the week.");
+    if (/^[A-Z]{3}\d/.test(s)) {
+      const week = +s.slice(3, 5);
+      return validWeek(week) ? letterResult(s[2], week) : undefined;
+    }
+    return undefined;
   },
   "frigidaire-appliance": (s, input) => {
     if (s.length !== 10) return undefined;
@@ -227,9 +267,15 @@ export const PARSERS: Record<string, (serial: string, input: SerialDecodeInput) 
       : "Samsung year letters repeat about every 20 years, so both cycles are shown.", unverified2026 ? "low" : undefined);
   },
   "bosch-appliance": (s, input) => {
-    const fd = clean(input.fdNumber) || (s.startsWith("FD") ? s : "");
-    const m = /^FD(\d{2})(\d{2})/.exec(fd);
-    if (!m || !validMonth(+m[2])) return undefined;
+    // Try the FD field first, then an FD code carried in the serial: a
+    // non-matching FD field (a bare "9405", say) must not hide a valid
+    // serial FD code.
+    let m: RegExpExecArray | null = null;
+    for (const candidate of [clean(input.fdNumber), s.startsWith("FD") ? s : ""]) {
+      const match = /^FD(\d{2})(\d{2})/.exec(candidate);
+      if (match && validMonth(+match[2])) { m = match; break; }
+    }
+    if (!m) return undefined;
     const yy = +m[1];
     const year = yy <= 6 ? 2020 + yy : 1920 + yy;
     return parsed("bosch-appliance", [{ year, month: +m[2] }], "Bosch-family age comes from the FD number: first two digits plus 1920 (00-06 are the 2020s), last two are the month.");
