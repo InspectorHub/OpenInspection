@@ -329,4 +329,22 @@ describe("EquipmentCheckPanel — results and comment proposals", () => {
     expect(screen.getByText("No recalls found")).toBeTruthy();
     expect(run).toHaveBeenCalledTimes(1);
   });
+
+  it("renders a notice with null number, date and url, with no link and no null text", async () => {
+    renderPanel({
+      answer: {
+        ok: true,
+        tier: "recall",
+        dataAsOf: "2026-12-28",
+        stale: false,
+        notices: [{ ...NOTICE, number: null, date: null, url: null }],
+      },
+    });
+    fireEvent.click(checkButton());
+    expect(await screen.findByText("Acme Water Heaters Recalled")).toBeTruthy();
+    expect(screen.getByText("Model match")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /view cpsc notice/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /view cpsc notice/i })).toBeNull();
+    expect(document.body.textContent).not.toContain("null");
+  });
 });

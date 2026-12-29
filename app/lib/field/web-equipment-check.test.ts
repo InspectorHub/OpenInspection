@@ -116,4 +116,30 @@ describe("createWebEquipmentCheck", () => {
       ),
     ).toEqual({ ok: false, error: "Session expired" });
   });
+
+  it("accepts a notice whose number, date and url are null, as the API schema allows", async () => {
+    const notice = { ...NOTICE, number: null, date: null, url: null, hazard: null, remedy: null };
+    const result = await run(async () =>
+      json({ success: true, data: { tier: "recall", dataAsOf: "2026-12-29", stale: false, notices: [notice] } }),
+    );
+    expect(result).toEqual({
+      ok: true,
+      tier: "recall",
+      dataAsOf: "2026-12-29",
+      stale: false,
+      notices: [{ id: "n1", number: null, title: NOTICE.title, date: null, url: null, match: "model" }],
+    });
+  });
+
+  it("still fails closed when a nullable notice field carries the wrong type", async () => {
+    for (const notice of [
+      { ...NOTICE, number: 26101 },
+      { ...NOTICE, date: { day: 15 } },
+      { ...NOTICE, url: ["https://example.invalid"] },
+    ]) {
+      expect(await run(async () =>
+        json({ ok: true, tier: "recall", dataAsOf: "2026-12-28", stale: false, notices: [notice] }),
+      )).toEqual({ ok: false, error: EQUIPMENT_CHECK_UNAVAILABLE });
+    }
+  });
 });

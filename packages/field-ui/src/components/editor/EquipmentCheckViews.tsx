@@ -150,19 +150,23 @@ export function EquipmentResultView({
   onToggleProposal: (checked: boolean) => void;
 }) {
   const dataDate = equipmentDataDate(result.dataAsOf);
-  const noticeLink = (notice: EquipmentRecallNotice) =>
-    openUrl ? (
+  const noticeLink = (notice: EquipmentRecallNotice) => {
+    // The url is nullable in the host contract; a notice without one
+    // simply offers no link.
+    if (!notice.url) return null;
+    const url = notice.url;
+    return openUrl ? (
       <Button
         variant="link"
         size="sm"
-        onClick={() => openUrl(notice.url)}
+        onClick={() => openUrl(url)}
         className="h-auto min-h-11 px-0 py-0 text-[12px]"
       >
         {m.editor_equipment_view_notice()}
       </Button>
     ) : (
       <a
-        href={notice.url}
+        href={url}
         target="_blank"
         rel="noopener noreferrer"
         className="inline-flex min-h-11 items-center text-[12px] font-bold text-ih-primary-text underline"
@@ -170,6 +174,7 @@ export function EquipmentResultView({
         {m.editor_equipment_view_notice()}
       </a>
     );
+  };
 
   return (
     <div className="space-y-2">
@@ -207,8 +212,9 @@ export function EquipmentResultView({
             <li key={notice.id} className="space-y-0.5">
               <p className="text-[13px] font-bold text-ih-fg-1">{notice.title}</p>
               <p className="text-[12px] text-ih-fg-3">
-                {notice.number} · {equipmentDataDate(notice.date) ?? notice.date} ·{" "}
-                {matchLabel(notice)}
+                {[notice.number, equipmentDataDate(notice.date), matchLabel(notice)]
+                  .filter((part): part is string => Boolean(part))
+                  .join(" · ")}
               </p>
               {notice.hazard && (
                 <p className="text-[12px] text-ih-fg-2">

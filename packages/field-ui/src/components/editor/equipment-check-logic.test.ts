@@ -117,6 +117,20 @@ describe("buildEquipmentComment", () => {
     expect(comment).toContain("may apply");
     expect(comment).toContain("Verify applicability with the manufacturer");
   });
+
+  it("quotes a notice with null number, date and url without printing null", () => {
+    const { comment } = buildEquipmentComment({
+      tier: "recall",
+      brand: "Acme",
+      model: "WH-50",
+      notices: [{ ...NOTICE, number: null, date: null, url: null, hazard: undefined, remedy: undefined }],
+      dataAsOf: "2026-12-28",
+      checkedDate: "2026-12-29",
+    });
+    expect(comment).toContain("Acme Water Heaters Recalled");
+    expect(comment).not.toContain("null");
+    expect(comment).not.toContain("Recall ,");
+  });
 });
 
 describe("proposal defaults and input identity", () => {

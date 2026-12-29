@@ -92,10 +92,18 @@ export function equipmentDataDate(value: string | null | undefined): string | nu
 }
 
 function noticeLine(notice: EquipmentRecallNotice): string {
-  const parts = [`${notice.title} (Recall ${notice.number}, ${equipmentDataDate(notice.date) ?? notice.date})`];
+  // Number, date and url are nullable in the host contract: quote what
+  // the notice carries and omit the rest, never the word "null".
+  const reference = [
+    notice.number ? `Recall ${notice.number}` : null,
+    equipmentDataDate(notice.date),
+  ].filter((part): part is string => part !== null);
+  const parts = [
+    reference.length > 0 ? `${notice.title} (${reference.join(", ")})` : notice.title,
+  ];
   if (notice.hazard) parts.push(`Hazard: ${notice.hazard}`);
   if (notice.remedy) parts.push(`Remedy: ${notice.remedy}`);
-  parts.push(notice.url);
+  if (notice.url) parts.push(notice.url);
   return parts.join(". ");
 }
 
