@@ -112,6 +112,7 @@ function renderPanel(opts: {
   noResource?: boolean;
   answer?: EquipmentRecallResult;
   customDefects?: CustomDefect[];
+  defectCategories?: typeof CATEGORIES;
 } = {}) {
   const run = vi.fn(async () => opts.answer ?? resultFor("none"));
   const onItemAttribute = vi.fn();
@@ -130,7 +131,7 @@ function renderPanel(opts: {
     attributes: opts.attributes ?? ATTRIBUTES,
     values: opts.values ?? VALUES,
     customDefects: opts.customDefects ?? [],
-    defectCategories: CATEGORIES,
+    defectCategories: opts.defectCategories ?? CATEGORIES,
     onItemAttribute,
     onAddCustomDefect,
     onToggleCustomDefect,
@@ -346,5 +347,20 @@ describe("EquipmentCheckPanel — results and comment proposals", () => {
     expect(screen.queryByRole("link", { name: /view cpsc notice/i })).toBeNull();
     expect(screen.queryByRole("button", { name: /view cpsc notice/i })).toBeNull();
     expect(document.body.textContent).not.toContain("null");
+  });
+
+  it("offers no no-recalls comment when every category drives the summary", async () => {
+    const { onAddCustomDefect } = renderPanel({
+      answer: resultFor("none"),
+      defectCategories: [
+        { id: "cat-safe-9", name: "safety", drivesSummary: true },
+        { id: "cat-urgent", name: "Urgent", drivesSummary: true },
+      ],
+    });
+    fireEvent.click(checkButton());
+    expect(await screen.findByText("No recalls found")).toBeTruthy();
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.getByText(/every defect category drives the report summary/i)).toBeTruthy();
+    expect(onAddCustomDefect).not.toHaveBeenCalled();
   });
 });

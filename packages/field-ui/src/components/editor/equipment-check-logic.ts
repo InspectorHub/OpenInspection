@@ -50,7 +50,10 @@ function drivesSummary(category: EquipmentCategoryLike): boolean {
  * category the comment falls back to the tenant's default defect category:
  * its Recommendation row when it has one, else its first non-driving row,
  * else its first row. A "no recalls found" comment never takes the safety
- * category: it is not a finding and must not drive the summary.
+ * category: it is not a finding and must not drive the summary. When every
+ * tenant category drives the summary there is nowhere honest to file it,
+ * so this answers null and the panel offers no such comment at all —
+ * filing it under a driving category would put a clean bill in the summary.
  *
  * With no tenant categories at all, the built-in Recommendation name is the
  * custom-defect default everywhere else in the editor (`makeCustomDefect`),
@@ -59,7 +62,7 @@ function drivesSummary(category: EquipmentCategoryLike): boolean {
 export function chooseEquipmentCategory(
   categories: readonly EquipmentCategoryLike[] | undefined,
   tier: "recall" | "possible" | "none",
-): ChosenEquipmentCategory {
+): ChosenEquipmentCategory | null {
   const rows = categories ?? [];
   if (tier !== "none") {
     const safety = rows.find(
@@ -70,18 +73,25 @@ export function chooseEquipmentCategory(
   const recommendation = rows.find(
     (c) => c.name.trim().toLowerCase() === "recommendation",
   );
-  if (recommendation) {
+  if (recommendation && (tier !== "none" || !drivesSummary(recommendation))) {
     return {
       id: recommendation.id,
       name: recommendation.name,
       drivesSummary: drivesSummary(recommendation),
     };
   }
-  const fallback = rows.find((c) => !drivesSummary(c)) ?? rows[0];
-  if (fallback) {
-    return { id: fallback.id, name: fallback.name, drivesSummary: drivesSummary(fallback) };
+  const nonDriving = rows.find((c) => !drivesSummary(c));
+  if (nonDriving) {
+    return { id: nonDriving.id, name: nonDriving.name, drivesSummary: false };
   }
-  return { id: "recommendation", name: "Recommendation", drivesSummary: false };
+  if (rows.length === 0) {
+    return { id: "recommendation", name: "Recommendation", drivesSummary: false };
+  }
+  // A recall or possible recall still files under the tenant's first
+  // category; a no-recalls comment does not file at all.
+  if (tier === "none") return null;
+  const fallback = rows[0];
+  return { id: fallback.id, name: fallback.name, drivesSummary: drivesSummary(fallback) };
 }
 
 /** The date part of an ISO date/datetime, or the value as it came. */

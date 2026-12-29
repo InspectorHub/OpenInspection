@@ -231,6 +231,11 @@ export function EquipmentResultView({
           ))}
         </ul>
       )}
+      {proposal && !category && canPropose && (
+        <p className="text-[12px] text-ih-fg-3">
+          {m.editor_equipment_no_comment_category()}
+        </p>
+      )}
       {proposal && category && canPropose && (
         <CannedCommentRow
           title={proposal.title}

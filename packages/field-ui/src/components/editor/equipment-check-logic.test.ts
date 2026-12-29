@@ -68,6 +68,39 @@ describe("chooseEquipmentCategory", () => {
       drivesSummary: false,
     });
   });
+  it("offers no category for a no-recalls comment when every tenant category drives the summary", () => {
+    expect(
+      chooseEquipmentCategory(
+        [
+          { id: "cat-safe-9", name: "safety", drivesSummary: true },
+          { id: "cat-urgent", name: "Urgent", drivesSummary: true },
+        ],
+        "none",
+      ),
+    ).toBeNull();
+    // A Recommendation row that drives the summary is not a refuge either.
+    expect(
+      chooseEquipmentCategory(
+        [{ id: "cat-rec", name: "recommendation", drivesSummary: true }],
+        "none",
+      ),
+    ).toBeNull();
+    // A category with no flag drives, mirroring the report side.
+    expect(chooseEquipmentCategory([{ id: "cat-x", name: "General" }], "none")).toBeNull();
+    // No tenant categories at all keeps the built-in non-driving default.
+    expect(chooseEquipmentCategory([], "none")).toEqual({
+      id: "recommendation",
+      name: "Recommendation",
+      drivesSummary: false,
+    });
+    // A recall still files under a driving category in the same tenant.
+    expect(
+      chooseEquipmentCategory(
+        [{ id: "cat-urgent", name: "Urgent", drivesSummary: true }],
+        "recall",
+      )?.id,
+    ).toBe("cat-urgent");
+  });
 });
 
 describe("buildEquipmentComment", () => {
