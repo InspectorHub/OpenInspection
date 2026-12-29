@@ -847,7 +847,7 @@ Match a nameplate against the locally synced CPSC recall library (major applianc
 Recall library sync state: last success (or seed snapshot) date, publish cursor, stored notice count, last error, stale flag. **Roles:** `owner`, `manager`
 
 #### `POST /api/admin/recall-sync/run`
-Run one bounded sync chunk now instead of waiting for the daily job. Idempotent: triggering while a sync holds the lock returns current state unchanged. **Roles:** `owner`, `manager`
+Run one bounded sync chunk now instead of waiting for the daily job. Idempotent: triggering while a sync holds the lock returns current state unchanged. The response carries the post-chunk state plus `processed`, `examined`, `elapsedMs` (measured synchronous CPU for the chunk), `more`, `locked` and `error`. **Roles:** `owner`, `manager`
 
 ---
 

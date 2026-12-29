@@ -62,7 +62,6 @@ import {
 } from './sync-state';
 
 export { buildRecallRows, readSyncState };
-export type { SyncContinuation };
 
 /** No new record starts after this much measured CPU in one invocation. */
 const DEFAULT_BUDGET_MS = 6;

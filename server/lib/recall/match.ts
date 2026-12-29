@@ -28,7 +28,15 @@ import {
 import type { SerialScope } from './extract';
 import { readSyncState } from './sync';
 
+/**
+ * @declarationEmit Exported so the emitted `.d.ts` can NAME it: it is the
+ * `tier` type of the exported `RecallCheckResult`.
+ */
 export type RecallTier = 'recall' | 'possible' | 'none' | 'quiet' | 'unavailable';
+/**
+ * @declarationEmit Exported so the emitted `.d.ts` can NAME it: it is the
+ * `match` type of `RecallNotice` in the exported `RecallCheckResult`.
+ */
 export type NoticeMatch = 'model' | 'model_family' | 'brand';
 
 export interface RecallCheckInput {
@@ -39,6 +47,10 @@ export interface RecallCheckInput {
     manufactureYear?: number | undefined;
 }
 
+/**
+ * @declarationEmit Exported so the emitted `.d.ts` can NAME it: it is the
+ * element type of `notices` in the exported `RecallCheckResult`.
+ */
 export interface RecallNotice {
     id: string;
     number: string | null;

@@ -68,7 +68,6 @@ export interface ExtractedRecall {
     sourceId: string;
     recallNumber: string | null;
     recallDateMs: number | null;
-    lastPublishMs: number | null;
     title: string;
     hazard: string | null;
     remedy: string | null;
@@ -379,7 +378,6 @@ export function extractRecall(record: CpscRecord): ExtractedRecall | null {
         sourceId: String(record.RecallID),
         recallNumber: record.RecallNumber?.trim() || null,
         recallDateMs: parseCpscDate(record.RecallDate),
-        lastPublishMs: parseCpscDate(record.LastPublishDate),
         title: record.Title.trim(),
         hazard: joinNames(record.Hazards),
         remedy: joinNames(record.Remedies),

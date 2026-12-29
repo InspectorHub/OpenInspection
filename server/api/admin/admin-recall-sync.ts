@@ -99,6 +99,7 @@ app.openapi(runRecallSyncRoute, async (c) => {
             state: summarize(result.state, Date.now()),
             processed: result.processed,
             examined: result.examined,
+            elapsedMs: Math.round(result.elapsedMs * 100) / 100,
             more: result.more,
             locked: result.locked,
             error: result.error,
