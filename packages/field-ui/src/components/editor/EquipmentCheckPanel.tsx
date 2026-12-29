@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Button } from "@core/shared-ui";
+import { Button, useActionLatch } from "@core/shared-ui";
 import { useFieldDataSource } from "../../context";
 import { useReadOnly } from "../../read-only";
 import type { EquipmentRecallInput, EquipmentRecallResult } from "../../data-source-types";
@@ -286,7 +286,16 @@ export function EquipmentCheckPanel(props: EquipmentCheckPanelProps) {
     }
   }
 
+  // Same-frame guard for the manual toggle, like runCheck's: two clicks
+  // in one frame meet the latch before customDefects can reflect the
+  // first add, so the comment is added once, not twice.
+  const toggleLatch = useActionLatch(false);
+
   function toggleProposal(checked: boolean) {
+    toggleLatch(() => applyProposalToggle(checked));
+  }
+
+  function applyProposalToggle(checked: boolean) {
     if (!proposal || !category || !entry || readOnly) return;
     if (checked) {
       if (keptDefect) onToggleCustomDefect?.(keptDefect.id, true);

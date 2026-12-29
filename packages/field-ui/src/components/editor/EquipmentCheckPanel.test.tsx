@@ -405,4 +405,16 @@ describe("EquipmentCheckPanel — results and comment proposals", () => {
     expect(onAddCustomDefect).toHaveBeenCalledTimes(2);
     expect(onAddCustomDefect.mock.calls[1][0].title).toBe("Possible recall: Acme WH-50");
   });
+
+  it("adds the proposal once for two checkbox clicks in the same frame", async () => {
+    const { onAddCustomDefect } = renderPanel({ answer: resultFor("possible") });
+    fireEvent.click(checkButton());
+    expect(await screen.findByText("Possible recall")).toBeTruthy();
+    const box = screen.getByRole("checkbox") as HTMLInputElement;
+    act(() => {
+      box.click();
+      box.click();
+    });
+    expect(onAddCustomDefect).toHaveBeenCalledTimes(1);
+  });
 });
