@@ -8608,8 +8608,8 @@
           "notNull": false,
           "autoincrement": false
         },
-        "withdrawn": {
-          "name": "withdrawn",
+        "is_withdrawn": {
+          "name": "is_withdrawn",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,

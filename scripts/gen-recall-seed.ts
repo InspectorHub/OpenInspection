@@ -108,7 +108,7 @@ async function main(): Promise<void> {
     const recallColumns = [
         'id', 'source', 'source_id', 'recall_number', 'recall_date', 'title',
         'hazard', 'remedy', 'consumer_contact', 'url', 'products_json',
-        'manufacturers_json', 'serial_ranges_json', 'raw_json', 'withdrawn',
+        'manufacturers_json', 'serial_ranges_json', 'raw_json', 'is_withdrawn',
         'created_at', 'updated_at',
     ];
     const modelRows: Array<Array<string | number | boolean | Date | null>> = [];
@@ -120,7 +120,7 @@ async function main(): Promise<void> {
         lines.push(insertStatement('recalls', recallColumns, [[
             r.id, r.source, r.sourceId, r.recallNumber, r.recallDate, r.title,
             r.hazard, r.remedy, r.consumerContact, r.url, r.productsJson,
-            r.manufacturersJson, r.serialRangesJson, r.rawJson, r.withdrawn,
+            r.manufacturersJson, r.serialRangesJson, r.rawJson, r.isWithdrawn,
             r.createdAt, r.updatedAt,
         ]]));
         for (const m of rows.models) modelRows.push([m.id, m.recallId, m.modelNormalized, m.modelRaw, m.matchKind]);

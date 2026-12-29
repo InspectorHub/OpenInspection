@@ -297,10 +297,10 @@ export async function runRecallSyncChunk(deps: SyncDeps): Promise<SyncChunkResul
                 // clears withdrawn) as the walk passed them.
                 const seen = new Set(seenIds ?? []);
                 const storedRows = await db.select({ sourceId: recalls.sourceId }).from(recalls)
-                    .where(and(eq(recalls.source, RECALL_SOURCE), eq(recalls.withdrawn, false)));
+                    .where(and(eq(recalls.source, RECALL_SOURCE), eq(recalls.isWithdrawn, false)));
                 const missing = storedRows.map((r) => r.sourceId).filter((id) => !seen.has(id));
                 for (const sourceId of missing) {
-                    await db.update(recalls).set({ withdrawn: true, updatedAt: new Date(nowMs) })
+                    await db.update(recalls).set({ isWithdrawn: true, updatedAt: new Date(nowMs) })
                         .where(and(eq(recalls.source, RECALL_SOURCE), eq(recalls.sourceId, sourceId)));
                 }
                 patch.lastReconciledAt = new Date(nowMs);

@@ -2211,7 +2211,7 @@ neither is left blank. `[more]` marks a column whose source comment runs past
 | `manufacturers_json` | text | NN |  |  | JSON: manufacturer names as published, verbatim. Normalized forms live in recall_manufacturers. |
 | `serial_ranges_json` | text | NN |  |  | JSON: the parsed serial/manufacture-date scope ({serialRanges, serialPrefixes, manufactureFrom, manufactureTo, unrestricted, unparsedSerialScope}). |
 | `raw_json` | text |  |  |  | JSON: the source record, slimmed of fields matching never reads (images, injuries, retailers). |
-| `withdrawn` | integer | NN | `false` |  | The source no longer lists this notice (monthly reconciliation). Excluded from matching, kept for traceability. |
+| `is_withdrawn` | integer | NN | `false` |  | The source no longer lists this notice (monthly reconciliation). Excluded from matching, kept for traceability. |
 | `created_at` | integer | NN |  |  | *Creation time, epoch milliseconds.* |
 | `updated_at` | integer | NN |  |  | *Last write time, epoch milliseconds.* |
 

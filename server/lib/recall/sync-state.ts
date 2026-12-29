@@ -92,6 +92,6 @@ export function parseContinuation(state: RecallSyncStateRow): SyncContinuation |
 
 export async function refreshRecordCount(db: AppDrizzle): Promise<number> {
     const rows = await db.select({ n: sql<number>`count(*)` }).from(recalls)
-        .where(and(eq(recalls.source, RECALL_SOURCE), eq(recalls.withdrawn, false)));
+        .where(and(eq(recalls.source, RECALL_SOURCE), eq(recalls.isWithdrawn, false)));
     return Number(rows[0]?.n ?? 0);
 }

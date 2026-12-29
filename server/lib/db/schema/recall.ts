@@ -86,7 +86,7 @@ export const recalls = sqliteTable('recalls', {
      */
     rawJson: text('raw_json'),
     /** The source no longer lists this notice (monthly reconciliation). Excluded from matching, kept for traceability. */
-    withdrawn: integer('withdrawn', { mode: 'boolean' }).notNull().default(false),
+    isWithdrawn: integer('is_withdrawn', { mode: 'boolean' }).notNull().default(false),
     createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
     updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
 }, (t) => [

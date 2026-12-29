@@ -32,7 +32,7 @@ export function buildRecallRows(extracted: ExtractedRecall, nowMs: number) {
             manufacturersJson: JSON.stringify(extracted.manufacturerNames),
             serialRangesJson: JSON.stringify(extracted.serialScope),
             rawJson: JSON.stringify(extracted.raw),
-            withdrawn: false,
+            isWithdrawn: false,
             createdAt: new Date(nowMs),
             updatedAt: new Date(nowMs),
         },

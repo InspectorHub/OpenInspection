@@ -233,7 +233,7 @@ export async function checkRecalls(
     const rows = await db.select().from(recalls)
         .where(and(
             inArray(recalls.id, [...strength.keys()]),
-            eq(recalls.withdrawn, false),
+            eq(recalls.isWithdrawn, false),
         ))
         .orderBy(desc(recalls.recallDate))
         .limit(MAX_CANDIDATES);

@@ -52,7 +52,7 @@ describe('recall matching', () => {
         brands?: string[];
         types?: string[];
         scope?: Partial<SerialScope>;
-        withdrawn?: boolean;
+        isWithdrawn?: boolean;
     }) {
         seq++;
         const id = `cpsc:${1000 + seq}`;
@@ -70,7 +70,7 @@ describe('recall matching', () => {
             manufacturersJson: '[]',
             serialRangesJson: JSON.stringify({ ...emptyScope, ...opts.scope }),
             rawJson: null,
-            withdrawn: opts.withdrawn ?? false,
+            isWithdrawn: opts.isWithdrawn ?? false,
             createdAt: new Date(NOW), updatedAt: new Date(NOW),
         });
         for (const model of opts.models ?? []) {
@@ -219,7 +219,7 @@ describe('recall matching', () => {
 
     it('withdrawn notices never match', async () => {
         await setState(NOW - DAY);
-        await notice({ models: [{ normalized: 'ABC1234' }], withdrawn: true });
+        await notice({ models: [{ normalized: 'ABC1234' }], isWithdrawn: true });
         const result = await checkRecalls(db, { brand: 'Acme', model: 'ABC1234' }, NOW);
         expect(result.tier).toBe('none');
     });

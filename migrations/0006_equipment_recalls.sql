@@ -45,7 +45,7 @@ CREATE TABLE `recalls` (
 	`manufacturers_json` text NOT NULL,
 	`serial_ranges_json` text NOT NULL,
 	`raw_json` text,
-	`withdrawn` integer DEFAULT false NOT NULL,
+	`is_withdrawn` integer DEFAULT false NOT NULL,
 	`created_at` integer NOT NULL,
 	`updated_at` integer NOT NULL
 );

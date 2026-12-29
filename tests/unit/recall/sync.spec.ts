@@ -280,7 +280,7 @@ describe('recall sync', () => {
                 title: `Acme Recalls Refrigerators ${id}`, hazard: null, remedy: null,
                 consumerContact: null, url: null, productsJson: '[]',
                 manufacturersJson: '[]', serialRangesJson: '{}', rawJson: null,
-                withdrawn: false, createdAt: new Date(NOW), updatedAt: new Date(NOW),
+                isWithdrawn: false, createdAt: new Date(NOW), updatedAt: new Date(NOW),
             });
         }
         const fetchFn = async (url: string) => {
@@ -298,8 +298,8 @@ describe('recall sync', () => {
         }
         expect(result.more).toBe(false);
         const rows = await db.select().from(recalls).where(eq(recalls.source, 'cpsc'));
-        expect(rows.find((r) => r.sourceId === '42')?.withdrawn).toBe(false);
-        expect(rows.find((r) => r.sourceId === '43')?.withdrawn).toBe(true);
+        expect(rows.find((r) => r.sourceId === '42')?.isWithdrawn).toBe(false);
+        expect(rows.find((r) => r.sourceId === '43')?.isWithdrawn).toBe(true);
         expect((await readSyncState(db))?.lastReconciledAt?.getTime()).toBe(NOW);
     });
 });
