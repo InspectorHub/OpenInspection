@@ -219,13 +219,23 @@ export async function checkRecalls(
         if (!existing || rank[match] > rank[existing]) strength.set(recallId, match);
     };
 
+    // Every candidate lookup joins the notice row and filters withdrawn
+    // notices out BEFORE its cap: filtering after the limit would let
+    // withdrawn rows crowd active hits out of the candidate set and
+    // downgrade the verdict.
+    //
     // Two characters is the shortest notice-stated prefix ("beginning
     // with PB"), so the stored-prefix lookup runs from there; exact
     // models keep their three-character floor.
     if (model.length >= 2) {
         if (model.length >= 3) {
             const exact = await db.select({ recallId: recallModels.recallId }).from(recallModels)
-                .where(and(eq(recallModels.modelNormalized, model), eq(recallModels.matchKind, 'exact')))
+                .innerJoin(recalls, eq(recalls.id, recallModels.recallId))
+                .where(and(
+                    eq(recallModels.modelNormalized, model),
+                    eq(recallModels.matchKind, 'exact'),
+                    eq(recalls.isWithdrawn, false),
+                ))
                 .limit(MAX_CANDIDATES);
             for (const row of exact) note(row.recallId, 'model');
         }
@@ -238,9 +248,11 @@ export async function checkRecalls(
             const family = await db.select({
                 recallId: recallModels.recallId, modelNormalized: recallModels.modelNormalized,
             }).from(recallModels)
+                .innerJoin(recalls, eq(recalls.id, recallModels.recallId))
                 .where(and(
                     gte(recallModels.modelNormalized, model),
                     lt(recallModels.modelNormalized, prefixUpperBound(model)),
+                    eq(recalls.isWithdrawn, false),
                 ))
                 .limit(MAX_CANDIDATES);
             for (const row of family) {
@@ -259,7 +271,11 @@ export async function checkRecalls(
                 modelNormalized: recallModels.modelNormalized,
                 matchKind: recallModels.matchKind,
             }).from(recallModels)
-                .where(inArray(recallModels.modelNormalized, platePrefixes))
+                .innerJoin(recalls, eq(recalls.id, recallModels.recallId))
+                .where(and(
+                    inArray(recallModels.modelNormalized, platePrefixes),
+                    eq(recalls.isWithdrawn, false),
+                ))
                 .limit(MAX_CANDIDATES);
             for (const row of stored) {
                 // Notice-stated prefixes count at any length; an exact model
@@ -275,7 +291,11 @@ export async function checkRecalls(
     if (brand.length >= 2) {
         const brandRows = await db.select({ recallId: recallManufacturers.recallId })
             .from(recallManufacturers)
-            .where(eq(recallManufacturers.manufacturerNormalized, brand))
+            .innerJoin(recalls, eq(recalls.id, recallManufacturers.recallId))
+            .where(and(
+                eq(recallManufacturers.manufacturerNormalized, brand),
+                eq(recalls.isWithdrawn, false),
+            ))
             .limit(MAX_CANDIDATES);
         for (const row of brandRows) note(row.recallId, 'brand');
     }

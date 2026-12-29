@@ -420,4 +420,26 @@ describe('recall matching', () => {
         expect(short.notices[0].match).toBe('model_family');
     });
 
+    it('withdrawn notices cannot crowd active brand hits out of the candidate cap', async () => {
+        await setState(NOW - DAY);
+        for (let i = 0; i < 50; i++) {
+            await notice({ brands: ['acme'], types: ['refrigerator'], isWithdrawn: true });
+        }
+        const activeId = await notice({ brands: ['acme'], types: ['refrigerator'] });
+        const result = await checkRecalls(db,
+            { brand: 'Acme', model: 'UNKNOWN1', equipmentType: 'refrigerator' }, NOW);
+        expect(result.tier).toBe('possible');
+        expect(result.notices.map((n) => n.id)).toContain(activeId);
+    });
+
+    it('withdrawn notices cannot crowd an active exact model out of the candidate cap', async () => {
+        await setState(NOW - DAY);
+        for (let i = 0; i < 50; i++) {
+            await notice({ models: [{ normalized: 'ABC1234' }], isWithdrawn: true });
+        }
+        const activeId = await notice({ models: [{ normalized: 'ABC1234' }] });
+        const result = await checkRecalls(db, { brand: 'Acme', model: 'ABC1234' }, NOW);
+        expect(result.tier).toBe('recall');
+        expect(result.notices.map((n) => n.id)).toContain(activeId);
+    });
 });
