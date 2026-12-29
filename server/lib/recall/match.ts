@@ -87,11 +87,17 @@ type ScopeVerdict = 'in' | 'out' | 'unknown' | 'unrestricted';
 function serialVerdict(scope: SerialScope, serial: string | undefined): ScopeVerdict {
     const prefixRanges = scope.serialPrefixRanges ?? [];
     const hasSerialScope = scope.serialRanges.length > 0 || scope.serialPrefixes.length > 0
-        || prefixRanges.length > 0;
+        || prefixRanges.length > 0 || scope.serialSuffixes.length > 0;
     if (!hasSerialScope) return scope.unparsedSerialScope ? 'unknown' : 'unrestricted';
     if (!serial) return 'unknown';
+    // Part of the restriction is in a form we could not parse. That
+    // remainder could still exclude a serial the parsed part includes,
+    // and could include one the parsed part excludes, so neither a
+    // definite recall nor an exclusion may rest on the parsed part alone.
+    if (scope.unparsedSerialScope) return 'unknown';
     const normalized = normalizeSerial(serial);
     if (scope.serialRanges.some((r) => normalized >= r.from && normalized <= r.to)) return 'in';
+    const hasPrefixScope = scope.serialPrefixes.length > 0 || prefixRanges.length > 0;
     const prefixHit = scope.serialPrefixes.some((p) => normalized.startsWith(p))
         || prefixRanges.some((r) => {
             const opening = normalized.slice(0, r.from.length);
@@ -99,11 +105,8 @@ function serialVerdict(scope: SerialScope, serial: string | undefined): ScopeVer
         });
     const suffixOk = scope.serialSuffixes.length === 0
         || scope.serialSuffixes.some((s) => normalized.endsWith(s));
-    if (prefixHit && suffixOk) return 'in';
-    // A parsed scope that the serial falls outside excludes the notice —
-    // unless the notice ALSO restricts in a form we could not parse, in
-    // which case exclusion would be a guess.
-    return scope.unparsedSerialScope ? 'unknown' : 'out';
+    if (hasPrefixScope ? prefixHit && suffixOk : scope.serialSuffixes.length > 0 && suffixOk) return 'in';
+    return 'out';
 }
 
 function manufactureVerdict(scope: SerialScope, year: number | undefined): ScopeVerdict {
@@ -132,8 +135,11 @@ function combineVerdicts(a: ScopeVerdict, b: ScopeVerdict): ScopeVerdict {
         // contradicts itself (or our parse does). Possible, not a verdict.
         return a === 'in' || b === 'in' ? 'unknown' : 'out';
     }
-    if (a === 'in' || b === 'in') return 'in';
+    // One dimension includes and the other cannot be decided: the
+    // undecidable dimension could still exclude this unit, so the
+    // verdict is possible, never definite.
     if (a === 'unknown' || b === 'unknown') return 'unknown';
+    if (a === 'in' || b === 'in') return 'in';
     return 'unrestricted';
 }
 

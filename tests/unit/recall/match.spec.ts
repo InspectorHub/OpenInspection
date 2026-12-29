@@ -279,7 +279,9 @@ describe('recall matching', () => {
         });
         const inside = await checkRecalls(db,
             { brand: 'GE', model: 'JP3030DJ4BB', serial: 'LT081200Q' }, NOW);
-        expect(inside.tier).toBe('recall');
+        // In the parsed range, but part of the restriction is unparsed:
+        // that remainder could still exclude this unit, so not definite.
+        expect(inside.tier).toBe('possible');
         const outside = await checkRecalls(db,
             { brand: 'GE', model: 'JP3030DJ4BB', serial: 'LT000001Q' }, NOW);
         expect(outside.tier).toBe('possible');
@@ -351,4 +353,35 @@ describe('recall matching', () => {
         expect(result.notices).toHaveLength(10);
         expect(result.notices[0].match).toBe('model');
     });
+    it('serial in range but manufacture window undecidable is possible, not definite', async () => {
+        await setState(NOW - DAY);
+        await notice({
+            models: [{ normalized: 'ABC1234' }],
+            scope: {
+                serialRanges: [{ from: 'LT1000', to: 'LT2000' }],
+                manufactureFrom: '2020-01-01', manufactureTo: '2021-12-31',
+            },
+        });
+        const noYear = await checkRecalls(db,
+            { brand: 'Acme', model: 'ABC1234', serial: 'LT1500' }, NOW);
+        expect(noYear.tier).toBe('possible');
+        const inYear = await checkRecalls(db,
+            { brand: 'Acme', model: 'ABC1234', serial: 'LT1500', manufactureYear: 2020 }, NOW);
+        expect(inYear.tier).toBe('recall');
+    });
+
+    it('an unparsed serial restriction never yields a definite recall', async () => {
+        await setState(NOW - DAY);
+        await notice({
+            models: [{ normalized: 'ABC1234' }],
+            scope: {
+                serialPrefixes: ['LT'],
+                unparsedSerialScope: true,
+            },
+        });
+        const result = await checkRecalls(db,
+            { brand: 'Acme', model: 'ABC1234', serial: 'LT1500' }, NOW);
+        expect(result.tier).toBe('possible');
+    });
+
 });
