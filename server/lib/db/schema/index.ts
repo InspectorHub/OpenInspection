@@ -170,3 +170,9 @@ export {
     tenantDataJobs, importIdMap, importArchives, DATA_JOB_KINDS, DATA_JOB_STATUSES, DATA_JOB_STAGES, DATA_JOB_ERROR_CODES, DATA_JOB_TEXT_MAX_CHARS,
 } from './data-package';
 export type { TenantDataJob, NewTenantDataJob, ImportIdMapRow, NewImportIdMapRow, ImportArchiveRow, NewImportArchiveRow } from './data-package';
+
+// Equipment recall library — public CPSC notices replicated per deployment,
+// seeded by migration, kept current by the daily sync job. Global reference
+// data with no tenant_id, for the reason stated in the file.
+export { recalls, recallModels, recallManufacturers, recallSyncState, RECALL_SOURCES, RECALL_MODEL_KINDS } from './recall';
+export type { RecallRow, NewRecallRow, RecallModelRow, RecallManufacturerRow, RecallSyncStateRow, RecallSource, RecallModelKind } from './recall';

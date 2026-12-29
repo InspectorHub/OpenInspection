@@ -40,6 +40,7 @@ import {
 } from './jobs/integrations';
 import { orphanMediaJob, pendingAttachmentsJob } from './jobs/media';
 import { pushDeliveryJob } from './jobs/push';
+import { recallSyncJob } from './jobs/recall';
 import { statutoryRevisionWatchJob } from './jobs/statutory';
 import { videoUploadSweepJob } from './jobs/video-uploads';
 import type { CronJob } from './types';
@@ -89,4 +90,9 @@ export const CRON_JOBS: CronJob[] = [
     // a notice has to exist before it can be pushed, and on a deployment
     // with no push credentials its probe never reaches an invocation.
     pushDeliveryJob,
+    // Added last: the only job that talks to a public safety-data source.
+    // Daily, chunked adaptively inside its own invocation budget, and on a
+    // seeded deployment its probe is one state-row read that usually
+    // answers "not due" — see jobs/recall.ts.
+    recallSyncJob,
 ];

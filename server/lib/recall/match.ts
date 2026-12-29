@@ -1,0 +1,308 @@
+/**
+ * Recall matching: one nameplate (brand/model/serial/year/type) against the
+ * local library, answered in tiers.
+ *
+ *  - `recall` — the notice names this exact model and the serial/date scope
+ *    either does not restrict or includes this unit.
+ *  - `possible` — a model-family hit, an exact model whose scope cannot be
+ *    decided from the plate (unparsed restriction, or no serial/year to
+ *    test against a parsed one), or a brand hit on the same equipment type.
+ *  - `quiet` — only brand hits, none on this equipment type. Not a finding;
+ *    the UI shows at most a count.
+ *  - `none` — no hits at all. Wording is "no matching notice found as of
+ *    <date>", never "safe".
+ *  - `unavailable` — the library has never synced. No conclusion is offered.
+ *
+ * Candidate retrieval is index-driven and small by construction: exact model
+ * lookup, model-prefix range, stored-prefix IN list, manufacturer lookup —
+ * each capped — then one recall-row fetch for the union. That is what keeps
+ * the HTTP check inside the same 10 ms Free CPU ceiling the sync respects.
+ */
+import { and, desc, eq, gte, inArray, lt } from 'drizzle-orm';
+import { recalls, recallModels, recallManufacturers, type RecallRow } from '../db/schema/recall';
+import type { AppDrizzle } from '../route-helpers';
+import {
+    normalizeBrand, normalizeEquipmentType, normalizeModel, normalizeSerial,
+    type EquipmentType,
+} from './normalize';
+import type { SerialScope } from './extract';
+import { readSyncState } from './sync';
+
+/**
+ * @declarationEmit Exported so the emitted `.d.ts` can NAME it: it is the
+ * `tier` type of the exported `RecallCheckResult`.
+ */
+export type RecallTier = 'recall' | 'possible' | 'none' | 'quiet' | 'unavailable';
+/**
+ * @declarationEmit Exported so the emitted `.d.ts` can NAME it: it is the
+ * `match` type of `RecallNotice` in the exported `RecallCheckResult`.
+ */
+export type NoticeMatch = 'model' | 'model_family' | 'brand';
+
+export interface RecallCheckInput {
+    brand: string;
+    model: string;
+    serial?: string | undefined;
+    equipmentType?: string | undefined;
+    manufactureYear?: number | undefined;
+}
+
+/**
+ * @declarationEmit Exported so the emitted `.d.ts` can NAME it: it is the
+ * element type of `notices` in the exported `RecallCheckResult`.
+ */
+export interface RecallNotice {
+    id: string;
+    number: string | null;
+    title: string;
+    date: string | null;
+    hazard: string | null;
+    remedy: string | null;
+    url: string | null;
+    match: NoticeMatch;
+}
+
+export interface RecallCheckResult {
+    tier: RecallTier;
+    /** ISO timestamp of the last successful sync (or seed snapshot); null when unavailable. */
+    dataAsOf: string | null;
+    /** Last success is over 3 days old: recall/possible still report, "none" must not be offered as a clean bill. */
+    stale: boolean;
+    notices: RecallNotice[];
+}
+
+const MAX_NOTICES = 10;
+const MAX_CANDIDATES = 50;
+const STALE_AFTER_MS = 3 * 24 * 60 * 60 * 1000;
+/**
+ * Shortest shared prefix that counts as a model family. Below this, prefix
+ * collisions are brand-series noise ("GE", "RF"), not a family. Explicit
+ * notice-stated prefixes (match_kind='prefix') are exempt: the notice itself
+ * defined the family, however short ("beginning with PB").
+ */
+const MIN_FAMILY_PREFIX = 5;
+
+type ScopeVerdict = 'in' | 'out' | 'unknown' | 'unrestricted';
+
+function serialVerdict(scope: SerialScope, serial: string | undefined): ScopeVerdict {
+    const prefixRanges = scope.serialPrefixRanges ?? [];
+    const hasSerialScope = scope.serialRanges.length > 0 || scope.serialPrefixes.length > 0
+        || prefixRanges.length > 0;
+    if (!hasSerialScope) return scope.unparsedSerialScope ? 'unknown' : 'unrestricted';
+    if (!serial) return 'unknown';
+    const normalized = normalizeSerial(serial);
+    if (scope.serialRanges.some((r) => normalized >= r.from && normalized <= r.to)) return 'in';
+    const prefixHit = scope.serialPrefixes.some((p) => normalized.startsWith(p))
+        || prefixRanges.some((r) => {
+            const opening = normalized.slice(0, r.from.length);
+            return opening.length === r.from.length && opening >= r.from && opening <= r.to;
+        });
+    const suffixOk = scope.serialSuffixes.length === 0
+        || scope.serialSuffixes.some((s) => normalized.endsWith(s));
+    if (prefixHit && suffixOk) return 'in';
+    // A parsed scope that the serial falls outside excludes the notice —
+    // unless the notice ALSO restricts in a form we could not parse, in
+    // which case exclusion would be a guess.
+    return scope.unparsedSerialScope ? 'unknown' : 'out';
+}
+
+function manufactureVerdict(scope: SerialScope, year: number | undefined): ScopeVerdict {
+    // Separate windows when the notice stated disjoint groups; the
+    // outermost span alone would count the gap between groups as
+    // covered. Older stored scopes carry only the single span.
+    const windows = scope.manufactureWindows && scope.manufactureWindows.length > 0
+        ? scope.manufactureWindows
+        : (scope.manufactureFrom && scope.manufactureTo
+            ? [{ from: scope.manufactureFrom, to: scope.manufactureTo }]
+            : []);
+    if (windows.length === 0) return 'unrestricted';
+    if (year === undefined) return 'unknown';
+    const covered = windows.some((w) => {
+        const fromYear = Number(w.from.slice(0, 4));
+        const toYear = Number(w.to.slice(0, 4));
+        return Number.isInteger(fromYear) && Number.isInteger(toYear)
+            && year >= fromYear && year <= toYear;
+    });
+    return covered ? 'in' : 'out';
+}
+
+function combineVerdicts(a: ScopeVerdict, b: ScopeVerdict): ScopeVerdict {
+    if (a === 'out' || b === 'out') {
+        // One dimension excludes, the other includes: the plate data
+        // contradicts itself (or our parse does). Possible, not a verdict.
+        return a === 'in' || b === 'in' ? 'unknown' : 'out';
+    }
+    if (a === 'in' || b === 'in') return 'in';
+    if (a === 'unknown' || b === 'unknown') return 'unknown';
+    return 'unrestricted';
+}
+
+interface ClassifiedNotice {
+    row: RecallRow;
+    match: NoticeMatch;
+    /** recall = definite, possible = needs a human, quiet = brand-only off-type, excluded = scope rules it out. */
+    level: 'recall' | 'possible' | 'quiet' | 'excluded';
+}
+
+/** Pure tier classification for one candidate notice. */
+function classifyNotice(
+    row: RecallRow,
+    match: NoticeMatch,
+    input: { serial?: string | undefined; manufactureYear?: number | undefined; equipmentType: EquipmentType | null },
+): ClassifiedNotice {
+    if (match === 'brand') {
+        let types: string[];
+        try {
+            const products = JSON.parse(row.productsJson) as Array<{ equipmentTypes?: string[] }>;
+            types = [...new Set(products.flatMap((p) => p.equipmentTypes ?? []))];
+        } catch { types = []; }
+        const sameType = input.equipmentType !== null && types.includes(input.equipmentType);
+        return { row, match, level: sameType ? 'possible' : 'quiet' };
+    }
+    if (match === 'model_family') {
+        return { row, match, level: 'possible' };
+    }
+    let scope: SerialScope;
+    try {
+        scope = JSON.parse(row.serialRangesJson) as SerialScope;
+    } catch {
+        return { row, match, level: 'possible' };
+    }
+    const verdict = combineVerdicts(
+        serialVerdict(scope, input.serial),
+        manufactureVerdict(scope, input.manufactureYear),
+    );
+    if (verdict === 'out') return { row, match, level: 'excluded' };
+    if (verdict === 'unknown') return { row, match, level: 'possible' };
+    return { row, match, level: 'recall' };
+}
+
+/** Exclusive upper bound for a prefix range scan over [A-Z0-9] strings. */
+function prefixUpperBound(prefix: string): string {
+    return `${prefix.slice(0, -1)}${String.fromCharCode(prefix.charCodeAt(prefix.length - 1) + 1)}`;
+}
+
+export async function checkRecalls(
+    db: AppDrizzle, input: RecallCheckInput, nowMs: number,
+): Promise<RecallCheckResult> {
+    const state = await readSyncState(db);
+    if (!state || state.lastSuccessAt === null) {
+        return { tier: 'unavailable', dataAsOf: null, stale: false, notices: [] };
+    }
+    const dataAsOf = state.lastSuccessAt.toISOString();
+    const stale = nowMs - state.lastSuccessAt.getTime() > STALE_AFTER_MS;
+
+    const model = normalizeModel(input.model);
+    const brand = normalizeBrand(input.brand);
+    const equipmentType = normalizeEquipmentType(input.equipmentType);
+
+    // match strength per recall id: model > model_family > brand.
+    const strength = new Map<string, NoticeMatch>();
+    const note = (recallId: string, match: NoticeMatch) => {
+        const rank = { model: 3, model_family: 2, brand: 1 } as const;
+        const existing = strength.get(recallId);
+        if (!existing || rank[match] > rank[existing]) strength.set(recallId, match);
+    };
+
+    if (model.length >= 3) {
+        const exact = await db.select({ recallId: recallModels.recallId }).from(recallModels)
+            .where(and(eq(recallModels.modelNormalized, model), eq(recallModels.matchKind, 'exact')))
+            .limit(MAX_CANDIDATES);
+        for (const row of exact) note(row.recallId, 'model');
+
+        // Stored models the plate model extends, and stored prefixes of it:
+        // "JP3030" on the plate vs "JP3030DJ4BB" in the notice, and the
+        // reverse. Range scan for the first, IN list of plate prefixes for
+        // the second — both index lookups, no table scan.
+        if (model.length >= MIN_FAMILY_PREFIX) {
+            const family = await db.select({
+                recallId: recallModels.recallId, modelNormalized: recallModels.modelNormalized,
+            }).from(recallModels)
+                .where(and(
+                    gte(recallModels.modelNormalized, model),
+                    lt(recallModels.modelNormalized, prefixUpperBound(model)),
+                ))
+                .limit(MAX_CANDIDATES);
+            for (const row of family) {
+                if (row.modelNormalized !== model) note(row.recallId, 'model_family');
+            }
+        }
+        const platePrefixes: string[] = [];
+        for (let len = 2; len < model.length; len++) platePrefixes.push(model.slice(0, len));
+        if (platePrefixes.length > 0) {
+            const stored = await db.select({
+                recallId: recallModels.recallId,
+                modelNormalized: recallModels.modelNormalized,
+                matchKind: recallModels.matchKind,
+            }).from(recallModels)
+                .where(inArray(recallModels.modelNormalized, platePrefixes))
+                .limit(MAX_CANDIDATES);
+            for (const row of stored) {
+                // Notice-stated prefixes count at any length; an exact model
+                // that is merely a prefix of the plate model needs the
+                // family-length guard.
+                if (row.matchKind === 'prefix' || row.modelNormalized.length >= MIN_FAMILY_PREFIX) {
+                    note(row.recallId, 'model_family');
+                }
+            }
+        }
+    }
+
+    if (brand.length >= 2) {
+        const brandRows = await db.select({ recallId: recallManufacturers.recallId })
+            .from(recallManufacturers)
+            .where(eq(recallManufacturers.manufacturerNormalized, brand))
+            .limit(MAX_CANDIDATES);
+        for (const row of brandRows) note(row.recallId, 'brand');
+    }
+
+    if (strength.size === 0) {
+        return { tier: 'none', dataAsOf, stale, notices: [] };
+    }
+
+    // Fetch the whole candidate union, with no date-based limit: the
+    // union is already bounded by the four capped lookups above, and
+    // truncating it by notice date here would discard an older exact
+    // match behind newer brand-only notices before classification and
+    // strength sorting ever see it.
+    const rows = await db.select().from(recalls)
+        .where(and(
+            inArray(recalls.id, [...strength.keys()]),
+            eq(recalls.isWithdrawn, false),
+        ))
+        .orderBy(desc(recalls.recallDate));
+
+    const classified = rows
+        .map((row) => classifyNotice(row, strength.get(row.id) ?? 'brand', {
+            serial: input.serial,
+            manufactureYear: input.manufactureYear,
+            equipmentType,
+        }))
+        .filter((c) => c.level !== 'excluded');
+
+    const levelRank = { recall: 0, possible: 1, quiet: 2 } as const;
+    classified.sort((a, b) => levelRank[a.level as keyof typeof levelRank]
+        - levelRank[b.level as keyof typeof levelRank]);
+
+    const tier: RecallTier = classified.some((c) => c.level === 'recall')
+        ? 'recall'
+        : classified.some((c) => c.level === 'possible')
+            ? 'possible'
+            : classified.length > 0 ? 'quiet' : 'none';
+
+    return {
+        tier,
+        dataAsOf,
+        stale,
+        notices: classified.slice(0, MAX_NOTICES).map((c) => ({
+            id: c.row.id,
+            number: c.row.recallNumber,
+            title: c.row.title,
+            date: c.row.recallDate ? c.row.recallDate.toISOString().slice(0, 10) : null,
+            hazard: c.row.hazard,
+            remedy: c.row.remedy,
+            url: c.row.url,
+            match: c.match,
+        })),
+    };
+}

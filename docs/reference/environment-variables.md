@@ -15,6 +15,7 @@ This reference lists names declared by the committed Wrangler configuration and 
 | `APP_NAME` | Optional | Worker environment type | Deployment binding or Worker context |
 | `BROWSER` | Optional | Worker environment type | Deployment binding or Worker context |
 | `CORS_ALLOWED_ORIGINS` | Optional | Worker environment type | Deployment binding or Worker context |
+| `CRON_QUEUE` | Optional | Worker environment type | Deployment binding or Worker context |
 | `DB` | Required | Worker environment type | Deployment binding or Worker context |
 | `DISABLE_RATE_LIMIT` | Optional | Worker environment type | Deployment binding or Worker context |
 | `DO_JURISDICTION` | Optional | Worker environment type | Deployment binding or Worker context |

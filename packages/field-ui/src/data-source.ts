@@ -8,6 +8,8 @@ import type { DecodeImage } from './decode-image';
 import type {
   AiAssistInput,
   AiAssistResult,
+  EquipmentRecallInput,
+  EquipmentRecallResult,
   CommercialPresets,
   CompliancePanelData,
   CostItemsListing,
@@ -276,6 +278,13 @@ export interface FieldResources {
    * an `assist` spends a metered AI call.
    */
   aiAssist?: { run(input: AiAssistInput): Promise<AiAssistResult> };
+  /**
+   * The equipment recall check against the host's recall data. Never rejects:
+   * every failure answers `{ ok: false, error }`. The caller owns the
+   * same-frame guard. Absent means the host cannot check recalls (offline
+   * native hosts leave it out): the panel then offers age decoding only.
+   */
+  equipmentCheck?: { run(input: EquipmentRecallInput): Promise<EquipmentRecallResult> };
   /**
    * The pre-publish check. `check` never rejects: `null` means the host could not answer (a failed or
    * unreadable read), and the caller then goes on to the publish dialog rather than blocking on a flaky

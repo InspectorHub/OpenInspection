@@ -7,6 +7,7 @@ import { createWebUrls } from "./web-urls";
 import { webIsOnline, webNotify, webOnOnlineChange } from "./web-env";
 import { createWebExecute, type WebExecute } from "./web-transport";
 import { createWebAiAssist } from "./web-ai-assist";
+import { createWebEquipmentCheck } from "./web-equipment-check";
 import { createWebCommentsLibrary } from "./web-comments-library";
 import { createWebCostItems } from "./web-cost-items";
 import { createWebItemTags } from "./web-item-tags";
@@ -101,6 +102,7 @@ export function createWebFieldDataSource(parts: WebDataSourceParts): FieldDataSo
             costItems: createWebCostItems(),
             itemTags: createWebItemTags(),
             aiAssist: createWebAiAssist(),
+            equipmentCheck: createWebEquipmentCheck(),
             templateSearch: createWebTemplateSearch(),
             repairItems: createWebRepairItems(),
             mediaPool: createWebMediaPool(),

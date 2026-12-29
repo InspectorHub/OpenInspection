@@ -10,7 +10,8 @@ import { ThemeSegmentControl } from "~/components/sidebar/ThemeSegmentControl";
 import { textInputSize } from "~/lib/text-input-width";
 import { TemplatePropertyTypePanel } from "~/components/template/TemplatePropertyTypePanel";
 import { m } from "~/paraglide/messages";
-import type { PropertyType } from "~/components/template/types";
+import type { PropertyType, TemplateSection } from "~/components/template/types";
+import { SerialBackfillBanner, addSerialAttributes } from "~/components/template/SerialBackfillBanner";
 
 export interface TemplateEditHeaderProps {
   statutoryFormId: string | null;
@@ -42,6 +43,10 @@ export interface TemplateEditHeaderProps {
   onDefaultProfileIdChange: (id: string) => void;
   /** The save error from the guarded submit, if any. */
   saveError?: string;
+  /** The template's sections, for the serial-field backfill banner. Absent: no banner. */
+  sections?: TemplateSection[];
+  /** Replace the sections (the serial backfill's one tap); saves with the template. */
+  onSectionsChange?: (sections: TemplateSection[]) => void;
 }
 
 export function TemplateEditHeader(props: TemplateEditHeaderProps) {
@@ -51,7 +56,7 @@ export function TemplateEditHeader(props: TemplateEditHeaderProps) {
     propertyType, commercialSubtype, onPropertyTypeChange,
     ncSummary, onNcSummaryChange,
     summaryPage, onSummaryPageChange,
-    defaultProfileId, onDefaultProfileIdChange, saveError,
+    defaultProfileId, onDefaultProfileIdChange, saveError, sections, onSectionsChange,
   } = props;
   return (
     <>
@@ -66,6 +71,15 @@ export function TemplateEditHeader(props: TemplateEditHeaderProps) {
           <span className="font-mono">{statutoryFormId}</span> and is supplied with the
           software. Its structure is read-only. Duplicate it to build your own version.
         </Banner>
+      ) : null}
+      {/* Equipment items that record brand/model but predate the serial
+          field: one tap adds it. Never on a statutory template, whose
+          structure the server refuses to change. */}
+      {!statutoryFormId && sections && onSectionsChange ? (
+        <SerialBackfillBanner
+          sections={sections}
+          onAdd={() => onSectionsChange(addSerialAttributes(sections))}
+        />
       ) : null}
       {/* Toolbar */}
       {/* #522 — wrap instead of overflowing: at phone/tablet widths the name

@@ -183,5 +183,8 @@
   "templates_edit_cleanup_body": "Estos {count} elementos usan las mismas palabras que el nuevo estándar. ¿Restaurarlos para que lo sigan? Las inspecciones en curso no se ven afectadas.",
   "templates_edit_cleanup_restore": "Volver a seguir",
   "templates_edit_cleanup_keep": "Mantener personalizado",
-  "templates_edit_cleanup_restore_all": "Restaurar todos"
+  "templates_edit_cleanup_restore_all": "Restaurar todos",
+  "templates_edit_serial_backfill_prompt_one": "{count} elemento de equipo registra marca y modelo pero no tiene campo de número de serie. Agregue un campo de serie para que los inspectores registren el número de serie de la placa para deducir la edad y buscar retiros del mercado. Se guarda con la plantilla.",
+  "templates_edit_serial_backfill_prompt_other": "{count} elementos de equipo registran marca y modelo pero no tienen campo de número de serie. Agregue un campo de serie para que los inspectores registren el número de serie de la placa para deducir la edad y buscar retiros del mercado. Se guarda con la plantilla.",
+  "templates_edit_serial_backfill_add": "Agregar campos de serie"
 }

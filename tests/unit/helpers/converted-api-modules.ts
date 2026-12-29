@@ -159,6 +159,14 @@ export const CONVERTED_API_MODULES: readonly ConvertedApiModule[] = [
         },
     },
     {
+        file: 'server/api/admin/admin-recall-sync.ts',
+        tuple: 'adminRecallSyncRouteConfigs',
+        load: async () => {
+            const m = await import('../../../server/api/admin/admin-recall-sync');
+            return { app: m.default, configs: m.adminRecallSyncRouteConfigs };
+        },
+    },
+    {
         file: 'server/api/admin/admin-service-areas.ts',
         tuple: 'adminServiceAreasRouteConfigs',
         load: async () => {
@@ -550,6 +558,14 @@ export const CONVERTED_API_MODULES: readonly ConvertedApiModule[] = [
         load: async () => {
             const m = await import('../../../server/api/credentials');
             return { app: m.default, configs: m.credentialsRouteConfigs };
+        },
+    },
+    {
+        file: 'server/api/equipment.ts',
+        tuple: 'equipmentRouteConfigs',
+        load: async () => {
+            const m = await import('../../../server/api/equipment');
+            return { app: m.default, configs: m.equipmentRouteConfigs };
         },
     },
     {

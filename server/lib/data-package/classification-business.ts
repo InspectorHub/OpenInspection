@@ -10,6 +10,7 @@ import {
     calendarConnectionReadCalendars, calendarExternalLinks, qboConnections, qboEntityMap, qboSyncErrors,
     marketplaceLibraries, tenantLibraryImports, tenantMarketplaceImportHistory, statutoryFormEntries,
     statutoryFormProductions, statutoryFormSightings, statutoryFormVersions, statutoryInspectionDetails,
+    recalls, recallModels, recallManufacturers, recallSyncState,
 } from '../db/schema';
 import { archiveTable, exportTable, outTable, withholdTable, type ClassifiedTable } from './classification-types';
 
@@ -64,4 +65,8 @@ export const BUSINESS_FAMILY: readonly ClassifiedTable[] = [
     outTable(statutoryFormSightings, 'global', GLOBAL_REASON),
     outTable(statutoryFormVersions, 'global', GLOBAL_REASON),
     exportTable(statutoryInspectionDetails, 'direct', OWNED),
+    outTable(recalls, 'global', 'Public CPSC recall reference data, identical for every tenant and re-synced on the target; not tenant data.'),
+    outTable(recallModels, 'global', 'Derived model index over the public recall library; rebuilt by sync on the target.'),
+    outTable(recallManufacturers, 'global', 'Derived manufacturer index over the public recall library; rebuilt by sync on the target.'),
+    outTable(recallSyncState, 'global', 'Recall sync cursor and lock state bound to this deployment.'),
 ];

@@ -26,6 +26,7 @@ function spied() {
       costItems: { ...fake.resources.costItems!, save: note('costSave', fake.resources.costItems!.save), list: note('costList', fake.resources.costItems!.list) },
       versionHistory: { ...fake.resources.versionHistory!, restore: note('restore', fake.resources.versionHistory!.restore), list: note('versionList', fake.resources.versionHistory!.list) },
       video: { ...fake.resources.video!, finalize: note('finalize', fake.resources.video!.finalize) },
+      equipmentCheck: { run: note('equipmentCheck', async () => ({ ok: true as const, tier: 'none' as const, dataAsOf: null, stale: false, notices: [] })) },
     },
   };
   return { ds, calls };
@@ -50,6 +51,7 @@ describe('readOnlyView', () => {
     expect(await view.resources.costItems!.save('i1', {} as never)).toEqual({ ok: false, error: reason });
     expect(await view.resources.versionHistory!.restore('i1', 1)).toEqual({ ok: false, error: reason });
     expect(await view.resources.video!.finalize('i1', {} as never)).toEqual({ ok: false, error: reason });
+    expect(await view.resources.equipmentCheck!.run({ brand: 'Acme', model: 'WH-50' })).toEqual({ ok: false, error: reason });
     expect(calls).toEqual([]);
   });
 
@@ -83,5 +85,6 @@ describe('readOnlyView', () => {
     const fake = createFakeDataSource({ data: createEmptyEditorData() });
     expect(readOnlyView(fake).resources.video).toBeUndefined();
     expect(readOnlyView(fake).resources.costItems).toBeUndefined();
+    expect(readOnlyView(fake).resources.equipmentCheck).toBeUndefined();
   });
 });

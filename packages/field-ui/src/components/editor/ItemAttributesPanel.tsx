@@ -1,5 +1,6 @@
 import type { ItemAttribute } from '../../shared/types';
 import { choiceLabel, choiceValue } from '../../shared/template-choices';
+import { recognizeEquipmentAttributes } from '../../shared/equipment-attributes';
 
 /**
  * What one attribute can hold.
@@ -47,6 +48,13 @@ function chosen(value: ItemAttributeValue): string[] {
  */
 export function ItemAttributesPanel({ itemId, attributes, values, onChange }: ItemAttributesPanelProps) {
     if (!attributes || attributes.length === 0) return null;
+    // A serial is copied off a nameplate, mostly capitals and digits: no
+    // autocapitalisation games, no autocorrect rewriting it.
+    const serialField = (recognizeEquipmentAttributes as unknown as (
+        attrs: ItemAttribute[],
+        vals: Record<string, ItemAttributeValue>,
+    ) => { fields: { serial?: ItemAttribute | string } })(attributes, values).fields.serial;
+    const serialAttributeId = typeof serialField === 'string' ? serialField : serialField?.id;
     return (
         <div className="mb-3 grid grid-cols-12 gap-2 text-[11px]">
             {attributes.map(attr => {
@@ -175,6 +183,9 @@ export function ItemAttributesPanel({ itemId, attributes, values, onChange }: It
                             type="text"
                             value={typeof v === 'string' ? v : ''}
                             onChange={e => onChange(itemId, attr.id, e.target.value || null)}
+                            {...(attr.id === serialAttributeId
+                                ? { autoCapitalize: 'characters', autoCorrect: 'off', spellCheck: false }
+                                : {})}
                             className="w-full px-2 py-1 rounded border border-ih-border bg-ih-bg-app text-ih-fg-1"
                         />
                     </div>

@@ -1,0 +1,354 @@
+/**
+ * Recall matching tiers, against fixture notices in a real (migrated) schema.
+ *
+ * The seed migration populates the library in every test database, so each
+ * spec starts by clearing the recall tables and inserting only its fixtures
+ * — a tier assertion must be about the fixture, not about 333 real notices.
+ */
+import { describe, it, expect, beforeEach } from 'vitest';
+import { createTestDb } from '../db';
+import {
+    recalls, recallModels, recallManufacturers, recallSyncState,
+} from '../../../server/lib/db/schema/recall';
+import { checkRecalls } from '../../../server/lib/recall/match';
+import { extractSerialScope, type SerialScope } from '../../../server/lib/recall/extract';
+import type { AppDrizzle } from '../../../server/lib/route-helpers';
+
+const NOW = Date.UTC(2026, 11, 29, 12, 0, 0);
+const DAY = 24 * 60 * 60 * 1000;
+
+const emptyScope: SerialScope = {
+    serialRanges: [], serialPrefixes: [], serialSuffixes: [],
+    manufactureFrom: null, manufactureTo: null,
+    unrestricted: false, unparsedSerialScope: false,
+};
+
+describe('recall matching', () => {
+    let db: AppDrizzle;
+    let seq = 0;
+
+    beforeEach(async () => {
+        const test = createTestDb();
+        db = test.db as unknown as AppDrizzle;
+        await db.delete(recallModels);
+        await db.delete(recallManufacturers);
+        await db.delete(recalls);
+        await db.delete(recallSyncState);
+        seq = 0;
+    });
+
+    async function setState(lastSuccessAt: number | null) {
+        await db.insert(recallSyncState).values({
+            source: 'cpsc',
+            lastSuccessAt: lastSuccessAt === null ? null : new Date(lastSuccessAt),
+            lastPublishCursor: lastSuccessAt === null ? null : new Date(lastSuccessAt),
+            recordCount: 0,
+            updatedAt: new Date(NOW),
+        });
+    }
+
+    async function notice(opts: {
+        models?: Array<{ normalized: string; kind?: 'exact' | 'prefix' }>;
+        brands?: string[];
+        types?: string[];
+        scope?: Partial<SerialScope>;
+        isWithdrawn?: boolean;
+    }) {
+        seq++;
+        const id = `cpsc:${1000 + seq}`;
+        await db.insert(recalls).values({
+            id, source: 'cpsc', sourceId: String(1000 + seq),
+            recallNumber: String(20000 + seq),
+            recallDate: new Date(NOW - seq * DAY),
+            title: `Fixture notice ${seq}`,
+            hazard: 'hazard', remedy: 'remedy', consumerContact: null,
+            url: 'https://example.invalid/recall',
+            productsJson: JSON.stringify([{
+                name: 'Fixture product', type: '',
+                equipmentTypes: opts.types ?? ['refrigerator'],
+            }]),
+            manufacturersJson: '[]',
+            serialRangesJson: JSON.stringify({ ...emptyScope, ...opts.scope }),
+            rawJson: null,
+            isWithdrawn: opts.isWithdrawn ?? false,
+            createdAt: new Date(NOW), updatedAt: new Date(NOW),
+        });
+        for (const model of opts.models ?? []) {
+            await db.insert(recallModels).values({
+                id: `${id}:${model.kind ?? 'exact'}:${model.normalized}`,
+                recallId: id, modelNormalized: model.normalized,
+                modelRaw: model.normalized, matchKind: model.kind ?? 'exact',
+            });
+        }
+        for (const brand of opts.brands ?? []) {
+            await db.insert(recallManufacturers).values({
+                id: `${id}:${brand}`, recallId: id, manufacturerNormalized: brand,
+            });
+        }
+        return id;
+    }
+
+    it('exact model with no serial restriction is a recall', async () => {
+        await setState(NOW - DAY);
+        await notice({ models: [{ normalized: 'JP3030DJ4BB' }], brands: ['ge'], types: ['range'] });
+        const result = await checkRecalls(db, { brand: 'GE', model: 'jp3030-dj4bb' }, NOW);
+        expect(result.tier).toBe('recall');
+        expect(result.dataAsOf).toBe(new Date(NOW - DAY).toISOString());
+        expect(result.stale).toBe(false);
+        expect(result.notices[0].match).toBe('model');
+    });
+
+    it('exact model inside a parsed serial range is a recall; outside excludes the notice', async () => {
+        await setState(NOW - DAY);
+        await notice({
+            models: [{ normalized: 'ABC1234' }], brands: ['acme'],
+            scope: { serialRanges: [{ from: 'LT1000', to: 'LT2000' }] },
+        });
+        const inside = await checkRecalls(db, { brand: 'Acme', model: 'ABC1234', serial: 'LT1500' }, NOW);
+        expect(inside.tier).toBe('recall');
+        const outside = await checkRecalls(db, { brand: 'Acme', model: 'ABC1234', serial: 'ZZ9000' }, NOW);
+        expect(outside.tier).toBe('none');
+        expect(outside.notices).toHaveLength(0);
+    });
+
+    it('a word-separator serial row decides in-range and out-of-range units', async () => {
+        await setState(NOW - DAY);
+        // The scope as extraction reads the stated table: the model
+        // cell is not a serial row, and "A7093000 to A7093002" is the
+        // restriction — not an unrestricted model.
+        const scope = extractSerialScope(
+            'Recalled water heaters have a serial number within the following ranges: '
+            + 'Model Serial Number Range UG30-30MF-N2U-US A7093000 to A7093002.',
+        );
+        await notice({
+            models: [{ normalized: 'UG3030MFN2UUS' }], brands: ['giant'],
+            types: ['water_heater'], scope,
+        });
+        const inside = await checkRecalls(db,
+            { brand: 'Giant', model: 'UG30-30MF-N2U-US', serial: 'A7093001' }, NOW);
+        expect(inside.tier).toBe('recall');
+        const outside = await checkRecalls(db,
+            { brand: 'Giant', model: 'UG30-30MF-N2U-US', serial: 'A9999999' }, NOW);
+        expect(outside.tier).toBe('none');
+        expect(outside.notices).toHaveLength(0);
+    });
+
+    it('exact model with a parsed range but no serial to test is possible', async () => {
+        await setState(NOW - DAY);
+        await notice({
+            models: [{ normalized: 'ABC1234' }],
+            scope: { serialPrefixes: ['LT', 'MT'] },
+        });
+        const result = await checkRecalls(db, { brand: 'Acme', model: 'ABC1234' }, NOW);
+        expect(result.tier).toBe('possible');
+    });
+
+    it('exact model with an unparsed serial restriction is possible, never definite', async () => {
+        await setState(NOW - DAY);
+        await notice({
+            models: [{ normalized: 'KCVQ08B10A' }],
+            scope: { unparsedSerialScope: true },
+        });
+        const result = await checkRecalls(db,
+            { brand: 'Friedrich', model: 'KCVQ08B10A', serial: 'ANY123' }, NOW);
+        expect(result.tier).toBe('possible');
+    });
+
+    it('manufacture window decides by year when no serial scope exists', async () => {
+        await setState(NOW - DAY);
+        await notice({
+            models: [{ normalized: 'GFE26JYM' }],
+            scope: { manufactureFrom: '2020-02-01', manufactureTo: '2021-08-31' },
+        });
+        expect((await checkRecalls(db,
+            { brand: 'GE', model: 'GFE26JYM', manufactureYear: 2020 }, NOW)).tier).toBe('recall');
+        expect((await checkRecalls(db,
+            { brand: 'GE', model: 'GFE26JYM', manufactureYear: 2015 }, NOW)).tier).toBe('none');
+        expect((await checkRecalls(db,
+            { brand: 'GE', model: 'GFE26JYM' }, NOW)).tier).toBe('possible');
+    });
+
+    it('a serial prefix interval includes its whole span, not only its first prefix', async () => {
+        await setState(NOW - DAY);
+        await notice({
+            models: [{ normalized: 'TDC1B060A9361AE' }], brands: ['trane'], types: ['furnace'],
+            scope: { serialPrefixRanges: [{ from: '16304', to: '16324' }] },
+        });
+        for (const serial of ['163040001', '163050001', '163240001']) {
+            const result = await checkRecalls(db,
+                { brand: 'Trane', model: 'TDC1B060A9361AE', serial }, NOW);
+            expect(result.tier).toBe('recall');
+        }
+        const outside = await checkRecalls(db,
+            { brand: 'Trane', model: 'TDC1B060A9361AE', serial: '163250001' }, NOW);
+        expect(outside.tier).toBe('none');
+        const noSerial = await checkRecalls(db,
+            { brand: 'Trane', model: 'TDC1B060A9361AE' }, NOW);
+        expect(noSerial.tier).toBe('possible');
+    });
+
+    it('separate manufacture windows do not cover the gap between them', async () => {
+        await setState(NOW - DAY);
+        await notice({
+            models: [{ normalized: 'CX199' }],
+            scope: {
+                manufactureFrom: '2020-01-01', manufactureTo: '2022-12-31',
+                manufactureWindows: [
+                    { from: '2020-01-01', to: '2020-12-31' },
+                    { from: '2022-01-01', to: '2022-12-31' },
+                ],
+            },
+        });
+        expect((await checkRecalls(db,
+            { brand: 'IBC', model: 'CX199', manufactureYear: 2022 }, NOW)).tier).toBe('recall');
+        expect((await checkRecalls(db,
+            { brand: 'IBC', model: 'CX199', manufactureYear: 2021 }, NOW)).tier).toBe('none');
+        expect((await checkRecalls(db,
+            { brand: 'IBC', model: 'CX199' }, NOW)).tier).toBe('possible');
+    });
+
+    it('model family hits are possible in both prefix directions', async () => {
+        await setState(NOW - DAY);
+        await notice({ models: [{ normalized: 'JP3030DJ4BB' }] });
+        const plateShorter = await checkRecalls(db, { brand: 'GE', model: 'JP3030' }, NOW);
+        expect(plateShorter.tier).toBe('possible');
+        expect(plateShorter.notices[0].match).toBe('model_family');
+
+        await notice({ models: [{ normalized: 'WPGT9350' }] });
+        const plateLonger = await checkRecalls(db, { brand: 'GE', model: 'WPGT9350E' }, NOW);
+        expect(plateLonger.tier).toBe('possible');
+        expect(plateLonger.notices[0].match).toBe('model_family');
+    });
+
+    it('a short exact model that merely prefixes the plate model is not a family hit', async () => {
+        await setState(NOW - DAY);
+        await notice({ models: [{ normalized: 'AB12' }], brands: ['acme'], types: ['washer'] });
+        const result = await checkRecalls(db,
+            { brand: 'Acme', model: 'AB12345', equipmentType: 'refrigerator' }, NOW);
+        expect(result.tier).toBe('quiet');
+        expect(result.notices[0].match).toBe('brand');
+    });
+
+    it('a notice-stated prefix counts as a family hit at any length', async () => {
+        await setState(NOW - DAY);
+        await notice({ models: [{ normalized: 'PB', kind: 'prefix' }] });
+        const result = await checkRecalls(db, { brand: 'Amana', model: 'PB12345' }, NOW);
+        expect(result.tier).toBe('possible');
+        expect(result.notices[0].match).toBe('model_family');
+    });
+
+    it('brand-only is possible on the same equipment type and quiet off it', async () => {
+        await setState(NOW - DAY);
+        await notice({ brands: ['friedrich'], types: ['air_conditioner'] });
+        const same = await checkRecalls(db,
+            { brand: 'Friedrich', model: 'UNKNOWN1', equipmentType: 'AC' }, NOW);
+        expect(same.tier).toBe('possible');
+        const off = await checkRecalls(db,
+            { brand: 'Friedrich', model: 'UNKNOWN1', equipmentType: 'refrigerator' }, NOW);
+        expect(off.tier).toBe('quiet');
+        const untyped = await checkRecalls(db, { brand: 'Friedrich', model: 'UNKNOWN1' }, NOW);
+        expect(untyped.tier).toBe('quiet');
+    });
+
+    it('brand-only freezer and oven hits are possible on their own type', async () => {
+        await setState(NOW - DAY);
+        await notice({ brands: ['acme'], types: ['freezer'] });
+        await notice({ brands: ['acme'], types: ['oven'] });
+        const freezer = await checkRecalls(db,
+            { brand: 'Acme', model: 'UNKNOWN1', equipmentType: 'freezer' }, NOW);
+        expect(freezer.tier).toBe('possible');
+        const oven = await checkRecalls(db,
+            { brand: 'Acme', model: 'UNKNOWN1', equipmentType: 'oven' }, NOW);
+        expect(oven.tier).toBe('possible');
+        const fridge = await checkRecalls(db,
+            { brand: 'Acme', model: 'UNKNOWN1', equipmentType: 'refrigerator' }, NOW);
+        expect(fridge.tier).toBe('quiet');
+    });
+
+    it('a range-narrowed summary prefix does not confirm an out-of-range serial', async () => {
+        await setState(NOW - DAY);
+        // The extracted shape for a summary prefix narrowed to ranges:
+        // LT is gone from prefixes, ranges remain, scope marked unparsed.
+        await notice({
+            models: [{ normalized: 'JP3030DJ4BB' }], brands: ['ge'], types: ['range'],
+            scope: {
+                serialPrefixes: ['MT', 'RT', 'ST'],
+                serialRanges: [{ from: 'LT081195Q', to: 'LT081286Q' }],
+                unparsedSerialScope: true,
+            },
+        });
+        const inside = await checkRecalls(db,
+            { brand: 'GE', model: 'JP3030DJ4BB', serial: 'LT081200Q' }, NOW);
+        expect(inside.tier).toBe('recall');
+        const outside = await checkRecalls(db,
+            { brand: 'GE', model: 'JP3030DJ4BB', serial: 'LT000001Q' }, NOW);
+        expect(outside.tier).toBe('possible');
+    });
+
+    it('no hits is none, with the data date attached', async () => {
+        await setState(NOW - DAY);
+        await notice({ models: [{ normalized: 'ABC1234' }], brands: ['acme'] });
+        const result = await checkRecalls(db, { brand: 'Other', model: 'ZZZ999' }, NOW);
+        expect(result.tier).toBe('none');
+        expect(result.dataAsOf).not.toBeNull();
+        expect(result.notices).toHaveLength(0);
+    });
+
+    it('never synced is unavailable with no data date, however good the fixture', async () => {
+        await notice({ models: [{ normalized: 'ABC1234' }] });
+        const noState = await checkRecalls(db, { brand: 'Acme', model: 'ABC1234' }, NOW);
+        expect(noState).toEqual({ tier: 'unavailable', dataAsOf: null, stale: false, notices: [] });
+
+        await setState(null);
+        const neverSynced = await checkRecalls(db, { brand: 'Acme', model: 'ABC1234' }, NOW);
+        expect(neverSynced.tier).toBe('unavailable');
+        expect(neverSynced.dataAsOf).toBeNull();
+    });
+
+    it('stale data still reports recall, flagged stale', async () => {
+        await setState(NOW - 4 * DAY);
+        await notice({ models: [{ normalized: 'ABC1234' }] });
+        const result = await checkRecalls(db, { brand: 'Acme', model: 'ABC1234' }, NOW);
+        expect(result.tier).toBe('recall');
+        expect(result.stale).toBe(true);
+    });
+
+    it('withdrawn notices never match', async () => {
+        await setState(NOW - DAY);
+        await notice({ models: [{ normalized: 'ABC1234' }], isWithdrawn: true });
+        const result = await checkRecalls(db, { brand: 'Acme', model: 'ABC1234' }, NOW);
+        expect(result.tier).toBe('none');
+    });
+
+    it('an older exact match is not truncated behind newer brand notices', async () => {
+        await setState(NOW - DAY);
+        // Fifty newer brand-only notices fill the candidate cap; the
+        // exact-model notice is older than all of them. Truncating the
+        // merged candidates by date would drop it before classification
+        // and downgrade the verdict to a brand-level possible.
+        for (let i = 0; i < 50; i++) {
+            await notice({ brands: ['acme'], types: ['refrigerator'] });
+        }
+        const exactId = await notice({
+            models: [{ normalized: 'ABC1234' }], brands: ['acme'], types: ['refrigerator'],
+        });
+        const result = await checkRecalls(db,
+            { brand: 'Acme', model: 'ABC1234', equipmentType: 'refrigerator' }, NOW);
+        expect(result.tier).toBe('recall');
+        expect(result.notices[0].id).toBe(exactId);
+        expect(result.notices[0].match).toBe('model');
+    });
+
+    it('notices are capped at 10, recall tier first', async () => {
+        await setState(NOW - DAY);
+        for (let i = 0; i < 12; i++) {
+            await notice({ brands: ['acme'], types: ['refrigerator'] });
+        }
+        await notice({ models: [{ normalized: 'ABC1234' }], brands: ['acme'] });
+        const result = await checkRecalls(db,
+            { brand: 'Acme', model: 'ABC1234', equipmentType: 'refrigerator' }, NOW);
+        expect(result.tier).toBe('recall');
+        expect(result.notices).toHaveLength(10);
+        expect(result.notices[0].match).toBe('model');
+    });
+});

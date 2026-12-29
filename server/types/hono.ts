@@ -284,6 +284,13 @@ export interface AppEnv extends NativeVersionEnv, NativeImportEnv, NativeVisible
     // 503 EXPORT_UNAVAILABLE when a deploy strips the binding.
     WORD_EXPORT_QUEUE?: Queue<import('../lib/sync-events/word-export-job').WordExportJob>;
 
+    // The cron work queue (queue `openinspection-cron`, declared in the
+    // committed wrangler.jsonc): the scheduled tick enqueues one message per
+    // due job and each is consumed as its own invocation. Declared here so
+    // the admin recall-sync trigger can enqueue a continuation chunk;
+    // absent means continuations wait for the next tick or trigger.
+    CRON_QUEUE?: Queue<import('../cron/consumer').CronMessage>;
+
     // Spec 5D — Address Autofill. Server-side proxy holds the API key so it
     // never leaks to the client. Optional: when absent, dashboard.tsx falls
     // back to a free-text address input (no autocomplete dropdown).

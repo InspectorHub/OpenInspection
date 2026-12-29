@@ -742,6 +742,7 @@
             "attributes": [
               { "id": "brand", "name": "Brand", "type": "text" },
               { "id": "model", "name": "Model", "type": "text" },
+              { "id": "serial", "name": "Serial", "type": "text" },
               { "id": "year",  "name": "Year",  "type": "number", "unit": "year" },
               { "id": "fuel",  "name": "Fuel",  "type": "select", "choices": ["Natural gas", "Propane", "Oil", "Electric", "Heat pump"] }
             ],
@@ -813,6 +814,7 @@
             "attributes": [
               { "id": "brand",   "name": "Brand",   "type": "text" },
               { "id": "model",   "name": "Model",   "type": "text" },
+              { "id": "serial",  "name": "Serial",  "type": "text" },
               { "id": "year",    "name": "Year",    "type": "number", "unit": "year" },
               { "id": "tonnage", "name": "Tonnage", "type": "number", "unit": "tons" }
             ],
@@ -1072,6 +1074,7 @@
             "attributes": [
               { "id": "brand",   "name": "Brand",    "type": "text" },
               { "id": "model",   "name": "Model",    "type": "text" },
+              { "id": "serial",  "name": "Serial",   "type": "text" },
               { "id": "year",    "name": "Year",     "type": "number", "unit": "year" },
               { "id": "gallons", "name": "Capacity", "type": "number", "unit": "gallons" },
               { "id": "fuel",    "name": "Fuel",     "type": "select", "choices": ["Natural gas", "Electric", "Propane", "Tankless"] }

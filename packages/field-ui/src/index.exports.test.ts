@@ -17,18 +17,22 @@ const VALUE_EXPORTS = [
   "FieldEditor",
   "METADATA_PRESETS",
   "RELIANCE_TEMPLATES",
+  "SERIAL_DECODE_RULES",
   "appendPendingPhoto",
   "appendPhoto",
   "appendVideo",
   "bindFieldLocaleSource",
+  "decodeSerialAge",
   "escapeWillBeHandled",
   "findingKey",
   "findingsForUnit",
   "hasOpenLayer",
+  "inferEquipmentType",
   "isIgnored",
   "isDecodeImageError",
   "isMetaKey",
   "pushPendingPhoto",
+  "recognizeEquipmentAttributes",
   "resolvePcaNarrative",
   "resolvePendingPhoto",
   "setFieldLocale",
@@ -40,6 +44,9 @@ const VALUE_EXPORTS = [
 
 /** The type names added for 0.3.0; the older ones are covered by the compiler (a host that imports them). */
 const NEW_TYPE_EXPORTS = ["CoverPhotoOption", "FindingKey", "GalleryPhoto", "PhotoEntry", "PhotoSource", "PublishBlockingDefect", "PublishReadiness", "ReportProfileOption", "VideoUploadRef"];
+
+/** The equipment nameplate / serial-decode types added with the recall check. */
+const EQUIPMENT_TYPE_EXPORTS = ["EquipmentAttributes", "EquipmentField", "EquipmentType", "SerialDecodeCandidate", "SerialDecodeInput", "SerialDecodeResult", "SerialDecodeRule", "SerialRuleSourceTier"];
 
 /** Names from `export type { ... }` statements in the index source. */
 function typeNamesInIndex(): string[] {
@@ -54,7 +61,7 @@ function typeNamesInIndex(): string[] {
 describe("@inspectorhub/field-ui root entry", () => {
   it("exports exactly the listed values, and both counts are pinned", () => {
     const actual = Object.keys(api).sort();
-    expect([actual.length, VALUE_EXPORTS.length]).toEqual([25, 25]);
+    expect([actual.length, VALUE_EXPORTS.length]).toEqual([29, 29]);
     expect(actual).toEqual([...VALUE_EXPORTS].sort());
   });
 
@@ -71,7 +78,7 @@ describe("@inspectorhub/field-ui root entry", () => {
 
   it("the new type exports are named by the index (types are erased at runtime, so the source text is read)", () => {
     const names = typeNamesInIndex();
-    for (const t of NEW_TYPE_EXPORTS) expect(names, t).toContain(t);
+    for (const t of [...NEW_TYPE_EXPORTS, ...EQUIPMENT_TYPE_EXPORTS]) expect(names, t).toContain(t);
     // Positive control: a name that must not be there is not.
     expect(names).not.toContain("NotAnExport");
   });

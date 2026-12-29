@@ -2,7 +2,7 @@ import type { CostItemView, TemplateSummary } from './data-source-types';
 import type { GalleryPhoto } from './shared/inspection-media';
 import type { ResultsProjection } from './shared/results-doc.types';
 
-/** Data types of the host resources (cost lines, repair items, media pool, settings sheet, version history, video). */
+/** Data types of the host resources (cost lines, repair items, media pool, settings sheet, version history, video, equipment recall). */
 
 /**
  * The cost lines of one inspection, as the host's cost-items read answers them. `reserveEnabled` is the
@@ -101,3 +101,49 @@ export interface VideoUploadTicket {
 export type VideoFinalizeInput =
   | { provider: 'stream'; streamUid: string }
   | { provider: 'r2'; mediaId: string; r2Key: string; posterKey?: string };
+
+/**
+ * One equipment recall check: the nameplate fields the inspector recorded.
+ * `brand` and `model` are required by the panel before it asks; `serial`,
+ * `equipmentType` and `manufactureYear` narrow the match when present.
+ */
+export interface EquipmentRecallInput {
+  brand: string;
+  model: string;
+  serial?: string;
+  equipmentType?: string;
+  manufactureYear?: number;
+}
+
+/** One CPSC recall notice the host matched against the equipment. */
+export interface EquipmentRecallNotice {
+  id: string;
+  number: string;
+  title: string;
+  date: string;
+  hazard?: string;
+  remedy?: string;
+  url: string;
+  /** How the notice matched: the exact model, its model family, or only the brand. */
+  match: 'model' | 'model_family' | 'brand';
+}
+
+/**
+ * What a recall check answers. The tiers are conclusions the inspector may
+ * quote, so they are deliberately narrow: `recall` and `possible` carry the
+ * notices behind them, `none` means no matching notice was found in data as
+ * of `dataAsOf` (never that the equipment is safe), `quiet` means the host
+ * has no conclusion for this equipment, and `unavailable` means the recall
+ * data is not ready yet. `stale` marks data too old to support a `none`
+ * comment. `error` is the sentence to show.
+ */
+export type EquipmentRecallResult =
+  | {
+      ok: true;
+      tier: 'recall' | 'possible' | 'none' | 'quiet' | 'unavailable';
+      dataAsOf: string | null;
+      stale: boolean;
+      notices: EquipmentRecallNotice[];
+    }
+  | { ok: false; error: string };
+

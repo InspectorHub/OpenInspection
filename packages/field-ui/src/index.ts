@@ -45,6 +45,9 @@ export type {
   DefectCategory,
   DocumentReviewItemView,
   EditorInspection,
+  EquipmentRecallInput,
+  EquipmentRecallNotice,
+  EquipmentRecallResult,
   InspectionPrefs,
   InspectionUnit,
   MediaPoolListing,
@@ -95,6 +98,11 @@ export { appendPhoto, appendVideo, pushPendingPhoto } from './shared/results-doc
 export type { VideoEntry } from './shared/results-doc';
 export type { FindingKey, PhotoEntry } from './shared/results-doc.types';
 export { resolvePcaNarrative } from './shared/pca-narrative';
+// Equipment nameplate semantics + serial age decoding, shared by Web and App.
+export { inferEquipmentType, recognizeEquipmentAttributes } from './shared/equipment-attributes';
+export type { EquipmentAttributes, EquipmentField, EquipmentType } from './shared/equipment-attributes';
+export { decodeSerialAge, SERIAL_DECODE_RULES } from './shared/serial-decode';
+export type { SerialDecodeCandidate, SerialDecodeInput, SerialDecodeResult, SerialDecodeRule, SerialRuleSourceTier } from './shared/serial-decode';
 export { RELIANCE_TEMPLATES } from './shared/pca-reliance-text';
 export { METADATA_PRESETS } from './shared/commercial-subtypes';
 export { DEFAULT_INSPECTION_PREFS } from './hooks/useInspectionPrefs';

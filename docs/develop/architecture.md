@@ -609,6 +609,16 @@ this paragraph:
 Cursors live in Workers KV (`cron:cursor:<job>`), not in a column — they are bookkeeping, every
 paged job is idempotent, and a column would mean a migration in both deployment modes.
 
+The equipment recall library (`recall-sync`, daily) is the worked example of designing for that
+ceiling rather than around it. The full CPSC corpus is ~10k notices / ~28 MB of JSON; parsing it
+in one invocation would exceed the 10 ms budget many times over, so the equipment-relevant subset
+ships as seed INSERTs in a migration (zero Worker CPU on a fresh deployment) and the job only
+fetches small incremental `LastPublishDate` windows afterwards, split by date before parsing when
+a body is large, under deterministic per-chunk caps on records and record text (Workers timers do not advance during synchronous execution, so a timed CPU budget would measure nothing; CPU is read from production profiling). Its
+continuation state lives in the `recall_sync_state` row rather than the KV cursor, because the
+cursor there is load-bearing (window bounds, reconciliation seen-set), not bookkeeping: a lost
+queue message loses nothing, the next probe sees the owed work in the row and resumes it.
+
 ⚠️ **The post-refactor CPU numbers have not been measured.** The 138 ms figure above is a real
 production reading; the batch sizes in the registry are reasoned starting points, not tuned
 ones. Measure a real deployment and tune `maxBatch` down until every invocation sits at or

@@ -9,22 +9,22 @@ from the Drizzle definitions in `server/lib/db/schema/` — the two that
 
 | | |
 |---|---|
-| Tables | 121 |
-| Columns | 1367 |
-| Indexes (excluding primary keys) | 271 |
+| Tables | 125 |
+| Columns | 1403 |
+| Indexes (excluding primary keys) | 277 |
 | Database foreign keys (all legacy, frozen) | 51 |
-| Columns carrying a source comment | 632 (46%) |
+| Columns carrying a source comment | 655 (47%) |
 
 **Tables without `tenant_id`.** Every table holding tenant data must carry it —
 `npm run gate -- tenant-scope` is the gate. These are the tables that are not *about*
 a tenant, which is the only reason to be missing it:
 
-`agent_terms_acceptances` · `deployment_legal_versions` · `discovery_objections` · `marketplace_libraries` · `parked_cmd_events` · `processed_cmd_events` · `processed_webhook_events` · `session_invalidations` · `slug_reservations` · `sms_disclosure_versions` · `statutory_form_sightings` · `statutory_form_versions` · `sync_outbox` · `tenants` · `verify_export_attempts`
+`agent_terms_acceptances` · `deployment_legal_versions` · `discovery_objections` · `marketplace_libraries` · `parked_cmd_events` · `processed_cmd_events` · `processed_webhook_events` · `recall_manufacturers` · `recall_models` · `recall_sync_state` · `recalls` · `session_invalidations` · `slug_reservations` · `sms_disclosure_versions` · `statutory_form_sightings` · `statutory_form_versions` · `sync_outbox` · `tenants` · `verify_export_attempts`
 
-That is 15 of 121. If a table you just added appears here,
+That is 19 of 125. If a table you just added appears here,
 that is the bug, not the list.
 
-**Timestamps.** 230 column(s) use `integer(..., { mode: 'timestamp_ms' })` —
+**Timestamps.** 238 column(s) use `integer(..., { mode: 'timestamp_ms' })` —
 epoch MILLISECONDS, with no legacy `mode: 'timestamp'` columns left.
 Seconds and milliseconds are one multiplication apart and the mistake reads as a
 date tens of thousands of years out, so the Schema Rules allow only the former for
@@ -2132,6 +2132,93 @@ neither is left blank. `[more]` marks a column whose source comment runs past
 
 - `idx_rating_systems_tenant_id` (tenant_id, id)
 - **UNIQUE** `idx_rating_systems_tenant_slug` (tenant_id, slug)
+
+---
+
+## `recall_manufacturers`
+
+<sub>server/lib/db/schema/recall.ts · 3 columns · primary key `id`</sub>
+
+| Column | Type | Flags | Default | Values | Description |
+|---|---|---|---|---|---|
+| `id` | text | PK NN |  |  | Deterministic: `<recall_id>:<manufacturer_normalized>`. |
+| `recall_id` | text | NN IX |  |  | *App-layer reference to another row — no database foreign key.* |
+| `manufacturer_normalized` | text | NN IX |  |  | Normalized manufacturer/brand alias (lowercase alphanumerics). Several rows per recall: the full published name and its leading-token aliases, because a nameplate says "GE" where the notice says "GE Appliances, a Haier Company". |
+
+**Indexes**
+
+- `idx_recall_manufacturers_normalized` (manufacturer_normalized)
+- `idx_recall_manufacturers_recall` (recall_id)
+
+---
+
+## `recall_models`
+
+<sub>server/lib/db/schema/recall.ts · 5 columns · primary key `id`</sub>
+
+| Column | Type | Flags | Default | Values | Description |
+|---|---|---|---|---|---|
+| `id` | text | PK NN |  |  | Deterministic: `<recall_id>:<kind>:<model_normalized>`. |
+| `recall_id` | text | NN IX |  |  | *App-layer reference to another row — no database foreign key.* |
+| `model_normalized` | text | NN IX |  |  | Uppercase alphanumerics only — separators and case stripped, suffix kept. The matching index. |
+| `model_raw` | text | NN |  |  | The model string as the notice printed it. |
+| `match_kind` | text | NN | `'exact'` | `exact, prefix` |  |
+
+**Indexes**
+
+- `idx_recall_models_normalized` (model_normalized)
+- `idx_recall_models_recall` (recall_id)
+
+---
+
+## `recall_sync_state`
+
+<sub>server/lib/db/schema/recall.ts · 11 columns · primary key `source`</sub>
+
+| Column | Type | Flags | Default | Values | Description |
+|---|---|---|---|---|---|
+| `source` | text | PK NN |  | `cpsc` |  |
+| `last_success_at` | integer |  |  |  | Last fully successful sync (or the seed snapshot date). Null = never synced; matching answers unavailable. |
+| `last_publish_cursor` | integer |  |  |  | Incremental cursor: the LastPublishDate the next window starts from (minus a 2-day overlap at fetch time). |
+| `record_count` | integer | NN | `0` |  | Equipment-relevant notices currently stored for this source. |
+| `last_error` | text |  |  |  | Most recent sync failure, for the admin status read. Cleared on success. |
+| `lock_token` | text |  |  |  | Concurrency lock, held by CAS on this row: a sync chunk claims the lock by writing its token where the previous lock is absent or expired. |
+| `lock_expires_at` | integer |  |  |  | *Timestamp, epoch milliseconds. NULL means it has not happened.* |
+| `backfill_cursor` | text |  |  |  | Backfill cursor for the no-seed fallback: the next month (`YYYY-MM`) still to fetch, or null when no backfill is owed. |
+| `continuation_json` | text |  |  |  | JSON: continuation state for a chunked window (window bounds + offset + seen ids for reconciliation). |
+| `last_reconciled_at` | integer |  |  |  | When the last monthly full-window reconciliation completed. |
+| `updated_at` | integer | NN |  |  | *Last write time, epoch milliseconds.* |
+
+---
+
+## `recalls`
+
+<sub>server/lib/db/schema/recall.ts · 17 columns · primary key `id`</sub>
+
+| Column | Type | Flags | Default | Values | Description |
+|---|---|---|---|---|---|
+| `id` | text | PK NN |  |  | Deterministic: `<source>:<source_id>`, so seed and sync upserts agree. |
+| `source` | text | NN UQ |  | `cpsc` |  |
+| `source_id` | text | NN UQ |  |  | The source's own id (CPSC RecallID), as text — sources do not share an id space. |
+| `recall_number` | text |  |  |  | The source's public notice number (CPSC RecallNumber), shown to inspectors. |
+| `recall_date` | integer | IX |  |  | Notice date. Calendar-semantic in the source; stored as timestamp_ms like every other date here. |
+| `title` | text | NN |  |  |  |
+| `hazard` | text |  |  |  |  |
+| `remedy` | text |  |  |  |  |
+| `consumer_contact` | text |  |  |  |  |
+| `url` | text |  |  |  | Canonical notice URL at the source, linked from the report comment. |
+| `products_json` | text | NN |  |  | JSON: the notice's products as stored by the extractor ({name, type, equipmentTypes[]}). `equipmentTypes` is our derived category list (refrigerator, furnace, …) — brand-only matching reads it to decide possible-vs-quiet without re-running the keyword filter. |
+| `manufacturers_json` | text | NN |  |  | JSON: manufacturer names as published, verbatim. Normalized forms live in recall_manufacturers. |
+| `serial_ranges_json` | text | NN |  |  | JSON: the parsed serial/manufacture-date scope ({serialRanges, serialPrefixes, serialPrefixRanges?, manufactureFrom, manufactureTo, manufactureWindows?, unrestricted, unparsedSerialScope}). |
+| `raw_json` | text |  |  |  | JSON: the source record, slimmed of fields matching never reads (images, injuries, retailers). |
+| `is_withdrawn` | integer | NN | `false` |  | The source no longer lists this notice (monthly reconciliation). Excluded from matching, kept for traceability. |
+| `created_at` | integer | NN |  |  | *Creation time, epoch milliseconds.* |
+| `updated_at` | integer | NN |  |  | *Last write time, epoch milliseconds.* |
+
+**Indexes**
+
+- **UNIQUE** `uq_recalls_source` (source, source_id)
+- `idx_recalls_recall_date` (recall_date)
 
 ---
 
