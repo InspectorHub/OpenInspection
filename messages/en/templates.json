@@ -183,5 +183,8 @@
   "templates_edit_cleanup_body": "These {count} items use the same words as the new standard. Restore them to follow it? In-progress inspections are not affected.",
   "templates_edit_cleanup_restore": "Restore follow",
   "templates_edit_cleanup_keep": "Keep custom",
-  "templates_edit_cleanup_restore_all": "Restore all to follow"
+  "templates_edit_cleanup_restore_all": "Restore all to follow",
+  "templates_edit_serial_backfill_prompt_one": "{count} equipment item records brand and model but has no serial field. Add a Serial field so inspectors can record the nameplate serial for age decoding and recall checks. It saves with the template.",
+  "templates_edit_serial_backfill_prompt_other": "{count} equipment items record brand and model but have no serial field. Add a Serial field so inspectors can record the nameplate serial for age decoding and recall checks. It saves with the template.",
+  "templates_edit_serial_backfill_add": "Add Serial fields"
 }

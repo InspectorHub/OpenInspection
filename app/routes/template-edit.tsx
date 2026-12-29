@@ -525,7 +525,7 @@ function TemplateEditPageBody() {
         onSummaryPageChange={setSummaryPage}
         defaultProfileId={defaultProfileId}
         onDefaultProfileIdChange={setDefaultProfileId}
-        saveError={fetcherData?.error}
+        saveError={fetcherData?.error} sections={sections} onSectionsChange={(next) => updateSections(() => next)}
       />
       {/* #480 — the leave guard: browser close prompt + router blocker +
           stay/leave dialog while the editor holds unsaved changes. */}
