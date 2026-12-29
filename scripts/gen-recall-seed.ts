@@ -90,7 +90,7 @@ async function main(): Promise<void> {
     extracted.sort((a, b) => Number(a.sourceId) - Number(b.sourceId));
 
     const seedDate = new Date(args.seedMs).toISOString();
-    const lines: string[] = [
+    const header: string[] = [
         '-- Equipment recall seed: CPSC notices filtered to major appliances,',
         '-- HVAC and water heating, extracted by scripts/gen-recall-seed.ts',
         `-- from the SaferProducts corpus as of ${seedDate}.`,
@@ -105,6 +105,7 @@ async function main(): Promise<void> {
         '',
     ];
 
+    const statements: string[] = [];
     const recallColumns = [
         'id', 'source', 'source_id', 'recall_number', 'recall_date', 'title',
         'hazard', 'remedy', 'consumer_contact', 'url', 'products_json',
@@ -117,7 +118,7 @@ async function main(): Promise<void> {
     for (const item of extracted) {
         const rows = buildRecallRows(item, args.seedMs);
         const r = rows.recall;
-        lines.push(insertStatement('recalls', recallColumns, [[
+        statements.push(insertStatement('recalls', recallColumns, [[
             r.id, r.source, r.sourceId, r.recallNumber, r.recallDate, r.title,
             r.hazard, r.remedy, r.consumerContact, r.url, r.productsJson,
             r.manufacturersJson, r.serialRangesJson, r.rawJson, r.isWithdrawn,
@@ -133,11 +134,11 @@ async function main(): Promise<void> {
         return out;
     };
     for (const rows of chunk(modelRows, 100)) {
-        lines.push(insertStatement('recall_models',
+        statements.push(insertStatement('recall_models',
             ['id', 'recall_id', 'model_normalized', 'model_raw', 'match_kind'], rows));
     }
     for (const rows of chunk(manufacturerRows, 100)) {
-        lines.push(insertStatement('recall_manufacturers',
+        statements.push(insertStatement('recall_manufacturers',
             ['id', 'recall_id', 'manufacturer_normalized'], rows));
     }
 
@@ -146,7 +147,7 @@ async function main(): Promise<void> {
     // that data date, stale after 3 days until the first daily sync), and
     // the publish cursor tells the first incremental window where to start.
     // INSERT OR IGNORE: a deployment that already syncs keeps its own state.
-    lines.push(insertStatement('recall_sync_state', [
+    statements.push(insertStatement('recall_sync_state', [
         'source', 'last_success_at', 'last_publish_cursor', 'record_count',
         'last_error', 'lock_token', 'lock_expires_at', 'backfill_cursor',
         'continuation_json', 'last_reconciled_at', 'updated_at',
@@ -155,7 +156,11 @@ async function main(): Promise<void> {
         null, null, null, null, null, args.seedMs, args.seedMs,
     ]]));
 
-    const sql = `${lines.join('\n')}\n`;
+    // Every statement carries the drizzle `--> statement-breakpoint`
+    // separator: wrangler and the worker-test migration replay split a
+    // migration file on it, so without separators the whole seed is sent
+    // to D1 as one 1.4 MB statement and rejected (D1_EXEC_ERROR).
+    const sql = `${header.join('\n')}\n${statements.join('--> statement-breakpoint\n')}\n`;
     writeFileSync(args.out, sql);
     console.log(
         `seed: ${extracted.length} notices, ${modelRows.length} model rows, `
