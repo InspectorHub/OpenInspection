@@ -408,4 +408,16 @@ describe('recall matching', () => {
             { brand: 'Acme', model: 'FULLYEAR1', manufactureYear: 2022 }, NOW)).tier).toBe('possible');
     });
 
+    it('a notice-stated prefix equal to the plate model is a family hit', async () => {
+        await setState(NOW - DAY);
+        await notice({ models: [{ normalized: 'WBVH5', kind: 'prefix' }] });
+        const result = await checkRecalls(db, { brand: 'GE', model: 'WBVH5' }, NOW);
+        expect(result.tier).toBe('possible');
+        expect(result.notices[0].match).toBe('model_family');
+        await notice({ models: [{ normalized: 'PB', kind: 'prefix' }] });
+        const short = await checkRecalls(db, { brand: 'Amana', model: 'PB' }, NOW);
+        expect(short.tier).toBe('possible');
+        expect(short.notices[0].match).toBe('model_family');
+    });
+
 });

@@ -219,11 +219,16 @@ export async function checkRecalls(
         if (!existing || rank[match] > rank[existing]) strength.set(recallId, match);
     };
 
-    if (model.length >= 3) {
-        const exact = await db.select({ recallId: recallModels.recallId }).from(recallModels)
-            .where(and(eq(recallModels.modelNormalized, model), eq(recallModels.matchKind, 'exact')))
-            .limit(MAX_CANDIDATES);
-        for (const row of exact) note(row.recallId, 'model');
+    // Two characters is the shortest notice-stated prefix ("beginning
+    // with PB"), so the stored-prefix lookup runs from there; exact
+    // models keep their three-character floor.
+    if (model.length >= 2) {
+        if (model.length >= 3) {
+            const exact = await db.select({ recallId: recallModels.recallId }).from(recallModels)
+                .where(and(eq(recallModels.modelNormalized, model), eq(recallModels.matchKind, 'exact')))
+                .limit(MAX_CANDIDATES);
+            for (const row of exact) note(row.recallId, 'model');
+        }
 
         // Stored models the plate model extends, and stored prefixes of it:
         // "JP3030" on the plate vs "JP3030DJ4BB" in the notice, and the
@@ -242,8 +247,12 @@ export async function checkRecalls(
                 if (row.modelNormalized !== model) note(row.recallId, 'model_family');
             }
         }
+        // The full plate model belongs in the list too: a notice-stated
+        // prefix equal to it ("beginning with WBVH5", plate WBVH5) is a
+        // family hit the exact lookup (match_kind='exact' only) and the
+        // family range scan (which skips the equal row) both miss.
         const platePrefixes: string[] = [];
-        for (let len = 2; len < model.length; len++) platePrefixes.push(model.slice(0, len));
+        for (let len = 2; len <= model.length; len++) platePrefixes.push(model.slice(0, len));
         if (platePrefixes.length > 0) {
             const stored = await db.select({
                 recallId: recallModels.recallId,
