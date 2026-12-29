@@ -141,16 +141,12 @@ export function decodeSerialAge(input: SerialDecodeInput): SerialDecodeResult {
 
   const serial = clean(input.serial);
   const category = categoryOf(input.equipmentType);
-  const applicable = category ? routes.filter((r) => r.category === category) : routes;
-
-  if (category && applicable.length === 0) {
-    return {
-      status: "undecodable",
-      candidates: [],
-      confidence: "low",
-      explanation: `No ${category.replace("_", " ")} serial rule is known for this brand.`,
-    };
-  }
+  const inCategory = category ? routes.filter((r) => r.category === category) : routes;
+  // The stated equipment type has no rule for this brand (a GE cooktop filed
+  // under an HVAC item, say): fall back to the brand's other rules rather
+  // than refusing, and say so in the explanation at reduced confidence.
+  const fellBack = category !== undefined && inCategory.length === 0;
+  const applicable = fellBack ? routes : inCategory;
 
   const attempts = applicable
     .map((rule) => PARSERS[rule.id](serial, input))
@@ -176,6 +172,13 @@ export function decodeSerialAge(input: SerialDecodeInput): SerialDecodeResult {
 
   if (attempts.length === 1) {
     const { result } = attempts[0];
+    if (fellBack) {
+      return {
+        ...result,
+        confidence: result.confidence === "high" ? "medium" : result.confidence,
+        explanation: `${result.explanation} No serial rule is known for this brand as ${category?.replace("_", " ")} equipment; decoded with the brand's other rule.`,
+      };
+    }
     if (!category && routes.length > 1) {
       // The brand spans categories (Rheem, Amana, Whirlpool, GE, Kenmore...)
       // and only one rule parsed: say so instead of silently assuming a type.

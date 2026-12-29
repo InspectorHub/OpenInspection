@@ -224,12 +224,23 @@ describe("ambiguous brands and failure modes", () => {
       .toEqual([{ year: 2018, month: 1 }, { year: 2006, month: 1 }]);
   });
 
+  it("falls back to the brand's other rule when the equipment type has none", () => {
+    // A GE cooktop recorded on an HVAC item: no GE hvac rule exists, the
+    // appliance dual-letter rule still decodes, at reduced confidence.
+    const r = decode({ brand: "GE", serial: "LT081200Q", equipmentType: "furnace" });
+    expect(r.candidates.length).toBeGreaterThan(0);
+    expect(r.confidence).not.toBe("high");
+    expect(r.explanation).toContain("other rule");
+  });
+
   it("undecodable for a known brand, unsupported for unknown or missing brand", () => {
     expect(decode({ brand: "Carrier", serial: "9999U12345" }).status).toBe("undecodable");
     expect(decode({ brand: "Carrier", serial: "" }).status).toBe("undecodable");
     expect(decode({ brand: "Acme", serial: "123456" }).status).toBe("unsupported_brand");
     expect(decode({ serial: "123456" }).status).toBe("unsupported_brand");
-    expect(decode({ brand: "Rheem", serial: "A23151234", equipmentType: "refrigerator" }).status)
-      .toBe("undecodable");
+    // Rheem has no refrigerator rule; the fallback tries its HVAC and
+    // water-heater rules instead of refusing outright.
+    expect(decode({ brand: "Rheem", serial: "A23151234", equipmentType: "refrigerator" }).candidates.length)
+      .toBeGreaterThan(0);
   });
 });

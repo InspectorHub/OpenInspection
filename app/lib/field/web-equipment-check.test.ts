@@ -60,6 +60,15 @@ describe("createWebEquipmentCheck", () => {
     });
   });
 
+  it("accepts the house success envelope the route actually answers", async () => {
+    const result = await run(async () =>
+      json({ success: true, data: { tier: "recall", dataAsOf: "2026-12-29", stale: false, notices: [NOTICE] } }),
+    );
+    expect(result).toEqual({
+      ok: true, tier: "recall", dataAsOf: "2026-12-29", stale: false, notices: [NOTICE],
+    });
+  });
+
   it("accepts a data envelope around the result", async () => {
     const result = await run(async () =>
       json({ data: { ok: true, tier: "quiet", dataAsOf: null, stale: false, notices: [] } }),

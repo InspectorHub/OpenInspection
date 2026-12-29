@@ -63,7 +63,10 @@ function decode(body: unknown): EquipmentRecallResult {
   // the host does not break if the route adopts the house envelope later.
   const payload = isRecord(body) && isRecord(body.data) && !("tier" in body) ? body.data : body;
   if (!isRecord(payload)) return { ok: false, error: EQUIPMENT_CHECK_UNAVAILABLE };
-  if (payload.ok !== true) {
+  // The route answers the house envelope { success, data }; a bare
+  // { ok: true, ... } result is also accepted. Anything else fails closed.
+  const envelopeOk = isRecord(body) && body.success === true && payload === body.data;
+  if (payload.ok !== true && !envelopeOk) {
     return { ok: false, error: nonEmpty(payload.error) ?? EQUIPMENT_CHECK_UNAVAILABLE };
   }
   const tier = TIERS.find((t) => t === payload.tier);
