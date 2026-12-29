@@ -1,0 +1,206 @@
+import type {
+  EquipmentRecallInput,
+  EquipmentRecallNotice,
+  EquipmentRecallResult,
+} from "../../data-source-types";
+
+/**
+ * The pure decisions behind `EquipmentCheckPanel`: which defect category a
+ * recall comment lands in, what the comment says, and the per-session result
+ * cache. Kept out of the component so each rule is testable without rendering
+ * (and without the recognition/decode contracts the panel imports).
+ */
+
+/** The serial-decode contract's answer, as the panel consumes it. */
+export interface SerialDecodeResult {
+  status: "decoded" | "multiple" | "undecodable" | "unsupported_brand";
+  candidates: Array<{ year: number; month?: number; week?: number }>;
+  confidence?: string;
+  ruleId?: string;
+  explanation?: string;
+}
+
+export interface EquipmentCategoryLike {
+  id: string;
+  name: string;
+  drivesSummary?: boolean;
+}
+
+export interface ChosenEquipmentCategory {
+  /** The value written on the custom defect: a tenant category id, never a hardcoded one. */
+  id: string;
+  name: string;
+  drivesSummary: boolean;
+}
+
+function drivesSummary(category: EquipmentCategoryLike): boolean {
+  // A configured row without the flag drives, mirroring the report side
+  // (`categoryDrivesSummary` in shared/summary-check.ts).
+  return category.drivesSummary ?? true;
+}
+
+/**
+ * The category a recall comment is filed under.
+ *
+ * A confirmed (or possible) recall is a safety finding, so it takes the
+ * tenant's safety-like category — but only when that category actually
+ * drives the report summary. A tenant who renamed Safety, or switched its
+ * summary flag off, has said where such findings belong; filing under a
+ * hardcoded `safety` id would override that. Without a driving safety-like
+ * category the comment falls back to the tenant's default defect category:
+ * its Recommendation row when it has one, else its first non-driving row,
+ * else its first row. A "no recalls found" comment never takes the safety
+ * category: it is not a finding and must not drive the summary.
+ *
+ * With no tenant categories at all, the built-in Recommendation name is the
+ * custom-defect default everywhere else in the editor (`makeCustomDefect`),
+ * so it is the default here too.
+ */
+export function chooseEquipmentCategory(
+  categories: readonly EquipmentCategoryLike[] | undefined,
+  tier: "recall" | "possible" | "none",
+): ChosenEquipmentCategory {
+  const rows = categories ?? [];
+  if (tier !== "none") {
+    const safety = rows.find(
+      (c) => /safety/i.test(c.name) && drivesSummary(c),
+    );
+    if (safety) return { id: safety.id, name: safety.name, drivesSummary: true };
+  }
+  const recommendation = rows.find(
+    (c) => c.name.trim().toLowerCase() === "recommendation",
+  );
+  if (recommendation) {
+    return {
+      id: recommendation.id,
+      name: recommendation.name,
+      drivesSummary: drivesSummary(recommendation),
+    };
+  }
+  const fallback = rows.find((c) => !drivesSummary(c)) ?? rows[0];
+  if (fallback) {
+    return { id: fallback.id, name: fallback.name, drivesSummary: drivesSummary(fallback) };
+  }
+  return { id: "recommendation", name: "Recommendation", drivesSummary: false };
+}
+
+/** The date part of an ISO date/datetime, or the value as it came. */
+export function equipmentDataDate(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const match = /^\d{4}-\d{2}-\d{2}/.exec(value);
+  return match ? match[0] : value;
+}
+
+function noticeLine(notice: EquipmentRecallNotice): string {
+  const parts = [`${notice.title} (Recall ${notice.number}, ${equipmentDataDate(notice.date) ?? notice.date})`];
+  if (notice.hazard) parts.push(`Hazard: ${notice.hazard}`);
+  if (notice.remedy) parts.push(`Remedy: ${notice.remedy}`);
+  parts.push(notice.url);
+  return parts.join(". ");
+}
+
+export interface EquipmentComment {
+  title: string;
+  comment: string;
+}
+
+/**
+ * The report comment a tier proposes. English, dated, and scoped to what was
+ * actually checked: a `none` result says no matching recall was found as of
+ * the data date, never that the equipment is safe. The rating is not part of
+ * this — adding the comment never touches it.
+ */
+export function buildEquipmentComment(input: {
+  tier: "recall" | "possible" | "none";
+  brand: string;
+  model: string;
+  serial?: string;
+  notices: readonly EquipmentRecallNotice[];
+  dataAsOf: string | null;
+  checkedDate: string;
+}): EquipmentComment {
+  const equipment = `${input.brand} ${input.model}`;
+  const serial = input.serial ? ` (serial ${input.serial})` : "";
+  const dataDate = equipmentDataDate(input.dataAsOf) ?? input.checkedDate;
+  const provenance = `Checked ${input.checkedDate}; CPSC recall data as of ${dataDate}.`;
+  if (input.tier === "none") {
+    return {
+      title: `No matching recall found: ${equipment}`,
+      comment:
+        `No matching CPSC recall was found as of ${dataDate} for the ${equipment}${serial}. ` +
+        `${provenance} https://www.saferproducts.gov/`,
+    };
+  }
+  const notices = input.notices.map(noticeLine).join(" ");
+  if (input.tier === "recall") {
+    return {
+      title: `Recall: ${equipment}`,
+      comment:
+        `The ${equipment}${serial} is subject to a CPSC recall. ${notices} ${provenance}`.trim(),
+    };
+  }
+  return {
+    title: `Possible recall: ${equipment}`,
+    comment:
+      `A CPSC recall may apply to the ${equipment}${serial}. ` +
+      `Verify applicability with the manufacturer before relying on this notice. ${notices} ${provenance}`.trim(),
+  };
+}
+
+/** Whether a tier's comment starts checked. Only a confirmed recall does. */
+export function equipmentCommentPrechecked(tier: "recall" | "possible" | "none"): boolean {
+  return tier === "recall";
+}
+
+/**
+ * A stable key for one check's identity: brand, model and serial. Editing
+ * any of those invalidates the conclusion; filling in the manufacture year
+ * (the panel's own Use-year tap) or the inferred equipment type must not, or
+ * the result would vanish under the inspector who just acted on it.
+ */
+export function equipmentInputHash(input: EquipmentRecallInput): string {
+  return [input.brand, input.model, input.serial ?? ""]
+    .map((part) => part.trim().toLowerCase())
+    .join("|");
+}
+
+export interface EquipmentCheckSessionEntry {
+  result: Extract<EquipmentRecallResult, { ok: true }>;
+  /** The day the check ran (YYYY-MM-DD), quoted in the proposed comment. */
+  checkedDate: string;
+  /** The custom defect this session added for the proposal, once it is visible in the result. */
+  commentId?: string;
+  /** The proposal was added (pre-checked or by hand) in this session. */
+  commentAdded?: boolean;
+  /** The inspector unchecked the proposal; never re-add it behind their back. */
+  commentDismissed?: boolean;
+}
+
+/**
+ * Results for this session only, keyed by inspection + item + input hash.
+ * Switching items and back does not re-query; editing the nameplate changes
+ * the hash, so the old conclusion stops showing. Nothing here is persisted:
+ * a recall conclusion is not stored, only the comment the inspector kept.
+ */
+const sessionCache = new Map<string, EquipmentCheckSessionEntry>();
+
+export function equipmentSessionKey(
+  inspectionId: string | undefined,
+  itemId: string,
+  input: EquipmentRecallInput,
+): string {
+  return `${inspectionId ?? ""}:${itemId}:${equipmentInputHash(input)}`;
+}
+
+export function readEquipmentSession(key: string): EquipmentCheckSessionEntry | undefined {
+  return sessionCache.get(key);
+}
+
+export function writeEquipmentSession(key: string, entry: EquipmentCheckSessionEntry): void {
+  sessionCache.set(key, entry);
+}
+
+/** Test seam: the cache is module state, so a spec starts from a clean session. */
+export function clearEquipmentSessionCache(): void {
+  sessionCache.clear();
+}

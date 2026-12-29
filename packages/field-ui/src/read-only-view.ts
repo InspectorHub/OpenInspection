@@ -13,6 +13,7 @@ function readOnlyResources(r: FieldResources): FieldResources {
   }
   if (r.costItems) out.costItems = { list: (id) => r.costItems!.list(id), save: refuse };
   if (r.aiAssist) out.aiAssist = { run: refuse };
+  if (r.equipmentCheck) out.equipmentCheck = { run: refuse };
   if (r.versionHistory) {
     out.versionHistory = {
       list: (id, reportId) => r.versionHistory!.list(id, reportId),

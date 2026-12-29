@@ -1,0 +1,142 @@
+import { describe, expect, it } from "vitest";
+import {
+  buildEquipmentComment,
+  chooseEquipmentCategory,
+  equipmentCommentPrechecked,
+  equipmentInputHash,
+} from "./equipment-check-logic";
+
+const NOTICE = {
+  id: "n1",
+  number: "26-101",
+  title: "Acme Water Heaters Recalled",
+  date: "2026-01-15",
+  hazard: "Fire hazard",
+  remedy: "Contact Acme for a repair kit",
+  url: "https://www.cpsc.gov/Recalls/2026/acme",
+  match: "model" as const,
+};
+
+describe("chooseEquipmentCategory", () => {
+  it("takes the tenant's driving safety-like category by its own id", () => {
+    const chosen = chooseEquipmentCategory(
+      [
+        { id: "cat-rec", name: "recommendation", drivesSummary: false },
+        { id: "cat-safe-9", name: "Safety", drivesSummary: true },
+      ],
+      "recall",
+    );
+    expect(chosen).toEqual({ id: "cat-safe-9", name: "Safety", drivesSummary: true });
+  });
+
+  it("does not take Safety when the tenant switched its summary flag off", () => {
+    const chosen = chooseEquipmentCategory(
+      [
+        { id: "cat-safe-9", name: "safety", drivesSummary: false },
+        { id: "cat-rec", name: "recommendation", drivesSummary: false },
+      ],
+      "recall",
+    );
+    expect(chosen.id).toBe("cat-rec");
+    expect(chosen.drivesSummary).toBe(false);
+  });
+
+  it("never files a no-recalls comment under Safety", () => {
+    const chosen = chooseEquipmentCategory(
+      [
+        { id: "cat-safe-9", name: "safety", drivesSummary: true },
+        { id: "cat-rec", name: "recommendation", drivesSummary: false },
+      ],
+      "none",
+    );
+    expect(chosen.id).toBe("cat-rec");
+  });
+
+  it("falls back to the first non-driving tenant category, then to the built-in default", () => {
+    expect(
+      chooseEquipmentCategory(
+        [
+          { id: "cat-urgent", name: "Urgent", drivesSummary: true },
+          { id: "cat-cosmetic", name: "Cosmetic", drivesSummary: false },
+        ],
+        "possible",
+      ).id,
+    ).toBe("cat-cosmetic");
+    expect(chooseEquipmentCategory(undefined, "recall")).toEqual({
+      id: "recommendation",
+      name: "Recommendation",
+      drivesSummary: false,
+    });
+  });
+});
+
+describe("buildEquipmentComment", () => {
+  it("quotes the notice, hazard, remedy, link and both dates for a recall", () => {
+    const { title, comment } = buildEquipmentComment({
+      tier: "recall",
+      brand: "Acme",
+      model: "WH-50",
+      serial: "S123",
+      notices: [NOTICE],
+      dataAsOf: "2026-12-28",
+      checkedDate: "2026-12-29",
+    });
+    expect(title).toBe("Recall: Acme WH-50");
+    expect(comment).toContain("subject to a CPSC recall");
+    expect(comment).toContain("serial S123");
+    expect(comment).toContain("Recall 26-101");
+    expect(comment).toContain("Hazard: Fire hazard");
+    expect(comment).toContain("Remedy: Contact Acme for a repair kit");
+    expect(comment).toContain(NOTICE.url);
+    expect(comment).toContain("Checked 2026-12-29; CPSC recall data as of 2026-12-28.");
+  });
+
+  it("scopes a no-recalls comment to the search and its date, never to safety", () => {
+    const { comment } = buildEquipmentComment({
+      tier: "none",
+      brand: "Acme",
+      model: "WH-50",
+      notices: [],
+      dataAsOf: "2026-12-28",
+      checkedDate: "2026-12-29",
+    });
+    expect(comment).toContain("No matching CPSC recall was found as of 2026-12-28");
+    expect(comment).not.toMatch(/\bsafe\b/i);
+  });
+
+  it("asks for manufacturer verification on a possible recall", () => {
+    const { title, comment } = buildEquipmentComment({
+      tier: "possible",
+      brand: "Acme",
+      model: "WH-50",
+      notices: [{ ...NOTICE, match: "model_family" }],
+      dataAsOf: "2026-12-28",
+      checkedDate: "2026-12-29",
+    });
+    expect(title).toBe("Possible recall: Acme WH-50");
+    expect(comment).toContain("may apply");
+    expect(comment).toContain("Verify applicability with the manufacturer");
+  });
+});
+
+describe("proposal defaults and input identity", () => {
+  it("pre-checks only a confirmed recall", () => {
+    expect(equipmentCommentPrechecked("recall")).toBe(true);
+    expect(equipmentCommentPrechecked("possible")).toBe(false);
+    expect(equipmentCommentPrechecked("none")).toBe(false);
+  });
+
+  it("changes identity when the nameplate changes, not when its casing does", () => {
+    const base = { brand: "Acme", model: "WH-50", serial: "S123" };
+    expect(equipmentInputHash(base)).toBe(
+      equipmentInputHash({ brand: " acme ", model: "wh-50", serial: "s123" }),
+    );
+    expect(equipmentInputHash(base)).not.toBe(
+      equipmentInputHash({ ...base, model: "WH-40" }),
+    );
+    // Filling in the year (the Use-year tap) keeps the same identity.
+    expect(equipmentInputHash(base)).toBe(
+      equipmentInputHash({ ...base, manufactureYear: 2015, equipmentType: "water_heater" }),
+    );
+  });
+});

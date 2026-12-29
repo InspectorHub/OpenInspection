@@ -4,6 +4,7 @@ import { useCommentTypeahead } from "../../hooks/useCommentTypeahead";
 import { flattenItemTabs, replaceFragmentBeforeCaret } from "../../shared/comment-typeahead";
 import { CloneLastButton } from "./CloneLastButton"; import { DefectCameraButton } from "./DefectCameraButton";
 import { ItemAttributesPanel, type ItemAttributeValue } from "./ItemAttributesPanel";
+import { EquipmentCheckPanel } from "./EquipmentCheckPanel";
 import { RatingButtonRow } from "./RatingButtonRow";
 import { LeaveDefectPrompt } from "./LeaveDefectPrompt";
 import type { CannedTabId, LibraryMatch } from "./CannedCommentTabs";
@@ -29,7 +30,6 @@ import { FALLBACK_LEVELS, type ItemEditorProps, type ItemTabs } from "./item-edi
 import { ItemEditorNotes } from "./ItemEditorNotes";
 import { ItemEditorPhotos } from "./ItemEditorPhotos";
 import { ItemEditorCannedTabs } from "./ItemEditorCannedTabs";
-
 
 /* ------------------------------------------------------------------ */
 /* Component */
@@ -246,7 +246,6 @@ export function ItemEditor({
  return included;
  };
 
-
  // Rating-model scheme v11.6, §2 — an orphan rating that hits the §8
  // defect keywords still counts as a defect rating for the C-14b lint.
  const orphanLintLevel = (() => {
@@ -359,6 +358,9 @@ export function ItemEditor({
  onChange={onItemAttribute ?? (() => {})}
  />
  )}
+
+ {/* Equipment age decoding + recall check, under the attributes it reads and above the rating; renders itself off without recognised brand/model/serial fields. */}
+ {item.attributes && item.attributes.length > 0 && <EquipmentCheckPanel inspectionId={inspectionId} itemId={item.id} itemLabel={item.label} sectionTitle={sectionTitle} attributes={item.attributes} values={(result.attributes as Record<string, ItemAttributeValue>) ?? {}} customDefects={customDefects} defectCategories={defectCategories} categoryColor={categoryColor} onItemAttribute={onItemAttribute} onAddCustomDefect={onAddCustomDefect} onToggleCustomDefect={onToggleCustomDefect} />}
 
  {/* Clone last button */}
  {item.type === "rich" && onCloneLast && (
@@ -548,7 +550,6 @@ export function ItemEditor({
   tagChipRow={tagChipRow}
  />
 
-
  <ItemEditorCannedTabs
   hasTabs={hasTabs ?? false}
   tabs={tabs}
@@ -594,7 +595,6 @@ export function ItemEditor({
   onDetachRepairItem={onDetachRepairItem}
   itemId={item.id}
  />
-
 
  <ItemEditorPhotos
   itemId={item.id}
