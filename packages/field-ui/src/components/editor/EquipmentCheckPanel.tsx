@@ -106,20 +106,9 @@ const CHECK_TIMEOUT_MS = 10_000;
 
 export function EquipmentCheckPanel(props: EquipmentCheckPanelProps) {
   const {
-    inspectionId,
-    unitId,
-    sectionId,
-    itemId,
-    itemLabel,
-    sectionTitle,
-    attributes,
-    values,
-    customDefects,
-    defectCategories,
-    categoryColor,
-    onItemAttribute,
-    onAddCustomDefect,
-    onToggleCustomDefect,
+    inspectionId, unitId, sectionId, itemId, itemLabel, sectionTitle,
+    attributes, values, customDefects, defectCategories, categoryColor,
+    onItemAttribute, onAddCustomDefect, onToggleCustomDefect,
   } = props;
   const dataSource = useFieldDataSource();
   const readOnly = useReadOnly();

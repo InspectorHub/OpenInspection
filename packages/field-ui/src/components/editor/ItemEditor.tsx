@@ -38,8 +38,7 @@ import { ItemEditorCannedTabs } from "./ItemEditorCannedTabs";
 export function ItemEditor({
  item,
  sectionTitle,
- sectionId,
- unitId,
+ sectionId, unitId,
  result,
  ratingLevels,
  onRating,
