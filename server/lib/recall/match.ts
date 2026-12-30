@@ -86,14 +86,31 @@ const MIN_FAMILY_PREFIX = 5;
 
 type ScopeVerdict = 'in' | 'out' | 'unknown' | 'unrestricted';
 
+/**
+ * Stored scope is JSON: extraction guarantees these shapes, but a
+ * malformed stored value must read as undecidable, never crash the
+ * check or decide it. The guards take `unknown` because the stored
+ * value, not the declared type, is what is being checked.
+ */
+function isStoredRange(
+    value: unknown, equalLength = false,
+): value is { from: string; to: string } {
+    if (!value || typeof value !== 'object') return false;
+    const { from, to } = value as { from?: unknown; to?: unknown };
+    return typeof from === 'string' && typeof to === 'string'
+        && from.length > 0 && to.length > 0 && from <= to
+        && (!equalLength || from.length === to.length);
+}
+
+function isStoredToken(value: unknown): value is string {
+    return typeof value === 'string' && value.length > 0;
+}
+
 function serialVerdict(scope: SerialScope, serial: string | undefined): ScopeVerdict {
     const ranges = scope.serialRanges;
     const prefixes = scope.serialPrefixes;
     const prefixRanges = scope.serialPrefixRanges ?? [];
     const suffixes = scope.serialSuffixes;
-    // Stored scope is JSON: extraction guarantees this shape, but a
-    // malformed stored value must read as undecidable, never crash
-    // the check or decide it.
     if (!Array.isArray(ranges) || !Array.isArray(prefixes)
         || !Array.isArray(prefixRanges) || !Array.isArray(suffixes)) {
         return 'unknown';
@@ -107,13 +124,10 @@ function serialVerdict(scope: SerialScope, serial: string | undefined): ScopeVer
     // and could include one the parsed part excludes, so neither a
     // definite recall nor an exclusion may rest on the parsed part alone.
     if (scope.unparsedSerialScope) return 'unknown';
-    const malformed = ranges.some((r) => !r || typeof r.from !== 'string'
-            || typeof r.to !== 'string' || !r.from || !r.to || r.from > r.to)
-        || prefixes.some((p) => typeof p !== 'string' || !p)
-        || prefixRanges.some((r) => !r || typeof r.from !== 'string'
-            || typeof r.to !== 'string' || !r.from || !r.to
-            || r.from.length !== r.to.length || r.from > r.to)
-        || suffixes.some((s) => typeof s !== 'string' || !s);
+    const malformed = !ranges.every((r) => isStoredRange(r))
+        || !prefixes.every(isStoredToken)
+        || !prefixRanges.every((r) => isStoredRange(r, true))
+        || !suffixes.every(isStoredToken);
     if (malformed) return 'unknown';
     const normalized = normalizeSerial(serial);
     // Each parsed dimension votes on its own: the serial ranges, the
@@ -172,7 +186,8 @@ function manufactureVerdict(scope: SerialScope, year: number | undefined): Scope
     // impossible stored window must read undecidable rather than
     // exclude a unit, and a malformed sibling window must not let a
     // valid one confirm on a scope that cannot be trusted whole.
-    if (windows.some((w) => !w || !isIsoDate(w.from) || !isIsoDate(w.to) || w.from > w.to)) {
+    if (!windows.every((w: unknown) => isStoredRange(w)
+        && isIsoDate(w.from) && isIsoDate(w.to))) {
         return 'unknown';
     }
     if (year === undefined) return 'unknown';
@@ -221,11 +236,13 @@ function classifyNotice(
     if (match === 'brand') {
         let types: string[] | null;
         try {
-            const products = JSON.parse(row.productsJson) as Array<{ equipmentTypes?: string[] }>;
+            const products: unknown = JSON.parse(row.productsJson);
             types = Array.isArray(products)
-                && products.every((p) => p && typeof p === 'object'
-                    && (p.equipmentTypes === undefined || Array.isArray(p.equipmentTypes)))
-                ? [...new Set(products.flatMap((p) => p.equipmentTypes ?? []))]
+                && products.every((p: unknown) => !!p && typeof p === 'object'
+                    && ((p as { equipmentTypes?: unknown }).equipmentTypes === undefined
+                        || Array.isArray((p as { equipmentTypes?: unknown }).equipmentTypes)))
+                ? [...new Set((products as Array<{ equipmentTypes?: string[] }>)
+                    .flatMap((p) => p.equipmentTypes ?? []))]
                 : null;
         } catch { types = null; }
         // Unreadable stored products leave the equipment type
@@ -238,15 +255,16 @@ function classifyNotice(
     if (match === 'model_family') {
         return { row, match, level: 'possible' };
     }
-    let scope: SerialScope;
+    let parsed: unknown;
     try {
-        scope = JSON.parse(row.serialRangesJson) as SerialScope;
+        parsed = JSON.parse(row.serialRangesJson);
     } catch {
         return { row, match, level: 'possible' };
     }
-    if (!scope || typeof scope !== 'object' || Array.isArray(scope)) {
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
         return { row, match, level: 'possible' };
     }
+    const scope = parsed as SerialScope;
     const verdict = combineVerdicts(
         serialVerdict(scope, input.serial),
         manufactureVerdict(scope, input.manufactureYear),
