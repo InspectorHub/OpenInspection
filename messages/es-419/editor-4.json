@@ -262,5 +262,6 @@
   "editor_equipment_remedy": "Solución: {remedy}",
   "editor_equipment_check_failed": "La búsqueda de retiros falló. Inténtelo de nuevo.",
   "editor_equipment_check_timeout": "La búsqueda de retiros tardó demasiado. Inténtelo de nuevo.",
+  "editor_equipment_no_comment_category": "No se ofrece ningún comentario: todas las categorías de defectos alimentan el resumen del informe, y una nota sin retiros no debe hacerlo.",
   "editor_equipment_retry": "Reintentar"
 }

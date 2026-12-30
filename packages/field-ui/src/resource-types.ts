@@ -118,12 +118,15 @@ export interface EquipmentRecallInput {
 /** One CPSC recall notice the host matched against the equipment. */
 export interface EquipmentRecallNotice {
   id: string;
-  number: string;
+  /** Public recall number; null when the source notice carries none. */
+  number: string | null;
   title: string;
-  date: string;
+  /** Notice date (YYYY-MM-DD); null when the source carries none. */
+  date: string | null;
   hazard?: string;
   remedy?: string;
-  url: string;
+  /** Canonical notice URL; null when the source carries none. */
+  url: string | null;
   /** How the notice matched: the exact model, its model family, or only the brand. */
   match: 'model' | 'model_family' | 'brand';
 }

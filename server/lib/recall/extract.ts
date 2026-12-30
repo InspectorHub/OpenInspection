@@ -143,7 +143,7 @@ export function extractModels(description: string, captions: string[]): Extracte
         const tokens = m[1].split(/\s+/).filter(Boolean);
         let upcAnchored = 0;
         for (let i = 0; i + 1 < tokens.length; i++) {
-            if (/^\d{12}$/.test(tokens[i + 1].replace(/\D/g, '')) && tokens[i + 1].replace(/\D/g, '').length === 12) {
+            if (/^\d{12}$/.test(tokens[i + 1].replace(/\D/g, ''))) {
                 addModel(models, tokens[i], 'exact');
                 upcAnchored++;
             }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Button } from "@core/shared-ui";
+import { Button, useActionLatch } from "@core/shared-ui";
 import { useFieldDataSource } from "../../context";
 import { useReadOnly } from "../../read-only";
 import type { EquipmentRecallInput, EquipmentRecallResult } from "../../data-source-types";
@@ -19,6 +19,7 @@ import {
   equipmentTextValue,
   equipmentToday,
   readEquipmentSession,
+  recheckedEquipmentSessionEntry,
   writeEquipmentSession,
   type EquipmentCategoryLike,
   type EquipmentCheckSessionEntry,
@@ -84,6 +85,9 @@ const decodeAge = decodeSerialAge as unknown as (input: {
 
 export interface EquipmentCheckPanelProps {
   inspectionId?: string;
+  /** The unit scope findings are keyed by; null/undefined is the common scope. */
+  unitId?: string | null;
+  sectionId?: string;
   itemId: string;
   itemLabel: string;
   sectionTitle?: string;
@@ -102,18 +106,9 @@ const CHECK_TIMEOUT_MS = 10_000;
 
 export function EquipmentCheckPanel(props: EquipmentCheckPanelProps) {
   const {
-    inspectionId,
-    itemId,
-    itemLabel,
-    sectionTitle,
-    attributes,
-    values,
-    customDefects,
-    defectCategories,
-    categoryColor,
-    onItemAttribute,
-    onAddCustomDefect,
-    onToggleCustomDefect,
+    inspectionId, unitId, sectionId, itemId, itemLabel, sectionTitle,
+    attributes, values, customDefects, defectCategories, categoryColor,
+    onItemAttribute, onAddCustomDefect, onToggleCustomDefect,
   } = props;
   const dataSource = useFieldDataSource();
   const readOnly = useReadOnly();
@@ -141,7 +136,7 @@ export function EquipmentCheckPanel(props: EquipmentCheckPanelProps) {
     ...(equipmentType ? { equipmentType } : {}),
     ...(manufactureYear !== undefined ? { manufactureYear } : {}),
   };
-  const sessionKey = equipmentSessionKey(inspectionId, itemId, input);
+  const sessionKey = equipmentSessionKey(inspectionId, unitId, sectionId, itemId, input);
 
   const [localEntry, setLocalEntry] = useState<{
     key: string;
@@ -154,6 +149,10 @@ export function EquipmentCheckPanel(props: EquipmentCheckPanelProps) {
   // Same-frame guard: two clicks in one frame meet the ref before any render
   // could show the busy state (the AiAssistPanel pattern).
   const inFlight = useRef(false);
+  // Same-frame guard for the manual proposal toggle, like runCheck's.
+  // Declared with the other hooks: the no-equipment-fields return below
+  // must not change the hook count between items.
+  const toggleLatch = useActionLatch(false);
   const runToken = useRef(0);
   const autoAddedKeys = useRef(new Set<string>());
 
@@ -251,13 +250,17 @@ export function EquipmentCheckPanel(props: EquipmentCheckPanelProps) {
       if (answer.ok) {
         // Cached under the inputs it answered for: if the nameplate changed
         // mid-flight, the conclusion does not show against the new equipment.
-        // A re-check keeps the proposal state: an added comment stays added,
-        // a dismissed one stays dismissed.
-        storeEntry(keyAtStart, {
-          ...readEquipmentSession(keyAtStart),
-          result: answer,
-          checkedDate: equipmentToday(),
-        });
+        // A same-tier re-check keeps the proposal state; a tier change
+        // starts a fresh proposal (see recheckedEquipmentSessionEntry),
+        // and a confirmed recall may auto-add again for the new tier.
+        const previous = readEquipmentSession(keyAtStart);
+        if (previous && previous.result.tier !== answer.tier) {
+          autoAddedKeys.current.delete(keyAtStart);
+        }
+        storeEntry(
+          keyAtStart,
+          recheckedEquipmentSessionEntry(previous, answer, equipmentToday()),
+        );
       } else {
         setError({ key: keyAtStart, message: answer.error || m.editor_equipment_check_failed() });
       }
@@ -276,7 +279,13 @@ export function EquipmentCheckPanel(props: EquipmentCheckPanelProps) {
     }
   }
 
+  // Two clicks in one frame meet the latch before customDefects can
+  // reflect the first add, so the comment is added once, not twice.
   function toggleProposal(checked: boolean) {
+    toggleLatch(() => applyProposalToggle(checked));
+  }
+
+  function applyProposalToggle(checked: boolean) {
     if (!proposal || !category || !entry || readOnly) return;
     if (checked) {
       if (keptDefect) onToggleCustomDefect?.(keptDefect.id, true);

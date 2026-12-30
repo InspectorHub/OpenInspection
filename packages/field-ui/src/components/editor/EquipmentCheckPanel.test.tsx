@@ -112,6 +112,9 @@ function renderPanel(opts: {
   noResource?: boolean;
   answer?: EquipmentRecallResult;
   customDefects?: CustomDefect[];
+  defectCategories?: typeof CATEGORIES;
+  unitId?: string | null;
+  sectionId?: string;
 } = {}) {
   const run = vi.fn(async () => opts.answer ?? resultFor("none"));
   const onItemAttribute = vi.fn();
@@ -124,13 +127,15 @@ function renderPanel(opts: {
   });
   const props = {
     inspectionId: "insp-1",
+    unitId: opts.unitId ?? null,
+    sectionId: opts.sectionId ?? "plumbing",
     itemId: "wh",
     itemLabel: "Water Heater",
     sectionTitle: "Plumbing",
     attributes: opts.attributes ?? ATTRIBUTES,
     values: opts.values ?? VALUES,
     customDefects: opts.customDefects ?? [],
-    defectCategories: CATEGORIES,
+    defectCategories: opts.defectCategories ?? CATEGORIES,
     onItemAttribute,
     onAddCustomDefect,
     onToggleCustomDefect,
@@ -328,5 +333,140 @@ describe("EquipmentCheckPanel — results and comment proposals", () => {
     rerenderWith({ values: VALUES });
     expect(screen.getByText("No recalls found")).toBeTruthy();
     expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it("renders a notice with null number, date and url, with no link and no null text", async () => {
+    renderPanel({
+      answer: {
+        ok: true,
+        tier: "recall",
+        dataAsOf: "2026-12-28",
+        stale: false,
+        notices: [{ ...NOTICE, number: null, date: null, url: null }],
+      },
+    });
+    fireEvent.click(checkButton());
+    expect(await screen.findByText("Acme Water Heaters Recalled")).toBeTruthy();
+    expect(screen.getByText("Model match")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /view cpsc notice/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /view cpsc notice/i })).toBeNull();
+    expect(document.body.textContent).not.toContain("null");
+  });
+
+  it("offers no no-recalls comment when every category drives the summary", async () => {
+    const { onAddCustomDefect } = renderPanel({
+      answer: resultFor("none"),
+      defectCategories: [
+        { id: "cat-safe-9", name: "safety", drivesSummary: true },
+        { id: "cat-urgent", name: "Urgent", drivesSummary: true },
+      ],
+    });
+    fireEvent.click(checkButton());
+    expect(await screen.findByText("No recalls found")).toBeTruthy();
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.getByText(/every defect category drives the report summary/i)).toBeTruthy();
+    expect(onAddCustomDefect).not.toHaveBeenCalled();
+  });
+
+  it("does not carry a conclusion across units or sections sharing the item", async () => {
+    const { rerenderWith } = renderPanel({ answer: resultFor("none"), unitId: "unit-1" });
+    fireEvent.click(checkButton());
+    expect(await screen.findByText("No recalls found")).toBeTruthy();
+    rerenderWith({ unitId: "unit-2" });
+    expect(screen.queryByText("No recalls found")).toBeNull();
+    rerenderWith({ unitId: "unit-1", sectionId: "hvac" });
+    expect(screen.queryByText("No recalls found")).toBeNull();
+    rerenderWith({ unitId: "unit-1", sectionId: "plumbing" });
+    expect(screen.getByText("No recalls found")).toBeTruthy();
+  });
+
+  it("drops the added-comment state when a recheck changes the tier", async () => {
+    const { run, onAddCustomDefect, rerenderWith } = renderPanel({
+      answer: resultFor("recall"),
+    });
+    fireEvent.click(checkButton());
+    expect(await screen.findByText("Recall")).toBeTruthy();
+    await waitFor(() => expect(onAddCustomDefect).toHaveBeenCalledTimes(1));
+    const added = onAddCustomDefect.mock.calls[0][0];
+    rerenderWith({
+      customDefects: [
+        { id: "cd-1", title: added.title, comment: added.comment, category: added.category, included: true },
+      ],
+    });
+    expect((screen.getByRole("checkbox") as HTMLInputElement).checked).toBe(true);
+
+    run.mockResolvedValue(resultFor("possible"));
+    fireEvent.click(checkButton());
+    expect(await screen.findByText("Possible recall")).toBeTruthy();
+    // The recall comment stays on the item, but the new proposal is its
+    // own unchecked row, not the stale added state.
+    expect((screen.getByRole("checkbox") as HTMLInputElement).checked).toBe(false);
+    fireEvent.click(screen.getByRole("checkbox"));
+    expect(onAddCustomDefect).toHaveBeenCalledTimes(2);
+    expect(onAddCustomDefect.mock.calls[1][0].title).toBe("Possible recall: Acme WH-50");
+  });
+
+  it("adds the proposal once for two checkbox clicks in the same frame", async () => {
+    const { onAddCustomDefect } = renderPanel({ answer: resultFor("possible") });
+    fireEvent.click(checkButton());
+    expect(await screen.findByText("Possible recall")).toBeTruthy();
+    const box = screen.getByRole("checkbox") as HTMLInputElement;
+    act(() => {
+      box.click();
+      box.click();
+    });
+    expect(onAddCustomDefect).toHaveBeenCalledTimes(1);
+  });
+
+  it("survives navigating to an item without equipment fields and back", () => {
+    const { rerenderWith } = renderPanel();
+    expect(screen.getByTestId("equipment-check-panel")).toBeTruthy();
+    rerenderWith({
+      attributes: [{ id: "material", name: "Material", type: "text" }],
+      values: { material: "Copper" },
+    });
+    expect(screen.queryByTestId("equipment-check-panel")).toBeNull();
+    rerenderWith({});
+    expect(screen.getByTestId("equipment-check-panel")).toBeTruthy();
+  });
+
+  it("does not re-add a dismissed recall comment after a tier round trip", async () => {
+    const { run, onAddCustomDefect, onToggleCustomDefect, rerenderWith } = renderPanel({
+      answer: resultFor("recall"),
+    });
+    fireEvent.click(checkButton());
+    expect(await screen.findByText("Recall")).toBeTruthy();
+    await waitFor(() => expect(onAddCustomDefect).toHaveBeenCalledTimes(1));
+    const added = onAddCustomDefect.mock.calls[0][0];
+    // The added defect arrives back and the panel adopts its id; only
+    // then does the inspector edit the wording and uncheck it.
+    rerenderWith({
+      customDefects: [
+        { id: "cd-1", title: added.title, comment: added.comment, category: added.category, included: true },
+      ],
+    });
+    rerenderWith({
+      customDefects: [
+        { id: "cd-1", title: "Edited by inspector", comment: added.comment, category: added.category, included: true },
+      ],
+    });
+    fireEvent.click(screen.getByRole("checkbox"));
+    expect(onToggleCustomDefect).toHaveBeenCalledWith("cd-1", false);
+    rerenderWith({
+      customDefects: [
+        { id: "cd-1", title: "Edited by inspector", comment: added.comment, category: added.category, included: false },
+      ],
+    });
+
+    run.mockResolvedValue(resultFor("possible"));
+    fireEvent.click(checkButton());
+    expect(await screen.findByText("Possible recall")).toBeTruthy();
+    run.mockResolvedValue(resultFor("recall"));
+    fireEvent.click(checkButton());
+    expect(await screen.findByText("Recall")).toBeTruthy();
+    // The dismissed, edited comment is remembered: no duplicate is added
+    // and the proposal shows unchecked against it.
+    expect(onAddCustomDefect).toHaveBeenCalledTimes(1);
+    expect((screen.getByRole("checkbox") as HTMLInputElement).checked).toBe(false);
   });
 });

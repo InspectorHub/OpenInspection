@@ -262,5 +262,6 @@
   "editor_equipment_remedy": "Remedy: {remedy}",
   "editor_equipment_check_failed": "The recall check failed. Try again.",
   "editor_equipment_check_timeout": "The recall check timed out. Try again.",
+  "editor_equipment_no_comment_category": "No comment is offered: every defect category drives the report summary, and a no-recalls note must not.",
   "editor_equipment_retry": "Retry"
 }

@@ -38,7 +38,7 @@ import { ItemEditorCannedTabs } from "./ItemEditorCannedTabs";
 export function ItemEditor({
  item,
  sectionTitle,
- sectionId,
+ sectionId, unitId,
  result,
  ratingLevels,
  onRating,
@@ -360,7 +360,7 @@ export function ItemEditor({
  )}
 
  {/* Equipment age decoding + recall check, under the attributes it reads and above the rating; renders itself off without recognised brand/model/serial fields. */}
- {item.attributes && item.attributes.length > 0 && <EquipmentCheckPanel inspectionId={inspectionId} itemId={item.id} itemLabel={item.label} sectionTitle={sectionTitle} attributes={item.attributes} values={(result.attributes as Record<string, ItemAttributeValue>) ?? {}} customDefects={customDefects} defectCategories={defectCategories} categoryColor={categoryColor} onItemAttribute={onItemAttribute} onAddCustomDefect={onAddCustomDefect} onToggleCustomDefect={onToggleCustomDefect} />}
+ {item.attributes && item.attributes.length > 0 && <EquipmentCheckPanel inspectionId={inspectionId} unitId={unitId} sectionId={sectionId} itemId={item.id} itemLabel={item.label} sectionTitle={sectionTitle} attributes={item.attributes} values={(result.attributes as Record<string, ItemAttributeValue>) ?? {}} customDefects={customDefects} defectCategories={defectCategories} categoryColor={categoryColor} onItemAttribute={onItemAttribute} onAddCustomDefect={onAddCustomDefect} onToggleCustomDefect={onToggleCustomDefect} />}
 
  {/* Clone last button */}
  {item.type === "rich" && onCloneLast && (

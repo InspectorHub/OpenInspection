@@ -536,6 +536,54 @@ describe('serial scope extraction', () => {
         expect(merged.manufactureWindows).toBeUndefined();
     });
 
+    it('preserves the stated manufacture window count when windows merge', () => {
+        // Adjacent stated windows merge into one stored span for date
+        // coverage, but the stored scope must still show that several
+        // windows were stated: beside a serial restriction, matching
+        // cannot pair a window with a serial group, and the merged
+        // span alone would hide that.
+        const adjacent = extractSerialScope(
+            'Boilers manufactured between January 2020 and December 2020 are included. '
+            + 'Boilers manufactured between January 2021 and December 2021 are also included.',
+        );
+        expect(adjacent.manufactureFrom).toBe('2020-01-01');
+        expect(adjacent.manufactureTo).toBe('2021-12-31');
+        expect(adjacent.manufactureWindows).toBeUndefined();
+        expect(adjacent.statedManufactureWindowCount).toBe(2);
+
+        // Overlapping windows merge the same way and keep the count.
+        const overlapping = extractSerialScope(
+            'Dishwashers manufactured between July 2003 and December 2005 and dishwashers '
+            + 'manufactured between January 2004 and December 2006 are included.',
+        );
+        expect(overlapping.manufactureFrom).toBe('2003-07-01');
+        expect(overlapping.manufactureTo).toBe('2006-12-31');
+        expect(overlapping.manufactureWindows).toBeUndefined();
+        expect(overlapping.statedManufactureWindowCount).toBe(2);
+
+        // Disjoint windows keep both the windows and the count.
+        const disjoint = extractSerialScope(
+            'Boilers manufactured between January 2020 and December 2020 are included. '
+            + 'Boilers manufactured between January 2022 and December 2022 are also included.',
+        );
+        expect(disjoint.manufactureWindows).toHaveLength(2);
+        expect(disjoint.statedManufactureWindowCount).toBe(2);
+
+        // One stated window, and a repeated identical window, store no
+        // count: there is no pairing to lose.
+        const single = extractSerialScope(
+            'Boilers manufactured between January 2020 and December 2021 are included.',
+        );
+        expect(single.statedManufactureWindowCount).toBeUndefined();
+        const repeated = extractSerialScope(
+            'Boilers manufactured between January 2020 and December 2021 are included. '
+            + 'Boilers manufactured between January 2020 and December 2021 are also included.',
+        );
+        expect(repeated.manufactureFrom).toBe('2020-01-01');
+        expect(repeated.manufactureTo).toBe('2021-12-31');
+        expect(repeated.statedManufactureWindowCount).toBeUndefined();
+    });
+
     it('marks an invalid calendar day in a manufacture window unparsed instead of throwing', () => {
         // A second window forces the merge loop; an invalid bound there
         // used to throw RangeError out of extraction and halt the sync

@@ -50,7 +50,10 @@ function drivesSummary(category: EquipmentCategoryLike): boolean {
  * category the comment falls back to the tenant's default defect category:
  * its Recommendation row when it has one, else its first non-driving row,
  * else its first row. A "no recalls found" comment never takes the safety
- * category: it is not a finding and must not drive the summary.
+ * category: it is not a finding and must not drive the summary. When every
+ * tenant category drives the summary there is nowhere honest to file it,
+ * so this answers null and the panel offers no such comment at all —
+ * filing it under a driving category would put a clean bill in the summary.
  *
  * With no tenant categories at all, the built-in Recommendation name is the
  * custom-defect default everywhere else in the editor (`makeCustomDefect`),
@@ -59,7 +62,7 @@ function drivesSummary(category: EquipmentCategoryLike): boolean {
 export function chooseEquipmentCategory(
   categories: readonly EquipmentCategoryLike[] | undefined,
   tier: "recall" | "possible" | "none",
-): ChosenEquipmentCategory {
+): ChosenEquipmentCategory | null {
   const rows = categories ?? [];
   if (tier !== "none") {
     const safety = rows.find(
@@ -70,18 +73,25 @@ export function chooseEquipmentCategory(
   const recommendation = rows.find(
     (c) => c.name.trim().toLowerCase() === "recommendation",
   );
-  if (recommendation) {
+  if (recommendation && (tier !== "none" || !drivesSummary(recommendation))) {
     return {
       id: recommendation.id,
       name: recommendation.name,
       drivesSummary: drivesSummary(recommendation),
     };
   }
-  const fallback = rows.find((c) => !drivesSummary(c)) ?? rows[0];
-  if (fallback) {
-    return { id: fallback.id, name: fallback.name, drivesSummary: drivesSummary(fallback) };
+  const nonDriving = rows.find((c) => !drivesSummary(c));
+  if (nonDriving) {
+    return { id: nonDriving.id, name: nonDriving.name, drivesSummary: false };
   }
-  return { id: "recommendation", name: "Recommendation", drivesSummary: false };
+  if (rows.length === 0) {
+    return { id: "recommendation", name: "Recommendation", drivesSummary: false };
+  }
+  // A recall or possible recall still files under the tenant's first
+  // category; a no-recalls comment does not file at all.
+  if (tier === "none") return null;
+  const fallback = rows[0];
+  return { id: fallback.id, name: fallback.name, drivesSummary: drivesSummary(fallback) };
 }
 
 /** The date part of an ISO date/datetime, or the value as it came. */
@@ -92,11 +102,21 @@ export function equipmentDataDate(value: string | null | undefined): string | nu
 }
 
 function noticeLine(notice: EquipmentRecallNotice): string {
-  const parts = [`${notice.title} (Recall ${notice.number}, ${equipmentDataDate(notice.date) ?? notice.date})`];
+  // Number, date and url are nullable in the host contract: quote what
+  // the notice carries and omit the rest, never the word "null".
+  const reference = [
+    notice.number ? `Recall ${notice.number}` : null,
+    equipmentDataDate(notice.date),
+  ].filter((part): part is string => part !== null);
+  const parts = [
+    reference.length > 0 ? `${notice.title} (${reference.join(", ")})` : notice.title,
+  ];
   if (notice.hazard) parts.push(`Hazard: ${notice.hazard}`);
   if (notice.remedy) parts.push(`Remedy: ${notice.remedy}`);
-  parts.push(notice.url);
-  return parts.join(". ");
+  if (notice.url) parts.push(notice.url);
+  // Published hazard/remedy sentences usually end with a full stop of
+  // their own; the join adds one, so strip the part's before joining.
+  return parts.map((part) => part.replace(/\.+$/, "")).join(". ") + (notice.url ? "" : ".");
 }
 
 export interface EquipmentComment {
@@ -174,10 +194,21 @@ export interface EquipmentCheckSessionEntry {
   commentAdded?: boolean;
   /** The inspector unchecked the proposal; never re-add it behind their back. */
   commentDismissed?: boolean;
+  /**
+   * Proposal state remembered per tier, so a recheck that leaves a tier
+   * and later returns to it restores that tier's added/dismissed state
+   * instead of auto-adding a duplicate of a dismissed comment.
+   */
+  proposalByTier?: Partial<Record<
+    string,
+    { commentId?: string; commentAdded?: boolean; commentDismissed?: boolean }
+  >>;
 }
 
 /**
- * Results for this session only, keyed by inspection + item + input hash.
+ * Results for this session only, keyed by inspection + unit + section +
+ * item + input hash — the same scope findings themselves are keyed by, so
+ * two units (or sections) sharing an item id never share a conclusion.
  * Switching items and back does not re-query; editing the nameplate changes
  * the hash, so the old conclusion stops showing. Nothing here is persisted:
  * a recall conclusion is not stored, only the comment the inspector kept.
@@ -186,10 +217,51 @@ const sessionCache = new Map<string, EquipmentCheckSessionEntry>();
 
 export function equipmentSessionKey(
   inspectionId: string | undefined,
+  unitId: string | null | undefined,
+  sectionId: string | undefined,
   itemId: string,
   input: EquipmentRecallInput,
 ): string {
-  return `${inspectionId ?? ""}:${itemId}:${equipmentInputHash(input)}`;
+  return `${inspectionId ?? ""}:${unitId || "_default"}:${sectionId ?? ""}:${itemId}:${equipmentInputHash(input)}`;
+}
+
+/**
+ * The session entry a recheck leaves behind. A same-tier recheck keeps
+ * the proposal state: an added comment stays added, a dismissed one stays
+ * dismissed. A tier change is a new conclusion with its own proposal, so
+ * the old comment id and added/dismissed flags do not carry into it —
+ * the comment already on the item stays there, but the new proposal
+ * starts unchecked (or pre-checked, for a confirmed recall) on its own.
+ * The old tier's state is remembered under its tier, though: if a later
+ * recheck returns to it, its added/dismissed state comes back with it,
+ * so a dismissed (and possibly edited) comment is never auto-added again
+ * as a duplicate.
+ */
+export function recheckedEquipmentSessionEntry(
+  previous: EquipmentCheckSessionEntry | undefined,
+  result: Extract<EquipmentRecallResult, { ok: true }>,
+  checkedDate: string,
+): EquipmentCheckSessionEntry {
+  if (!previous) return { result, checkedDate };
+  if (previous.result.tier === result.tier) {
+    return { ...previous, result, checkedDate };
+  }
+  const proposalByTier = {
+    ...previous.proposalByTier,
+    [previous.result.tier]: {
+      ...(previous.commentId !== undefined ? { commentId: previous.commentId } : {}),
+      ...(previous.commentAdded !== undefined ? { commentAdded: previous.commentAdded } : {}),
+      ...(previous.commentDismissed !== undefined
+        ? { commentDismissed: previous.commentDismissed }
+        : {}),
+    },
+  };
+  return {
+    result,
+    checkedDate,
+    proposalByTier,
+    ...proposalByTier[result.tier],
+  };
 }
 
 export function readEquipmentSession(key: string): EquipmentCheckSessionEntry | undefined {

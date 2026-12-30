@@ -27,7 +27,7 @@
  * timer around parse/extract segments measures nothing and cannot be the
  * cutoff; `elapsedMs` is wall-clock time, reported as such, and actual
  * CPU comes from production CPU profiling, not from this code.
- *  1. Payload cap (cpsc.ts): a response body over 256 KB is never parsed;
+ *  1. Payload cap (cpsc.ts): a response body over 256K code units is never parsed;
  *     the window is split by date and re-fetched smaller. JSON.parse is
  *     CPU, and it happens before any record budget could stop it.
  *  2. Record-text cap per chunk: extraction is regex work over notice
@@ -71,7 +71,7 @@ import type { AppDrizzle } from '../route-helpers';
 import { logger } from '../logger';
 import { extractRecall } from './extract';
 import {
-    fetchCpscText, parseCpscText, MAX_PAYLOAD_BYTES, type FetchFn,
+    fetchCpscText, parseCpscText, MAX_PAYLOAD_CODE_UNITS, type FetchFn,
 } from './cpsc';
 import { buildRecallRows, upsertRows } from './sync-rows';
 import {
@@ -184,7 +184,7 @@ export async function runRecallSyncChunk(deps: SyncDeps): Promise<SyncChunkResul
             throw new LockLostError();
         }
 
-        if (text.length > MAX_PAYLOAD_BYTES) {
+        if (text.length > MAX_PAYLOAD_CODE_UNITS) {
             // Too big to parse inside the budget: split the window by date
             // and let the next invocation fetch the first half. Nothing was
             // parsed or written. A one-day window that is still oversized
@@ -193,7 +193,7 @@ export async function runRecallSyncChunk(deps: SyncDeps): Promise<SyncChunkResul
             if (work.endMs - work.startMs <= 24 * 60 * 60 * 1000 || midMs <= work.startMs) {
                 throw new Error(
                     `CPSC window ${new Date(work.startMs).toISOString()}..${new Date(work.endMs).toISOString()} `
-                    + `returned ${text.length} bytes and cannot be split further`,
+                    + `returned ${text.length} code units and cannot be split further`,
                 );
             }
             const split: SyncContinuation = {
@@ -295,8 +295,8 @@ export async function runRecallSyncChunk(deps: SyncDeps): Promise<SyncChunkResul
             const nextStart = work.endMs;
             if (nextStart < targetMs) {
                 let windowMonths = work.windowMonths || 3;
-                if (text.length < MAX_PAYLOAD_BYTES / 4) windowMonths = Math.min(12, windowMonths * 2);
-                else if (text.length > MAX_PAYLOAD_BYTES / 2) windowMonths = Math.max(1, Math.floor(windowMonths / 2));
+                if (text.length < MAX_PAYLOAD_CODE_UNITS / 4) windowMonths = Math.min(12, windowMonths * 2);
+                else if (text.length > MAX_PAYLOAD_CODE_UNITS / 2) windowMonths = Math.max(1, Math.floor(windowMonths / 2));
                 continuation = {
                     ...work, startMs: nextStart,
                     endMs: Math.min(targetMs, addMonths(nextStart, windowMonths)),

@@ -6,7 +6,9 @@
  * It never throws and it fails closed, like `web-ai-assist.ts`. A reply is
  * answered `ok: true` only when its JSON has the full result shape — a known
  * tier, a data date or null, a stale flag, and notices that each carry the
- * fields the panel prints. Anything else (a bad status, a session-expiry
+ * fields the panel prints. A notice's number, date and url are nullable in
+ * the API contract (a synced notice may carry none of them), so null there
+ * is a complete answer, not a malformed one. Anything else (a bad status, a session-expiry
  * page, a malformed notice) is `{ ok: false, error }`: a half-read recall
  * conclusion is worse than none, because the inspector may quote it.
  */
@@ -35,15 +37,27 @@ function nonEmpty(value: unknown): string | undefined {
   return typeof value === "string" && value.length > 0 ? value : undefined;
 }
 
+/**
+ * A nullable notice field: a non-empty string, or null when the source
+ * carries none (absent and empty read the same). `undefined` marks a
+ * wrong-typed value, which fails the whole reply closed.
+ */
+function nullableText(value: unknown): string | null | undefined {
+  if (value === null || value === undefined || value === "") return null;
+  return typeof value === "string" ? value : undefined;
+}
+
 function decodeNotice(value: unknown): EquipmentRecallNotice | null {
   if (!isRecord(value)) return null;
   const id = nonEmpty(value.id);
-  const number = nonEmpty(value.number);
+  const number = nullableText(value.number);
   const title = nonEmpty(value.title);
-  const date = nonEmpty(value.date);
-  const url = nonEmpty(value.url);
+  const date = nullableText(value.date);
+  const url = nullableText(value.url);
   const match = MATCHES.find((m) => m === value.match);
-  if (!id || !number || !title || !date || !url || !match) return null;
+  if (!id || number === undefined || !title || date === undefined || url === undefined || !match) {
+    return null;
+  }
   const hazard = nonEmpty(value.hazard);
   const remedy = nonEmpty(value.remedy);
   return {

@@ -17,15 +17,18 @@
  * lookup, model-prefix range, stored-prefix IN list, manufacturer lookup —
  * each capped — then one recall-row fetch for the union. That is what keeps
  * the HTTP check inside the same 10 ms Free CPU ceiling the sync respects.
+ * What a retrieved notice means for this unit — the serial and manufacture
+ * scope verdicts — is `match-scope.ts`.
  */
-import { and, desc, eq, gte, inArray, lt } from 'drizzle-orm';
+import {
+    and, desc, eq, gte, inArray, like, lt, ne, notInArray, or, sql,
+} from 'drizzle-orm';
 import { recalls, recallModels, recallManufacturers, type RecallRow } from '../db/schema/recall';
 import type { AppDrizzle } from '../route-helpers';
 import {
-    normalizeBrand, normalizeEquipmentType, normalizeModel, normalizeSerial,
-    type EquipmentType,
+    normalizeBrand, normalizeEquipmentType, normalizeModel,
 } from './normalize';
-import type { SerialScope } from './extract';
+import { classifyNotice, type NoticeMatch } from './match-scope';
 import { readSyncState } from './sync';
 
 /**
@@ -33,11 +36,6 @@ import { readSyncState } from './sync';
  * `tier` type of the exported `RecallCheckResult`.
  */
 export type RecallTier = 'recall' | 'possible' | 'none' | 'quiet' | 'unavailable';
-/**
- * @declarationEmit Exported so the emitted `.d.ts` can NAME it: it is the
- * `match` type of `RecallNotice` in the exported `RecallCheckResult`.
- */
-export type NoticeMatch = 'model' | 'model_family' | 'brand';
 
 export interface RecallCheckInput {
     brand: string;
@@ -82,101 +80,6 @@ const STALE_AFTER_MS = 3 * 24 * 60 * 60 * 1000;
  */
 const MIN_FAMILY_PREFIX = 5;
 
-type ScopeVerdict = 'in' | 'out' | 'unknown' | 'unrestricted';
-
-function serialVerdict(scope: SerialScope, serial: string | undefined): ScopeVerdict {
-    const prefixRanges = scope.serialPrefixRanges ?? [];
-    const hasSerialScope = scope.serialRanges.length > 0 || scope.serialPrefixes.length > 0
-        || prefixRanges.length > 0;
-    if (!hasSerialScope) return scope.unparsedSerialScope ? 'unknown' : 'unrestricted';
-    if (!serial) return 'unknown';
-    const normalized = normalizeSerial(serial);
-    if (scope.serialRanges.some((r) => normalized >= r.from && normalized <= r.to)) return 'in';
-    const prefixHit = scope.serialPrefixes.some((p) => normalized.startsWith(p))
-        || prefixRanges.some((r) => {
-            const opening = normalized.slice(0, r.from.length);
-            return opening.length === r.from.length && opening >= r.from && opening <= r.to;
-        });
-    const suffixOk = scope.serialSuffixes.length === 0
-        || scope.serialSuffixes.some((s) => normalized.endsWith(s));
-    if (prefixHit && suffixOk) return 'in';
-    // A parsed scope that the serial falls outside excludes the notice —
-    // unless the notice ALSO restricts in a form we could not parse, in
-    // which case exclusion would be a guess.
-    return scope.unparsedSerialScope ? 'unknown' : 'out';
-}
-
-function manufactureVerdict(scope: SerialScope, year: number | undefined): ScopeVerdict {
-    // Separate windows when the notice stated disjoint groups; the
-    // outermost span alone would count the gap between groups as
-    // covered. Older stored scopes carry only the single span.
-    const windows = scope.manufactureWindows && scope.manufactureWindows.length > 0
-        ? scope.manufactureWindows
-        : (scope.manufactureFrom && scope.manufactureTo
-            ? [{ from: scope.manufactureFrom, to: scope.manufactureTo }]
-            : []);
-    if (windows.length === 0) return 'unrestricted';
-    if (year === undefined) return 'unknown';
-    const covered = windows.some((w) => {
-        const fromYear = Number(w.from.slice(0, 4));
-        const toYear = Number(w.to.slice(0, 4));
-        return Number.isInteger(fromYear) && Number.isInteger(toYear)
-            && year >= fromYear && year <= toYear;
-    });
-    return covered ? 'in' : 'out';
-}
-
-function combineVerdicts(a: ScopeVerdict, b: ScopeVerdict): ScopeVerdict {
-    if (a === 'out' || b === 'out') {
-        // One dimension excludes, the other includes: the plate data
-        // contradicts itself (or our parse does). Possible, not a verdict.
-        return a === 'in' || b === 'in' ? 'unknown' : 'out';
-    }
-    if (a === 'in' || b === 'in') return 'in';
-    if (a === 'unknown' || b === 'unknown') return 'unknown';
-    return 'unrestricted';
-}
-
-interface ClassifiedNotice {
-    row: RecallRow;
-    match: NoticeMatch;
-    /** recall = definite, possible = needs a human, quiet = brand-only off-type, excluded = scope rules it out. */
-    level: 'recall' | 'possible' | 'quiet' | 'excluded';
-}
-
-/** Pure tier classification for one candidate notice. */
-function classifyNotice(
-    row: RecallRow,
-    match: NoticeMatch,
-    input: { serial?: string | undefined; manufactureYear?: number | undefined; equipmentType: EquipmentType | null },
-): ClassifiedNotice {
-    if (match === 'brand') {
-        let types: string[];
-        try {
-            const products = JSON.parse(row.productsJson) as Array<{ equipmentTypes?: string[] }>;
-            types = [...new Set(products.flatMap((p) => p.equipmentTypes ?? []))];
-        } catch { types = []; }
-        const sameType = input.equipmentType !== null && types.includes(input.equipmentType);
-        return { row, match, level: sameType ? 'possible' : 'quiet' };
-    }
-    if (match === 'model_family') {
-        return { row, match, level: 'possible' };
-    }
-    let scope: SerialScope;
-    try {
-        scope = JSON.parse(row.serialRangesJson) as SerialScope;
-    } catch {
-        return { row, match, level: 'possible' };
-    }
-    const verdict = combineVerdicts(
-        serialVerdict(scope, input.serial),
-        manufactureVerdict(scope, input.manufactureYear),
-    );
-    if (verdict === 'out') return { row, match, level: 'excluded' };
-    if (verdict === 'unknown') return { row, match, level: 'possible' };
-    return { row, match, level: 'recall' };
-}
-
 /** Exclusive upper bound for a prefix range scan over [A-Z0-9] strings. */
 function prefixUpperBound(prefix: string): string {
     return `${prefix.slice(0, -1)}${String.fromCharCode(prefix.charCodeAt(prefix.length - 1) + 1)}`;
@@ -204,56 +107,155 @@ export async function checkRecalls(
         if (!existing || rank[match] > rank[existing]) strength.set(recallId, match);
     };
 
-    if (model.length >= 3) {
-        const exact = await db.select({ recallId: recallModels.recallId }).from(recallModels)
-            .where(and(eq(recallModels.modelNormalized, model), eq(recallModels.matchKind, 'exact')))
-            .limit(MAX_CANDIDATES);
-        for (const row of exact) note(row.recallId, 'model');
+    // Every candidate lookup joins the notice row and filters withdrawn
+    // notices out BEFORE its cap: filtering after the limit would let
+    // withdrawn rows crowd active hits out of the candidate set and
+    // downgrade the verdict. Every cap also counts distinct notices,
+    // not index rows: one notice can carry several model rows a lookup
+    // matches (stated prefixes of the plate model, family models
+    // extending it) or several manufacturer alias rows, and those
+    // duplicates must not spend cap slots that belong to later
+    // candidates.
+    //
+    // Two characters is the shortest notice-stated prefix ("beginning
+    // with PB"), so the stored-prefix lookup runs from there; exact
+    // models keep their three-character floor.
+    if (model.length >= 2) {
+        if (model.length >= 3) {
+            const exact = await db.selectDistinct({ recallId: recallModels.recallId }).from(recallModels)
+                .innerJoin(recalls, eq(recalls.id, recallModels.recallId))
+                .where(and(
+                    eq(recallModels.modelNormalized, model),
+                    eq(recallModels.matchKind, 'exact'),
+                    eq(recalls.isWithdrawn, false),
+                ))
+                .limit(MAX_CANDIDATES);
+            for (const row of exact) note(row.recallId, 'model');
+        }
 
         // Stored models the plate model extends, and stored prefixes of it:
         // "JP3030" on the plate vs "JP3030DJ4BB" in the notice, and the
         // reverse. Range scan for the first, IN list of plate prefixes for
         // the second — both index lookups, no table scan.
         if (model.length >= MIN_FAMILY_PREFIX) {
-            const family = await db.select({
-                recallId: recallModels.recallId, modelNormalized: recallModels.modelNormalized,
-            }).from(recallModels)
+            const family = await db.selectDistinct({ recallId: recallModels.recallId }).from(recallModels)
+                .innerJoin(recalls, eq(recalls.id, recallModels.recallId))
                 .where(and(
                     gte(recallModels.modelNormalized, model),
                     lt(recallModels.modelNormalized, prefixUpperBound(model)),
+                    // The equal row is not a family hit (the exact and
+                    // stored-prefix lookups own it); filtering it here
+                    // keeps it from spending a candidate-cap slot.
+                    ne(recallModels.modelNormalized, model),
+                    eq(recalls.isWithdrawn, false),
                 ))
                 .limit(MAX_CANDIDATES);
             for (const row of family) {
-                if (row.modelNormalized !== model) note(row.recallId, 'model_family');
+                note(row.recallId, 'model_family');
             }
         }
+        // The full plate model belongs in the list too: a notice-stated
+        // prefix equal to it ("beginning with WBVH5", plate WBVH5) is a
+        // family hit the exact lookup (match_kind='exact' only) and the
+        // family range scan (which skips the equal row) both miss.
+        // Longest first: the full plate model and the longest stated
+        // prefixes are the most specific family hits, so they must
+        // claim candidate-cap slots before a common two-character
+        // prefix fills the cap and the later chunks never run.
         const platePrefixes: string[] = [];
-        for (let len = 2; len < model.length; len++) platePrefixes.push(model.slice(0, len));
-        if (platePrefixes.length > 0) {
-            const stored = await db.select({
-                recallId: recallModels.recallId,
-                modelNormalized: recallModels.modelNormalized,
-                matchKind: recallModels.matchKind,
-            }).from(recallModels)
-                .where(inArray(recallModels.modelNormalized, platePrefixes))
-                .limit(MAX_CANDIDATES);
+        for (let len = model.length; len >= 2; len--) platePrefixes.push(model.slice(0, len));
+        // Chunked: D1 binds at most 100 parameters per statement, and a
+        // plate model may run to 120 characters — one IN list of every
+        // prefix, plus the withdrawn filter and the limit, would exceed
+        // it and fail the check for the longest accepted models. The
+        // candidate cap applies across the chunks, not per chunk, and
+        // each chunk is ordered by prefix length so the cap also picks
+        // the longest prefixes first within a chunk. Rows are grouped
+        // by notice before the limit, ranked by each notice's longest
+        // matching prefix, so a notice matching on several prefixes
+        // spends one cap slot; notices an earlier chunk already
+        // selected are excluded from later chunks for the same reason,
+        // and the chunk shrinks to keep that exclusion list inside
+        // the parameter budget.
+        const storedSeen = new Set<string>();
+        for (let start = 0; start < platePrefixes.length && storedSeen.size < MAX_CANDIDATES;) {
+            const chunkSize = 90 - storedSeen.size;
+            const stored = await db.select({ recallId: recallModels.recallId }).from(recallModels)
+                .innerJoin(recalls, eq(recalls.id, recallModels.recallId))
+                .where(and(
+                    inArray(recallModels.modelNormalized,
+                        platePrefixes.slice(start, start + chunkSize)),
+                    ...(storedSeen.size > 0
+                        ? [notInArray(recallModels.recallId, [...storedSeen])]
+                        : []),
+                    // Notice-stated prefixes count at any length; an exact
+                    // model that is merely a prefix of the plate model
+                    // needs the family-length guard. Filtering inside the
+                    // query keeps short exact rows from spending cap
+                    // slots on hits that would be discarded anyway.
+                    or(
+                        eq(recallModels.matchKind, 'prefix'),
+                        // An exact row equal to the plate model is the
+                        // exact lookup's candidate; admitting it here
+                        // would let it spend this cap a second time,
+                        // ahead of shorter stated prefixes.
+                        and(
+                            ne(recallModels.modelNormalized, model),
+                            gte(sql`length(${recallModels.modelNormalized})`, MIN_FAMILY_PREFIX),
+                        ),
+                    ),
+                    eq(recalls.isWithdrawn, false),
+                ))
+                .groupBy(recallModels.recallId)
+                .orderBy(desc(sql`max(length(${recallModels.modelNormalized}))`))
+                .limit(MAX_CANDIDATES - storedSeen.size);
+            start += chunkSize;
             for (const row of stored) {
-                // Notice-stated prefixes count at any length; an exact model
-                // that is merely a prefix of the plate model needs the
-                // family-length guard.
-                if (row.matchKind === 'prefix' || row.modelNormalized.length >= MIN_FAMILY_PREFIX) {
-                    note(row.recallId, 'model_family');
-                }
+                storedSeen.add(row.recallId);
+                note(row.recallId, 'model_family');
             }
         }
     }
 
     if (brand.length >= 2) {
-        const brandRows = await db.select({ recallId: recallManufacturers.recallId })
-            .from(recallManufacturers)
-            .where(eq(recallManufacturers.manufacturerNormalized, brand))
-            .limit(MAX_CANDIDATES);
-        for (const row of brandRows) note(row.recallId, 'brand');
+        // Same-type brand hits are the possible tier; off-type hits are
+        // quiet. The same-type notices claim candidate-cap slots first,
+        // or fifty off-type notices for a large brand would crowd the
+        // one same-type hit out and downgrade the verdict to quiet.
+        // The equipment type is a fixed enum value stored quoted in
+        // the products JSON; classification re-reads that JSON, so a
+        // quoted type string elsewhere in it can only spend a priority
+        // slot, never change a tier.
+        const brandSeen: string[] = [];
+        if (equipmentType !== null) {
+            const sameType = await db.selectDistinct({ recallId: recallManufacturers.recallId })
+                .from(recallManufacturers)
+                .innerJoin(recalls, eq(recalls.id, recallManufacturers.recallId))
+                .where(and(
+                    eq(recallManufacturers.manufacturerNormalized, brand),
+                    like(recalls.productsJson, `%"${equipmentType}"%`),
+                    eq(recalls.isWithdrawn, false),
+                ))
+                .limit(MAX_CANDIDATES);
+            for (const row of sameType) {
+                brandSeen.push(row.recallId);
+                note(row.recallId, 'brand');
+            }
+        }
+        if (brandSeen.length < MAX_CANDIDATES) {
+            const brandRows = await db.selectDistinct({ recallId: recallManufacturers.recallId })
+                .from(recallManufacturers)
+                .innerJoin(recalls, eq(recalls.id, recallManufacturers.recallId))
+                .where(and(
+                    eq(recallManufacturers.manufacturerNormalized, brand),
+                    eq(recalls.isWithdrawn, false),
+                    ...(brandSeen.length > 0
+                        ? [notInArray(recallManufacturers.recallId, brandSeen)]
+                        : []),
+                ))
+                .limit(MAX_CANDIDATES - brandSeen.length);
+            for (const row of brandRows) note(row.recallId, 'brand');
+        }
     }
 
     if (strength.size === 0) {
@@ -264,13 +266,21 @@ export async function checkRecalls(
     // union is already bounded by the four capped lookups above, and
     // truncating it by notice date here would discard an older exact
     // match behind newer brand-only notices before classification and
-    // strength sorting ever see it.
-    const rows = await db.select().from(recalls)
-        .where(and(
-            inArray(recalls.id, [...strength.keys()]),
-            eq(recalls.isWithdrawn, false),
-        ))
-        .orderBy(desc(recalls.recallDate));
+    // strength sorting ever see it. Chunked by id for the same
+    // 100-parameter statement limit as the prefix lookup — four capped
+    // lookups can union past it — with global date order restored
+    // across the chunks before classification.
+    const candidateIds = [...strength.keys()];
+    const rows: RecallRow[] = [];
+    for (let start = 0; start < candidateIds.length; start += 90) {
+        rows.push(...await db.select().from(recalls)
+            .where(and(
+                inArray(recalls.id, candidateIds.slice(start, start + 90)),
+                eq(recalls.isWithdrawn, false),
+            ))
+            .orderBy(desc(recalls.recallDate)));
+    }
+    rows.sort((a, b) => (b.recallDate?.getTime() ?? 0) - (a.recallDate?.getTime() ?? 0));
 
     const classified = rows
         .map((row) => classifyNotice(row, strength.get(row.id) ?? 'brand', {

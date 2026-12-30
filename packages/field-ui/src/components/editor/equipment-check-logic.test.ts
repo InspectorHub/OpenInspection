@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
+import type { EquipmentRecallResult } from "../../data-source-types";
 import {
   buildEquipmentComment,
   chooseEquipmentCategory,
   equipmentCommentPrechecked,
   equipmentInputHash,
+  equipmentSessionKey,
+  recheckedEquipmentSessionEntry,
 } from "./equipment-check-logic";
 
 const NOTICE = {
@@ -37,8 +40,8 @@ describe("chooseEquipmentCategory", () => {
       ],
       "recall",
     );
-    expect(chosen.id).toBe("cat-rec");
-    expect(chosen.drivesSummary).toBe(false);
+    expect(chosen?.id).toBe("cat-rec");
+    expect(chosen?.drivesSummary).toBe(false);
   });
 
   it("never files a no-recalls comment under Safety", () => {
@@ -49,7 +52,7 @@ describe("chooseEquipmentCategory", () => {
       ],
       "none",
     );
-    expect(chosen.id).toBe("cat-rec");
+    expect(chosen?.id).toBe("cat-rec");
   });
 
   it("falls back to the first non-driving tenant category, then to the built-in default", () => {
@@ -60,13 +63,46 @@ describe("chooseEquipmentCategory", () => {
           { id: "cat-cosmetic", name: "Cosmetic", drivesSummary: false },
         ],
         "possible",
-      ).id,
+      )?.id,
     ).toBe("cat-cosmetic");
     expect(chooseEquipmentCategory(undefined, "recall")).toEqual({
       id: "recommendation",
       name: "Recommendation",
       drivesSummary: false,
     });
+  });
+  it("offers no category for a no-recalls comment when every tenant category drives the summary", () => {
+    expect(
+      chooseEquipmentCategory(
+        [
+          { id: "cat-safe-9", name: "safety", drivesSummary: true },
+          { id: "cat-urgent", name: "Urgent", drivesSummary: true },
+        ],
+        "none",
+      ),
+    ).toBeNull();
+    // A Recommendation row that drives the summary is not a refuge either.
+    expect(
+      chooseEquipmentCategory(
+        [{ id: "cat-rec", name: "recommendation", drivesSummary: true }],
+        "none",
+      ),
+    ).toBeNull();
+    // A category with no flag drives, mirroring the report side.
+    expect(chooseEquipmentCategory([{ id: "cat-x", name: "General" }], "none")).toBeNull();
+    // No tenant categories at all keeps the built-in non-driving default.
+    expect(chooseEquipmentCategory([], "none")).toEqual({
+      id: "recommendation",
+      name: "Recommendation",
+      drivesSummary: false,
+    });
+    // A recall still files under a driving category in the same tenant.
+    expect(
+      chooseEquipmentCategory(
+        [{ id: "cat-urgent", name: "Urgent", drivesSummary: true }],
+        "recall",
+      )?.id,
+    ).toBe("cat-urgent");
   });
 });
 
@@ -86,7 +122,7 @@ describe("buildEquipmentComment", () => {
     expect(comment).toContain("serial S123");
     expect(comment).toContain("Recall 26-101");
     expect(comment).toContain("Hazard: Fire hazard");
-    expect(comment).toContain("Remedy: Contact Acme for a repair kit");
+    expect(comment).toContain("Remedy: Contact Acme for a repair kit. https://");
     expect(comment).toContain(NOTICE.url);
     expect(comment).toContain("Checked 2026-12-29; CPSC recall data as of 2026-12-28.");
   });
@@ -117,6 +153,21 @@ describe("buildEquipmentComment", () => {
     expect(comment).toContain("may apply");
     expect(comment).toContain("Verify applicability with the manufacturer");
   });
+
+  it("quotes a notice with null number, date and url without printing null", () => {
+    const { comment } = buildEquipmentComment({
+      tier: "recall",
+      brand: "Acme",
+      model: "WH-50",
+      notices: [{ ...NOTICE, number: null, date: null, url: null, hazard: undefined, remedy: undefined }],
+      dataAsOf: "2026-12-28",
+      checkedDate: "2026-12-29",
+    });
+    expect(comment).toContain("Acme Water Heaters Recalled");
+    expect(comment).not.toContain("null");
+    expect(comment).not.toContain("Recall ,");
+    expect(comment).not.toContain("..");
+  });
 });
 
 describe("proposal defaults and input identity", () => {
@@ -138,5 +189,68 @@ describe("proposal defaults and input identity", () => {
     expect(equipmentInputHash(base)).toBe(
       equipmentInputHash({ ...base, manufactureYear: 2015, equipmentType: "water_heater" }),
     );
+  });
+});
+
+describe("session identity and rechecks", () => {
+  const input = { brand: "Acme", model: "WH-50", serial: "S123" };
+
+  it("keys conclusions by unit and section as well as inspection and item", () => {
+    const base = equipmentSessionKey("insp-1", "unit-1", "section-1", "wh", input);
+    expect(base).toBe(equipmentSessionKey("insp-1", "unit-1", "section-1", "wh", input));
+    expect(base).not.toBe(equipmentSessionKey("insp-1", "unit-2", "section-1", "wh", input));
+    expect(base).not.toBe(equipmentSessionKey("insp-1", "unit-1", "section-2", "wh", input));
+    expect(base).not.toBe(equipmentSessionKey("insp-1", null, "section-1", "wh", input));
+    expect(base).not.toBe(equipmentSessionKey("insp-2", "unit-1", "section-1", "wh", input));
+  });
+
+  it("keeps proposal state on a same-tier recheck and drops it when the tier changes", () => {
+    const recall: Extract<EquipmentRecallResult, { ok: true }> = {
+      ok: true, tier: "recall", dataAsOf: "2026-12-28", stale: false, notices: [NOTICE],
+    };
+    const possible: Extract<EquipmentRecallResult, { ok: true }> = { ...recall, tier: "possible" };
+    const previous = {
+      result: recall,
+      checkedDate: "2026-12-28",
+      commentId: "cd-1",
+      commentAdded: true,
+      commentDismissed: false,
+    };
+    expect(recheckedEquipmentSessionEntry(previous, recall, "2026-12-29")).toEqual({
+      ...previous,
+      checkedDate: "2026-12-29",
+    });
+    expect(recheckedEquipmentSessionEntry(previous, possible, "2026-12-29")).toEqual({
+      result: possible,
+      checkedDate: "2026-12-29",
+      proposalByTier: {
+        recall: { commentId: "cd-1", commentAdded: true, commentDismissed: false },
+      },
+    });
+    expect(recheckedEquipmentSessionEntry(undefined, possible, "2026-12-29")).toEqual({
+      result: possible,
+      checkedDate: "2026-12-29",
+    });
+  });
+
+  it("restores a tier's proposal state when a recheck round-trips back to it", () => {
+    const recall: Extract<EquipmentRecallResult, { ok: true }> = {
+      ok: true, tier: "recall", dataAsOf: "2026-12-28", stale: false, notices: [NOTICE],
+    };
+    const possible: Extract<EquipmentRecallResult, { ok: true }> = { ...recall, tier: "possible" };
+    const dismissed = {
+      result: recall,
+      checkedDate: "2026-12-28",
+      commentId: "cd-1",
+      commentAdded: true,
+      commentDismissed: true,
+    };
+    const away = recheckedEquipmentSessionEntry(dismissed, possible, "2026-12-29");
+    expect(away.commentId).toBeUndefined();
+    expect(away.commentDismissed).toBeUndefined();
+    const back = recheckedEquipmentSessionEntry(away, recall, "2026-12-29");
+    expect(back.commentId).toBe("cd-1");
+    expect(back.commentAdded).toBe(true);
+    expect(back.commentDismissed).toBe(true);
   });
 });
