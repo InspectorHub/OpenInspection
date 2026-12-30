@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.20.0](https://github.com/InspectorHub/OpenInspection/compare/field-ui-v0.19.0...field-ui-v0.20.0) (2026-12-30)
+
+
+### Features
+
+* **equipment:** serial age decoding and CPSC recall check in the editor ([#691](https://github.com/InspectorHub/OpenInspection/issues/691)) ([f7d2b46](https://github.com/InspectorHub/OpenInspection/commit/f7d2b46d498aa1c93258a6bbb3cb02b5cdfed621))
+* **field-ui:** add equipment attribute recognition and serial age decoding ([520e079](https://github.com/InspectorHub/OpenInspection/commit/520e079616e50fb63cb13ee92d4ac23a0e1caddb))
+* **field-ui:** equipment check panel with age decoding and recall comments ([9338e95](https://github.com/InspectorHub/OpenInspection/commit/9338e95793e2bdd4c096b6be3be3f00dcdfa6330))
+* **templates:** serial attribute on residential equipment items ([0126504](https://github.com/InspectorHub/OpenInspection/commit/0126504d49f78025ffaa2c6d182be85bb0870d37))
+
+
+### Bug Fixes
+
+* **equipment:** a notice with null number, date or url still reads as its tier ([8393f59](https://github.com/InspectorHub/OpenInspection/commit/8393f59aa0aa5051b273e7a6411aeec775abd053))
+* **equipment:** accept the house success envelope and fall back across serial rules ([b0c82aa](https://github.com/InspectorHub/OpenInspection/commit/b0c82aa675918b3615649a2b53fe59e6edaaede8))
+* **equipment:** correct recall matching and panel state after review ([#692](https://github.com/InspectorHub/OpenInspection/issues/692)) ([3e0f36e](https://github.com/InspectorHub/OpenInspection/commit/3e0f36e215f50174a78bbd6b800129b19e70a8cc))
+* **equipment:** declare the toggle latch before the no-equipment return ([8d940c4](https://github.com/InspectorHub/OpenInspection/commit/8d940c474bc0f46463d6a08bd39dc29d0229d4f9))
+* **equipment:** do not double the full stop after a quoted notice sentence ([04205d6](https://github.com/InspectorHub/OpenInspection/commit/04205d635e22df29d978911a17f55c327aec3ae8))
+* **equipment:** latch the manual proposal toggle against same-frame double clicks ([37b909d](https://github.com/InspectorHub/OpenInspection/commit/37b909d73444fefacd4cc27dd654e9873782461f))
+* **equipment:** never file a no-recalls comment under a summary-driving category ([01c7c2f](https://github.com/InspectorHub/OpenInspection/commit/01c7c2fc3bac05d92824983554e7f0710c25c3a3))
+* **equipment:** remember a tier's proposal state across a recheck round trip ([739d225](https://github.com/InspectorHub/OpenInspection/commit/739d225e9b71b51833964bd00c2902f87041b85d))
+* **equipment:** scope the check session by unit and section, and reset it on a tier change ([74d8544](https://github.com/InspectorHub/OpenInspection/commit/74d8544969393a640aaa01a890b8e1b76ad7f1c1))
+* **field-ui:** keep equipment types distinct and serial readings honest ([43a6850](https://github.com/InspectorHub/OpenInspection/commit/43a6850333d85be1c7670ac581eb779973178b12))
+* **field-ui:** omit ruleId instead of assigning undefined in merged decode ([1a29b32](https://github.com/InspectorHub/OpenInspection/commit/1a29b32df3113e863e24e0b726057d4d16a10447))
+
 ## [0.19.0](https://github.com/InspectorHub/OpenInspection/compare/field-ui-v0.18.1...field-ui-v0.19.0) (2026-12-27)
 
 
