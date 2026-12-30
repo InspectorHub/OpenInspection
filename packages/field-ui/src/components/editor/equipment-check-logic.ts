@@ -114,7 +114,9 @@ function noticeLine(notice: EquipmentRecallNotice): string {
   if (notice.hazard) parts.push(`Hazard: ${notice.hazard}`);
   if (notice.remedy) parts.push(`Remedy: ${notice.remedy}`);
   if (notice.url) parts.push(notice.url);
-  return parts.join(". ");
+  // Published hazard/remedy sentences usually end with a full stop of
+  // their own; the join adds one, so strip the part's before joining.
+  return parts.map((part) => part.replace(/\.+$/, "")).join(". ") + (notice.url ? "" : ".");
 }
 
 export interface EquipmentComment {

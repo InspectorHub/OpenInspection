@@ -122,7 +122,7 @@ describe("buildEquipmentComment", () => {
     expect(comment).toContain("serial S123");
     expect(comment).toContain("Recall 26-101");
     expect(comment).toContain("Hazard: Fire hazard");
-    expect(comment).toContain("Remedy: Contact Acme for a repair kit");
+    expect(comment).toContain("Remedy: Contact Acme for a repair kit. https://");
     expect(comment).toContain(NOTICE.url);
     expect(comment).toContain("Checked 2026-12-29; CPSC recall data as of 2026-12-28.");
   });
@@ -166,6 +166,7 @@ describe("buildEquipmentComment", () => {
     expect(comment).toContain("Acme Water Heaters Recalled");
     expect(comment).not.toContain("null");
     expect(comment).not.toContain("Recall ,");
+    expect(comment).not.toContain("..");
   });
 });
 
