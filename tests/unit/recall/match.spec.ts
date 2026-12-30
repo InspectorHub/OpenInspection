@@ -467,6 +467,43 @@ describe('recall matching', () => {
             { brand: 'Acme', model: 'DEF5678', serial: 'MT1500X' }, NOW)).tier).toBe('possible');
     });
 
+    it('conflicting scope evidence stays possible against an excluding dimension', async () => {
+        await setState(NOW - DAY);
+        await notice({
+            models: [{ normalized: 'ABC1234' }],
+            scope: {
+                serialRanges: [{ from: 'LT1000', to: 'LT2000' }],
+                serialPrefixes: ['MT'],
+                manufactureFrom: '2020-01-01', manufactureTo: '2020-12-31',
+            },
+        });
+        // The serial dimensions conflict (inside the range, outside
+        // the prefix) while the manufacture year is outside its
+        // window: the positive serial evidence keeps the notice
+        // possible instead of the year excluding it outright.
+        expect((await checkRecalls(db,
+            { brand: 'Acme', model: 'ABC1234', serial: 'LT1500', manufactureYear: 2019 }, NOW)).tier)
+            .toBe('possible');
+        // No serial to test is missing evidence, not conflicting
+        // evidence: the outside year still excludes.
+        expect((await checkRecalls(db,
+            { brand: 'Acme', model: 'ABC1234', manufactureYear: 2019 }, NOW)).tier).toBe('none');
+
+        await notice({
+            models: [{ normalized: 'DEF5678' }],
+            scope: {
+                serialRanges: [{ from: 'LT1000', to: 'LT2000' }],
+                manufactureFrom: '2021-08-10', manufactureTo: '2021-12-01',
+            },
+        });
+        // The manufacture year partly overlaps its window while the
+        // serial is outside its range: partial positive evidence
+        // likewise keeps the notice possible.
+        expect((await checkRecalls(db,
+            { brand: 'Acme', model: 'DEF5678', serial: 'ZZ9000', manufactureYear: 2021 }, NOW)).tier)
+            .toBe('possible');
+    });
+
     it('a malformed stored serial scope is possible, never definite or excluded', async () => {
         await setState(NOW - DAY);
         await notice({
@@ -647,6 +684,28 @@ describe('recall matching', () => {
             recallDateMs: NOW,
         });
         const result = await checkRecalls(db, { brand: 'Acme', model: 'AB12345' }, NOW);
+        expect(result.tier).toBe('possible');
+        expect(result.notices.map((n) => n.id)).toContain(familyId);
+    });
+
+    it('equal exact models cannot crowd a stored prefix out of the cap', async () => {
+        await setState(NOW - DAY);
+        // Fifty exact-model notices whose serial scopes exclude this
+        // unit: the exact lookup already selects them, so they must
+        // not also spend the stored-prefix cap ahead of a stated
+        // prefix family hit.
+        for (let i = 0; i < 50; i++) {
+            await notice({
+                models: [{ normalized: 'ABC12345' }],
+                scope: { serialRanges: [{ from: 'LT1000', to: 'LT2000' }] },
+            });
+        }
+        const familyId = await notice({
+            models: [{ normalized: 'AB', kind: 'prefix' }],
+            recallDateMs: NOW,
+        });
+        const result = await checkRecalls(db,
+            { brand: 'Acme', model: 'ABC12345', serial: 'ZZ9000' }, NOW);
         expect(result.tier).toBe('possible');
         expect(result.notices.map((n) => n.id)).toContain(familyId);
     });

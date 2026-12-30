@@ -15,7 +15,14 @@ import type { SerialScope } from './extract';
  */
 export type NoticeMatch = 'model' | 'model_family' | 'brand';
 
-type ScopeVerdict = 'in' | 'out' | 'unknown' | 'unrestricted';
+/**
+ * `unknown` is missing or unreadable evidence; `conflicting` is
+ * partial positive evidence (one serial dimension includes the unit
+ * while another misses it, or a manufacture year partly overlaps its
+ * window). The distinction decides combination: an excluding
+ * dimension may overrule missing evidence, never positive evidence.
+ */
+type ScopeVerdict = 'in' | 'out' | 'unknown' | 'conflicting' | 'unrestricted';
 
 /**
  * Stored scope is JSON: extraction guarantees these shapes, but a
@@ -85,7 +92,7 @@ function serialVerdict(scope: SerialScope, serial: string | undefined): ScopeVer
     }
     if (dimensions.every(Boolean)) return 'in';
     if (dimensions.every((hit) => !hit)) return 'out';
-    return 'unknown';
+    return 'conflicting';
 }
 
 /** A real calendar date in ISO form; stored JSON may carry neither. */
@@ -126,7 +133,7 @@ function manufactureVerdict(scope: SerialScope, year: number | undefined): Scope
     // decides only when a window covers that entire year (in) or every
     // window misses it entirely (out). A window covering part of the
     // year — August to December, say — leaves the unit's month unknown,
-    // so the verdict is unknown however the years compare.
+    // so the verdict is conflicting however the years compare.
     const yearFrom = `${year}-01-01`;
     const yearTo = `${year}-12-31`;
     let overlaps = false;
@@ -134,10 +141,14 @@ function manufactureVerdict(scope: SerialScope, year: number | undefined): Scope
         if (w.from <= yearFrom && w.to >= yearTo) return 'in';
         if (w.from <= yearTo && w.to >= yearFrom) overlaps = true;
     }
-    return overlaps ? 'unknown' : 'out';
+    return overlaps ? 'conflicting' : 'out';
 }
 
 function combineVerdicts(a: ScopeVerdict, b: ScopeVerdict): ScopeVerdict {
+    // Partial positive evidence is never overruled: a dimension that
+    // partly includes the unit keeps the notice possible however the
+    // other dimension reads.
+    if (a === 'conflicting' || b === 'conflicting') return 'unknown';
     if (a === 'out' || b === 'out') {
         // One dimension excludes, the other includes: the plate data
         // contradicts itself (or our parse does). Possible, not a verdict.
