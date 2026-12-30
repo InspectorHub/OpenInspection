@@ -78,13 +78,14 @@ describe('recall matching', () => {
         types?: string[];
         scope?: Partial<SerialScope>;
         isWithdrawn?: boolean;
+        recallDateMs?: number;
     }) {
         seq++;
         const id = `cpsc:${1000 + seq}`;
         await db.insert(recalls).values({
             id, source: 'cpsc', sourceId: String(1000 + seq),
             recallNumber: String(20000 + seq),
-            recallDate: new Date(NOW - seq * DAY),
+            recallDate: new Date(opts.recallDateMs ?? NOW - seq * DAY),
             title: `Fixture notice ${seq}`,
             hazard: 'hazard', remedy: 'remedy', consumerContact: null,
             url: 'https://example.invalid/recall',
@@ -486,12 +487,22 @@ describe('recall matching', () => {
         for (let i = 0; i < 50; i++) {
             await notice({ models: [{ normalized: 'PB', kind: 'prefix' }], types: ['washer'] });
         }
+        let newestId = '';
         for (let i = 0; i < 50; i++) {
-            await notice({ brands: ['acme'], types: ['refrigerator'] });
+            // The last candidate lands in the second fetch chunk; dating
+            // it newest proves global date order is restored across
+            // chunks, or it would fall out of the capped results.
+            newestId = await notice({
+                brands: ['acme'], types: ['refrigerator'],
+                ...(i === 49 ? { recallDateMs: NOW } : {}),
+            });
         }
         const result = await checkWithinParameterBudget(
             { brand: 'Acme', model: 'PB', equipmentType: 'refrigerator' });
         expect(result.tier).toBe('possible');
         expect(result.notices).toHaveLength(10);
+        expect(result.notices[0].id).toBe(newestId);
+        const dates = result.notices.map((n) => n.date);
+        expect(dates).toEqual([...dates].sort().reverse());
     });
 });
