@@ -179,7 +179,14 @@ export async function checkRecalls(
                     // slots on hits that would be discarded anyway.
                     or(
                         eq(recallModels.matchKind, 'prefix'),
-                        gte(sql`length(${recallModels.modelNormalized})`, MIN_FAMILY_PREFIX),
+                        // An exact row equal to the plate model is the
+                        // exact lookup's candidate; admitting it here
+                        // would let it spend this cap a second time,
+                        // ahead of shorter stated prefixes.
+                        and(
+                            ne(recallModels.modelNormalized, model),
+                            gte(sql`length(${recallModels.modelNormalized})`, MIN_FAMILY_PREFIX),
+                        ),
                     ),
                     eq(recalls.isWithdrawn, false),
                 ))
