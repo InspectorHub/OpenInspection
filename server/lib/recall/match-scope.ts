@@ -148,10 +148,13 @@ function manufactureVerdict(scope: SerialScope, year: number | undefined): Scope
     // impossible stored window must read undecidable rather than
     // exclude a unit, and a malformed sibling window must not let a
     // valid one confirm on a scope that cannot be trusted whole.
-    if (!windows.every((w: unknown) => isStoredRange(w)
-        && isIsoDate(w.from) && isIsoDate(w.to))) {
-        return 'unknown';
-    }
+    // The valid windows still carry their positive evidence,
+    // though: one covering or overlapping the year reads
+    // conflicting beside a malformed sibling, so an excluding
+    // serial dimension cannot overrule it and drop the notice.
+    const validWindows = windows.filter((w: unknown) => isStoredRange(w)
+        && isIsoDate(w.from) && isIsoDate(w.to));
+    const malformed = validWindows.length !== windows.length;
     if (year === undefined) return 'unknown';
     // A manufacture year names a whole calendar year, not a date. It
     // decides only when a window covers that entire year (in) or every
@@ -161,11 +164,14 @@ function manufactureVerdict(scope: SerialScope, year: number | undefined): Scope
     const yearFrom = `${year}-01-01`;
     const yearTo = `${year}-12-31`;
     let overlaps = false;
-    for (const w of windows) {
-        if (w.from <= yearFrom && w.to >= yearTo) return 'in';
+    for (const w of validWindows) {
+        if (w.from <= yearFrom && w.to >= yearTo) {
+            return malformed ? 'conflicting' : 'in';
+        }
         if (w.from <= yearTo && w.to >= yearFrom) overlaps = true;
     }
-    return overlaps ? 'conflicting' : 'out';
+    if (overlaps) return 'conflicting';
+    return malformed ? 'unknown' : 'out';
 }
 
 function combineVerdicts(a: ScopeVerdict, b: ScopeVerdict): ScopeVerdict {

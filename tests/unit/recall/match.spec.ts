@@ -955,4 +955,28 @@ describe('recall matching', () => {
             { brand: 'Acme', model: 'GHI9012', serial: 'LT1500' }, NOW)).tier)
             .toBe('recall');
     });
+
+    it('a malformed sibling window does not discard a valid covering window', async () => {
+        await setState(NOW - DAY);
+        await notice({
+            models: [{ normalized: 'ABC1234' }],
+            scope: {
+                serialRanges: [{ from: 'LT1000', to: 'LT2000' }],
+                manufactureWindows: [
+                    { from: '2020-01-01', to: '2020-12-31' },
+                    { from: '2022-12-31', to: '2022-01-01' },
+                ],
+            },
+        });
+        // The valid window covers the manufacture year: that is
+        // positive evidence the malformed sibling cannot erase, so
+        // an outside serial keeps the notice possible instead of
+        // excluding it. It still never confirms a definite recall.
+        expect((await checkRecalls(db,
+            { brand: 'Acme', model: 'ABC1234', serial: 'ZZ9000', manufactureYear: 2020 }, NOW)).tier)
+            .toBe('possible');
+        expect((await checkRecalls(db,
+            { brand: 'Acme', model: 'ABC1234', serial: 'LT1500', manufactureYear: 2020 }, NOW)).tier)
+            .toBe('possible');
+    });
 });
