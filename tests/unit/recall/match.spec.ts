@@ -502,6 +502,29 @@ describe('recall matching', () => {
         expect((await checkRecalls(db,
             { brand: 'Acme', model: 'DEF5678', serial: 'ZZ9000', manufactureYear: 2021 }, NOW)).tier)
             .toBe('possible');
+
+        await notice({
+            models: [{ normalized: 'GHI9012' }],
+            scope: {
+                serialRanges: [{ from: 'LT1000', to: 'LT2000' }],
+                unparsedSerialScope: true,
+                manufactureFrom: '2020-01-01', manufactureTo: '2020-12-31',
+            },
+        });
+        // A partly unparsed restriction whose parsed range includes
+        // the serial is positive evidence too: the outside year must
+        // not exclude the notice, and the unparsed remainder keeps it
+        // from definite.
+        expect((await checkRecalls(db,
+            { brand: 'Acme', model: 'GHI9012', serial: 'LT1500', manufactureYear: 2019 }, NOW)).tier)
+            .toBe('possible');
+        expect((await checkRecalls(db,
+            { brand: 'Acme', model: 'GHI9012', serial: 'LT1500', manufactureYear: 2020 }, NOW)).tier)
+            .toBe('possible');
+        // No positive parsed evidence: the outside year still excludes.
+        expect((await checkRecalls(db,
+            { brand: 'Acme', model: 'GHI9012', serial: 'ZZ9000', manufactureYear: 2019 }, NOW)).tier)
+            .toBe('none');
     });
 
     it('a malformed stored serial scope is possible, never definite or excluded', async () => {

@@ -57,16 +57,11 @@ function serialVerdict(scope: SerialScope, serial: string | undefined): ScopeVer
         || prefixRanges.length > 0 || suffixes.length > 0;
     if (!hasSerialScope) return scope.unparsedSerialScope ? 'unknown' : 'unrestricted';
     if (!serial) return 'unknown';
-    // Part of the restriction is in a form we could not parse. That
-    // remainder could still exclude a serial the parsed part includes,
-    // and could include one the parsed part excludes, so neither a
-    // definite recall nor an exclusion may rest on the parsed part alone.
-    if (scope.unparsedSerialScope) return 'unknown';
-    const malformed = !ranges.every((r) => isStoredRange(r))
-        || !prefixes.every(isStoredToken)
-        || !prefixRanges.every((r) => isStoredRange(r, true))
-        || !suffixes.every(isStoredToken);
-    if (malformed) return 'unknown';
+    const rangesValid = ranges.every((r) => isStoredRange(r));
+    const prefixesValid = prefixes.every(isStoredToken);
+    const prefixRangesValid = prefixRanges.every((r) => isStoredRange(r, true));
+    const suffixesValid = suffixes.every(isStoredToken);
+    const malformed = !rangesValid || !prefixesValid || !prefixRangesValid || !suffixesValid;
     const normalized = normalizeSerial(serial);
     // Each parsed dimension votes on its own: the serial ranges, the
     // opening characters (stated prefixes and prefix intervals are
@@ -75,20 +70,32 @@ function serialVerdict(scope: SerialScope, serial: string | undefined): ScopeVer
     // they may be alternatives rather than one combined restriction:
     // a definite recall needs every dimension to include the unit, an
     // exclusion needs every dimension to miss it, and disagreement
-    // between dimensions is undecidable.
+    // between dimensions is conflicting. A malformed dimension does
+    // not vote; its well-formed siblings still can.
     const dimensions: boolean[] = [];
-    if (ranges.length > 0) {
+    if (ranges.length > 0 && rangesValid) {
         dimensions.push(ranges.some((r) => normalized >= r.from && normalized <= r.to));
     }
-    if (prefixes.length > 0 || prefixRanges.length > 0) {
-        dimensions.push(prefixes.some((p) => normalized.startsWith(p))
-            || prefixRanges.some((r) => {
+    if ((prefixes.length > 0 && prefixesValid)
+        || (prefixRanges.length > 0 && prefixRangesValid)) {
+        dimensions.push((prefixesValid && prefixes.some((p) => normalized.startsWith(p)))
+            || (prefixRangesValid && prefixRanges.some((r) => {
                 const opening = normalized.slice(0, r.from.length);
                 return opening.length === r.from.length && opening >= r.from && opening <= r.to;
-            }));
+            })));
     }
-    if (suffixes.length > 0) {
+    if (suffixes.length > 0 && suffixesValid) {
         dimensions.push(suffixes.some((s) => normalized.endsWith(s)));
+    }
+    // Part of the restriction is unparsed, or part of the stored
+    // scope is malformed. That remainder could still exclude a serial
+    // the parsed part includes, and could include one the parsed part
+    // excludes, so neither a definite recall nor a serial exclusion
+    // may rest on the parsed part alone. Positive parsed evidence is
+    // still positive evidence, though: it reads conflicting, so an
+    // excluding manufacture dimension cannot overrule it either.
+    if (scope.unparsedSerialScope || malformed) {
+        return dimensions.some(Boolean) ? 'conflicting' : 'unknown';
     }
     if (dimensions.every(Boolean)) return 'in';
     if (dimensions.every((hit) => !hit)) return 'out';
