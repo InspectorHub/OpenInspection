@@ -17,6 +17,8 @@
  * lookup, model-prefix range, stored-prefix IN list, manufacturer lookup —
  * each capped — then one recall-row fetch for the union. That is what keeps
  * the HTTP check inside the same 10 ms Free CPU ceiling the sync respects.
+ * What a retrieved notice means for this unit — the serial and manufacture
+ * scope verdicts — is `match-scope.ts`.
  */
 import {
     and, desc, eq, gte, inArray, like, lt, ne, notInArray, or, sql,
@@ -24,22 +26,18 @@ import {
 import { recalls, recallModels, recallManufacturers, type RecallRow } from '../db/schema/recall';
 import type { AppDrizzle } from '../route-helpers';
 import {
-    normalizeBrand, normalizeEquipmentType, normalizeModel, normalizeSerial,
-    type EquipmentType,
+    normalizeBrand, normalizeEquipmentType, normalizeModel,
 } from './normalize';
-import type { SerialScope } from './extract';
+import { classifyNotice, type NoticeMatch } from './match-scope';
 import { readSyncState } from './sync';
+
+export type { NoticeMatch } from './match-scope';
 
 /**
  * @declarationEmit Exported so the emitted `.d.ts` can NAME it: it is the
  * `tier` type of the exported `RecallCheckResult`.
  */
 export type RecallTier = 'recall' | 'possible' | 'none' | 'quiet' | 'unavailable';
-/**
- * @declarationEmit Exported so the emitted `.d.ts` can NAME it: it is the
- * `match` type of `RecallNotice` in the exported `RecallCheckResult`.
- */
-export type NoticeMatch = 'model' | 'model_family' | 'brand';
 
 export interface RecallCheckInput {
     brand: string;
@@ -83,196 +81,6 @@ const STALE_AFTER_MS = 3 * 24 * 60 * 60 * 1000;
  * defined the family, however short ("beginning with PB").
  */
 const MIN_FAMILY_PREFIX = 5;
-
-type ScopeVerdict = 'in' | 'out' | 'unknown' | 'unrestricted';
-
-/**
- * Stored scope is JSON: extraction guarantees these shapes, but a
- * malformed stored value must read as undecidable, never crash the
- * check or decide it. The guards take `unknown` because the stored
- * value, not the declared type, is what is being checked.
- */
-function isStoredRange(
-    value: unknown, equalLength = false,
-): value is { from: string; to: string } {
-    if (!value || typeof value !== 'object') return false;
-    const { from, to } = value as { from?: unknown; to?: unknown };
-    return typeof from === 'string' && typeof to === 'string'
-        && from.length > 0 && to.length > 0 && from <= to
-        && (!equalLength || from.length === to.length);
-}
-
-function isStoredToken(value: unknown): value is string {
-    return typeof value === 'string' && value.length > 0;
-}
-
-function serialVerdict(scope: SerialScope, serial: string | undefined): ScopeVerdict {
-    const ranges = scope.serialRanges;
-    const prefixes = scope.serialPrefixes;
-    const prefixRanges = scope.serialPrefixRanges ?? [];
-    const suffixes = scope.serialSuffixes;
-    if (!Array.isArray(ranges) || !Array.isArray(prefixes)
-        || !Array.isArray(prefixRanges) || !Array.isArray(suffixes)) {
-        return 'unknown';
-    }
-    const hasSerialScope = ranges.length > 0 || prefixes.length > 0
-        || prefixRanges.length > 0 || suffixes.length > 0;
-    if (!hasSerialScope) return scope.unparsedSerialScope ? 'unknown' : 'unrestricted';
-    if (!serial) return 'unknown';
-    // Part of the restriction is in a form we could not parse. That
-    // remainder could still exclude a serial the parsed part includes,
-    // and could include one the parsed part excludes, so neither a
-    // definite recall nor an exclusion may rest on the parsed part alone.
-    if (scope.unparsedSerialScope) return 'unknown';
-    const malformed = !ranges.every((r) => isStoredRange(r))
-        || !prefixes.every(isStoredToken)
-        || !prefixRanges.every((r) => isStoredRange(r, true))
-        || !suffixes.every(isStoredToken);
-    if (malformed) return 'unknown';
-    const normalized = normalizeSerial(serial);
-    // Each parsed dimension votes on its own: the serial ranges, the
-    // opening characters (stated prefixes and prefix intervals are
-    // alternatives for the same opening), and the closing characters.
-    // A notice can carry several dimensions for different groups, so
-    // they may be alternatives rather than one combined restriction:
-    // a definite recall needs every dimension to include the unit, an
-    // exclusion needs every dimension to miss it, and disagreement
-    // between dimensions is undecidable.
-    const dimensions: boolean[] = [];
-    if (ranges.length > 0) {
-        dimensions.push(ranges.some((r) => normalized >= r.from && normalized <= r.to));
-    }
-    if (prefixes.length > 0 || prefixRanges.length > 0) {
-        dimensions.push(prefixes.some((p) => normalized.startsWith(p))
-            || prefixRanges.some((r) => {
-                const opening = normalized.slice(0, r.from.length);
-                return opening.length === r.from.length && opening >= r.from && opening <= r.to;
-            }));
-    }
-    if (suffixes.length > 0) {
-        dimensions.push(suffixes.some((s) => normalized.endsWith(s)));
-    }
-    if (dimensions.every(Boolean)) return 'in';
-    if (dimensions.every((hit) => !hit)) return 'out';
-    return 'unknown';
-}
-
-/** A real calendar date in ISO form; stored JSON may carry neither. */
-function isIsoDate(value: unknown): value is string {
-    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-    const parsed = new Date(`${value}T00:00:00Z`);
-    return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
-}
-
-function manufactureVerdict(scope: SerialScope, year: number | undefined): ScopeVerdict {
-    // Separate windows when the notice stated disjoint groups; the
-    // outermost span alone would count the gap between groups as
-    // covered. Older stored scopes carry only the single span.
-    if (scope.manufactureWindows !== undefined
-        && !Array.isArray(scope.manufactureWindows)) {
-        return 'unknown';
-    }
-    const windows = scope.manufactureWindows && scope.manufactureWindows.length > 0
-        ? scope.manufactureWindows
-        : (scope.manufactureFrom && scope.manufactureTo
-            ? [{ from: scope.manufactureFrom, to: scope.manufactureTo }]
-            : []);
-    if (windows.length === 0) {
-        // Half a stored window is a partial restriction, not none.
-        return scope.manufactureFrom || scope.manufactureTo ? 'unknown' : 'unrestricted';
-    }
-    // Validate every stored window before any of them decides:
-    // extraction guarantees ordered real dates, but a reversed or
-    // impossible stored window must read undecidable rather than
-    // exclude a unit, and a malformed sibling window must not let a
-    // valid one confirm on a scope that cannot be trusted whole.
-    if (!windows.every((w: unknown) => isStoredRange(w)
-        && isIsoDate(w.from) && isIsoDate(w.to))) {
-        return 'unknown';
-    }
-    if (year === undefined) return 'unknown';
-    // A manufacture year names a whole calendar year, not a date. It
-    // decides only when a window covers that entire year (in) or every
-    // window misses it entirely (out). A window covering part of the
-    // year — August to December, say — leaves the unit's month unknown,
-    // so the verdict is unknown however the years compare.
-    const yearFrom = `${year}-01-01`;
-    const yearTo = `${year}-12-31`;
-    let overlaps = false;
-    for (const w of windows) {
-        if (w.from <= yearFrom && w.to >= yearTo) return 'in';
-        if (w.from <= yearTo && w.to >= yearFrom) overlaps = true;
-    }
-    return overlaps ? 'unknown' : 'out';
-}
-
-function combineVerdicts(a: ScopeVerdict, b: ScopeVerdict): ScopeVerdict {
-    if (a === 'out' || b === 'out') {
-        // One dimension excludes, the other includes: the plate data
-        // contradicts itself (or our parse does). Possible, not a verdict.
-        return a === 'in' || b === 'in' ? 'unknown' : 'out';
-    }
-    // One dimension includes and the other cannot be decided: the
-    // undecidable dimension could still exclude this unit, so the
-    // verdict is possible, never definite.
-    if (a === 'unknown' || b === 'unknown') return 'unknown';
-    if (a === 'in' || b === 'in') return 'in';
-    return 'unrestricted';
-}
-
-interface ClassifiedNotice {
-    row: RecallRow;
-    match: NoticeMatch;
-    /** recall = definite, possible = needs a human, quiet = brand-only off-type, excluded = scope rules it out. */
-    level: 'recall' | 'possible' | 'quiet' | 'excluded';
-}
-
-/** Pure tier classification for one candidate notice. */
-function classifyNotice(
-    row: RecallRow,
-    match: NoticeMatch,
-    input: { serial?: string | undefined; manufactureYear?: number | undefined; equipmentType: EquipmentType | null },
-): ClassifiedNotice {
-    if (match === 'brand') {
-        let types: string[] | null;
-        try {
-            const products: unknown = JSON.parse(row.productsJson);
-            types = Array.isArray(products)
-                && products.every((p: unknown) => !!p && typeof p === 'object'
-                    && ((p as { equipmentTypes?: unknown }).equipmentTypes === undefined
-                        || Array.isArray((p as { equipmentTypes?: unknown }).equipmentTypes)))
-                ? [...new Set((products as Array<{ equipmentTypes?: string[] }>)
-                    .flatMap((p) => p.equipmentTypes ?? []))]
-                : null;
-        } catch { types = null; }
-        // Unreadable stored products leave the equipment type
-        // undecidable: possible when a type was given, never the
-        // quiet off-type reading an empty type list would produce.
-        const sameType = input.equipmentType !== null
-            && (types === null || types.includes(input.equipmentType));
-        return { row, match, level: sameType ? 'possible' : 'quiet' };
-    }
-    if (match === 'model_family') {
-        return { row, match, level: 'possible' };
-    }
-    let parsed: unknown;
-    try {
-        parsed = JSON.parse(row.serialRangesJson);
-    } catch {
-        return { row, match, level: 'possible' };
-    }
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-        return { row, match, level: 'possible' };
-    }
-    const scope = parsed as SerialScope;
-    const verdict = combineVerdicts(
-        serialVerdict(scope, input.serial),
-        manufactureVerdict(scope, input.manufactureYear),
-    );
-    if (verdict === 'out') return { row, match, level: 'excluded' };
-    if (verdict === 'unknown') return { row, match, level: 'possible' };
-    return { row, match, level: 'recall' };
-}
 
 /** Exclusive upper bound for a prefix range scan over [A-Z0-9] strings. */
 function prefixUpperBound(prefix: string): string {
