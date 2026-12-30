@@ -169,6 +169,29 @@ function combineVerdicts(a: ScopeVerdict, b: ScopeVerdict): ScopeVerdict {
     return 'unrestricted';
 }
 
+/**
+ * Stored scope keeps the manufacture windows and the serial
+ * restriction as separate lists, with no record of which window
+ * pairs with which serial group. When a notice states several
+ * manufacture windows alongside a serial restriction, the two may
+ * come from different stated groups: a serial inside the range and
+ * a year inside one window can still be a cross-group combination
+ * the notice never included. The pairing is unknowable from the
+ * stored shape, so that combination reads possible, never definite.
+ * A single window has no pairing to lose, and multiple windows
+ * without a serial restriction decide on the year alone, so both
+ * are unchanged.
+ */
+function pairingUnknowable(scope: SerialScope): boolean {
+    if (!Array.isArray(scope.manufactureWindows)
+        || scope.manufactureWindows.length <= 1) {
+        return false;
+    }
+    return [scope.serialRanges, scope.serialPrefixes,
+        scope.serialPrefixRanges, scope.serialSuffixes]
+        .some((dimension) => Array.isArray(dimension) && dimension.length > 0);
+}
+
 interface ClassifiedNotice {
     row: RecallRow;
     match: NoticeMatch;
@@ -219,6 +242,8 @@ export function classifyNotice(
         manufactureVerdict(scope, input.manufactureYear),
     );
     if (verdict === 'out') return { row, match, level: 'excluded' };
-    if (verdict === 'unknown') return { row, match, level: 'possible' };
+    if (verdict === 'unknown' || pairingUnknowable(scope)) {
+        return { row, match, level: 'possible' };
+    }
     return { row, match, level: 'recall' };
 }

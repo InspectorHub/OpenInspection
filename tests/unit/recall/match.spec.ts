@@ -850,4 +850,61 @@ describe('recall matching', () => {
         expect(exact.tier).toBe('recall');
         expect(exact.notices.map((n) => n.id)).toContain(exactId);
     });
+
+    it('multiple manufacture windows with a serial restriction read possible, not definite', async () => {
+        await setState(NOW - DAY);
+        // Stored scope keeps the manufacture windows and the serial
+        // restriction as separate lists with no pairing between
+        // them. A notice stating grouped (serial, date) pairs could
+        // pair this serial range with the other window, so a serial
+        // inside the range plus a year inside one window does not
+        // prove the unit is in the group either restriction came
+        // from.
+        await notice({
+            models: [{ normalized: 'ABC1234' }],
+            scope: {
+                serialRanges: [{ from: 'LT1000', to: 'LT2000' }],
+                manufactureFrom: '2020-01-01', manufactureTo: '2022-12-31',
+                manufactureWindows: [
+                    { from: '2020-01-01', to: '2020-12-31' },
+                    { from: '2022-01-01', to: '2022-12-31' },
+                ],
+            },
+        });
+        expect((await checkRecalls(db,
+            { brand: 'Acme', model: 'ABC1234', serial: 'LT1500', manufactureYear: 2022 }, NOW)).tier)
+            .toBe('possible');
+
+        // The single-window equivalent has no pairing to lose: the
+        // same serial and year confirm the recall.
+        await notice({
+            models: [{ normalized: 'DEF5678' }],
+            scope: {
+                serialRanges: [{ from: 'LT1000', to: 'LT2000' }],
+                manufactureFrom: '2022-01-01', manufactureTo: '2022-12-31',
+                manufactureWindows: [
+                    { from: '2022-01-01', to: '2022-12-31' },
+                ],
+            },
+        });
+        expect((await checkRecalls(db,
+            { brand: 'Acme', model: 'DEF5678', serial: 'LT1500', manufactureYear: 2022 }, NOW)).tier)
+            .toBe('recall');
+
+        // Multiple windows without a serial restriction are
+        // unchanged: a year inside one window still confirms.
+        await notice({
+            models: [{ normalized: 'GHI9012' }],
+            scope: {
+                manufactureFrom: '2020-01-01', manufactureTo: '2022-12-31',
+                manufactureWindows: [
+                    { from: '2020-01-01', to: '2020-12-31' },
+                    { from: '2022-01-01', to: '2022-12-31' },
+                ],
+            },
+        });
+        expect((await checkRecalls(db,
+            { brand: 'Acme', model: 'GHI9012', manufactureYear: 2022 }, NOW)).tier)
+            .toBe('recall');
+    });
 });
