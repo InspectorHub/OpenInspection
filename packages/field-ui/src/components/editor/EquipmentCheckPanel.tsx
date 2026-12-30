@@ -149,6 +149,10 @@ export function EquipmentCheckPanel(props: EquipmentCheckPanelProps) {
   // Same-frame guard: two clicks in one frame meet the ref before any render
   // could show the busy state (the AiAssistPanel pattern).
   const inFlight = useRef(false);
+  // Same-frame guard for the manual proposal toggle, like runCheck's.
+  // Declared with the other hooks: the no-equipment-fields return below
+  // must not change the hook count between items.
+  const toggleLatch = useActionLatch(false);
   const runToken = useRef(0);
   const autoAddedKeys = useRef(new Set<string>());
 
@@ -275,11 +279,8 @@ export function EquipmentCheckPanel(props: EquipmentCheckPanelProps) {
     }
   }
 
-  // Same-frame guard for the manual toggle, like runCheck's: two clicks
-  // in one frame meet the latch before customDefects can reflect the
-  // first add, so the comment is added once, not twice.
-  const toggleLatch = useActionLatch(false);
-
+  // Two clicks in one frame meet the latch before customDefects can
+  // reflect the first add, so the comment is added once, not twice.
   function toggleProposal(checked: boolean) {
     toggleLatch(() => applyProposalToggle(checked));
   }

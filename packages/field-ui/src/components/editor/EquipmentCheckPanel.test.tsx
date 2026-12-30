@@ -417,4 +417,16 @@ describe("EquipmentCheckPanel — results and comment proposals", () => {
     });
     expect(onAddCustomDefect).toHaveBeenCalledTimes(1);
   });
+
+  it("survives navigating to an item without equipment fields and back", () => {
+    const { rerenderWith } = renderPanel();
+    expect(screen.getByTestId("equipment-check-panel")).toBeTruthy();
+    rerenderWith({
+      attributes: [{ id: "material", name: "Material", type: "text" }],
+      values: { material: "Copper" },
+    });
+    expect(screen.queryByTestId("equipment-check-panel")).toBeNull();
+    rerenderWith({});
+    expect(screen.getByTestId("equipment-check-panel")).toBeTruthy();
+  });
 });
