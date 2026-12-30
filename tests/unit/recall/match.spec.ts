@@ -77,6 +77,8 @@ describe('recall matching', () => {
         brands?: string[];
         types?: string[];
         scope?: Partial<SerialScope>;
+        rawScopeJson?: string;
+        rawProductsJson?: string;
         isWithdrawn?: boolean;
         recallDateMs?: number;
     }) {
@@ -89,12 +91,13 @@ describe('recall matching', () => {
             title: `Fixture notice ${seq}`,
             hazard: 'hazard', remedy: 'remedy', consumerContact: null,
             url: 'https://example.invalid/recall',
-            productsJson: JSON.stringify([{
+            productsJson: opts.rawProductsJson ?? JSON.stringify([{
                 name: 'Fixture product', type: '',
                 equipmentTypes: opts.types ?? ['refrigerator'],
             }]),
             manufacturersJson: '[]',
-            serialRangesJson: JSON.stringify({ ...emptyScope, ...opts.scope }),
+            serialRangesJson: opts.rawScopeJson
+                ?? JSON.stringify({ ...emptyScope, ...opts.scope }),
             rawJson: null,
             isWithdrawn: opts.isWithdrawn ?? false,
             createdAt: new Date(NOW), updatedAt: new Date(NOW),
@@ -313,6 +316,19 @@ describe('recall matching', () => {
         const outside = await checkRecalls(db,
             { brand: 'GE', model: 'JP3030DJ4BB', serial: 'LT000001Q' }, NOW);
         expect(outside.tier).toBe('possible');
+    });
+
+    it('malformed stored notice JSON reads possible, never crashes or reads quiet', async () => {
+        await setState(NOW - DAY);
+        await notice({ models: [{ normalized: 'ABC1234' }], rawScopeJson: 'null' });
+        expect((await checkRecalls(db,
+            { brand: 'Acme', model: 'ABC1234', serial: 'LT1500' }, NOW)).tier).toBe('possible');
+        await notice({ brands: ['acme'], rawProductsJson: 'not json' });
+        // The stored products cannot be read, so the equipment type is
+        // undecidable: possible, not the quiet off-type reading.
+        expect((await checkRecalls(db,
+            { brand: 'Acme', model: 'UNKNOWN1', equipmentType: 'refrigerator' }, NOW)).tier)
+            .toBe('possible');
     });
 
     it('no hits is none, with the data date attached', async () => {

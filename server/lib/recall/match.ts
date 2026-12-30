@@ -219,12 +219,20 @@ function classifyNotice(
     input: { serial?: string | undefined; manufactureYear?: number | undefined; equipmentType: EquipmentType | null },
 ): ClassifiedNotice {
     if (match === 'brand') {
-        let types: string[];
+        let types: string[] | null;
         try {
             const products = JSON.parse(row.productsJson) as Array<{ equipmentTypes?: string[] }>;
-            types = [...new Set(products.flatMap((p) => p.equipmentTypes ?? []))];
-        } catch { types = []; }
-        const sameType = input.equipmentType !== null && types.includes(input.equipmentType);
+            types = Array.isArray(products)
+                && products.every((p) => p && typeof p === 'object'
+                    && (p.equipmentTypes === undefined || Array.isArray(p.equipmentTypes)))
+                ? [...new Set(products.flatMap((p) => p.equipmentTypes ?? []))]
+                : null;
+        } catch { types = null; }
+        // Unreadable stored products leave the equipment type
+        // undecidable: possible when a type was given, never the
+        // quiet off-type reading an empty type list would produce.
+        const sameType = input.equipmentType !== null
+            && (types === null || types.includes(input.equipmentType));
         return { row, match, level: sameType ? 'possible' : 'quiet' };
     }
     if (match === 'model_family') {
@@ -234,6 +242,9 @@ function classifyNotice(
     try {
         scope = JSON.parse(row.serialRangesJson) as SerialScope;
     } catch {
+        return { row, match, level: 'possible' };
+    }
+    if (!scope || typeof scope !== 'object' || Array.isArray(scope)) {
         return { row, match, level: 'possible' };
     }
     const verdict = combineVerdicts(
