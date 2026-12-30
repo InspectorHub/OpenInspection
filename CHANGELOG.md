@@ -9,6 +9,72 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+## [2.13.0](https://github.com/InspectorHub/OpenInspection/compare/openinspection-v2.12.0...openinspection-v2.13.0) (2026-12-30)
+
+
+### Features
+
+* **equipment:** serial age decoding and CPSC recall check in the editor ([#691](https://github.com/InspectorHub/OpenInspection/issues/691)) ([f7d2b46](https://github.com/InspectorHub/OpenInspection/commit/f7d2b46d498aa1c93258a6bbb3cb02b5cdfed621))
+* **field-ui:** equipment check panel with age decoding and recall comments ([9338e95](https://github.com/InspectorHub/OpenInspection/commit/9338e95793e2bdd4c096b6be3be3f00dcdfa6330))
+* **recall:** seed-first CPSC equipment recall library, sync and matching API ([e2c30dc](https://github.com/InspectorHub/OpenInspection/commit/e2c30dc269fff091eb946bb058c50a83b5f1e0a5))
+* **templates:** serial attribute on residential equipment items ([0126504](https://github.com/InspectorHub/OpenInspection/commit/0126504d49f78025ffaa2c6d182be85bb0870d37))
+* **web:** wire equipment recall check and template serial backfill ([2bdab8f](https://github.com/InspectorHub/OpenInspection/commit/2bdab8f728a7329220300b04308ea27a7ffe55d6))
+
+
+### Bug Fixes
+
+* **data-package:** classify the recall library tables as deployment-global ([bbd1590](https://github.com/InspectorHub/OpenInspection/commit/bbd159043edfa8a527935cf2ca47ca953d077e06))
+* **deploy:** count Greptile neutral checks as skipped in the CI gate ([8ebaed2](https://github.com/InspectorHub/OpenInspection/commit/8ebaed26571f14da842a43ab376b560789901cdc))
+* **deploy:** count Greptile neutral checks as skipped in the CI gate ([#687](https://github.com/InspectorHub/OpenInspection/issues/687)) ([f39eadd](https://github.com/InspectorHub/OpenInspection/commit/f39eadd35cf74a1e6cefe24438235c90142a29dd))
+* **deploy:** treat review-bot neutral checks as skipped in the CI gate ([55e6554](https://github.com/InspectorHub/OpenInspection/commit/55e655448c4f20bb017e882504e58f7e8f1c057f))
+* **deploy:** treat review-bot neutral checks as skipped in the CI gate ([#686](https://github.com/InspectorHub/OpenInspection/issues/686)) ([d73f647](https://github.com/InspectorHub/OpenInspection/commit/d73f647499ec63f7a15772de69abdcb7e99ea04e))
+* **docs-shots:** assert attachment, not visibility, for the stubbed challenge ([0109d53](https://github.com/InspectorHub/OpenInspection/commit/0109d53f2b6cae77e7a4a76e6dfeba5836a1e010))
+* **docs-shots:** stub the Turnstile challenge so captures need no network ([f7e86a2](https://github.com/InspectorHub/OpenInspection/commit/f7e86a2c2550583b90d6ccd2d477d96fa4d671a1))
+* **docs-shots:** stub the Turnstile challenge so captures need no network ([#688](https://github.com/InspectorHub/OpenInspection/issues/688)) ([cde9e1d](https://github.com/InspectorHub/OpenInspection/commit/cde9e1dbda772c167be0db7d5d0e1c5b1418ade9))
+* **docs-shots:** wait for the challenge widget before photographing it ([31a489d](https://github.com/InspectorHub/OpenInspection/commit/31a489d4d983556d59390d7b8b8405e678771f78))
+* **docs-shots:** wait for the challenge widget before photographing it ([#690](https://github.com/InspectorHub/OpenInspection/issues/690)) ([615c3c6](https://github.com/InspectorHub/OpenInspection/commit/615c3c6018f8b12de51123cfcd094cd108497384))
+* **equipment:** a notice with null number, date or url still reads as its tier ([8393f59](https://github.com/InspectorHub/OpenInspection/commit/8393f59aa0aa5051b273e7a6411aeec775abd053))
+* **equipment:** accept the house success envelope and fall back across serial rules ([b0c82aa](https://github.com/InspectorHub/OpenInspection/commit/b0c82aa675918b3615649a2b53fe59e6edaaede8))
+* **equipment:** correct recall matching and panel state after review ([#692](https://github.com/InspectorHub/OpenInspection/issues/692)) ([3e0f36e](https://github.com/InspectorHub/OpenInspection/commit/3e0f36e215f50174a78bbd6b800129b19e70a8cc))
+* **equipment:** never file a no-recalls comment under a summary-driving category ([01c7c2f](https://github.com/InspectorHub/OpenInspection/commit/01c7c2fc3bac05d92824983554e7f0710c25c3a3))
+* **recall:** a manufacture year decides only when a window covers or misses the whole year ([60467cc](https://github.com/InspectorHub/OpenInspection/commit/60467cc22959a4e0b5193b7af7dc08452ee88da2))
+* **recall:** a notice-stated prefix equal to the plate model is a family hit ([ad07f2f](https://github.com/InspectorHub/OpenInspection/commit/ad07f2f76f83e144e1331604a387cfd5cfaee33c))
+* **recall:** an undecidable scope dimension downgrades a definite recall to possible ([2f246a1](https://github.com/InspectorHub/OpenInspection/commit/2f246a1808a054fe8f917feeb278fdd20d49d7e0))
+* **recall:** chunk the final candidate fetch within the parameter limit ([6906b34](https://github.com/InspectorHub/OpenInspection/commit/6906b34931089ce1411dc6eb2904562d4236517c))
+* **recall:** count candidate caps by notice, not index row ([c69c742](https://github.com/InspectorHub/OpenInspection/commit/c69c742d67b8af74fcf74c16e1cc83f9a7ee9e14))
+* **recall:** downgrade ungrouped window and serial scope to possible ([43d1e82](https://github.com/InspectorHub/OpenInspection/commit/43d1e82b82935de4f72b102acff863acc9b41999))
+* **recall:** fence sync writes and resume windows by identity ([ffe2016](https://github.com/InspectorHub/OpenInspection/commit/ffe2016b6381e426514956f98591681c22646a62))
+* **recall:** keep equal exact rows out of the stored-prefix cap ([4cd58d9](https://github.com/InspectorHub/OpenInspection/commit/4cd58d944fc80f89c46917a537c21fa9a8d87314))
+* **recall:** keep parsed positive evidence under an unparsed remainder ([7d378f3](https://github.com/InspectorHub/OpenInspection/commit/7d378f3ec58e116b2a91e329d93cbccbe8400728))
+* **recall:** keep seeded notices and indexes on one version ([d244f9c](https://github.com/InspectorHub/OpenInspection/commit/d244f9cd8de4b7660db6528ccd743d50488ac893))
+* **recall:** keep serial tables, prefix intervals and manufacture windows whole ([081999f](https://github.com/InspectorHub/OpenInspection/commit/081999f0280f75d0cba4fd9febb3938af95efb66))
+* **recall:** keep spaced, numeric and singleton serial restrictions whole ([c43391e](https://github.com/InspectorHub/OpenInspection/commit/c43391ec7b71d7c1a897755b1cd78e6088d16351))
+* **recall:** keep the stored-prefix lookup within the database parameter limit ([c4b6ab9](https://github.com/InspectorHub/OpenInspection/commit/c4b6ab9b31bbf4e06b653c5b9dfd589570b7e4a7))
+* **recall:** keep valid window evidence beside a malformed sibling ([835f04a](https://github.com/InspectorHub/OpenInspection/commit/835f04a13cf172538025073071a8672a2dad379c))
+* **recall:** parse word-separator serial ranges instead of exporting them unrestricted ([6368846](https://github.com/InspectorHub/OpenInspection/commit/63688461b3903fe965b14d60f64b4074666a3e73))
+* **recall:** preserve conflicting scope evidence as possible ([f07cd80](https://github.com/InspectorHub/OpenInspection/commit/f07cd807de6b2a1a306317d36e282e5fbe510559))
+* **recall:** preserve stated window count through the merge ([f8ab9c3](https://github.com/InspectorHub/OpenInspection/commit/f8ab9c33db60337a3e3b5201833b00745214eeab))
+* **recall:** rank same-type brand candidates before the cap ([7d2cdfc](https://github.com/InspectorHub/OpenInspection/commit/7d2cdfcefe435af440df54df7891b61574c4db9e))
+* **recall:** rank stored-prefix candidates by length before the cap ([14674d7](https://github.com/InspectorHub/OpenInspection/commit/14674d79545d62627008d36f828ec84ec6f71b14))
+* **recall:** read a malformed manufacture window as undecidable ([727c2d1](https://github.com/InspectorHub/OpenInspection/commit/727c2d1f0b3a7bcf1ea61bd475fd9391ac5ce786))
+* **recall:** read malformed stored notice JSON as possible ([0570f45](https://github.com/InspectorHub/OpenInspection/commit/0570f452d77180a4005720a077615ff6c1291dbb))
+* **recall:** reject invalid calendar days in manufacture windows ([7e0810e](https://github.com/InspectorHub/OpenInspection/commit/7e0810ef087f701f25826a89d3c0cec81772d039))
+* **recall:** rename recalls.withdrawn to is_withdrawn for the schema naming gate ([5917bc8](https://github.com/InspectorHub/OpenInspection/commit/5917bc814515179c419065a0631810c9b0e7348c))
+* **recall:** report chunk elapsedMs, drop unread lastPublishMs, tag declaration-emit types ([ba5e70a](https://github.com/InspectorHub/OpenInspection/commit/ba5e70a16fc5a1982dcaf85a7687c60932ad4888))
+* **recall:** require serial scope dimensions to agree ([43ca40e](https://github.com/InspectorHub/OpenInspection/commit/43ca40e2d19962cd469b7964a6d1954ad82606d6))
+* **recall:** retain explicitly stated serial ranges of differing width ([ff834ad](https://github.com/InspectorHub/OpenInspection/commit/ff834adca776c5dc9d590b1c7a14b6105d3c8398))
+* **recall:** retain stronger candidates and describe partial sync commits ([e3fb52f](https://github.com/InspectorHub/OpenInspection/commit/e3fb52fb0af54c31e4fc1fb64cffeafc463c2c23))
+* **recall:** schedule owed sync follow-up and stamp the covered horizon ([4ee4386](https://github.com/InspectorHub/OpenInspection/commit/4ee438611c841a52a1fe1a3c9d96124c260dcb39))
+* **recall:** separate seed statements with statement-breakpoint markers ([a7eea31](https://github.com/InspectorHub/OpenInspection/commit/a7eea315f4c3413edfc7942e2b7b4d2e9857e690))
+* **recall:** stop extraction from inventing or losing scope ([2821a9e](https://github.com/InspectorHub/OpenInspection/commit/2821a9ee212c82e2260f38ae773b3764fc3a2c69))
+* **recall:** treat different-width serial ranges as undecidable ([d16e565](https://github.com/InspectorHub/OpenInspection/commit/d16e5659ba2918f35cbf768f4e85233ac0cfea9b))
+* **recall:** withdrawn notices are filtered inside candidate lookups, before the cap ([743ebcb](https://github.com/InspectorHub/OpenInspection/commit/743ebcb557521f915801009f6d9e29e78244bf12))
+
+
+### Reverts
+
+* stub the Turnstile challenge so captures need no network ([#689](https://github.com/InspectorHub/OpenInspection/issues/689)) ([90620c7](https://github.com/InspectorHub/OpenInspection/commit/90620c76af04fa97161136e6cf15de14b336280d))
+
 ## [2.12.0](https://github.com/InspectorHub/OpenInspection/compare/openinspection-v2.11.1...openinspection-v2.12.0) (2026-12-27)
 
 ### Added
