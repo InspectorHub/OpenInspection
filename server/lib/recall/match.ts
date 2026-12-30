@@ -31,8 +31,6 @@ import {
 import { classifyNotice, type NoticeMatch } from './match-scope';
 import { readSyncState } from './sync';
 
-export type { NoticeMatch } from './match-scope';
-
 /**
  * @declarationEmit Exported so the emitted `.d.ts` can NAME it: it is the
  * `tier` type of the exported `RecallCheckResult`.
