@@ -18,7 +18,9 @@
  * each capped — then one recall-row fetch for the union. That is what keeps
  * the HTTP check inside the same 10 ms Free CPU ceiling the sync respects.
  */
-import { and, desc, eq, gte, inArray, lt, ne, or, sql } from 'drizzle-orm';
+import {
+    and, desc, eq, gte, inArray, like, lt, ne, notInArray, or, sql,
+} from 'drizzle-orm';
 import { recalls, recallModels, recallManufacturers, type RecallRow } from '../db/schema/recall';
 import type { AppDrizzle } from '../route-helpers';
 import {
@@ -356,15 +358,44 @@ export async function checkRecalls(
     }
 
     if (brand.length >= 2) {
-        const brandRows = await db.select({ recallId: recallManufacturers.recallId })
-            .from(recallManufacturers)
-            .innerJoin(recalls, eq(recalls.id, recallManufacturers.recallId))
-            .where(and(
-                eq(recallManufacturers.manufacturerNormalized, brand),
-                eq(recalls.isWithdrawn, false),
-            ))
-            .limit(MAX_CANDIDATES);
-        for (const row of brandRows) note(row.recallId, 'brand');
+        // Same-type brand hits are the possible tier; off-type hits are
+        // quiet. The same-type notices claim candidate-cap slots first,
+        // or fifty off-type notices for a large brand would crowd the
+        // one same-type hit out and downgrade the verdict to quiet.
+        // The equipment type is a fixed enum value stored quoted in
+        // the products JSON; classification re-reads that JSON, so a
+        // quoted type string elsewhere in it can only spend a priority
+        // slot, never change a tier.
+        const brandSeen: string[] = [];
+        if (equipmentType !== null) {
+            const sameType = await db.select({ recallId: recallManufacturers.recallId })
+                .from(recallManufacturers)
+                .innerJoin(recalls, eq(recalls.id, recallManufacturers.recallId))
+                .where(and(
+                    eq(recallManufacturers.manufacturerNormalized, brand),
+                    like(recalls.productsJson, `%"${equipmentType}"%`),
+                    eq(recalls.isWithdrawn, false),
+                ))
+                .limit(MAX_CANDIDATES);
+            for (const row of sameType) {
+                brandSeen.push(row.recallId);
+                note(row.recallId, 'brand');
+            }
+        }
+        if (brandSeen.length < MAX_CANDIDATES) {
+            const brandRows = await db.select({ recallId: recallManufacturers.recallId })
+                .from(recallManufacturers)
+                .innerJoin(recalls, eq(recalls.id, recallManufacturers.recallId))
+                .where(and(
+                    eq(recallManufacturers.manufacturerNormalized, brand),
+                    eq(recalls.isWithdrawn, false),
+                    ...(brandSeen.length > 0
+                        ? [notInArray(recallManufacturers.recallId, brandSeen)]
+                        : []),
+                ))
+                .limit(MAX_CANDIDATES - brandSeen.length);
+            for (const row of brandRows) note(row.recallId, 'brand');
+        }
     }
 
     if (strength.size === 0) {

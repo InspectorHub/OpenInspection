@@ -557,6 +557,23 @@ describe('recall matching', () => {
         expect(result.notices.map((n) => n.id)).toContain(activeId);
     });
 
+    it('off-type brand notices cannot crowd a same-type brand hit out of the cap', async () => {
+        await setState(NOW - DAY);
+        // Fifty brand notices for other equipment types fill the brand
+        // candidate cap; the one notice for this equipment type is the
+        // possible-tier hit and must claim a slot first.
+        for (let i = 0; i < 50; i++) {
+            await notice({ brands: ['acme'], types: ['washer'] });
+        }
+        const sameTypeId = await notice({
+            brands: ['acme'], types: ['refrigerator'], recallDateMs: NOW,
+        });
+        const result = await checkRecalls(db,
+            { brand: 'Acme', model: 'UNKNOWN1', equipmentType: 'refrigerator' }, NOW);
+        expect(result.tier).toBe('possible');
+        expect(result.notices.map((n) => n.id)).toContain(sameTypeId);
+    });
+
     it('withdrawn notices cannot crowd an active exact model out of the candidate cap', async () => {
         await setState(NOW - DAY);
         for (let i = 0; i < 50; i++) {
