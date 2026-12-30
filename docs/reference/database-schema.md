@@ -2209,7 +2209,7 @@ neither is left blank. `[more]` marks a column whose source comment runs past
 | `url` | text |  |  |  | Canonical notice URL at the source, linked from the report comment. |
 | `products_json` | text | NN |  |  | JSON: the notice's products as stored by the extractor ({name, type, equipmentTypes[]}). `equipmentTypes` is our derived category list (refrigerator, furnace, …) — brand-only matching reads it to decide possible-vs-quiet without re-running the keyword filter. |
 | `manufacturers_json` | text | NN |  |  | JSON: manufacturer names as published, verbatim. Normalized forms live in recall_manufacturers. |
-| `serial_ranges_json` | text | NN |  |  | JSON: the parsed serial/manufacture-date scope ({serialRanges, serialPrefixes, serialPrefixRanges?, manufactureFrom, manufactureTo, manufactureWindows?, unrestricted, unparsedSerialScope}). |
+| `serial_ranges_json` | text | NN |  |  | JSON: the parsed serial/manufacture-date scope ({serialRanges, serialPrefixes, serialPrefixRanges?, manufactureFrom, manufactureTo, manufactureWindows?, statedManufactureWindowCount?, unrestricted, unparsedSerialScope}). |
 | `raw_json` | text |  |  |  | JSON: the source record, slimmed of fields matching never reads (images, injuries, retailers). |
 | `is_withdrawn` | integer | NN | `false` |  | The source no longer lists this notice (monthly reconciliation). Excluded from matching, kept for traceability. |
 | `created_at` | integer | NN |  |  | *Creation time, epoch milliseconds.* |
