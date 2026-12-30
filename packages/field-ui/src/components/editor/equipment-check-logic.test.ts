@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { EquipmentRecallResult } from "../../data-source-types";
 import {
   buildEquipmentComment,
   chooseEquipmentCategory,
@@ -39,8 +40,8 @@ describe("chooseEquipmentCategory", () => {
       ],
       "recall",
     );
-    expect(chosen.id).toBe("cat-rec");
-    expect(chosen.drivesSummary).toBe(false);
+    expect(chosen?.id).toBe("cat-rec");
+    expect(chosen?.drivesSummary).toBe(false);
   });
 
   it("never files a no-recalls comment under Safety", () => {
@@ -51,7 +52,7 @@ describe("chooseEquipmentCategory", () => {
       ],
       "none",
     );
-    expect(chosen.id).toBe("cat-rec");
+    expect(chosen?.id).toBe("cat-rec");
   });
 
   it("falls back to the first non-driving tenant category, then to the built-in default", () => {
@@ -62,7 +63,7 @@ describe("chooseEquipmentCategory", () => {
           { id: "cat-cosmetic", name: "Cosmetic", drivesSummary: false },
         ],
         "possible",
-      ).id,
+      )?.id,
     ).toBe("cat-cosmetic");
     expect(chooseEquipmentCategory(undefined, "recall")).toEqual({
       id: "recommendation",
@@ -203,8 +204,10 @@ describe("session identity and rechecks", () => {
   });
 
   it("keeps proposal state on a same-tier recheck and drops it when the tier changes", () => {
-    const recall = { ok: true, tier: "recall", dataAsOf: "2026-12-28", stale: false, notices: [NOTICE] } as const;
-    const possible = { ...recall, tier: "possible" } as const;
+    const recall: Extract<EquipmentRecallResult, { ok: true }> = {
+      ok: true, tier: "recall", dataAsOf: "2026-12-28", stale: false, notices: [NOTICE],
+    };
+    const possible: Extract<EquipmentRecallResult, { ok: true }> = { ...recall, tier: "possible" };
     const previous = {
       result: recall,
       checkedDate: "2026-12-28",
