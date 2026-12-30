@@ -412,6 +412,67 @@ describe('recall matching', () => {
         expect(result.tier).toBe('possible');
     });
 
+    it('serial scope dimensions must agree before a recall is definite', async () => {
+        await setState(NOW - DAY);
+        await notice({
+            models: [{ normalized: 'ABC1234' }],
+            scope: {
+                serialRanges: [{ from: 'LT1000', to: 'LT2000' }],
+                serialPrefixes: ['MT'],
+            },
+        });
+        // Inside the range but outside the stated prefix: the parsed
+        // dimensions disagree, so neither a definite recall nor an
+        // exclusion may rest on one of them alone.
+        expect((await checkRecalls(db,
+            { brand: 'Acme', model: 'ABC1234', serial: 'LT1500' }, NOW)).tier).toBe('possible');
+        // Outside the range but inside the stated prefix: same
+        // disagreement from the other side.
+        expect((await checkRecalls(db,
+            { brand: 'Acme', model: 'ABC1234', serial: 'MT1500' }, NOW)).tier).toBe('possible');
+        // Outside every parsed dimension: excluded.
+        expect((await checkRecalls(db,
+            { brand: 'Acme', model: 'ABC1234', serial: 'ZZ9000' }, NOW)).tier).toBe('none');
+
+        await notice({
+            models: [{ normalized: 'DEF5678' }],
+            scope: {
+                serialRanges: [{ from: 'MT1000', to: 'MT2000' }],
+                serialPrefixes: ['MT'],
+                serialSuffixes: ['P'],
+            },
+        });
+        // Every parsed dimension includes the unit: definite.
+        expect((await checkRecalls(db,
+            { brand: 'Acme', model: 'DEF5678', serial: 'MT1500P' }, NOW)).tier).toBe('recall');
+        // Range and prefix include it, the stated ending does not:
+        // possible, not definite and not excluded.
+        expect((await checkRecalls(db,
+            { brand: 'Acme', model: 'DEF5678', serial: 'MT1500X' }, NOW)).tier).toBe('possible');
+    });
+
+    it('a malformed stored serial scope is possible, never definite or excluded', async () => {
+        await setState(NOW - DAY);
+        await notice({
+            models: [{ normalized: 'ABC1234' }],
+            scope: { serialRanges: [{ from: 'LT2000', to: 'LT1000' }] },
+        });
+        expect((await checkRecalls(db,
+            { brand: 'Acme', model: 'ABC1234', serial: 'LT1500' }, NOW)).tier).toBe('possible');
+        await notice({
+            models: [{ normalized: 'DEF5678' }],
+            scope: { serialPrefixes: [''] },
+        });
+        expect((await checkRecalls(db,
+            { brand: 'Acme', model: 'DEF5678', serial: 'LT1500' }, NOW)).tier).toBe('possible');
+        await notice({
+            models: [{ normalized: 'GHI9012' }],
+            scope: { serialPrefixRanges: [{ from: '16324', to: '16304' }] },
+        });
+        expect((await checkRecalls(db,
+            { brand: 'Acme', model: 'GHI9012', serial: '163100001' }, NOW)).tier).toBe('possible');
+    });
+
     it('a manufacture year only decides when the window covers or misses the whole year', async () => {
         await setState(NOW - DAY);
         await notice({

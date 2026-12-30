@@ -85,9 +85,19 @@ const MIN_FAMILY_PREFIX = 5;
 type ScopeVerdict = 'in' | 'out' | 'unknown' | 'unrestricted';
 
 function serialVerdict(scope: SerialScope, serial: string | undefined): ScopeVerdict {
+    const ranges = scope.serialRanges;
+    const prefixes = scope.serialPrefixes;
     const prefixRanges = scope.serialPrefixRanges ?? [];
-    const hasSerialScope = scope.serialRanges.length > 0 || scope.serialPrefixes.length > 0
-        || prefixRanges.length > 0 || scope.serialSuffixes.length > 0;
+    const suffixes = scope.serialSuffixes;
+    // Stored scope is JSON: extraction guarantees this shape, but a
+    // malformed stored value must read as undecidable, never crash
+    // the check or decide it.
+    if (!Array.isArray(ranges) || !Array.isArray(prefixes)
+        || !Array.isArray(prefixRanges) || !Array.isArray(suffixes)) {
+        return 'unknown';
+    }
+    const hasSerialScope = ranges.length > 0 || prefixes.length > 0
+        || prefixRanges.length > 0 || suffixes.length > 0;
     if (!hasSerialScope) return scope.unparsedSerialScope ? 'unknown' : 'unrestricted';
     if (!serial) return 'unknown';
     // Part of the restriction is in a form we could not parse. That
@@ -95,18 +105,40 @@ function serialVerdict(scope: SerialScope, serial: string | undefined): ScopeVer
     // and could include one the parsed part excludes, so neither a
     // definite recall nor an exclusion may rest on the parsed part alone.
     if (scope.unparsedSerialScope) return 'unknown';
+    const malformed = ranges.some((r) => !r || typeof r.from !== 'string'
+            || typeof r.to !== 'string' || !r.from || !r.to || r.from > r.to)
+        || prefixes.some((p) => typeof p !== 'string' || !p)
+        || prefixRanges.some((r) => !r || typeof r.from !== 'string'
+            || typeof r.to !== 'string' || !r.from || !r.to
+            || r.from.length !== r.to.length || r.from > r.to)
+        || suffixes.some((s) => typeof s !== 'string' || !s);
+    if (malformed) return 'unknown';
     const normalized = normalizeSerial(serial);
-    if (scope.serialRanges.some((r) => normalized >= r.from && normalized <= r.to)) return 'in';
-    const hasPrefixScope = scope.serialPrefixes.length > 0 || prefixRanges.length > 0;
-    const prefixHit = scope.serialPrefixes.some((p) => normalized.startsWith(p))
-        || prefixRanges.some((r) => {
-            const opening = normalized.slice(0, r.from.length);
-            return opening.length === r.from.length && opening >= r.from && opening <= r.to;
-        });
-    const suffixOk = scope.serialSuffixes.length === 0
-        || scope.serialSuffixes.some((s) => normalized.endsWith(s));
-    if (hasPrefixScope ? prefixHit && suffixOk : scope.serialSuffixes.length > 0 && suffixOk) return 'in';
-    return 'out';
+    // Each parsed dimension votes on its own: the serial ranges, the
+    // opening characters (stated prefixes and prefix intervals are
+    // alternatives for the same opening), and the closing characters.
+    // A notice can carry several dimensions for different groups, so
+    // they may be alternatives rather than one combined restriction:
+    // a definite recall needs every dimension to include the unit, an
+    // exclusion needs every dimension to miss it, and disagreement
+    // between dimensions is undecidable.
+    const dimensions: boolean[] = [];
+    if (ranges.length > 0) {
+        dimensions.push(ranges.some((r) => normalized >= r.from && normalized <= r.to));
+    }
+    if (prefixes.length > 0 || prefixRanges.length > 0) {
+        dimensions.push(prefixes.some((p) => normalized.startsWith(p))
+            || prefixRanges.some((r) => {
+                const opening = normalized.slice(0, r.from.length);
+                return opening.length === r.from.length && opening >= r.from && opening <= r.to;
+            }));
+    }
+    if (suffixes.length > 0) {
+        dimensions.push(suffixes.some((s) => normalized.endsWith(s)));
+    }
+    if (dimensions.every(Boolean)) return 'in';
+    if (dimensions.every((hit) => !hit)) return 'out';
+    return 'unknown';
 }
 
 function manufactureVerdict(scope: SerialScope, year: number | undefined): ScopeVerdict {
