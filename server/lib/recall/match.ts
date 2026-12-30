@@ -110,14 +110,19 @@ export async function checkRecalls(
     // Every candidate lookup joins the notice row and filters withdrawn
     // notices out BEFORE its cap: filtering after the limit would let
     // withdrawn rows crowd active hits out of the candidate set and
-    // downgrade the verdict.
+    // downgrade the verdict. Every cap also counts distinct notices,
+    // not index rows: one notice can carry several model rows a lookup
+    // matches (stated prefixes of the plate model, family models
+    // extending it) or several manufacturer alias rows, and those
+    // duplicates must not spend cap slots that belong to later
+    // candidates.
     //
     // Two characters is the shortest notice-stated prefix ("beginning
     // with PB"), so the stored-prefix lookup runs from there; exact
     // models keep their three-character floor.
     if (model.length >= 2) {
         if (model.length >= 3) {
-            const exact = await db.select({ recallId: recallModels.recallId }).from(recallModels)
+            const exact = await db.selectDistinct({ recallId: recallModels.recallId }).from(recallModels)
                 .innerJoin(recalls, eq(recalls.id, recallModels.recallId))
                 .where(and(
                     eq(recallModels.modelNormalized, model),
@@ -133,7 +138,7 @@ export async function checkRecalls(
         // reverse. Range scan for the first, IN list of plate prefixes for
         // the second — both index lookups, no table scan.
         if (model.length >= MIN_FAMILY_PREFIX) {
-            const family = await db.select({ recallId: recallModels.recallId }).from(recallModels)
+            const family = await db.selectDistinct({ recallId: recallModels.recallId }).from(recallModels)
                 .innerJoin(recalls, eq(recalls.id, recallModels.recallId))
                 .where(and(
                     gte(recallModels.modelNormalized, model),
@@ -165,13 +170,24 @@ export async function checkRecalls(
         // it and fail the check for the longest accepted models. The
         // candidate cap applies across the chunks, not per chunk, and
         // each chunk is ordered by prefix length so the cap also picks
-        // the longest prefixes first within a chunk.
-        let storedSeen = 0;
-        for (let start = 0; start < platePrefixes.length && storedSeen < MAX_CANDIDATES; start += 90) {
+        // the longest prefixes first within a chunk. Rows are grouped
+        // by notice before the limit, ranked by each notice's longest
+        // matching prefix, so a notice matching on several prefixes
+        // spends one cap slot; notices an earlier chunk already
+        // selected are excluded from later chunks for the same reason,
+        // and the chunk shrinks to keep that exclusion list inside
+        // the parameter budget.
+        const storedSeen = new Set<string>();
+        for (let start = 0; start < platePrefixes.length && storedSeen.size < MAX_CANDIDATES;) {
+            const chunkSize = 90 - storedSeen.size;
             const stored = await db.select({ recallId: recallModels.recallId }).from(recallModels)
                 .innerJoin(recalls, eq(recalls.id, recallModels.recallId))
                 .where(and(
-                    inArray(recallModels.modelNormalized, platePrefixes.slice(start, start + 90)),
+                    inArray(recallModels.modelNormalized,
+                        platePrefixes.slice(start, start + chunkSize)),
+                    ...(storedSeen.size > 0
+                        ? [notInArray(recallModels.recallId, [...storedSeen])]
+                        : []),
                     // Notice-stated prefixes count at any length; an exact
                     // model that is merely a prefix of the plate model
                     // needs the family-length guard. Filtering inside the
@@ -190,10 +206,12 @@ export async function checkRecalls(
                     ),
                     eq(recalls.isWithdrawn, false),
                 ))
-                .orderBy(desc(sql`length(${recallModels.modelNormalized})`))
-                .limit(MAX_CANDIDATES - storedSeen);
-            storedSeen += stored.length;
+                .groupBy(recallModels.recallId)
+                .orderBy(desc(sql`max(length(${recallModels.modelNormalized}))`))
+                .limit(MAX_CANDIDATES - storedSeen.size);
+            start += chunkSize;
             for (const row of stored) {
+                storedSeen.add(row.recallId);
                 note(row.recallId, 'model_family');
             }
         }
@@ -210,7 +228,7 @@ export async function checkRecalls(
         // slot, never change a tier.
         const brandSeen: string[] = [];
         if (equipmentType !== null) {
-            const sameType = await db.select({ recallId: recallManufacturers.recallId })
+            const sameType = await db.selectDistinct({ recallId: recallManufacturers.recallId })
                 .from(recallManufacturers)
                 .innerJoin(recalls, eq(recalls.id, recallManufacturers.recallId))
                 .where(and(
@@ -225,7 +243,7 @@ export async function checkRecalls(
             }
         }
         if (brandSeen.length < MAX_CANDIDATES) {
-            const brandRows = await db.select({ recallId: recallManufacturers.recallId })
+            const brandRows = await db.selectDistinct({ recallId: recallManufacturers.recallId })
                 .from(recallManufacturers)
                 .innerJoin(recalls, eq(recalls.id, recallManufacturers.recallId))
                 .where(and(

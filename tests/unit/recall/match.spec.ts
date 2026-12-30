@@ -756,4 +756,98 @@ describe('recall matching', () => {
         const dates = result.notices.map((n) => n.date);
         expect(dates).toEqual([...dates].sort().reverse());
     });
+
+    it('duplicate stored-prefix rows for a few notices cannot fill the candidate cap', async () => {
+        await setState(NOW - DAY);
+        // Five notices each carry ten model rows the stored-prefix
+        // lookup matches (stated prefixes of the plate model plus
+        // exact models that prefix it): fifty rows, five notices.
+        // The cap counts notices, so later candidates still fit.
+        const rows: Array<{ normalized: string; kind: 'exact' | 'prefix' }> = [
+            { normalized: 'AB', kind: 'prefix' },
+            { normalized: 'ABC', kind: 'prefix' },
+            { normalized: 'ABC1', kind: 'prefix' },
+            { normalized: 'ABC12', kind: 'prefix' },
+            { normalized: 'ABC123', kind: 'prefix' },
+            { normalized: 'ABC1234', kind: 'prefix' },
+            { normalized: 'ABC12345', kind: 'prefix' },
+            { normalized: 'ABC12', kind: 'exact' },
+            { normalized: 'ABC123', kind: 'exact' },
+            { normalized: 'ABC1234', kind: 'exact' },
+        ];
+        for (let i = 0; i < 5; i++) {
+            await notice({ models: rows });
+        }
+        for (let i = 0; i < 10; i++) {
+            await notice({ models: [{ normalized: 'AB', kind: 'prefix' }] });
+        }
+        const targetId = await notice({
+            models: [{ normalized: 'AB', kind: 'prefix' }],
+            recallDateMs: NOW,
+        });
+        const result = await checkRecalls(db, { brand: 'Other', model: 'ABC12345' }, NOW);
+        expect(result.tier).toBe('possible');
+        expect(result.notices.map((n) => n.id)).toContain(targetId);
+    });
+
+    it('duplicate brand alias rows for a few notices cannot fill the candidate cap', async () => {
+        await setState(NOW - DAY);
+        // Five same-type notices each carry ten manufacturer rows
+        // matching the plate brand: fifty rows, five notices. The
+        // cap counts notices, so the later same-type hit still fits.
+        for (let i = 0; i < 5; i++) {
+            const id = await notice({ brands: ['acme'], types: ['refrigerator'] });
+            for (let dup = 0; dup < 9; dup++) {
+                await db.insert(recallManufacturers).values({
+                    id: `${id}:acme:alias-${dup}`,
+                    recallId: id, manufacturerNormalized: 'acme',
+                });
+            }
+        }
+        const targetId = await notice({
+            brands: ['acme'], types: ['refrigerator'], recallDateMs: NOW,
+        });
+        const result = await checkRecalls(db,
+            { brand: 'Acme', model: 'UNKNOWN1', equipmentType: 'refrigerator' }, NOW);
+        expect(result.tier).toBe('possible');
+        expect(result.notices.map((n) => n.id)).toContain(targetId);
+    });
+
+    it('duplicate family and exact rows for a few notices cannot fill their caps', async () => {
+        await setState(NOW - DAY);
+        // Family lookup: five notices each carry ten stored models
+        // extending the plate model — fifty rows, five notices.
+        for (let i = 0; i < 5; i++) {
+            await notice({
+                models: Array.from({ length: 10 }, (_, suffix) => ({
+                    normalized: `ABC12X${suffix}`,
+                })),
+            });
+        }
+        const familyId = await notice({
+            models: [{ normalized: 'ABC12ZZ' }], recallDateMs: NOW,
+        });
+        const family = await checkRecalls(db, { brand: 'Other', model: 'ABC12' }, NOW);
+        expect(family.tier).toBe('possible');
+        expect(family.notices.map((n) => n.id)).toContain(familyId);
+
+        // Exact lookup: five notices each carry ten exact rows for
+        // the plate model — fifty rows, five notices.
+        for (let i = 0; i < 5; i++) {
+            const id = await notice({ models: [{ normalized: 'DEF5678' }] });
+            for (let dup = 0; dup < 9; dup++) {
+                await db.insert(recallModels).values({
+                    id: `${id}:exact:DEF5678:alias-${dup}`,
+                    recallId: id, modelNormalized: 'DEF5678',
+                    modelRaw: 'DEF5678', matchKind: 'exact',
+                });
+            }
+        }
+        const exactId = await notice({
+            models: [{ normalized: 'DEF5678' }], recallDateMs: NOW,
+        });
+        const exact = await checkRecalls(db, { brand: 'Other', model: 'DEF5678' }, NOW);
+        expect(exact.tier).toBe('recall');
+        expect(exact.notices.map((n) => n.id)).toContain(exactId);
+    });
 });
