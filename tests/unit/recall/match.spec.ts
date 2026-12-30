@@ -908,6 +908,84 @@ describe('recall matching', () => {
             .toBe('recall');
     });
 
+    it('adjacent manufacture windows merged into one span with a serial restriction read possible, not definite', async () => {
+        await setState(NOW - DAY);
+        // Two adjacent stated windows merge into one stored span for
+        // date coverage. The stated count survives extraction, so the
+        // pairing guard still sees several windows beside the serial
+        // restriction: a serial inside the range plus a year inside
+        // the merged span can be a cross-group combination.
+        const scope = extractSerialScope(
+            'Units with serial numbers LT1000-LT2000 are included. '
+            + 'Boilers manufactured between January 2020 and December 2020 are included. '
+            + 'Boilers manufactured between January 2021 and December 2021 are also included.',
+        );
+        expect(scope.manufactureWindows).toBeUndefined();
+        await notice({ models: [{ normalized: 'ABC1234' }], scope });
+        expect((await checkRecalls(db,
+            { brand: 'Acme', model: 'ABC1234', serial: 'LT1500', manufactureYear: 2021 }, NOW)).tier)
+            .toBe('possible');
+
+        // The single stated window equivalent has no pairing to lose.
+        await notice({
+            models: [{ normalized: 'DEF5678' }],
+            scope: {
+                serialRanges: [{ from: 'LT1000', to: 'LT2000' }],
+                manufactureFrom: '2020-01-01', manufactureTo: '2021-12-31',
+                statedManufactureWindowCount: 1,
+            },
+        });
+        expect((await checkRecalls(db,
+            { brand: 'Acme', model: 'DEF5678', serial: 'LT1500', manufactureYear: 2021 }, NOW)).tier)
+            .toBe('recall');
+
+        // A legacy stored scope without the count keeps its previous
+        // behaviour: one stored span beside a serial restriction
+        // still confirms.
+        await notice({
+            models: [{ normalized: 'GHI9012' }],
+            scope: {
+                serialRanges: [{ from: 'LT1000', to: 'LT2000' }],
+                manufactureFrom: '2020-01-01', manufactureTo: '2021-12-31',
+            },
+        });
+        expect((await checkRecalls(db,
+            { brand: 'Acme', model: 'GHI9012', serial: 'LT1500', manufactureYear: 2021 }, NOW)).tier)
+            .toBe('recall');
+
+        // Several stated windows without a serial restriction are
+        // unchanged: a year inside the merged span still confirms.
+        await notice({
+            models: [{ normalized: 'JKL3456' }],
+            scope: {
+                manufactureFrom: '2020-01-01', manufactureTo: '2021-12-31',
+                statedManufactureWindowCount: 2,
+            },
+        });
+        expect((await checkRecalls(db,
+            { brand: 'Acme', model: 'JKL3456', manufactureYear: 2021 }, NOW)).tier)
+            .toBe('recall');
+
+        // A malformed stored count is undecidable, never a definite
+        // recall on a scope that cannot be trusted whole.
+        for (const [model, count] of [
+            ['MNO7890', '2'], ['PQR1234', 0], ['STU5678', 1.5],
+        ] as const) {
+            await notice({
+                models: [{ normalized: model }],
+                rawScopeJson: JSON.stringify({
+                    ...emptyScope,
+                    serialRanges: [{ from: 'LT1000', to: 'LT2000' }],
+                    manufactureFrom: '2020-01-01', manufactureTo: '2021-12-31',
+                    statedManufactureWindowCount: count,
+                }),
+            });
+            expect((await checkRecalls(db,
+                { brand: 'Acme', model, serial: 'LT1500', manufactureYear: 2021 }, NOW)).tier)
+                .toBe('possible');
+        }
+    });
+
     it('a serial range at a different width than the serial is undecidable', async () => {
         await setState(NOW - DAY);
         // String order matches serial order only at equal width:

@@ -204,12 +204,26 @@ function combineVerdicts(a: ScopeVerdict, b: ScopeVerdict): ScopeVerdict {
  * A single window has no pairing to lose, and multiple windows
  * without a serial restriction decide on the year alone, so both
  * are unchanged.
+ *
+ * Adjacent or overlapping stated windows merge into one stored span
+ * for date coverage, so the stored window list alone no longer
+ * shows that several were stated. The extractor therefore also
+ * stores the stated count, and this guard keys off it. A legacy
+ * stored scope without the count falls back to the stored window
+ * list, exactly as before. A malformed stored count is
+ * undecidable, like any malformed stored scope: it never lets a
+ * definite recall rest on a scope that cannot be trusted whole.
  */
 function pairingUnknowable(scope: SerialScope): boolean {
-    if (!Array.isArray(scope.manufactureWindows)
-        || scope.manufactureWindows.length <= 1) {
-        return false;
+    const stated = scope.statedManufactureWindowCount;
+    if (stated !== undefined
+        && (typeof stated !== 'number' || !Number.isInteger(stated) || stated < 1)) {
+        return true;
     }
+    const storedWindows = Array.isArray(scope.manufactureWindows)
+        ? scope.manufactureWindows.length
+        : 0;
+    if (Math.max(stated ?? 0, storedWindows) <= 1) return false;
     return [scope.serialRanges, scope.serialPrefixes,
         scope.serialPrefixRanges, scope.serialSuffixes]
         .some((dimension) => Array.isArray(dimension) && dimension.length > 0);

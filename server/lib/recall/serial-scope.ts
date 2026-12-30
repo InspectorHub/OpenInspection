@@ -41,6 +41,16 @@ export interface SerialScope {
      * Present only when there is more than one disjoint window.
      */
     manufactureWindows?: Array<{ from: string; to: string }>;
+    /**
+     * How many distinct manufacture windows the notice stated, before
+     * overlapping or contiguous ones merged for date coverage.
+     * Present only when more than one distinct window was stated.
+     * Merging adjacent windows into one span must not erase that
+     * several were stated: beside a serial restriction, matching
+     * cannot pair a window with a serial group, and the merged span
+     * alone would read as a single window with no pairing to lose.
+     */
+    statedManufactureWindowCount?: number;
     /** The notice says all serial numbers are included: no serial restriction. */
     unrestricted: boolean;
     /** The notice restricts by serial in a form we did not parse: possible, never definite. */
@@ -215,6 +225,10 @@ export function extractSerialScope(description: string): SerialScope {
         scope.manufactureFrom = merged[0].from;
         scope.manufactureTo = merged[merged.length - 1].to;
         if (merged.length > 1) scope.manufactureWindows = merged;
+        // Date coverage is the merged union either way; the stated
+        // count is kept separately so a merge cannot hide that
+        // several windows were stated (see the field's comment).
+        if (windows.length > 1) scope.statedManufactureWindowCount = windows.length;
     }
 
     const restrictsBySerial =
