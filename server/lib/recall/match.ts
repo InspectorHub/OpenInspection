@@ -18,7 +18,7 @@
  * each capped — then one recall-row fetch for the union. That is what keeps
  * the HTTP check inside the same 10 ms Free CPU ceiling the sync respects.
  */
-import { and, desc, eq, gte, inArray, lt } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, lt, ne, or, sql } from 'drizzle-orm';
 import { recalls, recallModels, recallManufacturers, type RecallRow } from '../db/schema/recall';
 import type { AppDrizzle } from '../route-helpers';
 import {
@@ -245,52 +245,61 @@ export async function checkRecalls(
         // reverse. Range scan for the first, IN list of plate prefixes for
         // the second — both index lookups, no table scan.
         if (model.length >= MIN_FAMILY_PREFIX) {
-            const family = await db.select({
-                recallId: recallModels.recallId, modelNormalized: recallModels.modelNormalized,
-            }).from(recallModels)
+            const family = await db.select({ recallId: recallModels.recallId }).from(recallModels)
                 .innerJoin(recalls, eq(recalls.id, recallModels.recallId))
                 .where(and(
                     gte(recallModels.modelNormalized, model),
                     lt(recallModels.modelNormalized, prefixUpperBound(model)),
+                    // The equal row is not a family hit (the exact and
+                    // stored-prefix lookups own it); filtering it here
+                    // keeps it from spending a candidate-cap slot.
+                    ne(recallModels.modelNormalized, model),
                     eq(recalls.isWithdrawn, false),
                 ))
                 .limit(MAX_CANDIDATES);
             for (const row of family) {
-                if (row.modelNormalized !== model) note(row.recallId, 'model_family');
+                note(row.recallId, 'model_family');
             }
         }
         // The full plate model belongs in the list too: a notice-stated
         // prefix equal to it ("beginning with WBVH5", plate WBVH5) is a
         // family hit the exact lookup (match_kind='exact' only) and the
         // family range scan (which skips the equal row) both miss.
+        // Longest first: the full plate model and the longest stated
+        // prefixes are the most specific family hits, so they must
+        // claim candidate-cap slots before a common two-character
+        // prefix fills the cap and the later chunks never run.
         const platePrefixes: string[] = [];
-        for (let len = 2; len <= model.length; len++) platePrefixes.push(model.slice(0, len));
+        for (let len = model.length; len >= 2; len--) platePrefixes.push(model.slice(0, len));
         // Chunked: D1 binds at most 100 parameters per statement, and a
         // plate model may run to 120 characters — one IN list of every
         // prefix, plus the withdrawn filter and the limit, would exceed
         // it and fail the check for the longest accepted models. The
-        // candidate cap applies across the chunks, not per chunk.
+        // candidate cap applies across the chunks, not per chunk, and
+        // each chunk is ordered by prefix length so the cap also picks
+        // the longest prefixes first within a chunk.
         let storedSeen = 0;
         for (let start = 0; start < platePrefixes.length && storedSeen < MAX_CANDIDATES; start += 90) {
-            const stored = await db.select({
-                recallId: recallModels.recallId,
-                modelNormalized: recallModels.modelNormalized,
-                matchKind: recallModels.matchKind,
-            }).from(recallModels)
+            const stored = await db.select({ recallId: recallModels.recallId }).from(recallModels)
                 .innerJoin(recalls, eq(recalls.id, recallModels.recallId))
                 .where(and(
                     inArray(recallModels.modelNormalized, platePrefixes.slice(start, start + 90)),
+                    // Notice-stated prefixes count at any length; an exact
+                    // model that is merely a prefix of the plate model
+                    // needs the family-length guard. Filtering inside the
+                    // query keeps short exact rows from spending cap
+                    // slots on hits that would be discarded anyway.
+                    or(
+                        eq(recallModels.matchKind, 'prefix'),
+                        gte(sql`length(${recallModels.modelNormalized})`, MIN_FAMILY_PREFIX),
+                    ),
                     eq(recalls.isWithdrawn, false),
                 ))
+                .orderBy(desc(sql`length(${recallModels.modelNormalized})`))
                 .limit(MAX_CANDIDATES - storedSeen);
             storedSeen += stored.length;
             for (const row of stored) {
-                // Notice-stated prefixes count at any length; an exact model
-                // that is merely a prefix of the plate model needs the
-                // family-length guard.
-                if (row.matchKind === 'prefix' || row.modelNormalized.length >= MIN_FAMILY_PREFIX) {
-                    note(row.recallId, 'model_family');
-                }
+                note(row.recallId, 'model_family');
             }
         }
     }

@@ -482,6 +482,43 @@ describe('recall matching', () => {
         expect(result.notices[0].match).toBe('model_family');
     });
 
+    it('short stored prefixes cannot crowd the full-length prefix out of the cap', async () => {
+        await setState(NOW - DAY);
+        // Fifty active notices on a two-character prefix fill the
+        // candidate cap on their own. The notice stating the whole
+        // plate model as its prefix is the most specific family hit
+        // and must still be a candidate, however long the model is.
+        for (let i = 0; i < 50; i++) {
+            await notice({ models: [{ normalized: 'WB', kind: 'prefix' }] });
+        }
+        const model = `WBVH5${'X'.repeat(95)}`;
+        const fullId = await notice({
+            models: [{ normalized: model, kind: 'prefix' }],
+            recallDateMs: NOW,
+        });
+        const result = await checkWithinParameterBudget({ brand: 'GE', model });
+        expect(result.tier).toBe('possible');
+        expect(result.notices.map((n) => n.id)).toContain(fullId);
+        expect(result.notices.find((n) => n.id === fullId)?.match).toBe('model_family');
+    });
+
+    it('short exact models cannot crowd a stored prefix out of the cap', async () => {
+        await setState(NOW - DAY);
+        // A short exact model that merely prefixes the plate model is
+        // not a family hit; fifty of them must not spend the candidate
+        // cap ahead of a notice-stated prefix that is one.
+        for (let i = 0; i < 50; i++) {
+            await notice({ models: [{ normalized: 'AB12' }] });
+        }
+        const familyId = await notice({
+            models: [{ normalized: 'AB123', kind: 'prefix' }],
+            recallDateMs: NOW,
+        });
+        const result = await checkRecalls(db, { brand: 'Acme', model: 'AB12345' }, NOW);
+        expect(result.tier).toBe('possible');
+        expect(result.notices.map((n) => n.id)).toContain(familyId);
+    });
+
     it('a candidate union over one hundred notices stays within the parameter limit', async () => {
         await setState(NOW - DAY);
         for (let i = 0; i < 50; i++) {
