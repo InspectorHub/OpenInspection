@@ -25,17 +25,42 @@ const emptyScope: SerialScope = {
 
 describe('recall matching', () => {
     let db: AppDrizzle;
+    let sqlite: { prepare: (sql: string) => unknown };
     let seq = 0;
 
     beforeEach(async () => {
         const test = createTestDb();
         db = test.db as unknown as AppDrizzle;
+        sqlite = test.sqlite;
         await db.delete(recallModels);
         await db.delete(recallManufacturers);
         await db.delete(recalls);
         await db.delete(recallSyncState);
         seq = 0;
     });
+
+    /**
+     * Run a check while recording the largest parameter count any single
+     * statement binds. D1 rejects statements over 100 parameters; the
+     * local SQLite driver does not, so the budget is asserted here.
+     */
+    async function checkWithinParameterBudget(
+        input: Parameters<typeof checkRecalls>[1],
+    ) {
+        let maxParameters = 0;
+        const original = sqlite.prepare.bind(sqlite);
+        sqlite.prepare = (sql: string) => {
+            maxParameters = Math.max(maxParameters, (sql.match(/\?/g) ?? []).length);
+            return original(sql);
+        };
+        try {
+            const result = await checkRecalls(db, input, NOW);
+            expect(maxParameters).toBeLessThanOrEqual(100);
+            return result;
+        } finally {
+            sqlite.prepare = original;
+        }
+    }
 
     async function setState(lastSuccessAt: number | null) {
         await db.insert(recallSyncState).values({
@@ -450,9 +475,23 @@ describe('recall matching', () => {
         // limit however long the plate model is.
         const prefix = `WBVH5${'X'.repeat(95)}`;
         await notice({ models: [{ normalized: prefix, kind: 'prefix' }] });
-        const result = await checkRecalls(db,
-            { brand: 'GE', model: `${prefix}EXTRA12345` }, NOW);
+        const result = await checkWithinParameterBudget(
+            { brand: 'GE', model: `${prefix}EXTRA12345` });
         expect(result.tier).toBe('possible');
         expect(result.notices[0].match).toBe('model_family');
+    });
+
+    it('a candidate union over one hundred notices stays within the parameter limit', async () => {
+        await setState(NOW - DAY);
+        for (let i = 0; i < 50; i++) {
+            await notice({ models: [{ normalized: 'PB', kind: 'prefix' }], types: ['washer'] });
+        }
+        for (let i = 0; i < 50; i++) {
+            await notice({ brands: ['acme'], types: ['refrigerator'] });
+        }
+        const result = await checkWithinParameterBudget(
+            { brand: 'Acme', model: 'PB', equipmentType: 'refrigerator' });
+        expect(result.tier).toBe('possible');
+        expect(result.notices).toHaveLength(10);
     });
 });

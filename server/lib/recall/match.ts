@@ -315,13 +315,21 @@ export async function checkRecalls(
     // union is already bounded by the four capped lookups above, and
     // truncating it by notice date here would discard an older exact
     // match behind newer brand-only notices before classification and
-    // strength sorting ever see it.
-    const rows = await db.select().from(recalls)
-        .where(and(
-            inArray(recalls.id, [...strength.keys()]),
-            eq(recalls.isWithdrawn, false),
-        ))
-        .orderBy(desc(recalls.recallDate));
+    // strength sorting ever see it. Chunked by id for the same
+    // 100-parameter statement limit as the prefix lookup — four capped
+    // lookups can union past it — with global date order restored
+    // across the chunks before classification.
+    const candidateIds = [...strength.keys()];
+    const rows: RecallRow[] = [];
+    for (let start = 0; start < candidateIds.length; start += 90) {
+        rows.push(...await db.select().from(recalls)
+            .where(and(
+                inArray(recalls.id, candidateIds.slice(start, start + 90)),
+                eq(recalls.isWithdrawn, false),
+            ))
+            .orderBy(desc(recalls.recallDate)));
+    }
+    rows.sort((a, b) => (b.recallDate?.getTime() ?? 0) - (a.recallDate?.getTime() ?? 0));
 
     const classified = rows
         .map((row) => classifyNotice(row, strength.get(row.id) ?? 'brand', {
