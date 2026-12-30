@@ -442,4 +442,17 @@ describe('recall matching', () => {
         expect(result.tier).toBe('recall');
         expect(result.notices.map((n) => n.id)).toContain(activeId);
     });
+
+    it('a very long plate model still matches a stored prefix', async () => {
+        await setState(NOW - DAY);
+        // The request schema accepts models up to 120 characters; the
+        // stored-prefix lookup must stay within the database parameter
+        // limit however long the plate model is.
+        const prefix = `WBVH5${'X'.repeat(95)}`;
+        await notice({ models: [{ normalized: prefix, kind: 'prefix' }] });
+        const result = await checkRecalls(db,
+            { brand: 'GE', model: `${prefix}EXTRA12345` }, NOW);
+        expect(result.tier).toBe('possible');
+        expect(result.notices[0].match).toBe('model_family');
+    });
 });

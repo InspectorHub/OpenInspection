@@ -265,7 +265,13 @@ export async function checkRecalls(
         // family range scan (which skips the equal row) both miss.
         const platePrefixes: string[] = [];
         for (let len = 2; len <= model.length; len++) platePrefixes.push(model.slice(0, len));
-        if (platePrefixes.length > 0) {
+        // Chunked: D1 binds at most 100 parameters per statement, and a
+        // plate model may run to 120 characters — one IN list of every
+        // prefix, plus the withdrawn filter and the limit, would exceed
+        // it and fail the check for the longest accepted models. The
+        // candidate cap applies across the chunks, not per chunk.
+        let storedSeen = 0;
+        for (let start = 0; start < platePrefixes.length && storedSeen < MAX_CANDIDATES; start += 90) {
             const stored = await db.select({
                 recallId: recallModels.recallId,
                 modelNormalized: recallModels.modelNormalized,
@@ -273,10 +279,11 @@ export async function checkRecalls(
             }).from(recallModels)
                 .innerJoin(recalls, eq(recalls.id, recallModels.recallId))
                 .where(and(
-                    inArray(recallModels.modelNormalized, platePrefixes),
+                    inArray(recallModels.modelNormalized, platePrefixes.slice(start, start + 90)),
                     eq(recalls.isWithdrawn, false),
                 ))
-                .limit(MAX_CANDIDATES);
+                .limit(MAX_CANDIDATES - storedSeen);
+            storedSeen += stored.length;
             for (const row of stored) {
                 // Notice-stated prefixes count at any length; an exact model
                 // that is merely a prefix of the plate model needs the
