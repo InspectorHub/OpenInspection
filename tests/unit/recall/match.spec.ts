@@ -453,7 +453,7 @@ describe('recall matching', () => {
         await notice({
             models: [{ normalized: 'DEF5678' }],
             scope: {
-                serialRanges: [{ from: 'MT1000', to: 'MT2000' }],
+                serialRanges: [{ from: 'MT1000P', to: 'MT2000P' }],
                 serialPrefixes: ['MT'],
                 serialSuffixes: ['P'],
             },
@@ -905,6 +905,54 @@ describe('recall matching', () => {
         });
         expect((await checkRecalls(db,
             { brand: 'Acme', model: 'GHI9012', manufactureYear: 2022 }, NOW)).tier)
+            .toBe('recall');
+    });
+
+    it('a serial range at a different width than the serial is undecidable', async () => {
+        await setState(NOW - DAY);
+        // String order matches serial order only at equal width:
+        // ABC500 sits between ABC100 and ABC1000 as a serial, but
+        // string comparison reads it outside that range.
+        await notice({
+            models: [{ normalized: 'ABC1234' }],
+            scope: { serialRanges: [{ from: 'ABC100', to: 'ABC1000' }] },
+        });
+        expect((await checkRecalls(db,
+            { brand: 'Acme', model: 'ABC1234', serial: 'ABC500' }, NOW)).tier)
+            .toBe('possible');
+        // A shorter serial string-compares inside LT1000-LT2000;
+        // that must not confirm a definite recall either.
+        await notice({
+            models: [{ normalized: 'DEF5678' }],
+            scope: { serialRanges: [{ from: 'LT1000', to: 'LT2000' }] },
+        });
+        expect((await checkRecalls(db,
+            { brand: 'Acme', model: 'DEF5678', serial: 'LT15' }, NOW)).tier)
+            .toBe('possible');
+        expect((await checkRecalls(db,
+            { brand: 'Acme', model: 'DEF5678', serial: 'LT15000' }, NOW)).tier)
+            .toBe('possible');
+        // Equal-width serials still decide both ways.
+        expect((await checkRecalls(db,
+            { brand: 'Acme', model: 'DEF5678', serial: 'LT1500' }, NOW)).tier)
+            .toBe('recall');
+        expect((await checkRecalls(db,
+            { brand: 'Acme', model: 'DEF5678', serial: 'ZZ9000' }, NOW)).tier)
+            .toBe('none');
+        // Ranges are alternatives: a hit in one comparable range
+        // confirms the serial dimension however wide a sibling
+        // range is.
+        await notice({
+            models: [{ normalized: 'GHI9012' }],
+            scope: {
+                serialRanges: [
+                    { from: 'LT1000', to: 'LT2000' },
+                    { from: 'ABC100', to: 'ABC1000' },
+                ],
+            },
+        });
+        expect((await checkRecalls(db,
+            { brand: 'Acme', model: 'GHI9012', serial: 'LT1500' }, NOW)).tier)
             .toBe('recall');
     });
 });

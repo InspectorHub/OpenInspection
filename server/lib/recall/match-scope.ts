@@ -73,8 +73,24 @@ function serialVerdict(scope: SerialScope, serial: string | undefined): ScopeVer
     // between dimensions is conflicting. A malformed dimension does
     // not vote; its well-formed siblings still can.
     const dimensions: boolean[] = [];
+    // String order matches serial order only at equal width: a
+    // range whose bounds differ in length from the serial (or from
+    // each other) cannot be compared with it, so it gives no vote
+    // and leaves the verdict undecidable rather than confirming or
+    // excluding on a comparison that does not mean what it reads.
+    let rangeUndecidable = false;
+    let rangeHit = false;
     if (ranges.length > 0 && rangesValid) {
-        dimensions.push(ranges.some((r) => normalized >= r.from && normalized <= r.to));
+        for (const r of ranges) {
+            if (r.from.length !== normalized.length
+                || r.to.length !== normalized.length) {
+                rangeUndecidable = true;
+            } else if (normalized >= r.from && normalized <= r.to) {
+                rangeHit = true;
+            }
+        }
+        if (rangeHit) dimensions.push(true);
+        else if (!rangeUndecidable) dimensions.push(false);
     }
     if ((prefixes.length > 0 && prefixesValid)
         || (prefixRanges.length > 0 && prefixRangesValid)) {
@@ -94,7 +110,8 @@ function serialVerdict(scope: SerialScope, serial: string | undefined): ScopeVer
     // may rest on the parsed part alone. Positive parsed evidence is
     // still positive evidence, though: it reads conflicting, so an
     // excluding manufacture dimension cannot overrule it either.
-    if (scope.unparsedSerialScope || malformed) {
+    if (scope.unparsedSerialScope || malformed
+        || (rangeUndecidable && !rangeHit)) {
         return dimensions.some(Boolean) ? 'conflicting' : 'unknown';
     }
     if (dimensions.every(Boolean)) return 'in';
