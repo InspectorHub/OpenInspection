@@ -495,6 +495,44 @@ describe('recall matching', () => {
             { brand: 'Acme', model: 'FULLYEAR1', manufactureYear: 2022 }, NOW)).tier).toBe('possible');
     });
 
+    it('a malformed stored manufacture window is possible, never an exclusion', async () => {
+        await setState(NOW - DAY);
+        await notice({
+            models: [{ normalized: 'ABC1234' }],
+            scope: { manufactureFrom: '2021-12-31', manufactureTo: '2021-01-01' },
+        });
+        expect((await checkRecalls(db,
+            { brand: 'Acme', model: 'ABC1234', manufactureYear: 2021 }, NOW)).tier).toBe('possible');
+        expect((await checkRecalls(db,
+            { brand: 'Acme', model: 'ABC1234', manufactureYear: 2019 }, NOW)).tier).toBe('possible');
+        await notice({
+            models: [{ normalized: 'DEF5678' }],
+            scope: {
+                manufactureWindows: [
+                    { from: '2020-01-01', to: '2020-12-31' },
+                    { from: '2022-12-31', to: '2022-01-01' },
+                ],
+            },
+        });
+        // One window covers the year, but the stored scope as a whole
+        // is malformed: possible, not definite.
+        expect((await checkRecalls(db,
+            { brand: 'Acme', model: 'DEF5678', manufactureYear: 2020 }, NOW)).tier).toBe('possible');
+        await notice({
+            models: [{ normalized: 'GHI9012' }],
+            scope: { manufactureFrom: '2021-01-01', manufactureTo: null },
+        });
+        // Half a window is a partial restriction, not no restriction.
+        expect((await checkRecalls(db,
+            { brand: 'Acme', model: 'GHI9012', manufactureYear: 2021 }, NOW)).tier).toBe('possible');
+        await notice({
+            models: [{ normalized: 'JKL3456' }],
+            scope: { manufactureFrom: '2021-02-32', manufactureTo: '2021-12-31' },
+        });
+        expect((await checkRecalls(db,
+            { brand: 'Acme', model: 'JKL3456', manufactureYear: 2021 }, NOW)).tier).toBe('possible');
+    });
+
     it('a notice-stated prefix equal to the plate model is a family hit', async () => {
         await setState(NOW - DAY);
         await notice({ models: [{ normalized: 'WBVH5', kind: 'prefix' }] });

@@ -141,16 +141,38 @@ function serialVerdict(scope: SerialScope, serial: string | undefined): ScopeVer
     return 'unknown';
 }
 
+/** A real calendar date in ISO form; stored JSON may carry neither. */
+function isIsoDate(value: unknown): value is string {
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+    const parsed = new Date(`${value}T00:00:00Z`);
+    return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+
 function manufactureVerdict(scope: SerialScope, year: number | undefined): ScopeVerdict {
     // Separate windows when the notice stated disjoint groups; the
     // outermost span alone would count the gap between groups as
     // covered. Older stored scopes carry only the single span.
+    if (scope.manufactureWindows !== undefined
+        && !Array.isArray(scope.manufactureWindows)) {
+        return 'unknown';
+    }
     const windows = scope.manufactureWindows && scope.manufactureWindows.length > 0
         ? scope.manufactureWindows
         : (scope.manufactureFrom && scope.manufactureTo
             ? [{ from: scope.manufactureFrom, to: scope.manufactureTo }]
             : []);
-    if (windows.length === 0) return 'unrestricted';
+    if (windows.length === 0) {
+        // Half a stored window is a partial restriction, not none.
+        return scope.manufactureFrom || scope.manufactureTo ? 'unknown' : 'unrestricted';
+    }
+    // Validate every stored window before any of them decides:
+    // extraction guarantees ordered real dates, but a reversed or
+    // impossible stored window must read undecidable rather than
+    // exclude a unit, and a malformed sibling window must not let a
+    // valid one confirm on a scope that cannot be trusted whole.
+    if (windows.some((w) => !w || !isIsoDate(w.from) || !isIsoDate(w.to) || w.from > w.to)) {
+        return 'unknown';
+    }
     if (year === undefined) return 'unknown';
     // A manufacture year names a whole calendar year, not a date. It
     // decides only when a window covers that entire year (in) or every
@@ -161,9 +183,6 @@ function manufactureVerdict(scope: SerialScope, year: number | undefined): Scope
     const yearTo = `${year}-12-31`;
     let overlaps = false;
     for (const w of windows) {
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(w.from) || !/^\d{4}-\d{2}-\d{2}$/.test(w.to)) {
-            return 'unknown';
-        }
         if (w.from <= yearFrom && w.to >= yearTo) return 'in';
         if (w.from <= yearTo && w.to >= yearFrom) overlaps = true;
     }
