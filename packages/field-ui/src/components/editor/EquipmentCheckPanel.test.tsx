@@ -429,4 +429,44 @@ describe("EquipmentCheckPanel — results and comment proposals", () => {
     rerenderWith({});
     expect(screen.getByTestId("equipment-check-panel")).toBeTruthy();
   });
+
+  it("does not re-add a dismissed recall comment after a tier round trip", async () => {
+    const { run, onAddCustomDefect, onToggleCustomDefect, rerenderWith } = renderPanel({
+      answer: resultFor("recall"),
+    });
+    fireEvent.click(checkButton());
+    expect(await screen.findByText("Recall")).toBeTruthy();
+    await waitFor(() => expect(onAddCustomDefect).toHaveBeenCalledTimes(1));
+    const added = onAddCustomDefect.mock.calls[0][0];
+    // The added defect arrives back and the panel adopts its id; only
+    // then does the inspector edit the wording and uncheck it.
+    rerenderWith({
+      customDefects: [
+        { id: "cd-1", title: added.title, comment: added.comment, category: added.category, included: true },
+      ],
+    });
+    rerenderWith({
+      customDefects: [
+        { id: "cd-1", title: "Edited by inspector", comment: added.comment, category: added.category, included: true },
+      ],
+    });
+    fireEvent.click(screen.getByRole("checkbox"));
+    expect(onToggleCustomDefect).toHaveBeenCalledWith("cd-1", false);
+    rerenderWith({
+      customDefects: [
+        { id: "cd-1", title: "Edited by inspector", comment: added.comment, category: added.category, included: false },
+      ],
+    });
+
+    run.mockResolvedValue(resultFor("possible"));
+    fireEvent.click(checkButton());
+    expect(await screen.findByText("Possible recall")).toBeTruthy();
+    run.mockResolvedValue(resultFor("recall"));
+    fireEvent.click(checkButton());
+    expect(await screen.findByText("Recall")).toBeTruthy();
+    // The dismissed, edited comment is remembered: no duplicate is added
+    // and the proposal shows unchecked against it.
+    expect(onAddCustomDefect).toHaveBeenCalledTimes(1);
+    expect((screen.getByRole("checkbox") as HTMLInputElement).checked).toBe(false);
+  });
 });

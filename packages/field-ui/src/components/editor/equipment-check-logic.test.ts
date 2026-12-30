@@ -223,10 +223,34 @@ describe("session identity and rechecks", () => {
     expect(recheckedEquipmentSessionEntry(previous, possible, "2026-12-29")).toEqual({
       result: possible,
       checkedDate: "2026-12-29",
+      proposalByTier: {
+        recall: { commentId: "cd-1", commentAdded: true, commentDismissed: false },
+      },
     });
     expect(recheckedEquipmentSessionEntry(undefined, possible, "2026-12-29")).toEqual({
       result: possible,
       checkedDate: "2026-12-29",
     });
+  });
+
+  it("restores a tier's proposal state when a recheck round-trips back to it", () => {
+    const recall: Extract<EquipmentRecallResult, { ok: true }> = {
+      ok: true, tier: "recall", dataAsOf: "2026-12-28", stale: false, notices: [NOTICE],
+    };
+    const possible: Extract<EquipmentRecallResult, { ok: true }> = { ...recall, tier: "possible" };
+    const dismissed = {
+      result: recall,
+      checkedDate: "2026-12-28",
+      commentId: "cd-1",
+      commentAdded: true,
+      commentDismissed: true,
+    };
+    const away = recheckedEquipmentSessionEntry(dismissed, possible, "2026-12-29");
+    expect(away.commentId).toBeUndefined();
+    expect(away.commentDismissed).toBeUndefined();
+    const back = recheckedEquipmentSessionEntry(away, recall, "2026-12-29");
+    expect(back.commentId).toBe("cd-1");
+    expect(back.commentAdded).toBe(true);
+    expect(back.commentDismissed).toBe(true);
   });
 });

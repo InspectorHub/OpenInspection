@@ -194,6 +194,15 @@ export interface EquipmentCheckSessionEntry {
   commentAdded?: boolean;
   /** The inspector unchecked the proposal; never re-add it behind their back. */
   commentDismissed?: boolean;
+  /**
+   * Proposal state remembered per tier, so a recheck that leaves a tier
+   * and later returns to it restores that tier's added/dismissed state
+   * instead of auto-adding a duplicate of a dismissed comment.
+   */
+  proposalByTier?: Partial<Record<
+    string,
+    { commentId?: string; commentAdded?: boolean; commentDismissed?: boolean }
+  >>;
 }
 
 /**
@@ -223,16 +232,36 @@ export function equipmentSessionKey(
  * the old comment id and added/dismissed flags do not carry into it —
  * the comment already on the item stays there, but the new proposal
  * starts unchecked (or pre-checked, for a confirmed recall) on its own.
+ * The old tier's state is remembered under its tier, though: if a later
+ * recheck returns to it, its added/dismissed state comes back with it,
+ * so a dismissed (and possibly edited) comment is never auto-added again
+ * as a duplicate.
  */
 export function recheckedEquipmentSessionEntry(
   previous: EquipmentCheckSessionEntry | undefined,
   result: Extract<EquipmentRecallResult, { ok: true }>,
   checkedDate: string,
 ): EquipmentCheckSessionEntry {
-  if (!previous || previous.result.tier !== result.tier) {
-    return { result, checkedDate };
+  if (!previous) return { result, checkedDate };
+  if (previous.result.tier === result.tier) {
+    return { ...previous, result, checkedDate };
   }
-  return { ...previous, result, checkedDate };
+  const proposalByTier = {
+    ...previous.proposalByTier,
+    [previous.result.tier]: {
+      ...(previous.commentId !== undefined ? { commentId: previous.commentId } : {}),
+      ...(previous.commentAdded !== undefined ? { commentAdded: previous.commentAdded } : {}),
+      ...(previous.commentDismissed !== undefined
+        ? { commentDismissed: previous.commentDismissed }
+        : {}),
+    },
+  };
+  return {
+    result,
+    checkedDate,
+    proposalByTier,
+    ...proposalByTier[result.tier],
+  };
 }
 
 export function readEquipmentSession(key: string): EquipmentCheckSessionEntry | undefined {
