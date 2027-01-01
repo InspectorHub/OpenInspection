@@ -2,7 +2,7 @@
   "version": "6",
   "dialect": "sqlite",
   "id": "5dc0a447-9ef2-498a-8f84-c9d5c20d14fa",
-  "prevId": "f883c9af-895a-4557-a9b9-bb9707899822",
+  "prevId": "d53357be-a6d9-45a9-96a3-30dc13365d1b",
   "tables": {
     "agent_terms_acceptances": {
       "name": "agent_terms_acceptances",

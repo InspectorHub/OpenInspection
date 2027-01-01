@@ -208,7 +208,7 @@ describe('settings shows both figures and what is not synced at all', () => {
         await db.insert(schema.qboConnections).values({
             tenantId: TENANT, realmId: 'r1', companyName: 'Acme Books',
             accessToken: 'enc:a', refreshToken: 'enc:r',
-            tokenExpiresAt: T2, refreshTokenExpiresAt: new Date('2027-01-01T00:00:00Z'),
+            tokenExpiresAt: T2, refreshTokenExpiresAt: new Date(Date.now() + 24 * 3_600_000),
             syncEnabled: true, defaultItemId: '1', createdAt: T1,
         });
     });

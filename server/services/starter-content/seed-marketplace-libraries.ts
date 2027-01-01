@@ -134,7 +134,10 @@ export async function seedMarketplaceLibraries(
             .from(marketplaceLibraries)
             .where(eq(marketplaceLibraries.name, lib.name)).get())?.id;
         if (!libraryId) continue;
-        const installed = await d.select({ localEntityId: tenantLibraryImports.localEntityId })
+        const installed = await d.select({
+            localEntityId: tenantLibraryImports.localEntityId,
+            tenantId: tenantLibraryImports.tenantId,
+        })
             .from(tenantLibraryImports)
             .where(and(
                 eq(tenantLibraryImports.libraryId, libraryId),
@@ -146,6 +149,7 @@ export async function seedMarketplaceLibraries(
                 .set({ description: lib.description })
                 .where(and(
                     eq(templates.id, marker.localEntityId),
+                    eq(templates.tenantId, marker.tenantId),
                     isNull(templates.description),
                 ));
         }
