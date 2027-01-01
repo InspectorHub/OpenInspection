@@ -35,6 +35,16 @@ export interface StarterMarketplaceLibraryFixture {
      * the one no fixture could express.
      */
     kind:      'comments' | 'templates' | 'statutory';
+    /**
+     * The pack's own "what is this" paragraph: the browse card's blurb, and
+     * the description copied onto the local template an import creates.
+     * Required, because optional is how it went missing — template seed
+     * files carry `description` beside `schema`, this fixture used to pass
+     * only `schema` through, and every template pack's card fell back to its
+     * changelog, hiding provenance and non-endorsement statements the seed
+     * files already contained.
+     */
+    description: string;
     semver:    string;
     schema:    unknown;
     changelog: string;
@@ -74,13 +84,13 @@ export const MARKETPLACE_LIBRARIES: ReadonlyArray<StarterMarketplaceLibraryFixtu
     {
         name:      'Starter Comment Pack',
         kind:      'comments',
+        description:
+            `${STARTER_PACK_COMMENTS.length} pre-written inspection comments spanning ` +
+            `${STARTER_PACK_SECTIONS.join(', ')}, each classified good, marginal or ` +
+            'significant. Use as a baseline; edit and extend per your jurisdiction ' +
+            'and inspection style.',
         semver:    '1.0.0',
         schema:    {
-            description:
-                `${STARTER_PACK_COMMENTS.length} pre-written inspection comments spanning ` +
-                `${STARTER_PACK_SECTIONS.join(', ')}, each classified good, marginal or ` +
-                'significant. Use as a baseline; edit and extend per your jurisdiction ' +
-                'and inspection style.',
             comments: STARTER_PACK_COMMENTS,
         },
         changelog: 'Initial trial-onboarding starter library.',
@@ -114,6 +124,7 @@ export const MARKETPLACE_LIBRARIES: ReadonlyArray<StarterMarketplaceLibraryFixtu
         // would put a question to an inspector that the authority never asked.
         // Each pack was therefore authored with the form in hand.
         name:      trecRei76.name,
+        description: trecRei76.description,
         kind:      'statutory',
         /**
          * ⚠️ BUMP THIS WHENEVER `trec-rei-7-6.json` CHANGES, and never otherwise.
@@ -174,6 +185,7 @@ export const MARKETPLACE_LIBRARIES: ReadonlyArray<StarterMarketplaceLibraryFixtu
         // on a printed form "left blank on purpose" and "forgotten" look
         // identical and only that file can tell them apart.
         name:      flCitizensRoof.name,
+        description: flCitizensRoof.description,
         kind:      'statutory',
         // Bump whenever `fl-citizens-roof-rcf-1.json` changes, and never
         // otherwise — the reasoning is on the Texas entry above and applies
@@ -217,6 +229,7 @@ export const MARKETPLACE_LIBRARIES: ReadonlyArray<StarterMarketplaceLibraryFixtu
         // because on a printed form "left blank on purpose" and "forgotten" look
         // identical and only that file can tell them apart.
         name:      flCitizens4point.name,
+        description: flCitizens4point.description,
         kind:      'statutory',
         // Bump whenever `fl-citizens-4point-insp4pt.json` changes, and never
         // otherwise — the reasoning is on the Texas entry above and applies
@@ -259,6 +272,7 @@ export const MARKETPLACE_LIBRARIES: ReadonlyArray<StarterMarketplaceLibraryFixtu
         // seven, and what would have to exist first, is in
         // `server/data/seed-templates/fl-oir-b1-1802-rev-04-26.gaps.md`.
         name:      flOirB11802.name,
+        description: flOirB11802.description,
         kind:      'statutory',
         // Bump whenever `fl-oir-b1-1802-rev-04-26.json` changes, and never
         // otherwise — the reasoning is on the Texas entry above and applies
@@ -280,6 +294,7 @@ export const MARKETPLACE_LIBRARIES: ReadonlyArray<StarterMarketplaceLibraryFixtu
         // deliberately. Bump semver whenever ashi-2027.json changes, for
         // the refresh reason recorded on the TREC entry above.
         name:      ashi2027.name,
+        description: ashi2027.description,
         kind:      'templates',
         semver:    '1.0.0',
         schema:    ashi2027.schema,

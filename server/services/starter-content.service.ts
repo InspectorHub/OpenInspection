@@ -79,7 +79,7 @@ export const INSPECTION_TEMPLATES = [
     sewerScopeSeed,
     radonSeed,
     moldInspectionSeed,
-] as ReadonlyArray<{ name: string; schema: unknown }>;
+] as ReadonlyArray<{ name: string; description: string; schema: unknown }>;
 import { AGREEMENT_TEMPLATE } from './starter-content/fixtures/agreement-template';
 import { CANNED_COMMENTS } from './starter-content/fixtures/canned-comments';
 import { EVENT_TYPES } from './starter-content/fixtures/event-types';

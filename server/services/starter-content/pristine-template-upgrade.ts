@@ -97,6 +97,33 @@ function previousSeedSchema(seedSchema: SchemaRecord, ids: ReadonlySet<string>):
 }
 
 /**
+ * Whether `storedSchema` is provably an untouched copy of the seed for
+ * `templateName` — current, or behind only on the recognised axes above.
+ * The description backfill keys on this: a pristine copy may gain the seed
+ * description it was seeded without, an edited copy may not be relabelled.
+ */
+export function isPristineSeedSchema(
+    templateName: string,
+    storedSchema: unknown,
+    seedSchema: unknown,
+): boolean {
+    const stored = asRecord(storedSchema);
+    const seed = asRecord(seedSchema);
+    if (!stored || !seed) return false;
+    const withoutRatingSystem = (schema: SchemaRecord): SchemaRecord => {
+        const comparable = { ...schema };
+        delete comparable.ratingSystem;
+        return comparable;
+    };
+    const storedComparable = canonical(withoutRatingSystem(stored));
+    if (storedComparable === canonical(withoutRatingSystem(seed))) return true;
+    const ids = PREVIOUS_DEFAULT_INFORMATION_IDS[templateName];
+    return ids !== undefined
+        && storedComparable
+            === canonical(withoutRatingSystem(previousSeedSchema(seed, new Set(ids))));
+}
+
+/**
  * Whether `storedSchema` is a pristine copy of an earlier seed of the
  * template named `templateName`, and if so the schema it should be
  * upgraded to. Null when the copy is current already, was edited, or

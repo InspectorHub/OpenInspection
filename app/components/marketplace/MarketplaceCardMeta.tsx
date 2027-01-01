@@ -31,6 +31,13 @@ export function MarketplaceCardMeta({ entry }: { entry: MarketplaceEntry }) {
   // three-across grid two paragraphs turn a card into a wall, and a pack that
   // has both is describing itself twice.
   const blurb = entry.description ?? entry.changelog;
+  // A description is never clamped: its last sentence is often the
+  // provenance or non-endorsement statement ("Not approved or endorsed
+  // by …", an unbound-blank count), and a three-line clamp hid exactly
+  // that sentence. A changelog fallback may clamp; it is a release note.
+  const blurbClass = entry.description
+    ? "text-[13px] text-ih-fg-3 mt-1"
+    : "text-[13px] text-ih-fg-3 mt-1 line-clamp-3";
   const axes = [entry.jurisdiction, entry.propertyType, entry.inspectionKind].filter(
     (v): v is string => v !== null,
   );
@@ -43,7 +50,7 @@ export function MarketplaceCardMeta({ entry }: { entry: MarketplaceEntry }) {
   return (
     <>
       {blurb && (
-        <p className="text-[13px] text-ih-fg-3 mt-1 line-clamp-3">{blurb}</p>
+        <p className={blurbClass}>{blurb}</p>
       )}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2 text-[11px] text-ih-fg-3">
         {items !== null && <span>{m.marketplace_card_items({ count: items })}</span>}

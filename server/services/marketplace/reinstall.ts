@@ -25,12 +25,13 @@
  */
 import type { DrizzleD1Database } from 'drizzle-orm/d1';
 
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { tenantLibraryImports } from '../../lib/db/schema/marketplace';
 import { marketplaceLibraries } from '../../lib/db/schema/marketplace';
+import { templates } from '../../lib/db/schema';
 import { PUBLISHED_FORM_VERSIONS } from '../../lib/statutory/forms';
 import { insertLibraryComments } from './library-insert';
-import { parseLibraryComments } from './library-pack';
+import { catalogueDescription, parseLibraryComments } from './library-pack';
 import { insertLocalTemplate, retireLocalTemplate, unretireLocalTemplate } from './local-template';
 import { assertStatutoryInstallable } from './statutory-import';
 import { clearImportUninstalled } from './un-import';
@@ -82,6 +83,16 @@ export async function reinstallCatalogEntry(input: ReinstallInput): Promise<{
             // same version reinstalling is that change in reverse. Minting a
             // second copy would leave the workspace holding two.
             await unretireLocalTemplate(db, tenantId, localEntityId);
+            // A copy installed before imports carried the description keeps
+            // NULL through an un-retire; fill only that null.
+            const description = catalogueDescription(entry);
+            if (description) {
+                await db.update(templates).set({ description }).where(and(
+                    eq(templates.id, localEntityId),
+                    eq(templates.tenantId, tenantId),
+                    isNull(templates.description),
+                ));
+            }
         } else {
             // ⚠️ The catalogue moved on while the workspace was away. Restoring
             // what it left on would deliberately return a superseded statutory
@@ -89,6 +100,7 @@ export async function reinstallCatalogEntry(input: ReinstallInput): Promise<{
             // close — so this takes the update path's shape instead.
             localEntityId = await insertLocalTemplate(
                 db, tenantId, `${entry.name} (v${entry.semver})`, entry.schema, now,
+                catalogueDescription(entry),
             );
             await retireLocalTemplate(db, tenantId, existing.localEntityId, now);
         }

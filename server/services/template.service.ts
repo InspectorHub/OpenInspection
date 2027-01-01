@@ -270,7 +270,7 @@ export class TemplateService {
                 .from(templates)
                 .where(where)
                 .get(),
-            db.select({ id: templates.id, name: templates.name, version: templates.version, schema: templates.schema, retiredAt: templates.retiredAt, createdAt: templates.createdAt })
+            db.select({ id: templates.id, name: templates.name, description: templates.description, version: templates.version, schema: templates.schema, retiredAt: templates.retiredAt, createdAt: templates.createdAt })
                 .from(templates)
                 .where(where)
                 // Name and id break same-millisecond ties (seed templates install together).
@@ -285,6 +285,7 @@ export class TemplateService {
         const mapped = rows.map(row => ({
             id: row.id,
             name: row.name,
+            description: row.description ?? undefined,
             version: row.version,
             itemCount: this.countSchemaItems(row.schema as never),
             // Rating-model scheme v11.6, §9 — the list badge's data: the

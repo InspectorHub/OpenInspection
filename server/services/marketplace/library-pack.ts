@@ -32,15 +32,12 @@ export function parseLibraryComments(schema: unknown): LibraryCommentEntry[] {
 /**
  * The pack's own one-paragraph "what is this" line, if it carries one.
  *
- * It lives INSIDE the schema blob rather than in a `marketplace_libraries`
- * column, which is why a browse row never had one: `browseCatalogue` drops the
- * blob (~50KB a row) before answering, and nothing lifted this string out of it
- * first. The browse card meanwhile had a render branch for `description` that
- * could not fire, so seventeen catalogue entries showed a name and nothing else
- * and two comment packs were indistinguishable before installing.
- *
- * Lifted here, beside the item count, because this is where the blob is already
- * parsed — the cost is one property read, not a second pass.
+ * Legacy rows may carry it INSIDE the schema blob: comment packs used to
+ * embed it there, and `browseCatalogue` drops the blob (~50KB a row) before
+ * answering, so nothing lifted the string out and the card's description
+ * branch could not fire. The column on `marketplace_libraries` is now
+ * authoritative; this reader remains the fallback for rows the seeder does
+ * not own, beside the item count where the blob is already parsed.
  */
 export function parseLibraryDescription(schema: unknown): string | null {
     const parsed = parseSchema(schema);
@@ -49,6 +46,17 @@ export function parseLibraryDescription(schema: unknown): string | null {
     return typeof description === 'string' && description.trim().length > 0
         ? description
         : null;
+}
+
+/**
+ * A catalogue row's description, column first, legacy blob second — the one
+ * resolution browse and every import path share, so the card and the
+ * installed copy can never describe the same pack differently.
+ */
+export function catalogueDescription(
+    row: { description?: string | null; schema?: unknown },
+): string | null {
+    return row.description ?? parseLibraryDescription(row.schema);
 }
 
 /** Count the importable items a catalogue entry advertises. */

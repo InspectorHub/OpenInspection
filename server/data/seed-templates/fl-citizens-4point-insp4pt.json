@@ -1,7 +1,7 @@
 {
   "id": "seed_fl_citizens_4point_insp4pt_v1",
   "name": "Florida Citizens 4-Point Inspection (Insp4pt 03 25)",
-  "description": "Citizens Property Insurance Corporation's 4-Point Inspection Form, revision Insp4pt 03 25. Its sections, its questions and their wording are Citizens', read off the published form -- not an approximation of it. One of its 95 blanks is left unbound on purpose; fl-citizens-4point-insp4pt.gaps.md says which and why.",
+  "description": "Citizens Property Insurance Corporation's 4-Point Inspection Form, revision Insp4pt 03 25. Its sections, its questions and their wording are Citizens', read off the published form -- not an approximation of it. One of its 95 blanks is left unbound on purpose.",
   "version": 1,
   "schema": {
     "schemaVersion": 2,

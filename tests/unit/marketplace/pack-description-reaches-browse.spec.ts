@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseLibraryDescription } from '../../../server/services/marketplace/library-pack';
+import { catalogueDescription, parseLibraryDescription } from '../../../server/services/marketplace/library-pack';
 import { MARKETPLACE_LIBRARIES } from '../../../server/services/starter-content/fixtures/marketplace';
 
 /**
@@ -20,7 +20,9 @@ describe('parseLibraryDescription', () => {
     it('finds a description on the starter pack the seeder actually ships', () => {
         const starter = MARKETPLACE_LIBRARIES.find((l) => l.name === 'Starter Comment Pack');
         expect(starter).toBeDefined();
-        const description = parseLibraryDescription(starter?.schema);
+        // The fixture carries it as a field now, not inside the schema blob;
+        // the column is authoritative and the blob reader is the legacy path.
+        const description = catalogueDescription(starter!);
         expect(description).not.toBeNull();
         // The fixture composes it from the comment corpus, so assert the shape it
         // promises rather than a copy of the sentence.

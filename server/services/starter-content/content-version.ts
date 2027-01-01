@@ -46,8 +46,11 @@
  * c6 — the ASHI 2027 template joins the marketplace catalogue.
  * c7 — the residential seed's heating, cooling and water-heater items gain
  *      a Serial attribute after Model, for the equipment recall check.
+ * c8 — seed and marketplace template descriptions reach the catalogue card
+ *      and the local template row; existing pristine copies and installed
+ *      packs are backfilled on the sweep.
  */
-export const STARTER_CONTENT_VERSION = 'c7';
+export const STARTER_CONTENT_VERSION = 'c8';
 
 /**
  * The stamp of a workspace created without the bundled content, at the operator's

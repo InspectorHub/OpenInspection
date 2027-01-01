@@ -88,6 +88,15 @@ export const marketplaceLibraries = sqliteTable('marketplace_libraries', {
    * workspace: which entries the catalogue offers is not a tenant's decision.
    */
   delistedAt:     integer('delisted_at', { mode: 'timestamp_ms' }),
+  // The pack's own "what is this" paragraph, shown on the browse card and
+  // copied onto the local template an import creates. A column, not a field
+  // inside `schema`: template packs keep their description beside the schema
+  // in the seed file, and reading it out of the blob meant every template
+  // pack's description was silently dropped while comment packs (which did
+  // embed it) worked. Nullable for rows that predate the column; the seeder
+  // backfills the packs it owns, and browse falls back to a description
+  // embedded in the schema for any other legacy row. Appended at table end.
+  description:   text('description'),
 }, (t) => [
   index('idx_marketplace_libraries_kind_featured').on(t.kind, t.featured),
   // The catalogue is keyed by name: the seeder looks packs up by name and

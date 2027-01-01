@@ -1,6 +1,6 @@
 import { drizzle } from 'drizzle-orm/d1';
 import { eq, and, sql } from 'drizzle-orm';
-import { parseLibraryComments } from './marketplace/library-pack';
+import { catalogueDescription, parseLibraryComments } from './marketplace/library-pack';
 import { insertLibraryComments } from './marketplace/library-insert';
 import { previewLibraryReplace, type LibraryReplacePreview } from './marketplace/library-replace';
 import {
@@ -156,13 +156,13 @@ export class MarketplaceService {
       // to prevent, and it is refused before any row is written.
       await assertStatutoryInstallable(this.bucket, entry.schema, PUBLISHED_FORM_VERSIONS,
         { db: this.db, tenantId: this.tenantId });
-      localEntityId = await insertLocalTemplate(this.db, this.tenantId, entry.name, entry.schema, now);
+      localEntityId = await insertLocalTemplate(this.db, this.tenantId, entry.name, entry.schema, now, catalogueDescription(entry));
     } else if (entry.kind === 'templates') {
       // Spec 5B P3 — gate imports on v2 schema validation. The catalogue can
       // technically host any JSON; without this check a v1 (legacy
       // `type: 'rating'`) template would leak into a tenant and break the editor.
       this.assertV2Schema(entry.schema);
-      localEntityId = await insertLocalTemplate(this.db, this.tenantId, entry.name, entry.schema, now);
+      localEntityId = await insertLocalTemplate(this.db, this.tenantId, entry.name, entry.schema, now, catalogueDescription(entry));
     } else if (entry.kind === 'comments') {
       const entries = parseLibraryComments(entry.schema);
       rowCount = await insertLibraryComments(this.rawDb, this.tenantId, catalogId, entries);

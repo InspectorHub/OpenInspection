@@ -1,0 +1,1 @@
+ALTER TABLE `marketplace_libraries` ADD `description` text;

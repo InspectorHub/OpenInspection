@@ -1,7 +1,7 @@
 {
   "id": "seed_internachi_13_v1",
   "name": "InterNACHI 13-Section Standard",
-  "description": "Standards-aligned residential inspection template covering the 13 systems described in the InterNACHI Standards of Practice. Each section has a built-in legal disclaimer and original Information / Limitations / Defects canned comments.",
+  "description": "Standards-aligned residential inspection template covering the 13 systems described in the InterNACHI Standards of Practice. Each section has a built-in legal disclaimer and original Information / Limitations / Defects canned comments. Not approved or endorsed by InterNACHI.",
   "version": 2,
   "featured": true,
   "schema": {

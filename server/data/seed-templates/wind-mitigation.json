@@ -1,7 +1,7 @@
 {
   "id": "seed_wind_mitigation_v1",
   "name": "Wind Mitigation Survey",
-  "description": "Florida-style Uniform Mitigation Verification (OIR-B1-1802) survey — captures features that may qualify the property for hurricane wind insurance discounts.",
+  "description": "Florida-style Uniform Mitigation Verification (OIR-B1-1802) survey — captures features that may qualify the property for hurricane wind insurance discounts. Not approved or endorsed by the Florida Office of Insurance Regulation.",
   "version": 2,
   "schema": {
     "schemaVersion": 2,

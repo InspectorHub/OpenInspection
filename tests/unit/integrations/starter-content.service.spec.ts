@@ -272,7 +272,7 @@ describe('seedStarterContent', () => {
             });
             const result = await seedInspectionTemplates(
                 racingDb, tenantId,
-                [{ name: residentialSeed.name, schema: residentialSeed.schema }],
+                [{ name: residentialSeed.name, description: residentialSeed.description, schema: residentialSeed.schema }],
             );
             expect(result.upgraded).toBe(0);
             const stored = await storedResidential();
