@@ -35,6 +35,8 @@ const listTemplatesRoute = createRoute(withMcpMetadata({
                         data: z.array(z.object({
                             id: z.string(),
                             name: z.string(),
+                            description: z.string().optional()
+                                .describe('What this template is, when it carries one — seed and marketplace templates do'),
                             version: z.number(),
                             itemCount: z.number(),
                             source: z.enum(['marketplace', 'custom']),

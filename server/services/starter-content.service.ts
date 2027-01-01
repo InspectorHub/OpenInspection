@@ -328,7 +328,7 @@ export async function seedStarterContent(
     // The one block with no tenant: `marketplace_libraries` has no `tenant_id`.
     // It is an UPSERT, not an insert-if-missing, and the reasoning lives beside
     // the code in `starter-content/seed-marketplace-libraries.ts`.
-    const marketplaceLibrariesSeeded = await seedMarketplaceLibraries(d);
+    const marketplaceLibrariesSeeded = await seedMarketplaceLibraries(d, new Date(), tenantId);
 
     const result: StarterContentResult = {
         inspectionTemplatesSeeded,

@@ -110,6 +110,12 @@ export function isPristineSeedSchema(
     const stored = asRecord(storedSchema);
     const seed = asRecord(seedSchema);
     if (!stored || !seed) return false;
+    // A workspace-chosen embedded standard is a customization, unlike the
+    // schema upgrade below which preserves it while fixing defaults: the
+    // description backfill keyed on this helper must not relabel a copy
+    // somebody has made their own. A missing standard is the older seed.
+    if ('ratingSystem' in stored
+        && canonical(stored.ratingSystem) !== canonical(seed.ratingSystem)) return false;
     const withoutRatingSystem = (schema: SchemaRecord): SchemaRecord => {
         const comparable = { ...schema };
         delete comparable.ratingSystem;

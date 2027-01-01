@@ -34,6 +34,10 @@ export async function seedMarketplaceLibraries(
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     d: any,
     now: Date = new Date(),
+    // The workspace whose sweep is running. The catalogue itself is global,
+    // but the installed-copy description backfill below writes tenant rows,
+    // so it is scoped to this tenant; without one it does not run.
+    tenantId?: string,
 ): Promise<number> {
     const existing = await d.select({
         id:          marketplaceLibraries.id,
@@ -128,7 +132,7 @@ export async function seedMarketplaceLibraries(
     // Runs on every sweep but writes nothing once backfilled: the predicate
     // is the null it fills.
     for (const lib of MARKETPLACE_LIBRARIES) {
-        if (lib.kind === 'comments') continue;
+        if (lib.kind === 'comments' || !tenantId) continue;
         const row = byName.get(lib.name);
         const libraryId = row?.id ?? (await d.select({ id: marketplaceLibraries.id })
             .from(marketplaceLibraries)
@@ -141,6 +145,7 @@ export async function seedMarketplaceLibraries(
             .from(tenantLibraryImports)
             .where(and(
                 eq(tenantLibraryImports.libraryId, libraryId),
+                eq(tenantLibraryImports.tenantId, tenantId),
                 isNull(tenantLibraryImports.uninstalledAt),
             )).all();
         for (const marker of installed) {

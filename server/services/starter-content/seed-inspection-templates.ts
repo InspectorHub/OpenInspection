@@ -63,12 +63,17 @@ export async function seedInspectionTemplates(
             // never relabelled, and a description already present (the
             // workspace's own words) is never overwritten. Conditional on
             // the null, so a concurrent edit cannot be clobbered.
-            if (!row.description && seed.description && isPristineSeedSchema(seed.name, row.schema, seed.schema)) {
+            if (!row.description && !row.ratingSystemId && seed.description && isPristineSeedSchema(seed.name, row.schema, seed.schema)) {
                 await d.update(templates)
                     .set({ description: seed.description })
                     .where(and(
                         eq(templates.id, row.id),
                         eq(templates.tenantId, tenantId),
+                        // Same concurrent-save predicates as the schema
+                        // upgrade below: the row must still be the one the
+                        // pristine check read.
+                        eq(templates.version, row.version as number),
+                        sql`${templates.schema} = ${row.schemaText}`,
                         isNull(templates.description),
                     ));
             }
