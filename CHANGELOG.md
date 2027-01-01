@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-* Marketplace template cards now show each pack's own description instead of its release note. The ASHI 2027 card shows the full text including "Not approved or endorsed by ASHI", and the statutory form cards show their provenance and unbound-blank counts. Installing a pack copies the description onto the local template, starter templates carry theirs in the templates list, and existing pristine or installed copies are backfilled when the bundled content is swept.
+* Marketplace template cards now show each pack's own description instead of its release note. The ASHI 2027 card shows the full text including "Not approved or endorsed by ASHI", the statutory form cards show their provenance, and the Florida cards show their unbound-blank counts. Installing a pack copies the description onto the local template, starter templates carry theirs in the templates list, and existing pristine or installed copies are backfilled when the bundled content is swept.
 
 ## [2.12.0](https://github.com/InspectorHub/OpenInspection/compare/openinspection-v2.11.1...openinspection-v2.12.0) (2026-12-27)
 
