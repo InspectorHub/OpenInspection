@@ -115,13 +115,25 @@ export async function seedMarketplaceLibraries(
             || row.featured !== metadata.featured
             || row.jurisdiction !== metadata.jurisdiction;
         if (row.semver === lib.semver && !metadataDrifted) continue;
-        await d.update(marketplaceLibraries).set({
-            ...(row.semver === lib.semver
-                ? {}
-                : { semver: lib.semver, schema: lib.schema }),
-            ...metadata,
-            updatedAt: now,
-        }).where(eq(marketplaceLibraries.id, row.id));
+        if (row.semver === lib.semver) {
+            await d.update(marketplaceLibraries).set({
+                description:  metadata.description,
+                changelog:    metadata.changelog,
+                featured:     metadata.featured,
+                jurisdiction: metadata.jurisdiction,
+                updatedAt:    now,
+            }).where(eq(marketplaceLibraries.id, row.id));
+        } else {
+            await d.update(marketplaceLibraries).set({
+                semver:       lib.semver,
+                schema:       lib.schema,
+                description:  metadata.description,
+                changelog:    metadata.changelog,
+                featured:     metadata.featured,
+                jurisdiction: metadata.jurisdiction,
+                updatedAt:    now,
+            }).where(eq(marketplaceLibraries.id, row.id));
+        }
         refreshed += 1;
     }
 

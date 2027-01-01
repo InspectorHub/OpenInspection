@@ -284,8 +284,7 @@ export class TemplateService {
         const { catalogIdByLocalId, uninstalledLocalIds, jurisdictionByLocalId } = markers;
         const mapped = rows.map(row => ({
             id: row.id,
-            name: row.name,
-            description: row.description ?? undefined,
+            name: row.name, ...(row.description ? { description: row.description } : {}),
             version: row.version,
             itemCount: this.countSchemaItems(row.schema as never),
             // Rating-model scheme v11.6, §9 — the list badge's data: the

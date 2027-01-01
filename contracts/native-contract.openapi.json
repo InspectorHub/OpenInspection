@@ -1135,6 +1135,10 @@
                           "name": {
                             "type": "string"
                           },
+                          "description": {
+                            "type": "string",
+                            "description": "What this template is, when it carries one — seed and marketplace templates do"
+                          },
                           "version": {
                             "type": "number"
                           },
