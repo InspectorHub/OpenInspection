@@ -163,7 +163,10 @@ async function sendPossibleDigest(
         for (const alert of alerts) {
             await db.update(recallMonitorAlerts)
                 .set({ notifiedAt: new Date(nowMs) })
-                .where(eq(recallMonitorAlerts.id, alert.id));
+                .where(and(
+                    eq(recallMonitorAlerts.id, alert.id),
+                    eq(recallMonitorAlerts.tenantId, tenantId),
+                ));
         }
     }
     return sent;

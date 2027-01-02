@@ -32,6 +32,9 @@ import { recallMatchFeedback } from '../lib/db/schema/recall';
 import { recordCheckMetadata, recallReadinessForInspection } from '../lib/recall/check-metadata';
 import { extractEquipmentItems } from '../lib/recall/equipment-items';
 import { inspections, inspectionResults } from '../lib/db/schema';
+import {
+    requireVisibleInspection, resolveInspectionScope, visibleInspectionsCondition,
+} from '../lib/inspection/visibility';
 import { findDuplicateSerials } from '@core/field-ui/shared/duplicate-serial';
 import { logger } from '../lib/logger';
 
@@ -101,14 +104,17 @@ app.openapi(recallCheckRoute, async (c) => {
     const db = getDrizzle(c);
     const data = await checkRecalls(db, input, Date.now());
     if (input.context) {
-        // Record metadata only for an inspection this tenant owns; a
-        // foreign or stale id records nothing and never fails the check.
+        // Record metadata only for an inspection this tenant owns and the
+        // caller can see; a foreign, stale or invisible id records nothing
+        // and never fails the check.
         try {
             const tenantId = getTenantId(c);
+            const scope = await resolveInspectionScope(c);
             const owned = await db.select({ id: inspections.id }).from(inspections)
                 .where(and(
                     eq(inspections.id, input.context.inspectionId),
                     eq(inspections.tenantId, tenantId),
+                    visibleInspectionsCondition(db, scope, tenantId),
                 )).limit(1);
             if (owned.length > 0) {
                 await recordCheckMetadata(
@@ -142,6 +148,9 @@ app.openapi(readinessRoute, async (c) => {
     const { inspectionId } = c.req.valid('query');
     const db = getDrizzle(c);
     const tenantId = getTenantId(c);
+    // Equipment items are inspection data: a restricted caller learns
+    // nothing about an inspection they cannot see, including whether it exists.
+    await requireVisibleInspection(db, await resolveInspectionScope(c), tenantId, inspectionId);
     const rows = await db.select({
         templateSnapshot: inspections.templateSnapshot,
     }).from(inspections).where(and(

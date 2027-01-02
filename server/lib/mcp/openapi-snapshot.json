@@ -12784,7 +12784,7 @@
       "parameters": [],
       "body": null
     },
-    "summary": "Not-a-match feedback summary",
+    "summary": "Recall not-a-match feedback summary",
     "description": "Aggregates inspector not-a-match feedback per recall notice for this workspace, most dismissed first, so matching rules can be improved from real false positives. Tenant-local. Owner or manager."
   },
   {

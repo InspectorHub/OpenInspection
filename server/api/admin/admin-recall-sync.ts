@@ -109,7 +109,7 @@ const getRecallFeedbackRoute = createRoute(withMcpMetadata({
     method: 'get',
     path: '/recall-feedback',
     tags: ['admin'],
-    summary: 'Not-a-match feedback summary',
+    summary: 'Recall not-a-match feedback summary',
     middleware: [requireRole('owner', 'manager')] as const,
     responses: {
         200: {

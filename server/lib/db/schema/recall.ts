@@ -192,7 +192,7 @@ export const recallMatchFeedback = sqliteTable('recall_match_feedback', {
     serial: text('serial'),
     createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
 }, (t) => [
-    index('idx_recall_match_feedback_tenant').on(t.tenantId),
+    index('idx_recall_match_feedback_tenant_id').on(t.tenantId, t.id),
     index('idx_recall_match_feedback_notice').on(t.noticeId),
 ]);
 
@@ -245,6 +245,7 @@ export const recallCheckMetadata = sqliteTable('recall_check_metadata', {
     uniqueIndex('uq_recall_check_metadata_item')
         .on(t.tenantId, t.inspectionId, t.unitId, t.sectionId, t.itemId),
     index('idx_recall_check_metadata_tenant_inspection').on(t.tenantId, t.inspectionId),
+    index('idx_recall_check_metadata_tenant_id').on(t.tenantId, t.id),
 ]);
 
 /**
@@ -271,6 +272,7 @@ export const recallMonitorAlerts = sqliteTable('recall_monitor_alerts', {
         .on(t.tenantId, t.inspectionId, t.unitId, t.sectionId, t.itemId, t.recallId),
     index('idx_recall_monitor_alerts_pending').on(t.level, t.notifiedAt),
     index('idx_recall_monitor_alerts_tenant').on(t.tenantId, t.createdAt),
+    index('idx_recall_monitor_alerts_tenant_id').on(t.tenantId, t.id),
 ]);
 
 /**

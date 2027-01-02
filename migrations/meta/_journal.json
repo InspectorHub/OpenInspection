@@ -78,6 +78,13 @@
       "when": 1798876032375,
       "tag": "0011_ai_vision_model",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1798882992427,
+      "tag": "0012_recall_tenant_export_indexes",
+      "breakpoints": true
     }
   ]
 }

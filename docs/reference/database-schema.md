@@ -11,7 +11,7 @@ from the Drizzle definitions in `server/lib/db/schema/` — the two that
 |---|---|
 | Tables | 129 |
 | Columns | 1441 |
-| Indexes (excluding primary keys) | 284 |
+| Indexes (excluding primary keys) | 286 |
 | Database foreign keys (all legacy, frozen) | 51 |
 | Columns carrying a source comment | 662 (46%) |
 
@@ -2144,7 +2144,7 @@ neither is left blank. `[more]` marks a column whose source comment runs past
 
 | Column | Type | Flags | Default | Values | Description |
 |---|---|---|---|---|---|
-| `id` | text | PK NN |  |  | *Primary key — an application-generated string id.* |
+| `id` | text | PK NN IX |  |  | *Primary key — an application-generated string id.* |
 | `tenant_id` | text | NN UQ IX |  |  | *Tenant isolation key. Every read and write must filter on it.* |
 | `inspection_id` | text | NN UQ IX |  |  | *The inspection (order) this belongs to. App-layer reference.* |
 | `unit_id` | text | NN UQ | `'_default'` |  | Unit scope findings are keyed by; `_default` is the common scope. |
@@ -2161,6 +2161,7 @@ neither is left blank. `[more]` marks a column whose source comment runs past
 
 - **UNIQUE** `uq_recall_check_metadata_item` (tenant_id, inspection_id, unit_id, section_id, item_id)
 - `idx_recall_check_metadata_tenant_inspection` (tenant_id, inspection_id)
+- `idx_recall_check_metadata_tenant_id` (tenant_id, id)
 
 ---
 
@@ -2189,7 +2190,7 @@ neither is left blank. `[more]` marks a column whose source comment runs past
 
 | Column | Type | Flags | Default | Values | Description |
 |---|---|---|---|---|---|
-| `id` | text | PK NN |  |  | *Primary key — an application-generated string id.* |
+| `id` | text | PK NN IX |  |  | *Primary key — an application-generated string id.* |
 | `tenant_id` | text | NN IX |  |  | *Tenant isolation key. Every read and write must filter on it.* |
 | `user_id` | text | NN |  |  | The inspector who reported it (soft reference to users.id). |
 | `notice_id` | text | NN IX |  |  | *App-layer reference to another row — no database foreign key.* |
@@ -2200,8 +2201,8 @@ neither is left blank. `[more]` marks a column whose source comment runs past
 
 **Indexes**
 
-- `idx_recall_match_feedback_tenant` (tenant_id)
 - `idx_recall_match_feedback_notice` (notice_id)
+- `idx_recall_match_feedback_tenant_id` (tenant_id, id)
 
 ---
 
@@ -2232,7 +2233,7 @@ neither is left blank. `[more]` marks a column whose source comment runs past
 
 | Column | Type | Flags | Default | Values | Description |
 |---|---|---|---|---|---|
-| `id` | text | PK NN |  |  | *Primary key — an application-generated string id.* |
+| `id` | text | PK NN IX |  |  | *Primary key — an application-generated string id.* |
 | `tenant_id` | text | NN UQ IX |  |  | *Tenant isolation key. Every read and write must filter on it.* |
 | `inspection_id` | text | NN UQ |  |  | *The inspection (order) this belongs to. App-layer reference.* |
 | `unit_id` | text | NN UQ | `'_default'` |  | *App-layer reference to another row — no database foreign key.* |
@@ -2249,6 +2250,7 @@ neither is left blank. `[more]` marks a column whose source comment runs past
 - **UNIQUE** `uq_recall_monitor_alert_item_notice` (tenant_id, inspection_id, unit_id, section_id, item_id, recall_id)
 - `idx_recall_monitor_alerts_pending` (level, notified_at)
 - `idx_recall_monitor_alerts_tenant` (tenant_id, created_at)
+- `idx_recall_monitor_alerts_tenant_id` (tenant_id, id)
 
 ---
 
