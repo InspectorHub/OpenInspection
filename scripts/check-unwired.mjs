@@ -59,6 +59,8 @@ import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { baselineReviewProblems, oldestReviewBy } from './lib/baseline-review.mjs';
+
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const CONFIG = join(ROOT, 'knip.production.json');
 const BASELINE = join(ROOT, 'scripts', 'unwired-baseline.json');
@@ -180,7 +182,7 @@ if (found.length === 0) {
     process.exit(1);
 }
 
-const shapeProblems = validateBaseline(baseline);
+const shapeProblems = [...validateBaseline(baseline), ...baselineReviewProblems(baseline)];
 const isNew = found.filter((f) => !baseline[f]);
 const stale = Object.keys(baseline).filter((f) => !found.includes(f));
 const deferred = found.filter((f) => baseline[f]?.kind === 'deferred');
@@ -190,7 +192,7 @@ const deferred = found.filter((f) => baseline[f]?.kind === 'deferred');
 console.log(
     `unwired: examined ${found.length} file(s) unreachable from production entries · ` +
     `${isNew.length} new · ${deferred.length} deferred (capability built, not connected) · ` +
-    `${stale.length} baselined entry(ies) now reachable`,
+    `${stale.length} baselined entry(ies) now reachable · oldest deferred review ${oldestReviewBy(baseline) ?? 'none'}`,
 );
 
 if (stale.length) {

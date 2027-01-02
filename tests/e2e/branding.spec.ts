@@ -94,5 +94,6 @@ test.describe.serial('Branding System E2E', () => {
     // Company logo upload via app/components/media-studio/LogoUploader, then
     // the nav/booking header logo). Reinstate once the seeded suite has a
     // stable R2 binding + fixture.
-    test.skip('branding propagates a real uploaded logo to nav + booking header', async () => {});
+    // (The empty skipped placeholder that stood here was deleted: a skip with
+    // no body proves nothing and reads as coverage. The TODO above is the record.)
 });

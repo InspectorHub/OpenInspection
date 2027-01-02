@@ -31,6 +31,7 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { gateStamp } from './lib/gate-stamp.mjs';
+import { stripComments } from './lib/gate-helpers.mjs';
 
 const ROOT = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
 const SERVER = join(ROOT, 'server');
@@ -53,13 +54,6 @@ function walkFiles(dir, out = []) {
 
 const rel = (p) => relative(ROOT, p).replace(/\\/g, '/');
 const lineOf = (source, index) => source.slice(0, index).split('\n').length;
-
-/** Drop comments so prose describing a pattern does not trip the detector. */
-function stripComments(source) {
-  return source
-    .replace(/\/\*[\s\S]*?\*\//g, (m) => ' '.repeat(m.length))
-    .replace(/(^|[^:])\/\/.*$/gm, (m, p1) => p1 + ' '.repeat(m.length - p1.length));
-}
 
 /**
  * The argument text of a call starting at `openParenIdx`, paren-balanced.

@@ -11,7 +11,10 @@
  *
  * Splitting a file is the intended fix; bumping the baseline is a deliberate,
  * reviewed escape hatch (same philosophy as db:schema -- check's KNOWN_ACCEPTED and the
- * bundle-size cap). Generated files and tests are excluded.
+ * bundle-size cap). Generated files are excluded. Tests carry their own
+ * higher cap (TEST_MAX_LINES) with their own baseline: a spec is allowed to
+ * be long, but not unboundedly, and fixture casting hides shape drift in
+ * exactly the largest files.
  *
  *   node scripts/check-file-size.mjs            # gate (CI + pre-commit via `lint`)
  *   node scripts/check-file-size.mjs --update   # regenerate the baseline snapshot
@@ -21,8 +24,10 @@ import { execSync } from 'node:child_process';
 import { join } from 'node:path';
 
 const MAX_LINES = 400;
+const TEST_MAX_LINES = 800;
 const root = process.cwd();
 const BASELINE = join(root, 'scripts', 'file-size-baseline.json');
+const TEST_BASELINE = join(root, 'scripts', 'test-file-size-baseline.json');
 
 // Exclude generated output + tests (they are not hand-maintained source).
 const EXCLUDE = [
@@ -70,7 +75,18 @@ for (const f of files) {
   if (n > MAX_LINES) oversized[f] = n;
 }
 
-if (files.length === 0) {
+const testFiles = execSync('git ls-files --cached --others --exclude-standard "*.ts" "*.tsx"', { cwd: root, encoding: 'utf8' })
+  .split('\n')
+  .filter(Boolean)
+  .filter((f) => /(^|\/)tests?\//.test(f) || /\.(spec|test)\.tsx?$/.test(f))
+  .filter((f) => existsSync(join(root, f)));
+const testOversized = {};
+for (const f of testFiles) {
+  const n = readFileSync(join(root, f), 'utf8').split('\n').length;
+  if (n > TEST_MAX_LINES) testOversized[f] = n;
+}
+
+if (files.length === 0 || testFiles.length === 0) {
   console.log('✘ File-size gate — scanned 0 files. The file list is empty, so this');
   console.log('  run proves nothing. Check the `git ls-files` invocation.');
   process.exit(1);
@@ -79,7 +95,9 @@ if (files.length === 0) {
 if (process.argv.includes('--update')) {
   const sorted = Object.fromEntries(Object.entries(oversized).sort((a, b) => b[1] - a[1]));
   writeFileSync(BASELINE, JSON.stringify(sorted, null, 2) + '\n');
-  console.log(`Updated ${BASELINE.replace(root + '\\', '').replace(root + '/', '')}: ${Object.keys(sorted).length} files > ${MAX_LINES} lines.`);
+  const testSorted = Object.fromEntries(Object.entries(testOversized).sort((a, b) => b[1] - a[1]));
+  writeFileSync(TEST_BASELINE, JSON.stringify(testSorted, null, 2) + '\n');
+  console.log(`Updated baselines: ${Object.keys(sorted).length} source files > ${MAX_LINES} lines, ${Object.keys(testSorted).length} test files > ${TEST_MAX_LINES} lines.`);
   process.exit(0);
 }
 
@@ -88,6 +106,12 @@ const violations = [];
 for (const [f, n] of Object.entries(oversized)) {
   if (!(f in baseline)) violations.push(`  ✘ NEW file over ${MAX_LINES} lines: ${f} (${n})`);
   else if (n > baseline[f]) violations.push(`  ✘ grew past its cap: ${f} (${n} > baseline ${baseline[f]})`);
+}
+
+const testBaseline = existsSync(TEST_BASELINE) ? JSON.parse(readFileSync(TEST_BASELINE, 'utf8')) : {};
+for (const [f, n] of Object.entries(testOversized)) {
+  if (!(f in testBaseline)) violations.push(`  ✘ NEW test file over ${TEST_MAX_LINES} lines: ${f} (${n})`);
+  else if (n > testBaseline[f]) violations.push(`  ✘ test file grew past its cap: ${f} (${n} > baseline ${testBaseline[f]})`);
 }
 
 // Grandfathered files that shrank (or vanished) — not a failure; nudge a ratchet.
@@ -106,7 +130,8 @@ if (violations.length) {
 console.log(
   `✅ File-size gate — scanned ${files.length - skippedMissing} file(s), ` +
     `no new files over ${MAX_LINES} lines; ` +
-    `${Object.keys(baseline).length} grandfathered (capped at current size).`,
+    `${Object.keys(baseline).length} grandfathered (capped at current size); ` +
+    `scanned ${testFiles.length} test file(s), ${Object.keys(testBaseline).length} over ${TEST_MAX_LINES} lines grandfathered.`,
 );
 if (skippedMissing) {
   console.log(

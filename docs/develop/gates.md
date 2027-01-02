@@ -187,3 +187,18 @@ deployment profiles, Wrangler variables, Worker environment types, the integrati
 catalog or tenant-owned secret precedence policy, then run
 the matching generator. Each check reports how many generated documents it
 examined; zero is a failure.
+
+
+## Architecture ratchet
+
+`npm run gate -- architecture-ratchet` holds the shrink-only censuses from
+the architecture review (boundary edges, import cycles, fan-in, handler DB
+access, inline schemas, casts, flat folders, catalogue/config sprawl) and
+the exact parity checks between hand-maintained registries (route clients,
+service registry vs DI switch, publish workflows, generated worker types).
+Counts live in `scripts/architecture-ratchet-baseline.json` and may only
+fall; `--update` re-takes them after a reviewed improvement. Census
+baselines carry an owner and a review date — deferred entries in the
+unwired/unread-fields baselines per entry, the rest per file in the
+gate-registry check — and past that date the gate fails until the census is
+re-decided.

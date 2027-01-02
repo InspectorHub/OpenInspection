@@ -1,0 +1,11 @@
+{
+  "tests/unit/messaging/sms-api.spec.ts": 1938,
+  "tests/unit/helpers/converted-api-modules.ts": 1364,
+  "tests/workers/native/offline-import.spec.ts": 1298,
+  "tests/seed-fixtures.ts": 1072,
+  "tests/unit/recall/match.spec.ts": 1061,
+  "tests/workers/collab-multiclient.spec.ts": 945,
+  "tests/unit/legal/agent-terms-gate.spec.ts": 920,
+  "tests/unit/privacy/retention-logs.spec.ts": 909,
+  "tests/unit/messaging/messaging-compliance.spec.ts": 823
+}

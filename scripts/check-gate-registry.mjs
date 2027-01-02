@@ -100,6 +100,25 @@ if (stale.length) {
     );
 }
 
+// Baseline review discipline: census baselines whose entries carry no
+// per-entry date are reviewed as a file, by an owner, before a date. Past
+// that date this gate fails until somebody re-decides the census — a
+// baseline nobody re-reads is how deferred becomes permanent.
+const BASELINE_REVIEWS = {
+    'submit-guard-baseline.json': { owner: 'maintainers', reviewBy: '2027-07-02' },
+    'tenant-email-allowlist.json': { owner: 'maintainers', reviewBy: '2027-07-02' },
+    'tenant-scoping-baseline.json': { owner: 'maintainers', reviewBy: '2027-07-02' },
+    'mutating-route-guard-allowlist.json': { owner: 'maintainers', reviewBy: '2027-07-02' },
+    'middleware-budget-baseline.json': { owner: 'maintainers', reviewBy: '2027-07-02' },
+    'content-version-baseline.json': { owner: 'maintainers', reviewBy: '2027-07-02' },
+    'architecture-ratchet-baseline.json': { owner: 'maintainers', reviewBy: '2027-07-02' },
+};
+const todayIso = new Date().toISOString().slice(0, 10);
+for (const [file, review] of Object.entries(BASELINE_REVIEWS)) {
+    if (!existsSync(join(ROOT, 'scripts', file))) errors.push(`baseline review names scripts/${file}, which does not exist`);
+    else if (review.reviewBy < todayIso) errors.push(`scripts/${file}: baseline review date ${review.reviewBy} (owner ${review.owner}) has passed — re-decide the census and re-date it`);
+}
+
 if (errors.length) {
     for (const e of errors) console.error(`  ✘ ${e}`);
     console.error(

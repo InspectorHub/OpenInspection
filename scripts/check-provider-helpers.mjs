@@ -32,6 +32,7 @@ import {
   loadBaseline,
   writeBaseline,
 } from './lib/symbol-baseline.mjs';
+import { stripComments } from './lib/gate-helpers.mjs';
 
 const ROOT = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
 const SERVER = join(ROOT, 'server');
@@ -60,15 +61,6 @@ function rel(p) {
 
 function lineOf(source, index) {
   return source.slice(0, index).split('\n').length;
-}
-
-function stripComments(source) {
-  // Cheap: drop // line comments and /* */ blocks so allowlist comments and
-  // doc examples do not trip the detector. String literals that contain the
-  // patterns are rare and acceptable false positives if they do.
-  return source
-    .replace(/\/\*[\s\S]*?\*\//g, (m) => ' '.repeat(m.length))
-    .replace(/(^|[^:])\/\/.*$/gm, (m, p1) => p1 + ' '.repeat(m.length - p1.length));
 }
 
 /** @typedef {{ rule: string, file: string, line: number, snippet: string, hard: boolean }} Hit */

@@ -1,0 +1,80 @@
+/**
+ * Global-table exceptions to the tenant-owned schema rule.
+ *
+ * Every tenant-owned table carries `tenant_id`. The tables below do not,
+ * because no single tenant owns their rows: deployment-wide catalogues,
+ * dedup ledgers keyed by an external event, the tenants table itself, and
+ * identity/session records that exist before a tenant is resolved. A new
+ * table without `tenant_id` fails the schema-conventions gate until it is
+ * added here with its reason — the exception is a decision, not a default.
+ */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+export const GLOBAL_TABLES = {
+    sms_disclosure_versions: 'deployment-wide disclosure text versions, identical for every tenant',
+    deployment_legal_versions: 'deployment-wide legal text versions, identical for every tenant',
+    agent_terms_acceptances: 'acceptance is by an agent identity, recorded before tenant resolution',
+    marketplace_libraries: 'shared catalogue of installable libraries, not tenant data',
+    processed_webhook_events: 'webhook dedup ledger keyed by the provider event id',
+    recalls: 'shared recall catalogue imported from the regulator feed',
+    recall_models: 'shared recall catalogue (models), not tenant data',
+    recall_manufacturers: 'shared recall catalogue (manufacturers), not tenant data',
+    recall_sync_state: 'singleton sync state for the shared recall catalogue',
+    statutory_form_sightings: 'shared statutory-form catalogue observations',
+    statutory_form_versions: 'shared statutory-form catalogue versions',
+    tenants: 'the tenant registry itself; its id is the tenant identifier',
+    discovery_objections: 'objections recorded against a discovery listing before a tenant owns it',
+    sync_outbox: 'deployment-level outbox; rows carry their tenant in the payload envelope',
+    slug_reservations: 'global slug namespace reservation, must be unique across tenants',
+    processed_cmd_events: 'command dedup ledger keyed by the command event id',
+    parked_cmd_events: 'parked command ledger keyed by the command event id',
+    session_invalidations: 'identity-level session invalidation, resolved before tenant context',
+    verify_export_attempts: 'rate-limit ledger for public verification exports, keyed by envelope',
+};
+
+/** Parse sqliteTable declarations and report which carry a tenant_id column. */
+export function scanTables(root, files) {
+    const tables = [];
+    for (const file of files) {
+        const text = readFileSync(join(root, file), 'utf8');
+        for (const match of text.matchAll(/sqliteTable\(\s*'([^']+)'\s*,\s*\{/g)) {
+            let depth = 1;
+            let i = match.index + match[0].length;
+            const start = i;
+            while (i < text.length && depth > 0) {
+                if (text[i] === '{') depth += 1;
+                else if (text[i] === '}') depth -= 1;
+                i += 1;
+            }
+            tables.push({ name: match[1], file, tenantOwned: text.slice(start, i).includes('tenant_id') });
+        }
+    }
+    return tables;
+}
+
+export function runGlobalTables(root, files) {
+    const tables = scanTables(root, files);
+    if (tables.length === 0) {
+        console.error('global-tables: scanned 0 tables — an empty scan is a failure, not a pass.');
+        process.exit(1);
+    }
+    const problems = [];
+    for (const table of tables) {
+        if (!table.tenantOwned && !(table.name in GLOBAL_TABLES)) {
+            problems.push(`${table.name} (${table.file}) has no tenant_id and is not an enumerated global table — add tenant_id, or add it to scripts/lib/global-tables.mjs with the reason no tenant owns it`);
+        }
+        if (table.tenantOwned && table.name in GLOBAL_TABLES) {
+            problems.push(`${table.name} now carries tenant_id but is still listed as global — remove the stale exception`);
+        }
+    }
+    const seen = new Set(tables.map((t) => t.name));
+    for (const name of Object.keys(GLOBAL_TABLES)) {
+        if (!seen.has(name)) problems.push(`${name} is listed as a global table but no such table exists — remove the stale exception`);
+    }
+    console.log(`global-tables: examined ${tables.length} table(s) · ${tables.filter((t) => t.tenantOwned).length} tenant-owned · ${Object.keys(GLOBAL_TABLES).length} enumerated global exception(s) · ${problems.length} problem(s)`);
+    if (problems.length) {
+        for (const p of problems) console.error(`  ✘ ${p}`);
+        process.exit(1);
+    }
+}

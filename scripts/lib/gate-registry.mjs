@@ -487,6 +487,13 @@ export const SCRIPT_GATES = [
     // substitute for this check. Reads six JSON files; the rung is about when
     // the answer can change (a manifest or package.json edit), not cost.
     { key: 'peer-ranges', name: 'package-peer-ranges', label: 'Sibling peer ranges vs release manifest', script: 'check-package-peer-ranges.mjs', fix: 'npm run gate -- package-peer-ranges', rung: PUSH },
+    // PUSH: the architecture-review censuses (boundary edges, import cycles,
+    // fan-in, handler DB access, casts, flat folders, sprawl) are properties
+    // of a body of work, and the import graph walk is seconds, not a
+    // keystroke check. Counts may only shrink; the registry-parity halves
+    // (route clients, service registry vs DI, publish workflows, generated
+    // types) must agree exactly.
+    { key: 'archratchet', name: 'architecture-ratchet', label: 'Architecture census ratchet and registry parity', script: 'check-architecture-ratchet.mjs', fix: 'npm run gate -- architecture-ratchet', rung: PUSH },
 ];
 
 /**
@@ -522,6 +529,7 @@ export const MANUAL_GATES = [
     { name: 'ext-collisions', label: 'Extension-collision check only', script: 'check-tree-hygiene.mjs', args: ['--only', 'ext-collisions'], aliasOf: 'tree-hygiene', reason: 'alias of gate tree-hygiene (runs only the ext-collisions check, `--only ext-collisions`); the combined row is the registered one' },
     { name: 'timestamps', label: 'Timestamps check only', script: 'check-schema-conventions.mjs', args: ['--only', 'timestamps'], aliasOf: 'schema-conventions', reason: 'alias of gate schema-conventions (runs only the timestamps check, `--only timestamps`); the combined row is the registered one' },
     { name: 'naming', label: 'Naming check only', script: 'check-schema-conventions.mjs', args: ['--only', 'naming'], aliasOf: 'schema-conventions', reason: 'alias of gate schema-conventions (runs only the naming check, `--only naming`); the combined row is the registered one' },
+    { name: 'global-tables', label: 'Global-table exceptions check only', script: 'check-schema-conventions.mjs', args: ['--only', 'global-tables'], aliasOf: 'schema-conventions', reason: 'alias of gate schema-conventions (runs only the global-tables check, `--only global-tables`); the combined row is the registered one' },
     { name: 'converter-capability', label: 'Converter-capability check only', script: 'check-converters.mjs', args: ['--only', 'converter-capability'], aliasOf: 'converters', reason: 'alias of gate converters (runs only the converter-capability check, `--only converter-capability`); the combined row is the registered one' },
     { name: 'converter-literals', label: 'Converter-literals check only', script: 'check-converters.mjs', args: ['--only', 'converter-literals'], aliasOf: 'converters', reason: 'alias of gate converters (runs only the converter-literals check, `--only converter-literals`); the combined row is the registered one' },
     { name: 'unit-isolation', label: 'Unit-isolation check only', script: 'check-test-isolation.mjs', args: ['--only', 'unit-isolation'], aliasOf: 'test-isolation', reason: 'alias of gate test-isolation (runs only the unit-isolation check, `--only unit-isolation`); the combined row is the registered one' },

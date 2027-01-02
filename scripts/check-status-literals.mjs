@@ -62,8 +62,8 @@ const STATUS_KEYS = ['status', 'reportStatus', 'conciergeStatus', 'inspectionSta
 // Files whose whole job is to DEFINE the status axes — the one place bare
 // member literals are legitimate.
 const WHITELIST = new Set([
-    'server/lib/status/inspection-status.ts',
-    'server/lib/status/report-status.ts',
+    'packages/domain/src/status/inspection-status.ts',
+    'packages/domain/src/status/report-status.ts',
 ]);
 
 // ---------------------------------------------------------------------------
@@ -150,8 +150,8 @@ function readMembers() {
     // baseline is for a literal that is genuinely not a status write; it is not
     // the place to put an axis nobody taught the gate about.
     const AXES = [
-        ['server/lib/status/inspection-status.ts',   'INSPECTION_STATUSES'],
-        ['server/lib/status/report-status.ts',       'REPORT_STATUSES'],
+        ['packages/domain/src/status/inspection-status.ts',   'INSPECTION_STATUSES'],
+        ['packages/domain/src/status/report-status.ts',       'REPORT_STATUSES'],
         ['server/lib/status/destruction-status.ts',  'DESTRUCTION_STATUSES'],
     ];
     const members = AXES.flatMap(([path, name]) => {

@@ -268,4 +268,22 @@ if (orphans.length) {
     process.exit(1);
 }
 
+// Skipped-surface census: collection proves a spec is listed, not that it
+// runs. Fully-skipped suites and conditional skips are counted here and may
+// only shrink; un-skipping or deleting is the fix, raising a cap is reviewed.
+{
+    const { readFileSync } = await import('node:fs');
+    let skipHits = 0;
+    let describeSkips = 0;
+    for (const spec of specsOnDisk) {
+        const text = readFileSync(spec, 'utf8');
+        skipHits += (text.match(/\b(test|describe)\.skip\b/g) ?? []).length;
+        describeSkips += (text.match(/\bdescribe\.skip\b/g) ?? []).length;
+    }
+    console.log(`    skipped surface: ${skipHits} skip hit(s), ${describeSkips} fully-skipped suite(s) (caps 47 / 2, shrink-only)`);
+    if (skipHits > 47 || describeSkips > 2) {
+        console.error('e2e spec coverage: skipped surface grew past its cap — un-skip, delete, or argue the cap up in review.');
+        process.exit(1);
+    }
+}
 console.log('  ✓ every tests/e2e spec is collected by a config that enumerates it.');

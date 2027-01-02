@@ -686,6 +686,19 @@ export default tseslint.config(
         },
     },
     {
+        // Worker code uses Web APIs, not Node APIs (AGENTS.md); the server
+        // block below carries the same pattern alongside its other rules.
+        files: ['app/**/*.ts', 'app/**/*.tsx', 'packages/*/src/**/*.ts', 'packages/*/src/**/*.tsx', 'workers/**/*.ts'],
+        ignores: ['**/*.test.ts', '**/*.test.tsx', '**/*.spec.ts'],
+        rules: {
+            'no-restricted-imports': ['error', {
+                patterns: [
+                    { group: ['node:*'], message: 'Worker code uses Web APIs, not Node.js APIs — use the Web equivalent (crypto.randomUUID, bindings for env).' },
+                ],
+            }],
+        },
+    },
+    {
         // T-hooks Tier 3/4 — app<->server BFF boundary + JWT sign/verify
         // guard, combined into one no-restricted-imports rule (paths +
         // patterns) per the brief. Both are 'error' ONLY because verified 0
@@ -713,6 +726,10 @@ export default tseslint.config(
                     },
                 ],
                 patterns: [
+                    {
+                        group: ['node:*'],
+                        message: 'Worker code uses Web APIs, not Node.js APIs — use the Web equivalent (crypto.randomUUID, bindings for env).',
+                    },
                     {
                         group: ['**/app/*', '**/app/**', '~/*'],
                         message: 'server/ must not import from app/ (BFF boundary). Duplicate the pure util (see server/lib/format.ts twin) or move it to a shared location.',

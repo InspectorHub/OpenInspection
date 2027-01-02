@@ -1,15 +1,21 @@
 {
   "packages/data-package/src/shard.ts#ShardPlacement.opensShard": {
     "kind": "deferred",
-    "reason": "Metadata the streaming shard cutter returns so a future exporter knows to close the previous shard before writing this row. Only specs read it today; the export runner (E-2/A-2) consumes it when it lands. Declared on the public format API so the exporter can rely on it."
+    "reason": "Metadata the streaming shard cutter returns so a future exporter knows to close the previous shard before writing this row. Only specs read it today; the export runner (E-2/A-2) consumes it when it lands. Declared on the public format API so the exporter can rely on it.",
+    "owner": "maintainers",
+    "reviewBy": "2027-07-02"
   },
   "packages/data-package/src/volume.ts#PlannedEntry.volumeIndex": {
     "kind": "deferred",
-    "reason": "Ordinal of the volume an entry was assigned to, returned by the streaming volume planner for the future exporter to build per-volume manifests. Only specs read it today; the export runner consumes it when it lands."
+    "reason": "Ordinal of the volume an entry was assigned to, returned by the streaming volume planner for the future exporter to build per-volume manifests. Only specs read it today; the export runner consumes it when it lands.",
+    "owner": "maintainers",
+    "reviewBy": "2027-07-02"
   },
   "packages/data-package/src/volume.ts#PlannedEntry.oversize": {
     "kind": "deferred",
-    "reason": "Flags an entry larger than the volume byte budget so the future exporter can route it to an oversize path instead of a normal media volume. Only specs read it today; the export runner consumes it when it lands."
+    "reason": "Flags an entry larger than the volume byte budget so the future exporter can route it to an oversize path instead of a normal media volume. Only specs read it today; the export runner consumes it when it lands.",
+    "owner": "maintainers",
+    "reviewBy": "2027-07-02"
   },
   "packages/field-ui/src/decode-image.ts#DecodeImageOptions.keepOriginal": {
     "kind": "invisible-read",
@@ -73,7 +79,7 @@
   },
   "server/cron/types.ts#CronJob.maxBatch": {
     "kind": "invisible-read",
-    "reason": "Read as a STRING key by `scripts/check-cron-budget.mjs`, a registered pre-push gate whose REQUIRED_FIELDS list includes `maxBatch:` and which refuses a job that omits it. The CPU ceiling is not protected by passing this value to `run()` — that gate says outright \"CPU cannot be measured from source, so this gate gates the SHAPE that made the overrun possible\", and it separately refuses any unbounded table read on a cron path. `maxBatch` is the declared budget a human tunes; the bounding is gated elsewhere."
+    "reason": "Read as a STRING key by `scripts/check-cron-budget.mjs`, a registered pre-push gate whose REQUIRED_FIELDS list includes `maxBatch:` and which refuses a job that omits it. The CPU ceiling is not protected by passing this value to `run()` \u2014 that gate says outright \"CPU cannot be measured from source, so this gate gates the SHAPE that made the overrun possible\", and it separately refuses any unbounded table read on a cron path. `maxBatch` is the declared budget a human tunes; the bounding is gated elsewhere."
   },
   "server/lib/ai/output-classification.ts#ClassificationPosture.requiresReview": {
     "kind": "record",
@@ -113,7 +119,7 @@
   },
   "server/lib/compliance/retention-policy.ts#RetentionPolicyHeader.effectiveAt": {
     "kind": "record",
-    "reason": "Policy provenance — the date this version of the retention policy took effect. Read by whoever asks which policy was in force on a given day."
+    "reason": "Policy provenance \u2014 the date this version of the retention policy took effect. Read by whoever asks which policy was in force on a given day."
   },
   "server/lib/compliance/retention-policy.ts#RetentionPolicyHeader.approvedBy": {
     "kind": "invisible-read",
@@ -121,7 +127,7 @@
   },
   "server/lib/compliance/retention-policy.ts#RetentionPolicyHeader.approvedAt": {
     "kind": "record",
-    "reason": "Policy provenance — when the approval named in `approvedBy` was given. Read by review; code has no business branching on it."
+    "reason": "Policy provenance \u2014 when the approval named in `approvedBy` was given. Read by review; code has no business branching on it."
   },
   "server/lib/compliance/retention-rule-types.ts#RetentionRule.rowWindowColumn": {
     "kind": "invisible-read",
@@ -149,7 +155,7 @@
   },
   "server/lib/google-calendar.ts#GoogleTokenResponse.token_type": {
     "kind": "wire-shape",
-    "reason": "The OAuth token response as the provider sends it — Google here, Intuit in `qbo.schema.ts`. Declared so the shape is honest about what arrives; nothing needs to branch on a value that is always \"Bearer\"."
+    "reason": "The OAuth token response as the provider sends it \u2014 Google here, Intuit in `qbo.schema.ts`. Declared so the shape is honest about what arrives; nothing needs to branch on a value that is always \"Bearer\"."
   },
   "server/lib/messaging/compliance-provider.ts#ComplianceEvent.entitySid": {
     "kind": "wire-shape",
@@ -181,7 +187,7 @@
   },
   "server/lib/sms/messaging-rules.ts#MessagingRule.identification": {
     "kind": "invisible-read",
-    "reason": "Read as a STRING key by `scripts/check-messaging-rules.mjs`, which lists it in REQUIREMENT_KEYS and validates its allowed values. `send-gate.ts` says outright that it does not enforce it and does not pretend to — it never sees the composed body and does not own the inbound path — and points at the register for where enforcement lives."
+    "reason": "Read as a STRING key by `scripts/check-messaging-rules.mjs`, which lists it in REQUIREMENT_KEYS and validates its allowed values. `send-gate.ts` says outright that it does not enforce it and does not pretend to \u2014 it never sees the composed body and does not own the inbound path \u2014 and points at the register for where enforcement lives."
   },
   "server/lib/sms/sender-identity.ts#SmsSenderIdentity.platformSender": {
     "kind": "wire-shape",
@@ -189,7 +195,7 @@
   },
   "server/lib/sms/sender-identity.ts#SmsSenderIdentity.tenantOnWhoseBehalf": {
     "kind": "wire-shape",
-    "reason": "Stored in the `sender_identity` JSON column beside `platformSender` — the tenant a message was sent FOR. The pair is the record of who transmitted on whose behalf; nothing branches on it and nothing should."
+    "reason": "Stored in the `sender_identity` JSON column beside `platformSender` \u2014 the tenant a message was sent FOR. The pair is the record of who transmitted on whose behalf; nothing branches on it and nothing should."
   },
   "server/portal/outbox.service.ts#OutboxRow.lastTriedAt": {
     "kind": "wire-shape",
@@ -205,7 +211,7 @@
   },
   "server/services/account.service.ts#AccountExport.memberships": {
     "kind": "wire-shape",
-    "reason": "Part of the portability export the data subject downloads — `AccountExportResponseSchema` declares it and `GET /api/account/export` returns it. Nothing here reads it back because the reader is the person who asked for their data."
+    "reason": "Part of the portability export the data subject downloads \u2014 `AccountExportResponseSchema` declares it and `GET /api/account/export` returns it. Nothing here reads it back because the reader is the person who asked for their data."
   },
   "server/services/account.service.ts#AccountDeleteResult.identityId": {
     "kind": "wire-shape",
@@ -229,11 +235,11 @@
   },
   "server/services/inspection/inspection-analytics-repair.ts#RepairListEntry.recommendationLabel": {
     "kind": "wire-shape",
-    "reason": "Part of the published response contract — `report-delivery.ts` declares it on the schema and the analytics service fills it from the slug map. It leaves the process; our own client does not render it, which is a separate question from whether the field is dead."
+    "reason": "Part of the published response contract \u2014 `report-delivery.ts` declares it on the schema and the analytics service fills it from the slug map. It leaves the process; our own client does not render it, which is a separate question from whether the field is dead."
   },
   "server/services/inspection/inspection-publish-gate.ts#ReportGateResult.inspectorPhone": {
     "kind": "wire-shape",
-    "reason": "Part of the published response contract: ReportGateResponseSchema in server/api/public/report-routes.ts:180 declares it, getReportGateData fills it from inspector?.phone (inspection-publish-gate.ts:188), and the route returns the whole gate object as JSON (server/api/public-report.ts:234-235), so it leaves the process. No in-repo code reads `.inspectorPhone` back — the reader is the API consumer, not this codebase."
+    "reason": "Part of the published response contract: ReportGateResponseSchema in server/api/public/report-routes.ts:180 declares it, getReportGateData fills it from inspector?.phone (inspection-publish-gate.ts:188), and the route returns the whole gate object as JSON (server/api/public-report.ts:234-235), so it leaves the process. No in-repo code reads `.inspectorPhone` back \u2014 the reader is the API consumer, not this codebase."
   },
   "server/services/integrations.service.ts#IntegrationRow.lastSync": {
     "kind": "wire-shape",
@@ -241,11 +247,11 @@
   },
   "server/services/migration-intake/assistance.service.ts#ExpiryReminderSummary.finalReminded": {
     "kind": "invisible-read",
-    "reason": "Logged whole, and deliberately: `daily-retention-tasks.ts` logs the summary with the comment \"All THREE numbers, always — including on a pass that reminded nobody\", because a line that appeared only when something happened could not tell a quiet day from a job that had stopped looking."
+    "reason": "Logged whole, and deliberately: `daily-retention-tasks.ts` logs the summary with the comment \"All THREE numbers, always \u2014 including on a pass that reminded nobody\", because a line that appeared only when something happened could not tell a quiet day from a job that had stopped looking."
   },
   "server/services/migration-intake/repair.service.ts#RemapResult.replacedRowCount": {
     "kind": "wire-shape",
-    "reason": "Declared on the route's response schema with its own description — \"How many entries it threw away, every one of which is gone\" — so the caller is told. Nothing on this side reads it back."
+    "reason": "Declared on the route's response schema with its own description \u2014 \"How many entries it threw away, every one of which is gone\" \u2014 so the caller is told. Nothing on this side reads it back."
   },
   "server/services/statutory/production-record.ts#ProductionInput.producedBy": {
     "kind": "wire-shape",
@@ -273,7 +279,7 @@
   },
   "server/types/auth.ts#AuthVariables.requestedTenantSlug": {
     "kind": "invisible-read",
-    "reason": "A Hono context variable, read as `c.get('requestedTenantSlug')` — in bookings.ts, report-delivery.ts and portal.ts. The key is a string, which no name-based scan can follow."
+    "reason": "A Hono context variable, read as `c.get('requestedTenantSlug')` \u2014 in bookings.ts, report-delivery.ts and portal.ts. The key is a string, which no name-based scan can follow."
   },
   "server/types/hono.ts#AppEnv.INSPECTOR_MCP": {
     "kind": "invisible-read",
@@ -281,7 +287,7 @@
   },
   "server/types/hono.ts#AppEnv.OAUTH_KV": {
     "kind": "invisible-read",
-    "reason": "A hardcoded binding name required by @cloudflare/workers-oauth-provider, which looks it up itself — see the comment beside it in wrangler.jsonc. Nothing of ours reads it by name."
+    "reason": "A hardcoded binding name required by @cloudflare/workers-oauth-provider, which looks it up itself \u2014 see the comment beside it in wrangler.jsonc. Nothing of ours reads it by name."
   },
   "server/types/hono.ts#HonoConfig.Variables": {
     "kind": "wire-shape",
@@ -289,11 +295,11 @@
   },
   "server/types/hono.ts#AppEnv.JWT_PRIVATE_KEY_V1": {
     "kind": "invisible-read",
-    "reason": "Read as `env[`JWT_PRIVATE_KEY_V${n}`]` by buildKeyring (jwt-keyring.ts) — a template-literal lookup no name scan can see. Declaring V1..V3 is how the type says what that lookup may find."
+    "reason": "Read as `env[`JWT_PRIVATE_KEY_V${n}`]` by buildKeyring (jwt-keyring.ts) \u2014 a template-literal lookup no name scan can see. Declaring V1..V3 is how the type says what that lookup may find."
   },
   "server/types/hono.ts#AppEnv.JWT_PUBLIC_KEY_V1": {
     "kind": "invisible-read",
-    "reason": "Read as `env[`JWT_PUBLIC_KEY_V${n}`]` by buildKeyring (jwt-keyring.ts) — a template-literal lookup no name scan can see. Declaring V1..V3 is how the type says what that lookup may find."
+    "reason": "Read as `env[`JWT_PUBLIC_KEY_V${n}`]` by buildKeyring (jwt-keyring.ts) \u2014 a template-literal lookup no name scan can see. Declaring V1..V3 is how the type says what that lookup may find."
   },
   "server/types/hono.ts#AppEnv.JWT_PRIVATE_KEY_V2": {
     "kind": "invisible-read",
