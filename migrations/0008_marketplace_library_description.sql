@@ -69,8 +69,7 @@ WHERE `semver` = '1.0.0'
       'Radon Measurement Report',
       'Sewer Scope Inspection',
       'Standard Residential Inspection',
-      'TREC REI 7-6 Inspection Report',
-      'Wind Mitigation Survey'
+      'TREC REI 7-6 Inspection Report'
     ))
     OR (`kind` = 'comments' AND `name` = 'Standard Residential Comments')
   );
