@@ -39,7 +39,7 @@ const TOTAL_CENTS = 45000;
 
 const CONNECTED_AT = new Date('2026-03-01T10:00:00Z');
 const LAST_SYNC_AT = new Date('2026-03-05T10:00:00Z');
-const TOKEN_GOOD_UNTIL = new Date('2027-01-01T00:00:00Z');
+const TOKEN_GOOD_UNTIL = new Date(Date.now() + 24 * 3_600_000);
 
 /** QuickBooks reports dollars: $450 invoiced, nothing outstanding. */
 const paidInFull = (id = QBO_ID, syncToken = '9'): InvoiceSummary =>

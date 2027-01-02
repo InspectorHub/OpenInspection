@@ -10,6 +10,7 @@ import { marketplaceLibraries, tenantLibraryImports } from '../../lib/db/schema/
 import { Errors } from '../../lib/errors';
 import { writeImportHistory } from './import-history';
 import { insertLocalTemplate, retireLocalTemplate } from './local-template';
+import { catalogueDescription } from './library-pack';
 import { assertStatutoryInstallable } from './statutory-import';
 import { PUBLISHED_FORM_VERSIONS } from '../../lib/statutory/forms';
 
@@ -100,7 +101,7 @@ export async function updateTemplateImport(
 
     const now = new Date();
     const newName = `${mkt.name} (v${mkt.semver})`;
-    const newTemplateId = await insertLocalTemplate(db, tenantId, newName, mkt.schema, now);
+    const newTemplateId = await insertLocalTemplate(db, tenantId, newName, mkt.schema, now, catalogueDescription(mkt));
 
     const oldLocalId = existing.localEntityId;
     const fromSemver = existing.importedSemver;

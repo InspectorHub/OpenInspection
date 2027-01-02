@@ -12,7 +12,7 @@ import type { DrizzleD1Database } from 'drizzle-orm/d1';
 import { and, desc, eq, isNull, like, sql } from 'drizzle-orm';
 import { escapeLikePattern } from '../../lib/db/like-escape';
 import { marketplaceLibraries, tenantLibraryImports } from '../../lib/db/schema/marketplace';
-import { countLibrarySchemaItems, parseLibraryDescription } from './library-pack';
+import { catalogueDescription, countLibrarySchemaItems } from './library-pack';
 
 /** The service's `drizzle(env.DB)` handle. Named so this signature does not
  *  silently narrow to the schema-less default and reject its only caller. */
@@ -104,11 +104,12 @@ export async function browseCatalogue(
         importedSemver: importMap.get(l.id) ?? null,
         hasUpdate: importMap.has(l.id) && importMap.get(l.id) !== l.semver,
         itemCount: countLibrarySchemaItems(packSchema as unknown),
-        // Lifted OUT of the blob before the blob is dropped. The card has always
-        // had a branch for it; the response never carried it, so the branch was
-        // dead and every entry rendered as a bare name. See
-        // `parseLibraryDescription` for why it is not a column.
-        description: parseLibraryDescription(packSchema as unknown),
+        // The column is authoritative. The schema-embedded fallback covers
+        // legacy rows written before the column existed (comment packs used
+        // to embed their description in the blob, and a migrated catalogue
+        // row may still carry it only there); the seeder backfills the packs
+        // it owns, so the fallback is for rows it does not.
+        description: catalogueDescription({ description: l.description, schema: packSchema }),
     }));
 
     return { rows, total };

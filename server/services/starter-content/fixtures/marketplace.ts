@@ -25,6 +25,10 @@ import flCitizensRoof from '../../../data/seed-templates/fl-citizens-roof-rcf-1.
 import flCitizens4point from '../../../data/seed-templates/fl-citizens-4point-insp4pt.json';
 import flOirB11802 from '../../../data/seed-templates/fl-oir-b1-1802-rev-04-26.json';
 import ashi2027 from '../../../data/seed-templates/ashi-2027.json';
+import commercial from '../../../data/seed-templates/commercial.json';
+import condo from '../../../data/seed-templates/condo.json';
+import windMitigation from '../../../data/seed-templates/wind-mitigation.json';
+import septic from '../../../data/seed-templates/septic.json';
 
 export interface StarterMarketplaceLibraryFixture {
     name:      string;
@@ -35,6 +39,16 @@ export interface StarterMarketplaceLibraryFixture {
      * the one no fixture could express.
      */
     kind:      'comments' | 'templates' | 'statutory';
+    /**
+     * The pack's own "what is this" paragraph: the browse card's blurb, and
+     * the description copied onto the local template an import creates.
+     * Required, because optional is how it went missing — template seed
+     * files carry `description` beside `schema`, this fixture used to pass
+     * only `schema` through, and every template pack's card fell back to its
+     * changelog, hiding provenance and non-endorsement statements the seed
+     * files already contained.
+     */
+    description: string;
     semver:    string;
     schema:    unknown;
     changelog: string;
@@ -74,16 +88,20 @@ export const MARKETPLACE_LIBRARIES: ReadonlyArray<StarterMarketplaceLibraryFixtu
     {
         name:      'Starter Comment Pack',
         kind:      'comments',
-        semver:    '1.0.0',
+        description:
+            `${STARTER_PACK_COMMENTS.length} pre-written inspection comments spanning ` +
+            `${STARTER_PACK_SECTIONS.join(', ')}, each classified good, marginal or ` +
+            'significant. Use as a baseline; edit and extend per your jurisdiction ' +
+            'and inspection style.',
+        // Bumped from 1.0.0, which shipped as an empty pack (see the header):
+        // the seeder refreshes `schema` only when the semver moves, so the
+        // corrected comments never reached a deployment already holding
+        // the empty 1.0.0 row until this bump.
+        semver:    '1.0.1',
         schema:    {
-            description:
-                `${STARTER_PACK_COMMENTS.length} pre-written inspection comments spanning ` +
-                `${STARTER_PACK_SECTIONS.join(', ')}, each classified good, marginal or ` +
-                'significant. Use as a baseline; edit and extend per your jurisdiction ' +
-                'and inspection style.',
             comments: STARTER_PACK_COMMENTS,
         },
-        changelog: 'Initial trial-onboarding starter library.',
+        changelog: 'Fixes an empty pack: the comments are now carried under the key the importer reads.',
         featured:  true,
     },
     {
@@ -114,6 +132,7 @@ export const MARKETPLACE_LIBRARIES: ReadonlyArray<StarterMarketplaceLibraryFixtu
         // would put a question to an inspector that the authority never asked.
         // Each pack was therefore authored with the form in hand.
         name:      trecRei76.name,
+        description: trecRei76.description,
         kind:      'statutory',
         /**
          * ⚠️ BUMP THIS WHENEVER `trec-rei-7-6.json` CHANGES, and never otherwise.
@@ -174,6 +193,7 @@ export const MARKETPLACE_LIBRARIES: ReadonlyArray<StarterMarketplaceLibraryFixtu
         // on a printed form "left blank on purpose" and "forgotten" look
         // identical and only that file can tell them apart.
         name:      flCitizensRoof.name,
+        description: flCitizensRoof.description,
         kind:      'statutory',
         // Bump whenever `fl-citizens-roof-rcf-1.json` changes, and never
         // otherwise — the reasoning is on the Texas entry above and applies
@@ -217,6 +237,7 @@ export const MARKETPLACE_LIBRARIES: ReadonlyArray<StarterMarketplaceLibraryFixtu
         // because on a printed form "left blank on purpose" and "forgotten" look
         // identical and only that file can tell them apart.
         name:      flCitizens4point.name,
+        description: flCitizens4point.description,
         kind:      'statutory',
         // Bump whenever `fl-citizens-4point-insp4pt.json` changes, and never
         // otherwise — the reasoning is on the Texas entry above and applies
@@ -259,6 +280,7 @@ export const MARKETPLACE_LIBRARIES: ReadonlyArray<StarterMarketplaceLibraryFixtu
         // seven, and what would have to exist first, is in
         // `server/data/seed-templates/fl-oir-b1-1802-rev-04-26.gaps.md`.
         name:      flOirB11802.name,
+        description: flOirB11802.description,
         kind:      'statutory',
         // Bump whenever `fl-oir-b1-1802-rev-04-26.json` changes, and never
         // otherwise — the reasoning is on the Texas entry above and applies
@@ -280,10 +302,68 @@ export const MARKETPLACE_LIBRARIES: ReadonlyArray<StarterMarketplaceLibraryFixtu
         // deliberately. Bump semver whenever ashi-2027.json changes, for
         // the refresh reason recorded on the TREC entry above.
         name:      ashi2027.name,
+        description: ashi2027.description,
         kind:      'templates',
         semver:    '1.0.0',
         schema:    ashi2027.schema,
         changelog: 'Initial template aligned with the ASHI Standard of Practice effective January 1, 2027.',
+        featured:  false,
+    },
+    {
+        // The four packs below are the seed templates with no auto-seed
+        // counterpart: a workspace that does not do commercial, condo,
+        // wind-mitigation, or septic work should not receive them unasked,
+        // so they are marketplace installs like the ASHI pack. None is
+        // featured: featured is the top of the shelf for everyone, and each
+        // of these is for a subset of inspectors.
+        //
+        // Semver: Condominium, Wind Mitigation, and Septic share their name
+        // with a legacy catalogue row at 1.0.0. The migration deletes that
+        // row when nothing references it, and the seeder then inserts this
+        // fixture fresh; when a reference keeps the legacy row, it stays
+        // listed and this 1.0.1 is what makes the seeder refresh its
+        // schema to the shipped template instead of leaving the stale one
+        // under a fresh description. Commercial Building Inspection has no
+        // same-named legacy row (the legacy entry was Commercial Property
+        // Inspection), so it starts at 1.0.0.
+        name:      commercial.name,
+        description: commercial.description,
+        kind:      'templates',
+        semver:    '1.0.0',
+        schema:    commercial.schema,
+        changelog: 'Initial marketplace release of the commercial building inspection template.',
+        featured:  false,
+    },
+    {
+        name:      condo.name,
+        description: condo.description,
+        kind:      'templates',
+        semver:    '1.0.1',
+        schema:    condo.schema,
+        changelog: 'Replaces the legacy catalogue entry with the maintained condominium template.',
+        featured:  false,
+    },
+    {
+        // Florida-style survey, not the statutory form itself: the OIR
+        // pack above renders onto the authority PDF, this one captures the
+        // same features as an ordinary template. Jurisdiction FL for the
+        // same reason the statutory Florida packs carry it.
+        name:      windMitigation.name,
+        description: windMitigation.description,
+        kind:      'templates',
+        semver:    '1.0.1',
+        schema:    windMitigation.schema,
+        changelog: 'Replaces the legacy catalogue entry with the maintained wind mitigation survey.',
+        featured:  false,
+        jurisdiction: 'FL',
+    },
+    {
+        name:      septic.name,
+        description: septic.description,
+        kind:      'templates',
+        semver:    '1.0.1',
+        schema:    septic.schema,
+        changelog: 'Replaces the legacy catalogue entry with the maintained septic system template.',
         featured:  false,
     },
 ];

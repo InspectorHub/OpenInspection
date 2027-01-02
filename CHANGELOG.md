@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Fixed
+
+* Marketplace template cards now show each pack's own description instead of its release note. The ASHI 2027 card shows the full text including "Not approved or endorsed by ASHI", the statutory form cards show their provenance, and the Florida cards show their unbound-blank counts. Installing a pack copies the description onto the local template, starter templates carry theirs in the templates list, and existing pristine or installed copies are backfilled when the bundled content is swept.
+* The Starter Comment Pack now actually contains its comments on deployments that already held the earlier empty pack, and the stale legacy catalogue entries that predated the shipped packs are removed from browse. Installs that were edited or used keep working; a legacy comment pack that was imported but never touched is removed with its unused comments.
+* Four more templates are installable from the marketplace: Commercial Building Inspection, Condominium Inspection, Wind Mitigation Survey, and Septic System Inspection, each with its full description on the card.
+
 ## [2.12.0](https://github.com/InspectorHub/OpenInspection/compare/openinspection-v2.11.1...openinspection-v2.12.0) (2026-12-27)
 
 ### Added

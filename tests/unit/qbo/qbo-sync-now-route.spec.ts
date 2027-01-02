@@ -36,7 +36,7 @@ import qboRoutes from '../../../server/api/qbo';
 const TENANT = '00000000-0000-0000-0000-000000000001';
 const T0 = new Date('2026-03-01T10:00:00Z');
 const LAST_SYNC_AT = new Date('2026-03-05T10:00:00Z');
-const TOKEN_GOOD_UNTIL = new Date('2027-01-01T00:00:00Z');
+const TOKEN_GOOD_UNTIL = new Date(Date.now() + 24 * 3_600_000);
 
 let db: BetterSQLite3Database<typeof schema>;
 let app: Hono<HonoConfig>;

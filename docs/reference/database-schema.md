@@ -10,10 +10,10 @@ from the Drizzle definitions in `server/lib/db/schema/` — the two that
 | | |
 |---|---|
 | Tables | 125 |
-| Columns | 1403 |
+| Columns | 1404 |
 | Indexes (excluding primary keys) | 277 |
 | Database foreign keys (all legacy, frozen) | 51 |
-| Columns carrying a source comment | 655 (47%) |
+| Columns carrying a source comment | 656 (47%) |
 
 **Tables without `tenant_id`.** Every table holding tenant data must carry it —
 `npm run gate -- tenant-scope` is the gate. These are the tables that are not *about*
@@ -1611,7 +1611,7 @@ neither is left blank. `[more]` marks a column whose source comment runs past
 
 ## `marketplace_libraries`
 
-<sub>server/lib/db/schema/marketplace.ts · 15 columns · primary key `id`</sub>
+<sub>server/lib/db/schema/marketplace.ts · 16 columns · primary key `id`</sub>
 
 > The single marketplace catalogue. Every importable kind lives here, keyed by `kind`: a 1:1 kind ('templates' — one catalogue row becomes one local `templates` row) and a 1:N kind ('comments' — one pack becomes N tagged `comments` rows) share one table, one browse query and one import path.
 
@@ -1632,6 +1632,7 @@ neither is left blank. `[more]` marks a column whose source comment runs past
 | `jurisdiction` | text |  |  |  | Both are exact-match conditions in list() and are reachable only as /api/marketplace query params — the browse page ships no control for either, so today they narrow nothing a user can click. |
 | `inspection_kind` | text |  |  |  | exact-match browse filter, reachable only as an API query param |
 | `delisted_at` | integer |  |  |  | When the platform took this entry out of the browse listing, or null. NOT a delete, and the reason is the same one that makes uninstall a flag: `tenant_library_imports.library_id` points here, so removing the row would orphan every workspace that installed the pack — the update path could no longer … **[more]** |
+| `description` | text |  |  |  | The pack's own "what is this" paragraph, shown on the browse card and copied onto the local template an import creates. **[more]** |
 
 **Indexes**
 

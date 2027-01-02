@@ -30,6 +30,7 @@ export async function insertLocalTemplate(
     name: string,
     schema: unknown,
     now: Date,
+    description?: string | null,
 ): Promise<string> {
     const id = crypto.randomUUID();
     // Typed against the table's own insert shape rather than cast past it. The
@@ -43,6 +44,10 @@ export async function insertLocalTemplate(
         name,
         // A string document would be stored as a string literal; keep the stored shape an object.
         schema: normalizeStoredJson(schema) ?? schema,
+        // The catalogue entry's own paragraph, so the installed copy says
+        // what it is (and, for a standards-aligned pack, what it is not)
+        // in the templates list, not only on the browse card it came from.
+        description: description ?? null,
         createdAt: now,
     };
     await db.insert(templates).values(row);

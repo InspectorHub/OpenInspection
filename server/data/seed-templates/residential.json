@@ -1,7 +1,7 @@
 {
   "id": "seed_residential_v1",
   "name": "Standard Residential Inspection",
-  "description": "InterNACHI-aligned residential inspection template covering all major home systems. Each item ships with pre-built Information / Limitations / Defects canned comments — toggle, edit, or add your own.",
+  "description": "InterNACHI-aligned residential inspection template covering all major home systems. Each item ships with pre-built Information / Limitations / Defects canned comments — toggle, edit, or add your own. Not approved or endorsed by InterNACHI.",
   "version": 2,
   "featured": true,
   "schema": {

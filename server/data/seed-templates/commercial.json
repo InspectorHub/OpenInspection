@@ -1,7 +1,7 @@
 {
   "id": "seed_commercial_v1",
   "name": "Commercial Building Inspection",
-  "description": "ASTM E2018-aligned commercial property condition assessment template.",
+  "description": "ASTM E2018-aligned commercial property condition assessment template. Not approved or endorsed by ASTM International.",
   "version": 2,
   "schema": {
     "schemaVersion": 2,

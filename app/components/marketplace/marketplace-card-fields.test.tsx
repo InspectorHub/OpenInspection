@@ -56,6 +56,13 @@ describe("the browse card reads the fields the API sends", () => {
         expect(screen.getByText("TX")).toBeInTheDocument();
     });
 
+    it("never clamps a description, whose last sentence may be the non-endorsement statement", () => {
+        const description = "Aligned with the standard. Not approved or endorsed by its publisher.";
+        render(<MarketplaceCardMeta entry={narrowEntry({ ...API_ROW, description })} />);
+        const blurb = screen.getByText(description);
+        expect(blurb.className).not.toContain("line-clamp");
+    });
+
     it("falls back to the release note when the pack carries no description", () => {
         render(<MarketplaceCardMeta entry={narrowEntry({ ...API_ROW, description: null })} />);
         expect(screen.getByText(/Initial trial-onboarding starter library/)).toBeInTheDocument();

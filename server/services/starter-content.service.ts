@@ -79,7 +79,7 @@ export const INSPECTION_TEMPLATES = [
     sewerScopeSeed,
     radonSeed,
     moldInspectionSeed,
-] as ReadonlyArray<{ name: string; schema: unknown }>;
+] as ReadonlyArray<{ name: string; description: string; schema: unknown }>;
 import { AGREEMENT_TEMPLATE } from './starter-content/fixtures/agreement-template';
 import { CANNED_COMMENTS } from './starter-content/fixtures/canned-comments';
 import { EVENT_TYPES } from './starter-content/fixtures/event-types';
@@ -328,7 +328,7 @@ export async function seedStarterContent(
     // The one block with no tenant: `marketplace_libraries` has no `tenant_id`.
     // It is an UPSERT, not an insert-if-missing, and the reasoning lives beside
     // the code in `starter-content/seed-marketplace-libraries.ts`.
-    const marketplaceLibrariesSeeded = await seedMarketplaceLibraries(d);
+    const marketplaceLibrariesSeeded = await seedMarketplaceLibraries(d, new Date(), tenantId);
 
     const result: StarterContentResult = {
         inspectionTemplatesSeeded,

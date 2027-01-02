@@ -52,7 +52,7 @@ const REALM = '9130350000000000';
 const QBO_ID = '147';
 const WEBHOOK_SECRET = 'intuit-verifier-token';
 const T0 = new Date('2026-03-01T10:00:00Z');
-const TOKEN_GOOD_UNTIL = new Date('2027-01-01T00:00:00Z');
+const TOKEN_GOOD_UNTIL = new Date(Date.now() + 24 * 3_600_000);
 
 let db: BetterSQLite3Database<typeof schema>;
 let sqlite: InstanceType<typeof import('better-sqlite3')>;

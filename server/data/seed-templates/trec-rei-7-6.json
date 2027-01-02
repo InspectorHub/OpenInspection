@@ -1,7 +1,7 @@
 {
   "id": "seed_trec_rei_7_6_v1",
   "name": "Texas TREC REI 7-6",
-  "description": "Texas Real Estate Commission Property Inspection Report (REI 7-6, 8/9/21). Its sections, their letters and their wording are the Commission's, read off the promulgated form -- not an approximation of it.",
+  "description": "Texas Real Estate Commission Property Inspection Report (REI 7-6, 8/9/21). Its sections, their letters and their wording are the Commission's, read off the promulgated form -- not an approximation of it. Verify the current form revision before filing.",
   "version": 2,
   "schema": {
     "schemaVersion": 2,
