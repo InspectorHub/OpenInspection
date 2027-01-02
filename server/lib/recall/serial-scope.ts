@@ -51,6 +51,20 @@ export interface SerialScope {
      * alone would read as a single window with no pairing to lose.
      */
     statedManufactureWindowCount?: number;
+    /**
+     * Per-model serial scope when the notice states ranges per model row
+     * (Health Canada model tables): normalized model -> that model's own
+     * ranges. The notice-wide fields above are the union across models
+     * and must not decide a unit whose model has its own entry — another
+     * model's range would confirm a unit this model's range excludes.
+     * `unrestricted` per model means its rows state no restriction;
+     * `unparsed` means a stated restriction could not be read.
+     */
+    modelSerialScopes?: Record<string, {
+        ranges: Array<{ from: string; to: string }>;
+        unrestricted: boolean;
+        unparsed: boolean;
+    }>;
     /** The notice says all serial numbers are included: no serial restriction. */
     unrestricted: boolean;
     /** The notice restricts by serial in a form we did not parse: possible, never definite. */

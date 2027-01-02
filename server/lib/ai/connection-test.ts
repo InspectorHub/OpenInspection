@@ -21,7 +21,10 @@
  * about someone else's business relationship, drawn from a number. All four
  * credential-family statuses get the one sentence the adapter uses.
  */
-import { chatCompletionsUrl, PROVIDER_REJECTED_MESSAGE } from './providers/openai-compatible';
+import {
+    bodyNamesUnknownModel, bodyRefusesImages, chatCompletionsUrl,
+    PROVIDER_REJECTED_MESSAGE,
+} from './providers/openai-compatible';
 import { logger } from '../logger';
 
 /** Which input the workspace should look at. Closed, because the form renders
@@ -157,17 +160,23 @@ export async function testAiVisionCapability(input: AiConnectionInput): Promise<
     if (CREDENTIAL_STATUSES.has(res.status)) {
         return { ok: false, reason: 'credentials', message: PROVIDER_REJECTED_MESSAGE };
     }
-    // Bounded read for classification only: the body is never returned or logged.
-    const body = (await res.text().catch(() => '')).slice(0, 8192).toLowerCase();
-    if (/(image|vision|multimodal|visual)/.test(body)
-        && /(not support|unsupported|does not accept|cannot|can't|invalid|only supports text|text.only)/.test(body)) {
+    // Bounded read for classification only: the body is never returned or
+    // logged. The adapter's own classifiers decide, so the probe and a
+    // real nameplate read read the same refusal the same way.
+    const body = (await res.text().catch(() => '')).slice(0, 8192);
+    if (bodyRefusesImages(body)) {
         return {
             ok: false,
             reason: 'vision_unsupported',
             message: 'That model does not accept photos. Choose a vision-capable model to read nameplates.',
         };
     }
-    if (UNKNOWN_MODEL_STATUSES.has(res.status)) {
+    // A bare 400/404 is not evidence about the model — the request
+    // shape itself may be what the endpoint refused. Only a body that
+    // names the model as unknown earns that verdict; anything else is
+    // a plain rejection.
+    if (UNKNOWN_MODEL_STATUSES.has(res.status)
+        && bodyNamesUnknownModel(body, input.model)) {
         return {
             ok: false,
             reason: 'unknown_model',

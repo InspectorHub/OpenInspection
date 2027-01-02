@@ -7,7 +7,7 @@ import {
 } from "../shared/structure-ops";
 import { isIgnored } from "../context";
 import type { Snapshot, ItemType } from "../shared/structure-ops";
-import { useFieldCommand } from "../context";
+import { useLatestWinsCommand } from "./useLatestWinsCommand";
 import { useRestructureSubmit } from "./useRestructureSubmit";
 import { m } from "../i18n";
 
@@ -168,7 +168,9 @@ export function useStructureEdit({
   // Restructure replaces the whole snapshot, so the NEWEST must win (one in flight, only the newest queued).
   // Saving to a template is a separate one-shot write on its own channel: neither cancels the other.
   const submitRestructure = useRestructureSubmit(inspectionId);
-  const { run: saveTemplate } = useFieldCommand(inspectionId);
+  // Template saves are whole-snapshot writes too: newest wins on their own
+  // channel; an awaited save resolves with the final result, never ignored.
+  const { submit: saveTemplate } = useLatestWinsCommand(inspectionId);
 
   // Kept in a ref so applyStructure's identity is stable even though the caller
   // passes a fresh onApply closure each render.
@@ -189,9 +191,10 @@ export function useStructureEdit({
       const result = await submitRestructure({
         type: "restructure", snapshot: next, collab: collabEditing,
         ...(reportId ? { reportId } : {}),
-      });
-      // A superseded write is answered by the newer one; it is not a failure.
-      return isIgnored(result) || result.ok;
+      }, { awaitFinal: true });
+      // Superseded resolves with the final write's result, so true means
+      // the document (this edit composed in) landed; ignored = abandoned.
+      return !isIgnored(result) && result.ok;
     },
     [submitRestructure, collabEditing, reportId],
   );
@@ -315,9 +318,10 @@ export function useStructureEdit({
         if (!templateId) return null;
         const saved = await saveTemplate({
           type: "save-structure-template", mode: "back",
-          snapshot: added.snapshot, templateId,
-        });
-        if (!isIgnored(saved) && !saved.ok) return null;
+          // Live snapshot: later edits belong in the template save too.
+          snapshot: snapshotRef.current, templateId,
+        }, { awaitFinal: true });
+        if (isIgnored(saved) || !saved.ok) return null;
       }
       return added.attributes;
     },

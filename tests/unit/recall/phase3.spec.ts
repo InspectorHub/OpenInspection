@@ -17,7 +17,8 @@ import {
 } from '../../../server/lib/db/schema';
 import {
     recalls, recallModels, recallManufacturers, recallSyncState,
-    recallCheckMetadata, recallMonitorAlerts, recallMatchFeedback,
+    recallCheckMetadata, recallMonitorAlerts, recallMonitorState,
+    recallMatchFeedback,
 } from '../../../server/lib/db/schema/recall';
 import {
     extractHealthCanada, isHcCandidate, normalizeHcIndexRecord,
@@ -31,7 +32,9 @@ import {
 } from '../../../server/lib/recall/check-metadata';
 import { extractEquipmentItems } from '../../../server/lib/recall/equipment-items';
 import { notAMatchSummary } from '../../../server/lib/recall/feedback';
-import { runRecallMonitorChunk } from '../../../server/services/recall-monitor.service';
+import {
+    recallMonitorDue, runRecallMonitorChunk,
+} from '../../../server/services/recall-monitor.service';
 import { findDuplicateSerials } from '../../../packages/field-ui/src/shared/duplicate-serial';
 import { lifespanReference } from '../../../packages/field-ui/src/shared/equipment-lifespan';
 import type { AppDrizzle } from '../../../server/lib/route-helpers';
@@ -112,6 +115,53 @@ describe('health canada extraction', () => {
         const noDetail = extractHealthCanada(HC_RECORD, null);
         expect(noDetail.models).toEqual([]);
         expect(noDetail.raw.attribution).toBe(HEALTH_CANADA_ATTRIBUTION);
+    });
+
+    it('keeps per-model serial scopes, placeholders unrestricted', () => {
+        const detail = parseHcDetailHtml(`<html><body><table>
+        <tr><th>Brand</th><th>Model</th><th>Serial</th></tr>
+        <tr><td>Acme</td><td>DW100</td><td>All</td></tr>
+        <tr><td>Acme</td><td>DW200</td><td>5000 to 5999</td></tr>
+        <tr><td>Acme</td><td>DW300</td><td>N/A</td></tr>
+        </table></body></html>`);
+        expect(detail.serialScope.modelSerialScopes?.DW100)
+            .toEqual({ ranges: [], unrestricted: true, unparsed: false });
+        expect(detail.serialScope.modelSerialScopes?.DW200?.ranges)
+            .toEqual([{ from: '5000', to: '5999' }]);
+        expect(detail.serialScope.modelSerialScopes?.DW300?.unrestricted).toBe(true);
+        expect(detail.serialScope.unparsedSerialScope).toBe(false);
+    });
+
+    it('a later unrelated table does not inherit the model header', () => {
+        const detail = parseHcDetailHtml(`<html><body>
+        <table><tr><th>Brand</th><th>Model</th><th>Serial</th></tr>
+        <tr><td>Acme</td><td>DW100</td><td>All</td></tr></table>
+        <table><tr><td>Store</td><td>ZZ999</td><td>1000 to 1999</td></tr></table>
+        </body></html>`);
+        expect(detail.models.map((m) => m.normalized)).toEqual(['DW100']);
+        expect(detail.serialScope.serialRanges).toEqual([]);
+    });
+
+    it('decodes entities once and drops scripts with spaced end tags', () => {
+        const detail = parseHcDetailHtml(`<html><body>
+        <script>var x = "model DW999";</script >
+        <p>Range &amp;lt;shown&amp;gt; literally</p>
+        <table><tr><th>Brand</th><th>Model</th><th>Serial</th></tr>
+        <tr><td>Acme</td><td>DW100</td><td>All</td></tr></table>
+        </body></html>`);
+        expect(detail.text).toContain('&lt;shown&gt;');
+        expect(detail.text).not.toContain('DW999');
+        expect(detail.models.map((m) => m.normalized)).toEqual(['DW100']);
+    });
+
+    it('keeps a prose serial restriction when the table has no serial column', () => {
+        const detail = parseHcDetailHtml(`<html><body>
+        <p>Only some serial numbers are included in this recall.</p>
+        <table><tr><th>Brand</th><th>Model</th></tr>
+        <tr><td>Acme</td><td>DW100</td></tr></table>
+        </body></html>`);
+        expect(detail.serialScope.unrestricted).toBe(false);
+        expect(detail.serialScope.unparsedSerialScope).toBe(true);
     });
 
     it('scans complete objects out of an index slice, carrying the tail', () => {
@@ -204,6 +254,96 @@ describe('health canada sync + matching', () => {
             equipmentType: 'water_heater',
         }, NOW);
         expect(outOfScope.tier).not.toBe('recall');
+
+        // Another model's range never confirms this model: 100500 is in
+        // UG50's range, but UG60's own scope is the single serial 200001.
+        const crossModel = await checkRecalls(db, {
+            brand: 'Giant', model: 'UG60-50MF', serial: '100500',
+            equipmentType: 'water_heater',
+        }, NOW);
+        expect(crossModel.tier).not.toBe('recall');
+        const ownRange = await checkRecalls(db, {
+            brand: 'Giant', model: 'UG60-50MF', serial: '200001',
+            equipmentType: 'water_heater',
+        }, NOW);
+        expect(ownRange.tier).toBe('recall');
+    });
+
+    it('withdraws a stored notice whose record was archived', async () => {
+        await db.insert(recallSyncState).values({
+            source: 'health_canada', lastSuccessAt: new Date(NOW - DAY),
+            lastPublishCursor: new Date(NOW - DAY),
+            recordCount: 1, updatedAt: new Date(NOW - DAY),
+        });
+        await db.insert(recalls).values({
+            id: 'health_canada:12345', source: 'health_canada',
+            sourceId: '12345', recallNumber: 'RA-78282',
+            recallDate: new Date(NOW - DAY), title: HC_RECORD.title,
+            hazard: null, remedy: null, consumerContact: null, url: null,
+            productsJson: '[]', manufacturersJson: '[]',
+            serialRangesJson: '{}', rawJson: null, isWithdrawn: false,
+            createdAt: new Date(NOW - DAY), updatedAt: new Date(NOW - DAY),
+        });
+        const index = JSON.stringify([{
+            NID: 12345, Title: HC_RECORD.title, URL: HC_RECORD.url,
+            Organization: HC_RECORD.organization, Product: HC_RECORD.product,
+            Issue: '', 'What you should do': '', Category: HC_RECORD.category,
+            'Recall class': '', 'Last updated': '2027-01-01', Archived: '1',
+        }]);
+        const { fetchFn } = stubFetch(index);
+        let result = await runHealthCanadaSyncChunk({
+            db, fetchFn, now: () => NOW, sliceBytes: 4096, detailsPerChunk: 5,
+        });
+        let guard = 0;
+        while (result.more && guard++ < 20) {
+            result = await runHealthCanadaSyncChunk({
+                db, fetchFn, now: () => NOW, sliceBytes: 4096, detailsPerChunk: 5,
+            });
+        }
+        expect(result.error).toBeNull();
+        const rows = await db.select().from(recalls);
+        expect(rows).toHaveLength(1);
+        expect(rows[0].isWithdrawn).toBe(true);
+    });
+
+    it('reads the index in bytes, not code units, across multibyte slices', async () => {
+        const record = {
+            NID: 12345, Title: `Chauffe-eau ${'é'.repeat(300)}`,
+            URL: HC_RECORD.url, Organization: HC_RECORD.organization,
+            Product: HC_RECORD.product, Issue: HC_RECORD.issue,
+            'What you should do': HC_RECORD.whatYouShouldDo,
+            Category: HC_RECORD.category, 'Recall class': '',
+            'Last updated': HC_RECORD.lastUpdated, Archived: '0',
+        };
+        const bytes = new TextEncoder().encode(JSON.stringify([record]));
+        const fetchFn = async (url: string, init?: RequestInit) => {
+            if (!url.includes('HCRSAMOpenData')) {
+                return new Response(HC_DETAIL_HTML, { status: 200 });
+            }
+            const headers = (init?.headers ?? {}) as Record<string, string>;
+            const match = /bytes=(\d+)-(\d+)/.exec(headers.range ?? '');
+            const start = Number(match?.[1] ?? 0);
+            const end = Math.min(Number(match?.[2] ?? bytes.length - 1), bytes.length - 1);
+            return new Response(bytes.slice(start, end + 1), {
+                status: 206,
+                headers: {
+                    'content-range': `bytes ${start}-${end}/${bytes.length}`,
+                },
+            });
+        };
+        let result = await runHealthCanadaSyncChunk({
+            db, fetchFn, now: () => NOW, sliceBytes: 128, detailsPerChunk: 5,
+        });
+        let guard = 0;
+        while (result.more && guard++ < 100) {
+            result = await runHealthCanadaSyncChunk({
+                db, fetchFn, now: () => NOW, sliceBytes: 128, detailsPerChunk: 5,
+            });
+        }
+        expect(result.error).toBeNull();
+        const rows = await db.select().from(recalls);
+        expect(rows).toHaveLength(1);
+        expect(rows[0].id).toBe('health_canada:12345');
     });
 
     it('refuses to parse an oversized whole index when Range is ignored', async () => {
@@ -242,9 +382,10 @@ describe('health canada sync + matching', () => {
             manufactureFrom: null, manufactureTo: null,
             unrestricted: true, unparsedSerialScope: false,
         });
-        for (const [id, source] of [
-            ['cpsc:1', 'cpsc'], ['health_canada:RA-1', 'health_canada'],
-        ] as const) {
+        const insertNotice = async (
+            id: string, source: 'cpsc' | 'health_canada', model: string,
+            rawJson: string | null,
+        ) => {
             await db.insert(recalls).values({
                 id, source, sourceId: id.split(':')[1], recallNumber: '1',
                 recallDate: new Date(NOW - DAY), title: `${source} notice`,
@@ -252,15 +393,22 @@ describe('health canada sync + matching', () => {
                 productsJson: JSON.stringify([{
                     name: 'Dishwasher', type: '', equipmentTypes: ['dishwasher'],
                 }]),
-                manufacturersJson: '[]', serialRangesJson: scope, rawJson: null,
+                manufacturersJson: '[]', serialRangesJson: scope, rawJson,
                 isWithdrawn: false,
                 createdAt: new Date(NOW), updatedAt: new Date(NOW),
             });
             await db.insert(recallModels).values({
-                id: `${id}:exact:DW100`, recallId: id,
-                modelNormalized: 'DW100', modelRaw: 'DW100', matchKind: 'exact',
+                id: `${id}:exact:${model}`, recallId: id,
+                modelNormalized: model, modelRaw: model, matchKind: 'exact',
             });
-        }
+        };
+        await insertNotice('cpsc:1', 'cpsc', 'DW100', null);
+        // Joint evidence is what allows suppression, not the shared model.
+        await insertNotice('health_canada:RA-1', 'health_canada', 'DW100',
+            JSON.stringify({ jointWithCpsc: true }));
+        // A Canada-only model on its own notice still surfaces.
+        await insertNotice('health_canada:RA-2', 'health_canada', 'DW200',
+            JSON.stringify({ jointWithCpsc: false }));
         const result = await checkRecalls(db, {
             brand: 'Acme', model: 'DW100', equipmentType: 'dishwasher',
         }, NOW);
@@ -268,6 +416,24 @@ describe('health canada sync + matching', () => {
         expect(result.notices).toHaveLength(1);
         expect(result.notices[0].source).toBe('cpsc');
         expect(result.attribution).toBeNull();
+
+        const canadaOnly = await checkRecalls(db, {
+            brand: 'Acme', model: 'DW200', equipmentType: 'dishwasher',
+        }, NOW);
+        expect(canadaOnly.tier).toBe('recall');
+        expect(canadaOnly.notices.map((n) => n.id)).toEqual(['health_canada:RA-2']);
+        expect(canadaOnly.attribution).toBe(HEALTH_CANADA_ATTRIBUTION);
+
+        // Without joint evidence, a shared model is two notices, not one:
+        // the Canada recall may cover different units than the CPSC one.
+        await db.update(recalls)
+            .set({ rawJson: JSON.stringify({ jointWithCpsc: false }) })
+            .where(eq(recalls.id, 'health_canada:RA-1'));
+        const both = await checkRecalls(db, {
+            brand: 'Acme', model: 'DW100', equipmentType: 'dishwasher',
+        }, NOW);
+        expect(both.notices.map((n) => n.id).sort())
+            .toEqual(['cpsc:1', 'health_canada:RA-1']);
     });
 });
 
@@ -323,6 +489,59 @@ describe('check metadata + readiness + duplicate serials', () => {
         expect(dupes[0].items.map((i) => i.itemId)).toEqual(['wh1', 'wh2']);
     });
 
+    it('reads every unit scope and equipment group, with fuel and date year', () => {
+        const multiTemplate = {
+            sections: [{
+                id: 'hvac', title: 'HVAC',
+                items: [{
+                    id: 'sys1', label: 'Heating system',
+                    attributes: [
+                        { id: 'cb', name: 'Condenser brand', type: 'text' },
+                        { id: 'cm', name: 'Condenser model', type: 'text' },
+                        { id: 'cs', name: 'Condenser serial', type: 'text' },
+                        { id: 'ab', name: 'Air handler brand', type: 'text' },
+                        { id: 'am', name: 'Air handler model', type: 'text' },
+                        { id: 'af', name: 'Air handler fuel', type: 'text' },
+                        { id: 'ad', name: 'Air handler manufacture date', type: 'text' },
+                    ],
+                }],
+            }],
+        };
+        const multiResults = {
+            '_default:hvac:sys1': {
+                attributes: {
+                    cb: 'Carrier', cm: 'CA1', cs: 'S100',
+                    ab: 'Carrier', am: 'AH1', af: 'Natural Gas', ad: '03/2015',
+                },
+            },
+            'unit-2:hvac:sys1': {
+                attributes: { cb: 'Trane', cm: 'TR1', cs: 'S200' },
+            },
+        };
+        const items = extractEquipmentItems(multiTemplate, multiResults);
+        expect(items.map((i) => `${i.unitId}:${i.group ?? ''}:${i.model}`))
+            .toEqual([
+                '_default:Condenser:CA1',
+                '_default:Air handler:AH1',
+                'unit-2:Condenser:TR1',
+            ]);
+        const airHandler = items[1];
+        expect(airHandler.fuel).toBe('Natural Gas');
+        expect(airHandler.manufactureYear).toBe(2015);
+    });
+
+    it('malformed snapshots and results answer empty, never throw', () => {
+        expect(extractEquipmentItems(
+            { sections: 'nope' }, { '_default:s:i': { attributes: 'x' } },
+        )).toEqual([]);
+        expect(extractEquipmentItems(
+            { sections: [{ id: 's', items: [{ id: 'i', attributes: [null, 42] }] }] },
+            { '_default:s:i': null },
+        )).toEqual([]);
+        expect(extractEquipmentItems(null, null)).toEqual([]);
+        expect(extractEquipmentItems('not json', '{}')).toEqual([]);
+    });
+
     it('readiness: unchecked, then checked, then input change reopens it', async () => {
         const items = extractEquipmentItems(template, results);
         let readiness = await recallReadinessForInspection(db, 't1', 'insp1', items);
@@ -350,6 +569,20 @@ describe('check metadata + readiness + duplicate serials', () => {
         // Another tenant's metadata never counts for this tenant.
         readiness = await recallReadinessForInspection(db, 't2', 'insp1', items);
         expect(readiness.checkedCount).toBe(0);
+    });
+
+    it('hash covers fuel, because the matcher excludes by it', async () => {
+        const gas = await hashCheckInput({
+            brand: 'Giant', model: 'UG50', serial: 'S1', fuel: 'Natural Gas',
+        });
+        const propane = await hashCheckInput({
+            brand: 'Giant', model: 'UG50', serial: 'S1', fuel: 'Propane',
+        });
+        const lpg = await hashCheckInput({
+            brand: 'Giant', model: 'UG50', serial: 'S1', fuel: 'LPG',
+        });
+        expect(gas).not.toBe(propane);
+        expect(propane).toBe(lpg);
     });
 
     it('hash ignores separators and case, not identity', async () => {
@@ -506,6 +739,59 @@ describe('continuous monitoring', () => {
         expect(second.recallAlerts).toBe(0);
         expect(await db.select().from(notifications)).toHaveLength(1);
         expect(await db.select().from(recallMonitorAlerts)).toHaveLength(1);
+    });
+
+    it('a possible alert that upgrades to definite notifies then', async () => {
+        await db.insert(recallMonitorAlerts).values({
+            id: 'alert-possible', tenantId: 't1', inspectionId: 'insp1',
+            unitId: '_default', sectionId: 's1', itemId: 'wh1',
+            itemLabel: 'Water heater', recallId: 'cpsc:9',
+            level: 'possible', notifiedAt: null, createdAt: new Date(NOW - DAY),
+        });
+        const result = await runRecallMonitorChunk(db, { nowMs: NOW });
+        expect(result.recallAlerts).toBe(1);
+        const alerts = await db.select().from(recallMonitorAlerts);
+        expect(alerts).toHaveLength(1);
+        expect(alerts[0].level).toBe('recall');
+        expect(alerts[0].notifiedAt).not.toBeNull();
+        expect(await db.select().from(notifications)).toHaveLength(1);
+    });
+
+    it('an unnotified definite alert retries instead of staying silent', async () => {
+        await db.insert(recallMonitorAlerts).values({
+            id: 'alert-unnotified', tenantId: 't1', inspectionId: 'insp1',
+            unitId: '_default', sectionId: 's1', itemId: 'wh1',
+            itemLabel: 'Water heater', recallId: 'cpsc:9',
+            level: 'recall', notifiedAt: null, createdAt: new Date(NOW - DAY),
+        });
+        const result = await runRecallMonitorChunk(db, { nowMs: NOW });
+        expect(result.recallAlerts).toBe(1);
+        expect(await db.select().from(notifications)).toHaveLength(1);
+        const alerts = await db.select().from(recallMonitorAlerts);
+        expect(alerts[0].notifiedAt).not.toBeNull();
+    });
+
+    it('the item budget bounds a chunk and resumes inside the inspection', async () => {
+        const first = await runRecallMonitorChunk(db, { nowMs: NOW, itemLimit: 0 });
+        expect(first.equipmentChecked).toBe(0);
+        expect(first.more).toBe(true);
+        expect(first.wrapped).toBe(false);
+        const second = await runRecallMonitorChunk(db, { nowMs: NOW });
+        expect(second.equipmentChecked).toBe(1);
+        expect(second.recallAlerts).toBe(1);
+        expect(second.wrapped).toBe(true);
+    });
+
+    it('is due after a sync lands, not on a fixed clock', async () => {
+        expect(await recallMonitorDue(db, NOW)).toBe(true);
+        await runRecallMonitorChunk(db, { nowMs: NOW });
+        expect(await recallMonitorDue(db, NOW + DAY)).toBe(false);
+        await db.update(recallSyncState)
+            .set({ updatedAt: new Date(NOW + DAY) })
+            .where(eq(recallSyncState.source, 'cpsc'));
+        expect(await recallMonitorDue(db, NOW + DAY)).toBe(true);
+        const state = await db.select().from(recallMonitorState);
+        expect(state[0].librarySyncedAt).not.toBeNull();
     });
 
     it('possible matches wait for the weekly digest', async () => {

@@ -268,7 +268,7 @@ function messageContent(input: AiRequest): string | Array<Record<string, unknown
  * vision / multimodal input AND refuse it. Read for classification only,
  * never logged or returned (it can echo the request).
  */
-function bodyRefusesImages(body: string): boolean {
+export function bodyRefusesImages(body: string): boolean {
     const text = body.toLowerCase();
     return /(image|vision|multimodal|visual)/.test(text)
         && /(not support|unsupported|does not accept|cannot|can't|invalid|only supports text|text.only)/.test(text);
@@ -282,7 +282,7 @@ function bodyRefusesImages(body: string): boolean {
  * including a body that is not JSON, is not evidence about the model. The body
  * is read for classification only and is never logged or returned.
  */
-function bodyNamesUnknownModel(body: string, model: string): boolean {
+export function bodyNamesUnknownModel(body: string, model: string): boolean {
     let parsed: unknown;
     try {
         parsed = JSON.parse(body);

@@ -14288,7 +14288,7 @@
         ],
         "summary": "Check whether an inspection is ready to publish (required defect fields filled)",
         "operationId": "getInspectionPublishReadiness",
-        "description": "Returns ready=true when every included defect has its REQUIRED fields filled (configurable per tenant/inspection — Track H IA-7); non-required gaps surface as warningDefects. The response also carries the summary check (defect-rated items with no included driving defect comment, pending and ignored).",
+        "description": "Returns ready=true when every included defect has its REQUIRED fields filled (configurable per tenant/inspection — Track H IA-7); non-required gaps surface as warningDefects. The response also carries the summary check (defect-rated items with no included driving defect comment, pending and ignored) and, when it can be computed, recallCheck: equipment items not checked for recalls plus duplicate serials, a non-blocking prompt.",
         "parameters": [
           {
             "schema": {
@@ -14518,6 +14518,9 @@
                         "pendingCount",
                         "ignoredCount"
                       ]
+                    },
+                    "recallCheck": {
+                      "$ref": "#/components/schemas/RecallReadiness"
                     }
                   },
                   "required": [
@@ -26053,6 +26056,127 @@
         },
         "required": [
           "contactId"
+        ]
+      },
+      "RecallReadiness": {
+        "type": "object",
+        "properties": {
+          "equipmentCount": {
+            "type": "integer",
+            "description": "Equipment items with brand and model recorded."
+          },
+          "checkedCount": {
+            "type": "integer",
+            "description": "Of those, checked against the current brand/model/serial input."
+          },
+          "unchecked": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "unitId": {
+                  "type": "string",
+                  "description": "Findings unit scope the equipment was recorded under."
+                },
+                "sectionId": {
+                  "type": "string"
+                },
+                "itemId": {
+                  "type": "string"
+                },
+                "group": {
+                  "type": "string",
+                  "description": "Equipment unit group within the item, when the item carries several units."
+                },
+                "itemLabel": {
+                  "type": "string"
+                },
+                "brand": {
+                  "type": "string"
+                },
+                "model": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string",
+                  "enum": [
+                    "never_checked",
+                    "input_changed"
+                  ]
+                },
+                "lastCheck": {
+                  "type": "object",
+                  "properties": {
+                    "checkedAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "checkedAt"
+                  ],
+                  "description": "When the superseded check ran; present only for input_changed items."
+                }
+              },
+              "required": [
+                "unitId",
+                "sectionId",
+                "itemId",
+                "itemLabel",
+                "brand",
+                "model",
+                "reason"
+              ]
+            },
+            "description": "Equipment not (re)checked for recalls: publish prompt material, never a publish block."
+          },
+          "duplicateSerials": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "serial": {
+                  "type": "string"
+                },
+                "sameEquipment": {
+                  "type": "boolean"
+                },
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "sectionId": {
+                        "type": "string"
+                      },
+                      "itemId": {
+                        "type": "string"
+                      },
+                      "itemLabel": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "sectionId",
+                      "itemId",
+                      "itemLabel"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "serial",
+                "sameEquipment",
+                "items"
+              ]
+            },
+            "description": "Serial numbers recorded on more than one item in this inspection."
+          }
+        },
+        "required": [
+          "equipmentCount",
+          "checkedCount",
+          "unchecked",
+          "duplicateSerials"
         ]
       },
       "Recommendation": {

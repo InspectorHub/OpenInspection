@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Button } from "@core/shared-ui";
 import type { ItemAttribute } from "../../shared/types";
 import {
@@ -45,7 +45,9 @@ export interface NameplateConfirmSheetProps {
   photoOrder?: string[];
   /** Recall tier for a model/serial variant, when the host probed it:
    *  an uncertain character that changes the tier is asked about. */
-  recallTier?: (variant: { brand: string; model: string; serial: string }) => string | undefined;
+  recallTier?: (variant: {
+    brand: string; model: string; serial: string; equipmentType?: string;
+  }) => string | undefined;
   /** False when the host cannot add new attributes: Also rows are then
    *  shown disabled with the reason, never silently dropped on Fill in. */
   addAttributesAvailable?: boolean;
@@ -59,7 +61,9 @@ export interface NameplateConfirmSheetProps {
     itemFromTemplate: boolean;
   };
   onSelectPlate?: (plateId: string) => void;
-  onConfirm: (plan: NameplateApplyPlan, plate: PlateReading) => void;
+  /** Resolves false when the plan did not land: the sheet stays open
+   *  and Fill in re-arms. Void reads as landed. */
+  onConfirm: (plan: NameplateApplyPlan, plate: PlateReading) => Promise<boolean> | boolean | void;
   onCancel: () => void;
 }
 
@@ -113,6 +117,10 @@ export function NameplateConfirmSheet(props: NameplateConfirmSheetProps) {
   const [chosenYears, setChosenYears] = useState<Record<string, number>>({});
   const [addToTemplate, setAddToTemplate] = useState(NAMEPLATE_TEMPLATE_DEFAULT);
   const [copied, setCopied] = useState(false);
+  // Same-frame duplicate-submit latch: two taps in one frame meet the
+  // ref before any render could disable the button.
+  const confirming = useRef(false);
+  const [confirmPending, setConfirmPending] = useState(false);
 
   if (!plate || !sheet) {
     const photoOrder = [...(props.photoOrder ?? [])];
@@ -159,14 +167,23 @@ export function NameplateConfirmSheet(props: NameplateConfirmSheetProps) {
     equipmentType: plate.fields.equipmentType?.value,
     ...(props.recallTier ? { recallTier: props.recallTier } : {}),
   });
+  // Overrides are keyed per plate: row ids repeat across plates, and a
+  // checkbox or year chosen for one plate must not carry to another.
+  // Switching back keeps that plate's own choices.
+  const rowKey = (rowId: string) => `${plate.plateId}:${rowId}`;
   const checkedFill = new Set(
-    sheet.fillRows.filter((row) => fillOverrides[row.id] ?? row.checked).map((row) => row.id),
+    sheet.fillRows.filter((row) => fillOverrides[rowKey(row.id)] ?? row.checked).map((row) => row.id),
   );
   const checkedAlso = new Set(
     props.addAttributesAvailable === false
       ? []
-      : sheet.alsoRows.filter((row) => alsoOverrides[row.id] ?? row.checked).map((row) => row.id),
+      : sheet.alsoRows.filter((row) => alsoOverrides[rowKey(row.id)] ?? row.checked).map((row) => row.id),
   );
+  const chosenYearsForPlate: Record<string, number> = {};
+  for (const row of sheet.fillRows) {
+    const year = chosenYears[rowKey(row.id)];
+    if (year !== undefined) chosenYearsForPlate[row.id] = year;
+  }
   const showTemplateToggle = props.templateEligibility
     ? canAlsoAddToTemplate(props.templateEligibility)
     : false;
@@ -231,14 +248,14 @@ export function NameplateConfirmSheet(props: NameplateConfirmSheetProps) {
               type="checkbox"
               className="h-4 w-4 text-ih-primary focus:ring-ih-primary/30"
               checked={checkedFill.has(row.id)}
-              disabled={Boolean(row.yearChoices) && !chosenYears[row.id]}
-              onChange={(event) => setFillOverrides((prev) => ({ ...prev, [row.id]: event.target.checked }))}
+              disabled={Boolean(row.yearChoices) && !chosenYearsForPlate[row.id]}
+              onChange={(event) => setFillOverrides((prev) => ({ ...prev, [rowKey(row.id)]: event.target.checked }))}
             />
             <span>
               {row.attributeName}:{" "}
               <strong>
                 {row.yearChoices
-                  ? chosenYears[row.id] ?? ""
+                  ? chosenYearsForPlate[row.id] ?? ""
                   : <MarkedValue value={row.newValue} indices={row.uncertainIndices} />}
               </strong>
               {row.sameValue && (
@@ -258,8 +275,8 @@ export function NameplateConfirmSheet(props: NameplateConfirmSheetProps) {
                     size="sm"
                     className="min-h-11"
                     onClick={() => {
-                      setChosenYears((prev) => ({ ...prev, [row.id]: year }));
-                      setFillOverrides((prev) => ({ ...prev, [row.id]: true }));
+                      setChosenYears((prev) => ({ ...prev, [rowKey(row.id)]: year }));
+                      setFillOverrides((prev) => ({ ...prev, [rowKey(row.id)]: true }));
                     }}
                   >
                     {year}
@@ -288,7 +305,7 @@ export function NameplateConfirmSheet(props: NameplateConfirmSheetProps) {
                 className="h-4 w-4 text-ih-primary focus:ring-ih-primary/30"
                 disabled={props.addAttributesAvailable === false}
                 checked={props.addAttributesAvailable !== false && checkedAlso.has(row.id)}
-                onChange={(event) => setAlsoOverrides((prev) => ({ ...prev, [row.id]: event.target.checked }))}
+                onChange={(event) => setAlsoOverrides((prev) => ({ ...prev, [rowKey(row.id)]: event.target.checked }))}
               />
               <span>
                 {row.label}: <strong>{row.value}</strong>
@@ -315,18 +332,39 @@ export function NameplateConfirmSheet(props: NameplateConfirmSheetProps) {
           variant="primary"
           size="sm"
           className="min-h-11"
-          onClick={() => props.onConfirm(
-            buildApplyPlan({
-              plate,
-              fillRows: sheet.fillRows,
-              alsoRows: sheet.alsoRows,
-              checkedFillIds: checkedFill,
-              checkedAlsoIds: checkedAlso,
-              chosenYears,
-              addToTemplate,
-            }),
-            plate,
-          )}
+          pending={confirmPending}
+          onClick={() => {
+            if (confirming.current) return;
+            confirming.current = true;
+            setConfirmPending(true);
+            const release = () => {
+              confirming.current = false;
+              setConfirmPending(false);
+            };
+            try {
+              const result = props.onConfirm(
+                buildApplyPlan({
+                  plate,
+                  fillRows: sheet.fillRows,
+                  alsoRows: sheet.alsoRows,
+                  checkedFillIds: checkedFill,
+                  checkedAlsoIds: checkedAlso,
+                  chosenYears: chosenYearsForPlate,
+                  addToTemplate,
+                }),
+                plate,
+              );
+              if (result instanceof Promise) {
+                void result.then((landed) => {
+                  if (landed === false) release();
+                }, release);
+              } else if (result === false) {
+                release();
+              }
+            } catch {
+              release();
+            }
+          }}
         >
           {m.editor_nameplate_fill_in()}
         </Button>

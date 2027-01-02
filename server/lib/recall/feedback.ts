@@ -78,10 +78,12 @@ function summarizeNotAMatch(
 export async function notAMatchSummary(
     db: AppDrizzle, tenantId: string, limit = 500,
 ): Promise<NotAMatchSummaryRow[]> {
+    // Aggregate every row first, then cap the summary: limiting the row
+    // read would silently undercount dismissals once a workspace passes
+    // the cap, and the counts are the signal this surface exists for.
     const rows = await db.select().from(recallMatchFeedback)
         .where(eq(recallMatchFeedback.tenantId, tenantId))
-        .orderBy(desc(recallMatchFeedback.createdAt))
-        .limit(limit);
+        .orderBy(desc(recallMatchFeedback.createdAt));
     const noticeIds = [...new Set(rows.map((r) => r.noticeId))];
     const titles = new Map<string, string>();
     for (let start = 0; start < noticeIds.length; start += 90) {
@@ -90,5 +92,5 @@ export async function notAMatchSummary(
             .where(inArray(recalls.id, noticeIds.slice(start, start + 90)));
         for (const notice of notices) titles.set(notice.id, notice.title);
     }
-    return summarizeNotAMatch(rows, titles);
+    return summarizeNotAMatch(rows, titles).slice(0, limit);
 }

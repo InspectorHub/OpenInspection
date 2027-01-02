@@ -17,29 +17,37 @@ import {
     type RecallCheckMetadataRow, type RecallCheckTier,
 } from '../db/schema/recall';
 import type { AppDrizzle } from '../route-helpers';
-import { normalizeBrand, normalizeModel, normalizeSerial } from './normalize';
+import {
+    normalizeBrand, normalizeFuel, normalizeModel, normalizeSerial,
+} from './normalize';
+import { equipmentItemKey } from './equipment-items';
 import type { EquipmentItem } from './equipment-items';
 import type { RecallCheckInput, RecallCheckResult } from './match';
 
 /**
- * Canonical input string the hash covers: normalized brand/model/serial.
+ * Canonical input string the hash covers: normalized brand/model/serial
+ * and fuel. Fuel is in because the matcher excludes notices by it — a
+ * fuel edit changes the answer, so the old check must not count.
  * Equipment type and manufacture year are deliberately excluded — filling
  * in the year (the panel's own Use-year tap) must not invalidate a check,
  * the same rule the panel's session cache uses.
  */
 function canonicalCheckInput(input: {
-    brand: string; model: string; serial?: string | undefined;
+    brand: string; model: string;
+    serial?: string | undefined; fuel?: string | undefined;
 }): string {
     return [
         normalizeBrand(input.brand),
         normalizeModel(input.model),
         input.serial ? normalizeSerial(input.serial) : '',
+        normalizeFuel(input.fuel) ?? '',
     ].join('|');
 }
 
 /** SHA-256 hex of the canonical input. */
 export async function hashCheckInput(input: {
-    brand: string; model: string; serial?: string | undefined;
+    brand: string; model: string;
+    serial?: string | undefined; fuel?: string | undefined;
 }): Promise<string> {
     const bytes = new TextEncoder().encode(canonicalCheckInput(input));
     const digest = await crypto.subtle.digest('SHA-256', bytes);
@@ -52,6 +60,8 @@ export interface CheckContext {
     unitId?: string | undefined;
     sectionId: string;
     itemId: string;
+    /** Equipment unit group label ("Condenser"); absent = unprefixed fields. */
+    group?: string | undefined;
 }
 
 /**
@@ -70,13 +80,15 @@ export async function recordCheckMetadata(
 ): Promise<void> {
     if (result.tier === 'unavailable') return;
     const unitId = context.unitId || '_default';
+    const groupKey = (context.group ?? '').trim().toLowerCase();
     const row = {
-        id: `${tenantId}:${context.inspectionId}:${unitId}:${context.sectionId}:${context.itemId}`,
+        id: `${tenantId}:${context.inspectionId}:${unitId}:${context.sectionId}:${context.itemId}:${groupKey}`,
         tenantId,
         inspectionId: context.inspectionId,
         unitId,
         sectionId: context.sectionId,
         itemId: context.itemId,
+        groupKey,
         tier: result.tier as RecallCheckTier,
         dataAsOf: result.dataAsOf ? new Date(result.dataAsOf) : null,
         inputHash: await hashCheckInput(input),
@@ -91,7 +103,7 @@ export async function recordCheckMetadata(
         target: [
             recallCheckMetadata.tenantId, recallCheckMetadata.inspectionId,
             recallCheckMetadata.unitId, recallCheckMetadata.sectionId,
-            recallCheckMetadata.itemId,
+            recallCheckMetadata.itemId, recallCheckMetadata.groupKey,
         ],
         set: update,
     });
@@ -108,8 +120,10 @@ async function readCheckMetadata(
 }
 
 interface EquipmentReadinessItem {
+    unitId: string;
     sectionId: string;
     itemId: string;
+    group?: string;
     itemLabel: string;
     brand: string;
     model: string;
@@ -137,18 +151,23 @@ function equipmentRecallReadiness(
     items: readonly EquipmentItem[],
     metadata: readonly RecallCheckMetadataRow[],
     inputHashes: ReadonlyMap<string, string>,
-    unitId = '_default',
 ): EquipmentRecallReadiness {
-    const byItem = new Map(metadata
-        .filter((row) => row.unitId === unitId)
-        .map((row) => [`${row.sectionId}:${row.itemId}`, row]));
+    const byItem = new Map(metadata.map((row) => [
+        equipmentItemKey({
+            unitId: row.unitId, sectionId: row.sectionId,
+            itemId: row.itemId, group: row.groupKey,
+        }),
+        row,
+    ]));
     const unchecked: EquipmentReadinessItem[] = [];
     let checkedCount = 0;
     for (const item of items) {
-        const key = `${item.sectionId}:${item.itemId}`;
+        const key = equipmentItemKey(item);
         const row = byItem.get(key);
         const base = {
+            unitId: item.unitId,
             sectionId: item.sectionId, itemId: item.itemId,
+            ...(item.group ? { group: item.group } : {}),
             itemLabel: item.itemLabel, brand: item.brand, model: item.model,
         };
         if (!row) {
@@ -175,7 +194,7 @@ export async function recallReadinessForInspection(
     const metadata = await readCheckMetadata(db, tenantId, inspectionId);
     const hashes = new Map<string, string>();
     for (const item of items) {
-        hashes.set(`${item.sectionId}:${item.itemId}`, await hashCheckInput(item));
+        hashes.set(equipmentItemKey(item), await hashCheckInput(item));
     }
     return equipmentRecallReadiness(items, metadata, hashes);
 }

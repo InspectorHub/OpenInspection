@@ -14,38 +14,56 @@ import { normalizeModel } from './normalize';
 import { extractModels, type ExtractedModel } from './extract';
 import { extractSerialScope, type SerialScope } from './serial-scope';
 
-/** Decode the small entity set detail pages actually use. */
+/** Decode the small entity set detail pages actually use, in one pass:
+ * `&amp;lt;` is the literal text `&lt;`, never a second decoding. */
 function decodeEntities(text: string): string {
-    return text
-        .replace(/&nbsp;/gi, ' ')
-        .replace(/&amp;/gi, '&')
-        .replace(/&lt;/gi, '<')
-        .replace(/&gt;/gi, '>')
-        .replace(/&quot;/gi, '"')
-        .replace(/&#0?39;|&apos;/gi, "'")
-        .replace(/&#(\d+);/g, (_, code: string) => String.fromCodePoint(Number(code)));
+    const named: Record<string, string> = {
+        nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '"', apos: "'",
+    };
+    return text.replace(
+        /&(#\d+|#x[0-9a-f]+|nbsp|amp|lt|gt|quot|apos);/gi,
+        (whole, body: string) => {
+            if (body.startsWith('#')) {
+                const code = body[1] === 'x' || body[1] === 'X'
+                    ? Number.parseInt(body.slice(2), 16)
+                    : Number(body.slice(1));
+                return Number.isInteger(code) && code >= 0 && code <= 0x10ffff
+                    ? String.fromCodePoint(code) : whole;
+            }
+            return named[body.toLowerCase()] ?? whole;
+        },
+    );
 }
 
 /** HTML to readable text: tags become spaces, scripts/styles drop out. */
 function hcHtmlToText(html: string): string {
     return decodeEntities(html
-        .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-        .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+        .replace(/<script\b[^>]*>[\s\S]*?(?:<\/script\s*>|$)/gi, ' ')
+        .replace(/<style\b[^>]*>[\s\S]*?(?:<\/style\s*>|$)/gi, ' ')
         .replace(/<[^>]+>/g, ' '))
         .replace(/\s+/g, ' ')
         .trim();
 }
 
-interface HcTableRow { cells: string[] }
+interface HcTableRow { cells: string[]; table: number }
 
-/** Every table row on the page, cells as plain text. */
+/**
+ * Every table row on the page, cells as plain text, tagged with the
+ * table it came from: a header from one table must never govern the
+ * rows of the next, or an unrelated table invents models and ranges.
+ */
 function tableRows(html: string): HcTableRow[] {
+    const tables = [...html.matchAll(/<table\b[^>]*>([\s\S]*?)<\/table\s*>/gi)]
+        .map((m) => m[1]);
+    const segments = tables.length > 0 ? tables : [html];
     const rows: HcTableRow[] = [];
-    for (const rowMatch of html.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)) {
-        const cells = [...rowMatch[1].matchAll(/<t[hd][^>]*>([\s\S]*?)<\/t[hd]>/gi)]
-            .map((cell) => hcHtmlToText(cell[1]));
-        if (cells.length > 0) rows.push({ cells });
-    }
+    segments.forEach((segment, table) => {
+        for (const rowMatch of segment.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr\s*>/gi)) {
+            const cells = [...rowMatch[1].matchAll(/<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]\s*>/gi)]
+                .map((cell) => hcHtmlToText(cell[1]));
+            if (cells.length > 0) rows.push({ cells, table });
+        }
+    });
     return rows;
 }
 
@@ -102,12 +120,27 @@ export function parseHcDetailHtml(html: string): HcDetailParse {
 
     const models = new Map<string, ExtractedModel>();
     const brandNames = new Set<string>();
-    const serialRanges: Array<{ from: string; to: string }> = [];
-    let serialUnparsed = false;
+    // Serial scope per model row: a range stated for one model must
+    // never confirm another. `unrestricted` survives only when every
+    // row for the model states no restriction (All / N/A / None).
+    const modelScopes = new Map<string, {
+        ranges: Array<{ from: string; to: string }>;
+        unrestricted: boolean;
+        unparsed: boolean;
+        sawRow: boolean;
+    }>();
+    // A serial restriction on a row naming no plausible model cannot be
+    // attributed: it downgrades the whole notice, never a guessed model.
+    let unattributableSerial = false;
     let sawSerialColumn = false;
 
     let header: { brand: number; model: number; serial: number } | null = null;
+    let headerTable = -1;
     for (const row of rows) {
+        if (row.table !== headerTable) {
+            header = null;
+            headerTable = row.table;
+        }
         const lower = row.cells.map((c) => c.toLowerCase());
         const modelCol = lower.findIndex((c) => /\bmodel\b/.test(c));
         if (modelCol >= 0 && lower.some((c) => /\b(brand|serial|upc|product)\b/.test(c))) {
@@ -121,6 +154,7 @@ export function parseHcDetailHtml(html: string): HcDetailParse {
         }
         if (!header) continue;
         const modelCell = row.cells[header.model] ?? '';
+        const rowModels: string[] = [];
         // A model cell may list several models; split like prose lists.
         for (const token of modelCell.split(/[,;]|\band\b/i)) {
             const raw = token.trim().replace(/^[("“']+|[)"”'.,;:]+$/g, '');
@@ -129,30 +163,51 @@ export function parseHcDetailHtml(html: string): HcDetailParse {
             if (!models.has(normalized)) {
                 models.set(normalized, { raw, normalized, kind: 'exact' });
             }
+            if (!rowModels.includes(normalized)) rowModels.push(normalized);
         }
         if (header.brand >= 0) {
             const brand = (row.cells[header.brand] ?? '').trim();
             if (brand && brand.length <= 80) brandNames.add(brand);
         }
-        if (header.serial >= 0) {
-            const serialCell = (row.cells[header.serial] ?? '').trim();
-            if (serialCell && !/^(all|n\/?a|none|-)$/i.test(serialCell)) {
-                const range = serialCell.match(
-                    /^([A-Za-z0-9][A-Za-z0-9-]*)\s*(?:to|through|–|—|-)\s*([A-Za-z0-9][A-Za-z0-9-]*)$/i,
-                );
-                if (range) {
-                    const from = normalizeModel(range[1]);
-                    const to = normalizeModel(range[2]);
-                    if (from && to && from <= to) serialRanges.push({ from, to });
-                    else serialUnparsed = true;
-                } else if (/^[A-Za-z0-9][A-Za-z0-9-]*$/.test(serialCell)) {
-                    const serial = normalizeModel(serialCell);
-                    serialRanges.push({ from: serial, to: serial });
-                } else {
-                    // A list, a prefix statement, prose — shapes this parser
-                    // does not claim to understand.
-                    serialUnparsed = true;
-                }
+        if (header.serial < 0) continue;
+        const serialCell = (row.cells[header.serial] ?? '').trim();
+        // Classify the cell: explicit no-restriction, a range, one
+        // listed serial, or a shape this parser does not claim to
+        // understand. An empty cell states nothing, so it is unparsed
+        // for its models rather than unrestricted.
+        let cell: 'unrestricted' | 'unparsed'
+            | { from: string; to: string } = 'unparsed';
+        if (/^(all|n\/?a|none|-)$/i.test(serialCell)) {
+            cell = 'unrestricted';
+        } else if (serialCell) {
+            const range = serialCell.match(
+                /^([A-Za-z0-9][A-Za-z0-9-]*)\s*(?:to|through|–|—|-)\s*([A-Za-z0-9][A-Za-z0-9-]*)$/i,
+            );
+            if (range) {
+                const from = normalizeModel(range[1]);
+                const to = normalizeModel(range[2]);
+                if (from && to && from <= to) cell = { from, to };
+            } else if (/^[A-Za-z0-9][A-Za-z0-9-]*$/.test(serialCell)) {
+                const serial = normalizeModel(serialCell);
+                cell = { from: serial, to: serial };
+            }
+        }
+        if (rowModels.length === 0) {
+            if (cell !== 'unrestricted') unattributableSerial = true;
+            continue;
+        }
+        for (const normalized of rowModels) {
+            let scope = modelScopes.get(normalized);
+            if (!scope) {
+                scope = { ranges: [], unrestricted: true, unparsed: false, sawRow: false };
+                modelScopes.set(normalized, scope);
+            }
+            scope.sawRow = true;
+            if (cell === 'unrestricted') continue;
+            scope.unrestricted = false;
+            if (cell === 'unparsed') scope.unparsed = true;
+            else if (!scope.ranges.some((r) => r.from === cell.from && r.to === cell.to)) {
+                scope.ranges.push(cell);
             }
         }
     }
@@ -165,32 +220,76 @@ export function parseHcDetailHtml(html: string): HcDetailParse {
     }
 
     const proseScope = extractSerialScope(text);
-    // When the table supplied the models, its serial column is the serial
-    // authority: prose extraction over the flattened page would read the
-    // table headers themselves as an unparsed restriction and downgrade
-    // every table notice to possible. Manufacture windows still come from
-    // prose; serial ranges come from the column alone.
-    const serialScope: SerialScope = models.size === 0
-        ? { ...EMPTY_SCOPE, unparsedSerialScope: true }
-        : tableModels > 0
+    const manufacture = {
+        manufactureFrom: proseScope.manufactureFrom,
+        manufactureTo: proseScope.manufactureTo,
+        ...(proseScope.manufactureWindows
+            ? { manufactureWindows: proseScope.manufactureWindows } : {}),
+        ...(proseScope.statedManufactureWindowCount
             ? {
-                serialRanges,
-                serialPrefixes: [],
-                serialSuffixes: [],
-                manufactureFrom: proseScope.manufactureFrom,
-                manufactureTo: proseScope.manufactureTo,
-                ...(proseScope.manufactureWindows
-                    ? { manufactureWindows: proseScope.manufactureWindows } : {}),
-                ...(proseScope.statedManufactureWindowCount
-                    ? {
-                        statedManufactureWindowCount:
-                            proseScope.statedManufactureWindowCount,
-                    } : {}),
-                unrestricted: !sawSerialColumn,
-                unparsedSerialScope: serialUnparsed
-                    || (sawSerialColumn && serialRanges.length === 0),
+                statedManufactureWindowCount:
+                    proseScope.statedManufactureWindowCount,
+            } : {}),
+    };
+    // When the table supplied the models and a serial column, the column
+    // is the serial authority, kept per model: prose extraction over the
+    // flattened page would read the table headers themselves as an
+    // unparsed restriction. Without a serial column the prose serial
+    // scope is the only statement there is, so it is kept whole —
+    // dropping it would call a prose-restricted notice unrestricted.
+    let serialScope: SerialScope;
+    if (models.size === 0) {
+        serialScope = { ...EMPTY_SCOPE, unparsedSerialScope: true };
+    } else if (tableModels > 0 && sawSerialColumn) {
+        const perModel: NonNullable<SerialScope['modelSerialScopes']> = {};
+        const unionRanges: Array<{ from: string; to: string }> = [];
+        for (const [normalized, scope] of modelScopes) {
+            perModel[normalized] = {
+                ranges: scope.ranges,
+                unrestricted: scope.unrestricted && !scope.unparsed,
+                unparsed: scope.unparsed,
+            };
+            for (const range of scope.ranges) {
+                if (!unionRanges.some((r) => r.from === range.from && r.to === range.to)) {
+                    unionRanges.push(range);
+                }
             }
-            : proseScope;
+        }
+        // A table model with no serial row at all (its rows sat under a
+        // header without a serial column) states nothing: unparsed.
+        for (const normalized of models.keys()) {
+            if (!perModel[normalized]) {
+                perModel[normalized] = { ranges: [], unrestricted: false, unparsed: true };
+            }
+        }
+        serialScope = {
+            serialRanges: unionRanges,
+            serialPrefixes: [],
+            serialSuffixes: [],
+            ...manufacture,
+            modelSerialScopes: perModel,
+            unrestricted: Object.values(perModel).every((s) => s.unrestricted),
+            unparsedSerialScope: unattributableSerial,
+        };
+    } else if (tableModels > 0) {
+        const proseHasSerial = proseScope.serialRanges.length > 0
+            || proseScope.serialPrefixes.length > 0
+            || (proseScope.serialPrefixRanges?.length ?? 0) > 0
+            || proseScope.serialSuffixes.length > 0;
+        serialScope = {
+            serialRanges: proseScope.serialRanges,
+            serialPrefixes: proseScope.serialPrefixes,
+            ...(proseScope.serialPrefixRanges
+                ? { serialPrefixRanges: proseScope.serialPrefixRanges } : {}),
+            serialSuffixes: proseScope.serialSuffixes,
+            ...manufacture,
+            unrestricted: proseScope.unrestricted
+                || (!proseHasSerial && !proseScope.unparsedSerialScope),
+            unparsedSerialScope: proseScope.unparsedSerialScope,
+        };
+    } else {
+        serialScope = proseScope;
+    }
 
     const raMatch = text.match(/\bRA-\d{4,}\b/i);
     return {

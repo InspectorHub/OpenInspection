@@ -233,6 +233,8 @@ export const recallCheckMetadata = sqliteTable('recall_check_metadata', {
     unitId: text('unit_id').notNull().default('_default'),
     sectionId: text('section_id').notNull(),
     itemId: text('item_id').notNull(),
+    /** Equipment unit group within the item ("condenser"), lowercased; '' for unprefixed fields. */
+    groupKey: text('group_key').notNull().default(''),
     tier: text('tier', { enum: RECALL_CHECK_TIERS }).notNull(),
     /** Library data date the check answered from. */
     dataAsOf: integer('data_as_of', { mode: 'timestamp_ms' }),
@@ -243,7 +245,7 @@ export const recallCheckMetadata = sqliteTable('recall_check_metadata', {
     updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
 }, (t) => [
     uniqueIndex('uq_recall_check_metadata_item')
-        .on(t.tenantId, t.inspectionId, t.unitId, t.sectionId, t.itemId),
+        .on(t.tenantId, t.inspectionId, t.unitId, t.sectionId, t.itemId, t.groupKey),
     index('idx_recall_check_metadata_tenant_inspection').on(t.tenantId, t.inspectionId),
     index('idx_recall_check_metadata_tenant_id').on(t.tenantId, t.id),
 ]);
@@ -262,6 +264,8 @@ export const recallMonitorAlerts = sqliteTable('recall_monitor_alerts', {
     unitId: text('unit_id').notNull().default('_default'),
     sectionId: text('section_id').notNull(),
     itemId: text('item_id').notNull(),
+    /** Equipment unit group within the item ("condenser"), lowercased; '' for unprefixed fields. */
+    groupKey: text('group_key').notNull().default(''),
     itemLabel: text('item_label').notNull(),
     recallId: text('recall_id').notNull(),
     level: text('level', { enum: ['recall', 'possible'] }).notNull(),
@@ -269,7 +273,7 @@ export const recallMonitorAlerts = sqliteTable('recall_monitor_alerts', {
     createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
 }, (t) => [
     uniqueIndex('uq_recall_monitor_alert_item_notice')
-        .on(t.tenantId, t.inspectionId, t.unitId, t.sectionId, t.itemId, t.recallId),
+        .on(t.tenantId, t.inspectionId, t.unitId, t.sectionId, t.itemId, t.groupKey, t.recallId),
     index('idx_recall_monitor_alerts_pending').on(t.level, t.notifiedAt),
     index('idx_recall_monitor_alerts_tenant').on(t.tenantId, t.createdAt),
     index('idx_recall_monitor_alerts_tenant_id').on(t.tenantId, t.id),
@@ -285,6 +289,18 @@ export const recallMonitorState = sqliteTable('recall_monitor_state', {
     id: text('id').primaryKey(),
     /** Last published-inspection id scanned; null restarts from the beginning. */
     cursorInspectionId: text('cursor_inspection_id'),
+    /**
+     * Equipment identity (`unit:section:item:group`) last scanned inside
+     * `cursorInspectionId` when a chunk's item budget ran out mid-inspection;
+     * null resumes at the next inspection.
+     */
+    cursorEquipmentKey: text('cursor_equipment_key'),
+    /**
+     * Newest library sync success the current/last sweep started from. A
+     * later sync success makes a fresh sweep due, so monitoring follows the
+     * library instead of a fixed clock time.
+     */
+    librarySyncedAt: integer('library_synced_at', { mode: 'timestamp_ms' }),
     lastRunAt: integer('last_run_at', { mode: 'timestamp_ms' }),
     lastDigestAt: integer('last_digest_at', { mode: 'timestamp_ms' }),
     updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),

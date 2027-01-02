@@ -20,7 +20,12 @@ export interface CommentFeatureDeps {
     callGemini: <A>(
         prompt: VersionedPrompt<A>, args: A,
     ) => Promise<{ text: string; aiCallId: string }>;
-    hasApiKey: () => boolean;
+    /**
+     * Whether the credential the resolver selected can run a call —
+     * the tenant's own key OR a managed one. Asking only about the
+     * tenant key refused managed deployments before the funnel ran.
+     */
+    hasSelectedCredential: () => boolean;
     isDevMode: () => boolean;
     assertConfigured: () => void;
 }
@@ -39,7 +44,7 @@ export async function rewriteCommentWith(
 deps: CommentFeatureDeps,
 input: RewriteCommentPromptArgs,
 ): Promise<{ rewritten: string; aiCallId: string | null }> {
-    if (!deps.hasApiKey()) {
+    if (!deps.hasSelectedCredential()) {
         // Dev-mock instead of throwing on a deployment that offers it.
         if (deps.isDevMode()) {
             return { rewritten: devRewrittenComment(input.originalComment, input.instruction), aiCallId: null };
@@ -66,7 +71,7 @@ export async function suggestCommentWith(
 deps: CommentFeatureDeps,
 params: SuggestCommentPromptArgs,
 ): Promise<{ suggestions: string[]; aiCallId: string | null }> {
-    if (!deps.hasApiKey()) {
+    if (!deps.hasSelectedCredential()) {
         // Dev-mode mock so local development can exercise the full Suggest
         // flow without spending anyone's provider allowance.
         if (deps.isDevMode()) {
@@ -90,7 +95,14 @@ params: SuggestCommentPromptArgs,
         // call still exists; what does not exist is any text a person could
         // have reviewed, and this method's contract is about the latter.
         if (!match) return { suggestions: [], aiCallId: null };
-        return { suggestions: JSON.parse(match[0]) as string[], aiCallId };
+        // The model's JSON is untrusted shape: anything but an array of
+        // strings is no usable suggestion text, so no id either.
+        const parsed: unknown = JSON.parse(match[0]);
+        if (!Array.isArray(parsed)
+            || !parsed.every((entry) => typeof entry === 'string')) {
+            return { suggestions: [], aiCallId: null };
+        }
+        return { suggestions: parsed, aiCallId };
     } catch (err) {
         // Same rule as `assertConfigured` above, applied to the two
         // refusals that can only be raised from INSIDE this try: the

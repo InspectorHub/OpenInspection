@@ -98,7 +98,7 @@ export const CRON_JOBS: CronJob[] = [
     // Added after the CPSC sync: the Health Canada source into the same
     // library, same slot and chunk discipline, its own state row.
     healthCanadaSyncJob,
-    // Added last: monitoring runs after both syncs so an overnight notice
-    // alerts the same morning; definite recalls notify, possibles digest.
+    // Added last: monitoring probes on the tick and sweeps after a sync
+    // lands; definite recalls notify, possibles digest.
     recallMonitorJob,
 ];

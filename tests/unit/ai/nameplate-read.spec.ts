@@ -115,6 +115,33 @@ describe('nameplate reading — request and parse', () => {
             ['p1'],
         );
         expect(stray[0].photoIds).toEqual(['p1']);
+        // With two photos and one valid number, the invalid one is
+        // dropped rather than widening the plate to both photos.
+        const mixed = parseNameplateReadResponse(
+            JSON.stringify({ plates: [{ photoNumbers: [2, 9], fields: { brand: { value: 'GE', confidence: 'high' } } }] }),
+            ['p1', 'p2'],
+        );
+        expect(mixed[0].photoIds).toEqual(['p2']);
+    });
+
+    it('uncertain reads are normalized to the character actually read', () => {
+        const plates = parseNameplateReadResponse(JSON.stringify({
+            plates: [{
+                photoNumbers: [1],
+                fields: {
+                    serial: {
+                        value: 'A2C', confidence: 'medium',
+                        uncertain: [
+                            { index: 1, read: 'Z', alternatives: ['2', 'Z', '2'] },
+                            { index: 1, read: 'Z', alternatives: ['7'] },
+                        ],
+                    },
+                },
+            }],
+        }), ['p1']);
+        expect(plates[0].fields.serial?.uncertain).toEqual([
+            { index: 1, read: '2', alternatives: ['Z'] },
+        ]);
     });
 
     it('a successful read carries plates, provenance id and metering', async () => {
@@ -216,11 +243,21 @@ describe('vision wire shape (Gemini and OpenAI-compatible share the adapter)', (
         });
 
         fetchMock.mockResolvedValue(new Response(
-            JSON.stringify({ error: { message: 'nope' } }),
+            JSON.stringify({ error: { message: 'model m not found' } }),
             { status: 404 },
         ));
         expect(await testAiVisionCapability(input)).toMatchObject({
             ok: false, reason: 'unknown_model',
+        });
+
+        // A bare 400 that never mentions the model is a rejection, not
+        // proof the model name is wrong.
+        fetchMock.mockResolvedValue(new Response(
+            JSON.stringify({ error: { message: 'bad request' } }),
+            { status: 400 },
+        ));
+        expect(await testAiVisionCapability(input)).toMatchObject({
+            ok: false, reason: 'rejected',
         });
     });
 });

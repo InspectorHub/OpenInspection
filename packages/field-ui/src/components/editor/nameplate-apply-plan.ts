@@ -12,8 +12,9 @@ export interface NameplateApplyPlan {
   attributeWrites: Array<{
     attributeId: string;
     /** A number attribute is written as a number, never a numeric string
-     *  the attribute grid would render blank. */
-    value: string | number;
+     *  the attribute grid would render blank; a multi_select attribute
+     *  is written as the array its grid stores, never a bare scalar. */
+    value: string | number | string[];
     sourcePlateId: string;
   }>;
   newAttributes: Array<{ name: string; value: string }>;
@@ -40,9 +41,11 @@ export function buildApplyPlan(input: {
     const chosen = input.chosenYears?.[row.id];
     const raw = row.yearChoices ? (chosen ? String(chosen) : "") : row.newValue;
     if (!raw) continue;
-    const value = row.attributeType === "number" && Number.isFinite(Number(raw))
-      ? Number(raw)
-      : raw;
+    const value = row.attributeType === "multi_select"
+      ? [raw]
+      : row.attributeType === "number" && Number.isFinite(Number(raw))
+        ? Number(raw)
+        : raw;
     attributeWrites.push({ attributeId: row.attributeId, value, sourcePlateId: input.plate.plateId });
   }
   const newAttributes = input.alsoRows
@@ -67,7 +70,17 @@ export function provenanceFromPlan(
     next[write.attributeId] = {
       plateId: plate.plateId,
       plateLabel: plateLabel(plate),
-      value: String(write.value),
+      value: Array.isArray(write.value) ? write.value.join(", ") : String(write.value),
+    };
+  }
+  // New attributes have no id yet when the plate writes them; key their
+  // provenance by normalized name so a later plate replacing the value
+  // is still recognised as cross-plate once the attribute exists.
+  for (const added of plan.newAttributes) {
+    next[`name:${added.name.toLowerCase().replace(/[^a-z0-9]/g, "")}`] = {
+      plateId: plate.plateId,
+      plateLabel: plateLabel(plate),
+      value: added.value,
     };
   }
   return next;

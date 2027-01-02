@@ -32,7 +32,7 @@ export interface NameplateIdentifyPanelProps {
     isReinspection: boolean;
     itemFromTemplate: boolean;
   };
-  onItemAttribute?: (itemId: string, attributeId: string, value: string | number) => void;
+  onItemAttribute?: (itemId: string, attributeId: string, value: string | number | string[]) => void;
   /**
    * Add checked Also-on-the-plate rows as new attributes on the item
    * (and, when the toggle is on, blank on the template). Resolves false
@@ -73,10 +73,10 @@ export function useRecallTierProbe(
   const dataSource = useFieldDataSource();
   const resource = dataSource.resources.equipmentCheck;
   const [tiers, setTiers] = useState<Record<string, string>>({});
-  const keyOf = (brand: string, model: string, serial: string) =>
-    `${brand}|${model}|${serial}`.toLowerCase();
+  const keyOf = (brand: string, model: string, serial: string, equipmentType?: string) =>
+    `${brand}|${model}|${serial}|${equipmentType ?? ""}`.toLowerCase();
   const variantsKey = (plates ?? []).map((plate) =>
-    `${plate.plateId}:${plate.fields.model?.value ?? ""}:${plate.fields.serial?.value ?? ""}`,
+    `${plate.plateId}:${plate.fields.brand?.value ?? ""}:${plate.fields.model?.value ?? ""}:${plate.fields.serial?.value ?? ""}:${plate.fields.equipmentType?.value ?? ""}`,
   ).join(";");
   useEffect(() => {
     if (!resource || !plates || plates.length === 0) return;
@@ -87,25 +87,31 @@ export function useRecallTierProbe(
       const serial = plate.fields.serial?.value ?? "";
       if (!brand || !model) continue;
       const equipmentType = plate.fields.equipmentType?.value;
-      const add = (variantModel: string, variantSerial: string) => {
-        wanted.set(keyOf(brand, variantModel, variantSerial), {
-          brand, model: variantModel, serial: variantSerial,
-          ...(equipmentType ? { equipmentType } : {}),
-        });
+      const add = (variant: {
+        brand: string; model: string; serial: string; equipmentType?: string;
+      }) => {
+        wanted.set(
+          keyOf(variant.brand, variant.model, variant.serial, variant.equipmentType),
+          variant,
+        );
+      };
+      const baseVariant = {
+        brand, model, serial,
+        ...(equipmentType ? { equipmentType } : {}),
       };
       let hasUncertain = false;
-      for (const field of ["model", "serial"] as const) {
+      for (const field of ["brand", "model", "serial", "equipmentType"] as const) {
         const reading = plate.fields[field];
         for (const uncertain of reading?.uncertain ?? []) {
           hasUncertain = true;
           for (const alt of uncertain.alternatives) {
             const variant = reading!.value.slice(0, uncertain.index) + alt
               + reading!.value.slice(uncertain.index + 1);
-            add(field === "model" ? variant : model, field === "serial" ? variant : serial);
+            add({ ...baseVariant, [field]: variant });
           }
         }
       }
-      if (hasUncertain) add(model, serial);
+      if (hasUncertain) add(baseVariant);
     }
     if (wanted.size === 0) return;
     let cancelled = false;
@@ -118,7 +124,7 @@ export function useRecallTierProbe(
           ...(variant.equipmentType ? { equipmentType: variant.equipmentType } : {}),
         });
         return answer.ok
-          ? [keyOf(variant.brand, variant.model, variant.serial), answer.tier] as const
+          ? [keyOf(variant.brand, variant.model, variant.serial, variant.equipmentType), answer.tier] as const
           : null;
       } catch {
         return null;
@@ -133,8 +139,9 @@ export function useRecallTierProbe(
     // variantsKey captures the readings the probe answers for.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resource, variantsKey, fallbackBrand]);
-  return (variant: { brand: string; model: string; serial: string }) =>
-    tiers[keyOf(variant.brand, variant.model, variant.serial)];
+  return (variant: {
+    brand: string; model: string; serial: string; equipmentType?: string;
+  }) => tiers[keyOf(variant.brand, variant.model, variant.serial, variant.equipmentType)];
 }
 
 /**
@@ -147,6 +154,9 @@ export async function executePlan(
   props: NameplateIdentifyPanelProps,
   plan: NameplateApplyPlan,
 ): Promise<boolean> {
+  // Checked fill rows with nowhere to land are a failure, not a silent
+  // success: refuse before any write so the sheet stays open whole.
+  if (plan.attributeWrites.length > 0 && !props.onItemAttribute) return false;
   for (const write of plan.attributeWrites) {
     props.onItemAttribute?.(props.itemId, write.attributeId, write.value);
   }

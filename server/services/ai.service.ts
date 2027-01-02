@@ -122,6 +122,20 @@ export class AIService {
     }
 
     /**
+     * Whether the selected credential can run a call. The resolver only
+     * builds a provider when a credential was selected — the tenant's
+     * own key or a managed one — so a provider present is a credential
+     * present, and a managed deployment must not be refused for lacking
+     * a tenant key. The placeholder key still reads as no credential
+     * (the standalone dev-mock path), and a service constructed without
+     * a provider keeps the direct-construction reading of its key.
+     */
+    private hasSelectedCredential(): boolean {
+        if (!this.apiKey || this.apiKey.includes('your_api_key')) return false;
+        return this.provider ? true : this.hasApiKey();
+    }
+
+    /**
      * Fail closed when the SELECTED provider has no model or endpoint.
      *
      * Asked of the provider the resolver built, never of the deployment's
@@ -336,7 +350,7 @@ export class AIService {
     private commentDeps(): CommentFeatureDeps {
         return {
             callGemini: (prompt, args) => this.callGemini(prompt, args),
-            hasApiKey: () => this.hasApiKey(),
+            hasSelectedCredential: () => this.hasSelectedCredential(),
             isDevMode: () => this.isDevMode(),
             assertConfigured: () => this.assertConfigured(),
         };

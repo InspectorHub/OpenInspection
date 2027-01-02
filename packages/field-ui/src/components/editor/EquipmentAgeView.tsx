@@ -49,14 +49,15 @@ export function EquipmentAgeView({
   /** A month decoded but only the year has a field to land in. */
   monthNotStored?: boolean;
 }) {
-  const recordedCandidate =
-    recordedYear !== undefined && candidateYears.includes(recordedYear)
-      ? recordedYear
+  // Only a pick among the current candidates counts as chosen: a
+  // recorded year that happens to match a candidate is not a pick, and
+  // a pick from an earlier decode may no longer be a candidate at all.
+  const validPickedYear =
+    pickedYear !== undefined && candidateYears.includes(pickedYear)
+      ? pickedYear
       : undefined;
   const shownYear =
-    candidateYears.length === 1
-      ? candidateYears[0]
-      : (pickedYear ?? recordedCandidate);
+    candidateYears.length === 1 ? candidateYears[0] : validPickedYear;
   const shownCandidate = decode?.candidates.find((c) => c.year === shownYear);
   const otherYears = candidateYears.filter((year) => year !== shownYear);
   return (

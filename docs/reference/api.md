@@ -835,7 +835,7 @@ Delete a rating system. **Roles:** `owner`, `manager`
 ### Equipment recalls
 
 #### `POST /api/equipment/recall-check`
-Match a nameplate against the locally synced CPSC and Health Canada recall library (major appliances, HVAC, water heating). Joint recalls are reported once, and Health Canada answers carry the Open Government Licence – Canada attribution. The body carries the plate fields; an optional inspection-item `context` records check metadata (tier, data date, input hash — never the conclusion) for publish readiness. **Roles:** `owner`, `manager`, `inspector`
+Match a nameplate against the locally synced CPSC and Health Canada recall library (major appliances, HVAC, water heating). Joint recalls are reported once, and Health Canada answers carry the Open Government Licence – Canada attribution. The body carries the plate fields; an optional inspection-item `context` (`inspectionId`, `sectionId`, `itemId`, optional `unitId` and equipment `group` for multi-unit items) records check metadata (tier, data date, input hash — never the conclusion) for publish readiness. **Roles:** `owner`, `manager`, `inspector`
 
 **Request body:** `{ "brand": "GE", "model": "JP3030DJ4BB", "serial": "LT081200Q", "equipmentType": "range", "manufactureYear": 2022, "fuel": "Natural Gas" }` — `serial`, `equipmentType`, `manufactureYear` and `fuel` are optional. A notice naming a different fuel than the recorded one is excluded with that reason.
 
@@ -855,6 +855,10 @@ Which recorded equipment items were not (re)checked for recalls, plus serial num
 
 #### `POST /api/ai/nameplate-read`
 Transcribe equipment data plates from up to eight photos already stored on the named inspection. Photo keys must sit in that inspection's folder under the caller tenant; bytes are resolved server-side. Runs only on the workspace's own attested AI key (the managed source is refused for photo transcription), provenance-recorded and metered independently as nameplate work, on the optional vision model when set (blank inherits the text model). Nothing is saved; the transcription returns for human confirmation, or `ok: false` with a typed `reason` (`vision_unsupported`, `no_plate`, `failed`) and a sentence when no plate could be read. `vision_unsupported` means degrade to manual entry. **Roles:** `owner`, `manager`, `inspector` with the `editReports` capability
+
+**Request body:** `{ "inspectionId": "insp_123", "itemId": "hvac-1", "photoKeys": ["tenants/t1/inspections/insp_123/photos/p1.jpg"], "mode": "batch" }` — all four fields are required. `mode` is `batch` (the selected photos read together, at most eight keys) or `single` (exactly one key; more is rejected). `itemId` is context only; nothing is written to it.
+
+**Response:** `{ "success": true, "data": { "ok": true, "plates": [...], "error": null, "reason": null, "readAt": "2026-12-29T00:00:00.000Z", "aiCallId": "..." } }` — one plate entry per physical plate, with per-field readings (value, confidence, uncertain characters), extra printed ratings, and a printed manufacture date when the plate states one.
 
 #### `GET /api/admin/recall-sync/sources`
 Sync state per source (CPSC and Health Canada), with the Open Government Licence – Canada attribution for Health Canada, plus `feedback`: the workspace's not-a-match feedback aggregated per notice (the same list `GET /api/admin/recall-feedback` returns). **Roles:** `owner`, `manager`

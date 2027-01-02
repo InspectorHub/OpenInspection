@@ -176,8 +176,20 @@ export interface UncertainCharacterQuestion {
   decides: "year" | "recall";
 }
 
-function candidateYears(brand: string, model: string, serial: string, equipmentType?: string): string {
-  const result = decodeSerialAge({ brand, model, serial, ...(equipmentType ? { equipmentType } : {}) });
+interface DecodeInputs {
+  brand: string;
+  model: string;
+  serial: string;
+  fdNumber?: string;
+  equipmentType?: string;
+}
+
+function candidateYears(input: DecodeInputs): string {
+  const result = decodeSerialAge({
+    brand: input.brand, model: input.model, serial: input.serial,
+    ...(input.fdNumber ? { fdNumber: input.fdNumber } : {}),
+    ...(input.equipmentType ? { equipmentType: input.equipmentType } : {}),
+  });
   return [...new Set(result.candidates.map((c) => c.year))].sort((a, b) => a - b).join(",");
 }
 
@@ -185,36 +197,70 @@ function candidateYears(brand: string, model: string, serial: string, equipmentT
  * The uncertain characters worth interrupting for: only those whose
  * alternatives change a conclusion — the decoded year candidates, or the
  * recall tier (via the caller's tier probe, since matching lives with
- * the host). Every other low-confidence character is marked in its row
- * for checking against the photo, not turned into a question.
+ * the host). Every decoder input is probed (brand, model, serial, FD
+ * number, equipment type): a misread brand or FD digit decides the year
+ * as surely as a misread serial digit. Brand variants count only when
+ * the resolved brand came from the plate — a typed brand override means
+ * the plate's brand reading decides nothing. Every other
+ * low-confidence character is marked in its row for checking against
+ * the photo, not turned into a question.
  */
 export function uncertainCharacterQuestions(
   plate: PlateReading,
   options: {
     brand: string;
     equipmentType?: string;
-    /** Recall tier for a serial/model variant, when the host can answer. */
-    recallTier?: (variant: { brand: string; model: string; serial: string }) => string | undefined;
+    /** Recall tier for a variant, when the host can answer. */
+    recallTier?: (variant: {
+      brand: string; model: string; serial: string; equipmentType?: string;
+    }) => string | undefined;
   },
 ): UncertainCharacterQuestion[] {
   const questions: UncertainCharacterQuestion[] = [];
-  const model = plate.fields.model?.value ?? "";
-  const serial = plate.fields.serial?.value ?? "";
-  for (const field of ["serial", "model"] as const) {
+  const base: DecodeInputs = {
+    brand: options.brand,
+    model: plate.fields.model?.value ?? "",
+    serial: plate.fields.serial?.value ?? "",
+    ...(plate.fields.fdNumber?.value
+      ? { fdNumber: plate.fields.fdNumber.value } : {}),
+    ...(options.equipmentType
+      ? { equipmentType: options.equipmentType } : {}),
+  };
+  const baseYears = candidateYears(base);
+  const baseTier = options.recallTier?.({
+    brand: base.brand, model: base.model, serial: base.serial,
+    ...(base.equipmentType ? { equipmentType: base.equipmentType } : {}),
+  });
+  const plateBrand = plate.fields.brand?.value.trim() ?? "";
+  const brandFromPlate = plateBrand !== ""
+    && plateBrand.toLowerCase() === options.brand.trim().toLowerCase();
+  const fields = ["brand", "model", "serial", "fdNumber", "equipmentType"] as const;
+  for (const field of fields) {
+    if (field === "brand" && !brandFromPlate) continue;
     const reading = plate.fields[field];
     for (const uncertain of reading?.uncertain ?? []) {
       if (!reading || uncertain.index >= reading.value.length) continue;
       const variants = uncertain.alternatives.map((alt) =>
         reading.value.slice(0, uncertain.index) + alt + reading.value.slice(uncertain.index + 1));
-      const decidesYear = field === "serial" && variants.some((variant) =>
-        candidateYears(options.brand, model, variant, options.equipmentType)
-        !== candidateYears(options.brand, model, serial, options.equipmentType));
-      const decidesRecall = options.recallTier !== undefined && variants.some((variant) =>
-        options.recallTier?.({
-          brand: options.brand,
-          model: field === "model" ? variant : model,
-          serial: field === "serial" ? variant : serial,
-        }) !== options.recallTier?.({ brand: options.brand, model, serial }));
+      const variantInput = (variant: string): DecodeInputs => ({
+        ...base,
+        ...(field === "brand" ? { brand: variant } : {}),
+        ...(field === "model" ? { model: variant } : {}),
+        ...(field === "serial" ? { serial: variant } : {}),
+        ...(field === "fdNumber" ? { fdNumber: variant } : {}),
+        ...(field === "equipmentType" ? { equipmentType: variant } : {}),
+      });
+      const decidesYear = variants.some((variant) =>
+        candidateYears(variantInput(variant)) !== baseYears);
+      const decidesRecall = options.recallTier !== undefined
+        && variants.some((variant) => {
+          const input = variantInput(variant);
+          return options.recallTier?.({
+            brand: input.brand, model: input.model, serial: input.serial,
+            ...(input.equipmentType
+              ? { equipmentType: input.equipmentType } : {}),
+          }) !== baseTier;
+        });
       if (decidesYear || decidesRecall) {
         questions.push({
           field,
@@ -257,8 +303,6 @@ export {
   planIncrementalRead, applyIncrementalRead, removePhotosFromCache,
   readAgainPlan, rememberPlateSelection, enqueueNameplateRead,
   queueEntriesToStart, markQueueEntry, queueNotice,
-  type NameplatePhotoCandidate, type NameplatePhotoSelection,
-  type NameplateEntryAvailability, type NameplateReadCache,
-  type IncrementalReadPlan, type NameplateQueueStatus,
+  type NameplatePhotoCandidate, type NameplateReadCache,
   type NameplateQueueEntry,
 } from "./nameplate-read-state";

@@ -1,11 +1,14 @@
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, vi } from 'vitest';
 import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { join, relative, sep } from 'node:path';
 import { posture, type AiOutputClassification } from '../../../server/lib/ai/output-classification';
 import type { AiCredentialSource } from '../../../server/lib/ai/resolve-provider';
 import { PROVIDER_REJECTED_MESSAGE } from '../../../server/lib/ai/providers/openai-compatible';
-import { testAiConnection } from '../../../server/lib/ai/connection-test';
+import {
+    testAiConnection, testAiVisionCapability,
+} from '../../../server/lib/ai/connection-test';
+import { logger } from '../../../server/lib/logger';
 
 const ROOT = join(import.meta.dirname, '../../..');
 const read = (p: string) => readFileSync(join(ROOT, p), 'utf8');
@@ -238,5 +241,30 @@ describe('AI invariants that no refactor may quietly remove', () => {
         expect(output).toContain('ai-classification self-test');
         expect(output).toMatch(/positive control/i);
         expect(status).toBe(0);
+    });
+    it('the vision probe never echoes the provider body back or into logs', async () => {
+        const sentinel = 'SENTINEL-PROVIDER-BODY-9f3a';
+        const original = globalThis.fetch;
+        const logged: string[] = [];
+        const spy = vi.spyOn(logger, 'error').mockImplementation(
+            (...args: unknown[]) => { logged.push(JSON.stringify(args)); },
+        );
+        try {
+            globalThis.fetch = (async () => new Response(
+                JSON.stringify({ error: { message: `upstream exploded ${sentinel}` } }),
+                { status: 500 },
+            )) as typeof globalThis.fetch;
+            const result = await testAiVisionCapability({
+                baseUrl: 'https://api.example.test/v1', model: 'm', apiKey: 'k',
+            });
+            expect(result.ok).toBe(false);
+            expect(JSON.stringify(result)).not.toContain(sentinel);
+            expect(logged.join('\n')).not.toContain(sentinel);
+            // Positive control: the probe really did log its failure.
+            expect(logged.length).toBeGreaterThan(0);
+        } finally {
+            spy.mockRestore();
+            globalThis.fetch = original;
+        }
     });
 });

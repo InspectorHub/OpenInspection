@@ -313,7 +313,7 @@ export function normalizeFuel(raw: string | undefined | null): FuelKind | null {
 export function noticeFuels(title: string, productTexts: string[]): FuelKind[] {
     const text = [title, ...productTexts].join(' | ').toLowerCase();
     const fuels = new Set<FuelKind>();
-    if (/\bpropane\b|\blp gas\b/.test(text)) fuels.add('propane');
+    if (/\bpropane\b|\blpg\b|\blp\b|liquefied petroleum/.test(text)) fuels.add('propane');
     if (/natural gas/.test(text)) fuels.add('natural_gas');
     // A bare "gas" beside a specific gas is that specific gas, not a
     // second generic claim: "natural gas water heaters" must not read as
@@ -322,7 +322,7 @@ export function noticeFuels(title: string, productTexts: string[]): FuelKind[] {
         fuels.add('gas');
     }
     if (/\belectric\b/.test(text)) fuels.add('electric');
-    if (/\boil\b|kerosene/.test(text)) fuels.add('oil');
+    if (/\boil\b|kerosene|diesel/.test(text)) fuels.add('oil');
     if (/pellet/.test(text)) fuels.add('pellet');
     if (/wood[-\s]?(burning|stove|fired)/.test(text)) fuels.add('wood');
     return [...fuels];

@@ -135,9 +135,10 @@ app.openapi(getRecallSyncRoute, async (c) => {
 app.openapi(runRecallSyncRoute, async (c) => {
     const source: RecallSource = c.req.query('source') === 'health_canada'
         ? 'health_canada' : 'cpsc';
+    const db = getDrizzle(c);
     const result = source === 'health_canada'
-        ? await runHealthCanadaSyncChunk({ db: getDrizzle(c) })
-        : await runRecallSyncChunk({ db: getDrizzle(c) });
+        ? await runHealthCanadaSyncChunk({ db })
+        : await runRecallSyncChunk({ db });
     if (result.more && c.env.CRON_QUEUE) {
         try {
             await c.env.CRON_QUEUE.send({
@@ -154,10 +155,13 @@ app.openapi(runRecallSyncRoute, async (c) => {
             });
         }
     }
+    const [feedback] = await db.select({ value: count() })
+        .from(recallMatchFeedback)
+        .where(eq(recallMatchFeedback.tenantId, c.get('tenantId')));
     return c.json({
         success: true as const,
         data: {
-            state: summarize(result.state, Date.now(), source),
+            state: summarize(result.state, Date.now(), source, feedback.value),
             processed: result.processed,
             examined: result.examined,
             elapsedMs: Math.round(result.elapsedMs * 100) / 100,
@@ -170,16 +174,22 @@ app.openapi(runRecallSyncRoute, async (c) => {
 
 app.openapi(getRecallSyncSourcesRoute, async (c) => {
     const db = getDrizzle(c);
-    const [cpsc, healthCanada, feedback] = await Promise.all([
+    const [cpsc, healthCanada, feedback, feedbackRows] = await Promise.all([
         readSyncState(db), readSyncState(db, 'health_canada'),
         notAMatchSummary(db, getTenantId(c)),
+        db.select({ value: count() }).from(recallMatchFeedback)
+            .where(eq(recallMatchFeedback.tenantId, getTenantId(c))),
     ]);
     const nowMs = Date.now();
+    // The workspace total, on both source objects: feedback is recorded
+    // per notice across sources, and a hardcoded 0 here read as "no
+    // inspector ever reported a false match".
+    const feedbackCount = feedbackRows[0]?.value ?? 0;
     return c.json({
         success: true as const,
         data: {
-            cpsc: summarize(cpsc, nowMs, 'cpsc'),
-            healthCanada: summarize(healthCanada, nowMs, 'health_canada'),
+            cpsc: summarize(cpsc, nowMs, 'cpsc', feedbackCount),
+            healthCanada: summarize(healthCanada, nowMs, 'health_canada', feedbackCount),
             feedback,
         },
     }, 200);

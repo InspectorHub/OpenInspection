@@ -125,6 +125,8 @@ export interface EquipmentRecallInput {
     unitId?: string;
     sectionId: string;
     itemId: string;
+    /** Equipment unit group within the item ("Condenser"); absent = unprefixed. */
+    group?: string;
   };
 }
 

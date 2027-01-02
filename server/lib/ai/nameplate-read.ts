@@ -111,15 +111,20 @@ function parseField(value: unknown): NameplateFieldReading | undefined {
             if (!isRecord(raw)) continue;
             const index = typeof raw.index === 'number' ? Math.trunc(raw.index) : -1;
             if (index < 0 || index >= text.length) continue;
+            // `read` is the character AT the index by definition; a
+            // model answer naming a different character there is
+            // normalized to the value, and alternatives equal to it
+            // are not alternatives.
+            const read = text[index];
             const alternatives = Array.isArray(raw.alternatives)
-                ? raw.alternatives.filter((a): a is string => typeof a === 'string' && a.length === 1)
+                ? [...new Set(raw.alternatives.filter(
+                    (a): a is string => typeof a === 'string'
+                        && a.length === 1 && a !== read,
+                ))]
                 : [];
             if (alternatives.length === 0) continue;
-            uncertain.push({
-                index,
-                read: typeof raw.read === 'string' && raw.read.length === 1 ? raw.read : text[index],
-                alternatives,
-            });
+            if (uncertain.some((u) => u.index === index)) continue;
+            uncertain.push({ index, read, alternatives });
         }
     }
     return {

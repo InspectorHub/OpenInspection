@@ -63,6 +63,9 @@ export const NOT_COVERED: Record<string, string> = {
 export const EMPTY_OK: Record<string, string> = {
     'GET /api/inspections/{id}/report-data::data.sections[].items[].repairItems[]': 'repair items are derived from a rated defect that carries repair fields; seeding one needs a full rating system and defect payload',
     'GET /api/inspections/{id}/report-data::data.itemRatingLevels.*[]': 'per-item resolved levels exist only for customised items; the seeded inspection has none',
+    'GET /api/inspections/{id}/publish-readiness::recallCheck.duplicateSerials[]': 'lists duplicate equipment serials; the seeded draft records no equipment attributes, and seeding duplicates needs two equipment items sharing a serial',
+    'GET /api/inspections/{id}/publish-readiness::recallCheck.duplicateSerials[].items[]': 'lists the items sharing a duplicate serial; empty whenever duplicateSerials is, for the same seeding reason',
+    'GET /api/inspections/{id}/publish-readiness::recallCheck.unchecked[]': 'lists equipment items not checked for recalls; the seeded draft records no equipment attributes, and seeding one needs brand/model attribute values',
     'GET /api/inspections/{id}/publish-readiness::blockingDefects[]': 'lists defects missing required repair fields; the seeded draft has no rated defects, and seeding one needs a defect payload',
     'GET /api/inspections/{id}/publish-readiness::warningDefects[]': 'lists defects with unresolved tokens; the seeded draft has no rated defects, and seeding one needs a defect payload',
     'GET /api/inspections/{id}/publish-readiness::summaryCheck.ignored[]': 'lists ignored summary items; the seeded draft has no ignored items, and seeding one needs a defect rating with an ignore flag',

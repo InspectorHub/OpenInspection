@@ -55,8 +55,13 @@ const decode = useMemo<SerialDecodeResult | null>(() => {
 const decodedYears = decode
   ? [...new Set(decode.candidates.map((c) => c.year))].sort((a, b) => a - b)
   : [];
+// A pick from an earlier decode counts only while it is still a
+// candidate of the current one.
+const validPickedYear = pickedYear !== undefined && decodedYears.includes(pickedYear)
+  ? pickedYear
+  : undefined;
 const decodedYear = decode && decode.confidence !== "low"
-  ? (decodedYears.length === 1 ? decodedYears[0] : pickedYear)
+  ? (decodedYears.length === 1 ? decodedYears[0] : validPickedYear)
   : undefined;
 const knownManufactureYear = manufactureYear ?? decodedYear;
 
@@ -114,6 +119,6 @@ const monthNotStored = Boolean(
 
   return {
     decode, candidateYears, recordedYear, canUseYear, useYear,
-    monthNotStored, lifespan, knownManufactureYear, pickedYear,
+    monthNotStored, lifespan, knownManufactureYear, pickedYear: validPickedYear,
   };
 }

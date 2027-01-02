@@ -6,7 +6,12 @@ import { useEffect, useState } from "react";
  * activation-line rule (last section whose top passed `topOffset`) kept
  * the previous tab lit while the next section already filled the screen
  * below a short tail of its predecessor — the highlighted tab named a
- * section the reader had effectively left. `topOffset` still breaks the
+ * section the reader had effectively left. One exception: a section
+ * whose top sits in the anchor window (at the viewport top, within
+ * `topOffset`) is the section a nav jump just landed on — a short
+ * section there occupies less of the screen than its taller neighbour
+ * below, and largest-share alone would light the neighbour's tab for
+ * the section the reader explicitly chose. `topOffset` also breaks the
  * no-section-visible case (a gap between sections): the last section
  * whose top passed the line. `getRoot` sets the viewport reference
  * (the window when it returns null); the scroll listener is always a
@@ -36,18 +41,21 @@ export function useScrollSpy(
       let current = ids[0];
       let bestVisible = 0;
       let lastPassed = ids[0];
+      let anchored: string | null = null;
       for (const id of ids) {
         const el = document.getElementById(id);
         if (!el) continue;
         const rect = el.getBoundingClientRect();
-        if (rect.top - viewTop <= topOffset) lastPassed = id;
+        const top = rect.top - viewTop;
+        if (top <= topOffset) lastPassed = id;
+        if (top >= 0 && top <= topOffset) anchored = id;
         const visible = Math.min(rect.bottom, viewBottom) - Math.max(rect.top, viewTop);
         if (visible > bestVisible) {
           bestVisible = visible;
           current = id;
         }
       }
-      setActive(bestVisible > 0 ? current : lastPassed);
+      setActive(anchored ?? (bestVisible > 0 ? current : lastPassed));
     }
 
     compute();

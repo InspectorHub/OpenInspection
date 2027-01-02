@@ -133,8 +133,10 @@ export function EquipmentResultView({
     );
   };
 
+  // A legacy result without per-notice levels: a quiet tier's notices
+  // are quiet, not possible findings.
   const levelOf = (notice: EquipmentRecallNotice) =>
-    notice.level ?? tier ?? "possible";
+    notice.level ?? (result.tier === "quiet" ? "quiet" : tier ?? "possible");
   const findingNotices = result.notices.filter(
     (notice) => levelOf(notice) === "recall" || levelOf(notice) === "possible",
   );

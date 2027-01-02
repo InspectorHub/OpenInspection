@@ -15,32 +15,48 @@
  * compare against what the report originally said.
  *
  * ── Chunking ────────────────────────────────────────────────────────────────
- * One invocation scans a bounded number of published inspections (id
- * cursor in recall_monitor_state, wrapping at the end) and matches each
- * recorded equipment item through the same `checkRecalls` the panel uses.
- * The alert ledger's unique key dedupes: re-scanning an inspection whose
- * equipment still matches a notice already alerted writes nothing and
- * notifies nobody. A notice that newly matches — published since the last
- * sweep, or newly parsed — is the only thing that can alert.
+ * One invocation scans a bounded number of published inspections AND a
+ * bounded number of equipment items (id + equipment-key cursor in
+ * recall_monitor_state, wrapping at the end) and matches each recorded
+ * equipment item through the same `checkRecalls` the panel uses. The
+ * item bound matters: inspections alone do not bound the work when one
+ * report records dozens of units.
+ *
+ * The alert ledger dedupes, with two transitions a plain insert-ignore
+ * would lose: a possible alert that later classifies definite upgrades
+ * and notifies, and a definite alert whose notification did not land
+ * (notified_at still null) retries on the next sweep. The stamp is
+ * written only after the notification, never before it.
+ *
+ * Sweeps follow the library, not the clock: a fresh sweep stamps the
+ * sync state it started from, and the probe is due again when either
+ * source syncs after that stamp — so monitoring runs after a sync
+ * completes whenever that is, instead of hoping a fixed hour is late
+ * enough.
  */
-import { and, asc, eq, gt, inArray, isNull } from 'drizzle-orm';
-import {
-    inspections, inspectionResults, users,
-} from '../lib/db/schema';
+import { and, asc, eq, gt, gte, isNull } from 'drizzle-orm';
+import { inspections } from '../lib/db/schema';
 import {
     recallMonitorAlerts, recallMonitorState,
 } from '../lib/db/schema/recall';
 import type { AppDrizzle } from '../lib/route-helpers';
-import { ROLE } from '../lib/auth/roles';
 import { checkRecalls } from '../lib/recall/match';
-import { extractEquipmentItems } from '../lib/recall/equipment-items';
-import { insertNotificationRow } from './notification.service';
+import {
+    equipmentItemKey, extractEquipmentItems,
+} from '../lib/recall/equipment-items';
+import {
+    resolveAddressedResultsRow, resolveAddressedTemplateSnapshot,
+} from '../lib/inspection/addressed-report';
+import { readSyncState } from '../lib/recall/sync-state';
+import {
+    MONITOR_DIGEST_INTERVAL_MS, notifyRecallAlert, sendPossibleDigest,
+} from './recall-monitor-notify';
 import { logger } from '../lib/logger';
 
 /** Published inspections scanned per invocation. */
 export const MONITOR_INSPECTIONS_PER_CHUNK = 10;
-/** Possible-level digest cadence. */
-const MONITOR_DIGEST_INTERVAL_MS = 7 * 24 * 60 * 60 * 1000;
+/** Equipment items matched per invocation, across inspections. */
+const MONITOR_ITEMS_PER_CHUNK = 50;
 
 export interface MonitorChunkResult {
     inspectionsScanned: number;
@@ -65,208 +81,179 @@ async function ensureMonitorState(db: AppDrizzle, nowMs: number) {
     return rows[0] ?? null;
 }
 
-/** Staff recipients for a company alert: owners/managers + the inspector. */
-async function alertRecipients(
-    db: AppDrizzle, tenantId: string, inspectorId: string | null,
-): Promise<string[]> {
-    const admins = await db.select({ id: users.id }).from(users).where(and(
-        eq(users.tenantId, tenantId),
-        inArray(users.role, [ROLE.OWNER, ROLE.MANAGER]),
-        isNull(users.deletedAt),
-    ));
-    const ids = new Set(admins.map((a) => a.id));
-    if (inspectorId) ids.add(inspectorId);
-    return [...ids];
-}
-
-async function notifyCompany(
-    db: AppDrizzle,
-    tenantId: string,
-    inspectorId: string | null,
-    notice: {
-        type: string;
-        title: string;
-        body: string;
-        inspectionId: string;
-        metadata: Record<string, unknown>;
-    },
-    nowMs: number,
-): Promise<number> {
-    const recipients = await alertRecipients(db, tenantId, inspectorId);
-    for (const userId of recipients) {
-        await insertNotificationRow(db, {
-            id: crypto.randomUUID(),
-            tenantId,
-            userId,
-            type: notice.type,
-            title: notice.title,
-            body: notice.body,
-            entityType: 'inspection',
-            entityId: notice.inspectionId,
-            inspectionId: notice.inspectionId,
-            metadata: notice.metadata,
-            readAt: null,
-            archivedAt: null,
-            createdAt: new Date(nowMs),
-        });
-    }
-    return recipients.length;
-}
-
-/**
- * Send the weekly possible-level digest when due: one notification per
- * company summarizing its un-notified possible alerts, then stamp them.
- * Returns digest notifications written.
- */
-async function sendPossibleDigest(
-    db: AppDrizzle, nowMs: number, lastDigestAt: Date | null,
-): Promise<number> {
-    if (lastDigestAt
-        && nowMs - lastDigestAt.getTime() < MONITOR_DIGEST_INTERVAL_MS) {
-        return 0;
-    }
-    const pending = await db.select().from(recallMonitorAlerts).where(and(
-        eq(recallMonitorAlerts.level, 'possible'),
-        isNull(recallMonitorAlerts.notifiedAt),
-    )).limit(500);
-    if (pending.length === 0) return 0;
-    const byTenant = new Map<string, typeof pending>();
-    for (const alert of pending) {
-        const list = byTenant.get(alert.tenantId) ?? [];
-        list.push(alert);
-        byTenant.set(alert.tenantId, list);
-    }
-    let sent = 0;
-    for (const [tenantId, alerts] of byTenant) {
-        const lines = alerts.slice(0, 10).map((a) =>
-            `- ${a.itemLabel} (inspection ${a.inspectionId}, item ${a.itemId})`);
-        sent += await notifyCompany(db, tenantId, null, {
-            type: 'equipment.recall_possible_digest',
-            title: `${alerts.length} possible recall${alerts.length === 1 ? '' : 's'} on delivered equipment`,
-            body: [
-                'Equipment in published reports may match a recall notice. '
-                + 'These are possible matches only — verify applicability '
-                + 'with the manufacturer before contacting clients.',
-                ...lines,
-                ...(alerts.length > 10 ? [`…and ${alerts.length - 10} more.`] : []),
-            ].join('\n'),
-            inspectionId: alerts[0].inspectionId,
-            metadata: {
-                alertIds: alerts.map((a) => a.id),
-                items: alerts.map((a) => ({
-                    inspectionId: a.inspectionId, sectionId: a.sectionId,
-                    itemId: a.itemId, itemLabel: a.itemLabel,
-                    recallId: a.recallId,
-                })),
-            },
-        }, nowMs);
-        for (const alert of alerts) {
-            await db.update(recallMonitorAlerts)
-                .set({ notifiedAt: new Date(nowMs) })
-                .where(and(
-                    eq(recallMonitorAlerts.id, alert.id),
-                    eq(recallMonitorAlerts.tenantId, tenantId),
-                ));
-        }
-    }
-    return sent;
+async function librarySyncStamp(db: AppDrizzle): Promise<number | null> {
+    const [cpsc, healthCanada] = await Promise.all([
+        readSyncState(db, 'cpsc'), readSyncState(db, 'health_canada'),
+    ]);
+    const stamps = [cpsc, healthCanada]
+        .filter((row) => row?.lastSuccessAt)
+        .map((row) => row!.updatedAt.getTime());
+    return stamps.length > 0 ? Math.max(...stamps) : null;
 }
 
 /** Run one bounded monitor chunk. */
 export async function runRecallMonitorChunk(
     db: AppDrizzle,
-    opts: { nowMs?: number; limit?: number } = {},
+    opts: { nowMs?: number; limit?: number; itemLimit?: number } = {},
 ): Promise<MonitorChunkResult> {
     const nowMs = opts.nowMs ?? Date.now();
     const limit = opts.limit ?? MONITOR_INSPECTIONS_PER_CHUNK;
+    const itemLimit = opts.itemLimit ?? MONITOR_ITEMS_PER_CHUNK;
     const state = await ensureMonitorState(db, nowMs);
     const cursor = state?.cursorInspectionId ?? null;
+    const equipmentCursor = state?.cursorEquipmentKey ?? null;
+    const freshSweep = cursor === null;
+    // Stamp the library state this sweep answers from; a sync landing
+    // after it makes the next probe due again.
+    const sweepStamp = freshSweep
+        ? (await librarySyncStamp(db)) ?? nowMs
+        : null;
 
     const published = await db.select({
         id: inspections.id,
         tenantId: inspections.tenantId,
         inspectorId: inspections.inspectorId,
-        templateSnapshot: inspections.templateSnapshot,
     }).from(inspections).where(and(
         eq(inspections.reportStatus, 'published'),
         isNull(inspections.deletedAt),
-        ...(cursor ? [gt(inspections.id, cursor)] : []),
+        ...(cursor
+            ? [equipmentCursor
+                ? gte(inspections.id, cursor)
+                : gt(inspections.id, cursor)]
+            : []),
     )).orderBy(asc(inspections.id)).limit(limit);
 
     let equipmentChecked = 0;
     let recallAlerts = 0;
     let possibleAlerts = 0;
+    let inspectionsScanned = 0;
+    let nextCursor: string | null = null;
+    let nextEquipmentCursor: string | null = null;
+    let budgetExhausted = false;
 
     for (const inspection of published) {
-        const resultRows = await db.select({ data: inspectionResults.data })
-            .from(inspectionResults)
-            .where(and(
-                eq(inspectionResults.tenantId, inspection.tenantId),
-                eq(inspectionResults.inspectionId, inspection.id),
-            )).limit(1);
-        if (resultRows.length === 0) continue;
-        const items = extractEquipmentItems(
-            inspection.templateSnapshot, resultRows[0].data,
-        );
+        if (budgetExhausted) break;
+        inspectionsScanned++;
+        // The primary report's findings and structure: reading results
+        // by inspection alone could land on an ancillary report's row.
+        const [{ row }, templateSnapshot] = await Promise.all([
+            resolveAddressedResultsRow(db, inspection.tenantId, inspection.id),
+            resolveAddressedTemplateSnapshot(db, inspection.tenantId, inspection.id),
+        ]);
+        if (!row) continue;
+        const items = extractEquipmentItems(templateSnapshot, row.data);
         for (const item of items) {
+            const key = equipmentItemKey(item);
+            if (inspection.id === cursor && equipmentCursor
+                && key <= equipmentCursor) {
+                continue;
+            }
+            if (equipmentChecked >= itemLimit) {
+                // Resume inside this inspection, after the last item
+                // actually checked. '!' resumes at its first item (it
+                // sorts before every equipment key): a null equipment
+                // cursor would skip the inspection entirely.
+                budgetExhausted = true;
+                const checkedHere: boolean = nextCursor === inspection.id
+                    && nextEquipmentCursor !== null;
+                nextCursor = inspection.id;
+                nextEquipmentCursor = checkedHere
+                    ? nextEquipmentCursor
+                    : inspection.id === cursor
+                        ? (equipmentCursor ?? '!')
+                        : '!';
+                break;
+            }
             equipmentChecked++;
+            nextCursor = inspection.id;
+            nextEquipmentCursor = key;
             const result = await checkRecalls(db, item, nowMs);
             if (result.tier !== 'recall' && result.tier !== 'possible') continue;
+            const groupKey = (item.group ?? '').trim().toLowerCase();
             for (const notice of result.notices) {
                 // Per-notice level decides: quiet brand rows never alert,
                 // possible rows digest even inside a recall answer.
                 if (notice.level === 'quiet') continue;
                 const level = notice.level;
-                const inserted = await db.insert(recallMonitorAlerts).values({
-                    id: crypto.randomUUID(),
-                    tenantId: inspection.tenantId,
-                    inspectionId: inspection.id,
-                    unitId: '_default',
-                    sectionId: item.sectionId,
-                    itemId: item.itemId,
-                    itemLabel: item.itemLabel,
-                    recallId: notice.id,
-                    level,
-                    notifiedAt: level === 'recall' ? new Date(nowMs) : null,
-                    createdAt: new Date(nowMs),
-                }).onConflictDoNothing()
-                    .returning({ id: recallMonitorAlerts.id });
-                if (inserted.length === 0) continue; // already alerted
+                const existing = await db.select()
+                    .from(recallMonitorAlerts).where(and(
+                        eq(recallMonitorAlerts.tenantId, inspection.tenantId),
+                        eq(recallMonitorAlerts.inspectionId, inspection.id),
+                        eq(recallMonitorAlerts.unitId, item.unitId),
+                        eq(recallMonitorAlerts.sectionId, item.sectionId),
+                        eq(recallMonitorAlerts.itemId, item.itemId),
+                        eq(recallMonitorAlerts.groupKey, groupKey),
+                        eq(recallMonitorAlerts.recallId, notice.id),
+                    )).limit(1);
+                const alert = existing[0];
+                if (alert?.level === 'recall' && alert.notifiedAt) continue;
+                if (alert?.level === 'possible' && level === 'possible') continue;
+                let alertId = alert?.id;
+                if (!alert) {
+                    alertId = crypto.randomUUID();
+                    await db.insert(recallMonitorAlerts).values({
+                        id: alertId,
+                        tenantId: inspection.tenantId,
+                        inspectionId: inspection.id,
+                        unitId: item.unitId,
+                        sectionId: item.sectionId,
+                        itemId: item.itemId,
+                        groupKey,
+                        itemLabel: item.itemLabel,
+                        recallId: notice.id,
+                        level,
+                        // Stamped only after the notification lands; a
+                        // definite alert left unstamped retries next sweep.
+                        notifiedAt: null,
+                        createdAt: new Date(nowMs),
+                    }).onConflictDoNothing();
+                    // A concurrent chunk may have won the insert; re-read
+                    // so the upgrade/notify decision uses the stored row.
+                    const stored = await db.select()
+                        .from(recallMonitorAlerts).where(and(
+                            eq(recallMonitorAlerts.tenantId, inspection.tenantId),
+                            eq(recallMonitorAlerts.inspectionId, inspection.id),
+                            eq(recallMonitorAlerts.unitId, item.unitId),
+                            eq(recallMonitorAlerts.sectionId, item.sectionId),
+                            eq(recallMonitorAlerts.itemId, item.itemId),
+                            eq(recallMonitorAlerts.groupKey, groupKey),
+                            eq(recallMonitorAlerts.recallId, notice.id),
+                        )).limit(1);
+                    if (stored[0]?.level === 'recall' && stored[0].notifiedAt) continue;
+                    if (stored[0]?.level === 'possible' && level === 'possible') {
+                        possibleAlerts++;
+                        continue;
+                    }
+                    alertId = stored[0]?.id ?? alertId;
+                }
                 if (level === 'possible') { possibleAlerts++; continue; }
+                if (alert?.level === 'possible') {
+                    await db.update(recallMonitorAlerts)
+                        .set({ level: 'recall' })
+                        .where(and(eq(recallMonitorAlerts.id, alert.id), eq(recallMonitorAlerts.tenantId, inspection.tenantId)));
+                }
                 recallAlerts++;
-                await notifyCompany(db, inspection.tenantId, inspection.inspectorId, {
-                    type: 'equipment.recall_monitor',
-                    title: `Recall: ${item.brand} ${item.model} in a published report`,
-                    body: [
-                        `${item.itemLabel} (${item.brand} ${item.model}`
-                        + `${item.serial ? `, serial ${item.serial}` : ''}) `
-                        + `matches a recall notice: ${notice.title}`
-                        + `${notice.number ? ` (${notice.number})` : ''}.`,
-                        ...(notice.hazard ? [`Hazard: ${notice.hazard}`] : []),
-                        ...(notice.remedy ? [`Remedy: ${notice.remedy}`] : []),
-                        ...(notice.url ? [notice.url] : []),
-                        `Item location: section ${item.sectionId}, item ${item.itemId}. `
-                        + 'Compare against the delivered report before contacting the client.',
-                    ].join('\n'),
-                    inspectionId: inspection.id,
-                    metadata: {
-                        sectionId: item.sectionId, itemId: item.itemId,
-                        itemLabel: item.itemLabel, brand: item.brand,
-                        model: item.model, serial: item.serial ?? null,
-                        recallId: notice.id, level,
-                    },
-                }, nowMs);
+                await notifyRecallAlert(db, inspection, item, notice, nowMs);
+                await db.update(recallMonitorAlerts)
+                    .set({ notifiedAt: new Date(nowMs) })
+                    .where(and(eq(recallMonitorAlerts.id, alertId!), eq(recallMonitorAlerts.tenantId, inspection.tenantId)));
             }
+        }
+        if (!budgetExhausted) {
+            nextCursor = inspection.id;
+            nextEquipmentCursor = null;
         }
     }
 
-    const wrapped = published.length < limit;
+    const wrapped = !budgetExhausted && published.length < limit;
     const digestsSent = wrapped
         ? await sendPossibleDigest(db, nowMs, state?.lastDigestAt ?? null)
         : 0;
     await db.update(recallMonitorState).set({
-        cursorInspectionId: wrapped
-            ? null : published[published.length - 1].id,
+        cursorInspectionId: wrapped ? null : nextCursor,
+        cursorEquipmentKey: wrapped ? null : nextEquipmentCursor,
+        ...(sweepStamp !== null
+            ? { librarySyncedAt: new Date(sweepStamp) } : {}),
         lastRunAt: new Date(nowMs),
         ...(digestsSent > 0 ? { lastDigestAt: new Date(nowMs) } : {}),
         updatedAt: new Date(nowMs),
@@ -274,12 +261,12 @@ export async function runRecallMonitorChunk(
 
     if (recallAlerts > 0 || possibleAlerts > 0) {
         logger.info('recall monitor chunk', {
-            inspectionsScanned: published.length, equipmentChecked,
+            inspectionsScanned, equipmentChecked,
             recallAlerts, possibleAlerts, digestsSent,
         });
     }
     return {
-        inspectionsScanned: published.length,
+        inspectionsScanned,
         equipmentChecked,
         recallAlerts,
         possibleAlerts,
@@ -289,22 +276,32 @@ export async function runRecallMonitorChunk(
     };
 }
 
-/** Cron probe: is there published equipment to scan, or a digest due? */
+/**
+ * Cron probe: a sweep in progress, a digest due, or a library sync that
+ * landed after the last sweep started (with published equipment to
+ * scan). State reads only — no scan work on an idle tick.
+ */
 export async function recallMonitorDue(db: AppDrizzle, nowMs: number): Promise<boolean> {
     const state = await ensureMonitorState(db, nowMs);
     if (state?.cursorInspectionId) return true;
-    const published = await db.select({ id: inspections.id }).from(inspections)
-        .where(and(
-            eq(inspections.reportStatus, 'published'),
-            isNull(inspections.deletedAt),
-        )).limit(1);
-    if (published.length > 0) return true;
     const pending = await db.select({ id: recallMonitorAlerts.id })
         .from(recallMonitorAlerts).where(and(
             eq(recallMonitorAlerts.level, 'possible'),
             isNull(recallMonitorAlerts.notifiedAt),
         )).limit(1);
-    return pending.length > 0
+    if (pending.length > 0
         && (!state?.lastDigestAt
-            || nowMs - state.lastDigestAt.getTime() >= MONITOR_DIGEST_INTERVAL_MS);
+            || nowMs - state.lastDigestAt.getTime() >= MONITOR_DIGEST_INTERVAL_MS)) {
+        return true;
+    }
+    const stamp = await librarySyncStamp(db);
+    const libraryMoved = state?.librarySyncedAt == null
+        || (stamp !== null && stamp > state.librarySyncedAt.getTime());
+    if (!libraryMoved) return false;
+    const published = await db.select({ id: inspections.id }).from(inspections)
+        .where(and(
+            eq(inspections.reportStatus, 'published'),
+            isNull(inspections.deletedAt),
+        )).limit(1);
+    return published.length > 0;
 }

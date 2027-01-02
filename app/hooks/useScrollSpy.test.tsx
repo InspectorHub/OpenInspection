@@ -57,6 +57,23 @@ describe("useScrollSpy", () => {
     expect(getByTestId("active").textContent).toBe("recall");
   });
 
+  it("lights a short section a nav jump landed on, over its taller neighbour", () => {
+    // Delivery accounts is short (top 48, 100px) with a tall Calendar
+    // section below it filling most of the viewport: largest-share
+    // alone lit Calendar for the section the reader just chose.
+    const { getByTestId } = render(
+      <Harness
+        ids={["email", "delivery", "calendar"]}
+        tops={{ email: -500, delivery: 48, calendar: 148 }}
+        heights={{ email: 548, delivery: 100, calendar: 600 }}
+      />,
+    );
+    act(() => {
+      document.body.dispatchEvent(new Event("scroll"));
+    });
+    expect(getByTestId("active").textContent).toBe("delivery");
+  });
+
   it("returns null for an empty id list", () => {
     const { getByTestId } = render(<Harness ids={[]} tops={{}} />);
     expect(getByTestId("active").textContent).toBe("none");

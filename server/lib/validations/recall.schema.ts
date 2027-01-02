@@ -25,6 +25,8 @@ export const RecallCheckRequestSchema = z.object({
         unitId: z.string().trim().min(1).max(128).optional(),
         sectionId: z.string().trim().min(1).max(128),
         itemId: z.string().trim().min(1).max(128),
+        group: z.string().trim().min(1).max(128).optional()
+            .describe('Equipment unit group within the item (e.g. Condenser) when the item carries several units; omit for unprefixed fields.'),
     }).optional()
         .describe('Where this equipment sits, when the check runs inside an inspection. With it, the server records check metadata (tier, data date, input hash — never the conclusion) for publish readiness. The inspection must belong to the caller tenant or nothing is recorded.'),
 }).openapi('RecallCheckRequest');
@@ -73,8 +75,11 @@ export const RecallReadinessSchema = z.object({
     checkedCount: z.number().int()
         .describe('Of those, checked against the current brand/model/serial input.'),
     unchecked: z.array(z.object({
+        unitId: z.string().describe('Findings unit scope the equipment was recorded under.'),
         sectionId: z.string(),
         itemId: z.string(),
+        group: z.string().optional()
+            .describe('Equipment unit group within the item, when the item carries several units.'),
         itemLabel: z.string(),
         brand: z.string(),
         model: z.string(),

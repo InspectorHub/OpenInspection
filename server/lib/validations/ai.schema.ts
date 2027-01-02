@@ -181,6 +181,9 @@ export const NameplateReadSchema = z.object({
         .describe('Stored photo keys to read, in order. At most eight, matching the editor selection cap.'),
     mode: z.enum(['batch', 'single'])
         .describe('batch reads the selected photos together; single reads exactly one.'),
+}).refine((body) => body.mode !== 'single' || body.photoKeys.length === 1, {
+    message: 'single mode reads exactly one photo',
+    path: ['photoKeys'],
 }).openapi('NameplateReadRequest');
 
 const NameplateFieldReadingSchema = z.object({

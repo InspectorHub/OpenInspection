@@ -90,6 +90,7 @@ export function EquipmentCheckGroup(
             ...(unitId ? { unitId } : {}),
             sectionId,
             itemId,
+            ...(group.unit ? { group: group.unit } : {}),
           },
         }
       : {}),
@@ -127,11 +128,38 @@ export function EquipmentCheckGroup(
     result && (result.tier === "recall" || result.tier === "possible" || result.tier === "none")
       ? result.tier
       : null;
-  const [madeAfter, setMadeAfter] = useState<Record<string, MadeAfterAnswer>>({});
-  const [notMatch, setNotMatch] = useState<
-    Record<string, "recorded" | "failed" | "busy">
-  >({});
-  const levelOf = (notice: EquipmentRecallNotice) => notice.level ?? tier ?? "possible";
+  // Answers are session-scoped (equipment identity + input): an answer for
+  // one unit must not hide the notice for another. Setters capture the key
+  // at call time, so async completions land in their starting session.
+  const [answers, setAnswers] = useState<{
+    key: string;
+    madeAfter: Record<string, MadeAfterAnswer>;
+    notMatch: Record<string, "recorded" | "failed" | "busy">;
+  }>({ key: sessionKey, madeAfter: {}, notMatch: {} });
+  const madeAfter = answers.key === sessionKey ? answers.madeAfter : {};
+  const notMatch = answers.key === sessionKey ? answers.notMatch : {};
+  const setMadeAfter = (
+    update: (prev: Record<string, MadeAfterAnswer>) => Record<string, MadeAfterAnswer>,
+  ) => {
+    const key = sessionKey;
+    setAnswers((prev) => prev.key === key
+      ? { ...prev, madeAfter: update(prev.madeAfter) }
+      : { key, madeAfter: update({}), notMatch: {} });
+  };
+  const setNotMatch = (
+    update: (
+      prev: Record<string, "recorded" | "failed" | "busy">,
+    ) => Record<string, "recorded" | "failed" | "busy">,
+  ) => {
+    const key = sessionKey;
+    setAnswers((prev) => prev.key === key
+      ? { ...prev, notMatch: update(prev.notMatch) }
+      : { key, madeAfter: {}, notMatch: update({}) });
+  };
+  // A legacy result without per-notice levels: a quiet tier's notices are
+  // quiet, not possible findings.
+  const levelOf = (notice: EquipmentRecallNotice) =>
+    notice.level ?? (result?.tier === "quiet" ? "quiet" : tier ?? "possible");
   const findingNotices = (result?.notices ?? []).filter(
     (notice) => levelOf(notice) === "recall" || levelOf(notice) === "possible",
   );

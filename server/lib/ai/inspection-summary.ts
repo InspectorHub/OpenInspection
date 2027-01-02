@@ -10,6 +10,7 @@ import { inspections } from '../db/schema';
 import { resolveAddressedResultsRow } from '../inspection/reports';
 import type { AppDrizzle } from '../route-helpers';
 import { defectDigest, NO_DEFECTS_SUMMARY } from './defect-digest';
+import { parseResultData } from '../inspection/results-data';
 import { AI_PROMPTS, type VersionedPrompt } from './prompts';
 
 /** The service's completion funnel, as this feature needs it. */
@@ -41,7 +42,12 @@ inspectionId: string,
 
     // WHICH FIELDS LEAVE THE PROCESS is decided in `lib/ai/defect-digest.ts`,
     // not inline here — see that module for why the boundary is named.
-    const defects = defectDigest(results.data as Record<string, { status: string; notes?: string }>);
+    // Stored data may be double-encoded JSON text; parseResultData is the
+    // one reader that unwraps it — casting the string to a record would
+    // digest its characters and report no defects.
+    const defects = defectDigest(
+        parseResultData<Record<string, { status: string; notes?: string }>>(results.data),
+    );
 
     if (!defects) return { summary: NO_DEFECTS_SUMMARY, aiCallId: null };
 

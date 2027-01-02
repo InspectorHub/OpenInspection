@@ -10,10 +10,10 @@ from the Drizzle definitions in `server/lib/db/schema/` — the two that
 | | |
 |---|---|
 | Tables | 129 |
-| Columns | 1441 |
+| Columns | 1445 |
 | Indexes (excluding primary keys) | 286 |
 | Database foreign keys (all legacy, frozen) | 51 |
-| Columns carrying a source comment | 662 (46%) |
+| Columns carrying a source comment | 666 (46%) |
 
 **Tables without `tenant_id`.** Every table holding tenant data must carry it —
 `npm run gate -- tenant-scope` is the gate. These are the tables that are not *about*
@@ -24,7 +24,7 @@ a tenant, which is the only reason to be missing it:
 That is 20 of 129. If a table you just added appears here,
 that is the bug, not the list.
 
-**Timestamps.** 248 column(s) use `integer(..., { mode: 'timestamp_ms' })` —
+**Timestamps.** 249 column(s) use `integer(..., { mode: 'timestamp_ms' })` —
 epoch MILLISECONDS, with no legacy `mode: 'timestamp'` columns left.
 Seconds and milliseconds are one multiplication apart and the mistake reads as a
 date tens of thousands of years out, so the Schema Rules allow only the former for
@@ -2138,7 +2138,7 @@ neither is left blank. `[more]` marks a column whose source comment runs past
 
 ## `recall_check_metadata`
 
-<sub>server/lib/db/schema/recall.ts · 12 columns · primary key `id`</sub>
+<sub>server/lib/db/schema/recall.ts · 13 columns · primary key `id`</sub>
 
 > One row per equipment item: the metadata of its most recent recall check. `input_hash` is a hash of the normalized brand/model/serial the check ran against — editing any of those changes the hash and the row stops counting as "checked" (publish readiness reads it that way).
 
@@ -2156,12 +2156,13 @@ neither is left blank. `[more]` marks a column whose source comment runs past
 | `checked_at` | integer | NN |  |  | *Timestamp, epoch milliseconds. NULL means it has not happened.* |
 | `created_at` | integer | NN |  |  | *Creation time, epoch milliseconds.* |
 | `updated_at` | integer | NN |  |  | *Last write time, epoch milliseconds.* |
+| `group_key` | text | NN UQ | `''` |  | Equipment unit group within the item ("condenser"), lowercased; '' for unprefixed fields. |
 
 **Indexes**
 
-- **UNIQUE** `uq_recall_check_metadata_item` (tenant_id, inspection_id, unit_id, section_id, item_id)
 - `idx_recall_check_metadata_tenant_inspection` (tenant_id, inspection_id)
 - `idx_recall_check_metadata_tenant_id` (tenant_id, id)
+- **UNIQUE** `uq_recall_check_metadata_item` (tenant_id, inspection_id, unit_id, section_id, item_id, group_key)
 
 ---
 
@@ -2227,7 +2228,7 @@ neither is left blank. `[more]` marks a column whose source comment runs past
 
 ## `recall_monitor_alerts`
 
-<sub>server/lib/db/schema/recall.ts · 11 columns · primary key `id`</sub>
+<sub>server/lib/db/schema/recall.ts · 12 columns · primary key `id`</sub>
 
 > Continuous-monitoring bookkeeping: one row per (delivered equipment item, notice) the monitor has raised.
 
@@ -2244,19 +2245,20 @@ neither is left blank. `[more]` marks a column whose source comment runs past
 | `level` | text | NN IX |  | `recall, possible` |  |
 | `notified_at` | integer | IX |  |  | *Timestamp, epoch milliseconds. NULL means it has not happened.* |
 | `created_at` | integer | NN IX |  |  | *Creation time, epoch milliseconds.* |
+| `group_key` | text | NN UQ | `''` |  | Equipment unit group within the item ("condenser"), lowercased; '' for unprefixed fields. |
 
 **Indexes**
 
-- **UNIQUE** `uq_recall_monitor_alert_item_notice` (tenant_id, inspection_id, unit_id, section_id, item_id, recall_id)
 - `idx_recall_monitor_alerts_pending` (level, notified_at)
 - `idx_recall_monitor_alerts_tenant` (tenant_id, created_at)
 - `idx_recall_monitor_alerts_tenant_id` (tenant_id, id)
+- **UNIQUE** `uq_recall_monitor_alert_item_notice` (tenant_id, inspection_id, unit_id, section_id, item_id, group_key, recall_id)
 
 ---
 
 ## `recall_monitor_state`
 
-<sub>server/lib/db/schema/recall.ts · 5 columns · primary key `id`</sub>
+<sub>server/lib/db/schema/recall.ts · 7 columns · primary key `id`</sub>
 
 > Monitor sweep state (singleton row, id `default`): where the chunked scan of published inspections left off, and when the possible-level digest last went out.
 
@@ -2267,6 +2269,8 @@ neither is left blank. `[more]` marks a column whose source comment runs past
 | `last_run_at` | integer |  |  |  | *Timestamp, epoch milliseconds. NULL means it has not happened.* |
 | `last_digest_at` | integer |  |  |  | *Timestamp, epoch milliseconds. NULL means it has not happened.* |
 | `updated_at` | integer | NN |  |  | *Last write time, epoch milliseconds.* |
+| `cursor_equipment_key` | text |  |  |  | Equipment identity (`unit:section:item:group`) last scanned inside `cursorInspectionId` when a chunk's item budget ran out mid-inspection; null resumes at the next inspection. |
+| `library_synced_at` | integer |  |  |  | Newest library sync success the current/last sweep started from. A later sync success makes a fresh sweep due, so monitoring follows the library instead of a fixed clock time. |
 
 ---
 

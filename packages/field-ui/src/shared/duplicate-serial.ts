@@ -12,6 +12,10 @@
  */
 
 export interface SerialBearingItem {
+  /** Findings unit scope; absent reads as the default scope. */
+  unitId?: string | undefined;
+  /** Equipment unit group within the item ("Condenser"); absent = unprefixed. */
+  group?: string | undefined;
   sectionId: string;
   itemId: string;
   itemLabel: string;
@@ -40,8 +44,9 @@ function normalizeLoose(raw: string | undefined): string {
 /**
  * Groups of items sharing a serial. Serials shorter than 4 normalized
  * characters are ignored — "123" collides by chance and prompting on it
- * teaches inspectors to dismiss the prompt. The same item listed twice
- * (same section+item) is not a duplicate of itself.
+ * teaches inspectors to dismiss the prompt. The same equipment listed
+ * twice (same unit scope, section, item and group) is not a duplicate of
+ * itself; two groups of one item sharing a serial are.
  */
 export function findDuplicateSerials(
   items: readonly SerialBearingItem[],
@@ -51,7 +56,7 @@ export function findDuplicateSerials(
   for (const item of items) {
     const serial = normalizeSerialForDuplicate(item.serial ?? "");
     if (serial.length < 4) continue;
-    const itemKey = `${item.sectionId}:${item.itemId}:${serial}`;
+    const itemKey = `${item.unitId ?? "_default"}:${item.sectionId}:${item.itemId}:${(item.group ?? "").trim().toLowerCase()}:${serial}`;
     if (seenItemKeys.has(itemKey)) continue;
     seenItemKeys.add(itemKey);
     const group = bySerial.get(serial) ?? [];

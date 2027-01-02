@@ -17,7 +17,7 @@
  * The probe is one state-row read. On a seeded deployment inside its daily
  * window it answers 0 and the job never reaches an invocation.
  */
-import { DAILY_03, DAILY_04, db, type CronJob } from '../types';
+import { DAILY_03, TICK, db, type CronJob } from '../types';
 import { recallSyncDue, runRecallSyncChunk, MAX_RECORDS_PER_CHUNK } from '../../lib/recall/sync';
 import {
     healthCanadaSyncDue, runHealthCanadaSyncChunk, HC_DETAILS_PER_CHUNK,
@@ -69,16 +69,18 @@ export const healthCanadaSyncJob: CronJob = {
 };
 
 /**
- * Continuous monitoring of delivered equipment, on the 04:00 slot — after
- * both library syncs, so a notice published overnight alerts the same
- * morning. One bounded chunk of published inspections per invocation;
- * definite recalls notify immediately, possibles digest weekly
- * (server/services/recall-monitor.service.ts).
+ * Continuous monitoring of delivered equipment. The probe runs on the
+ * 5-minute tick but only reads state: a sweep is due when a library sync
+ * landed after the last sweep started (or a sweep/digest is owed), so
+ * monitoring follows sync completion whenever it happens instead of
+ * assuming a fixed hour is after both syncs. One bounded chunk per
+ * invocation; definite recalls notify immediately, possibles digest
+ * weekly (server/services/recall-monitor.service.ts).
  */
 export const recallMonitorJob: CronJob = {
     key: 'recall-monitor',
     label: 'Monitor delivered equipment against new recall notices',
-    trigger: DAILY_04,
+    trigger: TICK,
     modes: ['standalone', 'saas'],
     maxBatch: MONITOR_INSPECTIONS_PER_CHUNK,
     probe: async (env) => (await recallMonitorDue(db(env), Date.now())) ? 1 : 0,

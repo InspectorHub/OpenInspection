@@ -118,7 +118,9 @@ publishRoutes.openapi(publishReadinessRoute, async (c) => {
     try {
         const db = getDrizzle(c);
         await requireVisibleInspection(db, await resolveInspectionScope(c), tenantId, id);
-        const recallCheck = await recallCheckForInspection(db, tenantId, id);
+        const recallCheck = await recallCheckForInspection(
+            db, tenantId, id, c.req.valid('query').reportId,
+        );
         return c.json({ ...readiness, recallCheck }, 200);
     } catch (err) {
         logger.warn('publish readiness recall check omitted', {

@@ -318,6 +318,7 @@ export async function checkRecalls(
 
     const classified = rows
         .map((row) => classifyNotice(row, strength.get(row.id) ?? 'brand', {
+            model,
             serial: input.serial,
             manufactureYear: input.manufactureYear,
             equipmentType,

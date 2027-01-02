@@ -19,13 +19,26 @@ export interface LatestWinsRunner {
    * `null` the primary report explicitly): it is held with the queued entry and handed to the dispatch,
    * so switching reports while the request waits cannot retarget it.
    */
-  submit<C extends FieldCommand>(cmd: C, opts?: Pick<ExecuteOptions, 'reportId'>): Promise<FieldRunResult<CommandData<C>>>;
+  submit<C extends FieldCommand>(
+    cmd: C,
+    opts?: Pick<ExecuteOptions, 'reportId'> & {
+      /**
+       * Resolve with the FINAL queued request's result instead of
+       * `ignored` when superseded: for callers that must know the
+       * document actually landed (a nameplate confirm writing values
+       * into attributes the restructure creates), not just that a
+       * newer edit took over answering for it.
+       */
+      awaitFinal?: boolean;
+    },
+  ): Promise<FieldRunResult<CommandData<C>>>;
   /** True from the first request until the last one settles. Render state only. */
   busy: boolean;
 }
 
 interface Waiter {
   resolve: (r: FieldRunResult<unknown>) => void;
+  awaitFinal?: boolean;
 }
 
 interface Entry {
@@ -94,8 +107,13 @@ export function useLatestWinsCommand(inspectionId: string): LatestWinsRunner {
         for (const w of next.waiters) w.resolve(SUPERSEDED);
         next = null;
       }
-      // A superseded request's answer is dropped; the newest request's answer is the one reported.
-      for (const w of current.waiters) w.resolve(next === null ? result : SUPERSEDED);
+      // A superseded request's answer is dropped; the newest request's
+      // answer is the one reported. Waiters that asked to await the
+      // final result ride along to the next request instead.
+      for (const w of current.waiters) {
+        if (next !== null && w.awaitFinal) next.waiters.push(w);
+        else w.resolve(next === null ? result : SUPERSEDED);
+      }
       current = next;
     }
     inFlight.current = null;
@@ -103,9 +121,15 @@ export function useLatestWinsCommand(inspectionId: string): LatestWinsRunner {
   }, []);
 
   const submit = useCallback(
-    <C extends FieldCommand>(cmd: C, opts?: Pick<ExecuteOptions, 'reportId'>): Promise<FieldRunResult<CommandData<C>>> =>
+    <C extends FieldCommand>(
+      cmd: C,
+      opts?: Pick<ExecuteOptions, 'reportId'> & { awaitFinal?: boolean },
+    ): Promise<FieldRunResult<CommandData<C>>> =>
       new Promise((resolve) => {
-        const waiter: Waiter = { resolve: resolve as Waiter['resolve'] };
+        const waiter: Waiter = {
+          resolve: resolve as Waiter['resolve'],
+          ...(opts?.awaitFinal ? { awaitFinal: true } : {}),
+        };
         const identity = identityOf(cmd, opts?.reportId);
         const running = inFlight.current;
         if (running === null) {
@@ -118,16 +142,26 @@ export function useLatestWinsCommand(inspectionId: string): LatestWinsRunner {
         }
         if (identity !== null && identity === running.identity) {
           // The newest snapshot is already on its way: join it, and nothing older still waiting matters.
-          if (queued.current !== null) for (const w of queued.current.waiters) w.resolve(SUPERSEDED);
+          if (queued.current !== null) {
+            for (const w of queued.current.waiters) {
+              if (w.awaitFinal) running.waiters.push(w);
+              else w.resolve(SUPERSEDED);
+            }
+          }
           queued.current = null;
           running.waiters.push(waiter);
           return;
         }
+        const carried: Waiter[] = [];
         if (queued.current !== null) {
-          // Replace the queued request; keep its callers' promises settling (as superseded).
-          for (const w of queued.current.waiters) w.resolve(SUPERSEDED);
+          // Replace the queued request; keep its callers' promises
+          // settling (as superseded, or riding to the final result).
+          for (const w of queued.current.waiters) {
+            if (w.awaitFinal) carried.push(w);
+            else w.resolve(SUPERSEDED);
+          }
         }
-        queued.current = { cmd, reportId: opts?.reportId, inspectionId: inspectionIdRef.current, identity, waiters: [waiter] };
+        queued.current = { cmd, reportId: opts?.reportId, inspectionId: inspectionIdRef.current, identity, waiters: [waiter, ...carried] };
       }),
     [drain],
   );

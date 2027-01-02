@@ -28,7 +28,8 @@
  * chunk replays idempotently. The lock/fence discipline is the shared
  * sync-state machinery, keyed to this source's own state row.
  */
-import type { RecallSyncStateRow } from '../db/schema/recall';
+import { and, eq, inArray } from 'drizzle-orm';
+import { recalls, type RecallSyncStateRow } from '../db/schema/recall';
 import type { AppDrizzle } from '../route-helpers';
 import { logger } from '../logger';
 import { MAX_PAYLOAD_CODE_UNITS } from './cpsc';
@@ -39,6 +40,10 @@ import {
     type HcIndexRecord,
 } from './health-canada';
 import { buildRecallRows, upsertRows } from './sync-rows';
+import {
+    base64ToBytes, bytesToBase64, parseContinuation, splitUtf8Tail,
+    type HcContinuation,
+} from './health-canada-continuation';
 import {
     claimLock, ensureState, readSyncState, refreshRecordCount, releaseLock,
     renewLock,
@@ -53,22 +58,6 @@ export const HC_DETAILS_PER_CHUNK = 5;
 const MAX_PENDING = 500;
 const OVERLAP_MS = 2 * 24 * 60 * 60 * 1000;
 const INCREMENTAL_INTERVAL_MS = 20 * 60 * 60 * 1000;
-
-interface HcContinuation {
-    phase: 'index' | 'details';
-    /** Next index byte offset to read. */
-    offset: number;
-    /** Unconsumed tail of the last slice (a record split across slices). */
-    tail: string;
-    /** Candidates awaiting their detail page. */
-    pending: HcIndexRecord[];
-    /** Newest Last-updated covered by this pass, epoch ms. */
-    coveredMs: number;
-    /** Scan floor: records updated before this are not candidates. */
-    floorMs: number;
-    /** The index scan reached the end; details may still be queued. */
-    indexDone: boolean;
-}
 
 export interface HcSyncDeps {
     db: AppDrizzle;
@@ -87,26 +76,6 @@ export interface HcSyncChunkResult {
     locked: boolean;
     error: string | null;
     state: RecallSyncStateRow | null;
-}
-
-function parseContinuation(state: RecallSyncStateRow): HcContinuation | null {
-    if (!state.continuationJson) return null;
-    try {
-        const parsed = JSON.parse(state.continuationJson) as Partial<HcContinuation> | null;
-        if (parsed && (parsed.phase === 'index' || parsed.phase === 'details')
-            && typeof parsed.offset === 'number' && Array.isArray(parsed.pending)
-            && typeof parsed.coveredMs === 'number'
-            && typeof parsed.floorMs === 'number') {
-            return {
-                phase: parsed.phase, offset: parsed.offset,
-                tail: parsed.tail ?? '', pending: parsed.pending,
-                coveredMs: parsed.coveredMs, floorMs: parsed.floorMs,
-                indexDone: parsed.indexDone ?? false,
-            };
-        }
-    } catch { /* fall through: restart from state */ }
-    logger.warn('health canada sync continuation was unreadable; restarting', {});
-    return null;
 }
 
 /** Is a Health Canada chunk owed? The cron probe: one state read. */
@@ -198,7 +167,11 @@ export async function runHealthCanadaSyncChunk(
             if (!response.ok && response.status !== 206) {
                 throw new Error(`Health Canada open data fetch returned HTTP ${response.status}`);
             }
-            const text = await response.text();
+            // Byte accounting, not code units: a slice of multibyte text
+            // is shorter in characters than in bytes, and reading its
+            // character length as a short read would end the pass early
+            // and advance the cursor past records never scanned.
+            const slice = new Uint8Array(await response.arrayBuffer());
             if (!(await renewLock(db, token, now(), HEALTH_CANADA_SOURCE))) {
                 throw new LockLostError();
             }
@@ -211,6 +184,25 @@ export async function runHealthCanadaSyncChunk(
                     + 'refusing to parse the full index in one invocation',
                 );
             }
+            const contentRange = response.headers.get('content-range');
+            const rangeMatch = contentRange?.match(/bytes\s+(\d+)-(\d+)\/(\d+|\*)/i);
+            const atEnd = response.status === 200
+                || (rangeMatch && rangeMatch[3] !== '*'
+                    ? Number(rangeMatch[2]) + 1 >= Number(rangeMatch[3])
+                    : slice.byteLength < sliceBytes);
+            const carried = base64ToBytes(work.tailBytes);
+            const joined = new Uint8Array(carried.byteLength + slice.byteLength);
+            joined.set(carried);
+            joined.set(slice, carried.byteLength);
+            // A slice boundary can split a multibyte character; the
+            // incomplete tail rides to the next slice instead of decoding
+            // to a replacement character inside a record.
+            const { body, tail: tailBytes } = atEnd
+                ? { body: joined, tail: new Uint8Array(0) }
+                : splitUtf8Tail(joined);
+            work.tailBytes = tailBytes.byteLength > 0
+                ? bytesToBase64(tailBytes) : undefined;
+            const text = new TextDecoder().decode(body);
             if (text.length > MAX_PAYLOAD_CODE_UNITS && response.status === 200) {
                 throw new Error(
                     `Health Canada open data index is ${text.length} code units; `
@@ -220,38 +212,45 @@ export async function runHealthCanadaSyncChunk(
             const combined = work.tail + text;
             const { records, consumed } = scanHcIndexObjects(combined);
             const pendingById = new Map(work.pending.map((r) => [hcSourceId(r), r]));
+            const withdraw = new Set(work.withdraw ?? []);
+            const consider = (record: HcIndexRecord) => {
+                const updatedMs = parseHcDate(record.lastUpdated) ?? 0;
+                if (updatedMs > work.coveredMs) work.coveredMs = updatedMs;
+                if (updatedMs < work.floorMs) return;
+                const rowId = `${HEALTH_CANADA_SOURCE}:${record.nid || hcSourceId(record)}`;
+                if (isHcCandidate(record)) {
+                    pendingById.set(hcSourceId(record), record);
+                    withdraw.delete(rowId);
+                } else if (work.floorMs > 0) {
+                    // Archived or reclassified since the last pass: a
+                    // stored row must stop matching, not just stop
+                    // updating. (First pass has no stored rows to
+                    // withdraw, and every food notice in the index
+                    // would queue a no-op.)
+                    withdraw.add(rowId);
+                    pendingById.delete(hcSourceId(record));
+                }
+            };
             for (const raw of records) {
                 examined++;
                 const record = normalizeHcIndexRecord(raw);
-                if (!record) continue;
-                const updatedMs = parseHcDate(record.lastUpdated) ?? 0;
-                if (updatedMs > work.coveredMs) work.coveredMs = updatedMs;
-                if (updatedMs < work.floorMs) continue;
-                if (!isHcCandidate(record)) continue;
-                pendingById.set(hcSourceId(record), record);
+                if (record) consider(record);
             }
             work.pending = [...pendingById.values()];
+            work.withdraw = [...withdraw];
             work.tail = combined.slice(consumed);
-            // A short read is the end of the index; a full slice means more
-            // bytes follow. (A 200 whole-file answer small enough to parse
-            // is also the end.)
-            const atEnd = response.status === 200 || text.length < sliceBytes;
-            work.offset += sliceBytes;
+            work.offset += slice.byteLength;
             if (atEnd) {
                 // Flush any record the tail still completes.
                 const tailScan = scanHcIndexObjects(work.tail);
                 for (const raw of tailScan.records) {
                     const record = normalizeHcIndexRecord(raw);
-                    if (!record) continue;
-                    const updatedMs = parseHcDate(record.lastUpdated) ?? 0;
-                    if (updatedMs > work.coveredMs) work.coveredMs = updatedMs;
-                    if (updatedMs >= work.floorMs && isHcCandidate(record)) {
-                        work.pending = [...new Map(
-                            [...work.pending, record].map((r) => [hcSourceId(r), r]),
-                        ).values()];
-                    }
+                    if (record) consider(record);
                 }
+                work.pending = [...pendingById.values()];
+                work.withdraw = [...withdraw];
                 work.tail = '';
+                work.tailBytes = undefined;
                 work.indexDone = true;
                 work.phase = 'details';
             }
@@ -301,10 +300,26 @@ export async function runHealthCanadaSyncChunk(
         }
         work.pending = work.pending.slice(batch.length);
 
-        if (work.pending.length > 0 || !work.indexDone) {
+        // Withdrawals drain in bounded batches under the same lock, so a
+        // pass never completes with archived notices still matching.
+        if (work.pending.length === 0 && (work.withdraw?.length ?? 0) > 0) {
+            const ids = (work.withdraw ?? []).slice(0, 90);
+            await db.update(recalls)
+                .set({ isWithdrawn: true, updatedAt: new Date(now()) })
+                .where(and(
+                    eq(recalls.source, HEALTH_CANADA_SOURCE),
+                    inArray(recalls.id, ids),
+                ));
+            work.withdraw = (work.withdraw ?? []).slice(ids.length);
+            processed += ids.length;
+        }
+
+        if (work.pending.length > 0 || (work.withdraw?.length ?? 0) > 0
+            || !work.indexDone) {
             // Queue drained but the index scan paused at the pending cap:
             // resume scanning where it left off.
-            if (work.pending.length === 0) work.phase = 'index';
+            if (work.pending.length === 0
+                && (work.withdraw?.length ?? 0) === 0) work.phase = 'index';
             const stateAfter = await persist(work, { lastError: null });
             return {
                 processed, examined, elapsedMs: elapsed(), more: true,

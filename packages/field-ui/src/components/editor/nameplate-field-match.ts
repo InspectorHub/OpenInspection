@@ -45,20 +45,27 @@ export interface MatchedAttributeField {
  * unit-prefixed "date".
  */
 export function matchAttributeField(attribute: ItemAttribute): MatchedAttributeField | undefined {
-  for (const raw of [attribute.id, attribute.name]) {
+  // The name wins over the id, exact before unit-prefixed: an attribute
+  // with id "serial" named "Condenser serial" is the condenser's serial,
+  // and reading the id first would drop the unit. The longest alias
+  // suffix wins, measured by the alias that matched — not by the
+  // canonical field name, whose length says nothing about the match.
+  for (const raw of [attribute.name, attribute.id]) {
     const key = normalizeKey(raw);
     const exact = ALIAS_TO_FIELD.get(key);
     if (exact) return { field: exact };
-  }
-  const key = normalizeKey(attribute.name);
-  let best: MatchedAttributeField | undefined;
-  for (const [alias, field] of ALIAS_TO_FIELD) {
-    if (key.length > alias.length && key.endsWith(alias)) {
-      const unit = key.slice(0, key.length - alias.length);
-      if (!best || alias.length > normalizeKey(best.field).length) best = { field, unit };
+    let best: MatchedAttributeField | undefined;
+    let bestAliasLength = 0;
+    for (const [alias, field] of ALIAS_TO_FIELD) {
+      if (key.length > alias.length && key.endsWith(alias)
+        && alias.length > bestAliasLength) {
+        best = { field, unit: key.slice(0, key.length - alias.length) };
+        bestAliasLength = alias.length;
+      }
     }
+    if (best) return best;
   }
-  return best;
+  return undefined;
 }
 
 const UNIT_SYNONYMS: Record<string, string[]> = {

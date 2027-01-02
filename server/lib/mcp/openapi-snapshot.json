@@ -11444,7 +11444,7 @@
       "body": null
     },
     "summary": "Check whether an inspection is ready to publish (required defect fields filled)",
-    "description": "Returns ready=true when every included defect has its REQUIRED fields filled (configurable per tenant/inspection — Track H IA-7); non-required gaps surface as warningDefects. The response also carries the summary check (defect-rated items with no included driving defect comment, pending and ignored)."
+    "description": "Returns ready=true when every included defect has its REQUIRED fields filled (configurable per tenant/inspection — Track H IA-7); non-required gaps surface as warningDefects. The response also carries the summary check (defect-rated items with no included driving defect comment, pending and ignored) and, when it can be computed, recallCheck: equipment items not checked for recalls plus duplicate serials, a non-blocking prompt."
   },
   {
     "operationId": "getInspectionRepairRequestLog",
@@ -12830,7 +12830,7 @@
       "body": null
     },
     "summary": "Recall library sync state per source",
-    "description": "Reports both recall library sources (CPSC and Health Canada) with data dates, counts, errors and the Open Government Licence – Canada attribution for Health Canada notices. Owner or manager."
+    "description": "Reports both recall library sources (CPSC and Health Canada) with data dates, counts, errors and the Open Government Licence – Canada attribution for Health Canada notices, plus the workspace not-a-match feedback aggregated per notice. Owner or manager."
   },
   {
     "operationId": "getRecallSyncState",

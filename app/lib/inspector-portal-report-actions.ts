@@ -49,5 +49,10 @@ export function shouldShowPublishGate(readiness: PublishReadiness | null): boole
   // this the hub published straight past a prompt the editor would show.
   const recallPrompt = (readiness.recallCheck?.unchecked.length ?? 0)
     + (readiness.recallCheck?.duplicateSerials.length ?? 0);
-  return !readiness.ready || (readiness.warningDefects?.length ?? 0) > 0 || recallPrompt > 0;
+  // Pending summary items ride the same soft gate: the modal is where
+  // they are shown, so publishing past them from the hub would skip a
+  // prompt the editor shows.
+  const summaryPrompt = readiness.summaryCheck?.pending.length ?? 0;
+  return !readiness.ready || (readiness.warningDefects?.length ?? 0) > 0
+    || recallPrompt > 0 || summaryPrompt > 0;
 }

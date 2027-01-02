@@ -1100,6 +1100,26 @@ describe('recall matching', () => {
             { brand: 'Acme', model: 'WH60', fuel: 'Propane' }, NOW)).tier).toBe('none');
     });
 
+    it('LPG and diesel notices name their fuel like the plate does', async () => {
+        await setState(NOW - DAY);
+        await notice({
+            models: [{ normalized: 'WH61' }], brands: ['acme'], types: ['water_heater'],
+            title: 'Acme LPG Water Heaters Recalled',
+        });
+        expect((await checkRecalls(db,
+            { brand: 'Acme', model: 'WH61', fuel: 'Propane' }, NOW)).tier).toBe('recall');
+        expect((await checkRecalls(db,
+            { brand: 'Acme', model: 'WH61', fuel: 'Natural Gas' }, NOW)).tier).toBe('none');
+        await notice({
+            models: [{ normalized: 'WH62' }], brands: ['acme'], types: ['water_heater'],
+            title: 'Acme Diesel Water Heaters Recalled',
+        });
+        expect((await checkRecalls(db,
+            { brand: 'Acme', model: 'WH62', fuel: 'Oil' }, NOW)).tier).toBe('recall');
+        expect((await checkRecalls(db,
+            { brand: 'Acme', model: 'WH62', fuel: 'Electric' }, NOW)).tier).toBe('none');
+    });
+
     it('possible notices name the missing evidence and the scope end year', async () => {
         await setState(NOW - DAY);
         await notice({

@@ -25,10 +25,7 @@ export interface AttributeProvenance {
   value: string;
 }
 
-export {
-  matchAttributeField, unitMatchesPlate,
-  type MatchedAttributeField, type SheetFieldKey,
-} from "./nameplate-field-match";
+export { matchAttributeField, unitMatchesPlate } from "./nameplate-field-match";
 import {
   matchAttributeField, unitMatchesPlate,
   type MatchedAttributeField, type SheetFieldKey,
@@ -170,7 +167,10 @@ export function buildNameplateSheet(input: BuildInput): NameplateSheet {
   const pushFill = (row: Omit<FillRow, "id" | "oldValue" | "attributeId" | "attributeName" | "attributeType" | "sameValue"> & { attribute: ItemAttribute }) => {
     const { attribute, ...rest } = row;
     const oldValue = textValue(values[attribute.id]);
-    const source = input.provenance?.[attribute.id];
+    // Provenance for a field added as a new attribute is keyed by its
+    // normalized name (it had no attribute id when the plate wrote it).
+    const source = input.provenance?.[attribute.id]
+      ?? input.provenance?.[`name:${attribute.name.toLowerCase().replace(/[^a-z0-9]/g, "")}`];
     const crossPlate = Boolean(
       source && source.plateId !== plate.plateId && oldValue && oldValue !== rest.newValue,
     );
@@ -268,8 +268,14 @@ export function buildNameplateSheet(input: BuildInput): NameplateSheet {
   const settledMonth = settledYear !== undefined && plate.printedDate?.year === settledYear
     ? plate.printedDate.month
     : candidates.find((c) => c.year === settledYear)?.month;
+  // Confidence follows the evidence that settled the year: a printed
+  // date agreeing with the decode is high; a single decode candidate
+  // carries the decode's own confidence; a printed date alone carries
+  // its reading confidence — never a blanket high for any printed date.
   const yearConfidence: NameplateConfidence = check.status === "mismatch" ? "low"
-    : decode?.confidence === "high" || plate.printedDate ? "high" : "medium";
+    : check.status === "match" ? "high"
+    : candidates.length === 1 ? decode?.confidence ?? "medium"
+    : plate.printedDate?.confidence ?? "medium";
   const inspectionYear = Number((input.inspectionDate ?? new Date().toISOString()).slice(0, 4));
 
   const yearAttribute = attributeFor("year");

@@ -283,6 +283,8 @@ export interface NameplateQueueEntry {
   id: string;
   itemKey: string;
   photoIds: string[];
+  /** 'single' for a one-photo read; absent reads as batch. */
+  mode?: "batch" | "single";
   queuedAt: string;
   status: NameplateQueueStatus;
   error?: string;
@@ -294,7 +296,7 @@ export function enqueueNameplateRead(
   entries: readonly NameplateQueueEntry[],
   entry: Omit<NameplateQueueEntry, "status">,
 ): NameplateQueueEntry[] {
-  const key = (e: NameplateQueueEntry) => `${e.itemKey}|${[...e.photoIds].sort().join(",")}`;
+  const key = (e: NameplateQueueEntry) => `${e.itemKey}|${e.mode ?? "batch"}|${[...e.photoIds].sort().join(",")}`;
   const candidate: NameplateQueueEntry = { ...entry, status: "queued" };
   if (entries.some((e) => key(e) === key(candidate) && e.status !== "failed")) {
     return [...entries];

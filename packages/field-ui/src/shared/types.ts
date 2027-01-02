@@ -35,8 +35,10 @@ export interface PublishReadiness {
         equipmentCount: number;
         checkedCount: number;
         unchecked: Array<{
+            unitId?: string;
             sectionId: string;
             itemId: string;
+            group?: string;
             itemLabel: string;
             brand: string;
             model: string;
@@ -46,7 +48,7 @@ export interface PublishReadiness {
         duplicateSerials: Array<{
             serial: string;
             sameEquipment: boolean;
-            items: Array<{ sectionId: string; itemId: string; itemLabel: string }>;
+            items: Array<{ unitId?: string; sectionId: string; itemId: string; group?: string; itemLabel: string }>;
         }>;
     };
 }

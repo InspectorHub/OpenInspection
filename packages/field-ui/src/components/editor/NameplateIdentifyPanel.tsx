@@ -51,6 +51,13 @@ import { m } from "../../i18n";
  */
 
 export function NameplateIdentifyPanel(props: NameplateIdentifyPanelProps) {
+  // Item-scoped state (cache, queue, sheet) resets with the item: the
+  // session cache is keyed by item, and a panel reused for another item
+  // must not show the previous item's plates against it.
+  return <NameplateIdentifyPanelInner key={props.itemId} {...props} />;
+}
+
+function NameplateIdentifyPanelInner(props: NameplateIdentifyPanelProps) {
   const dataSource = useFieldDataSource();
   const readOnly = useReadOnly();
   const resource = dataSource.resources.nameplateIdentify;
@@ -91,8 +98,10 @@ export function NameplateIdentifyPanel(props: NameplateIdentifyPanelProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.photos]);
 
-  async function runRead(photoIds: string[], mode: "batch" | "single", base?: NameplateReadCache) {
-    if (!resource || inFlight.current || photoIds.length === 0) return;
+  async function runRead(
+    photoIds: string[], mode: "batch" | "single", base?: NameplateReadCache,
+  ): Promise<boolean> {
+    if (!resource || inFlight.current || photoIds.length === 0) return false;
     inFlight.current = true;
     setBusy(true);
     setError(undefined);
@@ -106,7 +115,7 @@ export function NameplateIdentifyPanel(props: NameplateIdentifyPanelProps) {
           setError(answer.error || m.editor_nameplate_failed());
         }
         setFailureReason(answer.reason);
-        return;
+        return false;
       }
       const next = applyIncrementalRead(base, {
         itemKey: props.itemId,
@@ -117,8 +126,10 @@ export function NameplateIdentifyPanel(props: NameplateIdentifyPanelProps) {
       cacheByItem.set(props.itemId, next);
       setCache(next);
       setSheetOpen(true);
+      return true;
     } catch (err) {
       setError(err instanceof Error && err.message ? err.message : m.editor_nameplate_failed());
+      return false;
     } finally {
       inFlight.current = false;
       setBusy(false);
@@ -128,24 +139,58 @@ export function NameplateIdentifyPanel(props: NameplateIdentifyPanelProps) {
   // Connectivity returning starts queued reads; the sheet opens only
   // when the inspector is looking at this item, which they are if this
   // panel is mounted — a queued read for another item stays "ready".
+  const draining = useRef(false);
   useEffect(() => {
-    if (!online) return;
+    if (!online || busy || draining.current) return;
     const toStart = queueEntriesToStart(queue);
-    for (const entry of toStart) {
-      setQueue((prev) => markQueueEntry(prev, entry.id, "reading"));
-      void runRead(entry.photoIds, "batch", cache).then(() => {
-        setQueue((prev) => markQueueEntry(prev, entry.id, "ready"));
-      });
-    }
+    if (toStart.length === 0) return;
+    draining.current = true;
+    void (async () => {
+      try {
+        // Sequential: one read at a time, each marked by its own
+        // outcome. A read that could not start (another in flight)
+        // stays queued and this effect re-runs when busy clears.
+        for (const entry of toStart) {
+          setQueue((prev) => markQueueEntry(prev, entry.id, "reading"));
+          const landed = await runRead(
+            entry.photoIds, entry.mode ?? "batch",
+            cacheByItem.get(entry.itemKey),
+          );
+          setQueue((prev) => landed
+            ? markQueueEntry(prev, entry.id, "ready")
+            : markQueueEntry(prev, entry.id, "failed",
+              m.editor_nameplate_failed()));
+        }
+      } finally {
+        draining.current = false;
+      }
+    })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [online]);
+  }, [online, busy, queue]);
 
   if (!availability.batch.visible || readOnly) return null;
+
+  const enqueueRead = (photoIds: string[]) => {
+    setQueue((prev) => enqueueNameplateRead(prev, {
+      id: `np-${props.itemId}-${photoIds.join("-")}`,
+      itemKey: props.itemId,
+      photoIds,
+      queuedAt: new Date().toISOString(),
+    }));
+  };
 
   const identify = () => {
     const selection = selectNameplatePhotos(props.photos, {
       prescreenAvailable: Boolean(props.prescreenAvailable),
     });
+    if (selection.photoIds.length === 0) {
+      // Every photo was screened out as text-free: say so and point at
+      // manual entry instead of a tap that silently does nothing.
+      setDisclosure(undefined);
+      setError(m.editor_nameplate_no_text_manual());
+      return;
+    }
+    setError(undefined);
     setDisclosure(
       selection.skippedNoText.length > 0
         ? (selection.skippedNoText.length === 1
@@ -160,22 +205,17 @@ export function NameplateIdentifyPanel(props: NameplateIdentifyPanelProps) {
     }
     const photoIds = cache ? plan.newPhotoIds : selection.photoIds;
     if (!online) {
-      setQueue((prev) => enqueueNameplateRead(prev, {
-        id: `np-${props.itemId}-${photoIds.join("-")}`,
-        itemKey: props.itemId,
-        photoIds,
-        queuedAt: new Date().toISOString(),
-      }));
+      enqueueRead(photoIds);
       return;
     }
     void runRead(photoIds, "batch", cache);
   };
 
-  const confirm = (plan: NameplateApplyPlan, plate: PlateReading) => {
-    void executePlan(props, plan).then((landed) => {
+  const confirm = (plan: NameplateApplyPlan, plate: PlateReading) =>
+    executePlan(props, plan).then((landed) => {
       if (!landed) {
         setError(m.editor_nameplate_add_attributes_failed());
-        return;
+        return false;
       }
       setError(undefined);
       provenanceByItem.set(
@@ -183,8 +223,8 @@ export function NameplateIdentifyPanel(props: NameplateIdentifyPanelProps) {
         provenanceFromPlan(plan, plate, provenanceByItem.get(props.itemId)),
       );
       setSheetOpen(false);
+      return true;
     });
-  };
 
   const queued = queue.find((entry) => entry.itemKey === props.itemId && entry.status !== "ready");
 
@@ -202,12 +242,23 @@ export function NameplateIdentifyPanel(props: NameplateIdentifyPanelProps) {
               size="sm"
               className="h-auto min-h-11 px-0 py-0 text-[12px]"
               onClick={() => {
-                cacheByItem.delete(props.itemId);
-                setCache(undefined);
                 const selection = selectNameplatePhotos(props.photos, {
                   prescreenAvailable: Boolean(props.prescreenAvailable),
                 });
-                void runRead(readAgainPlan(selection.photoIds).photoIds, "batch", undefined);
+                if (selection.photoIds.length === 0) {
+                  setError(m.editor_nameplate_no_text_manual());
+                  return;
+                }
+                cacheByItem.delete(props.itemId);
+                setCache(undefined);
+                const photoIds = readAgainPlan(selection.photoIds).photoIds;
+                // Read again queues offline like Identify does; it must
+                // not fire a request the connection cannot carry.
+                if (!online) {
+                  enqueueRead(photoIds);
+                  return;
+                }
+                void runRead(photoIds, "batch", undefined);
               }}
             >
               {m.editor_nameplate_read_again()}
