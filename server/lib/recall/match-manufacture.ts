@@ -34,22 +34,17 @@ export interface ManufactureVerdict {
     scopeEndYear?: number;
 }
 
-export function manufactureVerdict(scope: SerialScope, year: number | undefined): ManufactureVerdict {
+function windowsVerdict(
+    windows: Array<{ from: string; to: string }>,
+    year: number | undefined,
+    halfWindow: boolean,
+): ManufactureVerdict {
     // Separate windows when the notice stated disjoint groups; the
     // outermost span alone would count the gap between groups as
     // covered. Older stored scopes carry only the single span.
-    if (scope.manufactureWindows !== undefined
-        && !Array.isArray(scope.manufactureWindows)) {
-        return { verdict: 'unknown' };
-    }
-    const windows = scope.manufactureWindows && scope.manufactureWindows.length > 0
-        ? scope.manufactureWindows
-        : (scope.manufactureFrom && scope.manufactureTo
-            ? [{ from: scope.manufactureFrom, to: scope.manufactureTo }]
-            : []);
     if (windows.length === 0) {
         // Half a stored window is a partial restriction, not none.
-        return { verdict: scope.manufactureFrom || scope.manufactureTo ? 'unknown' : 'unrestricted' };
+        return { verdict: halfWindow ? 'unknown' : 'unrestricted' };
     }
     // Validate every stored window before any of them decides:
     // extraction guarantees ordered real dates, but a reversed or
@@ -94,6 +89,70 @@ export function manufactureVerdict(scope: SerialScope, year: number | undefined)
     };
 }
 
+export function manufactureVerdict(
+    scope: SerialScope, year: number | undefined, model?: string | undefined,
+): ManufactureVerdict {
+    if (scope.manufactureWindows !== undefined
+        && !Array.isArray(scope.manufactureWindows)) {
+        return { verdict: 'unknown' };
+    }
+    const noticeWindows = scope.manufactureWindows
+        && scope.manufactureWindows.length > 0
+        ? scope.manufactureWindows
+        : (scope.manufactureFrom && scope.manufactureTo
+            ? [{ from: scope.manufactureFrom, to: scope.manufactureTo }]
+            : []);
+    const notice = windowsVerdict(
+        noticeWindows, year,
+        Boolean(scope.manufactureFrom || scope.manufactureTo),
+    );
+    // Per-model table windows (Health Canada) decide beside any
+    // notice-wide window: another model's window must neither
+    // confirm nor exclude this unit.
+    const scopes = scope.modelSerialScopes;
+    if (!scopes || typeof scopes !== 'object' || Array.isArray(scopes)) {
+        return notice;
+    }
+    if (!model) return { verdict: 'unknown', ...(notice.scopeEndYear ? { scopeEndYear: notice.scopeEndYear } : {}) };
+    const entry: unknown = scopes[model];
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+        return { verdict: 'unknown' };
+    }
+    const { manufactureWindows, manufactureUnparsed } = entry as {
+        manufactureWindows?: unknown; manufactureUnparsed?: unknown;
+    };
+    if (manufactureWindows !== undefined && !Array.isArray(manufactureWindows)
+        || manufactureUnparsed !== undefined
+            && typeof manufactureUnparsed !== 'boolean') {
+        return { verdict: 'unknown' };
+    }
+    if (manufactureUnparsed === true) {
+        const own = Array.isArray(manufactureWindows)
+            ? windowsVerdict(manufactureWindows, year, false)
+            : { verdict: 'unknown' as ScopeVerdict };
+        return {
+            verdict: own.verdict === 'in' || own.verdict === 'conflicting'
+                ? 'conflicting' : 'unknown',
+            ...(own.scopeEndYear ?? notice.scopeEndYear
+                ? { scopeEndYear: own.scopeEndYear ?? notice.scopeEndYear } : {}),
+        };
+    }
+    if (!Array.isArray(manufactureWindows) || manufactureWindows.length === 0) {
+        return notice;
+    }
+    const own = windowsVerdict(manufactureWindows, year, false);
+    const verdict = combineVerdicts(notice.verdict, own.verdict);
+    const scopeEndYear = own.scopeEndYear ?? notice.scopeEndYear;
+    return {
+        verdict,
+        ...(verdict === 'out' && own.verdict === 'out' && own.direction
+            ? { direction: own.direction }
+            : verdict === 'out' && notice.direction
+                ? { direction: notice.direction } : {}),
+        ...(scopeEndYear ? { scopeEndYear } : {}),
+    };
+}
+
 export function combineVerdicts(a: ScopeVerdict, b: ScopeVerdict): ScopeVerdict {
     // Partial positive evidence is never overruled: a dimension that
     // partly includes the unit keeps the notice possible however the
@@ -134,7 +193,19 @@ export function combineVerdicts(a: ScopeVerdict, b: ScopeVerdict): ScopeVerdict 
  * undecidable, like any malformed stored scope: it never lets a
  * definite recall rest on a scope that cannot be trusted whole.
  */
-export function pairingUnknowable(scope: SerialScope): boolean {
+export function pairingUnknowable(
+    scope: SerialScope, model?: string | undefined,
+): boolean {
+    // Several windows on one model's rows beside its serial ranges:
+    // which window pairs with which range is not stored.
+    const entry = model && scope.modelSerialScopes
+        && typeof scope.modelSerialScopes === 'object'
+        ? scope.modelSerialScopes[model] : undefined;
+    if (entry && Array.isArray(entry.manufactureWindows)
+        && entry.manufactureWindows.length > 1
+        && Array.isArray(entry.ranges) && entry.ranges.length > 0) {
+        return true;
+    }
     const stated = scope.statedManufactureWindowCount;
     if (stated !== undefined
         && (typeof stated !== 'number' || !Number.isInteger(stated) || stated < 1)) {

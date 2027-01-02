@@ -82,6 +82,20 @@ describe("SecretField re-mask after save", () => {
     expect(input.value).toBe(KEY);
   });
 
+  it("keeps a rejected key when a sibling save clears the error", async () => {
+    let saves = 0;
+    const input = await renderField(() => {
+      saves++;
+      return saves === 1 ? { error: "That key was rejected." } : {};
+    });
+    typeKey(input);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByText("That key was rejected.");
+    fireEvent.click(screen.getByRole("button", { name: "Save other panel" }));
+    await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+    expect(input.value).toBe(KEY);
+  });
+
   it("does not clear a typed key when a sibling form saves", async () => {
     const input = await renderField(() => ({}));
     typeKey(input);

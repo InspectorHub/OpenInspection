@@ -1,35 +1,18 @@
 /**
  * Health Canada sync: the second source into the same recall library,
- * chunked for the Workers Free 10 ms CPU ceiling.
- *
- * ── Seed-first, then small increments ───────────────────────────────────────
- * The open-data index holds tens of thousands of records. Parsing it whole
- * in one invocation is exactly what the free tier cannot do, and this sync
- * never tries:
- *
- *  - Index phase: the index is read in byte-range slices (one slice per
- *    invocation). Each slice is scanned for complete records
- *    (`scanHcIndexObjects`), filtered to consumer-product equipment
- *    notices updated since the cursor, and the survivors queue as pending
- *    detail work in the continuation. A server that ignores Range and
- *    answers with the whole file is refused when the body is oversized —
- *    the old library keeps serving (seed rows or the last good sync)
- *    rather than the invocation dying mid-parse. That is the seed-first
- *    posture: correctness never depends on one big parse.
- *  - Detail phase: a few detail pages per invocation (subrequest budget),
- *    each parsed for its model table and upserted into the same tables
- *    with source='health_canada'. A page that fails to fetch or parse is
- *    stored brand-only — possible at most, never a definite recall — and
- *    is not retried until its index record next changes.
- *
- * The cursor is the newest "Last updated" the index scan has covered,
- * minus a 2-day overlap at scan time (the CPSC discipline). It advances
- * only when a full index pass AND its detail queue complete; a killed
- * chunk replays idempotently. The lock/fence discipline is the shared
- * sync-state machinery, keyed to this source's own state row.
+ * chunked for the Workers Free 10 ms CPU ceiling. The index is read in
+ * byte-range slices (one per invocation), filtered to equipment
+ * notices updated since the cursor, and survivors queue as pending
+ * detail work; a server ignoring Range is refused rather than parsed
+ * whole. Detail pages are fetched a few per invocation; a page that
+ * fails is stored brand-only (possible at most) and retried a bounded
+ * number of times. The cursor advances only when a full index pass
+ * and its detail queue complete; the lock/fence discipline is the
+ * shared sync-state machinery, keyed to this source's state row.
  */
 import type { RecallSyncStateRow } from '../db/schema/recall';
 import type { AppDrizzle } from '../route-helpers';
+import { readBoundedResponseBytes } from '../bounded-response';
 import { logger } from '../logger';
 import { MAX_PAYLOAD_CODE_UNITS } from './cpsc';
 import {
@@ -175,9 +158,20 @@ export async function runHealthCanadaSyncChunk(
             // is shorter in characters than in bytes, and reading its
             // character length as a short read would end the pass early
             // and advance the cursor past records never scanned.
-            const slice = pastEnd
-                ? new Uint8Array(0)
-                : new Uint8Array(await response.arrayBuffer());
+            // Bound the read: a server ignoring Range answers with the
+            // whole index, and consuming it whole is the invocation
+            // death the slice exists to prevent. One byte past the
+            // slice proves the answer was not the requested range.
+            const bounded = pastEnd
+                ? { bytes: new Uint8Array(0), truncated: false }
+                : await readBoundedResponseBytes(response, sliceBytes + 1);
+            if (bounded.truncated || bounded.bytes.byteLength > sliceBytes) {
+                throw new Error(
+                    'Health Canada open data server ignored the Range request; '
+                    + 'refusing to parse the full index in one invocation',
+                );
+            }
+            const slice = bounded.bytes;
             if (!(await renewLock(db, token, now(), HEALTH_CANADA_SOURCE))) {
                 throw new LockLostError();
             }
@@ -287,16 +281,26 @@ export async function runHealthCanadaSyncChunk(
             examined++;
             let detail = null;
             try {
-                const response = await fetchFn(record.url, {
+                // The URL comes from the index payload: only the
+                // Health Canada recalls host over HTTPS is fetched,
+                // never an arbitrary address the payload names.
+                const detailUrl = new URL(record.url);
+                if (detailUrl.protocol !== 'https:'
+                    || detailUrl.hostname !== 'recalls-rappels.canada.ca') {
+                    throw new Error('detail URL outside the Health Canada recalls host');
+                }
+                const response = await fetchFn(detailUrl.toString(), {
                     headers: {
                         'user-agent': HEALTH_CANADA_USER_AGENT,
                         accept: 'text/html',
                     },
                 });
                 if (response.ok) {
-                    const html = await response.text();
-                    if (html.length <= MAX_PAYLOAD_CODE_UNITS * 4) {
-                        detail = parseHcDetailHtml(html);
+                    const { bytes, truncated } = await readBoundedResponseBytes(
+                        response, MAX_PAYLOAD_CODE_UNITS * 4,
+                    );
+                    if (!truncated) {
+                        detail = parseHcDetailHtml(new TextDecoder().decode(bytes));
                     }
                 }
             } catch {

@@ -64,6 +64,10 @@ export interface SerialScope {
         ranges: Array<{ from: string; to: string }>;
         unrestricted: boolean;
         unparsed: boolean;
+        /** Manufacture windows stated on this model's table rows. */
+        manufactureWindows?: Array<{ from: string; to: string }>;
+        /** A manufacture restriction on this model's rows could not be read. */
+        manufactureUnparsed?: boolean;
     }>;
     /** The notice says all serial numbers are included: no serial restriction. */
     unrestricted: boolean;
@@ -77,7 +81,8 @@ const MONTHS: Record<string, number> = {
 };
 
 function parseMonthYear(month: string, day: string | undefined, year: string, endOfMonth: boolean): string | null {
-    const m = MONTHS[month.toLowerCase()];
+    const monthKey = month.toLowerCase();
+    const m = Object.hasOwn(MONTHS, monthKey) ? MONTHS[monthKey] : undefined;
     const y = Number(year);
     if (!m || !Number.isInteger(y)) return null;
     const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
@@ -145,10 +150,36 @@ export function extractSerialScope(description: string): SerialScope {
             // in that clause are not serial prefixes.
             const segment = m[1].split(/;\s*-\s|\s+and having\b/i)[0];
             for (const token of segment.split(/[,;]|\band\b|\bor\b/i)) {
-                const t = token.trim().replace(/^["“']|["”']$/g, '').split(/\s+/)[0];
+                const cleaned = token.trim().replace(/^["“']|["”']$/g, '');
+                const t = cleaned.split(/\s+/)[0];
+                // A range token inside a prefix list ("0905-0907") is
+                // a prefix interval, not a token to drop: dropping it
+                // would let the parsed prefixes exclude covered units.
+                const range = /^([A-Za-z0-9]{1,6})\s*(?:-|–|—)\s*([A-Za-z0-9]{1,6})$/.exec(t);
+                if (range && /\d/.test(range[1]) && /\d/.test(range[2])) {
+                    const from = normalizeModel(range[1]);
+                    const to = normalizeModel(range[2]);
+                    if (from.length === to.length && from <= to
+                        && !isDateCodeToken(from) && !isDateCodeToken(to)) {
+                        scope.serialPrefixRanges ??= [];
+                        if (!scope.serialPrefixRanges.some(
+                            (r) => r.from === from && r.to === to)) {
+                            scope.serialPrefixRanges.push({ from, to });
+                        }
+                    } else {
+                        scope.unparsedSerialScope = true;
+                    }
+                    continue;
+                }
                 if (/^[A-Za-z0-9]{1,6}$/.test(t) && t === t.toUpperCase()) {
                     const normalized = normalizeModel(t);
                     if (!scope.serialPrefixes.includes(normalized)) scope.serialPrefixes.push(normalized);
+                } else if (range || (/^[A-Za-z0-9][A-Za-z0-9-]*$/.test(t)
+                    && /\d/.test(t))) {
+                    // A digit-bearing list token this parser cannot
+                    // represent: the parsed prefixes must not exclude
+                    // units the omitted token may cover.
+                    scope.unparsedSerialScope = true;
                 }
             }
         }

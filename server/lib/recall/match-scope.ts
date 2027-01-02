@@ -231,8 +231,10 @@ function fuelExcluded(row: RecallRow, fuel: readonly FuelKind[]): boolean {
 }
 
 /** The manufacture scope end year a stored scope states, when readable. */
-function scopeEndYearOf(scope: SerialScope): number | undefined {
-    return manufactureVerdict(scope, undefined).scopeEndYear;
+function scopeEndYearOf(
+    scope: SerialScope, model?: string | undefined,
+): number | undefined {
+    return manufactureVerdict(scope, undefined, model).scopeEndYear;
 }
 
 /** Pure tier classification for one candidate notice. */
@@ -285,13 +287,13 @@ export function classifyNotice(
         return { row, match, level: 'possible', reason: 'scope_undecidable' };
     }
     const scope = parsed as SerialScope;
-    const scopeEndYear = scopeEndYearOf(scope);
+    const scopeEndYear = scopeEndYearOf(scope, input.model);
     const endYear = scopeEndYear ? { scopeEndYear } : {};
     if (match === 'model_family') {
         return { row, match, level: 'possible', reason: 'model_family', ...endYear };
     }
     const serial = serialVerdict(scope, input.serial, input.model);
-    const manufacture = manufactureVerdict(scope, input.manufactureYear);
+    const manufacture = manufactureVerdict(scope, input.manufactureYear, input.model);
     const verdict = combineVerdicts(serial, manufacture.verdict);
     const serialInScope = serial === 'in' || serial === 'conflicting'
         ? { serialInScope: true } : {};
@@ -308,7 +310,7 @@ export function classifyNotice(
                     : 'serial_out_of_range';
         return { row, match, level: 'quiet', reason, ...endYear, ...serialInScope };
     }
-    if (verdict === 'unknown' || pairingUnknowable(scope)) {
+    if (verdict === 'unknown' || pairingUnknowable(scope, input.model)) {
         // Name the missing evidence the inspector could still supply;
         // anything else is a scope the stored parse cannot decide.
         const hasSerialScope = [scope.serialRanges, scope.serialPrefixes,

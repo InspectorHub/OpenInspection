@@ -59,8 +59,10 @@ export function ItemAttributesPanel({ itemId, attributes, values, onChange }: It
         <div className="mb-3 grid grid-cols-12 gap-2 text-[11px]">
             {attributes.map(attr => {
                 const v = values[attr.id];
-                const key = `${itemId}:${attr.id}`;
-                const inputId = `attr-${itemId}-${attr.id}`;
+                const key = JSON.stringify([itemId, attr.id]);
+                // Length-prefixed so (a-b, c) and (a, b-c) cannot
+                // mint the same DOM id for two different inputs.
+                const inputId = `attr-${itemId.length}-${itemId}-${attr.id}`;
                 if (attr.type === 'number') {
                     return (
                         <div key={key} className="col-span-6 md:col-span-3">

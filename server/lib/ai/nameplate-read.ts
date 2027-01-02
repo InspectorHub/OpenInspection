@@ -214,9 +214,10 @@ export function parseNameplateReadResponse(
         // the harvest even when no field was legible.
         if (Object.keys(fields).length === 0 && extra.length === 0 && !printedDate) continue;
         plates.push({
-            // Stable within the read: identity across reads is the
-            // merge rule (serial, else brand+model), not this id.
-            plateId: `plate-${plates.length + 1}`,
+            // Unique per parsed plate: provenance and sheet state key
+            // off this id, so a later independent read must never
+            // inherit an earlier plate's identity.
+            plateId: crypto.randomUUID(),
             photoIds: platePhotoIds.length > 0 ? platePhotoIds : [...photoIds],
             fields,
             extra,

@@ -30,7 +30,8 @@ const UNIT_CONVERSIONS: Record<string, number> = {
 function normalizeUnit(raw: string | undefined): string | undefined {
   if (!raw) return undefined;
   const key = raw.toLowerCase().replace(/[^a-z]/g, "");
-  return UNIT_SYNONYMS[key] ?? (key || undefined);
+  return Object.hasOwn(UNIT_SYNONYMS, key)
+    ? UNIT_SYNONYMS[key] : (key || undefined);
 }
 
 /** Validate a reading against the attribute's type. Returns the value to
@@ -59,7 +60,9 @@ export function coerceForAttribute(
     const declaredUnit = normalizeUnit(attribute.unit);
     const readingUnit = normalizeUnit(numeric[2]);
     if (declaredUnit && readingUnit && declaredUnit !== readingUnit) {
-      const factor = UNIT_CONVERSIONS[`${readingUnit}->${declaredUnit}`];
+      const conversionKey = `${readingUnit}->${declaredUnit}`;
+      const factor = Object.hasOwn(UNIT_CONVERSIONS, conversionKey)
+        ? UNIT_CONVERSIONS[conversionKey] : undefined;
       if (factor === undefined) {
         return {
           reason: `"${value}" is in ${numeric[2]}, but ${attribute.name} is in ${attribute.unit}`,
@@ -71,7 +74,10 @@ export function coerceForAttribute(
     return { value: numeric[1] };
   }
   if (attribute.type === "date") {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    const parsedDate = /^\d{4}-\d{2}-\d{2}$/.test(value)
+      ? new Date(`${value}T00:00:00Z`) : null;
+    if (!parsedDate || Number.isNaN(parsedDate.getTime())
+      || parsedDate.toISOString().slice(0, 10) !== value) {
       return { reason: `"${value}" is not a date for ${attribute.name}` };
     }
     return { value };

@@ -17,7 +17,7 @@ import { NameplateConfirmSheet } from "./NameplateConfirmSheet";
 import { provenanceFromPlan, type NameplateApplyPlan } from "./nameplate-sheet-logic";
 import {
   executePlan, nameplateIdentityKey, provenanceByItem, queueByItem,
-  useRecallTierProbe,
+  runNameplateRead, useRecallTierProbe,
   type NameplateIdentifyPanelProps,
 } from "./nameplate-panel-shared";
 import { m } from "../../i18n";
@@ -95,7 +95,7 @@ function NameplateSinglePhotoButtonInner(props: NameplateIdentifyPanelProps & { 
     setError(undefined);
     setFailureReason(undefined);
     try {
-      const answer = await resource.run({
+      const answer = await runNameplateRead(resource, identityKey, {
         inspectionId: props.inspectionId, itemId: props.itemId,
         photoIds: [props.photoId], mode: "single",
       });
@@ -127,7 +127,12 @@ function NameplateSinglePhotoButtonInner(props: NameplateIdentifyPanelProps & { 
   // connectivity returns; the finished sheet waits here.
   useEffect(() => {
     if (!online || busy || draining.current || readOnly) return;
-    const toStart = queueEntriesToStart(queue);
+    // Only this photo's single-photo request drains here: another
+    // photo's queued read must wait for its own button, never be
+    // marked ready by reading this photo instead.
+    const toStart = queueEntriesToStart(queue).filter((entry) =>
+      entry.mode === "single" && entry.photoIds.length === 1
+      && entry.photoIds[0] === props.photoId);
     if (toStart.length === 0) return;
     draining.current = true;
     void (async () => {
@@ -153,7 +158,8 @@ function NameplateSinglePhotoButtonInner(props: NameplateIdentifyPanelProps & { 
   // offering a tap the resource wrapper then refuses.
   if (!resource || !availability.single.visible || readOnly) return null;
 
-  const queued = queue.find((entry) => entry.status !== "ready");
+  const queued = queue.find((entry) => entry.status !== "ready"
+    && entry.mode === "single" && entry.photoIds.includes(props.photoId));
 
   return (
     <section data-testid="nameplate-single-photo" className="space-y-2">
@@ -192,6 +198,7 @@ function NameplateSinglePhotoButtonInner(props: NameplateIdentifyPanelProps & { 
       )}
       {plates && plates.length > 0 && (
         <NameplateConfirmSheet
+          key={plates.map((plate) => plate.plateId).join(",")}
           plates={plates}
           itemLabel={props.itemLabel}
           attributes={props.attributes}

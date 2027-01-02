@@ -1,40 +1,15 @@
 /**
- * Continuous recall monitoring: delivered equipment vs the current library.
- *
- * RecallChek's monthly monitoring is the paid incumbent's headline; here it
- * is a cron sweep over the tenant's own published inspections, matched
- * against the local library, with the data never leaving the deployment.
- *
- * ── Notification discipline ─────────────────────────────────────────────────
- * Only a definite Recall notifies immediately. Possible matches accumulate
- * into a weekly digest per company — possible is common (brand-level hits
- * especially) and notifying per possible would train companies to ignore
- * the channel that carries the definite ones. Every alert carries the
- * item location (inspection + section + item label + brand/model) so the
- * recipient can open the delivered report at the right equipment and
- * compare against what the report originally said.
- *
- * ── Chunking ────────────────────────────────────────────────────────────────
- * One invocation scans a bounded number of published inspections AND a
- * bounded number of equipment items (id + equipment-key cursor in
- * recall_monitor_state, wrapping at the end) and matches each recorded
- * equipment item through the same `checkRecalls` the panel uses. The
- * item bound matters: inspections alone do not bound the work when one
- * report records dozens of units.
- *
- * The alert ledger dedupes, with two transitions a plain insert-ignore
- * would lose: a possible alert that later classifies definite upgrades
- * and notifies, and a definite alert whose notification did not land
- * (notified_at still null) retries on the next sweep. The stamp is
- * written only after the notification, never before it.
- *
- * Sweeps follow the library, not the clock: a fresh sweep stamps the
- * sync state it started from, and the probe is due again when either
- * source syncs after that stamp — so monitoring runs after a sync
- * completes whenever that is, instead of hoping a fixed hour is late
- * enough.
+ * Continuous recall monitoring: delivered equipment vs the current
+ * library. Only a definite Recall notifies immediately; possible
+ * matches accumulate into a weekly digest per company. One invocation
+ * scans a bounded number of published reports and equipment items
+ * (cursor in recall_monitor_state, wrapping at the end) through the
+ * same `checkRecalls` the panel uses. The alert ledger dedupes, with
+ * possible-to-definite promotion and unnotified-definite retry. A
+ * fresh sweep stamps the library state it started from; a later sync
+ * makes the probe due again.
  */
-import { and, asc, eq, gt, gte, isNull } from 'drizzle-orm';
+import { and, eq, gt, isNull } from 'drizzle-orm';
 import { inspections, reports } from '../lib/db/schema';
 import {
     recallMonitorAlerts, recallMonitorState,
@@ -52,6 +27,7 @@ import {
     MONITOR_DIGEST_INTERVAL_MS, notifyRecallAlert, sendPossibleDigest,
 } from './recall-monitor-notify';
 import { logger } from '../lib/logger';
+import { publishedScanUnits } from './recall-monitor-candidates';
 
 /** Published inspections scanned per invocation. */
 export const MONITOR_INSPECTIONS_PER_CHUNK = 5;
@@ -106,6 +82,7 @@ export async function runRecallMonitorChunk(
     const itemLimit = opts.itemLimit ?? MONITOR_ITEMS_PER_CHUNK;
     const state = await ensureMonitorState(db, nowMs);
     const cursor = state?.cursorInspectionId ?? null;
+    const cursorReport = state?.cursorReportId ?? null;
     const equipmentCursor = state?.cursorEquipmentKey ?? null;
     const freshSweep = cursor === null;
     // Sync states read once per chunk and preloaded into every check.
@@ -151,41 +128,35 @@ export async function runRecallMonitorChunk(
         }
     }
 
-    const published = await db.select({
-        id: inspections.id,
-        tenantId: inspections.tenantId,
-        inspectorId: inspections.inspectorId,
-    }).from(inspections).where(and(
-        eq(inspections.reportStatus, 'published'),
-        isNull(inspections.deletedAt),
-        ...(cursor
-            ? [equipmentCursor
-                ? gte(inspections.id, cursor)
-                : gt(inspections.id, cursor)]
-            : []),
-    )).orderBy(asc(inspections.id)).limit(limit);
+    const { published, hasMoreCandidates } = await publishedScanUnits(
+        db, cursor, cursorReport, equipmentCursor, limit);
 
     let equipmentChecked = 0;
     let recallAlerts = 0;
     let possibleAlerts = 0;
     let inspectionsScanned = 0;
     let nextCursor: string | null = null;
+    let nextCursorReport: string | null = null;
     let nextEquipmentCursor: string | null = null;
     let budgetExhausted = false;
 
     for (const inspection of published) {
         if (budgetExhausted) break;
         inspectionsScanned++;
-        // The primary report's findings and structure: reading results
-        // by inspection alone could land on an ancillary report's row.
+        // This report's own findings and structure: reading results
+        // by inspection alone could land on a sibling report's row.
+        const addressedReportId = inspection.reportId || undefined;
         const [{ row }, templateSnapshot] = await Promise.all([
-            resolveAddressedResultsRow(db, inspection.tenantId, inspection.id),
-            resolveAddressedTemplateSnapshot(db, inspection.tenantId, inspection.id),
+            resolveAddressedResultsRow(
+                db, inspection.tenantId, inspection.id, addressedReportId),
+            resolveAddressedTemplateSnapshot(
+                db, inspection.tenantId, inspection.id, addressedReportId),
         ]);
         if (!row) {
             // No results row: still advance past this inspection, or a
             // page of them repeats forever at the same cursor.
             nextCursor = inspection.id;
+            nextCursorReport = inspection.reportId;
             nextEquipmentCursor = null;
             continue;
         }
@@ -196,8 +167,9 @@ export async function runRecallMonitorChunk(
             .sort((a, b) => (equipmentItemKey(a) < equipmentItemKey(b) ? -1 : 1));
         for (const item of items) {
             const key = equipmentItemKey(item);
-            if (inspection.id === cursor && equipmentCursor
-                && key <= equipmentCursor) {
+            if (inspection.id === cursor
+                && inspection.reportId === (cursorReport ?? '')
+                && equipmentCursor && key <= equipmentCursor) {
                 continue;
             }
             if (equipmentChecked >= itemLimit) {
@@ -207,17 +179,21 @@ export async function runRecallMonitorChunk(
                 // cursor would skip the inspection entirely.
                 budgetExhausted = true;
                 const checkedHere: boolean = nextCursor === inspection.id
+                    && nextCursorReport === inspection.reportId
                     && nextEquipmentCursor !== null;
                 nextCursor = inspection.id;
+                nextCursorReport = inspection.reportId;
                 nextEquipmentCursor = checkedHere
                     ? nextEquipmentCursor
                     : inspection.id === cursor
+                        && inspection.reportId === (cursorReport ?? '')
                         ? (equipmentCursor ?? '!')
                         : '!';
                 break;
             }
             equipmentChecked++;
             nextCursor = inspection.id;
+            nextCursorReport = inspection.reportId;
             nextEquipmentCursor = key;
             const result = await checkRecalls(db, item, nowMs, syncStates);
             if (result.tier !== 'recall' && result.tier !== 'possible') continue;
@@ -231,6 +207,7 @@ export async function runRecallMonitorChunk(
                     .from(recallMonitorAlerts).where(and(
                         eq(recallMonitorAlerts.tenantId, inspection.tenantId),
                         eq(recallMonitorAlerts.inspectionId, inspection.id),
+                        eq(recallMonitorAlerts.reportId, inspection.reportId),
                         eq(recallMonitorAlerts.unitId, item.unitId),
                         eq(recallMonitorAlerts.sectionId, item.sectionId),
                         eq(recallMonitorAlerts.itemId, item.itemId),
@@ -247,6 +224,7 @@ export async function runRecallMonitorChunk(
                         id: alertId,
                         tenantId: inspection.tenantId,
                         inspectionId: inspection.id,
+                        reportId: inspection.reportId,
                         unitId: item.unitId,
                         sectionId: item.sectionId,
                         itemId: item.itemId,
@@ -265,6 +243,7 @@ export async function runRecallMonitorChunk(
                         .from(recallMonitorAlerts).where(and(
                             eq(recallMonitorAlerts.tenantId, inspection.tenantId),
                             eq(recallMonitorAlerts.inspectionId, inspection.id),
+                            eq(recallMonitorAlerts.reportId, inspection.reportId),
                             eq(recallMonitorAlerts.unitId, item.unitId),
                             eq(recallMonitorAlerts.sectionId, item.sectionId),
                             eq(recallMonitorAlerts.itemId, item.itemId),
@@ -321,21 +300,27 @@ export async function runRecallMonitorChunk(
         }
         if (!budgetExhausted) {
             nextCursor = inspection.id;
+            nextCursorReport = inspection.reportId;
             nextEquipmentCursor = null;
         }
     }
 
-    const wrapped = !budgetExhausted && published.length < limit;
+    const wrapped = !budgetExhausted && !hasMoreCandidates
+        && published.length < limit;
     const digest = wrapped
         ? await sendPossibleDigest(db, nowMs, state?.lastDigestAt ?? null)
         : { sent: 0, drained: true, hadPending: false };
     const digestsSent = digest.sent;
     await db.update(recallMonitorState).set({
         cursorInspectionId: wrapped ? null : nextCursor,
+        cursorReportId: wrapped ? null : nextCursorReport,
         cursorEquipmentKey: wrapped ? null : nextEquipmentCursor,
         ...(sweepStamp !== null
             ? { librarySyncedAt: new Date(sweepStamp) } : {}),
-        lastRunAt: new Date(nowMs),
+        // lastRunAt marks when the sweep STARTED: a report published
+        // mid-sweep behind the cursor stays newer than it and makes
+        // the probe due again instead of being missed forever.
+        ...(freshSweep ? { lastRunAt: new Date(nowMs) } : {}),
         ...(digest.hadPending && digest.drained
             ? { lastDigestAt: new Date(nowMs) } : {}),
         updatedAt: new Date(nowMs),
@@ -389,10 +374,19 @@ export async function recallMonitorDue(db: AppDrizzle, nowMs: number): Promise<b
     const libraryMoved = state?.librarySyncedAt == null
         || (stamp !== null && stamp > state.librarySyncedAt.getTime());
     if (!libraryMoved) return false;
-    const published = await db.select({ id: inspections.id }).from(inspections)
+    const publishedReport = await db.select({ id: reports.id }).from(reports)
+        .innerJoin(inspections, and(
+            eq(inspections.id, reports.inspectionId),
+            eq(inspections.tenantId, reports.tenantId),
+        )).where(and(
+            eq(reports.status, 'published'),
+            isNull(inspections.deletedAt),
+        )).limit(1);
+    if (publishedReport.length > 0) return true;
+    const legacy = await db.select({ id: inspections.id }).from(inspections)
         .where(and(
             eq(inspections.reportStatus, 'published'),
             isNull(inspections.deletedAt),
         )).limit(1);
-    return published.length > 0;
+    return legacy.length > 0;
 }

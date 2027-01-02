@@ -42,7 +42,8 @@ export function buildApplyPlan(input: {
     // A chosen year the current candidates no longer offer (an
     // uncertain-character answer changed them) writes nothing.
     const raw = row.yearChoices
-      ? (chosen && row.yearChoices.includes(chosen) ? String(chosen) : "")
+      ? (chosen && row.yearChoices.includes(chosen)
+          ? row.yearChoiceValues?.[chosen] ?? String(chosen) : "")
       : row.newValue;
     if (!raw) continue;
     const value = row.attributeType === "multi_select"

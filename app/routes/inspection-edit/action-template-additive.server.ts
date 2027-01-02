@@ -32,7 +32,7 @@ export function mergeAdditiveTemplateSchema(
     if (typeof attr?.id !== "string" || typeof attr?.name !== "string") continue;
     const attrId = attr.id;
     const attrName = attr.name;
-    const reusable = existing.some((held) => held && typeof held === "object"
+    const reusable = [...existing, ...additions].some((held) => held && typeof held === "object"
       && typeof (held as { name?: unknown }).name === "string"
       && ((held as { name: string }).name).trim().toLowerCase()
         === attrName.trim().toLowerCase()

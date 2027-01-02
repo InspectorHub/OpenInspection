@@ -26,6 +26,7 @@ import {
     PROVIDER_REJECTED_MESSAGE,
 } from './providers/openai-compatible';
 import { logger } from '../logger';
+import { readBoundedResponseText } from '../bounded-response';
 import { isAllowedAiBaseUrl } from './endpoint';
 
 /** Which input the workspace should look at. Closed, because the form renders
@@ -72,6 +73,7 @@ export async function testAiConnection(input: AiConnectionInput): Promise<AiConn
     try {
         res = await fetch(chatCompletionsUrl(input.baseUrl), {
             method: 'POST',
+            redirect: 'manual',
             headers: {
                 'Content-Type': 'application/json',
                 'Authorization': `Bearer ${input.apiKey}`,
@@ -147,6 +149,7 @@ export async function testAiVisionCapability(input: AiConnectionInput): Promise<
     try {
         res = await fetch(chatCompletionsUrl(input.baseUrl), {
             method: 'POST',
+            redirect: 'manual',
             headers: {
                 'Content-Type': 'application/json',
                 'Authorization': `Bearer ${input.apiKey}`,
@@ -176,7 +179,8 @@ export async function testAiVisionCapability(input: AiConnectionInput): Promise<
     // Bounded read for classification only: the body is never returned or
     // logged. The adapter's own classifiers decide, so the probe and a
     // real nameplate read read the same refusal the same way.
-    const body = (await res.text().catch(() => '')).slice(0, 8192);
+    const body = [400, 404, 415, 422].includes(res.status)
+        ? await readBoundedResponseText(res) : '';
     // Only client-error statuses can carry a capability verdict; a
     // 500/503 body mentioning images is an outage, not a refusal.
     if ([400, 404, 415, 422].includes(res.status) && bodyRefusesImages(body)) {

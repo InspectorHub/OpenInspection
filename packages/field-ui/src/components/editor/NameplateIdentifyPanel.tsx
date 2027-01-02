@@ -25,7 +25,7 @@ import { NameplateConfirmSheet } from "./NameplateConfirmSheet";
 import { provenanceFromPlan, type NameplateApplyPlan } from "./nameplate-sheet-logic";
 import {
   cacheByItem, executePlan, nameplateIdentityKey, provenanceByItem,
-  queueByItem, useRecallTierProbe,
+  queueByItem, runNameplateRead, useRecallTierProbe,
   type NameplateIdentifyPanelProps,
 } from "./nameplate-panel-shared";
 
@@ -125,7 +125,9 @@ function NameplateIdentifyPanelInner(props: NameplateIdentifyPanelProps) {
     setError(undefined);
     setFailureReason(undefined);
     try {
-      const answer = await resource.run({ inspectionId: props.inspectionId, itemId: props.itemId, photoIds, mode });
+      const answer = await runNameplateRead(resource, identityKey, {
+        inspectionId: props.inspectionId, itemId: props.itemId, photoIds, mode,
+      });
       if (!answer.ok) {
         // vision_unsupported has its own manual-entry sentence below;
         // showing the server sentence too said the same thing twice.
@@ -321,6 +323,10 @@ function NameplateIdentifyPanelInner(props: NameplateIdentifyPanelProps) {
       )}
       {sheetOpen && cache && cache.plates.length > 0 && (
         <NameplateConfirmSheet
+          // A replacement read is a new confirmation: answers and
+          // checkbox overrides from the previous plates must not
+          // carry onto corrected readings.
+          key={`${cache.readAt}:${cache.plates.map((plate) => plate.plateId).join(",")}`}
           plates={cache.plates}
           itemLabel={props.itemLabel}
           attributes={props.attributes}

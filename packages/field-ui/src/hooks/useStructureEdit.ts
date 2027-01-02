@@ -64,6 +64,19 @@ export function useStructureEdit({
   // awaited caller resolves from its own mode's result.
   const { submit: saveTemplateBack } = useLatestWinsCommand(inspectionId);
   const { submit: saveTemplateNew } = useLatestWinsCommand(inspectionId);
+  // Additive template saves get their own channel AND a serial chain:
+  // each payload carries only its own definitions, so latest-wins
+  // replacement would silently drop a queued addition, and a manual
+  // whole-snapshot save must not supersede one either.
+  const { submit: saveTemplateAdditive } = useLatestWinsCommand(inspectionId);
+  const additiveChainRef = useRef<Promise<unknown>>(Promise.resolve());
+  // Additive definitions whose template save failed, retained for the
+  // next add-attributes attempt: the item definition may already be
+  // persisted, and losing the pending template half would strand it.
+  const pendingAdditiveRef = useRef<Array<{
+    scope: string; sectionId: string; itemId: string;
+    attributes: AddedItemAttribute[];
+  }>>([]);
 
   // Kept in a ref so applyStructure's identity is stable even though the caller
   // passes a fresh onApply closure each render.
@@ -219,18 +232,73 @@ export function useStructureEdit({
       }
       if (addToTemplate) {
         if (!templateId) return null;
-        const saved = await saveTemplateBack({
-          type: "save-structure-template", mode: "back",
-          snapshot: snapshotRef.current, templateId,
-          // Additive: only these definitions merge into the current
-          // template; the inspection snapshot never replaces it.
-          additive: { sectionId, itemId, attributes: added.attributes },
-        }, { awaitFinal: true });
-        if (isIgnored(saved) || !saved.ok) return null;
+        // Scope and snapshot are captured now: a queued task that
+        // runs after the editor moves to another inspection/template
+        // must still write to the destination it was confirmed for,
+        // and retained failures from another scope never ride along.
+        const scope = JSON.stringify([inspectionId, templateId]);
+        const snapshotAtCall = snapshotRef.current;
+        const current = { scope, sectionId, itemId, attributes: added.attributes };
+        const task = async (): Promise<boolean> => {
+          // Retry retained failures together with this addition,
+          // merged per item so a retry of the same definitions is
+          // one save, not a duplicate.
+          const groups = new Map<string, {
+            scope: string; sectionId: string; itemId: string;
+            attributes: AddedItemAttribute[];
+          }>();
+          for (const group of [...pendingAdditiveRef.current.filter(
+            (held) => held.scope === scope), current]) {
+            const key = JSON.stringify([group.sectionId, group.itemId]);
+            const held = groups.get(key) ?? {
+              scope, sectionId: group.sectionId, itemId: group.itemId,
+              attributes: [],
+            };
+            for (const attribute of group.attributes) {
+              // Same id, newer definition wins: a retry may carry
+              // corrected options for a definition that failed before.
+              const at = held.attributes.findIndex((a) => a.id === attribute.id);
+              if (at >= 0) held.attributes[at] = attribute;
+              else held.attributes.push(attribute);
+            }
+            groups.set(key, held);
+          }
+          let allLanded = true;
+          for (const group of groups.values()) {
+            const saved = await saveTemplateAdditive({
+              type: "save-structure-template", mode: "back",
+              snapshot: snapshotAtCall, templateId,
+              additive: {
+                sectionId: group.sectionId, itemId: group.itemId,
+                attributes: group.attributes,
+              },
+            }, { awaitFinal: true });
+            if (isIgnored(saved) || !saved.ok) {
+              allLanded = false;
+              if (!pendingAdditiveRef.current.some((held) =>
+                held.scope === scope && held.sectionId === group.sectionId && held.itemId === group.itemId)) {
+                pendingAdditiveRef.current.push(group);
+              } else {
+                pendingAdditiveRef.current = pendingAdditiveRef.current.map((held) =>
+                  held.scope === scope && held.sectionId === group.sectionId && held.itemId === group.itemId
+                    ? group : held);
+              }
+            } else {
+              pendingAdditiveRef.current = pendingAdditiveRef.current.filter((held) =>
+                !(held.scope === scope && held.sectionId === group.sectionId && held.itemId === group.itemId));
+            }
+          }
+          return allLanded;
+        };
+        // Serial: B and C confirmed while A is in flight queue behind
+        // it in order; none replaces another.
+        const run = additiveChainRef.current.then(task, task);
+        additiveChainRef.current = run.then(() => undefined, () => undefined);
+        if (!(await run)) return null;
       }
       return added.attributes;
     },
-    [applyStructure, saveTemplateBack, templateId],
+    [applyStructure, inspectionId, saveTemplateAdditive, templateId],
   );
 
   // ── Save structure → template / as new template ─────────────────────────────

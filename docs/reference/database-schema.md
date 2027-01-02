@@ -10,10 +10,10 @@ from the Drizzle definitions in `server/lib/db/schema/` — the two that
 | | |
 |---|---|
 | Tables | 129 |
-| Columns | 1446 |
+| Columns | 1448 |
 | Indexes (excluding primary keys) | 286 |
 | Database foreign keys (all legacy, frozen) | 51 |
-| Columns carrying a source comment | 667 (46%) |
+| Columns carrying a source comment | 669 (46%) |
 
 **Tables without `tenant_id`.** Every table holding tenant data must carry it —
 `npm run gate -- tenant-scope` is the gate. These are the tables that are not *about*
@@ -2229,7 +2229,7 @@ neither is left blank. `[more]` marks a column whose source comment runs past
 
 ## `recall_monitor_alerts`
 
-<sub>server/lib/db/schema/recall.ts · 12 columns · primary key `id`</sub>
+<sub>server/lib/db/schema/recall.ts · 13 columns · primary key `id`</sub>
 
 > Continuous-monitoring bookkeeping: one row per (delivered equipment item, notice) the monitor has raised.
 
@@ -2247,19 +2247,20 @@ neither is left blank. `[more]` marks a column whose source comment runs past
 | `notified_at` | integer | IX |  |  | *Timestamp, epoch milliseconds. NULL means it has not happened.* |
 | `created_at` | integer | NN IX |  |  | *Creation time, epoch milliseconds.* |
 | `group_key` | text | NN UQ | `''` |  | Equipment unit group within the item ("condenser"), lowercased; '' for unprefixed fields. |
+| `report_id` | text | NN UQ | `''` |  | Report the equipment was delivered in; '' for legacy rows. Appended for D1 rebuild safety. |
 
 **Indexes**
 
 - `idx_recall_monitor_alerts_pending` (level, notified_at)
 - `idx_recall_monitor_alerts_tenant` (tenant_id, created_at)
 - `idx_recall_monitor_alerts_tenant_id` (tenant_id, id)
-- **UNIQUE** `uq_recall_monitor_alert_item_notice` (tenant_id, inspection_id, unit_id, section_id, item_id, group_key, recall_id)
+- **UNIQUE** `uq_recall_monitor_alert_item_notice` (tenant_id, inspection_id, report_id, unit_id, section_id, item_id, group_key, recall_id)
 
 ---
 
 ## `recall_monitor_state`
 
-<sub>server/lib/db/schema/recall.ts · 7 columns · primary key `id`</sub>
+<sub>server/lib/db/schema/recall.ts · 8 columns · primary key `id`</sub>
 
 > Monitor sweep state (singleton row, id `default`): where the chunked scan of published inspections left off, and when the possible-level digest last went out.
 
@@ -2272,6 +2273,7 @@ neither is left blank. `[more]` marks a column whose source comment runs past
 | `updated_at` | integer | NN |  |  | *Last write time, epoch milliseconds.* |
 | `cursor_equipment_key` | text |  |  |  | Equipment identity (JSON `[unit, section, item, group]`) last scanned inside `cursorInspectionId` when a chunk's item budget ran out mid-inspection; null resumes at the next inspection. |
 | `library_synced_at` | integer |  |  |  | Newest library sync success the current/last sweep started from. A later sync success makes a fresh sweep due, so monitoring follows the library instead of a fixed clock time. |
+| `cursor_report_id` | text |  |  |  | Report last scanned inside `cursorInspectionId`; null at inspection grain. Appended for D1 rebuild safety. |
 
 ---
 

@@ -91,7 +91,8 @@ export function unitMatchesPlate(unit: string | undefined, plate: PlateReading):
   );
   // "A/C unit" is the condenser abbreviation spelled with a slash.
   if (/\ba\s*\/\s*c\b/i.test(rawType)) tokens.add("ac");
-  const accepted = UNIT_SYNONYMS[unit] ?? [unit];
+  const accepted = Object.hasOwn(UNIT_SYNONYMS, unit)
+    ? UNIT_SYNONYMS[unit] : [unit];
   return accepted.some((word) => {
     if (type === word || tokens.has(word)) return true;
     // Bounded substring: a short synonym ("ac") must never match inside

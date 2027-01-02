@@ -13,6 +13,7 @@
 import { normalizeModel } from './normalize';
 import { extractModels, type ExtractedModel } from './extract';
 import { extractSerialScope, type SerialScope } from './serial-scope';
+import { parseManufactureCell } from './health-canada-manufacture';
 
 /** Decode the small entity set detail pages actually use, in one pass:
  * `&amp;lt;` is the literal text `&lt;`, never a second decoding. */
@@ -130,13 +131,19 @@ export function parseHcDetailHtml(html: string): HcDetailParse {
         unrestricted: boolean;
         unparsed: boolean;
         sawRow: boolean;
+        manufactureWindows: Array<{ from: string; to: string }>;
+        manufactureUnparsed: boolean;
+        manufactureUnrestricted: boolean;
     }>();
     // A serial restriction on a row naming no plausible model cannot be
     // attributed: it downgrades the whole notice, never a guessed model.
     let unattributableSerial = false;
     let sawSerialColumn = false;
+    let sawManufactureColumn = false;
 
-    let header: { brand: number; model: number; serial: number } | null = null;
+    let header: {
+        brand: number; model: number; serial: number; manufacture: number;
+    } | null = null;
     let headerTable = -1;
     for (const row of rows) {
         if (row.table !== headerTable) {
@@ -150,8 +157,11 @@ export function parseHcDetailHtml(html: string): HcDetailParse {
                 brand: lower.findIndex((c) => /\bbrand\b/.test(c)),
                 model: modelCol,
                 serial: lower.findIndex((c) => /\bserial\b/.test(c)),
+                manufacture: lower.findIndex((c) =>
+                    /manufactur|production date|date of production/.test(c)),
             };
             if (header.serial >= 0) sawSerialColumn = true;
+            if (header.manufacture >= 0) sawManufactureColumn = true;
             continue;
         }
         if (!header) continue;
@@ -171,15 +181,18 @@ export function parseHcDetailHtml(html: string): HcDetailParse {
             const brand = (row.cells[header.brand] ?? '').trim();
             if (brand && brand.length <= 80) brandNames.add(brand);
         }
-        if (header.serial < 0) continue;
-        const serialCell = (row.cells[header.serial] ?? '').trim();
+        if (header.serial < 0 && header.manufacture < 0) continue;
+        const serialCell = header.serial >= 0
+            ? (row.cells[header.serial] ?? '').trim() : '';
         // Classify the cell: explicit no-restriction, a range, one
         // listed serial, or a shape this parser does not claim to
         // understand. An empty cell states nothing, so it is unparsed
-        // for its models rather than unrestricted.
+        // for its models rather than unrestricted. No serial column
+        // states no serial restriction in the table at all.
         let cell: 'unrestricted' | 'unparsed'
-            | { from: string; to: string } = 'unparsed';
-        if (/^(all|n\/?a|none|-)$/i.test(serialCell)) {
+            | { from: string; to: string } = header.serial < 0
+            ? 'unrestricted' : 'unparsed';
+        if (header.serial >= 0 && /^(all|n\/?a|none|-)$/i.test(serialCell)) {
             cell = 'unrestricted';
         } else if (serialCell) {
             const range = serialCell.match(
@@ -194,17 +207,47 @@ export function parseHcDetailHtml(html: string): HcDetailParse {
                 cell = { from: serial, to: serial };
             }
         }
+        // The manufacture cell belongs to this row's models only.
+        const manufactureCell = header.manufacture >= 0
+            ? (row.cells[header.manufacture] ?? '').trim() : '';
+        let manufacture: 'none' | 'unrestricted' | 'unparsed'
+            | { from: string; to: string } = header.manufacture < 0
+            ? 'none' : 'unparsed';
+        if (header.manufacture >= 0
+            && /^(all|n\/?a|none|-)$/i.test(manufactureCell)) {
+            manufacture = 'unrestricted';
+        } else if (manufactureCell) {
+            const parsed = parseManufactureCell(manufactureCell);
+            if (parsed) manufacture = parsed;
+        }
         if (rowModels.length === 0) {
-            if (cell !== 'unrestricted') unattributableSerial = true;
+            if (cell !== 'unrestricted' || manufacture === 'unparsed'
+                || (typeof manufacture === 'object')) {
+                unattributableSerial = true;
+            }
             continue;
         }
         for (const normalized of rowModels) {
             let scope = modelScopes.get(normalized);
             if (!scope) {
-                scope = { ranges: [], unrestricted: true, unparsed: false, sawRow: false };
+                scope = {
+                    ranges: [], unrestricted: true, unparsed: false,
+                    sawRow: false, manufactureWindows: [],
+                    manufactureUnparsed: false,
+                    manufactureUnrestricted: false,
+                };
                 modelScopes.set(normalized, scope);
             }
             scope.sawRow = true;
+            if (manufacture === 'unrestricted') {
+                scope.manufactureUnrestricted = true;
+            } else if (manufacture === 'unparsed') {
+                scope.manufactureUnparsed = true;
+            } else if (manufacture !== 'none'
+                && !scope.manufactureWindows.some((w) =>
+                    w.from === manufacture.from && w.to === manufacture.to)) {
+                scope.manufactureWindows.push(manufacture);
+            }
             if (cell === 'unrestricted') continue;
             scope.unrestricted = false;
             if (cell === 'unparsed') scope.unparsed = true;
@@ -266,6 +309,11 @@ export function parseHcDetailHtml(html: string): HcDetailParse {
                 ranges: scope.ranges,
                 unrestricted: scope.unrestricted && !scope.unparsed,
                 unparsed: scope.unparsed,
+                ...(!scope.manufactureUnrestricted
+                    && scope.manufactureWindows.length > 0
+                    ? { manufactureWindows: scope.manufactureWindows } : {}),
+                ...(scope.manufactureUnparsed && !scope.manufactureUnrestricted
+                    ? { manufactureUnparsed: true } : {}),
             };
             for (const range of scope.ranges) {
                 if (!unionRanges.some((r) => r.from === range.from && r.to === range.to)) {
@@ -295,6 +343,28 @@ export function parseHcDetailHtml(html: string): HcDetailParse {
             || proseScope.serialPrefixes.length > 0
             || (proseScope.serialPrefixRanges?.length ?? 0) > 0
             || proseScope.serialSuffixes.length > 0;
+        // Per-model manufacture windows attach only when no prose
+        // serial restriction would be bypassed by the per-model
+        // serial verdict; otherwise the table restriction stays
+        // undecidable rather than dropped.
+        const perModelManufacture: NonNullable<
+            SerialScope['modelSerialScopes']> = {};
+        if (sawManufactureColumn && !proseHasSerial
+            && !proseScope.unparsedSerialScope) {
+            for (const normalized of models.keys()) {
+                const scope = modelScopes.get(normalized);
+                perModelManufacture[normalized] = {
+                    ranges: [], unrestricted: true, unparsed: false,
+                    ...(scope && !scope.manufactureUnrestricted
+                        && scope.manufactureWindows.length > 0
+                        ? { manufactureWindows: scope.manufactureWindows }
+                        : {}),
+                    ...(!scope || (scope.manufactureUnparsed
+                        && !scope.manufactureUnrestricted)
+                        ? { manufactureUnparsed: true } : {}),
+                };
+            }
+        }
         serialScope = {
             serialRanges: proseScope.serialRanges,
             serialPrefixes: proseScope.serialPrefixes,
@@ -302,9 +372,14 @@ export function parseHcDetailHtml(html: string): HcDetailParse {
                 ? { serialPrefixRanges: proseScope.serialPrefixRanges } : {}),
             serialSuffixes: proseScope.serialSuffixes,
             ...manufacture,
+            ...(Object.keys(perModelManufacture).length > 0
+                ? { modelSerialScopes: perModelManufacture } : {}),
             unrestricted: proseScope.unrestricted
                 || (!proseHasSerial && !proseScope.unparsedSerialScope),
-            unparsedSerialScope: proseScope.unparsedSerialScope,
+            unparsedSerialScope: proseScope.unparsedSerialScope
+                || unattributableSerial
+                || (sawManufactureColumn
+                    && Object.keys(perModelManufacture).length === 0),
         };
     } else {
         serialScope = proseScope;

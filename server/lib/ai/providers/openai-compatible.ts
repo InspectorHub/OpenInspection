@@ -26,6 +26,7 @@ import { AI_REFUSAL_REASON } from '../refusal-reason';
 import { logger } from '../../logger';
 import { isAccessTokenSource, type AiCredential } from '../credential';
 import type { AiProvider, AiRequest, AiResponse } from '../provider';
+import { readBoundedResponseText } from '../../bounded-response';
 import { isAllowedAiBaseUrl, normaliseEndpoint } from '../endpoint';
 import { AiUnknownModelError, AiVisionUnsupportedError } from '../configuration-gap';
 
@@ -193,6 +194,10 @@ export class OpenAiCompatibleProvider implements AiProvider {
         }
         const res = await fetch(url, {
             method: 'POST',
+            // Never follow a redirect with the key/photos in the body:
+            // the configured URL was validated, its redirect target
+            // was not. A 3xx reads as a provider failure below.
+            redirect: 'manual',
             headers,
             body: JSON.stringify({
                 model: this.creds.model,
@@ -228,7 +233,7 @@ export class OpenAiCompatibleProvider implements AiProvider {
             // calling it one sends the company to fix the wrong field. Typed so
             // the service can say whose model it was.
             if (res.status === 400 || res.status === 404 || res.status === 415 || res.status === 422) {
-                const body = await res.text().catch(() => '');
+                const body = await readBoundedResponseText(res);
                 // A vision refusal names the image input, not the model:
                 // check it first so the workspace is told to pick a
                 // vision-capable model, not that the model id is wrong.

@@ -103,6 +103,18 @@ export async function sendPossibleDigest(
     for (const [tenantId, alerts] of byTenant) {
         // Atomic claim: only rows still un-notified become ours.
         const claimedIds: string[] = [];
+        const releaseClaimedIds = async (ids: string[]) => {
+            for (let start = 0; start < ids.length; start += 90) {
+                await db.update(recallMonitorAlerts)
+                    .set({ notifiedAt: null })
+                    .where(and(
+                        eq(recallMonitorAlerts.tenantId, tenantId),
+                        inArray(recallMonitorAlerts.id, ids.slice(start, start + 90)),
+                        eq(recallMonitorAlerts.notifiedAt, new Date(nowMs)),
+                    ));
+            }
+        };
+        try {
         for (let start = 0; start < alerts.length; start += 90) {
             const claimed = await db.update(recallMonitorAlerts)
                 .set({ notifiedAt: new Date(nowMs) })
@@ -117,6 +129,12 @@ export async function sendPossibleDigest(
                 ))
                 .returning({ id: recallMonitorAlerts.id });
             claimedIds.push(...claimed.map((row) => row.id));
+        }
+        } catch (err) {
+            // A later claim batch failing must not strand the rows an
+            // earlier batch stamped: no digest contains them yet.
+            await releaseClaimedIds(claimedIds);
+            throw err;
         }
         const claimed = alerts.filter((a) => claimedIds.includes(a.id));
         if (claimed.length === 0) continue;
@@ -152,7 +170,7 @@ export async function sendPossibleDigest(
                 metadata: {
                     alertIds: claimed.map((a) => a.id),
                     items: claimed.map((a) => ({
-                        inspectionId: a.inspectionId, unitId: a.unitId,
+                        inspectionId: a.inspectionId, reportId: a.reportId, unitId: a.unitId,
                         sectionId: a.sectionId, itemId: a.itemId,
                         groupKey: a.groupKey, itemLabel: a.itemLabel,
                         recallId: a.recallId,
@@ -186,7 +204,7 @@ export async function sendPossibleDigest(
 
 export async function notifyRecallAlert(
     db: AppDrizzle,
-    inspection: { id: string; tenantId: string; inspectorId: string | null },
+    inspection: { id: string; tenantId: string; inspectorId: string | null; reportId?: string },
     item: EquipmentItem,
     notice: { id: string; title: string; number: string | null; hazard: string | null; remedy: string | null; url: string | null },
     nowMs: number,
@@ -207,6 +225,7 @@ export async function notifyRecallAlert(
         ].join('\n'),
         inspectionId: inspection.id,
         metadata: {
+            reportId: inspection.reportId ?? '',
             unitId: item.unitId, sectionId: item.sectionId, itemId: item.itemId,
             ...(item.group ? { group: item.group } : {}),
             itemLabel: item.itemLabel, brand: item.brand,

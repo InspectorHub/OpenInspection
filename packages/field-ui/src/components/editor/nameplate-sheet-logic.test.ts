@@ -41,6 +41,43 @@ const attributes = [
 ];
 
 describe("buildNameplateSheet", () => {
+  it("a multi-year pick writes the select option storage value", () => {
+    const gePlate = plate({
+      fields: {
+        brand: { value: "GE", confidence: "high" },
+        model: { value: "GSS25", confidence: "high" },
+        serial: { value: "AA123456", confidence: "high" },
+        equipmentType: { value: "Refrigerator", confidence: "high" },
+      },
+      extra: [],
+      printedDate: undefined,
+    });
+    const sheet = buildNameplateSheet({
+      plate: gePlate,
+      attributes: [
+        attr("brand", "Brand"), attr("model", "Model"),
+        attr("serial", "Serial"),
+        attr("year", "Year made", "select", [
+          { value: "year_2025", label: "2025" },
+          { value: "year_2013", label: "2013" },
+        ]),
+      ],
+      values: {},
+      inspectionDate: "2026-06-01",
+    });
+    const row = sheet.fillRows.find((r) => r.yearChoices);
+    expect(row?.yearChoices).toEqual([2013, 2025]);
+    const plan = buildApplyPlan({
+      plate: gePlate, fillRows: sheet.fillRows, alsoRows: [],
+      checkedFillIds: new Set(row ? [row.id] : []),
+      checkedAlsoIds: new Set(),
+      chosenYears: row ? { [row.id]: 2025 } : {},
+    });
+    expect(plan.attributeWrites).toEqual([
+      { attributeId: "year", value: "year_2025", sourcePlateId: "p-a" },
+    ]);
+  });
+
   it("fill rows carry new and replaced values; high confidence starts checked", () => {
     const sheet = buildNameplateSheet({
       plate: plate(),

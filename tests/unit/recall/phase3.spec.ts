@@ -13,7 +13,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { createTestDb } from '../db';
 import {
-    inspections, inspectionResults, notifications, tenants, users,
+    inspections, inspectionResults, notifications, reports, tenants, users,
 } from '../../../server/lib/db/schema';
 import {
     recalls, recallModels, recallManufacturers, recallSyncState,
@@ -133,6 +133,19 @@ describe('health canada extraction', () => {
             .toEqual([{ from: '5000', to: '5999' }]);
         expect(detail.serialScope.modelSerialScopes?.DW300?.unrestricted).toBe(true);
         expect(detail.serialScope.unparsedSerialScope).toBe(false);
+    });
+
+    it('keeps table manufacture windows with their model', () => {
+        const detail = parseHcDetailHtml(`<html><body><table>
+        <tr><th>Brand</th><th>Model</th><th>Serial</th><th>Dates of manufacture</th></tr>
+        <tr><td>Acme</td><td>DW100</td><td>All</td><td>January 2020 to December 2020</td></tr>
+        <tr><td>Acme</td><td>DW200</td><td>All</td><td>January 2022 to December 2022</td></tr>
+        </table></body></html>`);
+        expect(detail.serialScope.modelSerialScopes?.DW100?.manufactureWindows)
+            .toEqual([{ from: '2020-01-01', to: '2020-12-31' }]);
+        expect(detail.serialScope.modelSerialScopes?.DW200?.manufactureWindows)
+            .toEqual([{ from: '2022-01-01', to: '2022-12-31' }]);
+        expect(detail.serialScope.manufactureFrom).toBeNull();
     });
 
     it('a later unrelated table does not inherit the model header', () => {
@@ -391,7 +404,8 @@ describe('health canada sync + matching', () => {
         ) => {
             await db.insert(recalls).values({
                 id, source, sourceId: id.split(':')[1], recallNumber: '1',
-                recallDate: new Date(NOW - DAY), title: `${source} notice`,
+                recallDate: new Date(NOW - DAY),
+                title: 'Acme dishwasher heating element fire',
                 hazard: null, remedy: null, consumerContact: null, url: null,
                 productsJson: JSON.stringify([{
                     name: 'Dishwasher', type: '', equipmentTypes: ['dishwasher'],
@@ -460,13 +474,21 @@ describe('health canada sync + matching', () => {
         ]);
         const classified = [
             {
-                row: { id: 'cpsc:2', source: 'cpsc', rawJson: null },
+                row: {
+                    id: 'cpsc:2', source: 'cpsc', rawJson: null,
+                    title: 'Acme dishwasher heating element fire',
+                    hazard: null, remedy: null,
+                    recallDate: new Date(NOW - DAY),
+                },
                 level: 'possible',
             },
             {
                 row: {
                     id: 'health_canada:RA-3', source: 'health_canada',
                     rawJson: JSON.stringify({ jointWithCpsc: true }),
+                    title: 'Acme dishwasher heating element fire',
+                    hazard: null, remedy: null,
+                    recallDate: new Date(NOW - DAY),
                 },
                 level: 'possible',
             },
@@ -476,6 +498,14 @@ describe('health canada sync + matching', () => {
             .toEqual(['cpsc:2', 'health_canada:RA-3']);
         const deduped = await dedupeJointNotices(db, classified, 'A100');
         expect(deduped.map((c) => c.row.id)).toEqual(['cpsc:2']);
+        // Same checked model and joint flag, but a distinct recall
+        // identity: both notices stay.
+        const distinct = classified.map((c) => c.row.id.startsWith('health')
+            ? { ...c, row: { ...c.row, title: 'Acme dishwasher door latch injury' } }
+            : c) as unknown as Classified[];
+        const both = await dedupeJointNotices(db, distinct, 'A100');
+        expect(both.map((c) => c.row.id))
+            .toEqual(['cpsc:2', 'health_canada:RA-3']);
     });
 });
 
@@ -838,6 +868,48 @@ describe('continuous monitoring', () => {
         expect(await recallMonitorDue(db, NOW + DAY)).toBe(true);
         const state = await db.select().from(recallMonitorState);
         expect(state[0].librarySyncedAt).not.toBeNull();
+    });
+
+    it('scans a published ancillary report, not the draft primary', async () => {
+        await db.update(inspections).set({ reportStatus: 'draft' })
+            .where(eq(inspections.id, 'insp1'));
+        await db.insert(reports).values([
+            {
+                id: 'rep-primary', tenantId: 't1', inspectionId: 'insp1',
+                kind: 'primary', title: 'Primary', status: 'in_progress',
+                createdAt: new Date(NOW),
+            },
+            {
+                id: 'rep-ancillary', tenantId: 't1', inspectionId: 'insp1',
+                kind: 'ancillary', title: 'Ancillary', status: 'published',
+                publishedAt: new Date(NOW - DAY), createdAt: new Date(NOW),
+            },
+        ]);
+        await db.insert(inspectionResults).values({
+            id: 'res-ancillary', tenantId: 't1', inspectionId: 'insp1',
+            reportId: 'rep-ancillary',
+            data: {
+                '_default:s1:wh1': {
+                    attributes: { brand: 'Giant', model: 'UG50', serial: 'S2' },
+                },
+            },
+            lastSyncedAt: new Date(NOW),
+        });
+        const result = await runRecallMonitorChunk(db, { nowMs: NOW });
+        expect(result.recallAlerts).toBe(1);
+        const alerts = await db.select().from(recallMonitorAlerts);
+        expect(alerts).toHaveLength(1);
+        expect(alerts[0].reportId).toBe('rep-ancillary');
+    });
+
+    it('lastRunAt stays at sweep start across chunks', async () => {
+        const first = await runRecallMonitorChunk(db, {
+            nowMs: NOW, itemLimit: 0,
+        });
+        expect(first.more).toBe(true);
+        await runRecallMonitorChunk(db, { nowMs: NOW + DAY });
+        const state = await db.select().from(recallMonitorState);
+        expect(state[0].lastRunAt?.getTime()).toBe(NOW);
     });
 
     it('possible matches wait for the weekly digest', async () => {

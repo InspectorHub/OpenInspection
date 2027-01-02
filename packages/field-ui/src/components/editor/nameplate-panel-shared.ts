@@ -14,6 +14,10 @@ import type {
 import type {
   AttributeProvenance, NameplateApplyPlan,
 } from "./nameplate-sheet-logic";
+import type {
+  NameplateIdentifyInput, NameplateIdentifyResult,
+} from "../../data-source-types";
+import type { FieldResources } from "../../field-resources";
 
 export interface NameplateIdentifyPanelProps {
   inspectionId: string;
@@ -61,6 +65,31 @@ export const provenanceByItem = new Map<string, Record<string, AttributeProvenan
  *  that instead of vanishing with component state. */
 export const queueByItem = new Map<string, NameplateQueueEntry[]>();
 
+/**
+ * Reads actually in flight, session-scoped like the caches. Unmounting
+ * a panel does not cancel the host request; a remount that requeues
+ * its 'reading' entry must join that same request instead of starting
+ * a second one whose stale completion can overwrite the cache.
+ */
+const inFlightReads = new Map<string, Promise<NameplateIdentifyResult>>();
+
+export function runNameplateRead(
+  resource: NonNullable<FieldResources["nameplateIdentify"]>,
+  identityKey: string,
+  input: NameplateIdentifyInput,
+): Promise<NameplateIdentifyResult> {
+  const key = JSON.stringify([
+    identityKey, input.mode ?? "batch", [...input.photoIds].sort(),
+  ]);
+  const existing = inFlightReads.get(key);
+  if (existing) return existing;
+  const promise = resource.run(input).finally(() => {
+    if (inFlightReads.get(key) === promise) inFlightReads.delete(key);
+  });
+  inFlightReads.set(key, promise);
+  return promise;
+}
+
 /** Session-state identity: inspection + report + unit + item. */
 export function nameplateIdentityKey(props: {
   inspectionId: string; reportId?: string; unitId?: string; itemId: string;
@@ -75,6 +104,7 @@ export function clearNameplateSessionCache(): void {
   cacheByItem.clear();
   provenanceByItem.clear();
   queueByItem.clear();
+  inFlightReads.clear();
 }
 
 /**
@@ -92,10 +122,11 @@ export function useRecallTierProbe(
   const resource = dataSource.resources.equipmentCheck;
   const [tiers, setTiers] = useState<Record<string, string>>({});
   const keyOf = (brand: string, model: string, serial: string, equipmentType?: string) =>
-    `${brand}|${model}|${serial}|${equipmentType ?? ""}`.toLowerCase();
-  const variantsKey = (plates ?? []).map((plate) =>
-    `${plate.plateId}:${plate.fields.brand?.value ?? ""}:${plate.fields.model?.value ?? ""}:${plate.fields.serial?.value ?? ""}:${plate.fields.equipmentType?.value ?? ""}`,
-  ).join(";");
+    JSON.stringify([brand, model, serial, equipmentType ?? ""]).toLowerCase();
+  const variantsKey = JSON.stringify((plates ?? []).map((plate) => [
+    plate.plateId, plate.fields.brand?.value ?? "", plate.fields.model?.value ?? "",
+    plate.fields.serial?.value ?? "", plate.fields.equipmentType?.value ?? "",
+  ]));
   useEffect(() => {
     if (!resource || !plates || plates.length === 0) return;
     const wanted = new Map<string, { brand: string; model: string; serial: string; equipmentType?: string }>();
@@ -118,6 +149,12 @@ export function useRecallTierProbe(
         ...(equipmentType ? { equipmentType } : {}),
       };
       let hasUncertain = false;
+      // Base first: under the probe cap the unmodified reading's tier
+      // is the one every question compares against, so it must not be
+      // the variant the cap drops.
+      const pendingVariants: Array<{
+        brand: string; model: string; serial: string; equipmentType?: string;
+      }> = [];
       for (const field of ["brand", "model", "serial", "equipmentType"] as const) {
         const reading = plate.fields[field];
         for (const uncertain of reading?.uncertain ?? []) {
@@ -125,11 +162,14 @@ export function useRecallTierProbe(
           for (const alt of uncertain.alternatives) {
             const variant = reading!.value.slice(0, uncertain.index) + alt
               + reading!.value.slice(uncertain.index + 1);
-            add({ ...baseVariant, [field]: variant });
+            pendingVariants.push({ ...baseVariant, [field]: variant });
           }
         }
       }
-      if (hasUncertain) add(baseVariant);
+      if (hasUncertain) {
+        add(baseVariant);
+        for (const variant of pendingVariants) add(variant);
+      }
     }
     if (wanted.size === 0) return;
     let cancelled = false;

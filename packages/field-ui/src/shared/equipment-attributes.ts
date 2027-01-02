@@ -156,7 +156,12 @@ export function recognizeEquipmentAttributes(
     }
     if (group.fields[recognized.field]) continue;
     group.fields[recognized.field] = attribute;
-    const raw = values?.[attribute.id];
+    const stored = values?.[attribute.id];
+    // A multi_select stores an array; its first scalar selection is
+    // the recorded value recognition reads.
+    const raw = Array.isArray(stored)
+      ? stored.find((entry) => typeof entry === "string" || typeof entry === "number")
+      : stored;
     if (typeof raw === "string" || typeof raw === "number") {
       const value = String(raw).trim();
       if (value && !(recognized.field === "brand" && isPlaceholderBrand(value))) {

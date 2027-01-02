@@ -273,9 +273,11 @@ export const recallMonitorAlerts = sqliteTable('recall_monitor_alerts', {
     level: text('level', { enum: ['recall', 'possible'] }).notNull(),
     notifiedAt: integer('notified_at', { mode: 'timestamp_ms' }),
     createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+    /** Report the equipment was delivered in; '' for legacy rows. Appended for D1 rebuild safety. */
+    reportId: text('report_id').notNull().default(''),
 }, (t) => [
     uniqueIndex('uq_recall_monitor_alert_item_notice')
-        .on(t.tenantId, t.inspectionId, t.unitId, t.sectionId, t.itemId, t.groupKey, t.recallId),
+        .on(t.tenantId, t.inspectionId, t.reportId, t.unitId, t.sectionId, t.itemId, t.groupKey, t.recallId),
     index('idx_recall_monitor_alerts_pending').on(t.level, t.notifiedAt),
     index('idx_recall_monitor_alerts_tenant').on(t.tenantId, t.createdAt),
     index('idx_recall_monitor_alerts_tenant_id').on(t.tenantId, t.id),
@@ -306,6 +308,8 @@ export const recallMonitorState = sqliteTable('recall_monitor_state', {
     lastRunAt: integer('last_run_at', { mode: 'timestamp_ms' }),
     lastDigestAt: integer('last_digest_at', { mode: 'timestamp_ms' }),
     updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
+    /** Report last scanned inside `cursorInspectionId`; null at inspection grain. Appended for D1 rebuild safety. */
+    cursorReportId: text('cursor_report_id'),
 });
 
 export type RecallCheckMetadataRow = typeof recallCheckMetadata.$inferSelect;

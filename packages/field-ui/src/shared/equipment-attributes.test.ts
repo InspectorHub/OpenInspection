@@ -90,6 +90,14 @@ describe("recognizeEquipmentAttributes", () => {
     expect(values.brand).toBe("Generic");
   });
 
+  it("recognizes a multi-select array value", () => {
+    const { values } = recognizeEquipmentAttributes(
+      [{ id: "year", name: "Year made", type: "multi_select" }],
+      { year: ["2015"] },
+    );
+    expect(values.year).toBe("2015");
+  });
+
   it("recognizes manufacture date spellings", () => {
     const { fields, values } = recognizeEquipmentAttributes(
       [attr("mfg", "Manufacture date"), attr("mfg2", "Mfg date")],

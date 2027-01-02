@@ -177,6 +177,24 @@ export async function action({ request, context }: Route.ActionArgs) {
     if (Object.values(aiKeyAttestation).some((confirmed) => !confirmed)) {
       return { intent, success: false, error: m.settings_ai_attest_required(), field: "GEMINI_API_KEY", test: null };
     }
+    // Save (and thereby validate) the provider configuration BEFORE
+    // replacing the key: a changed public-cleartext endpoint or an
+    // incomplete configuration is refused here, before the new key
+    // can pair with the old endpoint. The attestation was already
+    // checked above. A legacy endpoint echoed unchanged stays saveable.
+    const cfgRes = await api.integrationsAi.config.$put({
+      json: {
+        aiEnabled: fd.get("aiEnabled") === "on",
+        courtesyTranslationEnabled: fd.get("courtesyTranslationEnabled") === "on",
+        aiBaseUrl: String(fd.get("aiBaseUrl") ?? ""),
+        aiModel: String(fd.get("aiModel") ?? ""),
+        aiVisionModel: String(fd.get("aiVisionModel") ?? ""),
+      },
+    });
+    if (!cfgRes.ok) {
+      const cfgErr = (await cfgRes.json().catch(() => null)) as { error?: { message?: string; field?: string } } | null;
+      return { intent, success: false, error: cfgErr?.error?.message ?? m.settings_advanced_ai_save_error(), field: cfgErr?.error?.field ?? "aiBaseUrl", test: null };
+    }
     const res = await api.secrets.secrets.$put({
       json: newKey ? { GEMINI_API_KEY: newKey, aiKeyAttestation } : { aiKeyAttestation },
     });
@@ -191,22 +209,6 @@ export async function action({ request, context }: Route.ActionArgs) {
         field: errBody?.error?.field ?? null,
         test: null,
       };
-    }
-    // The provider configuration is not a secret and does not live with the
-    // key. Saving it after the key means a rejected attestation leaves BOTH
-    // untouched, rather than storing an endpoint for a key that was refused.
-    const cfgRes = await api.integrationsAi.config.$put({
-      json: {
-        aiEnabled: fd.get("aiEnabled") === "on",
-        courtesyTranslationEnabled: fd.get("courtesyTranslationEnabled") === "on",
-        aiBaseUrl: String(fd.get("aiBaseUrl") ?? ""),
-        aiModel: String(fd.get("aiModel") ?? ""),
-        aiVisionModel: String(fd.get("aiVisionModel") ?? ""),
-      },
-    });
-    if (!cfgRes.ok) {
-      const cfgErr = (await cfgRes.json().catch(() => null)) as { error?: { message?: string; field?: string } } | null;
-      return { intent, success: false, error: cfgErr?.error?.message ?? m.settings_advanced_ai_save_error(), field: cfgErr?.error?.field ?? "aiBaseUrl", test: null };
     }
     return { intent, success: true, error: null, field: null, test: null };
   }

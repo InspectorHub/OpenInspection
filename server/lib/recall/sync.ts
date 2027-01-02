@@ -175,7 +175,7 @@ export async function runRecallSyncChunk(deps: SyncDeps): Promise<SyncChunkResul
         }
 
         const dateField = work.kind === 'incremental' ? 'LastPublishDate' : 'RecallDate';
-        const text = await fetchCpscText(fetchFn, dateField, work.startMs, work.endMs);
+        const { text, truncated } = await fetchCpscText(fetchFn, dateField, work.startMs, work.endMs);
 
         // The fetch may have outlived the lease. Renewing succeeds only
         // while the token is still ours; a takeover fails here, before
@@ -184,7 +184,7 @@ export async function runRecallSyncChunk(deps: SyncDeps): Promise<SyncChunkResul
             throw new LockLostError();
         }
 
-        if (text.length > MAX_PAYLOAD_CODE_UNITS) {
+        if (truncated || text.length > MAX_PAYLOAD_CODE_UNITS) {
             // Too big to parse inside the budget: split the window by date
             // and let the next invocation fetch the first half. Nothing was
             // parsed or written. A one-day window that is still oversized

@@ -11,6 +11,7 @@
  *    validation must reject that record, or a bad day at CPSC would be
  *    stored as a recall notice.
  */
+import { readBoundedResponseBytes } from '../bounded-response';
 import type { CpscRecord } from './extract';
 
 export const CPSC_ENDPOINT = 'https://www.saferproducts.gov/RestWebServices/Recall';
@@ -79,7 +80,7 @@ export async function fetchCpscText(
     dateField: 'LastPublishDate' | 'RecallDate',
     startMs: number,
     endMs: number,
-): Promise<string> {
+): Promise<{ text: string; truncated: boolean }> {
     const url = buildCpscUrl(dateField, startMs, endMs);
     let response: Response;
     try {
@@ -93,7 +94,14 @@ export async function fetchCpscText(
     if (!response.ok) {
         throw new CpscFetchError(`CPSC fetch returned HTTP ${response.status}`, 'http');
     }
-    return response.text();
+    // Bound the read itself, not just the parse: a body far past the
+    // parse cap must not be consumed whole before the caller can split
+    // the window. Four bytes per code unit is the UTF-8 worst case, so
+    // a body that fits the code-unit cap always fits this byte cap.
+    const { bytes, truncated } = await readBoundedResponseBytes(
+        response, MAX_PAYLOAD_CODE_UNITS * 4 + 1,
+    );
+    return { text: new TextDecoder().decode(bytes), truncated };
 }
 
 /** A consumed text field: absent, null, or a string — nothing else. */

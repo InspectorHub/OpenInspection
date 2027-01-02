@@ -315,7 +315,9 @@ export function noticeFuels(title: string, productTexts: string[]): FuelKind[] {
     // "LP" is a company suffix ("Acme LP"), not propane — only "LP gas"
     // names the fuel in notice prose.
     const text = [title, ...productTexts].join(' | ').toLowerCase()
-        .replace(/general electric/g, 'ge');
+        .replace(/general electric/g, 'ge')
+        // Electric ignition on a gas unit is not an electric fuel claim.
+        .replace(/electric(?:al)?\s+ignition/g, 'ignition');
     const fuels = new Set<FuelKind>();
     if (/\bpropane\b|\blpg\b|\blp gas\b|liquefied petroleum/.test(text)) fuels.add('propane');
     if (/natural gas/.test(text)) fuels.add('natural_gas');
@@ -346,6 +348,12 @@ export function normalizeFuels(raw: string | undefined | null): FuelKind[] {
         fuels.add('electric');
     }
     for (const segment of raw.split(/\/|,|\bor\b|\band\b|&|\+/i)) {
+        // An electrical specification or ignition segment beside a
+        // gas fuel ("Natural Gas / 120V", "gas and electric
+        // ignition") describes power/ignition, not a second fuel the
+        // unit can burn.
+        if (/^\s*(?:\d+\s*v(?:olts?)?|electric(?:al)?\s+(?:ignition|power|supply|connection))\s*$/i.test(segment)
+            || /\belectric(?:al)?\s+ignition\b/i.test(segment)) continue;
         const fuel = normalizeFuel(segment);
         if (fuel) fuels.add(fuel);
     }

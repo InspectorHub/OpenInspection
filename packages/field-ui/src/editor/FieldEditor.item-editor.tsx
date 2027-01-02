@@ -226,7 +226,21 @@ export function EditorItemPane({ page }: { page: EditorPage }) {
    online: dataSource.isOnline(),
    editable: canEditStructure,
    isReinspection: Number(state.inspection.reinspectionRound ?? 0) > 0,
-   itemFromTemplate: Boolean(state.inspection.templateId),
+   // Membership in the frozen template snapshot, not merely a
+   // template-backed inspection: a duplicated or newly added item is
+   // not in the source template, and offering the toggle for it only
+   // fails server-side after the values were confirmed.
+   itemFromTemplate: Boolean(state.inspection.templateId) && (() => {
+    const sections = (data.templateSnapshot as { sections?: unknown } | undefined)?.sections;
+    if (!Array.isArray(sections)) return false;
+    return sections.some((section) => {
+     if (!section || typeof section !== "object") return false;
+     const sec = section as { id?: unknown; items?: unknown };
+     return sec.id === state.currentSection?.id && Array.isArray(sec.items)
+      && sec.items.some((item) => Boolean(item) && typeof item === "object"
+       && (item as { id?: unknown }).id === state.activeItemId);
+    });
+   })(),
   }}
   onCloneLast={handleCloneLast}
   cloneDefaultScope={inspectionPrefs.cloneDefault}

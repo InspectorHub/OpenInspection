@@ -128,7 +128,14 @@ export function SecretField({
   useEffect(() => {
     if (!submittedRef.current || navigation.state !== "idle") return;
     submittedRef.current = false;
-    if (!error) maskSubmitted();
+    if (error) {
+      // The save failed: this plaintext was never stored. Expire the
+      // submitted marker so a later unrelated error clearing cannot
+      // mask (and discard) the key the inspector still needs to fix.
+      submittedValueRef.current = null;
+    } else {
+      maskSubmitted();
+    }
   });
 
   const handleFocus = useCallback(() => {

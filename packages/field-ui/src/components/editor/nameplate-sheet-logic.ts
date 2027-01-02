@@ -51,6 +51,10 @@ export interface FillRow {
   note?: string;
   /** Multi-year decode: the inspector picks, then the row can check. */
   yearChoices?: number[];
+  /** Coerced storage value per offered year (a select may store
+   *  "year_2021" for the label "2021"); the pick writes this, not the
+   *  bare year the inspector chose. */
+  yearChoiceValues?: Record<number, string>;
 }
 
 export interface AlsoRow {
@@ -294,15 +298,22 @@ export function buildNameplateSheet(input: BuildInput): NameplateSheet {
   if (multiYear) {
     const allChoices = candidates.map((c) => c.year).sort((a, b) => a - b);
     // A select year attribute can only take years it offers.
-    const choices = yearAttribute
-      ? allChoices.filter((year) => !("reason" in coerceForAttribute(yearAttribute, String(year))))
-      : allChoices;
+    const coercedChoices = yearAttribute
+      ? allChoices.flatMap((year) => {
+          const coerced = coerceForAttribute(yearAttribute, String(year));
+          return "reason" in coerced ? [] : [{ year, value: coerced.value }];
+        })
+      : allChoices.map((year) => ({ year, value: String(year) }));
+    const choices = coercedChoices.map((choice) => choice.year);
     if (yearAttribute && choices.length > 0) {
       pushFill({
         attribute: yearAttribute, field: "year", newValue: "",
         checked: false, confidence: "low",
         note: `Year made: ${choices.length} years fit the serial`,
         yearChoices: choices,
+        yearChoiceValues: Object.fromEntries(
+          coercedChoices.map((choice) => [choice.year, choice.value]),
+        ),
       });
     } else if (yearAttribute) {
       pushAlso({

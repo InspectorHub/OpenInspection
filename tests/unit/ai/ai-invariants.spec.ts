@@ -148,7 +148,8 @@ describe('AI invariants that no refactor may quietly remove', () => {
         const src = read('server/lib/ai/connection-test.ts');
         // The vision probe may read a bounded slice to classify the failure,
         // but the body must never reach a return value or a log line.
-        expect(src).toContain('.slice(0, 8192)');
+        expect(src).toContain('readBoundedResponseText(res)');
+        expect(src).not.toContain('res.text()');
         expect(src).not.toMatch(/logger\.\w+\([^)]*\bbody\b/);
         expect(src).not.toMatch(/message:[^\n]*\bbody\b/);
     });

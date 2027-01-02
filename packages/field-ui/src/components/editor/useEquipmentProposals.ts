@@ -81,7 +81,7 @@ const proposalStateFor = (proposalTier: ProposalTier): ProposalState =>
 // the state captured when the request started.
 const customDefectsRef = useRef(customDefects);
 customDefectsRef.current = customDefects;
-const removedNoticeIds = useRef(new Set<string>());
+const removedNoticeIds = useRef(new Map<string, Set<string>>());
 
 function storeProposalState(proposalTier: ProposalTier, patch: ProposalState) {
   // Merge into the latest session entry: a recheck may have stored a
@@ -295,6 +295,10 @@ function syncTierComment(
 
 async function reportNotMatch(notice: EquipmentRecallNotice) {
   if (!resource?.reportNotMatch || notMatch[notice.id] === "busy") return;
+  // Capture the session this report belongs to: a completion landing
+  // after the equipment changed must not remove the notice from the
+  // new session's proposal.
+  const sessionAtStart = sessionKey;
   setNotMatch((prev) => ({ ...prev, [notice.id]: "busy" }));
   const recorded = await resource.reportNotMatch({
     noticeId: notice.id,
@@ -312,12 +316,16 @@ async function reportNotMatch(notice: EquipmentRecallNotice) {
   if (recorded) {
     // Concurrent removals accumulate: each completion filters out every
     // notice removed so far, never restoring another's.
-    removedNoticeIds.current.add(notice.id);
+    const removedForSession = removedNoticeIds.current.get(sessionAtStart)
+      ?? new Set<string>();
+    removedForSession.add(notice.id);
+    removedNoticeIds.current.set(sessionAtStart, removedForSession);
     const noticeTier = levelOf(notice) === "recall" ? "recall" : "possible";
     syncTierComment(
       noticeTier,
       activeNotices.filter(
-        (n) => !removedNoticeIds.current.has(n.id) && levelOf(n) === noticeTier,
+        (n) => !(removedNoticeIds.current.get(sessionAtStart)?.has(n.id))
+          && levelOf(n) === noticeTier,
       ),
       confirmedMadeByYear,
     );

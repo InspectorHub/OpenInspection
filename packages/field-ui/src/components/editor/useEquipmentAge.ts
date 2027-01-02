@@ -100,36 +100,50 @@ const attributeOf = (field: typeof manufactureDateField) => {
 // manufacture-date field takes the year number (never "Mar 2015"), a
 // select takes only a year it offers, a boolean takes nothing. An
 // incompatible first choice falls back to year, then age.
-const writeYearTo = (
+// The exact value a Use-year write would store for this destination
+// and year, or null when the destination cannot hold it. Availability
+// (canWriteYear) and the write itself share this, so the button never
+// hides a value the write would land (an age select offering "12", a
+// manufacture select offering "Mar 2015") or offers one it would refuse.
+const yearValueFor = (
   field: typeof manufactureDateField, kind: "manufacture" | "year" | "age", year: number,
-): boolean => {
+): string | number | string[] | null => {
   const id = equipmentFieldId(field);
-  if (!id || !onItemAttribute) return false;
+  if (!id) return null;
   const attribute = attributeOf(field);
   const type = equipmentFieldType(field, attributes);
-  if (type === "boolean") return false;
-  if (kind !== "manufacture" && type === "date") return false;
+  if (type === "boolean") return null;
+  if (kind !== "manufacture" && type === "date") return null;
   const candidate = decode?.candidates.find((c) => c.year === year) ?? { year };
   const numericValue = kind === "age" ? currentYear - year : year;
   const textValue = kind === "manufacture"
     ? equipmentManufactureDateValue(candidate, type)
     : String(numericValue);
   if (type === "select" || type === "multi_select") {
-    const choices = (attribute?.choices ?? []).map((choice) =>
-      typeof choice === "string" ? choice : choice.value);
-    const offered = choices.find(
-      (choice) => choice.toLowerCase() === textValue.toLowerCase()
-        || choice === String(year),
-    );
-    if (!offered) return false;
-    onItemAttribute(itemId, id, type === "multi_select" ? [offered] : offered);
-    return true;
+    // Match the offered label as well as the storage value, and
+    // write the storage value: a select offering {value:"year_2025",
+    // label:"2025"} holds the year, under its own spelling.
+    const offered = (attribute?.choices ?? [])
+      .map((choice) => (typeof choice === "string"
+        ? { value: choice, label: choice } : choice))
+      .find((choice) => choice.value.toLowerCase() === textValue.toLowerCase()
+        || choice.label.toLowerCase() === textValue.toLowerCase()
+        || choice.value === String(year)
+        || choice.label === String(year))?.value;
+    if (!offered) return null;
+    return type === "multi_select" ? [offered] : offered;
   }
-  if (type === "number") {
-    onItemAttribute(itemId, id, numericValue);
-    return true;
-  }
-  onItemAttribute(itemId, id, textValue);
+  if (type === "number") return numericValue;
+  return textValue;
+};
+const writeYearTo = (
+  field: typeof manufactureDateField, kind: "manufacture" | "year" | "age", year: number,
+): boolean => {
+  const id = equipmentFieldId(field);
+  if (!id || !onItemAttribute) return false;
+  const value = yearValueFor(field, kind, year);
+  if (value === null) return false;
+  onItemAttribute(itemId, id, value);
   return true;
 };
 const useYear = (year: number) => {
@@ -146,21 +160,15 @@ const canWriteYear = (
   field: typeof manufactureDateField, kind: "manufacture" | "year" | "age",
 ): boolean => {
   if (!field) return false;
-  const type = equipmentFieldType(field, attributes);
-  if (type === "boolean") return false;
-  if (kind !== "manufacture" && type === "date") return false;
-  if (type === "select" || type === "multi_select") {
-    const choices = (attributeOf(field)?.choices ?? []).map((choice) =>
-      typeof choice === "string" ? choice : choice.value);
-    const years = candidateYears.length > 0 ? candidateYears
-      : decodedYear !== undefined ? [decodedYear] : [];
-    return years.some((year) => choices.some(
-      (choice) => choice === String(year)
-        || choice.toLowerCase() === equipmentManufactureDateValue(
-          { year }, type).toLowerCase(),
-    ));
+  const years = candidateYears.length > 0 ? candidateYears
+    : decodedYear !== undefined ? [decodedYear] : [];
+  // With no decoded year yet the destination shape alone decides, as
+  // before; with candidates, the exact offered value decides.
+  if (years.length === 0) {
+    const type = equipmentFieldType(field, attributes);
+    return type !== "boolean" && !(kind !== "manufacture" && type === "date");
   }
-  return true;
+  return years.some((year) => yearValueFor(field, kind, year) !== null);
 };
 const canUseYear = Boolean(
   (canWriteYear(manufactureDateField, "manufacture")

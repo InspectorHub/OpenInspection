@@ -23,13 +23,60 @@ function isJointWithCpsc(rawJson: string | null): boolean {
     }
 }
 
+const IDENTITY_STOPWORDS = new Set([
+    'recall', 'recalls', 'the', 'a', 'an', 'of', 'due', 'to', 'hazard',
+    'safety', 'product', 'products', 'notice', 'cpsc', 'health', 'canada',
+]);
+
+function identityTokens(text: string | null): Set<string> {
+    return new Set((text ?? '').toLowerCase().split(/[^a-z0-9]+/)
+        .filter((token) => token.length > 2 && !IDENTITY_STOPWORDS.has(token)));
+}
+
+/**
+ * Whether two notices describe the same recall, beyond sharing the
+ * checked model: near dates plus substantially overlapping title
+ * wording, or identical hazard/remedy wording. A joint-recall flag
+ * on the HC page says SOME CPSC notice is its counterpart; it does
+ * not name which one, so a distinct CPSC recall of the same model
+ * must not suppress it.
+ */
+function sameRecallIdentity(
+    hc: Classified['row'], cpsc: Classified['row'],
+): boolean {
+    const normalized = (text: string | null) =>
+        (text ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    const hazardMatch = normalized(hc.hazard).length > 20
+        && normalized(hc.hazard) === normalized(cpsc.hazard);
+    const remedyMatch = normalized(hc.remedy).length > 20
+        && normalized(hc.remedy) === normalized(cpsc.remedy);
+    const hcTokens = identityTokens(hc.title);
+    const cpscTokens = identityTokens(cpsc.title);
+    const shared = [...hcTokens].filter((token) => cpscTokens.has(token)).length;
+    const union = new Set([...hcTokens, ...cpscTokens]).size;
+    const titleOverlap = union > 0 && shared / union >= 0.5;
+    const datesNear = hc.recallDate && cpsc.recallDate
+        ? Math.abs(hc.recallDate.getTime() - cpsc.recallDate.getTime())
+            <= 62 * 24 * 60 * 60 * 1000
+        : null;
+    // Identical hazard/remedy wording alone is generic across a
+    // brand's recalls; it corroborates, it does not identify.
+    if (hazardMatch || remedyMatch) {
+        return datesNear ?? titleOverlap;
+    }
+    if (!titleOverlap) return false;
+    return datesNear ?? (normalized(hc.title) === normalized(cpsc.title));
+}
+
 /**
  * Drop Health Canada notices that duplicate a CPSC notice already in the
  * answer. Suppression needs joint evidence, not just a shared model: the
  * HC record must say the recall was issued jointly with CPSC, the CPSC
  * notice must cover the checked model itself (sharing a different model
  * the HC notice also lists does not make it a duplicate for this plate),
- * and the CPSC notice must be at least as strong. A
+ * the two notices must carry matching recall identity (near dates and
+ * overlapping title wording, or identical hazard/remedy), and the CPSC
+ * notice must be at least as strong. A
  * Canada-only recall of a model that also has a separate CPSC recall is
  * a different notice and stays. One extra indexed query over the
  * candidate union's model rows, only when both sources are present.
@@ -71,9 +118,10 @@ export async function dedupeJointNotices(
             // With a checked model, only CPSC coverage of that model
             // duplicates the HC notice; without one, fall back to any
             // shared exact model.
-            return checkedModel
+            const covers = checkedModel
                 ? otherModels.has(checkedModel) && hcModels.has(checkedModel)
                 : [...hcModels].some((m) => otherModels.has(m));
+            return covers && sameRecallIdentity(candidate.row, other.row);
         });
         return !duplicated;
     });

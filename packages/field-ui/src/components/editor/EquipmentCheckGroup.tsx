@@ -81,7 +81,7 @@ export function EquipmentCheckGroup(
   });
   const sessionKey = equipmentSessionKey(
     inspectionId, unitId, sectionId,
-    group.unit ? `${itemId}:${group.unit}` : itemId, input, reportId,
+    JSON.stringify([itemId, group.unit ?? null]), input, reportId,
   );
 
   const [localEntry, setLocalEntry] = useState<{
