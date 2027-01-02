@@ -113,6 +113,23 @@ export interface EquipmentRecallInput {
   serial?: string;
   equipmentType?: string;
   manufactureYear?: number;
+  /** Fuel as recorded ("Natural Gas", "Electric"); excludes other-fuel notices. */
+  fuel?: string;
+}
+
+/** Why a possible notice is undecided, or why a quiet one does not apply. */
+export type EquipmentRecallReason =
+  | 'serial_out_of_range' | 'made_after_notice' | 'made_before_notice'
+  | 'fuel_mismatch' | 'type_mismatch' | 'equipment_type_unknown'
+  | 'model_family' | 'brand_same_type'
+  | 'serial_unknown' | 'manufacture_year_unknown' | 'scope_undecidable';
+
+/** One "not a match" report for a notice shown to the inspector. */
+export interface EquipmentRecallFeedbackInput {
+  noticeId: string;
+  brand: string;
+  model: string;
+  serial?: string;
 }
 
 /** One CPSC recall notice the host matched against the equipment. */
@@ -129,6 +146,12 @@ export interface EquipmentRecallNotice {
   url: string | null;
   /** How the notice matched: the exact model, its model family, or only the brand. */
   match: 'model' | 'model_family' | 'brand';
+  /** This notice's own level; quiet notices may ride beside a `none` tier. Absent on older hosts. */
+  level?: 'recall' | 'possible' | 'quiet';
+  /** Why it is possible, or why it does not apply. Absent on older hosts. */
+  reason?: EquipmentRecallReason;
+  /** Last manufacture year the notice scope covers, when it states one. */
+  scopeEndYear?: number;
 }
 
 /**

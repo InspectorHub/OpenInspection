@@ -18,6 +18,8 @@ export const RecallCheckRequestSchema = z.object({
         .describe('Equipment category, e.g. water_heater, furnace, refrigerator, or a plain alias like AC. Unknown values are ignored, not rejected.'),
     manufactureYear: z.number().int().min(1900).max(2100).optional()
         .describe('Manufacture year when known (for example decoded from the serial). Decides notices restricted to a manufacture window.'),
+    fuel: z.string().trim().min(1).max(64).optional()
+        .describe('Fuel as recorded, e.g. Natural Gas, Propane or Electric. A notice naming a different fuel is excluded with that reason; unknown values are ignored, not rejected.'),
 }).openapi('RecallCheckRequest');
 
 const RecallNoticeSchema = z.object({
@@ -30,11 +32,22 @@ const RecallNoticeSchema = z.object({
     url: z.string().nullable().describe('Canonical notice URL at the source.'),
     match: z.enum(['model', 'model_family', 'brand'])
         .describe('How this notice matched: exact model, model family/prefix, or brand only.'),
+    level: z.enum(['recall', 'possible', 'quiet'])
+        .describe('This notice level for the checked unit. Quiet notices the plate positively excludes may accompany a none tier.'),
+    reason: z.enum([
+        'serial_out_of_range', 'made_after_notice', 'made_before_notice',
+        'fuel_mismatch', 'type_mismatch', 'equipment_type_unknown',
+        'model_family', 'brand_same_type',
+        'serial_unknown', 'manufacture_year_unknown', 'scope_undecidable',
+    ]).optional()
+        .describe('Why a possible notice is undecided, or why a quiet notice does not apply to this unit.'),
+    scopeEndYear: z.number().int().optional()
+        .describe('Last manufacture year the notice scope covers, when it states one.'),
 }).openapi('RecallNotice');
 
 export const RecallCheckResponseSchema = createApiResponseSchema(z.object({
     tier: z.enum(['recall', 'possible', 'none', 'quiet', 'unavailable'])
-        .describe('Verdict tier. recall = exact model in scope; possible = family, undecidable scope, or brand on the same equipment type; quiet = brand hits only, off type; none = no matching notice; unavailable = library never synced, no conclusion offered.'),
+        .describe('Verdict tier. recall = exact model in scope; possible = family, undecidable scope, or brand on the same equipment type; quiet = brand hits only, off type or type unknown; none = no applicable notice (positively excluded notices may ride along as quiet with their reason); unavailable = library never synced, no conclusion offered.'),
     dataAsOf: z.string().nullable()
         .describe('ISO timestamp of the last successful sync or seed snapshot the answer is based on; null when unavailable.'),
     stale: z.boolean()
@@ -53,7 +66,24 @@ export const RecallSyncStateSchema = z.object({
     continuation: z.boolean().describe('True while chunked work (backfill, reconciliation, split window) remains.'),
     lastReconciledAt: z.string().nullable().describe('ISO timestamp of the last completed monthly reconciliation.'),
     stale: z.boolean().describe('True when last success is over 3 days old or absent.'),
+    feedbackCount: z.number().int()
+        .describe('Not-a-match reports recorded by this workspace, awaiting review of the matching.'),
 }).openapi('RecallSyncState');
+
+export const RecallFeedbackRequestSchema = z.object({
+    noticeId: z.string().trim().min(1).max(120)
+        .describe('Library id of the notice reported as not a match, e.g. cpsc:9770.'),
+    brand: z.string().trim().min(1).max(120)
+        .describe('Brand as recorded for the checked equipment.'),
+    model: z.string().trim().min(1).max(120)
+        .describe('Model as recorded for the checked equipment.'),
+    serial: z.string().trim().min(1).max(120).optional()
+        .describe('Serial as recorded, when read.'),
+}).openapi('RecallFeedbackRequest');
+
+export const RecallFeedbackResponseSchema = createApiResponseSchema(z.object({
+    recorded: z.boolean().describe('True when the report was recorded for this workspace.'),
+}).openapi('RecallFeedback'));
 
 export const RecallSyncResponseSchema = createApiResponseSchema(RecallSyncStateSchema);
 

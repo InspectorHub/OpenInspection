@@ -2,7 +2,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, useActionLatch } from "@core/shared-ui";
 import { useFieldDataSource } from "../../context";
 import { useReadOnly } from "../../read-only";
-import type { EquipmentRecallInput, EquipmentRecallResult } from "../../data-source-types";
+import type {
+  EquipmentRecallInput,
+  EquipmentRecallNotice,
+  EquipmentRecallResult,
+} from "../../data-source-types";
 import type { ItemAttribute } from "../../shared/types";
 import type { CustomDefect } from "../../shared/custom-defects";
 import { recognizeEquipmentAttributes, inferEquipmentType } from "../../shared/equipment-attributes";
@@ -14,6 +18,8 @@ import {
   equipmentCommentPrechecked,
   equipmentFieldId,
   equipmentFieldType,
+  equipmentManufactureDateValue,
+  equipmentManufactureYearOf,
   equipmentNumberValue,
   equipmentSessionKey,
   equipmentTextValue,
@@ -25,7 +31,11 @@ import {
   type EquipmentCheckSessionEntry,
   type SerialDecodeResult,
 } from "./equipment-check-logic";
-import { EquipmentAgeView, EquipmentResultView } from "./EquipmentCheckViews";
+import {
+  EquipmentAgeView,
+  EquipmentResultView,
+  type MadeAfterAnswer,
+} from "./EquipmentCheckViews";
 import { m } from "../../i18n";
 
 /**
@@ -55,13 +65,21 @@ type EquipmentFieldKey =
   | "serial"
   | "year"
   | "age"
+  | "manufactureDate"
   | "fdNumber"
   | "fuel"
   | "equipmentType";
 
+interface RecognizedGroup {
+  unit?: string;
+  fields: Partial<Record<EquipmentFieldKey, ItemAttribute | string>>;
+  values: Partial<Record<EquipmentFieldKey, string | number | null | undefined>>;
+}
+
 interface RecognizedEquipment {
   fields: Partial<Record<EquipmentFieldKey, ItemAttribute | string>>;
   values: Partial<Record<EquipmentFieldKey, string | number | null | undefined>>;
+  groups?: RecognizedGroup[];
 }
 
 // The recognition and decode contracts live in shared/; these casts keep the
@@ -105,10 +123,49 @@ export interface EquipmentCheckPanelProps {
 const CHECK_TIMEOUT_MS = 10_000;
 
 export function EquipmentCheckPanel(props: EquipmentCheckPanelProps) {
+  const { attributes, values } = props;
+  const recognized = useMemo(
+    () => recognize(attributes, values),
+    [attributes, values],
+  );
+  // One group per unit ("Condenser serial" + "Air handler serial" on one
+  // item is two units); an ungrouped recognition is the single unit.
+  const groups: RecognizedGroup[] =
+    recognized.groups && recognized.groups.length > 0
+      ? recognized.groups
+      : [{ fields: recognized.fields, values: recognized.values }];
+  const shown = groups.filter(
+    (group) => group.fields.brand || group.fields.model || group.fields.serial,
+  );
+  if (shown.length === 0) return null;
+  return (
+    <section
+      data-testid="equipment-check-panel"
+      className="rounded-ih-card border border-ih-border px-3 py-2 space-y-2"
+    >
+      <h4 className="text-[11px] font-bold uppercase tracking-[0.1em] text-ih-fg-3">
+        {m.editor_equipment_heading()}
+      </h4>
+      {shown.map((group) => (
+        <EquipmentCheckGroup
+          key={group.unit ?? "_unit"}
+          {...props}
+          group={group}
+          showUnitHeading={shown.length > 1 && Boolean(group.unit)}
+        />
+      ))}
+    </section>
+  );
+}
+
+function EquipmentCheckGroup(
+  props: EquipmentCheckPanelProps & { group: RecognizedGroup; showUnitHeading: boolean },
+) {
   const {
     inspectionId, unitId, sectionId, itemId, itemLabel, sectionTitle,
-    attributes, values, customDefects, defectCategories, categoryColor,
+    attributes, customDefects, defectCategories, categoryColor,
     onItemAttribute, onAddCustomDefect, onToggleCustomDefect,
+    group, showUnitHeading,
   } = props;
   const dataSource = useFieldDataSource();
   const readOnly = useReadOnly();
@@ -117,17 +174,28 @@ export function EquipmentCheckPanel(props: EquipmentCheckPanelProps) {
   const [online, setOnline] = useState(() => dataSource.isOnline());
   useEffect(() => dataSource.onOnlineChange(setOnline), [dataSource]);
 
-  const recognized = useMemo(
-    () => recognize(attributes, values),
-    [attributes, values],
-  );
-  const brand = equipmentTextValue(recognized.values.brand);
+  const recognized = group;
+  const itemBrand = equipmentTextValue(recognized.values.brand);
+  // A brand typed in the panel (missing, or correcting the item's) feeds
+  // decoding and the recall check for this session only; the attribute
+  // itself is the inspector's to edit in the grid.
+  const [brandOverride, setBrandOverride] = useState<string | null>(null);
+  const [brandDraft, setBrandDraft] = useState("");
+  const [brandFormOpen, setBrandFormOpen] = useState(false);
+  const brand = brandOverride ?? itemBrand;
   const model = equipmentTextValue(recognized.values.model);
   const serial = equipmentTextValue(recognized.values.serial);
   const fdNumber = equipmentTextValue(recognized.values.fdNumber);
+  const fuel = equipmentTextValue(recognized.values.fuel);
+  const [typeOverride, setTypeOverride] = useState<string | undefined>(undefined);
   const equipmentType =
-    equipmentTextValue(recognized.values.equipmentType) || inferType(itemLabel, sectionTitle);
-  const manufactureYear = equipmentNumberValue(recognized.values.year);
+    typeOverride ||
+    equipmentTextValue(recognized.values.equipmentType) ||
+    inferType(group.unit ?? itemLabel, sectionTitle) ||
+    inferType(itemLabel, sectionTitle);
+  const manufactureYear =
+    equipmentNumberValue(recognized.values.year) ??
+    equipmentManufactureYearOf(equipmentTextValue(recognized.values.manufactureDate));
 
   const input: EquipmentRecallInput = {
     brand,
@@ -135,8 +203,12 @@ export function EquipmentCheckPanel(props: EquipmentCheckPanelProps) {
     ...(serial ? { serial } : {}),
     ...(equipmentType ? { equipmentType } : {}),
     ...(manufactureYear !== undefined ? { manufactureYear } : {}),
+    ...(fuel ? { fuel } : {}),
   };
-  const sessionKey = equipmentSessionKey(inspectionId, unitId, sectionId, itemId, input);
+  const sessionKey = equipmentSessionKey(
+    inspectionId, unitId, sectionId,
+    group.unit ? `${itemId}:${group.unit}` : itemId, input,
+  );
 
   const [localEntry, setLocalEntry] = useState<{
     key: string;
@@ -177,16 +249,35 @@ export function EquipmentCheckPanel(props: EquipmentCheckPanelProps) {
     result && (result.tier === "recall" || result.tier === "possible" || result.tier === "none")
       ? result.tier
       : null;
+  const [madeAfter, setMadeAfter] = useState<Record<string, MadeAfterAnswer>>({});
+  const [notMatch, setNotMatch] = useState<
+    Record<string, "recorded" | "failed" | "busy">
+  >({});
+  const [pickedYear, setPickedYear] = useState<number | undefined>(undefined);
+  const findingNotices = (result?.notices ?? []).filter(
+    (notice) => notice.level === undefined
+      ? tier === "recall" || tier === "possible"
+      : notice.level === "recall" || notice.level === "possible",
+  );
+  const activeNotices = findingNotices.filter(
+    (notice) => !(notice.level === "possible" && madeAfter[notice.id] === "yes"),
+  );
+  const confirmedMadeByYear = findingNotices
+    .filter((notice) => madeAfter[notice.id] === "no" && notice.scopeEndYear)
+    .map((notice) => notice.scopeEndYear as number)
+    .sort((a, b) => a - b)[0];
   const proposal =
-    tier && entry && !(tier === "none" && result?.stale)
+    tier && entry && result && !(tier === "none" && result.stale) &&
+    !(tier === "possible" && activeNotices.length === 0)
       ? buildEquipmentComment({
           tier,
           brand,
           model,
           serial: serial || undefined,
-          notices: result?.notices ?? [],
-          dataAsOf: result?.dataAsOf ?? null,
+          notices: tier === "none" ? [] : activeNotices,
+          dataAsOf: result.dataAsOf,
           checkedDate: entry.checkedDate,
+          ...(confirmedMadeByYear !== undefined ? { confirmedMadeByYear } : {}),
         })
       : null;
   const category = tier ? chooseEquipmentCategory(defectCategories, tier) : null;
@@ -223,17 +314,12 @@ export function EquipmentCheckPanel(props: EquipmentCheckPanelProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entry?.commentAdded, entry?.commentId, keptDefect?.id, sessionKey]);
 
-  const hasEquipmentFields = Boolean(
-    recognized.fields.brand || recognized.fields.model || recognized.fields.serial,
-  );
-  if (!hasEquipmentFields) return null;
-
-  async function runCheck() {
+  async function runCheck(inputOverride?: EquipmentRecallInput) {
     if (inFlight.current || !resource || !brand || !model || !online || readOnly) return;
     inFlight.current = true;
     const token = ++runToken.current;
     const keyAtStart = sessionKey;
-    const inputAtStart = input;
+    const inputAtStart = inputOverride ?? input;
     setBusy(true);
     setError(null);
     try {
@@ -309,9 +395,12 @@ export function EquipmentCheckPanel(props: EquipmentCheckPanelProps) {
   const candidateYears = decode
     ? [...new Set(decode.candidates.map((c) => c.year))].sort((a, b) => a - b)
     : [];
+  const manufactureDateField = recognized.fields.manufactureDate;
   const yearField = recognized.fields.year;
   const ageField = recognized.fields.age;
-  const targetField = yearField ?? ageField;
+  // The manufacture date keeps the month, so it is the first landing
+  // spot; year and age keep only the year.
+  const targetField = manufactureDateField ?? yearField ?? ageField;
   const currentYear = new Date().getFullYear();
   const recordedYear =
     manufactureYear ??
@@ -319,8 +408,21 @@ export function EquipmentCheckPanel(props: EquipmentCheckPanelProps) {
       ? currentYear - (equipmentNumberValue(recognized.values.age) as number)
       : undefined);
   const useYear = (year: number) => {
+    if (candidateYears.length > 1) setPickedYear(year);
     const id = equipmentFieldId(targetField);
     if (!id || !onItemAttribute || readOnly) return;
+    if (manufactureDateField) {
+      const candidate = decode?.candidates.find((c) => c.year === year) ?? { year };
+      onItemAttribute(
+        itemId,
+        id,
+        equipmentManufactureDateValue(
+          candidate,
+          equipmentFieldType(targetField, attributes),
+        ),
+      );
+      return;
+    }
     const value = yearField ? year : currentYear - year;
     onItemAttribute(
       itemId,
@@ -329,6 +431,40 @@ export function EquipmentCheckPanel(props: EquipmentCheckPanelProps) {
     );
   };
   const canUseYear = Boolean(targetField && onItemAttribute && !readOnly);
+  const monthNotStored = Boolean(
+    !manufactureDateField && (yearField || ageField),
+  );
+
+  async function reportNotMatch(notice: EquipmentRecallNotice) {
+    if (!resource?.reportNotMatch || notMatch[notice.id] === "busy") return;
+    setNotMatch((prev) => ({ ...prev, [notice.id]: "busy" }));
+    const recorded = await resource.reportNotMatch({
+      noticeId: notice.id,
+      brand,
+      model,
+      ...(serial ? { serial } : {}),
+    }).catch(() => false);
+    setNotMatch((prev) => ({
+      ...prev,
+      [notice.id]: recorded ? "recorded" : "failed",
+    }));
+    // A notice reported as not a match must not stay in the report
+    // through the pre-checked proposal.
+    if (recorded && proposalChecked) applyProposalToggle(false);
+  }
+
+  function answerMadeAfter(notice: EquipmentRecallNotice, answer: MadeAfterAnswer) {
+    setMadeAfter((prev) => ({ ...prev, [notice.id]: answer }));
+    if (answer === "yes") {
+      const remaining = activeNotices.filter((n) => n.id !== notice.id);
+      if (remaining.length === 0 && proposalChecked) applyProposalToggle(false);
+    }
+  }
+
+  function setEquipmentType(type: string) {
+    setTypeOverride(type);
+    void runCheck({ ...input, equipmentType: type });
+  }
 
   const missingHint = !brand && !model
     ? m.editor_equipment_needs_brand_model()
@@ -339,20 +475,83 @@ export function EquipmentCheckPanel(props: EquipmentCheckPanelProps) {
         : null;
   const shownError = error?.key === sessionKey ? error.message : null;
 
-  return (
-    <section
-      data-testid="equipment-check-panel"
-      className="rounded-ih-card border border-ih-border px-3 py-2 space-y-2"
+  const brandForm = !readOnly && (brandFormOpen || !brand) && (
+    <form
+      className="flex flex-wrap items-end gap-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const entered = brandDraft.trim();
+        if (!entered) return;
+        setBrandOverride(entered);
+        setBrandFormOpen(false);
+      }}
     >
-      <h4 className="text-[11px] font-bold uppercase tracking-[0.1em] text-ih-fg-3">
-        {m.editor_equipment_heading()}
-      </h4>
+      <label className="space-y-0.5 text-[12px] text-ih-fg-3">
+        <span className="block">{m.editor_equipment_brand_label()}</span>
+        <input
+          value={brandDraft}
+          onChange={(event) => setBrandDraft(event.target.value)}
+          className="min-h-11 rounded border border-ih-border bg-ih-bg-app px-2 text-[16px] text-ih-fg-1"
+        />
+      </label>
+      <Button type="submit" variant="secondary" size="sm" className="min-h-11">
+        {m.editor_equipment_use_brand()}
+      </Button>
+    </form>
+  );
 
+  return (
+    <div className="space-y-2">
+      {showUnitHeading && (
+        <h5 className="text-[12px] font-bold text-ih-fg-2">{group.unit}</h5>
+      )}
+      {/* Brand provenance: where the checked brand came from, and a way
+          to correct it without leaving the panel. */}
+      {brand && (
+        <p className="flex flex-wrap items-center gap-x-2 text-[12px] text-ih-fg-3">
+          <span>
+            {brandOverride
+              ? m.editor_equipment_brand_you_entered({ brand })
+              : m.editor_equipment_brand_from_item({ brand })}
+          </span>
+          {!readOnly && !brandFormOpen && (
+            <Button
+              variant="link"
+              size="sm"
+              onClick={() => {
+                setBrandDraft(brand);
+                setBrandFormOpen(true);
+              }}
+              className="h-auto min-h-11 px-0 py-0 text-[12px]"
+            >
+              {m.editor_equipment_change_brand()}
+            </Button>
+          )}
+          {!readOnly && brandOverride && itemBrand && (
+            <Button
+              variant="link"
+              size="sm"
+              onClick={() => setBrandOverride(null)}
+              className="h-auto min-h-11 px-0 py-0 text-[12px]"
+            >
+              {m.editor_equipment_use_item_brand()}
+            </Button>
+          )}
+        </p>
+      )}
+      {brandForm}
       {/* Age decoding: local, so it answers offline. */}
-      <EquipmentAgeView decode={decode} candidateYears={candidateYears} recordedYear={recordedYear} canUseYear={canUseYear} onUseYear={useYear} brandMissing={!brand} serialPresent={Boolean(serial || fdNumber)} />
+      <EquipmentAgeView decode={decode} candidateYears={candidateYears} recordedYear={recordedYear} canUseYear={canUseYear} onUseYear={useYear} brandMissing={!brand} serialPresent={Boolean(serial || fdNumber)} pickedYear={pickedYear} monthNotStored={monthNotStored} />
       {/* Recall check: a host resource, so it needs a connection. */}
       {resource && !readOnly && missingHint && (
-        <p className="text-[12px] text-ih-fg-3">{missingHint}</p>
+        <div className="space-y-0.5">
+          <p className="text-[12px] text-ih-fg-3">{missingHint}</p>
+          {!brand && (
+            <p className="text-[12px] text-ih-fg-3">
+              {m.editor_equipment_needs_brand_why()}
+            </p>
+          )}
+        </div>
       )}
       {resource && !readOnly && !missingHint && (
         <div className="space-y-1">
@@ -389,7 +588,27 @@ export function EquipmentCheckPanel(props: EquipmentCheckPanelProps) {
         </p>
       )}
 
-      {result && <EquipmentResultView result={result} tier={tier} proposal={proposal} category={category} categoryColor={categoryColor} proposalChecked={proposalChecked} canPropose={canPropose} readOnly={readOnly} openUrl={dataSource.openUrl} onToggleProposal={toggleProposal} />}
-    </section>
+      {result && (
+        <EquipmentResultView
+          result={result}
+          tier={tier}
+          proposal={proposal}
+          category={category}
+          categoryColor={categoryColor}
+          proposalChecked={proposalChecked}
+          canPropose={canPropose}
+          readOnly={readOnly}
+          openUrl={dataSource.openUrl}
+          onToggleProposal={toggleProposal}
+          brand={brand}
+          manufactureYearKnown={manufactureYear !== undefined}
+          madeAfter={madeAfter}
+          onMadeAfter={answerMadeAfter}
+          notMatch={notMatch}
+          onNotMatch={resource?.reportNotMatch ? reportNotMatch : undefined}
+          onSetType={resource && online ? setEquipmentType : undefined}
+        />
+      )}
+    </div>
   );
 }

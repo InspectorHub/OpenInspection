@@ -13,13 +13,16 @@
  * conclusion is worse than none, because the inspector may quote it.
  */
 import type {
+  EquipmentRecallFeedbackInput,
   EquipmentRecallInput,
   EquipmentRecallNotice,
+  EquipmentRecallReason,
   EquipmentRecallResult,
 } from "@core/field-ui/data-source-types";
 import type { FieldResources } from "@core/field-ui/data-source";
 
 export const EQUIPMENT_CHECK_ROUTE = "/api/equipment/recall-check";
+export const EQUIPMENT_FEEDBACK_ROUTE = "/api/equipment/recall-feedback";
 
 /** The sentence for a failure the reply cannot explain; used when it carries none. */
 export const EQUIPMENT_CHECK_UNAVAILABLE = "The recall check is unavailable right now.";
@@ -28,6 +31,13 @@ type EquipmentCheck = NonNullable<FieldResources["equipmentCheck"]>;
 
 const TIERS = ["recall", "possible", "none", "quiet", "unavailable"] as const;
 const MATCHES = ["model", "model_family", "brand"] as const;
+const LEVELS = ["recall", "possible", "quiet"] as const;
+const REASONS: readonly EquipmentRecallReason[] = [
+  "serial_out_of_range", "made_after_notice", "made_before_notice",
+  "fuel_mismatch", "type_mismatch", "equipment_type_unknown",
+  "model_family", "brand_same_type",
+  "serial_unknown", "manufacture_year_unknown", "scope_undecidable",
+];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -60,6 +70,20 @@ function decodeNotice(value: unknown): EquipmentRecallNotice | null {
   }
   const hazard = nonEmpty(value.hazard);
   const remedy = nonEmpty(value.remedy);
+  // Level/reason/scope end year are additive: absent on an older reply is
+  // fine, present but unreadable fails the reply closed like any other
+  // field the panel prints.
+  const level = value.level === undefined
+    ? undefined : LEVELS.find((l) => l === value.level);
+  if (value.level !== undefined && !level) return null;
+  const reason = value.reason === undefined
+    ? undefined : REASONS.find((r) => r === value.reason);
+  if (value.reason !== undefined && !reason) return null;
+  const scopeEndYear = value.scopeEndYear === undefined
+    ? undefined
+    : typeof value.scopeEndYear === "number" && Number.isInteger(value.scopeEndYear)
+      ? value.scopeEndYear : null;
+  if (scopeEndYear === null) return null;
   return {
     id,
     number,
@@ -69,6 +93,9 @@ function decodeNotice(value: unknown): EquipmentRecallNotice | null {
     ...(remedy ? { remedy } : {}),
     url,
     match,
+    ...(level ? { level } : {}),
+    ...(reason ? { reason } : {}),
+    ...(scopeEndYear !== undefined ? { scopeEndYear } : {}),
   };
 }
 
@@ -136,6 +163,23 @@ export function createWebEquipmentCheck(
           ok: false,
           error: err instanceof Error && err.message ? err.message : "Network error",
         };
+      }
+    },
+    async reportNotMatch(input: EquipmentRecallFeedbackInput): Promise<boolean> {
+      try {
+        // busy-controls-allow: the panel latches one report per notice; this sends exactly the report it asked for
+        const res = await fetchImpl(EQUIPMENT_FEEDBACK_ROUTE, {
+          method: "POST",
+          credentials: "include",
+          headers: { accept: "application/json", "content-type": "application/json" },
+          body: JSON.stringify(input),
+        });
+        if (!res.ok || res.redirected) return false;
+        const body: unknown = await res.json().catch(() => null);
+        return isRecord(body) && body.success === true
+          && isRecord(body.data) && body.data.recorded === true;
+      } catch {
+        return false;
       }
     },
   };

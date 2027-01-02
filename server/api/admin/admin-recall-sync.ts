@@ -20,13 +20,14 @@ import {
     RecallSyncResponseSchema, RecallSyncRunResponseSchema,
 } from '../../lib/validations/recall.schema';
 import { readSyncState, runRecallSyncChunk } from '../../lib/recall/sync';
-import type { RecallSyncStateRow } from '../../lib/db/schema/recall';
+import { recallMatchFeedback, type RecallSyncStateRow } from '../../lib/db/schema/recall';
+import { count, eq } from 'drizzle-orm';
 import { RECALL_SYNC_JOB_KEY } from '../../cron/jobs/recall';
 import { logger } from '../../lib/logger';
 
 const STALE_AFTER_MS = 3 * 24 * 60 * 60 * 1000;
 
-function summarize(state: RecallSyncStateRow | null, nowMs: number) {
+function summarize(state: RecallSyncStateRow | null, nowMs: number, feedbackCount = 0) {
     return {
         source: 'cpsc',
         lastSuccessAt: state?.lastSuccessAt?.toISOString() ?? null,
@@ -39,6 +40,7 @@ function summarize(state: RecallSyncStateRow | null, nowMs: number) {
         lastReconciledAt: state?.lastReconciledAt?.toISOString() ?? null,
         stale: !state?.lastSuccessAt
             || nowMs - state.lastSuccessAt.getTime() > STALE_AFTER_MS,
+        feedbackCount,
     };
 }
 
@@ -55,7 +57,7 @@ const getRecallSyncRoute = createRoute(withMcpMetadata({
         },
     },
     operationId: 'getRecallSyncState',
-    description: 'Reports the equipment recall library sync state: last successful sync (or seed snapshot) date, publish cursor, stored notice count, last error, whether a chunk is running or owed, and whether the data is stale. Owner or manager.',
+    description: 'Reports the equipment recall library sync state: last successful sync (or seed snapshot) date, publish cursor, stored notice count, last error, whether a chunk is running or owed, whether the data is stale, and how many not-a-match reports this workspace has recorded. Owner or manager.',
 }, { scopes: ['admin'], tier: 'extended' }));
 
 const runRecallSyncRoute = createRoute(withMcpMetadata({
@@ -76,8 +78,14 @@ const runRecallSyncRoute = createRoute(withMcpMetadata({
 
 const app = createApiRouter();
 app.openapi(getRecallSyncRoute, async (c) => {
-    const state = await readSyncState(getDrizzle(c));
-    return c.json({ success: true as const, data: summarize(state, Date.now()) }, 200);
+    const db = getDrizzle(c);
+    const state = await readSyncState(db);
+    const [feedback] = await db.select({ value: count() }).from(recallMatchFeedback)
+        .where(eq(recallMatchFeedback.tenantId, c.get('tenantId')));
+    return c.json({
+        success: true as const,
+        data: summarize(state, Date.now(), feedback.value),
+    }, 200);
 });
 app.openapi(runRecallSyncRoute, async (c) => {
     const result = await runRecallSyncChunk({ db: getDrizzle(c) });

@@ -9,11 +9,11 @@ from the Drizzle definitions in `server/lib/db/schema/` — the two that
 
 | | |
 |---|---|
-| Tables | 125 |
-| Columns | 1404 |
-| Indexes (excluding primary keys) | 277 |
+| Tables | 126 |
+| Columns | 1412 |
+| Indexes (excluding primary keys) | 279 |
 | Database foreign keys (all legacy, frozen) | 51 |
-| Columns carrying a source comment | 656 (47%) |
+| Columns carrying a source comment | 657 (47%) |
 
 **Tables without `tenant_id`.** Every table holding tenant data must carry it —
 `npm run gate -- tenant-scope` is the gate. These are the tables that are not *about*
@@ -21,10 +21,10 @@ a tenant, which is the only reason to be missing it:
 
 `agent_terms_acceptances` · `deployment_legal_versions` · `discovery_objections` · `marketplace_libraries` · `parked_cmd_events` · `processed_cmd_events` · `processed_webhook_events` · `recall_manufacturers` · `recall_models` · `recall_sync_state` · `recalls` · `session_invalidations` · `slug_reservations` · `sms_disclosure_versions` · `statutory_form_sightings` · `statutory_form_versions` · `sync_outbox` · `tenants` · `verify_export_attempts`
 
-That is 19 of 125. If a table you just added appears here,
+That is 19 of 126. If a table you just added appears here,
 that is the bug, not the list.
 
-**Timestamps.** 238 column(s) use `integer(..., { mode: 'timestamp_ms' })` —
+**Timestamps.** 239 column(s) use `integer(..., { mode: 'timestamp_ms' })` —
 epoch MILLISECONDS, with no legacy `mode: 'timestamp'` columns left.
 Seconds and milliseconds are one multiplication apart and the mistake reads as a
 date tens of thousands of years out, so the Schema Rules allow only the former for
@@ -2150,6 +2150,30 @@ neither is left blank. `[more]` marks a column whose source comment runs past
 
 - `idx_recall_manufacturers_normalized` (manufacturer_normalized)
 - `idx_recall_manufacturers_recall` (recall_id)
+
+---
+
+## `recall_match_feedback`
+
+<sub>server/lib/db/schema/recall.ts · 8 columns · primary key `id`</sub>
+
+> "Not a match" reports from inspectors who were shown a notice that does not apply to the unit in front of them.
+
+| Column | Type | Flags | Default | Values | Description |
+|---|---|---|---|---|---|
+| `id` | text | PK NN |  |  | *Primary key — an application-generated string id.* |
+| `tenant_id` | text | NN IX |  |  | *Tenant isolation key. Every read and write must filter on it.* |
+| `user_id` | text | NN |  |  | The inspector who reported it (soft reference to users.id). |
+| `notice_id` | text | NN IX |  |  | *App-layer reference to another row — no database foreign key.* |
+| `brand` | text | NN |  |  |  |
+| `model` | text | NN |  |  |  |
+| `serial` | text |  |  |  |  |
+| `created_at` | integer | NN |  |  | *Creation time, epoch milliseconds.* |
+
+**Indexes**
+
+- `idx_recall_match_feedback_tenant` (tenant_id)
+- `idx_recall_match_feedback_notice` (notice_id)
 
 ---
 

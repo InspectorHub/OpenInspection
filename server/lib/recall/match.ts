@@ -8,9 +8,11 @@
  *    decided from the plate (unparsed restriction, or no serial/year to
  *    test against a parsed one), or a brand hit on the same equipment type.
  *  - `quiet` — only brand hits, none on this equipment type. Not a finding;
- *    the UI shows at most a count.
- *  - `none` — no hits at all. Wording is "no matching notice found as of
- *    <date>", never "safe".
+ *    each quiet notice carries the reason it does not apply.
+ *  - `none` — no applicable hits. Notices the plate positively excludes
+ *    (serial or manufacture scope, fuel) ride along as quiet notices with
+ *    their exclusion reason, beside the none conclusion they support.
+ *    Wording is "no matching notice found as of <date>", never "safe".
  *  - `unavailable` — the library has never synced. No conclusion is offered.
  *
  * Candidate retrieval is index-driven and small by construction: exact model
@@ -26,9 +28,9 @@ import {
 import { recalls, recallModels, recallManufacturers, type RecallRow } from '../db/schema/recall';
 import type { AppDrizzle } from '../route-helpers';
 import {
-    normalizeBrand, normalizeEquipmentType, normalizeModel,
+    normalizeBrand, normalizeEquipmentType, normalizeFuel, normalizeModel,
 } from './normalize';
-import { classifyNotice, type NoticeMatch } from './match-scope';
+import { classifyNotice, type NoticeMatch, type NoticeReason } from './match-scope';
 import { readSyncState } from './sync';
 
 /**
@@ -43,6 +45,8 @@ export interface RecallCheckInput {
     serial?: string | undefined;
     equipmentType?: string | undefined;
     manufactureYear?: number | undefined;
+    /** Fuel as recorded ("Natural Gas", "Electric"); excludes notices naming another fuel. */
+    fuel?: string | undefined;
 }
 
 /**
@@ -58,6 +62,12 @@ export interface RecallNotice {
     remedy: string | null;
     url: string | null;
     match: NoticeMatch;
+    /** This notice's own level; quiet notices may ride beside a none tier. */
+    level: 'recall' | 'possible' | 'quiet';
+    /** Why a possible notice is undecided, or why a quiet one does not apply. */
+    reason?: NoticeReason;
+    /** Last manufacture year the notice scope covers, when it states one. */
+    scopeEndYear?: number;
 }
 
 export interface RecallCheckResult {
@@ -98,6 +108,7 @@ export async function checkRecalls(
     const model = normalizeModel(input.model);
     const brand = normalizeBrand(input.brand);
     const equipmentType = normalizeEquipmentType(input.equipmentType);
+    const fuel = normalizeFuel(input.fuel);
 
     // match strength per recall id: model > model_family > brand.
     const strength = new Map<string, NoticeMatch>();
@@ -287,8 +298,8 @@ export async function checkRecalls(
             serial: input.serial,
             manufactureYear: input.manufactureYear,
             equipmentType,
-        }))
-        .filter((c) => c.level !== 'excluded');
+            fuel,
+        }));
 
     const levelRank = { recall: 0, possible: 1, quiet: 2 } as const;
     classified.sort((a, b) => levelRank[a.level as keyof typeof levelRank]
@@ -298,7 +309,7 @@ export async function checkRecalls(
         ? 'recall'
         : classified.some((c) => c.level === 'possible')
             ? 'possible'
-            : classified.length > 0 ? 'quiet' : 'none';
+            : classified.some((c) => c.suppressNone) ? 'quiet' : 'none';
 
     return {
         tier,
@@ -313,6 +324,9 @@ export async function checkRecalls(
             remedy: c.row.remedy,
             url: c.row.url,
             match: c.match,
+            level: c.level,
+            ...(c.reason ? { reason: c.reason } : {}),
+            ...(c.scopeEndYear ? { scopeEndYear: c.scopeEndYear } : {}),
         })),
     };
 }

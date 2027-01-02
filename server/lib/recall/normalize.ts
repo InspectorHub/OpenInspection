@@ -282,3 +282,58 @@ export function normalizeEquipmentType(raw: string | undefined | null): Equipmen
     return Object.hasOwn(EQUIPMENT_TYPE_ALIASES, key)
         ? EQUIPMENT_TYPE_ALIASES[key] : null;
 }
+
+/**
+ * Fuel categories a nameplate and a notice can be compared on. `gas` is
+ * the generic plate spelling: it covers natural gas and propane notices,
+ * while a plate that says which gas it burns excludes the other.
+ */
+export type FuelKind = 'gas' | 'natural_gas' | 'propane' | 'electric' | 'oil' | 'wood' | 'pellet';
+
+/** Map a recorded fuel value ("Natural Gas", "LP", "240V electric") to a category, or null. */
+export function normalizeFuel(raw: string | undefined | null): FuelKind | null {
+    if (!raw) return null;
+    const text = raw.toLowerCase();
+    if (/\bpropane\b|\blp\b|\blpg\b|liquefied petroleum/.test(text)) return 'propane';
+    if (/natural gas/.test(text)) return 'natural_gas';
+    if (/\bgas\b/.test(text)) return 'gas';
+    if (/electric|240\s?v|120\s?v/.test(text)) return 'electric';
+    if (/\boil\b|kerosene|diesel/.test(text)) return 'oil';
+    if (/pellet/.test(text)) return 'pellet';
+    if (/\bwood\b/.test(text)) return 'wood';
+    return null;
+}
+
+/**
+ * The fuels a notice names, read from its title and product name/type
+ * text only — hazard prose mentions gas leaks on electric equipment too,
+ * so it never decides fuel. Empty means the notice does not state a fuel
+ * and fuel cannot exclude it.
+ */
+export function noticeFuels(title: string, productTexts: string[]): FuelKind[] {
+    const text = [title, ...productTexts].join(' | ').toLowerCase();
+    const fuels = new Set<FuelKind>();
+    if (/\bpropane\b|\blp gas\b/.test(text)) fuels.add('propane');
+    if (/natural gas/.test(text)) fuels.add('natural_gas');
+    // A bare "gas" beside a specific gas is that specific gas, not a
+    // second generic claim: "natural gas water heaters" must not read as
+    // covering a propane plate.
+    if (/\bgas\b/.test(text) && !fuels.has('propane') && !fuels.has('natural_gas')) {
+        fuels.add('gas');
+    }
+    if (/\belectric\b/.test(text)) fuels.add('electric');
+    if (/\boil\b|kerosene/.test(text)) fuels.add('oil');
+    if (/pellet/.test(text)) fuels.add('pellet');
+    if (/wood[-\s]?(burning|stove|fired)/.test(text)) fuels.add('wood');
+    return [...fuels];
+}
+
+/** Whether a plate fuel can be one of the fuels a notice names. */
+export function fuelCompatible(plate: FuelKind, notice: FuelKind[]): boolean {
+    if (notice.length === 0) return true;
+    if (notice.includes(plate)) return true;
+    // Generic gas on either side covers the specific gases.
+    if (plate === 'gas') return notice.some((f) => f === 'natural_gas' || f === 'propane');
+    if (notice.includes('gas')) return plate === 'natural_gas' || plate === 'propane';
+    return false;
+}

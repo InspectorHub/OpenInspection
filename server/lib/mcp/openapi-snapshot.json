@@ -1279,7 +1279,7 @@
       }
     },
     "summary": "Check equipment against the recall library",
-    "description": "Matches a nameplate brand/model (plus optional serial, equipment type and manufacture year) against the locally synced CPSC recall library and answers in tiers: recall, possible, quiet, none, or unavailable when the library has never synced. The answer carries the data date it is based on and a stale flag when sync is over 3 days old. Owner, manager or inspector."
+    "description": "Matches a nameplate brand/model (plus optional serial, equipment type, manufacture year and fuel) against the locally synced CPSC recall library and answers in tiers: recall, possible, quiet, none, or unavailable when the library has never synced. The answer carries the data date it is based on and a stale flag when sync is over 3 days old. Owner, manager or inspector."
   },
   {
     "operationId": "checkInternalHoliday",
@@ -12767,7 +12767,7 @@
       "body": null
     },
     "summary": "Recall library sync state",
-    "description": "Reports the equipment recall library sync state: last successful sync (or seed snapshot) date, publish cursor, stored notice count, last error, whether a chunk is running or owed, and whether the data is stale. Owner or manager."
+    "description": "Reports the equipment recall library sync state: last successful sync (or seed snapshot) date, publish cursor, stored notice count, last error, whether a chunk is running or owed, whether the data is stale, and how many not-a-match reports this workspace has recorded. Owner or manager."
   },
   {
     "operationId": "getRecommendation",
@@ -24503,6 +24503,24 @@
     },
     "summary": "Replace tag for current tenant",
     "description": "Update a tag's name or colour. Built-in tags can change colour but not name, and a name already used by another tag is refused with a conflict."
+  },
+  {
+    "operationId": "reportRecallNotAMatch",
+    "method": "POST",
+    "pathTemplate": "/api/equipment/recall-feedback",
+    "scopes": [
+      "write"
+    ],
+    "tag": "inspections",
+    "tier": "extended",
+    "inputSchema": {
+      "parameters": [],
+      "body": {
+        "$ref": "#/components/schemas/RecallFeedbackRequest"
+      }
+    },
+    "summary": "Report a recall notice as not a match",
+    "description": "Records that a recall notice shown for this equipment does not apply, with the brand/model/serial as recorded. The report stays in this deployment under the workspace (tenant and inspector come from the verified session, never the body) and feeds the admin feedback count; nothing is sent to the platform. Owner, manager or inspector."
   },
   {
     "operationId": "requestAgentMagicLogin",

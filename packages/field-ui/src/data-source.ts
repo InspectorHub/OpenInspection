@@ -8,6 +8,7 @@ import type { DecodeImage } from './decode-image';
 import type {
   AiAssistInput,
   AiAssistResult,
+  EquipmentRecallFeedbackInput,
   EquipmentRecallInput,
   EquipmentRecallResult,
   CommercialPresets,
@@ -284,7 +285,15 @@ export interface FieldResources {
    * same-frame guard. Absent means the host cannot check recalls (offline
    * native hosts leave it out): the panel then offers age decoding only.
    */
-  equipmentCheck?: { run(input: EquipmentRecallInput): Promise<EquipmentRecallResult> };
+  equipmentCheck?: {
+    run(input: EquipmentRecallInput): Promise<EquipmentRecallResult>;
+    /**
+     * Record a "not a match" report for one notice. Never rejects; false
+     * means it could not be recorded. Absent on hosts without the route:
+     * the panel then offers no such button.
+     */
+    reportNotMatch?(input: EquipmentRecallFeedbackInput): Promise<boolean>;
+  };
   /**
    * The pre-publish check. `check` never rejects: `null` means the host could not answer (a failed or
    * unreadable read), and the caller then goes on to the publish dialog rather than blocking on a flaky

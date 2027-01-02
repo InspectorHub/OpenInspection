@@ -837,14 +837,21 @@ Delete a rating system. **Roles:** `owner`, `manager`
 #### `POST /api/equipment/recall-check`
 Match a nameplate against the locally synced CPSC recall library (major appliances, HVAC, water heating). Read-only; the body carries the plate fields. **Roles:** `owner`, `manager`, `inspector`
 
-**Request body:** `{ "brand": "GE", "model": "JP3030DJ4BB", "serial": "LT081200Q", "equipmentType": "range", "manufactureYear": 2022 }` — `serial`, `equipmentType` and `manufactureYear` are optional.
+**Request body:** `{ "brand": "GE", "model": "JP3030DJ4BB", "serial": "LT081200Q", "equipmentType": "range", "manufactureYear": 2022, "fuel": "Natural Gas" }` — `serial`, `equipmentType`, `manufactureYear` and `fuel` are optional. A notice naming a different fuel than the recorded one is excluded with that reason.
 
 **Response:** `{ "success": true, "data": { "tier": "recall", "dataAsOf": "2026-12-29T00:00:00.000Z", "stale": false, "notices": [...] } }`
 
-`tier` is one of `recall` (exact model, serial/date scope includes this unit), `possible` (model family, undecidable scope, or brand on the same equipment type), `quiet` (brand hits only, off type), `none` (no matching notice as of `dataAsOf` — never a claim the equipment is safe), or `unavailable` (library never synced; `dataAsOf` is null and no conclusion is offered). `stale` is true when the last successful sync is over 3 days old. Notices are capped at 10, strongest first, each with its `match` kind (`model`, `model_family`, `brand`).
+`tier` is one of `recall` (exact model, serial/date scope includes this unit), `possible` (model family, undecidable scope, or brand on the same equipment type), `quiet` (brand hits only, off type or type unknown), `none` (no applicable notice as of `dataAsOf` — never a claim the equipment is safe; notices the plate positively excludes ride along as quiet notices with their reason), or `unavailable` (library never synced; `dataAsOf` is null and no conclusion is offered). `stale` is true when the last successful sync is over 3 days old. Notices are capped at 10, strongest first, each with its `match` kind (`model`, `model_family`, `brand`), its own `level` (`recall`, `possible`, `quiet`), a `reason` when it is possible or quiet (what would decide it, or why it does not apply — serial out of range, made after the notice period, fuel mismatch, and so on), and `scopeEndYear` when the notice states a manufacture bound.
+
+#### `POST /api/equipment/recall-feedback`
+Record that a recall notice shown for this equipment is not a match. **Roles:** `owner`, `manager`, `inspector`
+
+**Request body:** `{ "noticeId": "cpsc:9770", "brand": "GE", "model": "JP3030DJ4BB", "serial": "LT081200Q" }` — `serial` is optional; tenant and inspector come from the verified session, never the body. The report stays in this deployment under the workspace and feeds the admin feedback count; nothing is sent to the platform.
+
+**Response:** `{ "success": true, "data": { "recorded": true } }`
 
 #### `GET /api/admin/recall-sync`
-Recall library sync state: last success (or seed snapshot) date, publish cursor, stored notice count, last error, stale flag. **Roles:** `owner`, `manager`
+Recall library sync state: last success (or seed snapshot) date, publish cursor, stored notice count, last error, stale flag, and `feedbackCount` (not-a-match reports recorded by this workspace). **Roles:** `owner`, `manager`
 
 #### `POST /api/admin/recall-sync/run`
 Run one bounded sync chunk now instead of waiting for the daily job. Idempotent: triggering while a sync holds the lock returns current state unchanged. The response carries the post-chunk state plus `processed`, `examined`, `elapsedMs` (wall-clock time for the chunk, fetch wait included — not a CPU measurement; Workers timers do not advance during synchronous execution, so CPU comes from production CPU profiling), `more`, `locked` and `error`. When `error` is set, records committed before the failure stay committed and are counted in `processed`/`examined`; the cursor and last-success do not move, so a retry resumes the same window and replays idempotently. **Roles:** `owner`, `manager`

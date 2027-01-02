@@ -138,6 +138,8 @@ export function buildEquipmentComment(input: {
   notices: readonly EquipmentRecallNotice[];
   dataAsOf: string | null;
   checkedDate: string;
+  /** Inspector confirmed on site the unit was made in or before this year. */
+  confirmedMadeByYear?: number;
 }): EquipmentComment {
   const equipment = `${input.brand} ${input.model}`;
   const serial = input.serial ? ` (serial ${input.serial})` : "";
@@ -159,11 +161,14 @@ export function buildEquipmentComment(input: {
         `The ${equipment}${serial} is subject to a CPSC recall. ${notices} ${provenance}`.trim(),
     };
   }
+  const confirmed = input.confirmedMadeByYear !== undefined
+    ? ` Confirmed on site: made in ${input.confirmedMadeByYear} or earlier.`
+    : "";
   return {
     title: `Possible recall: ${equipment}`,
     comment:
       `A CPSC recall may apply to the ${equipment}${serial}. ` +
-      `Verify applicability with the manufacturer before relying on this notice. ${notices} ${provenance}`.trim(),
+      `Verify applicability with the manufacturer before relying on this notice.${confirmed} ${notices} ${provenance}`.trim(),
   };
 }
 
@@ -179,7 +184,7 @@ export function equipmentCommentPrechecked(tier: "recall" | "possible" | "none")
  * the result would vanish under the inspector who just acted on it.
  */
 export function equipmentInputHash(input: EquipmentRecallInput): string {
-  return [input.brand, input.model, input.serial ?? ""]
+  return [input.brand, input.model, input.serial ?? "", input.fuel ?? ""]
     .map((part) => part.trim().toLowerCase())
     .join("|");
 }
@@ -314,4 +319,48 @@ export function equipmentToday(): string {
   const month = String(now.getMonth() + 1).padStart(2, "0");
   const day = String(now.getDate()).padStart(2, "0");
   return `${now.getFullYear()}-${month}-${day}`;
+}
+
+/** Whole days between the data date and today (YYYY-MM-DD), or null when unreadable. */
+export function equipmentDataAgeDays(
+  dataAsOf: string | null | undefined,
+  today: string,
+): number | null {
+  const dataDate = equipmentDataDate(dataAsOf);
+  if (!dataDate || !/^\d{4}-\d{2}-\d{2}$/.test(dataDate)) return null;
+  const from = Date.parse(`${dataDate}T00:00:00Z`);
+  const to = Date.parse(`${today}T00:00:00Z`);
+  if (Number.isNaN(from) || Number.isNaN(to)) return null;
+  return Math.max(0, Math.round((to - from) / 86_400_000));
+}
+
+const MONTH_ABBREVIATIONS = [
+  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+];
+
+/**
+ * The manufacture-date value a decoded candidate writes: "Mar 2015" for a
+ * text field, the first of the month for a date field (the day is not
+ * known, and the sheet says the month), the bare year when no month
+ * decoded. Report values stay English like every other recorded value.
+ */
+export function equipmentManufactureDateValue(
+  candidate: { year: number; month?: number },
+  fieldType: string | undefined,
+): string {
+  if (!candidate.month || candidate.month < 1 || candidate.month > 12) {
+    return fieldType === "date" ? `${candidate.year}-01-01` : String(candidate.year);
+  }
+  if (fieldType === "date") {
+    return `${candidate.year}-${String(candidate.month).padStart(2, "0")}-01`;
+  }
+  return `${MONTH_ABBREVIATIONS[candidate.month - 1]} ${candidate.year}`;
+}
+
+/** The manufacture year a recorded manufacture-date value names, when readable. */
+export function equipmentManufactureYearOf(value: string | undefined): number | undefined {
+  if (!value) return undefined;
+  const match = /(?:19|20)\d{2}/.exec(value);
+  return match ? Number(match[0]) : undefined;
 }

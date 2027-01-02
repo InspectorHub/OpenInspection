@@ -6,7 +6,10 @@
  * the unit on the plate.
  */
 import type { RecallRow } from '../db/schema/recall';
-import { normalizeSerial, type EquipmentType } from './normalize';
+import {
+    fuelCompatible, normalizeSerial, noticeFuels,
+    type EquipmentType, type FuelKind,
+} from './normalize';
 import type { SerialScope } from './extract';
 
 /**
@@ -126,13 +129,21 @@ function isIsoDate(value: unknown): value is string {
     return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }
 
-function manufactureVerdict(scope: SerialScope, year: number | undefined): ScopeVerdict {
+interface ManufactureVerdict {
+    verdict: ScopeVerdict;
+    /** For an excluding verdict: the year falls after every window, or before every window. */
+    direction?: 'after' | 'before';
+    /** Last manufacture year any stated window covers; the "made after" bound. */
+    scopeEndYear?: number;
+}
+
+function manufactureVerdict(scope: SerialScope, year: number | undefined): ManufactureVerdict {
     // Separate windows when the notice stated disjoint groups; the
     // outermost span alone would count the gap between groups as
     // covered. Older stored scopes carry only the single span.
     if (scope.manufactureWindows !== undefined
         && !Array.isArray(scope.manufactureWindows)) {
-        return 'unknown';
+        return { verdict: 'unknown' };
     }
     const windows = scope.manufactureWindows && scope.manufactureWindows.length > 0
         ? scope.manufactureWindows
@@ -141,7 +152,7 @@ function manufactureVerdict(scope: SerialScope, year: number | undefined): Scope
             : []);
     if (windows.length === 0) {
         // Half a stored window is a partial restriction, not none.
-        return scope.manufactureFrom || scope.manufactureTo ? 'unknown' : 'unrestricted';
+        return { verdict: scope.manufactureFrom || scope.manufactureTo ? 'unknown' : 'unrestricted' };
     }
     // Validate every stored window before any of them decides:
     // extraction guarantees ordered real dates, but a reversed or
@@ -155,7 +166,12 @@ function manufactureVerdict(scope: SerialScope, year: number | undefined): Scope
     const validWindows = windows.filter((w: unknown) => isStoredRange(w)
         && isIsoDate(w.from) && isIsoDate(w.to));
     const malformed = validWindows.length !== windows.length;
-    if (year === undefined) return 'unknown';
+    const scopeEndYear = validWindows.length > 0
+        ? Math.max(...validWindows.map((w) => Number(w.to.slice(0, 4))))
+        : undefined;
+    if (year === undefined) {
+        return { verdict: 'unknown', ...(scopeEndYear ? { scopeEndYear } : {}) };
+    }
     // A manufacture year names a whole calendar year, not a date. It
     // decides only when a window covers that entire year (in) or every
     // window misses it entirely (out). A window covering part of the
@@ -166,12 +182,19 @@ function manufactureVerdict(scope: SerialScope, year: number | undefined): Scope
     let overlaps = false;
     for (const w of validWindows) {
         if (w.from <= yearFrom && w.to >= yearTo) {
-            return malformed ? 'conflicting' : 'in';
+            return { verdict: malformed ? 'conflicting' : 'in', ...(scopeEndYear ? { scopeEndYear } : {}) };
         }
         if (w.from <= yearTo && w.to >= yearFrom) overlaps = true;
     }
-    if (overlaps) return 'conflicting';
-    return malformed ? 'unknown' : 'out';
+    if (overlaps) return { verdict: 'conflicting', ...(scopeEndYear ? { scopeEndYear } : {}) };
+    if (malformed) return { verdict: 'unknown', ...(scopeEndYear ? { scopeEndYear } : {}) };
+    const direction = validWindows.every((w) => yearFrom > w.to) ? 'after'
+        : validWindows.every((w) => yearTo < w.from) ? 'before' : undefined;
+    return {
+        verdict: 'out',
+        ...(direction ? { direction } : {}),
+        ...(scopeEndYear ? { scopeEndYear } : {}),
+    };
 }
 
 function combineVerdicts(a: ScopeVerdict, b: ScopeVerdict): ScopeVerdict {
@@ -229,58 +252,144 @@ function pairingUnknowable(scope: SerialScope): boolean {
         .some((dimension) => Array.isArray(dimension) && dimension.length > 0);
 }
 
+/**
+ * Why a notice landed where it did, in words the panel can act on: a
+ * quiet notice names its exclusion, a possible notice names what would
+ * decide it. Absent on a definite recall, which needs no why.
+ */
+export type NoticeReason =
+    | 'serial_out_of_range' | 'made_after_notice' | 'made_before_notice'
+    | 'fuel_mismatch' | 'type_mismatch' | 'equipment_type_unknown'
+    | 'model_family' | 'brand_same_type'
+    | 'serial_unknown' | 'manufacture_year_unknown' | 'scope_undecidable';
+
 interface ClassifiedNotice {
     row: RecallRow;
     match: NoticeMatch;
-    /** recall = definite, possible = needs a human, quiet = brand-only off-type, excluded = scope rules it out. */
-    level: 'recall' | 'possible' | 'quiet' | 'excluded';
+    /** recall = definite, possible = needs a human, quiet = not a finding for this unit. */
+    level: 'recall' | 'possible' | 'quiet';
+    reason?: NoticeReason;
+    /**
+     * A brand-only quiet notice suppresses the "no recalls found"
+     * conclusion (the type question is still open, or another type's
+     * notices say nothing about this unit). A notice the plate data
+     * positively excludes does not: it is shown with its reason beside
+     * the none conclusion it supports.
+     */
+    suppressNone?: boolean;
+    /** Last manufacture year the notice scope covers, when it states one. */
+    scopeEndYear?: number;
+}
+
+/** Product name/type texts from stored products JSON; null when unreadable. */
+function productTexts(row: RecallRow): { types: string[]; texts: string[] } | null {
+    try {
+        const products: unknown = JSON.parse(row.productsJson);
+        if (!Array.isArray(products)
+            || !products.every((p: unknown) => !!p && typeof p === 'object'
+                && ((p as { equipmentTypes?: unknown }).equipmentTypes === undefined
+                    || Array.isArray((p as { equipmentTypes?: unknown }).equipmentTypes)))) {
+            return null;
+        }
+        const rows = products as Array<{ name?: unknown; type?: unknown; equipmentTypes?: string[] }>;
+        return {
+            types: [...new Set(rows.flatMap((p) => p.equipmentTypes ?? []))],
+            texts: rows.flatMap((p) => [p.name, p.type])
+                .filter((t): t is string => typeof t === 'string'),
+        };
+    } catch { return null; }
+}
+
+function fuelExcluded(row: RecallRow, fuel: FuelKind | null): boolean {
+    if (fuel === null) return false;
+    const products = productTexts(row);
+    if (!products) return false;
+    return !fuelCompatible(fuel, noticeFuels(row.title, products.texts));
+}
+
+/** The manufacture scope end year a stored scope states, when readable. */
+function scopeEndYearOf(scope: SerialScope): number | undefined {
+    return manufactureVerdict(scope, undefined).scopeEndYear;
 }
 
 /** Pure tier classification for one candidate notice. */
 export function classifyNotice(
     row: RecallRow,
     match: NoticeMatch,
-    input: { serial?: string | undefined; manufactureYear?: number | undefined; equipmentType: EquipmentType | null },
+    input: {
+        serial?: string | undefined;
+        manufactureYear?: number | undefined;
+        equipmentType: EquipmentType | null;
+        fuel?: FuelKind | null;
+    },
 ): ClassifiedNotice {
+    const fuel = input.fuel ?? null;
     if (match === 'brand') {
-        let types: string[] | null;
-        try {
-            const products: unknown = JSON.parse(row.productsJson);
-            types = Array.isArray(products)
-                && products.every((p: unknown) => !!p && typeof p === 'object'
-                    && ((p as { equipmentTypes?: unknown }).equipmentTypes === undefined
-                        || Array.isArray((p as { equipmentTypes?: unknown }).equipmentTypes)))
-                ? [...new Set((products as Array<{ equipmentTypes?: string[] }>)
-                    .flatMap((p) => p.equipmentTypes ?? []))]
-                : null;
-        } catch { types = null; }
+        const products = productTexts(row);
+        const types = products?.types ?? null;
+        if (fuelExcluded(row, fuel)) {
+            return { row, match, level: 'quiet', reason: 'fuel_mismatch' };
+        }
         // Unreadable stored products leave the equipment type
         // undecidable: possible when a type was given, never the
         // quiet off-type reading an empty type list would produce.
         const sameType = input.equipmentType !== null
             && (types === null || types.includes(input.equipmentType));
-        return { row, match, level: sameType ? 'possible' : 'quiet' };
+        if (sameType) {
+            return {
+                row, match, level: 'possible',
+                reason: types === null ? 'scope_undecidable' : 'brand_same_type',
+            };
+        }
+        return {
+            row, match, level: 'quiet', suppressNone: true,
+            reason: input.equipmentType === null
+                ? 'equipment_type_unknown' : 'type_mismatch',
+        };
     }
-    if (match === 'model_family') {
-        return { row, match, level: 'possible' };
+    if (fuelExcluded(row, fuel)) {
+        return { row, match, level: 'quiet', reason: 'fuel_mismatch' };
     }
     let parsed: unknown;
     try {
         parsed = JSON.parse(row.serialRangesJson);
     } catch {
-        return { row, match, level: 'possible' };
+        return { row, match, level: 'possible', reason: 'scope_undecidable' };
     }
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-        return { row, match, level: 'possible' };
+        return { row, match, level: 'possible', reason: 'scope_undecidable' };
     }
     const scope = parsed as SerialScope;
-    const verdict = combineVerdicts(
-        serialVerdict(scope, input.serial),
-        manufactureVerdict(scope, input.manufactureYear),
-    );
-    if (verdict === 'out') return { row, match, level: 'excluded' };
-    if (verdict === 'unknown' || pairingUnknowable(scope)) {
-        return { row, match, level: 'possible' };
+    const scopeEndYear = scopeEndYearOf(scope);
+    const endYear = scopeEndYear ? { scopeEndYear } : {};
+    if (match === 'model_family') {
+        return { row, match, level: 'possible', reason: 'model_family', ...endYear };
     }
-    return { row, match, level: 'recall' };
+    const serial = serialVerdict(scope, input.serial);
+    const manufacture = manufactureVerdict(scope, input.manufactureYear);
+    const verdict = combineVerdicts(serial, manufacture.verdict);
+    if (verdict === 'out') {
+        const reason: NoticeReason = manufacture.verdict === 'out'
+            && manufacture.direction === 'after'
+            ? 'made_after_notice'
+            : manufacture.verdict === 'out' && manufacture.direction === 'before'
+                ? 'made_before_notice'
+                : 'serial_out_of_range';
+        return { row, match, level: 'quiet', reason, ...endYear };
+    }
+    if (verdict === 'unknown' || pairingUnknowable(scope)) {
+        // Name the missing evidence the inspector could still supply;
+        // anything else is a scope the stored parse cannot decide.
+        const hasSerialScope = [scope.serialRanges, scope.serialPrefixes,
+            scope.serialPrefixRanges, scope.serialSuffixes]
+            .some((dimension) => Array.isArray(dimension) && dimension.length > 0);
+        const reason: NoticeReason = !input.serial && hasSerialScope
+            && !scope.unparsedSerialScope
+            ? 'serial_unknown'
+            : input.manufactureYear === undefined && scopeEndYear !== undefined
+                ? 'manufacture_year_unknown'
+                : 'scope_undecidable';
+        return { row, match, level: 'possible', reason, ...endYear };
+    }
+    return { row, match, level: 'recall', ...endYear };
 }

@@ -170,3 +170,30 @@ export type NewRecallRow = typeof recalls.$inferInsert;
 export type RecallModelRow = typeof recallModels.$inferSelect;
 export type RecallManufacturerRow = typeof recallManufacturers.$inferSelect;
 export type RecallSyncStateRow = typeof recallSyncState.$inferSelect;
+
+/**
+ * "Not a match" reports from inspectors who were shown a notice that does
+ * not apply to the unit in front of them. Unlike the library tables above
+ * this IS tenant data — it records what a workspace's inspector checked —
+ * so it carries tenant_id and never leaves the deployment: the feedback
+ * improves matching locally (admin count first, aggregation later), it is
+ * not sent to the platform. The notice id is a soft reference like every
+ * other recall_id here; brand/model/serial are copied as recorded so the
+ * report stays readable if the notice is later withdrawn.
+ */
+export const recallMatchFeedback = sqliteTable('recall_match_feedback', {
+    id: text('id').primaryKey(),
+    tenantId: text('tenant_id').notNull(),
+    /** The inspector who reported it (soft reference to users.id). */
+    userId: text('user_id').notNull(),
+    noticeId: text('notice_id').notNull(),
+    brand: text('brand').notNull(),
+    model: text('model').notNull(),
+    serial: text('serial'),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+}, (t) => [
+    index('idx_recall_match_feedback_tenant').on(t.tenantId),
+    index('idx_recall_match_feedback_notice').on(t.noticeId),
+]);
+
+export type RecallMatchFeedbackRow = typeof recallMatchFeedback.$inferSelect;

@@ -46,7 +46,7 @@ const VALUE_EXPORTS = [
 const NEW_TYPE_EXPORTS = ["CoverPhotoOption", "FindingKey", "GalleryPhoto", "PhotoEntry", "PhotoSource", "PublishBlockingDefect", "PublishReadiness", "ReportProfileOption", "VideoUploadRef"];
 
 /** The equipment nameplate / serial-decode types added with the recall check. */
-const EQUIPMENT_TYPE_EXPORTS = ["EquipmentAttributes", "EquipmentField", "EquipmentType", "SerialDecodeCandidate", "SerialDecodeInput", "SerialDecodeResult", "SerialDecodeRule", "SerialRuleSourceTier"];
+const EQUIPMENT_TYPE_EXPORTS = ["EquipmentAttributeGroup", "EquipmentAttributes", "EquipmentField", "EquipmentType", "SerialDecodeCandidate", "SerialDecodeInput", "SerialDecodeResult", "SerialDecodeRule", "SerialRuleSourceTier"];
 
 /** Names from `export type { ... }` statements in the index source. */
 function typeNamesInIndex(): string[] {

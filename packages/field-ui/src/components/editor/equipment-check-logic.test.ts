@@ -4,7 +4,10 @@ import {
   buildEquipmentComment,
   chooseEquipmentCategory,
   equipmentCommentPrechecked,
+  equipmentDataAgeDays,
   equipmentInputHash,
+  equipmentManufactureDateValue,
+  equipmentManufactureYearOf,
   equipmentSessionKey,
   recheckedEquipmentSessionEntry,
 } from "./equipment-check-logic";
@@ -252,5 +255,37 @@ describe("session identity and rechecks", () => {
     expect(back.commentId).toBe("cd-1");
     expect(back.commentAdded).toBe(true);
     expect(back.commentDismissed).toBe(true);
+  });
+});
+
+describe("freshness and manufacture-date values", () => {
+  it("counts whole days between the data date and today", () => {
+    expect(equipmentDataAgeDays("2027-01-02", "2027-01-02")).toBe(0);
+    expect(equipmentDataAgeDays("2026-12-28T00:00:00.000Z", "2027-01-02")).toBe(5);
+    expect(equipmentDataAgeDays(null, "2027-01-02")).toBeNull();
+    expect(equipmentDataAgeDays("not a date", "2027-01-02")).toBeNull();
+  });
+
+  it("writes the month into a manufacture date, by field type", () => {
+    expect(equipmentManufactureDateValue({ year: 2015, month: 3 }, "text")).toBe("Mar 2015");
+    expect(equipmentManufactureDateValue({ year: 2015, month: 3 }, "date")).toBe("2015-03-01");
+    expect(equipmentManufactureDateValue({ year: 2015 }, "text")).toBe("2015");
+    expect(equipmentManufactureDateValue({ year: 2015 }, "date")).toBe("2015-01-01");
+    expect(equipmentManufactureYearOf("Mar 2015")).toBe(2015);
+    expect(equipmentManufactureYearOf("2015-03-01")).toBe(2015);
+    expect(equipmentManufactureYearOf("unknown")).toBeUndefined();
+  });
+
+  it("records a confirmed-on-site manufacture bound in the possible comment", () => {
+    const { comment } = buildEquipmentComment({
+      tier: "possible",
+      brand: "Acme",
+      model: "WH-50",
+      notices: [NOTICE],
+      dataAsOf: "2026-12-28",
+      checkedDate: "2026-12-29",
+      confirmedMadeByYear: 2005,
+    });
+    expect(comment).toContain("Confirmed on site: made in 2005 or earlier.");
   });
 });
