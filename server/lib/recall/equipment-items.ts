@@ -43,10 +43,11 @@ export interface EquipmentItem {
 export function equipmentItemKey(item: {
     unitId: string; sectionId: string; itemId: string; group?: string | undefined;
 }): string {
-    return [
+    // JSON array: ids containing separators cannot collide.
+    return JSON.stringify([
         item.unitId, item.sectionId, item.itemId,
         (item.group ?? '').trim().toLowerCase(),
-    ].join(':');
+    ]);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -110,16 +111,35 @@ export function extractEquipmentItems(
     if (!template || !isRecord(results)) return [];
     // Entries by (unit, section, item); a legacy bare itemId entry is the
     // `_default` scope's entry for whichever section holds that item.
-    const entries = new Map<string, Record<string, unknown>>();
+    // Template item ids, so a legacy bare key that IS a template item
+    // (even underscore-prefixed, "_hvac") reads as that item's entry,
+    // while metadata keys ("_inspector_signature") stay metadata.
+    const templateItemIds = new Set<string>();
+    for (const section of asArray(template.sections)) {
+        if (!isRecord(section)) continue;
+        for (const item of asArray(section.items)) {
+            if (isRecord(item) && typeof item.id === 'string') {
+                templateItemIds.add(item.id);
+            }
+        }
+    }
+    const entries = new Map<string, {
+        unitId: string; sectionId: string; itemId: string;
+        entry: Record<string, unknown>;
+    }>();
     const legacyByItem = new Map<string, Record<string, unknown>>();
     for (const [key, value] of Object.entries(results)) {
         if (!isRecord(value)) continue;
         const parsed = parseFindingKey(key);
         if (parsed.sectionId) {
             entries.set(
-                `${parsed.unitId}:${parsed.sectionId}:${parsed.itemId}`, value,
+                JSON.stringify([parsed.unitId, parsed.sectionId, parsed.itemId]),
+                {
+                    unitId: parsed.unitId, sectionId: parsed.sectionId,
+                    itemId: parsed.itemId, entry: value,
+                },
             );
-        } else if (!key.startsWith('_')) {
+        } else if (!key.startsWith('_') || templateItemIds.has(key)) {
             legacyByItem.set(key, value);
         }
     }
@@ -141,8 +161,7 @@ export function extractEquipmentItems(
             // `_default` entry exists).
             const unitEntries: Array<[string, Record<string, unknown>]> = [];
             const seenUnits = new Set<string>();
-            for (const [key, entry] of entries) {
-                const [unitId, sectionId, itemId] = key.split(':');
+            for (const { unitId, sectionId, itemId, entry } of entries.values()) {
                 if (sectionId !== section.id || itemId !== item.id) continue;
                 if (seenUnits.has(unitId)) continue;
                 seenUnits.add(unitId);
@@ -166,7 +185,12 @@ export function extractEquipmentItems(
                     const brand = group.values.brand?.trim() ?? '';
                     const model = group.values.model?.trim() ?? '';
                     if (!brand || !model) continue;
+                    // Group label first, like the editor: a Furnace
+                    // group under an HVAC item is a furnace.
                     const equipmentType = group.values.equipmentType
+                        || (group.unit
+                            ? inferEquipmentType(group.unit, sectionTitle)
+                            : undefined)
                         || inferEquipmentType(itemLabel, sectionTitle);
                     const manufactureYear = manufactureYearOf(group.values);
                     items.push({

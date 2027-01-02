@@ -22,6 +22,7 @@ export function internalJwtPayload(props: McpProps): Record<string, unknown> {
         sub: props.userId,
         'custom:userRole': props.role,
         'custom:tenantId': props.tenantId,
+        'custom:mcpScopes': props.scopes,
         iat: Math.floor(Date.now() / 1000),
     };
 }

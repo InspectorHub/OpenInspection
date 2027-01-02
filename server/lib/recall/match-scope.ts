@@ -181,7 +181,8 @@ export type NoticeReason =
     | 'serial_out_of_range' | 'made_after_notice' | 'made_before_notice'
     | 'fuel_mismatch' | 'type_mismatch' | 'equipment_type_unknown'
     | 'model_family' | 'brand_same_type'
-    | 'serial_unknown' | 'manufacture_year_unknown' | 'scope_undecidable';
+    | 'serial_unknown' | 'manufacture_year_unknown' | 'scope_undecidable'
+    | 'manufacture_out_of_scope';
 
 interface ClassifiedNotice {
     row: RecallRow;
@@ -199,6 +200,8 @@ interface ClassifiedNotice {
     suppressNone?: boolean;
     /** Last manufacture year the notice scope covers, when it states one. */
     scopeEndYear?: number;
+    /** The recorded serial falls inside the notice's serial scope. */
+    serialInScope?: boolean;
 }
 
 /** Product name/type texts from stored products JSON; null when unreadable. */
@@ -220,8 +223,8 @@ function productTexts(row: RecallRow): { types: string[]; texts: string[] } | nu
     } catch { return null; }
 }
 
-function fuelExcluded(row: RecallRow, fuel: FuelKind | null): boolean {
-    if (fuel === null) return false;
+function fuelExcluded(row: RecallRow, fuel: readonly FuelKind[]): boolean {
+    if (fuel.length === 0) return false;
     const products = productTexts(row);
     if (!products) return false;
     return !fuelCompatible(fuel, noticeFuels(row.title, products.texts));
@@ -242,10 +245,10 @@ export function classifyNotice(
         serial?: string | undefined;
         manufactureYear?: number | undefined;
         equipmentType: EquipmentType | null;
-        fuel?: FuelKind | null;
+        fuel?: readonly FuelKind[] | null;
     },
 ): ClassifiedNotice {
-    const fuel = input.fuel ?? null;
+    const fuel = input.fuel ?? [];
     if (match === 'brand') {
         const products = productTexts(row);
         const types = products?.types ?? null;
@@ -290,14 +293,20 @@ export function classifyNotice(
     const serial = serialVerdict(scope, input.serial, input.model);
     const manufacture = manufactureVerdict(scope, input.manufactureYear);
     const verdict = combineVerdicts(serial, manufacture.verdict);
+    const serialInScope = serial === 'in' || serial === 'conflicting'
+        ? { serialInScope: true } : {};
     if (verdict === 'out') {
         const reason: NoticeReason = manufacture.verdict === 'out'
             && manufacture.direction === 'after'
             ? 'made_after_notice'
             : manufacture.verdict === 'out' && manufacture.direction === 'before'
                 ? 'made_before_notice'
-                : 'serial_out_of_range';
-        return { row, match, level: 'quiet', reason, ...endYear };
+                : manufacture.verdict === 'out'
+                    // Between stated windows: outside the manufacture
+                    // scope, with no serial restriction to blame.
+                    ? 'manufacture_out_of_scope'
+                    : 'serial_out_of_range';
+        return { row, match, level: 'quiet', reason, ...endYear, ...serialInScope };
     }
     if (verdict === 'unknown' || pairingUnknowable(scope)) {
         // Name the missing evidence the inspector could still supply;
@@ -311,7 +320,7 @@ export function classifyNotice(
             : input.manufactureYear === undefined && scopeEndYear !== undefined
                 ? 'manufacture_year_unknown'
                 : 'scope_undecidable';
-        return { row, match, level: 'possible', reason, ...endYear };
+        return { row, match, level: 'possible', reason, ...endYear, ...serialInScope };
     }
-    return { row, match, level: 'recall', ...endYear };
+    return { row, match, level: 'recall', ...endYear, ...serialInScope };
 }

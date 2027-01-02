@@ -131,8 +131,14 @@ export class AIService {
      * a provider keeps the direct-construction reading of its key.
      */
     private hasSelectedCredential(): boolean {
-        if (!this.apiKey || this.apiKey.includes('your_api_key')) return false;
-        return this.provider ? true : this.hasApiKey();
+        // A managed provider is a selected credential with no tenant
+        // key behind it. A BYO provider is only built from a tenant
+        // key, so the key reading still decides there — an empty key
+        // keeps the standalone dev-mock path reachable.
+        if (this.provider && this.credentials.source === 'managed') {
+            return true;
+        }
+        return this.hasApiKey();
     }
 
     /**

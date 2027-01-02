@@ -242,6 +242,33 @@ describe('AI invariants that no refactor may quietly remove', () => {
         expect(output).toMatch(/positive control/i);
         expect(status).toBe(0);
     });
+    it('the text probe never echoes the provider body back or into logs', async () => {
+        // HTTP 500 exercises the fallback branch a credential failure
+        // (401) never reaches; the sentinel must survive nowhere.
+        const sentinel = 'SENTINEL-PROVIDER-BODY-7b21';
+        const original = globalThis.fetch;
+        const logged: string[] = [];
+        const spy = vi.spyOn(logger, 'error').mockImplementation(
+            (...args: unknown[]) => { logged.push(JSON.stringify(args)); },
+        );
+        try {
+            globalThis.fetch = (async () => new Response(
+                JSON.stringify({ error: { message: `upstream exploded ${sentinel}` } }),
+                { status: 500 },
+            )) as typeof globalThis.fetch;
+            const result = await testAiConnection({
+                baseUrl: 'https://api.example.test/v1', model: 'm', apiKey: 'k',
+            });
+            expect(result.ok).toBe(false);
+            expect(JSON.stringify(result)).not.toContain(sentinel);
+            expect(logged.join('\n')).not.toContain(sentinel);
+            expect(logged.length).toBeGreaterThan(0);
+        } finally {
+            spy.mockRestore();
+            globalThis.fetch = original;
+        }
+    });
+
     it('the vision probe never echoes the provider body back or into logs', async () => {
         const sentinel = 'SENTINEL-PROVIDER-BODY-9f3a';
         const original = globalThis.fetch;

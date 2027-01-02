@@ -3,6 +3,7 @@
  * Schemas live here per project validation rules — not inline in route handlers.
  */
 import { z } from '@hono/zod-openapi';
+import { isAllowedAiBaseUrl } from '../ai/endpoint';
 
 /** Providers supported by the generic validate-credentials endpoint. */
 const EmailProviderEnum = z.enum(['resend', 'sendgrid', 'postmark', 'mailgun']);
@@ -55,8 +56,12 @@ export const AiConfigBodySchema = z.object({
     // `ai_call_provenance.endpoint` is written from what is in the database.
     // `normaliseEndpoint` strips structurally, on the way out, for that reason.
     // A validator at the entrance is a door old data has already walked past.
-    aiBaseUrl: z.union([z.literal(''), z.string().url().max(300)])
-        .describe('OpenAI-compatible base URL. Blank means unset.'),
+    aiBaseUrl: z.union([
+        z.literal(''),
+        z.string().url().max(300).refine(isAllowedAiBaseUrl, {
+            message: 'Use https, or http only for a local/private-network endpoint.',
+        }),
+    ]).describe('OpenAI-compatible base URL. Blank means unset. Https, or http to a local/private host only.'),
     aiModel: z.string().max(200).describe('Model id to send. Blank means unset.'),
     aiVisionModel: z.string().max(200).describe('Optional vision model id for nameplate reading, on the same endpoint and key. Blank inherits aiModel.'),
     courtesyTranslationEnabled: z.boolean()
@@ -65,7 +70,9 @@ export const AiConfigBodySchema = z.object({
 
 export const AiConnectionTestBodySchema = z
     .object({
-        baseUrl: z.string().url().describe('Root of an OpenAI-compatible API, e.g. https://host/v1.'),
+        baseUrl: z.string().url().refine(isAllowedAiBaseUrl, {
+            message: 'Use https, or http only for a local/private-network endpoint.',
+        }).describe('Root of an OpenAI-compatible API, e.g. https://host/v1.'),
         model: z.string().min(1).describe('Model id as the chosen backend names it.'),
         visionModel: z.string().max(200).optional().describe('Optional vision model to probe for photo input. Blank or absent probes model.'),
         apiKey: z.string().describe('The key to probe with. BLANK means the key this workspace already stored — never a deployment default. Never stored by this endpoint and never returned.'),

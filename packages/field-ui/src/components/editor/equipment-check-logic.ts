@@ -140,11 +140,20 @@ export function buildEquipmentComment(input: {
   checkedDate: string;
   /** Inspector confirmed on site the unit was made in or before this year. */
   confirmedMadeByYear?: number;
+  /** Sources that actually held data for this check; absent = both. */
+  sources?: { cpsc: boolean; healthCanada: boolean };
 }): EquipmentComment {
   const equipment = `${input.brand} ${input.model}`;
   const serial = input.serial ? ` (serial ${input.serial})` : "";
   const dataDate = equipmentDataDate(input.dataAsOf) ?? input.checkedDate;
-  const provenance = `Checked ${input.checkedDate}; CPSC and Health Canada recall data as of ${dataDate}.`;
+  // Provenance names only the sources that were actually searched: a
+  // library that never synced Health Canada must not claim it did.
+  const sourceNames = [
+    ...(input.sources?.cpsc === false ? [] : ["CPSC"]),
+    ...(input.sources?.healthCanada === false ? [] : ["Health Canada"]),
+  ];
+  const sourceText = sourceNames.length > 0 ? sourceNames.join(" and ") : "recall";
+  const provenance = `Checked ${input.checkedDate}; ${sourceText} recall data as of ${dataDate}.`;
   // OGL–Canada attribution travels with any comment quoting a Health
   // Canada notice.
   const attribution = input.notices.some((n) => n.source === "health_canada")
@@ -154,7 +163,7 @@ export function buildEquipmentComment(input: {
     return {
       title: `No matching recall found: ${equipment}`,
       comment:
-        `No matching recall was found as of ${dataDate} in the CPSC and Health Canada notices held for the ${equipment}${serial}. ` +
+        `No matching recall was found as of ${dataDate} in the ${sourceText} notices held for the ${equipment}${serial}. ` +
         `${provenance} https://www.saferproducts.gov/`,
     };
   }
@@ -231,8 +240,13 @@ export function equipmentSessionKey(
   sectionId: string | undefined,
   itemId: string,
   input: EquipmentRecallInput,
+  reportId?: string,
 ): string {
-  return `${inspectionId ?? ""}:${unitId || "_default"}:${sectionId ?? ""}:${itemId}:${equipmentInputHash(input)}`;
+  // JSON array: ids containing separators cannot collide across scopes.
+  return JSON.stringify([
+    inspectionId ?? "", reportId ?? "", unitId || "_default",
+    sectionId ?? "", itemId, equipmentInputHash(input),
+  ]);
 }
 
 /**

@@ -15,7 +15,7 @@
  * equipment items were not (re)checked, plus duplicate serials across
  * items. Prompt material for publish, never a publish block.
  */
-import { createRoute, z } from '@hono/zod-openapi';
+import { createRoute } from '@hono/zod-openapi';
 import { and, eq } from 'drizzle-orm';
 import { createApiRouter } from '../lib/openapi-router';
 import type { ApiOf } from '../lib/api-schema';
@@ -25,7 +25,7 @@ import { withMcpMetadata } from '../lib/route-metadata-standards';
 import {
     RecallCheckRequestSchema, RecallCheckResponseSchema,
     RecallFeedbackRequestSchema, RecallFeedbackResponseSchema,
-    RecallReadinessResponseSchema,
+    RecallReadinessQuerySchema, RecallReadinessResponseSchema,
 } from '../lib/validations/recall.schema';
 import { checkRecalls } from '../lib/recall/match';
 import { recallMatchFeedback } from '../lib/db/schema/recall';
@@ -36,6 +36,7 @@ import {
     requireVisibleInspection, resolveInspectionScope, visibleInspectionsCondition,
 } from '../lib/inspection/visibility';
 import { logger } from '../lib/logger';
+import { resolveAddressedReport } from '../lib/inspection/addressed-report';
 
 const recallCheckRoute = createRoute(withMcpMetadata({
     method: 'post',
@@ -63,10 +64,7 @@ const readinessRoute = createRoute(withMcpMetadata({
     summary: 'Equipment recall-check readiness for one inspection',
     middleware: [requireRole('owner', 'manager', 'inspector')] as const,
     request: {
-        query: z.object({
-            inspectionId: z.string().trim().min(1).max(128)
-                .describe('Inspection to read equipment items and check metadata from.'),
-        }),
+        query: RecallReadinessQuerySchema,
     },
     responses: {
         200: {
@@ -102,7 +100,14 @@ app.openapi(recallCheckRoute, async (c) => {
     const input = c.req.valid('json');
     const db = getDrizzle(c);
     const data = await checkRecalls(db, input, Date.now());
-    if (input.context) {
+    // A read-scoped MCP grant gets the check answer but records no
+    // metadata: marking an item checked is a write the read tool does
+    // not declare. Ordinary sessions and write-scoped grants record.
+    const mcpScopes = c.get('mcpScopes');
+    const mayRecord = !mcpScopes
+        || mcpScopes.includes('write:inspections')
+        || mcpScopes.includes('write:*');
+    if (input.context && mayRecord) {
         // Record metadata only for an inspection this tenant owns and the
         // caller can see; a foreign, stale or invisible id records nothing
         // and never fails the check.
@@ -116,9 +121,19 @@ app.openapi(recallCheckRoute, async (c) => {
                     visibleInspectionsCondition(db, scope, tenantId),
                 )).limit(1);
             if (owned.length > 0) {
-                await recordCheckMetadata(
-                    db, tenantId, input.context, input, data, Date.now(),
+                // Canonicalize the report: absent means primary, and a
+                // named report that is not on this inspection records
+                // nothing rather than landing on a sibling.
+                const report = await resolveAddressedReport(
+                    db, tenantId, input.context.inspectionId, input.context.reportId,
                 );
+                if (report || !input.context.reportId) {
+                    await recordCheckMetadata(
+                        db, tenantId,
+                        { ...input.context, reportId: report?.id ?? '' },
+                        input, data, Date.now(),
+                    );
+                }
             }
         } catch (err) {
             logger.warn('recall check metadata recording failed', {
@@ -144,13 +159,13 @@ app.openapi(recallFeedbackRoute, async (c) => {
 });
 
 app.openapi(readinessRoute, async (c) => {
-    const { inspectionId } = c.req.valid('query');
+    const { inspectionId, reportId } = c.req.valid('query');
     const db = getDrizzle(c);
     const tenantId = getTenantId(c);
     // Equipment items are inspection data: a restricted caller learns
     // nothing about an inspection they cannot see, including whether it exists.
     await requireVisibleInspection(db, await resolveInspectionScope(c), tenantId, inspectionId);
-    const data = await recallCheckForInspection(db, tenantId, inspectionId);
+    const data = await recallCheckForInspection(db, tenantId, inspectionId, reportId);
     return c.json({ success: true as const, data }, 200);
 });
 

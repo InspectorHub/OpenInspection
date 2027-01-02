@@ -245,7 +245,7 @@
   "editor_gate_recall_title_one": "Recall check — {count} equipment item not checked",
   "editor_gate_recall_title_other": "Recall check — {count} equipment items not checked",
   "editor_gate_recall_banner": "Equipment recall check — won't block publishing",
-  "editor_gate_recall_unchecked_one": "{count} of {total} equipment item has not been checked for recalls since its brand, model or serial was recorded.",
+  "editor_gate_recall_unchecked_one": "{count} equipment item out of {total} has not been checked for recalls since its brand, model or serial was recorded.",
   "editor_gate_recall_unchecked_other": "{count} of {total} equipment items have not been checked for recalls since their brand, model or serial was recorded.",
   "editor_gate_recall_never_checked": "Not checked yet",
   "editor_gate_recall_input_changed": "Changed since the last check",

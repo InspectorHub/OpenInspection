@@ -99,7 +99,8 @@ params: SuggestCommentPromptArgs,
         // strings is no usable suggestion text, so no id either.
         const parsed: unknown = JSON.parse(match[0]);
         if (!Array.isArray(parsed)
-            || !parsed.every((entry) => typeof entry === 'string')) {
+            || !parsed.every((entry) => typeof entry === 'string')
+            || parsed.length === 0) {
             return { suggestions: [], aiCallId: null };
         }
         return { suggestions: parsed, aiCallId };

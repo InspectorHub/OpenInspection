@@ -24,7 +24,8 @@ import { recognizeEquipmentAttributes } from "../../shared/equipment-attributes"
 import { NameplateConfirmSheet } from "./NameplateConfirmSheet";
 import { provenanceFromPlan, type NameplateApplyPlan } from "./nameplate-sheet-logic";
 import {
-  cacheByItem, executePlan, provenanceByItem, useRecallTierProbe,
+  cacheByItem, executePlan, nameplateIdentityKey, provenanceByItem,
+  queueByItem, useRecallTierProbe,
   type NameplateIdentifyPanelProps,
 } from "./nameplate-panel-shared";
 
@@ -54,7 +55,7 @@ export function NameplateIdentifyPanel(props: NameplateIdentifyPanelProps) {
   // Item-scoped state (cache, queue, sheet) resets with the item: the
   // session cache is keyed by item, and a panel reused for another item
   // must not show the previous item's plates against it.
-  return <NameplateIdentifyPanelInner key={props.itemId} {...props} />;
+  return <NameplateIdentifyPanelInner key={nameplateIdentityKey(props)} {...props} />;
 }
 
 function NameplateIdentifyPanelInner(props: NameplateIdentifyPanelProps) {
@@ -63,8 +64,22 @@ function NameplateIdentifyPanelInner(props: NameplateIdentifyPanelProps) {
   const resource = dataSource.resources.nameplateIdentify;
   const [online, setOnline] = useState(() => dataSource.isOnline());
   useEffect(() => dataSource.onOnlineChange(setOnline), [dataSource]);
-  const [cache, setCache] = useState<NameplateReadCache | undefined>(() => cacheByItem.get(props.itemId));
-  const [queue, setQueue] = useState<NameplateQueueEntry[]>([]);
+  const identityKey = nameplateIdentityKey(props);
+  const [cache, setCache] = useState<NameplateReadCache | undefined>(() => cacheByItem.get(identityKey));
+  // The queue lives in session state keyed by identity: unmounting
+  // (navigating to another item) must not lose a queued read.
+  const [queue, setQueueState] = useState<NameplateQueueEntry[]>(
+    () => queueByItem.get(identityKey) ?? [],
+  );
+  const setQueue = (update: (prev: NameplateQueueEntry[]) => NameplateQueueEntry[]) => {
+    setQueueState((prev) => {
+      const next = update(prev);
+      queueByItem.set(identityKey, next);
+      return next;
+    });
+  };
+  const photosRef = useRef(props.photos);
+  photosRef.current = props.photos;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
   const [failureReason, setFailureReason] = useState<string | undefined>();
@@ -72,11 +87,11 @@ function NameplateIdentifyPanelInner(props: NameplateIdentifyPanelProps) {
   const [disclosure, setDisclosure] = useState<string | undefined>();
   const inFlight = useRef(false);
 
+  const recognized = recognizeEquipmentAttributes(props.attributes, props.values);
   const recallTier = useRecallTierProbe(
     sheetOpen ? cache?.plates : undefined,
-    String(props.values[props.attributes.find((a) => a.id === "brand")?.id ?? ""] ?? ""),
+    recognized.values.brand ?? "",
   );
-  const recognized = recognizeEquipmentAttributes(props.attributes, props.values);
   const hasFillable = Boolean(
     recognized.fields.brand || recognized.fields.model || recognized.fields.serial,
   );
@@ -92,7 +107,7 @@ function NameplateIdentifyPanelInner(props: NameplateIdentifyPanelProps) {
     const plan = planIncrementalRead(cache, props.photos.map((p) => p.photoId));
     if (plan.removedPhotoIds.length > 0) {
       const next = removePhotosFromCache(cache, plan.removedPhotoIds);
-      cacheByItem.set(props.itemId, next);
+      cacheByItem.set(identityKey, next);
       setCache(next);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -100,8 +115,8 @@ function NameplateIdentifyPanelInner(props: NameplateIdentifyPanelProps) {
 
   async function runRead(
     photoIds: string[], mode: "batch" | "single", base?: NameplateReadCache,
-  ): Promise<boolean> {
-    if (!resource || inFlight.current || photoIds.length === 0) return false;
+  ): Promise<"ok" | "vision_unsupported" | "failed"> {
+    if (!resource || inFlight.current || photoIds.length === 0) return "failed";
     inFlight.current = true;
     setBusy(true);
     setError(undefined);
@@ -115,21 +130,37 @@ function NameplateIdentifyPanelInner(props: NameplateIdentifyPanelProps) {
           setError(answer.error || m.editor_nameplate_failed());
         }
         setFailureReason(answer.reason);
-        return false;
+        return answer.reason === "vision_unsupported" ? "vision_unsupported" : "failed";
       }
-      const next = applyIncrementalRead(base, {
-        itemKey: props.itemId,
+      // A photo deleted while the read was in flight takes its plates
+      // with it: prune the base and the fresh plates against the
+      // photos that still exist instead of resurrecting them.
+      const currentPhotoIds = new Set(photosRef.current.map((photo) => photo.photoId));
+      const prunedBase = base
+        ? removePhotosFromCache(
+          base, base.photoIds.filter((id) => !currentPhotoIds.has(id)),
+        )
+        : undefined;
+      const survivingPhotoIds = photoIds.filter((id) => currentPhotoIds.has(id));
+      const plates = mergePlateReadings(answer.plates)
+        .map((plate) => ({
+          ...plate,
+          photoIds: plate.photoIds.filter((id) => currentPhotoIds.has(id)),
+        }))
+        .filter((plate) => plate.photoIds.length > 0);
+      const next = applyIncrementalRead(prunedBase, {
+        itemKey: identityKey,
         readAt: answer.readAt,
-        photoIds,
-        plates: mergePlateReadings(answer.plates),
+        photoIds: survivingPhotoIds,
+        plates,
       });
-      cacheByItem.set(props.itemId, next);
+      cacheByItem.set(identityKey, next);
       setCache(next);
       setSheetOpen(true);
-      return true;
+      return "ok";
     } catch (err) {
       setError(err instanceof Error && err.message ? err.message : m.editor_nameplate_failed());
-      return false;
+      return "failed";
     } finally {
       inFlight.current = false;
       setBusy(false);
@@ -152,14 +183,18 @@ function NameplateIdentifyPanelInner(props: NameplateIdentifyPanelProps) {
         // stays queued and this effect re-runs when busy clears.
         for (const entry of toStart) {
           setQueue((prev) => markQueueEntry(prev, entry.id, "reading"));
-          const landed = await runRead(
+          const outcome = await runRead(
             entry.photoIds, entry.mode ?? "batch",
-            cacheByItem.get(entry.itemKey),
+            entry.replace ? undefined : cacheByItem.get(entry.itemKey),
           );
-          setQueue((prev) => landed
+          setQueue((prev) => outcome === "ok"
             ? markQueueEntry(prev, entry.id, "ready")
-            : markQueueEntry(prev, entry.id, "failed",
-              m.editor_nameplate_failed()));
+            // Vision-unsupported is terminal with its own manual-entry
+            // sentence; a generic queue failure would say it twice.
+            : outcome === "vision_unsupported"
+              ? prev.filter((candidate) => candidate.id !== entry.id)
+              : markQueueEntry(prev, entry.id, "failed",
+                m.editor_nameplate_failed()));
         }
       } finally {
         draining.current = false;
@@ -170,11 +205,12 @@ function NameplateIdentifyPanelInner(props: NameplateIdentifyPanelProps) {
 
   if (!availability.batch.visible || readOnly) return null;
 
-  const enqueueRead = (photoIds: string[]) => {
+  const enqueueRead = (photoIds: string[], replace = false) => {
     setQueue((prev) => enqueueNameplateRead(prev, {
-      id: `np-${props.itemId}-${photoIds.join("-")}`,
-      itemKey: props.itemId,
+      id: `np-${identityKey}-${replace ? "again-" : ""}${photoIds.join("-")}`,
+      itemKey: identityKey,
       photoIds,
+      ...(replace ? { replace: true } : {}),
       queuedAt: new Date().toISOString(),
     }));
   };
@@ -199,7 +235,10 @@ function NameplateIdentifyPanelInner(props: NameplateIdentifyPanelProps) {
         : selection.disclosure,
     );
     const plan = planIncrementalRead(cache, selection.photoIds);
-    if (plan.upToDate && cache) {
+    // Nothing new to read: the cache answers as-is. A cached photo
+    // outside this batch's selection is not a deletion — the deletion
+    // effect above owns that, against the full photo list.
+    if (cache && cache.plates.length > 0 && plan.newPhotoIds.length === 0) {
       setSheetOpen(true);
       return;
     }
@@ -212,21 +251,23 @@ function NameplateIdentifyPanelInner(props: NameplateIdentifyPanelProps) {
   };
 
   const confirm = (plan: NameplateApplyPlan, plate: PlateReading) =>
-    executePlan(props, plan).then((landed) => {
-      if (!landed) {
+    executePlan(props, plan).then(({ ok, appliedPlan }) => {
+      // Provenance records what actually landed, even when a later
+      // part of the plan failed.
+      provenanceByItem.set(
+        identityKey,
+        provenanceFromPlan(appliedPlan, plate, provenanceByItem.get(identityKey)),
+      );
+      if (!ok) {
         setError(m.editor_nameplate_add_attributes_failed());
         return false;
       }
       setError(undefined);
-      provenanceByItem.set(
-        props.itemId,
-        provenanceFromPlan(plan, plate, provenanceByItem.get(props.itemId)),
-      );
       setSheetOpen(false);
       return true;
     });
 
-  const queued = queue.find((entry) => entry.itemKey === props.itemId && entry.status !== "ready");
+  const queued = queue.find((entry) => entry.itemKey === identityKey && entry.status !== "ready");
 
   return (
     <section data-testid="nameplate-identify-panel" className="space-y-2">
@@ -249,13 +290,13 @@ function NameplateIdentifyPanelInner(props: NameplateIdentifyPanelProps) {
                   setError(m.editor_nameplate_no_text_manual());
                   return;
                 }
-                cacheByItem.delete(props.itemId);
-                setCache(undefined);
                 const photoIds = readAgainPlan(selection.photoIds).photoIds;
-                // Read again queues offline like Identify does; it must
-                // not fire a request the connection cannot carry.
+                // The old cache stays until a replacement read lands:
+                // a failed or queued re-read must not lose it. Read
+                // again queues offline like Identify does; it must not
+                // fire a request the connection cannot carry.
                 if (!online) {
-                  enqueueRead(photoIds);
+                  enqueueRead(photoIds, true);
                   return;
                 }
                 void runRead(photoIds, "batch", undefined);
@@ -280,7 +321,7 @@ function NameplateIdentifyPanelInner(props: NameplateIdentifyPanelProps) {
           itemLabel={props.itemLabel}
           attributes={props.attributes}
           values={props.values}
-          provenance={provenanceByItem.get(props.itemId)}
+          provenance={provenanceByItem.get(identityKey)}
           selectedPlateId={cache.selectedPlateId}
           photoOrder={props.photos.map((photo) => photo.photoId)}
           recallTier={recallTier}
@@ -289,7 +330,7 @@ function NameplateIdentifyPanelInner(props: NameplateIdentifyPanelProps) {
           templateEligibility={props.templateEligibility}
           onSelectPlate={(plateId) => {
             const next = rememberPlateSelection(cache, plateId);
-            cacheByItem.set(props.itemId, next);
+            cacheByItem.set(identityKey, next);
             setCache(next);
           }}
           onConfirm={confirm}

@@ -44,18 +44,32 @@ export function addItemAttributes(
     for (const rawName of names) {
         const name = rawName.trim();
         if (!name) continue;
-        const id = attributeIdForName(name);
+        // Reuse only a same-named text attribute: a slug collision with
+        // a different label, or a same-named select, is not a home for
+        // this reading — writing under it would corrupt that field.
         const already = existing.find(a =>
-            a.id === id
-            || (typeof a.name === "string" && a.name.trim().toLowerCase() === name.toLowerCase()))
-            ?? fresh.find(a => a.id === id);
+            typeof a.name === "string"
+            && a.name.trim().toLowerCase() === name.toLowerCase()
+            && (a.type === "text" || a.type === undefined))
+            ?? fresh.find(a => a.name.toLowerCase() === name.toLowerCase());
         if (already) {
             attributes.push({
-                id: typeof already.id === "string" && already.id ? already.id : id,
+                id: typeof already.id === "string" && already.id
+                    ? already.id : attributeIdForName(name),
                 name: typeof already.name === "string" ? already.name : name,
                 type: "text",
             });
             continue;
+        }
+        const taken = new Set([
+            ...existing.map(a => (typeof a.id === "string" ? a.id : "")),
+            ...fresh.map(a => a.id),
+        ]);
+        let id = attributeIdForName(name);
+        if (taken.has(id)) {
+            let suffix = 2;
+            while (taken.has(`${id}_${suffix}`)) suffix++;
+            id = `${id}_${suffix}`;
         }
         const attribute: AddedItemAttribute = { id, name, type: "text" };
         fresh.push(attribute);

@@ -28,6 +28,9 @@ import {
 import { runHealthCanadaSyncChunk } from '../../../server/lib/recall/health-canada-sync';
 import { checkRecalls } from '../../../server/lib/recall/match';
 import {
+    dedupeJointNotices, type Classified,
+} from '../../../server/lib/recall/match-dedupe';
+import {
     hashCheckInput, recordCheckMetadata, recallReadinessForInspection,
 } from '../../../server/lib/recall/check-metadata';
 import { extractEquipmentItems } from '../../../server/lib/recall/equipment-items';
@@ -435,6 +438,45 @@ describe('health canada sync + matching', () => {
         expect(both.notices.map((n) => n.id).sort())
             .toEqual(['cpsc:1', 'health_canada:RA-1']);
     });
+
+    it('joint dedupe requires CPSC coverage of the checked model', async () => {
+        // HC lists A100 and B200, CPSC only A100: checking B200 must keep
+        // the HC notice that names it; sharing A100 is not duplication.
+        await db.insert(recallModels).values([
+            {
+                id: 'cpsc:2:exact:A100', recallId: 'cpsc:2',
+                modelNormalized: 'A100', modelRaw: 'A100', matchKind: 'exact',
+            },
+            {
+                id: 'health_canada:RA-3:exact:A100',
+                recallId: 'health_canada:RA-3',
+                modelNormalized: 'A100', modelRaw: 'A100', matchKind: 'exact',
+            },
+            {
+                id: 'health_canada:RA-3:exact:B200',
+                recallId: 'health_canada:RA-3',
+                modelNormalized: 'B200', modelRaw: 'B200', matchKind: 'exact',
+            },
+        ]);
+        const classified = [
+            {
+                row: { id: 'cpsc:2', source: 'cpsc', rawJson: null },
+                level: 'possible',
+            },
+            {
+                row: {
+                    id: 'health_canada:RA-3', source: 'health_canada',
+                    rawJson: JSON.stringify({ jointWithCpsc: true }),
+                },
+                level: 'possible',
+            },
+        ] as unknown as Classified[];
+        const kept = await dedupeJointNotices(db, classified, 'B200');
+        expect(kept.map((c) => c.row.id))
+            .toEqual(['cpsc:2', 'health_canada:RA-3']);
+        const deduped = await dedupeJointNotices(db, classified, 'A100');
+        expect(deduped.map((c) => c.row.id)).toEqual(['cpsc:2']);
+    });
 });
 
 describe('check metadata + readiness + duplicate serials', () => {
@@ -555,6 +597,10 @@ describe('check metadata + readiness + duplicate serials', () => {
             {
                 tier: 'none', dataAsOf: new Date(NOW).toISOString(),
                 stale: false, notices: [], attribution: null,
+                sources: {
+                    cpsc: { available: true, dataAsOf: new Date(NOW).toISOString() },
+                    healthCanada: { available: true, dataAsOf: new Date(NOW).toISOString() },
+                },
             }, NOW);
         readiness = await recallReadinessForInspection(db, 't1', 'insp1', items);
         expect(readiness.checkedCount).toBe(1);

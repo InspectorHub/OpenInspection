@@ -3,7 +3,7 @@
  * design): an extracted notice becomes its recall row plus model and
  * manufacturer index rows, written as one batch per record.
  */
-import { eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { recalls, recallModels, recallManufacturers } from '../db/schema/recall';
 import type { AppDrizzle } from '../route-helpers';
 import type { ExtractedRecall } from './extract';
@@ -110,4 +110,22 @@ export async function upsertRows(
         statements.push(db.insert(recallManufacturers).values(chunk));
     }
     await runBatch(db, statements);
+}
+
+/** Withdraw stored notices under the sync lock fence, like upserts. */
+export async function withdrawRows(
+    db: AppDrizzle,
+    ids: readonly string[],
+    fence: { token: string; nowMs: number; source: SyncSource },
+): Promise<void> {
+    if (ids.length === 0) return;
+    await runBatch(db, [
+        lockFenceStatement(db, fence.token, fence.nowMs, fence.source),
+        db.update(recalls)
+            .set({ isWithdrawn: true, updatedAt: new Date(fence.nowMs) })
+            .where(and(
+                eq(recalls.source, fence.source),
+                inArray(recalls.id, [...ids]),
+            )),
+    ]);
 }

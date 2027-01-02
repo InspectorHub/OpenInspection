@@ -9,7 +9,7 @@ import { useEffect, useState } from "react";
 import { useFieldDataSource } from "../../context";
 import type { ItemAttribute } from "../../shared/types";
 import type {
-  NameplatePhotoCandidate, NameplateReadCache, PlateReading,
+  NameplatePhotoCandidate, NameplateQueueEntry, NameplateReadCache, PlateReading,
 } from "../../shared/nameplate";
 import type {
   AttributeProvenance, NameplateApplyPlan,
@@ -17,6 +17,10 @@ import type {
 
 export interface NameplateIdentifyPanelProps {
   inspectionId: string;
+  /** Report the item belongs to; separates sibling reports' state. */
+  reportId?: string;
+  /** Findings unit scope; two units can share one item id. */
+  unitId?: string;
   itemId: string;
   itemLabel: string;
   attributes: ItemAttribute[];
@@ -52,11 +56,25 @@ export interface NameplateIdentifyPanelProps {
 // editing session until a host persists it with the item.
 export const cacheByItem = new Map<string, NameplateReadCache>();
 export const provenanceByItem = new Map<string, Record<string, AttributeProvenance>>();
+/** Offline queue per item identity, session-scoped like the caches:
+ *  navigating away unmounts the panel, and a queued read must survive
+ *  that instead of vanishing with component state. */
+export const queueByItem = new Map<string, NameplateQueueEntry[]>();
+
+/** Session-state identity: inspection + report + unit + item. */
+export function nameplateIdentityKey(props: {
+  inspectionId: string; reportId?: string; unitId?: string; itemId: string;
+}): string {
+  return JSON.stringify([
+    props.inspectionId, props.reportId ?? "", props.unitId ?? "_default", props.itemId,
+  ]);
+}
 
 /** Test seam. */
 export function clearNameplateSessionCache(): void {
   cacheByItem.clear();
   provenanceByItem.clear();
+  queueByItem.clear();
 }
 
 /**
@@ -153,19 +171,38 @@ export function useRecallTierProbe(
 export async function executePlan(
   props: NameplateIdentifyPanelProps,
   plan: NameplateApplyPlan,
-): Promise<boolean> {
+): Promise<{ ok: boolean; appliedPlan: NameplateApplyPlan }> {
+  const appliedPlan: NameplateApplyPlan = {
+    attributeWrites: [], newAttributes: [], addToTemplate: false,
+  };
   // Checked fill rows with nowhere to land are a failure, not a silent
   // success: refuse before any write so the sheet stays open whole.
-  if (plan.attributeWrites.length > 0 && !props.onItemAttribute) return false;
-  for (const write of plan.attributeWrites) {
-    props.onItemAttribute?.(props.itemId, write.attributeId, write.value);
+  if (plan.attributeWrites.length > 0 && !props.onItemAttribute) {
+    return { ok: false, appliedPlan };
   }
-  if (plan.newAttributes.length === 0) return true;
-  if (!props.onAddAttributes) return false;
   try {
-    return await props.onAddAttributes(props.itemId, plan.newAttributes, plan.addToTemplate);
+    for (const write of plan.attributeWrites) {
+      props.onItemAttribute?.(props.itemId, write.attributeId, write.value);
+      appliedPlan.attributeWrites.push(write);
+    }
   } catch {
-    return false;
+    // Writes before the throw landed; provenance must still record
+    // them even though the plan as a whole failed.
+    return { ok: false, appliedPlan };
+  }
+  if (plan.newAttributes.length === 0) return { ok: true, appliedPlan };
+  if (!props.onAddAttributes) return { ok: false, appliedPlan };
+  try {
+    const landed = await props.onAddAttributes(
+      props.itemId, plan.newAttributes, plan.addToTemplate,
+    );
+    if (landed) {
+      appliedPlan.newAttributes = plan.newAttributes;
+      appliedPlan.addToTemplate = plan.addToTemplate;
+    }
+    return { ok: landed, appliedPlan };
+  } catch {
+    return { ok: false, appliedPlan };
   }
 }
 

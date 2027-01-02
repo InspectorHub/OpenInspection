@@ -17,7 +17,7 @@ export function ItemEquipmentPanels(props: Pick<
   | "defectCategories" | "categoryColor"
   | "onItemAttribute" | "onAddCustomDefect" | "onUpdateCustomDefect"
   | "onToggleCustomDefect" | "onAddAttributes"
-  | "nameplateTemplateEligibility" | "inspectionId"
+  | "nameplateTemplateEligibility" | "inspectionId" | "reportId"
 > & { customDefects: CustomDefect[] }) {
   const { item, result } = props;
   if (!item?.attributes || item.attributes.length === 0) return null;
@@ -29,7 +29,8 @@ export function ItemEquipmentPanels(props: Pick<
           recognised brand/model/serial fields. */}
       <EquipmentCheckPanel
         inspectionId={props.inspectionId}
-        unitId={props.unitId}
+        reportId={props.reportId ?? undefined}
+        unitId={props.unitId ?? undefined}
         sectionId={props.sectionId}
         itemId={item.id}
         itemLabel={item.label}
@@ -51,12 +52,17 @@ export function ItemEquipmentPanels(props: Pick<
           equipment fields and photos. */}
       <NameplateIdentifyPanel
         inspectionId={props.inspectionId ?? ""}
+        reportId={props.reportId ?? undefined}
+        unitId={props.unitId ?? undefined}
         itemId={item.id}
         itemLabel={item.label}
         attributes={item.attributes}
         values={values}
         photos={((result.photos as StripPhoto[]) ?? [])
-          .filter((photo) => photo.mediaType !== "video")
+          // Pending uploads have no stored key yet; sending an empty
+          // photo id would fail the whole read.
+          .filter((photo) => photo.mediaType !== "video"
+            && !photo.pendingUpload && Boolean(photo.key))
           .map((photo) => ({ photoId: photo.key }))}
         onItemAttribute={props.onItemAttribute
           ? (id, attributeId, value) => props.onItemAttribute?.(id, attributeId, value)

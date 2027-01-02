@@ -12809,6 +12809,18 @@
             "maxLength": 128,
             "description": "Inspection to read equipment items and check metadata from. 1-128 characters."
           }
+        },
+        {
+          "name": "reportId",
+          "in": "query",
+          "required": false,
+          "description": "Report to read equipment from; omit for the primary report. 1-128 characters.",
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "Report to read equipment from; omit for the primary report. 1-128 characters."
+          }
         }
       ],
       "body": null
@@ -25395,7 +25407,23 @@
     "tag": "admin",
     "tier": "extended",
     "inputSchema": {
-      "parameters": [],
+      "parameters": [
+        {
+          "name": "source",
+          "in": "query",
+          "required": false,
+          "description": "Which library source to sync; defaults to cpsc. One of: cpsc, health_canada.",
+          "schema": {
+            "type": "string",
+            "enum": [
+              "cpsc",
+              "health_canada"
+            ],
+            "default": "cpsc",
+            "description": "Which library source to sync; defaults to cpsc. One of: cpsc, health_canada."
+          }
+        }
+      ],
       "body": null
     },
     "summary": "Run one recall sync chunk now",

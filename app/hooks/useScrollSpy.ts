@@ -48,7 +48,12 @@ export function useScrollSpy(
         const rect = el.getBoundingClientRect();
         const top = rect.top - viewTop;
         if (top <= topOffset) lastPassed = id;
-        if (top >= 0 && top <= topOffset) anchored = id;
+        // Anchored only when the section actually intersects the
+        // viewport: a top inside the anchor window but below the
+        // viewport bottom (topOffset taller than the viewport) is not
+        // the section being read.
+        if (top >= 0 && top <= topOffset
+          && rect.bottom > viewTop && rect.top < viewBottom) anchored = id;
         const visible = Math.min(rect.bottom, viewBottom) - Math.max(rect.top, viewTop);
         if (visible > bestVisible) {
           bestVisible = visible;

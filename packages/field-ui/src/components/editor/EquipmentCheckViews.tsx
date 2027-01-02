@@ -214,6 +214,14 @@ export function EquipmentResultView({
       {tier === "none" && (
         <p className="text-[12px] text-ih-fg-3">{m.editor_equipment_none_scope()}</p>
       )}
+      {result.sources && (!result.sources.cpsc.available
+        || !result.sources.healthCanada.available) && (
+        <p className="text-[12px] font-bold text-ih-watch-fg">
+          {m.editor_equipment_source_incomplete({
+            source: !result.sources.cpsc.available ? "CPSC" : "Health Canada",
+          })}
+        </p>
+      )}
       {result.tier === "unavailable" && (
         <p className="text-[12px] text-ih-fg-2">{m.editor_equipment_unavailable()}</p>
       )}
@@ -223,9 +231,11 @@ export function EquipmentResultView({
           {findingNotices.map((notice) => {
             const reason = equipmentReasonText(notice);
             const setAside =
-              levelOf(notice) === "possible" && madeAfter[notice.id] === "yes";
+              levelOf(notice) === "possible" && madeAfter[notice.id] === "yes"
+              && !notice.serialInScope;
             const askMadeAfter =
               levelOf(notice) === "possible" &&
+              !notice.serialInScope &&
               !manufactureYearKnown &&
               notice.scopeEndYear !== undefined &&
               madeAfter[notice.id] === undefined &&

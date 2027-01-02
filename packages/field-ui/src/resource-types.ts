@@ -122,6 +122,8 @@ export interface EquipmentRecallInput {
    */
   context?: {
     inspectionId: string;
+    /** Report the equipment sits in; separates sibling reports. */
+    reportId?: string;
     unitId?: string;
     sectionId: string;
     itemId: string;
@@ -135,7 +137,8 @@ export type EquipmentRecallReason =
   | 'serial_out_of_range' | 'made_after_notice' | 'made_before_notice'
   | 'fuel_mismatch' | 'type_mismatch' | 'equipment_type_unknown'
   | 'model_family' | 'brand_same_type'
-  | 'serial_unknown' | 'manufacture_year_unknown' | 'scope_undecidable';
+  | 'serial_unknown' | 'manufacture_year_unknown' | 'scope_undecidable'
+  | 'manufacture_out_of_scope';
 
 /** One "not a match" report for a notice shown to the inspector. */
 export interface EquipmentRecallFeedbackInput {
@@ -167,6 +170,9 @@ export interface EquipmentRecallNotice {
   scopeEndYear?: number;
   /** Which source published it; absent from older hosts means CPSC. */
   source?: 'cpsc' | 'health_canada';
+  /** The recorded serial falls inside this notice's serial scope: a
+   *  made-after answer must not dismiss it. */
+  serialInScope?: boolean;
 }
 
 /**
@@ -185,6 +191,12 @@ export type EquipmentRecallResult =
       dataAsOf: string | null;
       stale: boolean;
       notices: EquipmentRecallNotice[];
+      /** Per-source coverage: a source that never synced held no data
+       *  for this check and must not be claimed in provenance. */
+      sources?: {
+        cpsc: { available: boolean; dataAsOf: string | null };
+        healthCanada: { available: boolean; dataAsOf: string | null };
+      };
       /** Licence attribution to show with Health Canada notices, when present. */
       attribution?: string | null;
     }

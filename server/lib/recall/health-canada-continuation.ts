@@ -26,6 +26,26 @@ export interface HcContinuation {
     floorMs: number;
     /** The index scan reached the end; details may still be queued. */
     indexDone: boolean;
+    /** When this pass started scanning; last-success stamps this horizon. */
+    scanHorizonMs?: number;
+    /** Detail fetches that failed, with attempts so far (bounded retry). */
+    failed?: Array<{ record: HcIndexRecord; attempts: number }>;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+    return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isIndexRecord(value: unknown): value is HcIndexRecord {
+    if (!isRecord(value)) return false;
+    return ['nid', 'title', 'url', 'organization', 'product', 'issue',
+        'whatYouShouldDo', 'category', 'recallClass', 'lastUpdated']
+        .every((key) => typeof value[key] === 'string')
+        && typeof value.archived === 'boolean';
+}
+
+function isFiniteNonNegative(value: unknown): value is number {
+    return typeof value === 'number' && Number.isFinite(value) && value >= 0;
 }
 
 
@@ -33,20 +53,43 @@ export function parseContinuation(state: RecallSyncStateRow): HcContinuation | n
     if (!state.continuationJson) return null;
     try {
         const parsed = JSON.parse(state.continuationJson) as Partial<HcContinuation> | null;
+        // Every field is validated: a malformed continuation restarts
+        // the pass instead of resuming at a nonsense offset or
+        // dropping queued detail work silently.
         if (parsed && (parsed.phase === 'index' || parsed.phase === 'details')
-            && typeof parsed.offset === 'number' && Array.isArray(parsed.pending)
-            && typeof parsed.coveredMs === 'number'
-            && typeof parsed.floorMs === 'number') {
+            && isFiniteNonNegative(parsed.offset)
+            && Number.isInteger(parsed.offset)
+            && typeof parsed.tail === 'string'
+            && Array.isArray(parsed.pending)
+            && parsed.pending.every(isIndexRecord)
+            && isFiniteNonNegative(parsed.coveredMs)
+            && isFiniteNonNegative(parsed.floorMs)
+            && typeof parsed.indexDone === 'boolean'
+            && (parsed.tailBytes === undefined
+                || (typeof parsed.tailBytes === 'string'
+                    && /^[A-Za-z0-9+/]*={0,2}$/.test(parsed.tailBytes)))
+            && (parsed.withdraw === undefined
+                || (Array.isArray(parsed.withdraw)
+                    && parsed.withdraw.every((id) => typeof id === 'string')))
+            && (parsed.scanHorizonMs === undefined
+                || isFiniteNonNegative(parsed.scanHorizonMs))
+            && (parsed.failed === undefined
+                || (Array.isArray(parsed.failed)
+                    && parsed.failed.every((entry) => isRecord(entry)
+                        && isIndexRecord(entry.record)
+                        && isFiniteNonNegative(entry.attempts)
+                        && Number.isInteger(entry.attempts))))) {
             return {
                 phase: parsed.phase, offset: parsed.offset,
-                tail: parsed.tail ?? '', pending: parsed.pending,
+                tail: parsed.tail, pending: parsed.pending,
                 ...(typeof parsed.tailBytes === 'string'
                     ? { tailBytes: parsed.tailBytes } : {}),
-                withdraw: Array.isArray(parsed.withdraw)
-                    ? parsed.withdraw.filter((id) => typeof id === 'string')
-                    : [],
+                withdraw: parsed.withdraw ?? [],
                 coveredMs: parsed.coveredMs, floorMs: parsed.floorMs,
-                indexDone: parsed.indexDone ?? false,
+                indexDone: parsed.indexDone,
+                ...(parsed.scanHorizonMs !== undefined
+                    ? { scanHorizonMs: parsed.scanHorizonMs } : {}),
+                ...(parsed.failed !== undefined ? { failed: parsed.failed } : {}),
             };
         }
     } catch { /* fall through: restart from state */ }

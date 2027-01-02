@@ -28,8 +28,7 @@
  * chunk replays idempotently. The lock/fence discipline is the shared
  * sync-state machinery, keyed to this source's own state row.
  */
-import { and, eq, inArray } from 'drizzle-orm';
-import { recalls, type RecallSyncStateRow } from '../db/schema/recall';
+import type { RecallSyncStateRow } from '../db/schema/recall';
 import type { AppDrizzle } from '../route-helpers';
 import { logger } from '../logger';
 import { MAX_PAYLOAD_CODE_UNITS } from './cpsc';
@@ -39,7 +38,7 @@ import {
     parseHcDate, parseHcDetailHtml, scanHcIndexObjects,
     type HcIndexRecord,
 } from './health-canada';
-import { buildRecallRows, upsertRows } from './sync-rows';
+import { buildRecallRows, upsertRows, withdrawRows } from './sync-rows';
 import {
     base64ToBytes, bytesToBase64, parseContinuation, splitUtf8Tail,
     type HcContinuation,
@@ -143,6 +142,7 @@ export async function runHealthCanadaSyncChunk(
                 // later passes only queue records changed since the cursor.
                 floorMs: cursorMs === null ? 0 : cursorMs - OVERLAP_MS,
                 indexDone: false,
+                scanHorizonMs: nowMs,
             };
         }
 
@@ -164,14 +164,20 @@ export async function runHealthCanadaSyncChunk(
                     accept: 'application/json',
                 },
             });
-            if (!response.ok && response.status !== 206) {
+            // 416: the offset is at/past EOF (the final slice filled
+            // exactly) — that is the end of the index, not a failure
+            // to retry forever at the same offset.
+            const pastEnd = response.status === 416;
+            if (!response.ok && response.status !== 206 && !pastEnd) {
                 throw new Error(`Health Canada open data fetch returned HTTP ${response.status}`);
             }
             // Byte accounting, not code units: a slice of multibyte text
             // is shorter in characters than in bytes, and reading its
             // character length as a short read would end the pass early
             // and advance the cursor past records never scanned.
-            const slice = new Uint8Array(await response.arrayBuffer());
+            const slice = pastEnd
+                ? new Uint8Array(0)
+                : new Uint8Array(await response.arrayBuffer());
             if (!(await renewLock(db, token, now(), HEALTH_CANADA_SOURCE))) {
                 throw new LockLostError();
             }
@@ -186,7 +192,7 @@ export async function runHealthCanadaSyncChunk(
             }
             const contentRange = response.headers.get('content-range');
             const rangeMatch = contentRange?.match(/bytes\s+(\d+)-(\d+)\/(\d+|\*)/i);
-            const atEnd = response.status === 200
+            const atEnd = pastEnd || response.status === 200
                 || (rangeMatch && rangeMatch[3] !== '*'
                     ? Number(rangeMatch[2]) + 1 >= Number(rangeMatch[3])
                     : slice.byteLength < sliceBytes);
@@ -264,8 +270,20 @@ export async function runHealthCanadaSyncChunk(
         // Detail phase (or index paused at the pending cap): fetch a few
         // detail pages, parse, upsert. Failures store brand-only.
         work.phase = 'details';
-        const batch = work.pending.slice(0, detailsPerChunk);
-        for (const record of batch) {
+        // Failed details retry in later chunks (bounded attempts)
+        // instead of waiting for the index record to change: a
+        // transient fetch failure must not leave a brand-only row
+        // standing for a definite recall.
+        const failedQueue = work.failed ?? [];
+        const fromFailed = work.pending.length === 0;
+        const batchEntries = fromFailed
+            ? failedQueue.slice(0, detailsPerChunk)
+                .map((entry) => ({ record: entry.record, attempts: entry.attempts }))
+            : work.pending.slice(0, detailsPerChunk)
+                .map((record) => ({ record, attempts: 0 }));
+        const batch = batchEntries.map((entry) => entry.record);
+        const stillFailed: Array<{ record: HcIndexRecord; attempts: number }> = [];
+        for (const { record, attempts } of batchEntries) {
             examined++;
             let detail = null;
             try {
@@ -282,7 +300,10 @@ export async function runHealthCanadaSyncChunk(
                     }
                 }
             } catch {
-                detail = null; // brand-only row; retried when the record changes
+                detail = null;
+            }
+            if (!detail && attempts + 1 < 3) {
+                stillFailed.push({ record, attempts: attempts + 1 });
             }
             const extracted = extractHealthCanada(record, detail);
             const rows = buildRecallRows(extracted, now(), HEALTH_CANADA_SOURCE);
@@ -298,27 +319,37 @@ export async function runHealthCanadaSyncChunk(
             }
             processed++;
         }
-        work.pending = work.pending.slice(batch.length);
+        if (fromFailed) {
+            work.failed = [...failedQueue.slice(batch.length), ...stillFailed];
+        } else {
+            work.pending = work.pending.slice(batch.length);
+            work.failed = [...failedQueue, ...stillFailed];
+        }
 
         // Withdrawals drain in bounded batches under the same lock, so a
         // pass never completes with archived notices still matching.
         if (work.pending.length === 0 && (work.withdraw?.length ?? 0) > 0) {
             const ids = (work.withdraw ?? []).slice(0, 90);
-            await db.update(recalls)
-                .set({ isWithdrawn: true, updatedAt: new Date(now()) })
-                .where(and(
-                    eq(recalls.source, HEALTH_CANADA_SOURCE),
-                    inArray(recalls.id, ids),
-                ));
+            try {
+                await withdrawRows(db, ids, {
+                    token, nowMs: now(), source: HEALTH_CANADA_SOURCE,
+                });
+            } catch (err) {
+                const current = await readSyncState(db, HEALTH_CANADA_SOURCE)
+                    .catch(() => null);
+                if (current && current.lockToken !== token) throw new LockLostError();
+                throw err;
+            }
             work.withdraw = (work.withdraw ?? []).slice(ids.length);
             processed += ids.length;
         }
 
-        if (work.pending.length > 0 || (work.withdraw?.length ?? 0) > 0
+        if (work.pending.length > 0 || (work.failed?.length ?? 0) > 0
+            || (work.withdraw?.length ?? 0) > 0
             || !work.indexDone) {
             // Queue drained but the index scan paused at the pending cap:
             // resume scanning where it left off.
-            if (work.pending.length === 0
+            if (work.pending.length === 0 && (work.failed?.length ?? 0) === 0
                 && (work.withdraw?.length ?? 0) === 0) work.phase = 'index';
             const stateAfter = await persist(work, { lastError: null });
             return {
@@ -327,13 +358,15 @@ export async function runHealthCanadaSyncChunk(
             };
         }
 
-        // Pass complete: only now do cursor and last-success move, stamping
-        // the covered horizon, not the completion time.
+        // Pass complete: only now do cursor and last-success move. The
+        // cursor is the newest notice date covered; last-success is
+        // when the scan ran (its horizon), so a library whose newest
+        // notice is old does not read stale right after a good pass.
         const coveredMs = work.coveredMs > 0 ? work.coveredMs : now();
         const stateAfter = await persist(null, {
             lastError: null,
             lastPublishCursor: new Date(coveredMs),
-            lastSuccessAt: new Date(Math.min(coveredMs, now())),
+            lastSuccessAt: new Date(Math.min(work.scanHorizonMs ?? now(), now())),
             recordCount: await refreshRecordCount(db, HEALTH_CANADA_SOURCE),
         });
         logger.info('health canada sync pass complete', {

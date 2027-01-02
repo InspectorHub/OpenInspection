@@ -26,7 +26,7 @@ import { AI_REFUSAL_REASON } from '../refusal-reason';
 import { logger } from '../../logger';
 import { isAccessTokenSource, type AiCredential } from '../credential';
 import type { AiProvider, AiRequest, AiResponse } from '../provider';
-import { normaliseEndpoint } from '../endpoint';
+import { isAllowedAiBaseUrl, normaliseEndpoint } from '../endpoint';
 import { AiUnknownModelError, AiVisionUnsupportedError } from '../configuration-gap';
 
 /** Status codes that mean "your credentials or your account", not "try again".
@@ -161,6 +161,14 @@ export class OpenAiCompatibleProvider implements AiProvider {
                 AI_REFUSAL_REASON.NOT_CONFIGURED,
             );
         }
+        // Stored values predate the save-time validation: a public
+        // cleartext endpoint must not receive the key or photos.
+        if (!isAllowedAiBaseUrl(this.creds.baseUrl)) {
+            throw Errors.AINotConfigured(
+                'AI is unavailable: the AI endpoint must use https (http only for a local/private-network endpoint).',
+                AI_REFUSAL_REASON.NOT_CONFIGURED,
+            );
+        }
 
         // Before the address, and before anything is serialised: a credential
         // that cannot be obtained must fail without a request being built, so
@@ -270,8 +278,11 @@ function messageContent(input: AiRequest): string | Array<Record<string, unknown
  */
 export function bodyRefusesImages(body: string): boolean {
     const text = body.toLowerCase();
-    return /(image|vision|multimodal|visual)/.test(text)
-        && /(not support|unsupported|does not accept|cannot|can't|invalid|only supports text|text.only)/.test(text);
+    // Explicit capability refusal only: an image DECODE error ("invalid
+    // image", "cannot process image") says the bytes were bad, not that
+    // the model lacks vision, and must not earn that verdict.
+    return /(does not support|doesn't support|not supported|unsupported|does not accept|doesn't accept|not accept|no vision|text.only|only supports text|image input is not|vision is not|multimodal is not)/.test(text)
+        && /(image|vision|multimodal|visual)/.test(text);
 }
 
 /**

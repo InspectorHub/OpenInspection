@@ -353,6 +353,10 @@ describe('recall matching', () => {
         const noState = await checkRecalls(db, { brand: 'Acme', model: 'ABC1234' }, NOW);
         expect(noState).toEqual({
             tier: 'unavailable', dataAsOf: null, stale: false, notices: [],
+            sources: {
+                cpsc: { available: false, dataAsOf: null },
+                healthCanada: { available: false, dataAsOf: null },
+            },
             attribution: null,
         });
 

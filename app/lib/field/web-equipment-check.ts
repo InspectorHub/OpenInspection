@@ -37,6 +37,7 @@ const REASONS: readonly EquipmentRecallReason[] = [
   "fuel_mismatch", "type_mismatch", "equipment_type_unknown",
   "model_family", "brand_same_type",
   "serial_unknown", "manufacture_year_unknown", "scope_undecidable",
+  "manufacture_out_of_scope",
 ];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -89,6 +90,9 @@ function decodeNotice(value: unknown): EquipmentRecallNotice | null {
     : value.source === "health_canada" || value.source === "cpsc"
       ? value.source : null;
   if (source === null) return null;
+  if (value.serialInScope !== undefined && typeof value.serialInScope !== "boolean") {
+    return null;
+  }
   return {
     id,
     number,
@@ -102,7 +106,22 @@ function decodeNotice(value: unknown): EquipmentRecallNotice | null {
     ...(reason ? { reason } : {}),
     ...(scopeEndYear !== undefined ? { scopeEndYear } : {}),
     ...(source ? { source } : {}),
+    ...(value.serialInScope === true ? { serialInScope: true } : {}),
   };
+}
+
+function decodeSources(value: unknown): EquipmentRecallResult extends { ok: true }
+  ? NonNullable<Extract<EquipmentRecallResult, { ok: true }>["sources"]> | undefined
+  : never {
+  if (!isRecord(value)) return undefined as never;
+  const one = (entry: unknown) => isRecord(entry)
+    && typeof entry.available === "boolean"
+    && (entry.dataAsOf === null || typeof entry.dataAsOf === "string")
+    ? { available: entry.available, dataAsOf: entry.dataAsOf as string | null }
+    : undefined;
+  const cpsc = one(value.cpsc);
+  const healthCanada = one(value.healthCanada);
+  return (cpsc && healthCanada ? { cpsc, healthCanada } : undefined) as never;
 }
 
 function decode(body: unknown): EquipmentRecallResult {
@@ -129,12 +148,14 @@ function decode(body: unknown): EquipmentRecallResult {
     if (!notice) return { ok: false, error: EQUIPMENT_CHECK_UNAVAILABLE };
     notices.push(notice);
   }
+  const sources = decodeSources(payload.sources);
   return {
     ok: true,
     tier,
     dataAsOf: payload.dataAsOf,
     stale: payload.stale,
     notices,
+    ...(sources ? { sources } : {}),
     ...(typeof payload.attribution === "string" || payload.attribution === null
       ? { attribution: payload.attribution } : {}),
   };

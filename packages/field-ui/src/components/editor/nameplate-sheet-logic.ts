@@ -1,5 +1,4 @@
 import type { ItemAttribute } from "../../shared/types";
-import { choiceLabel, choiceValue } from "../../shared/template-choices";
 import { decodeSerialAge } from "../../shared/serial-decode";
 import {
   crossCheckPrintedDate,
@@ -26,6 +25,7 @@ export interface AttributeProvenance {
 }
 
 export { matchAttributeField, unitMatchesPlate } from "./nameplate-field-match";
+import { coerceForAttribute } from "./nameplate-coerce";
 import {
   matchAttributeField, unitMatchesPlate,
   type MatchedAttributeField, type SheetFieldKey,
@@ -115,35 +115,15 @@ interface BuildInput {
 function textValue(raw: unknown): string | undefined {
   if (typeof raw === "string" && raw.trim()) return raw.trim();
   if (typeof raw === "number") return String(raw);
+  // A multi_select value is stored as an array; its recorded selection
+  // still counts for same-value and cross-plate comparisons.
+  if (Array.isArray(raw)) {
+    const parts = raw
+      .map((entry) => (typeof entry === "string" ? entry.trim() : ""))
+      .filter(Boolean);
+    return parts.length > 0 ? parts.join(", ") : undefined;
+  }
   return undefined;
-}
-
-/** Validate a reading against the attribute's type. Returns the value to
- *  store, or the reason it cannot land there. */
-function coerceForAttribute(
-  attribute: ItemAttribute,
-  value: string,
-): { value: string } | { reason: string } {
-  if (attribute.type === "select" || attribute.type === "multi_select") {
-    const choices = attribute.choices ?? [];
-    const match = choices.find(
-      (c) => choiceValue(c).toLowerCase() === value.toLowerCase()
-        || choiceLabel(c).toLowerCase() === value.toLowerCase(),
-    );
-    if (!match) {
-      return { reason: `"${value}" is not one of the ${attribute.name} options` };
-    }
-    return { value: choiceValue(match) };
-  }
-  if (attribute.type === "number") {
-    const numeric = /-?\d+(?:\.\d+)?/.exec(value.replace(/,/g, ""));
-    if (!numeric) return { reason: `"${value}" is not a number for ${attribute.name}` };
-    return { value: numeric[0] };
-  }
-  if (attribute.type === "boolean") {
-    return { reason: `"${value}" cannot fill the yes/no field ${attribute.name}` };
-  }
-  return { value };
 }
 
 export function buildNameplateSheet(input: BuildInput): NameplateSheet {
@@ -178,7 +158,10 @@ export function buildNameplateSheet(input: BuildInput): NameplateSheet {
     // pre-checking it would present a no-op as work to confirm.
     const sameValue = oldValue !== undefined && rest.newValue !== ""
       && (oldValue.trim().toLowerCase() === rest.newValue.trim().toLowerCase()
-        || (Number.isFinite(Number(oldValue)) && Number(oldValue) === Number(rest.newValue)));
+        // Numeric equality only for number attributes: a text model
+        // "00123" is not the same recorded value as "123".
+        || (attribute.type === "number"
+          && Number.isFinite(Number(oldValue)) && Number(oldValue) === Number(rest.newValue)));
     fillRows.push({
       ...rest,
       id: `fill:${attribute.id}`,
@@ -244,7 +227,9 @@ export function buildNameplateSheet(input: BuildInput): NameplateSheet {
 
   // Manufacture date: printed date cross-checked against serial decoding.
   const serial = plate.fields.serial?.value ?? "";
-  const decode = brand && serial
+  // An FD number alone can carry the date (Bosch); requiring a serial
+  // as well discarded that decode.
+  const decode = brand && (serial || plate.fields.fdNumber?.value)
     ? decodeSerialAge({
         brand: brand.brand,
         model: plate.fields.model?.value ?? "",
@@ -283,29 +268,59 @@ export function buildNameplateSheet(input: BuildInput): NameplateSheet {
   const manufactureAttribute = attributeFor("manufactureDate");
   const multiYear = settledYear === undefined && candidates.length > 1;
 
+  // Derived rows validate against the destination attribute like
+  // direct readings do: a year select without that option, or a
+  // numeric manufacture-date field, must not receive a value its type
+  // cannot hold. Incompatible values land in Also with the reason.
+  const pushDerived = (
+    attribute: ItemAttribute, field: SheetFieldKey, label: string,
+    rawValue: string, note?: string,
+  ) => {
+    const coerced = coerceForAttribute(attribute, rawValue);
+    if ("reason" in coerced) {
+      pushAlso({
+        label, value: rawValue, checked: false,
+        confidence: yearConfidence, reason: coerced.reason,
+      });
+      return;
+    }
+    pushFill({
+      attribute, field, newValue: coerced.value,
+      checked: yearConfidence !== "low", confidence: yearConfidence,
+      ...(note ? { note } : {}),
+    });
+  };
+
   if (multiYear) {
-    const choices = candidates.map((c) => c.year).sort((a, b) => a - b);
-    if (yearAttribute) {
+    const allChoices = candidates.map((c) => c.year).sort((a, b) => a - b);
+    // A select year attribute can only take years it offers.
+    const choices = yearAttribute
+      && (yearAttribute.type === "select" || yearAttribute.type === "multi_select")
+      ? allChoices.filter((year) => !("reason" in coerceForAttribute(yearAttribute, String(year))))
+      : allChoices;
+    if (yearAttribute && choices.length > 0) {
       pushFill({
         attribute: yearAttribute, field: "year", newValue: "",
         checked: false, confidence: "low",
         note: `Year made: ${choices.length} years fit the serial`,
         yearChoices: choices,
       });
+    } else if (yearAttribute) {
+      pushAlso({
+        label: "Year made", value: allChoices.join(" or "), checked: false,
+        confidence: "low",
+        reason: `None of these years is one of the ${yearAttribute.name} options`,
+      });
     }
   } else if (settledYear !== undefined) {
     if (yearAttribute) {
-      pushFill({
-        attribute: yearAttribute, field: "year", newValue: String(settledYear),
-        checked: yearConfidence !== "low", confidence: yearConfidence,
-      });
+      pushDerived(yearAttribute, "year", "Year made", String(settledYear));
     }
     if (ageAttribute) {
-      pushFill({
-        attribute: ageAttribute, field: "age",
-        newValue: String(Math.max(0, inspectionYear - settledYear)),
-        checked: yearConfidence !== "low", confidence: yearConfidence,
-      });
+      pushDerived(
+        ageAttribute, "age", "Age",
+        String(Math.max(0, inspectionYear - settledYear)),
+      );
     }
     if (manufactureAttribute) {
       const existing = textValue(values[manufactureAttribute.id]);
@@ -313,17 +328,24 @@ export function buildNameplateSheet(input: BuildInput): NameplateSheet {
       // An existing same-year value is the inspector's own wording; a
       // month refinement does not rewrite it.
       if (!existing || !existing.includes(String(settledYear))) {
-        const coerced = manufactureAttribute.type === "date"
-          ? { value: `${settledYear}-${String(settledMonth ?? 1).padStart(2, "0")}-01` }
-          : { value: formatted };
-        pushFill({
-          attribute: manufactureAttribute, field: "manufactureDate",
-          newValue: coerced.value,
-          checked: yearConfidence !== "low", confidence: yearConfidence,
-          ...(manufactureAttribute.type === "date"
-            ? { note: settledMonth ? "Stored as the first of the month" : "Only the year is known; stored as January 1" }
-            : {}),
-        });
+        if (manufactureAttribute.type === "date") {
+          pushDerived(
+            manufactureAttribute, "manufactureDate", "Manufacture date",
+            `${settledYear}-${String(settledMonth ?? 1).padStart(2, "0")}-01`,
+            settledMonth ? "Stored as the first of the month" : "Only the year is known; stored as January 1",
+          );
+        } else if (manufactureAttribute.type === "number") {
+          // A numeric manufacture-date field holds the year number,
+          // never "Mar 2015".
+          pushDerived(
+            manufactureAttribute, "manufactureDate", "Manufacture date",
+            String(settledYear),
+          );
+        } else {
+          pushDerived(
+            manufactureAttribute, "manufactureDate", "Manufacture date", formatted,
+          );
+        }
       }
     }
     if (!yearAttribute && !ageAttribute && !manufactureAttribute) {

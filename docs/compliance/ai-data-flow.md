@@ -344,10 +344,13 @@ folder is refused before anything is sent. Nothing the model returns is
 written to the inspection until the inspector confirms each field in the
 confirmation sheet. **E2.**
 
-Every other prompt above renders to a single text part. If a future change
-adds image parts to any other feature, this section stops being true and
-must change with it. That is a change to what this software discloses, not
-an interface tidy-up.
+Every other prompt above renders to a single text part. One further image
+send exists outside the prompt features: the Settings "Test connection"
+vision probe sends a built-in 1×1 transparent PNG (no inspection content)
+to the configured endpoint and vision model to verify the model accepts
+image input. If a future change adds image parts to any other feature,
+this section stops being true and must change with it. That is a change
+to what this software discloses, not an interface tidy-up.
 
 ## 4. What is recorded on this side
 

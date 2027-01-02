@@ -18,7 +18,8 @@ import { getDrizzle } from '../../lib/route-helpers';
 import { withMcpMetadata } from '../../lib/route-metadata-standards';
 import {
     RecallFeedbackSummaryResponseSchema, RecallSyncResponseSchema,
-    RecallSyncRunResponseSchema, RecallSyncSourcesResponseSchema,
+    RecallSyncRunResponseSchema, RecallSyncSourceQuerySchema,
+    RecallSyncSourcesResponseSchema,
 } from '../../lib/validations/recall.schema';
 import { readSyncState, runRecallSyncChunk } from '../../lib/recall/sync';
 import { count, eq } from 'drizzle-orm';
@@ -79,6 +80,7 @@ const runRecallSyncRoute = createRoute(withMcpMetadata({
     tags: ['admin'],
     summary: 'Run one recall sync chunk now',
     middleware: [requireRole('owner', 'manager')] as const,
+    request: { query: RecallSyncSourceQuerySchema },
     responses: {
         200: {
             content: { 'application/json': { schema: RecallSyncRunResponseSchema } },
@@ -133,8 +135,7 @@ app.openapi(getRecallSyncRoute, async (c) => {
     }, 200);
 });
 app.openapi(runRecallSyncRoute, async (c) => {
-    const source: RecallSource = c.req.query('source') === 'health_canada'
-        ? 'health_canada' : 'cpsc';
+    const { source } = c.req.valid('query');
     const db = getDrizzle(c);
     const result = source === 'health_canada'
         ? await runHealthCanadaSyncChunk({ db })

@@ -257,7 +257,7 @@ export function PublishReportModal({
           </div>
         )}
         {recallCheck && (recallCheck.unchecked.length > 0 || recallCheck.duplicateSerials.length > 0) && (
-          <div className="overflow-hidden rounded-md border border-ih-border">
+          <div className="overflow-hidden rounded-ih-card border border-ih-border">
             <RecallCheckSection recall={recallCheck} />
           </div>
         )}

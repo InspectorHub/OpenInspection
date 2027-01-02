@@ -32,3 +32,37 @@ export function normaliseEndpoint(baseUrl: string): string {
         return 'unparseable';
     }
 }
+
+/**
+ * Whether an AI base URL may carry the workspace's key (and, for
+ * nameplate reads, inspection photos). HTTPS anywhere; plain HTTP only
+ * to loopback/private/LAN hosts, where a self-hosted Ollama/vLLM on the
+ * workspace's own network is a supported setup. Public cleartext would
+ * send the bearer key and photos unencrypted.
+ */
+export function isAllowedAiBaseUrl(baseUrl: string): boolean {
+    let url: URL;
+    try {
+        url = new URL(baseUrl);
+    } catch {
+        return false;
+    }
+    if (url.protocol === 'https:') return true;
+    if (url.protocol !== 'http:') return false;
+    const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+    if (host === 'localhost' || host.endsWith('.local') || !host.includes('.')) {
+        return true;
+    }
+    const ipv4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
+    if (ipv4) {
+        const [a, b] = [Number(ipv4[1]), Number(ipv4[2])];
+        return a === 127 || a === 10
+            || (a === 172 && b >= 16 && b <= 31)
+            || (a === 192 && b === 168)
+            || (a === 169 && b === 254);
+    }
+    if (host === '::1') return true;
+    const firstHextet = Number.parseInt(host.split(':')[0] || '0', 16);
+    // fe80::/10 link-local, fc00::/7 unique-local.
+    return (firstHextet & 0xffc0) === 0xfe80 || (firstHextet & 0xfe00) === 0xfc00;
+}

@@ -78,12 +78,27 @@ export function SecretField({
     setInputValue("");
   }, []);
 
+  // The value this field submitted, so re-masking after save only
+  // clears that exact plaintext: a replacement typed while the save
+  // was in flight is the user's next edit and must survive.
+  const submittedValueRef = useRef<string | null>(null);
+  const maskSubmitted = useCallback(() => {
+    // Unsaved typing (no submit, or a replacement typed during one)
+    // is never cleared by a loader refresh.
+    if (inputValueRef.current !== ""
+      && inputValueRef.current !== submittedValueRef.current) {
+      return;
+    }
+    submittedValueRef.current = null;
+    mask();
+  }, [mask]);
+
   // Re-mask after save: when the loader revalidates and delivers a fresh
   // masked value, drop the local editing state so the typed plaintext never
   // outlives the submit (it used to stay visible until a full reload).
   useEffect(() => {
-    mask();
-  }, [value, mask]);
+    maskSubmitted();
+  }, [value, maskSubmitted]);
 
   // Re-saving the SAME key delivers the identical masked string, so the
   // effect above never fires and the typed plaintext stayed on screen. Force
@@ -98,7 +113,10 @@ export function SecretField({
     const form = inputRef.current?.closest("form");
     if (!form) return;
     const onSubmit = () => {
-      if (inputValueRef.current.trim() !== "") submittedRef.current = true;
+      if (inputValueRef.current.trim() !== "") {
+        submittedRef.current = true;
+        submittedValueRef.current = inputValueRef.current;
+      }
     };
     form.addEventListener("submit", onSubmit);
     return () => form.removeEventListener("submit", onSubmit);
@@ -107,7 +125,7 @@ export function SecretField({
   useEffect(() => {
     if (!submittedRef.current || navigation.state !== "idle") return;
     submittedRef.current = false;
-    if (!error) mask();
+    if (!error) maskSubmitted();
   });
 
   const handleFocus = useCallback(() => {

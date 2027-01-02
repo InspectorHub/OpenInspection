@@ -86,7 +86,7 @@ function SourceRow({ state, label, display }: { state: RecallSourceState; label:
 export function RecallLibraryPanel({ data }: { data: RecallLibraryData | null }) {
     const display: Display = { timeZone: useDisplayTimeZone(), fmt: useChromeDateTimeFormat() };
     return (
-        <section className="bg-ih-bg-card rounded-lg border border-ih-border p-6 space-y-5">
+        <section className="bg-ih-bg-card rounded-ih-card border border-ih-border p-6 space-y-5">
             <h3 className="text-[11px] font-bold text-ih-fg-2 uppercase tracking-[0.2em]">
                 {m.settings_recall_heading()}
             </h3>

@@ -76,7 +76,20 @@ export type FieldCommand =
  */
 export type SaveStructureTemplateCommand =
   | { type: 'save-structure-template'; mode: 'new'; snapshot: TemplateSnapshot; name?: string }
-  | { type: 'save-structure-template'; mode: 'back'; snapshot: TemplateSnapshot; templateId: string };
+  | {
+      type: 'save-structure-template'; mode: 'back'; snapshot: TemplateSnapshot; templateId: string;
+      /**
+       * Additive back-save (the nameplate sheet's "also add to my
+       * template"): merge only these attribute definitions into the
+       * current template's matching item, instead of replacing the
+       * whole template with this inspection's snapshot — sections the
+       * template gained since must survive.
+       */
+      additive?: {
+        sectionId: string; itemId: string;
+        attributes: Array<{ id: string; name: string; type: string }>;
+      };
+    };
 
 /** Body of the unit bulk-create route (`BulkCreateUnitsSchema`). */
 export type BulkCreateUnitsBody =

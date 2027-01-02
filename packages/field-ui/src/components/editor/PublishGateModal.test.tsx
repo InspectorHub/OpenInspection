@@ -99,7 +99,7 @@ describe('PublishGateModal', () => {
     const dialog = screen.getByRole('dialog');
     expect(dialog.textContent).toContain('Recall check');
     expect(screen.getByTestId('publish-gate-recall')).toBeTruthy();
-    expect(dialog.textContent).toContain('1 of 2 equipment item has not been checked');
+    expect(dialog.textContent).toContain('1 equipment item out of 2 has not been checked');
     expect(dialog.textContent).toContain('Rheem PROG40');
     expect(dialog.textContent).toContain('ABC123');
     fireEvent.click(screen.getByTestId('publish-anyway'));

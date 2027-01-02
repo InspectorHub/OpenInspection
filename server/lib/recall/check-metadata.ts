@@ -11,14 +11,14 @@
  * model or serial changes the hash, so the item counts as unchecked again
  * instead of coasting on a check of different equipment.
  */
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import {
     recallCheckMetadata,
     type RecallCheckMetadataRow, type RecallCheckTier,
 } from '../db/schema/recall';
 import type { AppDrizzle } from '../route-helpers';
 import {
-    normalizeBrand, normalizeFuel, normalizeModel, normalizeSerial,
+    normalizeBrand, normalizeFuels, normalizeModel, normalizeSerial,
 } from './normalize';
 import { equipmentItemKey } from './equipment-items';
 import type { EquipmentItem } from './equipment-items';
@@ -40,7 +40,7 @@ function canonicalCheckInput(input: {
         normalizeBrand(input.brand),
         normalizeModel(input.model),
         input.serial ? normalizeSerial(input.serial) : '',
-        normalizeFuel(input.fuel) ?? '',
+        normalizeFuels(input.fuel).sort().join(','),
     ].join('|');
 }
 
@@ -57,6 +57,8 @@ export async function hashCheckInput(input: {
 
 export interface CheckContext {
     inspectionId: string;
+    /** Canonical report id; absent/empty reads as the primary/legacy scope. */
+    reportId?: string | undefined;
     unitId?: string | undefined;
     sectionId: string;
     itemId: string;
@@ -80,11 +82,16 @@ export async function recordCheckMetadata(
 ): Promise<void> {
     if (result.tier === 'unavailable') return;
     const unitId = context.unitId || '_default';
+    const reportId = context.reportId ?? '';
     const groupKey = (context.group ?? '').trim().toLowerCase();
     const row = {
-        id: `${tenantId}:${context.inspectionId}:${unitId}:${context.sectionId}:${context.itemId}:${groupKey}`,
+        id: JSON.stringify([
+            tenantId, context.inspectionId, reportId, unitId,
+            context.sectionId, context.itemId, groupKey,
+        ]),
         tenantId,
         inspectionId: context.inspectionId,
+        reportId,
         unitId,
         sectionId: context.sectionId,
         itemId: context.itemId,
@@ -102,8 +109,9 @@ export async function recordCheckMetadata(
     await db.insert(recallCheckMetadata).values(row).onConflictDoUpdate({
         target: [
             recallCheckMetadata.tenantId, recallCheckMetadata.inspectionId,
-            recallCheckMetadata.unitId, recallCheckMetadata.sectionId,
-            recallCheckMetadata.itemId, recallCheckMetadata.groupKey,
+            recallCheckMetadata.reportId, recallCheckMetadata.unitId,
+            recallCheckMetadata.sectionId, recallCheckMetadata.itemId,
+            recallCheckMetadata.groupKey,
         ],
         set: update,
     });
@@ -112,11 +120,27 @@ export async function recordCheckMetadata(
 /** All check-metadata rows for one inspection, tenant-scoped. */
 async function readCheckMetadata(
     db: AppDrizzle, tenantId: string, inspectionId: string,
+    reportId: string, includeLegacy: boolean,
 ): Promise<RecallCheckMetadataRow[]> {
-    return db.select().from(recallCheckMetadata).where(and(
+    const reportIds = includeLegacy && reportId ? [reportId, ''] : [reportId];
+    const rows = await db.select().from(recallCheckMetadata).where(and(
         eq(recallCheckMetadata.tenantId, tenantId),
         eq(recallCheckMetadata.inspectionId, inspectionId),
+        inArray(recallCheckMetadata.reportId, reportIds),
     ));
+    // Exact-report rows win over legacy unscoped rows for the same item.
+    const byItem = new Map<string, RecallCheckMetadataRow>();
+    for (const row of rows) {
+        const key = equipmentItemKey({
+            unitId: row.unitId, sectionId: row.sectionId,
+            itemId: row.itemId, group: row.groupKey,
+        });
+        const existing = byItem.get(key);
+        if (!existing || (existing.reportId === '' && row.reportId !== '')) {
+            byItem.set(key, row);
+        }
+    }
+    return [...byItem.values()];
 }
 
 interface EquipmentReadinessItem {
@@ -190,8 +214,13 @@ export async function recallReadinessForInspection(
     tenantId: string,
     inspectionId: string,
     items: readonly EquipmentItem[],
+    report?: { id: string; kind: 'primary' | 'ancillary' } | null,
 ): Promise<EquipmentRecallReadiness> {
-    const metadata = await readCheckMetadata(db, tenantId, inspectionId);
+    const metadata = await readCheckMetadata(
+        db, tenantId, inspectionId, report?.id ?? '',
+        // Legacy rows carry no report: they belong to the primary.
+        !report || report.kind === 'primary',
+    );
     const hashes = new Map<string, string>();
     for (const item of items) {
         hashes.set(equipmentItemKey(item), await hashCheckInput(item));

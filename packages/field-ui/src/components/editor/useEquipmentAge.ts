@@ -35,7 +35,11 @@ export function useEquipmentAge(deps: EquipmentAgeDeps) {
     brand, model, serial, fdNumber, equipmentType, manufactureYear,
     recognized, attributes, itemId, onItemAttribute, readOnly,
   } = deps;
-const [pickedYear, setPickedYear] = useState<number | undefined>(undefined);
+// A pick belongs to the decoder inputs it was made for: the same year
+// appearing among a different unit's candidates is not the same pick.
+const decodeKey = JSON.stringify([brand, model, serial, fdNumber, equipmentType ?? ""]);
+const [picked, setPicked] = useState<{ key: string; year: number } | undefined>(undefined);
+const pickedYear = picked?.key === decodeKey ? picked.year : undefined;
 
 // Age decoding is local, so its year is known before any check runs: a
 // single candidate (or the inspector's pick among candidates) feeds the
@@ -71,7 +75,6 @@ const yearField = recognized.fields.year;
 const ageField = recognized.fields.age;
 // The manufacture date keeps the month, so it is the first landing
 // spot; year and age keep only the year.
-const targetField = manufactureDateField ?? yearField ?? ageField;
 const currentYear = new Date().getFullYear();
 const recordedYear =
   manufactureYear ??
@@ -89,30 +92,58 @@ const lifespan = lifespanReference({
   manufactureYear: recordedYear,
   asOfYear: currentYear,
 });
-const useYear = (year: number) => {
-  if (candidateYears.length > 1) setPickedYear(year);
-  const id = equipmentFieldId(targetField);
-  if (!id || !onItemAttribute || readOnly) return;
-  if (manufactureDateField) {
-    const candidate = decode?.candidates.find((c) => c.year === year) ?? { year };
-    onItemAttribute(
-      itemId,
-      id,
-      equipmentManufactureDateValue(
-        candidate,
-        equipmentFieldType(targetField, attributes),
-      ),
-    );
-    return;
-  }
-  const value = yearField ? year : currentYear - year;
-  onItemAttribute(
-    itemId,
-    id,
-    equipmentFieldType(targetField, attributes) === "number" ? value : String(value),
-  );
+const attributeOf = (field: typeof manufactureDateField) => {
+  const id = equipmentFieldId(field);
+  return id ? attributes.find((a) => a.id === id) : undefined;
 };
-const canUseYear = Boolean(targetField && onItemAttribute && !readOnly);
+// The destination must be able to hold the value: a numeric
+// manufacture-date field takes the year number (never "Mar 2015"), a
+// select takes only a year it offers, a boolean takes nothing. An
+// incompatible first choice falls back to year, then age.
+const writeYearTo = (
+  field: typeof manufactureDateField, kind: "manufacture" | "year" | "age", year: number,
+): boolean => {
+  const id = equipmentFieldId(field);
+  if (!id || !onItemAttribute) return false;
+  const attribute = attributeOf(field);
+  const type = equipmentFieldType(field, attributes);
+  if (type === "boolean") return false;
+  if (kind !== "manufacture" && type === "date") return false;
+  const candidate = decode?.candidates.find((c) => c.year === year) ?? { year };
+  const numericValue = kind === "age" ? currentYear - year : year;
+  const textValue = kind === "manufacture"
+    ? equipmentManufactureDateValue(candidate, type)
+    : String(numericValue);
+  if (type === "select" || type === "multi_select") {
+    const choices = (attribute?.choices ?? []).map((choice) =>
+      typeof choice === "string" ? choice : choice.value);
+    const offered = choices.find(
+      (choice) => choice.toLowerCase() === textValue.toLowerCase()
+        || choice === String(year),
+    );
+    if (!offered) return false;
+    onItemAttribute(itemId, id, type === "multi_select" ? [offered] : offered);
+    return true;
+  }
+  if (type === "number") {
+    onItemAttribute(itemId, id, numericValue);
+    return true;
+  }
+  onItemAttribute(itemId, id, textValue);
+  return true;
+};
+const useYear = (year: number) => {
+  if (candidateYears.length > 1) setPicked({ key: decodeKey, year });
+  if (!onItemAttribute || readOnly) return;
+  if (manufactureDateField && writeYearTo(manufactureDateField, "manufacture", year)) return;
+  if (yearField && writeYearTo(yearField, "year", year)) return;
+  if (ageField) writeYearTo(ageField, "age", year);
+};
+const canUseYear = Boolean(
+  [manufactureDateField, yearField, ageField].some(
+    (field) => field && equipmentFieldType(field, attributes) !== "boolean",
+  ) && onItemAttribute && !readOnly,
+);
 const monthNotStored = Boolean(
   !manufactureDateField && (yearField || ageField),
 );

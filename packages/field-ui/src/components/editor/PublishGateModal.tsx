@@ -74,6 +74,13 @@ export function RecallCheckSection({ recall }: {
 }) {
     const recallUnchecked = recall.unchecked.length;
     if (recallUnchecked === 0 && recall.duplicateSerials.length === 0) return null;
+    // Same item label can repeat across units and equipment groups;
+    // the row names which one it means.
+    const itemName = (item: { itemLabel: string; group?: string; unitId?: string }) => [
+        item.itemLabel,
+        ...(item.group ? [item.group] : []),
+        ...(item.unitId && item.unitId !== '_default' ? [item.unitId] : []),
+    ].join(' · ');
     return (
         <div data-testid="publish-gate-recall">
             <div className="px-5 py-2 bg-ih-watch-bg text-ih-watch-fg text-[11px] font-bold uppercase tracking-[0.1em] border-y border-ih-border">
@@ -92,8 +99,8 @@ export function RecallCheckSection({ recall }: {
             )}
             <ul className="divide-y divide-ih-border">
                 {recall.unchecked.map((item) => (
-                    <li key={`${item.sectionId}:${item.itemId}`} className="px-5 py-3">
-                        <div className="text-[13px] font-bold">{item.itemLabel}</div>
+                    <li key={JSON.stringify([item.unitId ?? '', item.sectionId, item.itemId, item.group ?? ''])} className="px-5 py-3">
+                        <div className="text-[13px] font-bold">{itemName(item)}</div>
                         <div className="mt-1 text-[12px] text-ih-fg-3">
                             {item.brand} {item.model} · {item.reason === 'input_changed'
                                 ? (item.lastCheck
@@ -115,7 +122,7 @@ export function RecallCheckSection({ recall }: {
                                 serial: group.serial, count: group.items.length,
                             })}
                         <div className="mt-1 text-[12px] text-ih-fg-3">
-                            {group.items.map((item) => item.itemLabel).join(', ')}
+                            {group.items.map((item) => itemName(item)).join(', ')}
                         </div>
                     </li>
                 ))}

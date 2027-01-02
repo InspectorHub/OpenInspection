@@ -245,7 +245,7 @@
   "editor_gate_recall_title_one": "Revisión de retiros — {count} equipo sin revisar",
   "editor_gate_recall_title_other": "Revisión de retiros — {count} equipos sin revisar",
   "editor_gate_recall_banner": "Revisión de retiros de equipos — no bloquea la publicación",
-  "editor_gate_recall_unchecked_one": "{count} de {total} equipo no se ha revisado por retiros desde que se registró su marca, modelo o serie.",
+  "editor_gate_recall_unchecked_one": "{count} equipo de un total de {total} no se ha revisado por retiros desde que se registró su marca, modelo o serie.",
   "editor_gate_recall_unchecked_other": "{count} de {total} equipos no se han revisado por retiros desde que se registró su marca, modelo o serie.",
   "editor_gate_recall_never_checked": "Aún sin revisar",
   "editor_gate_recall_input_changed": "Cambió desde la última revisión",

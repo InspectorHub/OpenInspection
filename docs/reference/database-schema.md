@@ -10,10 +10,10 @@ from the Drizzle definitions in `server/lib/db/schema/` — the two that
 | | |
 |---|---|
 | Tables | 129 |
-| Columns | 1445 |
+| Columns | 1446 |
 | Indexes (excluding primary keys) | 286 |
 | Database foreign keys (all legacy, frozen) | 51 |
-| Columns carrying a source comment | 666 (46%) |
+| Columns carrying a source comment | 667 (46%) |
 
 **Tables without `tenant_id`.** Every table holding tenant data must carry it —
 `npm run gate -- tenant-scope` is the gate. These are the tables that are not *about*
@@ -2138,7 +2138,7 @@ neither is left blank. `[more]` marks a column whose source comment runs past
 
 ## `recall_check_metadata`
 
-<sub>server/lib/db/schema/recall.ts · 13 columns · primary key `id`</sub>
+<sub>server/lib/db/schema/recall.ts · 14 columns · primary key `id`</sub>
 
 > One row per equipment item: the metadata of its most recent recall check. `input_hash` is a hash of the normalized brand/model/serial the check ran against — editing any of those changes the hash and the row stops counting as "checked" (publish readiness reads it that way).
 
@@ -2157,12 +2157,13 @@ neither is left blank. `[more]` marks a column whose source comment runs past
 | `created_at` | integer | NN |  |  | *Creation time, epoch milliseconds.* |
 | `updated_at` | integer | NN |  |  | *Last write time, epoch milliseconds.* |
 | `group_key` | text | NN UQ | `''` |  | Equipment unit group within the item ("condenser"), lowercased; '' for unprefixed fields. |
+| `report_id` | text | NN UQ | `''` |  | Report the equipment sits in; '' for rows recorded before report identity. |
 
 **Indexes**
 
 - `idx_recall_check_metadata_tenant_inspection` (tenant_id, inspection_id)
 - `idx_recall_check_metadata_tenant_id` (tenant_id, id)
-- **UNIQUE** `uq_recall_check_metadata_item` (tenant_id, inspection_id, unit_id, section_id, item_id, group_key)
+- **UNIQUE** `uq_recall_check_metadata_item` (tenant_id, inspection_id, report_id, unit_id, section_id, item_id, group_key)
 
 ---
 

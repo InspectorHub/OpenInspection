@@ -62,23 +62,37 @@ async function notifyCompany(
     return recipients.length;
 }
 
+export interface DigestResult {
+    /** Digest notifications written. */
+    sent: number;
+    /** True when no pending possible alerts remain beyond this page. */
+    drained: boolean;
+    /** True when pending alerts existed at all. */
+    hadPending: boolean;
+}
+
 /**
- * Send the weekly possible-level digest when due: one notification per
- * company summarizing its un-notified possible alerts, then stamp them.
- * Returns digest notifications written.
+ * Send one page of the weekly possible-level digest when due: one
+ * notification per company summarizing its un-notified possible
+ * alerts. Rows are claimed atomically (notified_at stamp) before
+ * notifying, so concurrent digest runs cannot double-send; a tenant
+ * with no recipients gets its claim released so a later eligible
+ * recipient can still receive it. `drained` is false while more
+ * pages remain — the caller must not advance the weekly timestamp
+ * until the pending set is fully drained.
  */
 export async function sendPossibleDigest(
     db: AppDrizzle, nowMs: number, lastDigestAt: Date | null,
-): Promise<number> {
+): Promise<DigestResult> {
     if (lastDigestAt
         && nowMs - lastDigestAt.getTime() < MONITOR_DIGEST_INTERVAL_MS) {
-        return 0;
+        return { sent: 0, drained: true, hadPending: false };
     }
     const pending = await db.select().from(recallMonitorAlerts).where(and(
         eq(recallMonitorAlerts.level, 'possible'),
         isNull(recallMonitorAlerts.notifiedAt),
     )).limit(500);
-    if (pending.length === 0) return 0;
+    if (pending.length === 0) return { sent: 0, drained: true, hadPending: false };
     const byTenant = new Map<string, typeof pending>();
     for (const alert of pending) {
         const list = byTenant.get(alert.tenantId) ?? [];
@@ -87,38 +101,84 @@ export async function sendPossibleDigest(
     }
     let sent = 0;
     for (const [tenantId, alerts] of byTenant) {
-        const lines = alerts.slice(0, 10).map((a) =>
-            `- ${a.itemLabel} (inspection ${a.inspectionId}, item ${a.itemId})`);
-        sent += await notifyCompany(db, tenantId, null, {
-            type: 'equipment.recall_possible_digest',
-            title: `${alerts.length} possible recall${alerts.length === 1 ? '' : 's'} on delivered equipment`,
-            body: [
-                'Equipment in published reports may match a recall notice. '
-                + 'These are possible matches only — verify applicability '
-                + 'with the manufacturer before contacting clients.',
-                ...lines,
-                ...(alerts.length > 10 ? [`…and ${alerts.length - 10} more.`] : []),
-            ].join('\n'),
-            inspectionId: alerts[0].inspectionId,
-            metadata: {
-                alertIds: alerts.map((a) => a.id),
-                items: alerts.map((a) => ({
-                    inspectionId: a.inspectionId, sectionId: a.sectionId,
-                    itemId: a.itemId, itemLabel: a.itemLabel,
-                    recallId: a.recallId,
-                })),
-            },
-        }, nowMs);
-        for (const alert of alerts) {
-            await db.update(recallMonitorAlerts)
+        // Atomic claim: only rows still un-notified become ours.
+        const claimedIds: string[] = [];
+        for (let start = 0; start < alerts.length; start += 90) {
+            const claimed = await db.update(recallMonitorAlerts)
                 .set({ notifiedAt: new Date(nowMs) })
                 .where(and(
-                    eq(recallMonitorAlerts.id, alert.id),
                     eq(recallMonitorAlerts.tenantId, tenantId),
-                ));
+                    inArray(recallMonitorAlerts.id,
+                        alerts.slice(start, start + 90).map((a) => a.id)),
+                    isNull(recallMonitorAlerts.notifiedAt),
+                ))
+                .returning({ id: recallMonitorAlerts.id });
+            claimedIds.push(...claimed.map((row) => row.id));
+        }
+        const claimed = alerts.filter((a) => claimedIds.includes(a.id));
+        if (claimed.length === 0) continue;
+        const releaseClaim = async () => {
+            for (let start = 0; start < claimed.length; start += 90) {
+                await db.update(recallMonitorAlerts)
+                    .set({ notifiedAt: null })
+                    .where(and(
+                        eq(recallMonitorAlerts.tenantId, tenantId),
+                        inArray(recallMonitorAlerts.id,
+                            claimed.slice(start, start + 90).map((a) => a.id)),
+                        eq(recallMonitorAlerts.notifiedAt, new Date(nowMs)),
+                    ));
+            }
+        };
+        const lines = claimed.slice(0, 10).map((a) =>
+            `- ${a.itemLabel}${a.groupKey ? ` (${a.groupKey})` : ''}`
+            + `${a.unitId && a.unitId !== '_default' ? ` [unit ${a.unitId}]` : ''}`
+            + ` (inspection ${a.inspectionId}, item ${a.itemId})`);
+        let recipients: number;
+        try {
+            recipients = await notifyCompany(db, tenantId, null, {
+                type: 'equipment.recall_possible_digest',
+                title: `${claimed.length} possible recall${claimed.length === 1 ? '' : 's'} on delivered equipment`,
+                body: [
+                    'Equipment in published reports may match a recall notice. '
+                    + 'These are possible matches only — verify applicability '
+                    + 'with the manufacturer before contacting clients.',
+                    ...lines,
+                    ...(claimed.length > 10 ? [`…and ${claimed.length - 10} more.`] : []),
+                ].join('\n'),
+                inspectionId: claimed[0].inspectionId,
+                metadata: {
+                    alertIds: claimed.map((a) => a.id),
+                    items: claimed.map((a) => ({
+                        inspectionId: a.inspectionId, unitId: a.unitId,
+                        sectionId: a.sectionId, itemId: a.itemId,
+                        groupKey: a.groupKey, itemLabel: a.itemLabel,
+                        recallId: a.recallId,
+                    })),
+                },
+            }, nowMs);
+        } catch (err) {
+            await releaseClaim();
+            throw err;
+        }
+        if (recipients === 0) {
+            // Nobody to notify: leave the alerts pending for a later
+            // cycle instead of stamping them delivered.
+            await releaseClaim();
+        } else {
+            sent += recipients;
         }
     }
-    return sent;
+    const remaining = await db.select({ id: recallMonitorAlerts.id })
+        .from(recallMonitorAlerts).where(and(
+            eq(recallMonitorAlerts.level, 'possible'),
+            isNull(recallMonitorAlerts.notifiedAt),
+        )).limit(1);
+    // Zero-recipient tenants leave pending rows behind; that must not
+    // block the weekly timestamp (and every later sweep) forever —
+    // they retry next cycle. A full page with more behind it is the
+    // only not-drained case.
+    const drained = pending.length < 500 || remaining.length === 0;
+    return { sent, drained, hadPending: true };
 }
 
 export async function notifyRecallAlert(
@@ -127,8 +187,8 @@ export async function notifyRecallAlert(
     item: EquipmentItem,
     notice: { id: string; title: string; number: string | null; hazard: string | null; remedy: string | null; url: string | null },
     nowMs: number,
-): Promise<void> {
-    await notifyCompany(db, inspection.tenantId, inspection.inspectorId, {
+): Promise<number> {
+    return notifyCompany(db, inspection.tenantId, inspection.inspectorId, {
         type: 'equipment.recall_monitor',
         title: `Recall: ${item.brand} ${item.model} in a published report`,
         body: [

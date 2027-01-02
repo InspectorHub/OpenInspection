@@ -23,7 +23,7 @@ export async function recallCheckForInspection(
     db: AppDrizzle, tenantId: string, inspectionId: string,
     reportId?: string | null,
 ) {
-    const [{ row }, templateSnapshot] = await Promise.all([
+    const [{ row, report }, templateSnapshot] = await Promise.all([
         resolveAddressedResultsRow(db, tenantId, inspectionId, reportId),
         resolveAddressedTemplateSnapshot(db, tenantId, inspectionId, reportId),
     ]);
@@ -31,7 +31,7 @@ export async function recallCheckForInspection(
         ? extractEquipmentItems(templateSnapshot, row.data)
         : [];
     const readiness = await recallReadinessForInspection(
-        db, tenantId, inspectionId, items,
+        db, tenantId, inspectionId, items, report,
     );
     return {
         equipmentCount: readiness.equipmentCount,

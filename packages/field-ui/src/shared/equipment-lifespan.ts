@@ -74,7 +74,11 @@ export function lifespanReference(input: {
   asOfYear: number;
 }): LifespanReference | null {
   if (!input.equipmentType) return null;
-  const range = EQUIPMENT_LIFESPAN_YEARS[input.equipmentType];
+  // Own-property lookup: "constructor"/"__proto__" as a recorded type
+  // must not resolve through the prototype chain.
+  const range = Object.hasOwn(EQUIPMENT_LIFESPAN_YEARS, input.equipmentType)
+    ? EQUIPMENT_LIFESPAN_YEARS[input.equipmentType]
+    : undefined;
   if (!range) return null;
   const year = input.manufactureYear;
   const ageYears = year !== undefined && Number.isInteger(year)

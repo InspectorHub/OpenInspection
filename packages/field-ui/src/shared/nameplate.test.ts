@@ -234,10 +234,10 @@ describe("read cache lifecycle", () => {
   });
 
   it("incremental plan reads only new photos; up-to-date cache answers as-is", () => {
-    expect(planIncrementalRead(cache(), ["ph1", "ph2"]).upToDate).toBe(true);
+    expect(planIncrementalRead(cache(), ["ph1", "ph2"]))
+      .toEqual({ newPhotoIds: [], removedPhotoIds: [] });
     const plan = planIncrementalRead(cache(), ["ph1", "ph2", "ph3"]);
     expect(plan.newPhotoIds).toEqual(["ph3"]);
-    expect(plan.upToDate).toBe(false);
   });
 
   it("deleting a photo removes plates only it carried, and clears selection", () => {

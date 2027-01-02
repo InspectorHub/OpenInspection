@@ -1,7 +1,9 @@
 /**
  * The equipment recall library sync.
  *
- * Daily on the 03:00 slot, both deployment modes: a standalone operator's
+ * Probed on the 5-minute tick, both deployment modes: the due probe
+ * gates the daily cadence, and unfinished chunked work resumes on the
+ * next tick instead of waiting a day. A standalone operator's
  * inspectors check the same public CPSC notices as a hosted workspace, and
  * the library is per-deployment reference data either way.
  *
@@ -17,7 +19,7 @@
  * The probe is one state-row read. On a seeded deployment inside its daily
  * window it answers 0 and the job never reaches an invocation.
  */
-import { DAILY_03, TICK, db, type CronJob } from '../types';
+import { TICK, db, type CronJob } from '../types';
 import { recallSyncDue, runRecallSyncChunk, MAX_RECORDS_PER_CHUNK } from '../../lib/recall/sync';
 import {
     healthCanadaSyncDue, runHealthCanadaSyncChunk, HC_DETAILS_PER_CHUNK,
@@ -31,12 +33,15 @@ export const RECALL_SYNC_JOB_KEY = 'recall-sync';
 export const recallSyncJob: CronJob = {
     key: 'recall-sync',
     label: 'Sync the equipment recall library from CPSC',
-    trigger: DAILY_03,
+    trigger: TICK,
     modes: ['standalone', 'saas'],
     maxBatch: MAX_RECORDS_PER_CHUNK,
     probe: async (env) => (await recallSyncDue(db(env), Date.now())) ? 1 : 0,
     run: async (env) => {
         const result = await runRecallSyncChunk({ db: db(env) });
+        // A failed chunk must reach the queue consumer as a failure so
+        // it retries; returning a null cursor would ack the work away.
+        if (result.error) throw new Error(result.error);
         return {
             processed: result.processed,
             nextCursor: result.more ? 'continue' : null,
@@ -47,7 +52,7 @@ export const recallSyncJob: CronJob = {
 export const HEALTH_CANADA_SYNC_JOB_KEY = 'recall-sync-health-canada';
 
 /**
- * The Health Canada source, same daily slot and chunk discipline as CPSC:
+ * The Health Canada source, same tick probe and chunk discipline as CPSC:
  * byte-range slices of the open-data index, then a few detail pages per
  * invocation (server/lib/recall/health-canada-sync.ts). Its state row is
  * separate, so a Health Canada outage never blocks the CPSC pass.
@@ -55,12 +60,13 @@ export const HEALTH_CANADA_SYNC_JOB_KEY = 'recall-sync-health-canada';
 export const healthCanadaSyncJob: CronJob = {
     key: 'recall-sync-health-canada',
     label: 'Sync the equipment recall library from Health Canada',
-    trigger: DAILY_03,
+    trigger: TICK,
     modes: ['standalone', 'saas'],
     maxBatch: HC_DETAILS_PER_CHUNK,
     probe: async (env) => (await healthCanadaSyncDue(db(env), Date.now())) ? 1 : 0,
     run: async (env) => {
         const result = await runHealthCanadaSyncChunk({ db: db(env) });
+        if (result.error) throw new Error(result.error);
         return {
             processed: result.processed,
             nextCursor: result.more ? 'continue' : null,

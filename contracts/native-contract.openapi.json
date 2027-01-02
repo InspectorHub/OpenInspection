@@ -26145,17 +26145,26 @@
                   "items": {
                     "type": "object",
                     "properties": {
+                      "unitId": {
+                        "type": "string",
+                        "description": "Findings unit scope the equipment was recorded under."
+                      },
                       "sectionId": {
                         "type": "string"
                       },
                       "itemId": {
                         "type": "string"
                       },
+                      "group": {
+                        "type": "string",
+                        "description": "Equipment unit group within the item, when the item carries several units."
+                      },
                       "itemLabel": {
                         "type": "string"
                       }
                     },
                     "required": [
+                      "unitId",
                       "sectionId",
                       "itemId",
                       "itemLabel"

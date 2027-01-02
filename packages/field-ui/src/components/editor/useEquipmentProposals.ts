@@ -6,14 +6,14 @@
  * for the size ratchet; state and effects that are not proposal-shaped
  * stay in the group component.
  */
-import { useEffect, type RefObject } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 import type {
   EquipmentRecallNotice, EquipmentRecallResult,
 } from "../../data-source-types";
 import type { CustomDefect } from "../../shared/custom-defects";
 import {
   buildEquipmentComment, chooseEquipmentCategory,
-  equipmentCommentPrechecked,
+  equipmentCommentPrechecked, readEquipmentSession,
   type EquipmentCategoryLike, type EquipmentCheckSessionEntry,
 } from "./equipment-check-logic";
 import type { EquipmentCheckPanelProps } from "./equipment-check-types";
@@ -75,15 +75,37 @@ const proposalStateFor = (proposalTier: ProposalTier): ProposalState =>
           : {}),
       }
     : {});
+// Latest defects and removed notices, for async completions: a
+// not-a-match request resolving after the inspector edited the kept
+// comment (or removed another notice) must act on current state, not
+// the state captured when the request started.
+const customDefectsRef = useRef(customDefects);
+customDefectsRef.current = customDefects;
+const removedNoticeIds = useRef(new Set<string>());
+
 function storeProposalState(proposalTier: ProposalTier, patch: ProposalState) {
-  if (!entry) return;
-  const nextState = { ...proposalStateFor(proposalTier), ...patch };
+  // Merge into the latest session entry: a recheck may have stored a
+  // newer result/checkedDate since this closure captured `entry`, and
+  // writing the captured entry back would restore the old conclusion.
+  const latest = readEquipmentSession(sessionKey) ?? entry;
+  if (!latest) return;
+  const latestState = latest.proposalByTier?.[proposalTier]
+    ?? (proposalTier === latest.result.tier
+      ? {
+          ...(latest.commentId !== undefined ? { commentId: latest.commentId } : {}),
+          ...(latest.commentAdded !== undefined ? { commentAdded: latest.commentAdded } : {}),
+          ...(latest.commentDismissed !== undefined
+            ? { commentDismissed: latest.commentDismissed }
+            : {}),
+        }
+      : {});
+  const nextState = { ...latestState, ...patch };
   storeEntry(sessionKey, {
-    ...entry,
-    proposalByTier: { ...entry.proposalByTier, [proposalTier]: nextState },
+    ...latest,
+    proposalByTier: { ...latest.proposalByTier, [proposalTier]: nextState },
     // The legacy fields mirror the result tier's proposal, so a recheck
     // that changes tier still remembers each tier's state separately.
-    ...(proposalTier === entry.result.tier
+    ...(proposalTier === latest.result.tier
       ? {
           commentId: nextState.commentId,
           commentAdded: nextState.commentAdded,
@@ -105,6 +127,14 @@ const buildTierProposal = (
       notices: proposalTier === "none" ? [] : notices,
       dataAsOf: result.dataAsOf,
       checkedDate: entry.checkedDate,
+      ...(result.sources
+        ? {
+            sources: {
+              cpsc: result.sources.cpsc.available,
+              healthCanada: result.sources.healthCanada.available,
+            },
+          }
+        : {}),
       ...(proposalTier === "possible" && confirmedMadeByYear !== undefined
         ? { confirmedMadeByYear }
         : {}),
@@ -222,12 +252,17 @@ function syncTierComment(
 ) {
   const current = proposals.find((p) => p.tier === proposalTier);
   if (!current?.checked || !current.keptDefect || readOnly) return;
+  // Re-read the kept defect: edits or exclusion since this closure was
+  // built are the inspector's, and neither exclusion nor rewrite may
+  // overwrite them.
+  const keptNow = customDefectsRef.current.find((d) => d.id === current.keptDefect?.id);
+  if (!keptNow || keptNow.included === false) return;
+  if ((keptNow.comment ?? "") !== current.proposal.comment) return;
   if (remaining.length === 0) {
     applyProposalToggle(proposalTier, false);
     return;
   }
   if (!onUpdateCustomDefect || !entry || !result) return;
-  if ((current.keptDefect.comment ?? "") !== current.proposal.comment) return;
   const next = buildEquipmentComment({
     tier: proposalTier,
     brand,
@@ -236,16 +271,24 @@ function syncTierComment(
     notices: remaining,
     dataAsOf: result.dataAsOf,
     checkedDate: entry.checkedDate,
+    ...(result.sources
+      ? {
+          sources: {
+            cpsc: result.sources.cpsc.available,
+            healthCanada: result.sources.healthCanada.available,
+          },
+        }
+      : {}),
     ...(proposalTier === "possible" && confirmedYear !== undefined
       ? { confirmedMadeByYear: confirmedYear }
       : {}),
   });
   if (next.comment === current.proposal.comment) return;
   onUpdateCustomDefect({
-    id: current.keptDefect.id,
+    id: keptNow.id,
     title: next.title,
     comment: next.comment,
-    category: current.keptDefect.category,
+    category: keptNow.category,
     included: true,
   });
 }
@@ -267,16 +310,24 @@ async function reportNotMatch(notice: EquipmentRecallNotice) {
   // through its tier's proposal — and only that tier's: a definite
   // recall beside it keeps its comment exactly as it was.
   if (recorded) {
+    // Concurrent removals accumulate: each completion filters out every
+    // notice removed so far, never restoring another's.
+    removedNoticeIds.current.add(notice.id);
     const noticeTier = levelOf(notice) === "recall" ? "recall" : "possible";
     syncTierComment(
       noticeTier,
-      activeNotices.filter((n) => n.id !== notice.id && levelOf(n) === noticeTier),
+      activeNotices.filter(
+        (n) => !removedNoticeIds.current.has(n.id) && levelOf(n) === noticeTier,
+      ),
       confirmedMadeByYear,
     );
   }
 }
 
 function answerMadeAfter(notice: EquipmentRecallNotice, answer: MadeAfterAnswer) {
+  // Positive serial evidence stands: made-after does not dismiss a
+  // notice whose serial scope contains the recorded serial.
+  if (answer === "yes" && notice.serialInScope) return;
   setMadeAfter((prev) => ({ ...prev, [notice.id]: answer }));
   const remaining = activeNotices.filter(
     (n) => n.id !== notice.id && levelOf(n) === "possible",

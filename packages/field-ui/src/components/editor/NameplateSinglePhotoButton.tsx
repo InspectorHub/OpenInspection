@@ -6,6 +6,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@core/shared-ui";
 import { useFieldDataSource } from "../../context";
+import { useReadOnly } from "../../read-only";
+import { recognizeEquipmentAttributes } from "../../shared/equipment-attributes";
 import {
   enqueueNameplateRead, markQueueEntry, mergePlateReadings,
   nameplateEntryAvailability, queueEntriesToStart, queueNotice,
@@ -14,7 +16,8 @@ import {
 import { NameplateConfirmSheet } from "./NameplateConfirmSheet";
 import { provenanceFromPlan, type NameplateApplyPlan } from "./nameplate-sheet-logic";
 import {
-  executePlan, provenanceByItem, useRecallTierProbe,
+  executePlan, nameplateIdentityKey, provenanceByItem, queueByItem,
+  useRecallTierProbe,
   type NameplateIdentifyPanelProps,
 } from "./nameplate-panel-shared";
 import { m } from "../../i18n";
@@ -29,7 +32,7 @@ export function NameplateSinglePhotoButton(props: NameplateIdentifyPanelProps & 
   // photo when the host reuses this component.
   return (
     <NameplateSinglePhotoButtonInner
-      key={`${props.itemId}:${props.photoId}`}
+      key={`${nameplateIdentityKey(props)}:${props.photoId}`}
       {...props}
     />
   );
@@ -37,14 +40,27 @@ export function NameplateSinglePhotoButton(props: NameplateIdentifyPanelProps & 
 
 function NameplateSinglePhotoButtonInner(props: NameplateIdentifyPanelProps & { photoId: string }) {
   const dataSource = useFieldDataSource();
+  const readOnly = useReadOnly();
   const resource = dataSource.resources.nameplateIdentify;
+  const identityKey = nameplateIdentityKey(props);
   const [online, setOnline] = useState(() => dataSource.isOnline());
   useEffect(() => dataSource.onOnlineChange(setOnline), [dataSource]);
-  const [queue, setQueue] = useState<NameplateQueueEntry[]>([]);
+  const [queue, setQueueState] = useState<NameplateQueueEntry[]>(
+    () => queueByItem.get(identityKey) ?? [],
+  );
+  const setQueue = (update: (prev: NameplateQueueEntry[]) => NameplateQueueEntry[]) => {
+    setQueueState((prev) => {
+      const next = update(prev);
+      queueByItem.set(identityKey, next);
+      return next;
+    });
+  };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
   const [failureReason, setFailureReason] = useState<string | undefined>();
   const [plates, setPlates] = useState<PlateReading[] | undefined>();
+  const inFlight = useRef(false);
+  const draining = useRef(false);
   const availability = nameplateEntryAvailability({
     hasFillableAttributes: false,
     photoCount: Math.max(1, props.photos.length),
@@ -52,28 +68,25 @@ function NameplateSinglePhotoButtonInner(props: NameplateIdentifyPanelProps & { 
   });
   const recallTier = useRecallTierProbe(
     plates,
-    String(props.values[props.attributes.find((a) => a.id === "brand")?.id ?? ""] ?? ""),
+    recognizeEquipmentAttributes(props.attributes, props.values).values.brand ?? "",
   );
-  if (!resource || !availability.single.visible) return null;
-
   const confirm = (plan: NameplateApplyPlan, plate: PlateReading) =>
-    executePlan(props, plan).then((landed) => {
-      if (!landed) {
+    executePlan(props, plan).then(({ ok, appliedPlan }) => {
+      provenanceByItem.set(
+        identityKey,
+        provenanceFromPlan(appliedPlan, plate, provenanceByItem.get(identityKey)),
+      );
+      if (!ok) {
         setError(m.editor_nameplate_add_attributes_failed());
         return false;
       }
       setError(undefined);
-      provenanceByItem.set(
-        props.itemId,
-        provenanceFromPlan(plan, plate, provenanceByItem.get(props.itemId)),
-      );
       setPlates(undefined);
       return true;
     });
 
-  const inFlight = useRef(false);
-  const runSingle = async (): Promise<boolean> => {
-    if (!resource || inFlight.current) return false;
+  const runSingle = async (): Promise<"ok" | "vision_unsupported" | "failed"> => {
+    if (!resource || inFlight.current) return "failed";
     inFlight.current = true;
     setBusy(true);
     setError(undefined);
@@ -85,16 +98,22 @@ function NameplateSinglePhotoButtonInner(props: NameplateIdentifyPanelProps & { 
       });
       if (answer.ok) {
         setPlates(mergePlateReadings(answer.plates));
-        return true;
+        // A direct retry that lands clears the failed queue entry and
+        // its notice for this photo.
+        setQueue((prev) => prev.filter((entry) => !(
+          entry.itemKey === identityKey && entry.mode === "single"
+          && entry.photoIds.includes(props.photoId)
+        )));
+        return "ok";
       }
       if (answer.reason !== "vision_unsupported") {
         setError(answer.error || m.editor_nameplate_failed());
       }
       setFailureReason(answer.reason);
-      return false;
+      return answer.reason === "vision_unsupported" ? "vision_unsupported" : "failed";
     } catch (err) {
       setError(err instanceof Error && err.message ? err.message : m.editor_nameplate_failed());
-      return false;
+      return "failed";
     } finally {
       inFlight.current = false;
       setBusy(false);
@@ -103,7 +122,6 @@ function NameplateSinglePhotoButtonInner(props: NameplateIdentifyPanelProps & { 
 
   // Offline reads queue like the batch entry's and run when
   // connectivity returns; the finished sheet waits here.
-  const draining = useRef(false);
   useEffect(() => {
     if (!online || busy || draining.current) return;
     const toStart = queueEntriesToStart(queue);
@@ -113,11 +131,13 @@ function NameplateSinglePhotoButtonInner(props: NameplateIdentifyPanelProps & { 
       try {
         for (const entry of toStart) {
           setQueue((prev) => markQueueEntry(prev, entry.id, "reading"));
-          const landed = await runSingle();
-          setQueue((prev) => landed
+          const outcome = await runSingle();
+          setQueue((prev) => outcome === "ok"
             ? markQueueEntry(prev, entry.id, "ready")
-            : markQueueEntry(prev, entry.id, "failed",
-              m.editor_nameplate_failed()));
+            : outcome === "vision_unsupported"
+              ? prev.filter((candidate) => candidate.id !== entry.id)
+              : markQueueEntry(prev, entry.id, "failed",
+                m.editor_nameplate_failed()));
         }
       } finally {
         draining.current = false;
@@ -125,6 +145,10 @@ function NameplateSinglePhotoButtonInner(props: NameplateIdentifyPanelProps & { 
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [online, busy, queue]);
+
+  // Read-only hides the entry like the batch panel does, instead of
+  // offering a tap the resource wrapper then refuses.
+  if (!resource || !availability.single.visible || readOnly) return null;
 
   const queued = queue.find((entry) => entry.status !== "ready");
 
@@ -137,9 +161,14 @@ function NameplateSinglePhotoButtonInner(props: NameplateIdentifyPanelProps & { 
         className="min-h-11"
         onClick={() => {
           if (!online) {
+            // A queued re-read replaces what is on screen; the old
+            // plates and error must not sit beside the queued notice.
+            setPlates(undefined);
+            setError(undefined);
+            setFailureReason(undefined);
             setQueue((prev) => enqueueNameplateRead(prev, {
-              id: `np-single-${props.itemId}-${props.photoId}`,
-              itemKey: props.itemId,
+              id: `np-single-${identityKey}-${props.photoId}`,
+              itemKey: identityKey,
               photoIds: [props.photoId],
               mode: "single",
               queuedAt: new Date().toISOString(),
@@ -164,7 +193,7 @@ function NameplateSinglePhotoButtonInner(props: NameplateIdentifyPanelProps & { 
           itemLabel={props.itemLabel}
           attributes={props.attributes}
           values={props.values}
-          provenance={provenanceByItem.get(props.itemId)}
+          provenance={provenanceByItem.get(identityKey)}
           photoOrder={props.photos.map((photo) => photo.photoId)}
           recallTier={recallTier}
           addAttributesAvailable={Boolean(props.onAddAttributes)}

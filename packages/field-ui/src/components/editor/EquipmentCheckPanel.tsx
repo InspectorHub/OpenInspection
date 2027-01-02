@@ -54,7 +54,7 @@ export function EquipmentCheckPanel(props: EquipmentCheckPanelProps) {
       </h4>
       {shown.map((group) => (
         <EquipmentCheckGroup
-          key={`${props.inspectionId ?? ""}:${props.unitId ?? ""}:${props.sectionId ?? ""}:${props.itemId}:${group.unit ?? "_unit"}`}
+          key={JSON.stringify([props.inspectionId ?? "", props.reportId ?? "", props.unitId ?? "", props.sectionId ?? "", props.itemId, group.unit ?? "_unit"])}
           {...props}
           group={group}
           showUnitHeading={shown.length > 1 && Boolean(group.unit)}

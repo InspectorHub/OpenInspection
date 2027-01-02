@@ -89,7 +89,10 @@ export function encodeCommand(cmd: FieldCommand): EncodedCommand {
         case "save-structure-template":
             return cmd.mode === "new"
                 ? build("save-structure-template", { snapshot: JSON.stringify(cmd.snapshot), mode: "new", name: cmd.name })
-                : build("save-structure-template", { snapshot: JSON.stringify(cmd.snapshot), mode: "back", templateId: cmd.templateId });
+                : build("save-structure-template", {
+                    snapshot: JSON.stringify(cmd.snapshot), mode: "back", templateId: cmd.templateId,
+                    additive: cmd.additive ? JSON.stringify(cmd.additive) : undefined,
+                });
         case "add-statutory-instance":
             return build("add-statutory-instance", {
                 groupId: cmd.groupId,

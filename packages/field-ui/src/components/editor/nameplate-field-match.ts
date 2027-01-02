@@ -18,7 +18,7 @@ const FIELD_ALIASES: Record<SheetFieldKey, string[]> = {
   voltage: ["voltage", "volts"],
   refrigerant: ["refrigerant"],
   fdNumber: ["fd", "fdnumber"],
-  year: ["year", "yearmade", "manufactureyear", "yearmanufactured", "yearofmanufacture"],
+  year: ["year", "yearmade", "manufactureyear", "manufacturedyear", "yearmanufactured", "yearofmanufacture"],
   age: ["age"],
   manufactureDate: ["manufacturedate", "mfgdate", "datemanufactured", "manufactured"],
 };
@@ -83,9 +83,22 @@ const UNIT_SYNONYMS: Record<string, string[]> = {
  */
 export function unitMatchesPlate(unit: string | undefined, plate: PlateReading): boolean {
   if (!unit) return true;
-  const type = normalizeKey(plate.fields.equipmentType?.value ?? "");
+  const rawType = plate.fields.equipmentType?.value ?? "";
+  const type = normalizeKey(rawType);
   if (!type) return true;
+  const tokens = new Set(
+    rawType.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean),
+  );
   const accepted = UNIT_SYNONYMS[unit] ?? [unit];
-  return accepted.some((word) => type.includes(word) || word.includes(type));
+  return accepted.some((word) => {
+    if (type === word || tokens.has(word)) return true;
+    // Bounded substring: a short synonym ("ac") must never match inside
+    // an unrelated word ("furnace"), and a short type must not match
+    // inside a longer synonym either. Longer words may still match a
+    // compound type ("condenserunit" contains "condenser").
+    if (word.length >= 5 && type.includes(word)) return true;
+    if (type.length >= 5 && word.includes(type)) return true;
+    return false;
+  });
 }
 

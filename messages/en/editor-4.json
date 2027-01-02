@@ -293,6 +293,8 @@
   "editor_equipment_reason_serial_unknown": "The notice is limited to certain serial numbers. Add the serial number to decide.",
   "editor_equipment_reason_manufacture_year_unknown": "The notice covers units made through {year}; the manufacture year is not recorded.",
   "editor_equipment_reason_scope_undecidable": "The notice scope cannot be decided from the recorded fields. Verify with the manufacturer.",
+  "editor_equipment_reason_manufacture_out_of_scope": "This unit was made outside the manufacture period the notice covers.",
+  "editor_equipment_source_incomplete": "Recall data is incomplete: {source} notices have not been loaded yet, so this check searched only part of the library.",
   "editor_equipment_not_a_match": "Not a match?",
   "editor_equipment_not_a_match_thanks": "Thanks — recorded for review.",
   "editor_equipment_not_a_match_failed": "Could not record that. Try again.",
@@ -355,5 +357,5 @@
   "editor_nameplate_already_recorded": "Already recorded",
   "editor_nameplate_skipped_no_text_one": "Skipped {count} photo with no text on it.",
   "editor_nameplate_skipped_no_text_other": "Skipped {count} photos with no text on them.",
-  "editor_nameplate_no_text_manual": "No text was found on these photos, so there is no plate to read. Enter the brand, model and serial manually in the equipment fields above."
+  "editor_nameplate_no_text_manual": "No text was detected in these photos. Try a closer, clearer photo, or enter the brand, model and serial manually in the equipment fields above."
 }

@@ -19,9 +19,11 @@ import { extractSerialScope, type SerialScope } from './serial-scope';
 function decodeEntities(text: string): string {
     const named: Record<string, string> = {
         nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '"', apos: "'",
+        ndash: '–', mdash: '—', minus: '-', hellip: '…',
+        lsquo: '‘', rsquo: '’', ldquo: '“', rdquo: '”',
     };
     return text.replace(
-        /&(#\d+|#x[0-9a-f]+|nbsp|amp|lt|gt|quot|apos);/gi,
+        /&(#\d+|#x[0-9a-f]+|nbsp|amp|lt|gt|quot|apos|ndash|mdash|minus|hellip|lsquo|rsquo|ldquo|rdquo);/gi,
         (whole, body: string) => {
             if (body.startsWith('#')) {
                 const code = body[1] === 'x' || body[1] === 'X'
@@ -220,15 +222,32 @@ export function parseHcDetailHtml(html: string): HcDetailParse {
     }
 
     const proseScope = extractSerialScope(text);
+    // Prose outside the tables: a serial restriction stated there
+    // ("only serials beginning with 15") beside a serial column is a
+    // notice-wide remainder the per-model table cannot attribute, and
+    // manufacture windows stated there are not table-cell dates.
+    const outsideText = hcHtmlToText(
+        html.replace(/<table\b[^>]*>[\s\S]*?<\/table\s*>/gi, ' '),
+    );
+    const outsideScope = extractSerialScope(outsideText);
+    const outsideHasSerial = outsideScope.serialRanges.length > 0
+        || outsideScope.serialPrefixes.length > 0
+        || (outsideScope.serialPrefixRanges?.length ?? 0) > 0
+        || outsideScope.serialSuffixes.length > 0
+        || outsideScope.unparsedSerialScope;
+    const manufactureSource = tableModels > 0
+        && (outsideScope.manufactureFrom || outsideScope.manufactureTo
+            || outsideScope.manufactureWindows)
+        ? outsideScope : proseScope;
     const manufacture = {
-        manufactureFrom: proseScope.manufactureFrom,
-        manufactureTo: proseScope.manufactureTo,
-        ...(proseScope.manufactureWindows
-            ? { manufactureWindows: proseScope.manufactureWindows } : {}),
-        ...(proseScope.statedManufactureWindowCount
+        manufactureFrom: manufactureSource.manufactureFrom,
+        manufactureTo: manufactureSource.manufactureTo,
+        ...(manufactureSource.manufactureWindows
+            ? { manufactureWindows: manufactureSource.manufactureWindows } : {}),
+        ...(manufactureSource.statedManufactureWindowCount
             ? {
                 statedManufactureWindowCount:
-                    proseScope.statedManufactureWindowCount,
+                    manufactureSource.statedManufactureWindowCount,
             } : {}),
     };
     // When the table supplied the models and a serial column, the column
@@ -268,8 +287,9 @@ export function parseHcDetailHtml(html: string): HcDetailParse {
             serialSuffixes: [],
             ...manufacture,
             modelSerialScopes: perModel,
-            unrestricted: Object.values(perModel).every((s) => s.unrestricted),
-            unparsedSerialScope: unattributableSerial,
+            unrestricted: Object.values(perModel).every((s) => s.unrestricted)
+                && !outsideHasSerial,
+            unparsedSerialScope: unattributableSerial || outsideHasSerial,
         };
     } else if (tableModels > 0) {
         const proseHasSerial = proseScope.serialRanges.length > 0

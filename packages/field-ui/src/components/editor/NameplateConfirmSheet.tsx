@@ -116,7 +116,9 @@ export function NameplateConfirmSheet(props: NameplateConfirmSheetProps) {
   const [alsoOverrides, setAlsoOverrides] = useState<Record<string, boolean>>({});
   const [chosenYears, setChosenYears] = useState<Record<string, number>>({});
   const [addToTemplate, setAddToTemplate] = useState(NAMEPLATE_TEMPLATE_DEFAULT);
-  const [copied, setCopied] = useState(false);
+  // The copied payload itself: "Copied" shows only while the plate on
+  // screen still produces exactly that text.
+  const [copiedText, setCopiedText] = useState<string | undefined>();
   // Same-frame duplicate-submit latch: two taps in one frame meet the
   // ref before any render could disable the button.
   const confirming = useRef(false);
@@ -164,6 +166,7 @@ export function NameplateConfirmSheet(props: NameplateConfirmSheetProps) {
 
   const questions = uncertainCharacterQuestions(plate, {
     brand: sheet.resolvedBrand ?? "",
+    ...(sheet.brandSource ? { brandSource: sheet.brandSource } : {}),
     equipmentType: plate.fields.equipmentType?.value,
     ...(props.recallTier ? { recallTier: props.recallTier } : {}),
   });
@@ -182,7 +185,11 @@ export function NameplateConfirmSheet(props: NameplateConfirmSheetProps) {
   const chosenYearsForPlate: Record<string, number> = {};
   for (const row of sheet.fillRows) {
     const year = chosenYears[rowKey(row.id)];
-    if (year !== undefined) chosenYearsForPlate[row.id] = year;
+    // A year chosen before an uncertain-character answer changed the
+    // candidates is stale when the new candidates no longer offer it.
+    if (year !== undefined && (!row.yearChoices || row.yearChoices.includes(year))) {
+      chosenYearsForPlate[row.id] = year;
+    }
   }
   const showTemplateToggle = props.templateEligibility
     ? canAlsoAddToTemplate(props.templateEligibility)
@@ -373,10 +380,12 @@ export function NameplateConfirmSheet(props: NameplateConfirmSheetProps) {
           size="sm"
           className="min-h-11"
           onClick={() => {
-            void navigator.clipboard?.writeText(copyAllText(plate)).then(() => setCopied(true));
+            const text = copyAllText(plate);
+            void navigator.clipboard?.writeText(text).then(() => setCopiedText(text));
           }}
         >
-          {copied ? m.editor_nameplate_copied() : m.editor_nameplate_copy_all()}
+          {copiedText !== undefined && copiedText === copyAllText(plate)
+            ? m.editor_nameplate_copied() : m.editor_nameplate_copy_all()}
         </Button>
         <Button variant="link" size="sm" className="min-h-11" onClick={props.onCancel}>
           {m.editor_nameplate_cancel()}

@@ -209,6 +209,10 @@ export function uncertainCharacterQuestions(
   plate: PlateReading,
   options: {
     brand: string;
+    /** Where the resolved brand came from; brand variants are probed
+     *  only when it is the plate's own reading. Absent falls back to
+     *  comparing against the plate reading. */
+    brandSource?: BrandSource;
     equipmentType?: string;
     /** Recall tier for a variant, when the host can answer. */
     recallTier?: (variant: {
@@ -232,8 +236,12 @@ export function uncertainCharacterQuestions(
     ...(base.equipmentType ? { equipmentType: base.equipmentType } : {}),
   });
   const plateBrand = plate.fields.brand?.value.trim() ?? "";
-  const brandFromPlate = plateBrand !== ""
-    && plateBrand.toLowerCase() === options.brand.trim().toLowerCase();
+  // A typed override that happens to equal the plate reading is still
+  // the inspector's own brand: its uncertain characters decide nothing.
+  const brandFromPlate = options.brandSource
+    ? options.brandSource === "plate"
+    : plateBrand !== ""
+      && plateBrand.toLowerCase() === options.brand.trim().toLowerCase();
   const fields = ["brand", "model", "serial", "fdNumber", "equipmentType"] as const;
   for (const field of fields) {
     if (field === "brand" && !brandFromPlate) continue;

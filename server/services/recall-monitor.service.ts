@@ -35,7 +35,7 @@
  * enough.
  */
 import { and, asc, eq, gt, gte, isNull } from 'drizzle-orm';
-import { inspections } from '../lib/db/schema';
+import { inspections, reports } from '../lib/db/schema';
 import {
     recallMonitorAlerts, recallMonitorState,
 } from '../lib/db/schema/recall';
@@ -54,9 +54,14 @@ import {
 import { logger } from '../lib/logger';
 
 /** Published inspections scanned per invocation. */
-export const MONITOR_INSPECTIONS_PER_CHUNK = 10;
-/** Equipment items matched per invocation, across inspections. */
-const MONITOR_ITEMS_PER_CHUNK = 50;
+export const MONITOR_INSPECTIONS_PER_CHUNK = 5;
+/**
+ * Equipment items matched per invocation, across inspections. Each
+ * check is several index queries; with sync states preloaded once,
+ * 5 inspections (2 reads each) + 6 checks stays inside the free-tier
+ * subrequest budget with headroom for alert writes.
+ */
+const MONITOR_ITEMS_PER_CHUNK = 6;
 
 export interface MonitorChunkResult {
     inspectionsScanned: number;
@@ -103,11 +108,51 @@ export async function runRecallMonitorChunk(
     const cursor = state?.cursorInspectionId ?? null;
     const equipmentCursor = state?.cursorEquipmentKey ?? null;
     const freshSweep = cursor === null;
+    // Sync states read once per chunk and preloaded into every check.
+    const [cpscState, hcState] = await Promise.all([
+        readSyncState(db, 'cpsc'), readSyncState(db, 'health_canada'),
+    ]);
+    const syncStates = { cpsc: cpscState, healthCanada: hcState };
     // Stamp the library state this sweep answers from; a sync landing
     // after it makes the next probe due again.
     const sweepStamp = freshSweep
-        ? (await librarySyncStamp(db)) ?? nowMs
+        ? ([cpscState, hcState]
+            .filter((row) => row?.lastSuccessAt)
+            .map((row) => row!.updatedAt.getTime())
+            .reduce((max, ms) => Math.max(max, ms), 0) || nowMs)
         : null;
+
+    // Digest overflow drains between sweeps: a pending set larger than
+    // one page continues on the next tick instead of waiting a week,
+    // and the weekly timestamp advances only once fully drained. A
+    // page-sized pending set waits for the wrap digest below, after
+    // the scan — digesting first would send a possible-match digest
+    // for an alert this sweep promotes to definite.
+    if (freshSweep
+        && (!state?.lastDigestAt
+            || nowMs - state.lastDigestAt.getTime()
+                >= MONITOR_DIGEST_INTERVAL_MS)) {
+        const overflow = await db.select({ id: recallMonitorAlerts.id })
+            .from(recallMonitorAlerts).where(and(
+                eq(recallMonitorAlerts.level, 'possible'),
+                isNull(recallMonitorAlerts.notifiedAt),
+            )).limit(501);
+        if (overflow.length > 500) {
+            const digest = await sendPossibleDigest(
+                db, nowMs, state?.lastDigestAt ?? null,
+            );
+            await db.update(recallMonitorState).set({
+                lastRunAt: new Date(nowMs),
+                ...(digest.drained ? { lastDigestAt: new Date(nowMs) } : {}),
+                updatedAt: new Date(nowMs),
+            }).where(eq(recallMonitorState.id, 'default'));
+            return {
+                inspectionsScanned: 0, equipmentChecked: 0,
+                recallAlerts: 0, possibleAlerts: 0,
+                digestsSent: digest.sent, wrapped: false, more: true,
+            };
+        }
+    }
 
     const published = await db.select({
         id: inspections.id,
@@ -140,8 +185,17 @@ export async function runRecallMonitorChunk(
             resolveAddressedResultsRow(db, inspection.tenantId, inspection.id),
             resolveAddressedTemplateSnapshot(db, inspection.tenantId, inspection.id),
         ]);
-        if (!row) continue;
-        const items = extractEquipmentItems(templateSnapshot, row.data);
+        if (!row) {
+            // No results row: still advance past this inspection, or a
+            // page of them repeats forever at the same cursor.
+            nextCursor = inspection.id;
+            nextEquipmentCursor = null;
+            continue;
+        }
+        // Sorted by the resume key: template order is not key order,
+        // and the resume guard compares keys.
+        const items = extractEquipmentItems(templateSnapshot, row.data)
+            .sort((a, b) => equipmentItemKey(a).localeCompare(equipmentItemKey(b)));
         for (const item of items) {
             const key = equipmentItemKey(item);
             if (inspection.id === cursor && equipmentCursor
@@ -167,7 +221,7 @@ export async function runRecallMonitorChunk(
             equipmentChecked++;
             nextCursor = inspection.id;
             nextEquipmentCursor = key;
-            const result = await checkRecalls(db, item, nowMs);
+            const result = await checkRecalls(db, item, nowMs, syncStates);
             if (result.tier !== 'recall' && result.tier !== 'possible') continue;
             const groupKey = (item.group ?? '').trim().toLowerCase();
             for (const notice of result.notices) {
@@ -228,15 +282,41 @@ export async function runRecallMonitorChunk(
                 }
                 if (level === 'possible') { possibleAlerts++; continue; }
                 if (alert?.level === 'possible') {
+                    // Promotion clears the digest stamp: the definite
+                    // notification has not happened yet, and a failed
+                    // one must retry instead of reading as delivered.
                     await db.update(recallMonitorAlerts)
-                        .set({ level: 'recall' })
+                        .set({ level: 'recall', notifiedAt: null })
                         .where(and(eq(recallMonitorAlerts.id, alert.id), eq(recallMonitorAlerts.tenantId, inspection.tenantId)));
                 }
-                recallAlerts++;
-                await notifyRecallAlert(db, inspection, item, notice, nowMs);
-                await db.update(recallMonitorAlerts)
+                // Atomic claim before notifying: overlapping chunks
+                // cannot both deliver the same definite alert.
+                const claimed = await db.update(recallMonitorAlerts)
                     .set({ notifiedAt: new Date(nowMs) })
-                    .where(and(eq(recallMonitorAlerts.id, alertId!), eq(recallMonitorAlerts.tenantId, inspection.tenantId)));
+                    .where(and(
+                        eq(recallMonitorAlerts.id, alertId!),
+                        eq(recallMonitorAlerts.tenantId, inspection.tenantId),
+                        isNull(recallMonitorAlerts.notifiedAt),
+                    ))
+                    .returning({ id: recallMonitorAlerts.id });
+                if (claimed.length === 0) continue;
+                recallAlerts++;
+                const releaseClaim = () => db.update(recallMonitorAlerts)
+                    .set({ notifiedAt: null })
+                    .where(and(
+                        eq(recallMonitorAlerts.id, alertId!),
+                        eq(recallMonitorAlerts.tenantId, inspection.tenantId),
+                        eq(recallMonitorAlerts.notifiedAt, new Date(nowMs)),
+                    ));
+                try {
+                    const recipients = await notifyRecallAlert(
+                        db, inspection, item, notice, nowMs,
+                    );
+                    if (recipients === 0) await releaseClaim();
+                } catch (err) {
+                    await releaseClaim();
+                    throw err;
+                }
             }
         }
         if (!budgetExhausted) {
@@ -246,16 +326,18 @@ export async function runRecallMonitorChunk(
     }
 
     const wrapped = !budgetExhausted && published.length < limit;
-    const digestsSent = wrapped
+    const digest = wrapped
         ? await sendPossibleDigest(db, nowMs, state?.lastDigestAt ?? null)
-        : 0;
+        : { sent: 0, drained: true, hadPending: false };
+    const digestsSent = digest.sent;
     await db.update(recallMonitorState).set({
         cursorInspectionId: wrapped ? null : nextCursor,
         cursorEquipmentKey: wrapped ? null : nextEquipmentCursor,
         ...(sweepStamp !== null
             ? { librarySyncedAt: new Date(sweepStamp) } : {}),
         lastRunAt: new Date(nowMs),
-        ...(digestsSent > 0 ? { lastDigestAt: new Date(nowMs) } : {}),
+        ...(digest.hadPending && digest.drained
+            ? { lastDigestAt: new Date(nowMs) } : {}),
         updatedAt: new Date(nowMs),
     }).where(eq(recallMonitorState.id, 'default'));
 
@@ -293,6 +375,15 @@ export async function recallMonitorDue(db: AppDrizzle, nowMs: number): Promise<b
         && (!state?.lastDigestAt
             || nowMs - state.lastDigestAt.getTime() >= MONITOR_DIGEST_INTERVAL_MS)) {
         return true;
+    }
+    // A report published since the last sweep is monitored against
+    // the current library without waiting for the next sync.
+    if (state?.lastRunAt) {
+        const newlyPublished = await db.select({ id: reports.id })
+            .from(reports)
+            .where(gt(reports.publishedAt, state.lastRunAt))
+            .limit(1);
+        if (newlyPublished.length > 0) return true;
     }
     const stamp = await librarySyncStamp(db);
     const libraryMoved = state?.librarySyncedAt == null

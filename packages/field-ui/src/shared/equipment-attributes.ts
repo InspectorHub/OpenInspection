@@ -51,6 +51,7 @@ const ALIASES: Record<EquipmentField, string[][]> = {
     ["year"],
     ["year", "made"],
     ["manufacture", "year"],
+    ["manufactured", "year"],
     ["year", "manufactured"],
     ["year", "of", "manufacture"],
   ],

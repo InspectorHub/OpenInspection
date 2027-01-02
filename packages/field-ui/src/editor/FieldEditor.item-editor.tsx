@@ -225,7 +225,7 @@ export function EditorItemPane({ page }: { page: EditorPage }) {
    role: dataSource.session().role,
    online: dataSource.isOnline(),
    editable: canEditStructure,
-   isReinspection: Number(state.inspection.reinspectionRound ?? 1) > 1,
+   isReinspection: Number(state.inspection.reinspectionRound ?? 0) > 0,
    itemFromTemplate: Boolean(state.inspection.templateId),
   }}
   onCloneLast={handleCloneLast}
@@ -259,6 +259,7 @@ export function EditorItemPane({ page }: { page: EditorPage }) {
   onAttachRepairItem={caps.repairItems ? findings.attachRepairItem : undefined}
   onDetachRepairItem={caps.repairItems ? findings.detachRepairItem : undefined}
   inspectionId={String(state.inspection.id)}
+  reportId={data.reportId ?? undefined}
   coverKey={coverKey}
   onOpenPhoto={onOpenPhoto}
   onReorderPhotos={onReorderPhotos}

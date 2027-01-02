@@ -39,7 +39,11 @@ export function buildApplyPlan(input: {
   for (const row of input.fillRows) {
     if (!input.checkedFillIds.has(row.id)) continue;
     const chosen = input.chosenYears?.[row.id];
-    const raw = row.yearChoices ? (chosen ? String(chosen) : "") : row.newValue;
+    // A chosen year the current candidates no longer offer (an
+    // uncertain-character answer changed them) writes nothing.
+    const raw = row.yearChoices
+      ? (chosen && row.yearChoices.includes(chosen) ? String(chosen) : "")
+      : row.newValue;
     if (!raw) continue;
     const value = row.attributeType === "multi_select"
       ? [raw]

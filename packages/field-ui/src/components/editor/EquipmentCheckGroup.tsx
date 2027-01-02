@@ -22,17 +22,17 @@ import { EquipmentAgeView, EquipmentResultView, type MadeAfterAnswer } from "./E
 import {
   inferType, type EquipmentCheckPanelProps, type RecognizedGroup,
 } from "./equipment-check-types";
+import { buildEquipmentRecallInput } from "./equipment-check-input";
 import { useEquipmentAge } from "./useEquipmentAge";
 import { useEquipmentProposals } from "./useEquipmentProposals";
 import { m } from "../../i18n";
 
 const CHECK_TIMEOUT_MS = 10_000;
-
 export function EquipmentCheckGroup(
   props: EquipmentCheckPanelProps & { group: RecognizedGroup; showUnitHeading: boolean },
 ) {
   const {
-    inspectionId, unitId, sectionId, itemId, itemLabel, sectionTitle,
+    inspectionId, reportId, unitId, sectionId, itemId, itemLabel, sectionTitle,
     attributes, customDefects, defectCategories, categoryColor,
     onItemAttribute, onAddCustomDefect, onUpdateCustomDefect, onToggleCustomDefect,
     group, showUnitHeading,
@@ -43,7 +43,6 @@ export function EquipmentCheckGroup(
 
   const [online, setOnline] = useState(() => dataSource.isOnline());
   useEffect(() => dataSource.onOnlineChange(setOnline), [dataSource]);
-
   const recognized = group;
   const itemBrand = equipmentTextValue(recognized.values.brand);
   // A brand typed in the panel (missing, or correcting the item's) feeds
@@ -74,30 +73,15 @@ export function EquipmentCheckGroup(
     recognized, attributes, itemId, onItemAttribute, readOnly,
   });
 
-  const input: EquipmentRecallInput = {
-    brand,
-    model,
-    ...(serial ? { serial } : {}),
-    ...(equipmentType ? { equipmentType } : {}),
-    ...(knownManufactureYear !== undefined ? { manufactureYear: knownManufactureYear } : {}),
-    ...(fuel ? { fuel } : {}),
-    // Check-metadata context for publish readiness; the session key and
-    // input hash deliberately ignore it (identity is brand/model/serial).
-    ...(inspectionId && sectionId
-      ? {
-          context: {
-            inspectionId,
-            ...(unitId ? { unitId } : {}),
-            sectionId,
-            itemId,
-            ...(group.unit ? { group: group.unit } : {}),
-          },
-        }
-      : {}),
-  };
+  const input = buildEquipmentRecallInput({
+    brand, model, serial, equipmentType,
+    manufactureYear: knownManufactureYear, fuel,
+    inspectionId, reportId, unitId, sectionId, itemId,
+    groupUnit: group.unit,
+  });
   const sessionKey = equipmentSessionKey(
     inspectionId, unitId, sectionId,
-    group.unit ? `${itemId}:${group.unit}` : itemId, input,
+    group.unit ? `${itemId}:${group.unit}` : itemId, input, reportId,
   );
 
   const [localEntry, setLocalEntry] = useState<{
@@ -131,20 +115,26 @@ export function EquipmentCheckGroup(
   // Answers are session-scoped (equipment identity + input): an answer for
   // one unit must not hide the notice for another. Setters capture the key
   // at call time, so async completions land in their starting session.
-  const [answers, setAnswers] = useState<{
-    key: string;
+  // Answers are stored per session key: a stale async setter captured
+  // for one session updates only that session's answers and can never
+  // clear the current session's.
+  const [answersByKey, setAnswersByKey] = useState<Record<string, {
     madeAfter: Record<string, MadeAfterAnswer>;
     notMatch: Record<string, "recorded" | "failed" | "busy">;
-  }>({ key: sessionKey, madeAfter: {}, notMatch: {} });
-  const madeAfter = answers.key === sessionKey ? answers.madeAfter : {};
-  const notMatch = answers.key === sessionKey ? answers.notMatch : {};
+  }>>({});
+  const madeAfter = answersByKey[sessionKey]?.madeAfter ?? {};
+  const notMatch = answersByKey[sessionKey]?.notMatch ?? {};
   const setMadeAfter = (
     update: (prev: Record<string, MadeAfterAnswer>) => Record<string, MadeAfterAnswer>,
   ) => {
     const key = sessionKey;
-    setAnswers((prev) => prev.key === key
-      ? { ...prev, madeAfter: update(prev.madeAfter) }
-      : { key, madeAfter: update({}), notMatch: {} });
+    setAnswersByKey((prev) => ({
+      ...prev,
+      [key]: {
+        madeAfter: update(prev[key]?.madeAfter ?? {}),
+        notMatch: prev[key]?.notMatch ?? {},
+      },
+    }));
   };
   const setNotMatch = (
     update: (
@@ -152,9 +142,13 @@ export function EquipmentCheckGroup(
     ) => Record<string, "recorded" | "failed" | "busy">,
   ) => {
     const key = sessionKey;
-    setAnswers((prev) => prev.key === key
-      ? { ...prev, notMatch: update(prev.notMatch) }
-      : { key, madeAfter: {}, notMatch: update({}) });
+    setAnswersByKey((prev) => ({
+      ...prev,
+      [key]: {
+        madeAfter: prev[key]?.madeAfter ?? {},
+        notMatch: update(prev[key]?.notMatch ?? {}),
+      },
+    }));
   };
   // A legacy result without per-notice levels: a quiet tier's notices are
   // quiet, not possible findings.
@@ -167,7 +161,10 @@ export function EquipmentCheckGroup(
   // not-a-match) leaves its tier's proposal; the other tier is untouched.
   const activeNotices = findingNotices.filter(
     (notice) => notMatch[notice.id] !== "recorded"
-      && !(levelOf(notice) === "possible" && madeAfter[notice.id] === "yes"),
+      // A serial inside the notice's scope is positive evidence; a
+      // made-after answer does not dismiss that notice.
+      && !(levelOf(notice) === "possible" && madeAfter[notice.id] === "yes"
+        && !notice.serialInScope),
   );
   const confirmedMadeByYear = findingNotices
     .filter((notice) => madeAfter[notice.id] === "no" && notice.scopeEndYear)
@@ -237,6 +234,10 @@ export function EquipmentCheckGroup(
   }
 
   function setEquipmentType(type: string) {
+    // While a check is in flight the displayed result answers for the
+    // old type; changing the type now would present it as the new
+    // type's conclusion. The picker re-arms when the check lands.
+    if (inFlight.current) return;
     setTypeOverride(type);
     void runCheck({ ...input, equipmentType: type });
   }

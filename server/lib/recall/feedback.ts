@@ -14,10 +14,10 @@
  * the model here for its distinct-model list; the source is read off the
  * notice id's `<source>:` prefix, which is how library ids are built.
  */
-import { desc, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import {
     recallMatchFeedback, recalls,
-    type RecallMatchFeedbackRow, type RecallSource,
+    type RecallSource,
 } from '../db/schema/recall';
 import type { AppDrizzle } from '../route-helpers';
 import { normalizeModel } from './normalize';
@@ -37,60 +37,55 @@ function sourceOf(noticeId: string): RecallSource {
     return noticeId.startsWith('health_canada:') ? 'health_canada' : 'cpsc';
 }
 
-/**
- * Pure aggregation over feedback rows (newest first). `titles` maps
- * noticeId -> notice title for the rows the library still carries.
- */
-function summarizeNotAMatch(
-    rows: readonly RecallMatchFeedbackRow[],
-    titles: ReadonlyMap<string, string>,
-): NotAMatchSummaryRow[] {
-    const byNotice = new Map<string, NotAMatchSummaryRow & { modelSet: Set<string> }>();
-    for (const row of rows) {
-        let entry = byNotice.get(row.noticeId);
-        if (!entry) {
-            entry = {
-                recallId: row.noticeId,
-                source: sourceOf(row.noticeId),
-                title: titles.get(row.noticeId) ?? null,
-                dismissals: 0,
-                models: [],
-                modelSet: new Set(),
-                lastDismissedAt: row.createdAt.toISOString(),
-            };
-            byNotice.set(row.noticeId, entry);
-        }
-        entry.dismissals++;
-        entry.modelSet.add(normalizeModel(row.model));
-        if (row.createdAt.toISOString() > entry.lastDismissedAt) {
-            entry.lastDismissedAt = row.createdAt.toISOString();
-        }
-    }
-    return [...byNotice.values()]
-        .map(({ modelSet, ...entry }) => ({
-            ...entry, models: [...modelSet].sort(),
-        }))
-        .sort((a, b) => b.dismissals - a.dismissals
-            || b.lastDismissedAt.localeCompare(a.lastDismissedAt));
-}
-
 /** The tenant's feedback summary for the admin surface, newest activity first. */
 export async function notAMatchSummary(
     db: AppDrizzle, tenantId: string, limit = 500,
 ): Promise<NotAMatchSummaryRow[]> {
-    // Aggregate every row first, then cap the summary: limiting the row
-    // read would silently undercount dismissals once a workspace passes
-    // the cap, and the counts are the signal this surface exists for.
-    const rows = await db.select().from(recallMatchFeedback)
+    // Aggregate in SQL, capped at the summary limit: loading every
+    // feedback row to count in memory grows without bound, and the
+    // counts are the signal this surface exists for.
+    const aggregates = await db.select({
+        noticeId: recallMatchFeedback.noticeId,
+        dismissals: sql<number>`count(*)`,
+        lastDismissedAt: sql<number>`max(${recallMatchFeedback.createdAt})`,
+    }).from(recallMatchFeedback)
         .where(eq(recallMatchFeedback.tenantId, tenantId))
-        .orderBy(desc(recallMatchFeedback.createdAt));
-    const noticeIds = [...new Set(rows.map((r) => r.noticeId))];
+        .groupBy(recallMatchFeedback.noticeId)
+        .orderBy(
+            desc(sql`count(*)`),
+            desc(sql`max(${recallMatchFeedback.createdAt})`),
+        )
+        .limit(limit);
+    if (aggregates.length === 0) return [];
+    const noticeIds = aggregates.map((row) => row.noticeId);
     const titles = new Map<string, string>();
+    const modelsByNotice = new Map<string, Set<string>>();
     for (let start = 0; start < noticeIds.length; start += 90) {
+        const chunk = noticeIds.slice(start, start + 90);
         const notices = await db.select({ id: recalls.id, title: recalls.title })
             .from(recalls)
-            .where(inArray(recalls.id, noticeIds.slice(start, start + 90)));
+            .where(inArray(recalls.id, chunk));
         for (const notice of notices) titles.set(notice.id, notice.title);
+        const modelRows = await db.selectDistinct({
+            noticeId: recallMatchFeedback.noticeId,
+            model: recallMatchFeedback.model,
+        }).from(recallMatchFeedback)
+            .where(and(
+                eq(recallMatchFeedback.tenantId, tenantId),
+                inArray(recallMatchFeedback.noticeId, chunk),
+            ));
+        for (const row of modelRows) {
+            const set = modelsByNotice.get(row.noticeId) ?? new Set<string>();
+            set.add(normalizeModel(row.model));
+            modelsByNotice.set(row.noticeId, set);
+        }
     }
-    return summarizeNotAMatch(rows, titles).slice(0, limit);
+    return aggregates.map((row) => ({
+        recallId: row.noticeId,
+        source: sourceOf(row.noticeId),
+        title: titles.get(row.noticeId) ?? null,
+        dismissals: Number(row.dismissals),
+        models: [...(modelsByNotice.get(row.noticeId) ?? [])].sort(),
+        lastDismissedAt: new Date(Number(row.lastDismissedAt)).toISOString(),
+    }));
 }

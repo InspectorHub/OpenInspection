@@ -56,6 +56,8 @@ export const decodeAge = decodeSerialAge as unknown as (input: {
 
 export interface EquipmentCheckPanelProps {
   inspectionId?: string;
+  /** The report being edited; separates sibling reports' check state. */
+  reportId?: string;
   /** The unit scope findings are keyed by; null/undefined is the common scope. */
   unitId?: string | null;
   sectionId?: string;

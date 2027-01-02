@@ -293,6 +293,8 @@
   "editor_equipment_reason_serial_unknown": "El aviso se limita a ciertos números de serie. Agregue el número de serie para decidir.",
   "editor_equipment_reason_manufacture_year_unknown": "El aviso cubre unidades fabricadas hasta {year}; el año de fabricación no está registrado.",
   "editor_equipment_reason_scope_undecidable": "El alcance del aviso no puede decidirse con los campos registrados. Verifique con el fabricante.",
+  "editor_equipment_reason_manufacture_out_of_scope": "Este equipo se fabricó fuera del período de fabricación que cubre el aviso.",
+  "editor_equipment_source_incomplete": "Los datos de retiros están incompletos: los avisos de {source} aún no se han cargado, así que esta revisión buscó solo en parte de la biblioteca.",
   "editor_equipment_not_a_match": "¿No coincide?",
   "editor_equipment_not_a_match_thanks": "Gracias: registrado para revisión.",
   "editor_equipment_not_a_match_failed": "No se pudo registrar. Inténtelo de nuevo.",
@@ -355,5 +357,5 @@
   "editor_nameplate_already_recorded": "Ya registrado",
   "editor_nameplate_skipped_no_text_one": "Se omitió {count} foto sin texto.",
   "editor_nameplate_skipped_no_text_other": "Se omitieron {count} fotos sin texto.",
-  "editor_nameplate_no_text_manual": "No se encontró texto en estas fotos, así que no hay placa que leer. Ingrese la marca, el modelo y el número de serie manualmente en los campos del equipo."
+  "editor_nameplate_no_text_manual": "No se detectó texto en estas fotos. Pruebe con una foto más cercana y clara, o ingrese la marca, el modelo y el número de serie manualmente en los campos del equipo."
 }

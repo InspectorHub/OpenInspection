@@ -105,11 +105,15 @@ function confidence(value: unknown): NameplateConfidence {
 function parseField(value: unknown): NameplateFieldReading | undefined {
     if (!isRecord(value) || typeof value.value !== 'string' || !value.value.trim()) return undefined;
     const text = value.value.trim();
+    // Uncertain indexes address the value as sent, before trimming:
+    // shift by the leading whitespace the trim removed.
+    const leadingTrim = value.value.length - value.value.trimStart().length;
     const uncertain: NameplateUncertainCharacter[] = [];
     if (Array.isArray(value.uncertain)) {
         for (const raw of value.uncertain) {
             if (!isRecord(raw)) continue;
-            const index = typeof raw.index === 'number' ? Math.trunc(raw.index) : -1;
+            const index = typeof raw.index === 'number'
+                ? Math.trunc(raw.index) - leadingTrim : -1;
             if (index < 0 || index >= text.length) continue;
             // `read` is the character AT the index by definition; a
             // model answer naming a different character there is
@@ -180,7 +184,6 @@ export function parseNameplateReadResponse(
                 }
             }
         }
-        if (Object.keys(fields).length === 0 && extra.length === 0) continue;
         const photoNumbers = Array.isArray(raw.photoNumbers)
             ? raw.photoNumbers.filter((n): n is number => typeof n === 'number')
             : [];
@@ -206,6 +209,9 @@ export function parseNameplateReadResponse(
                 confidence: confidence(raw.printedDate.confidence),
             };
         }
+        // A printed-date-only plate is still a reading: the date is
+        // the harvest even when no field was legible.
+        if (Object.keys(fields).length === 0 && extra.length === 0 && !printedDate) continue;
         plates.push({
             // Stable within the read: identity across reads is the
             // merge rule (serial, else brand+model), not this id.

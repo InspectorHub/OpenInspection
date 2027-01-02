@@ -77,8 +77,23 @@ export function mergePlateReadings(plates: readonly PlateReading[]): PlateReadin
   const merged: PlateReading[] = [];
   for (const plate of plates) {
     const at = merged.findIndex((existing) => isSamePlate(existing, plate));
-    if (at === -1) merged.push(plate);
-    else merged[at] = mergeTwo(merged[at], plate);
+    if (at === -1) {
+      // Two distinct plates can arrive with the same reader-assigned id
+      // ("plate-1" from two reads); sheet lookup by id would then always
+      // find the first. A non-merged plate whose id is taken gets a
+      // unique suffix; a merged plate keeps the existing id.
+      if (merged.some((existing) => existing.plateId === plate.plateId)) {
+        let suffix = 2;
+        while (merged.some((existing) => existing.plateId === `${plate.plateId}-${suffix}`)) {
+          suffix++;
+        }
+        merged.push({ ...plate, plateId: `${plate.plateId}-${suffix}` });
+      } else {
+        merged.push(plate);
+      }
+    } else {
+      merged[at] = mergeTwo(merged[at], plate);
+    }
   }
   return merged;
 }
@@ -122,7 +137,19 @@ export function selectNameplatePhotos(
     return { photoIds: [options.singlePhotoId], skippedNoText: [], mode: "single" };
   }
   const limit = options.limit ?? NAMEPLATE_MAX_PHOTOS;
-  const newestFirst = [...candidates].sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0));
+  // Recency: createdAt when the host supplies it. When no candidate
+  // carries one (the photo strip has no timestamp), append order is the
+  // recency proxy — later in the list is newer — so the newest photos
+  // are read first instead of the oldest filling the batch.
+  const anyTimestamp = candidates.some((c) => c.createdAt !== undefined);
+  const newestFirst = candidates
+    .map((candidate, index) => ({
+      candidate,
+      recency: candidate.createdAt ?? (anyTimestamp ? 0 : index),
+      index,
+    }))
+    .sort((a, b) => b.recency - a.recency || b.index - a.index)
+    .map((row) => row.candidate);
   if (!options.prescreenAvailable) {
     const selected = newestFirst.slice(0, limit);
     return {
@@ -199,8 +226,6 @@ export interface IncrementalReadPlan {
   newPhotoIds: string[];
   /** Cached photos that no longer exist on the item. */
   removedPhotoIds: string[];
-  /** True when the cache answers as-is: no new or removed photos. */
-  upToDate: boolean;
 }
 
 export function planIncrementalRead(
@@ -214,7 +239,6 @@ export function planIncrementalRead(
   return {
     newPhotoIds,
     removedPhotoIds,
-    upToDate: Boolean(cache) && newPhotoIds.length === 0 && removedPhotoIds.length === 0,
   };
 }
 
@@ -285,6 +309,8 @@ export interface NameplateQueueEntry {
   photoIds: string[];
   /** 'single' for a one-photo read; absent reads as batch. */
   mode?: "batch" | "single";
+  /** Read again: replace the cache on success instead of merging. */
+  replace?: boolean;
   queuedAt: string;
   status: NameplateQueueStatus;
   error?: string;
@@ -296,9 +322,13 @@ export function enqueueNameplateRead(
   entries: readonly NameplateQueueEntry[],
   entry: Omit<NameplateQueueEntry, "status">,
 ): NameplateQueueEntry[] {
-  const key = (e: NameplateQueueEntry) => `${e.itemKey}|${e.mode ?? "batch"}|${[...e.photoIds].sort().join(",")}`;
+  const key = (e: NameplateQueueEntry) => `${e.itemKey}|${e.mode ?? "batch"}|${e.replace ? "replace" : "merge"}|${[...e.photoIds].sort().join(",")}`;
   const candidate: NameplateQueueEntry = { ...entry, status: "queued" };
-  if (entries.some((e) => key(e) === key(candidate) && e.status !== "failed")) {
+  // Only an in-flight request dedupes: a ready or failed entry for the
+  // same photo set is history, and re-queueing (Read again offline)
+  // must replace it rather than be swallowed by it.
+  if (entries.some((e) => key(e) === key(candidate)
+    && (e.status === "queued" || e.status === "reading"))) {
     return [...entries];
   }
   return [...entries.filter((e) => key(e) !== key(candidate)), candidate];

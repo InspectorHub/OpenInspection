@@ -81,7 +81,7 @@ export function ItemEditor({
  attachedRepairItems,
  onAttachRepairItem,
  onDetachRepairItem,
- inspectionId,
+ inspectionId, reportId,
  coverKey,
  onOpenPhoto,
  onReorderPhotos,
@@ -359,7 +359,7 @@ export function ItemEditor({
  />
  )}
 
- <ItemEquipmentPanels item={item} sectionTitle={sectionTitle} sectionId={sectionId} unitId={unitId} result={result} customDefects={customDefects} defectCategories={defectCategories} categoryColor={categoryColor} onItemAttribute={onItemAttribute} onAddCustomDefect={onAddCustomDefect} onUpdateCustomDefect={onUpdateCustomDefect} onToggleCustomDefect={onToggleCustomDefect} onAddAttributes={onAddAttributes} nameplateTemplateEligibility={nameplateTemplateEligibility} inspectionId={inspectionId} />
+ <ItemEquipmentPanels item={item} sectionTitle={sectionTitle} sectionId={sectionId} unitId={unitId} result={result} customDefects={customDefects} defectCategories={defectCategories} categoryColor={categoryColor} onItemAttribute={onItemAttribute} onAddCustomDefect={onAddCustomDefect} onUpdateCustomDefect={onUpdateCustomDefect} onToggleCustomDefect={onToggleCustomDefect} onAddAttributes={onAddAttributes} nameplateTemplateEligibility={nameplateTemplateEligibility} inspectionId={inspectionId} reportId={reportId} />
 
  {/* Clone last button */}
  {item.type === "rich" && onCloneLast && (

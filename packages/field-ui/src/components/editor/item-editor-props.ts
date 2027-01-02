@@ -164,6 +164,8 @@ export interface ItemEditorProps {
  onDetachRepairItem?: (itemId: string, recommendationId: string) => void;
  /** Task 8 — the inspection id; used to build per-photo thumbnail URLs. */
  inspectionId?: string;
+ /** The report being edited; separates sibling reports' equipment state. */
+ reportId?: string;
  /** Task 8 — the inspection's report-cover key, so the strip rings the cover thumb. */
  coverKey?: string | null;
  /** Task 8 — open the unified MediaViewer for this item at photo index `i`. */

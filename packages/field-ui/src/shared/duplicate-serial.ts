@@ -56,7 +56,11 @@ export function findDuplicateSerials(
   for (const item of items) {
     const serial = normalizeSerialForDuplicate(item.serial ?? "");
     if (serial.length < 4) continue;
-    const itemKey = `${item.unitId ?? "_default"}:${item.sectionId}:${item.itemId}:${(item.group ?? "").trim().toLowerCase()}:${serial}`;
+    // JSON array: ids containing separators cannot collide across scopes.
+    const itemKey = JSON.stringify([
+      item.unitId ?? "_default", item.sectionId, item.itemId,
+      (item.group ?? "").trim().toLowerCase(), serial,
+    ]);
     if (seenItemKeys.has(itemKey)) continue;
     seenItemKeys.add(itemKey);
     const group = bySerial.get(serial) ?? [];

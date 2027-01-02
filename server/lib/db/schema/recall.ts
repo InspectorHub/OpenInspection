@@ -229,6 +229,8 @@ export const recallCheckMetadata = sqliteTable('recall_check_metadata', {
     id: text('id').primaryKey(),
     tenantId: text('tenant_id').notNull(),
     inspectionId: text('inspection_id').notNull(),
+    /** Report the equipment sits in; '' for rows recorded before report identity. */
+    reportId: text('report_id').notNull().default(''),
     /** Unit scope findings are keyed by; `_default` is the common scope. */
     unitId: text('unit_id').notNull().default('_default'),
     sectionId: text('section_id').notNull(),
@@ -245,7 +247,7 @@ export const recallCheckMetadata = sqliteTable('recall_check_metadata', {
     updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
 }, (t) => [
     uniqueIndex('uq_recall_check_metadata_item')
-        .on(t.tenantId, t.inspectionId, t.unitId, t.sectionId, t.itemId, t.groupKey),
+        .on(t.tenantId, t.inspectionId, t.reportId, t.unitId, t.sectionId, t.itemId, t.groupKey),
     index('idx_recall_check_metadata_tenant_inspection').on(t.tenantId, t.inspectionId),
     index('idx_recall_check_metadata_tenant_id').on(t.tenantId, t.id),
 ]);

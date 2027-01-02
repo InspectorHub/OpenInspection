@@ -28,7 +28,7 @@ import {
 import { recalls, recallModels, recallManufacturers, type RecallRow } from '../db/schema/recall';
 import type { AppDrizzle } from '../route-helpers';
 import {
-    normalizeBrand, normalizeEquipmentType, normalizeFuel, normalizeModel,
+    normalizeBrand, normalizeEquipmentType, normalizeFuels, normalizeModel,
 } from './normalize';
 import { classifyNotice, type NoticeMatch, type NoticeReason } from './match-scope';
 import { readSyncState } from './sync';
@@ -73,6 +73,8 @@ export interface RecallNotice {
     reason?: NoticeReason;
     /** Last manufacture year the notice scope covers, when it states one. */
     scopeEndYear?: number;
+    /** The recorded serial falls inside the notice's serial scope. */
+    serialInScope?: boolean;
 }
 
 export interface RecallCheckResult {
@@ -82,6 +84,10 @@ export interface RecallCheckResult {
     /** Last success is over 3 days old: recall/possible still report, "none" must not be offered as a clean bill. */
     stale: boolean;
     notices: RecallNotice[];
+    sources: { // per-source coverage; a never-synced source held no data
+        cpsc: { available: boolean; dataAsOf: string | null };
+        healthCanada: { available: boolean; dataAsOf: string | null };
+    };
     /** Licence attribution when a Health Canada notice is in the answer; else null. */
     attribution: string | null;
 }
@@ -102,8 +108,15 @@ function prefixUpperBound(prefix: string): string {
     return `${prefix.slice(0, -1)}${String.fromCharCode(prefix.charCodeAt(prefix.length - 1) + 1)}`;
 }
 
+export interface RecallSyncStates {
+    cpsc: { lastSuccessAt: Date | null } | null;
+    healthCanada: { lastSuccessAt: Date | null } | null;
+}
+
 export async function checkRecalls(
     db: AppDrizzle, input: RecallCheckInput, nowMs: number,
+    // Monitor callers preload sync states instead of two reads per item.
+    preloaded?: RecallSyncStates,
 ): Promise<RecallCheckResult> {
     // The library has two sources now. The answer is unavailable only when
     // neither has ever synced; the data date is the OLDEST synced source's
@@ -111,27 +124,40 @@ export async function checkRecalls(
     // fresh CPSC one (and vice versa). A source that has never synced is
     // simply not part of the library yet — its absence limits scope, it
     // does not block the other source's answer.
-    const [cpscState, hcState] = await Promise.all([
-        readSyncState(db),
-        readSyncState(db, HEALTH_CANADA_SOURCE),
-    ]);
+    const [cpscState, hcState] = preloaded
+        ? [preloaded.cpsc, preloaded.healthCanada]
+        : await Promise.all([
+            readSyncState(db),
+            readSyncState(db, HEALTH_CANADA_SOURCE),
+        ]);
+    const sources = {
+        cpsc: {
+            available: Boolean(cpscState?.lastSuccessAt),
+            dataAsOf: cpscState?.lastSuccessAt?.toISOString() ?? null,
+        },
+        healthCanada: {
+            available: Boolean(hcState?.lastSuccessAt),
+            dataAsOf: hcState?.lastSuccessAt?.toISOString() ?? null,
+        },
+    };
     const syncedAt = [cpscState, hcState]
         .map((state) => state?.lastSuccessAt?.getTime() ?? null)
         .filter((ms): ms is number => ms !== null);
     if (syncedAt.length === 0) {
         return {
             tier: 'unavailable', dataAsOf: null, stale: false, notices: [],
-            attribution: null,
+            sources, attribution: null,
         };
     }
     const dataAsOfMs = Math.min(...syncedAt);
     const dataAsOf = new Date(dataAsOfMs).toISOString();
+    // Stale is the data's age only; incomplete coverage is in `sources`.
     const stale = nowMs - dataAsOfMs > STALE_AFTER_MS;
 
     const model = normalizeModel(input.model);
     const brand = normalizeBrand(input.brand);
     const equipmentType = normalizeEquipmentType(input.equipmentType);
-    const fuel = normalizeFuel(input.fuel);
+    const fuel = normalizeFuels(input.fuel);
 
     // match strength per recall id: model > model_family > brand.
     const strength = new Map<string, NoticeMatch>();
@@ -293,7 +319,7 @@ export async function checkRecalls(
     }
 
     if (strength.size === 0) {
-        return { tier: 'none', dataAsOf, stale, notices: [], attribution: null };
+        return { tier: 'none', dataAsOf, stale, notices: [], sources, attribution: null };
     }
 
     // Fetch the whole candidate union, with no date-based limit: the
@@ -336,7 +362,7 @@ export async function checkRecalls(
     // inspector to read — drop it. A Health Canada notice that classifies
     // MORE strongly (its serial scope decided what CPSC's could not), or
     // names a Canada-only model, stays: that is the source's whole value.
-    const deduped = await dedupeJointNotices(db, classified);
+    const deduped = await dedupeJointNotices(db, classified, model);
 
     const tier: RecallTier = deduped.some((c) => c.level === 'recall')
         ? 'recall'
@@ -361,7 +387,9 @@ export async function checkRecalls(
             level: c.level,
             ...(c.reason ? { reason: c.reason } : {}),
             ...(c.scopeEndYear ? { scopeEndYear: c.scopeEndYear } : {}),
+            ...(c.serialInScope ? { serialInScope: true } : {}),
         })),
+        sources,
         attribution: deduped.slice(0, MAX_NOTICES)
             .some((c) => c.row.source === HEALTH_CANADA_SOURCE)
             ? HEALTH_CANADA_ATTRIBUTION : null,

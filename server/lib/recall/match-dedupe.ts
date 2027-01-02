@@ -26,14 +26,16 @@ function isJointWithCpsc(rawJson: string | null): boolean {
 /**
  * Drop Health Canada notices that duplicate a CPSC notice already in the
  * answer. Suppression needs joint evidence, not just a shared model: the
- * HC record must say the recall was issued jointly with CPSC, the exact
- * model must agree, and the CPSC notice must be at least as strong. A
+ * HC record must say the recall was issued jointly with CPSC, the CPSC
+ * notice must cover the checked model itself (sharing a different model
+ * the HC notice also lists does not make it a duplicate for this plate),
+ * and the CPSC notice must be at least as strong. A
  * Canada-only recall of a model that also has a separate CPSC recall is
  * a different notice and stays. One extra indexed query over the
  * candidate union's model rows, only when both sources are present.
  */
 export async function dedupeJointNotices(
-    db: AppDrizzle, classified: Classified[],
+    db: AppDrizzle, classified: Classified[], checkedModel: string,
 ): Promise<Classified[]> {
     const hc = classified.filter((c) => c.row.source === HEALTH_CANADA_SOURCE);
     const cpsc = classified.filter((c) => c.row.source !== HEALTH_CANADA_SOURCE);
@@ -65,7 +67,13 @@ export async function dedupeJointNotices(
             if (levelRank[other.level as keyof typeof levelRank]
                 > levelRank[candidate.level as keyof typeof levelRank]) return false;
             const otherModels = modelsByRecall.get(other.row.id);
-            return !!otherModels && [...hcModels].some((m) => otherModels.has(m));
+            if (!otherModels) return false;
+            // With a checked model, only CPSC coverage of that model
+            // duplicates the HC notice; without one, fall back to any
+            // shared exact model.
+            return checkedModel
+                ? otherModels.has(checkedModel)
+                : [...hcModels].some((m) => otherModels.has(m));
         });
         return !duplicated;
     });

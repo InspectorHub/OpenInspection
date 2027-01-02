@@ -88,7 +88,6 @@ function decodePlate(value: unknown): PlateReading | null {
         if (!label || !text || !conf) return null;
         extra.push({ label, value: text, confidence: conf });
     }
-    if (Object.keys(fields).length === 0 && extra.length === 0) return null;
     let printedDate: PlateReading["printedDate"];
     if (value.printedDate !== undefined) {
         const raw = value.printedDate;
@@ -107,6 +106,8 @@ function decodePlate(value: unknown): PlateReading | null {
             confidence: conf,
         };
     }
+    // A printed-date-only plate is still a reading.
+    if (Object.keys(fields).length === 0 && extra.length === 0 && !printedDate) return null;
     return {
         plateId,
         photoIds: value.photoIds as string[],

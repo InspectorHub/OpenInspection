@@ -26,6 +26,7 @@ import {
     PROVIDER_REJECTED_MESSAGE,
 } from './providers/openai-compatible';
 import { logger } from '../logger';
+import { isAllowedAiBaseUrl } from './endpoint';
 
 /** Which input the workspace should look at. Closed, because the form renders
  *  the message against the matching control and has nowhere to put a fourth.
@@ -61,6 +62,12 @@ export interface AiConnectionInput {
 }
 
 export async function testAiConnection(input: AiConnectionInput): Promise<AiConnectionResult> {
+    if (!isAllowedAiBaseUrl(input.baseUrl)) {
+        return {
+            ok: false, field: 'baseUrl',
+            message: 'Use https, or http only for a local/private-network endpoint.',
+        };
+    }
     let res: Response;
     try {
         res = await fetch(chatCompletionsUrl(input.baseUrl), {
@@ -109,7 +116,7 @@ export async function testAiConnection(input: AiConnectionInput): Promise<AiConn
 /** A 1x1 transparent PNG. The probe image carries no inspection content;
  *  it exists only so the endpoint has to accept image input to answer. */
 const VISION_PROBE_PNG_BASE64 =
-    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII=';
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
 
 export type AiVisionProbeResult =
     | { ok: true }
@@ -130,6 +137,12 @@ export type AiVisionProbeResult =
  * a rejection, not dressed up as a capability verdict.
  */
 export async function testAiVisionCapability(input: AiConnectionInput): Promise<AiVisionProbeResult> {
+    if (!isAllowedAiBaseUrl(input.baseUrl)) {
+        return {
+            ok: false, reason: 'rejected',
+            message: 'Use https, or http only for a local/private-network endpoint.',
+        };
+    }
     let res: Response;
     try {
         res = await fetch(chatCompletionsUrl(input.baseUrl), {
@@ -164,7 +177,9 @@ export async function testAiVisionCapability(input: AiConnectionInput): Promise<
     // logged. The adapter's own classifiers decide, so the probe and a
     // real nameplate read read the same refusal the same way.
     const body = (await res.text().catch(() => '')).slice(0, 8192);
-    if (bodyRefusesImages(body)) {
+    // Only client-error statuses can carry a capability verdict; a
+    // 500/503 body mentioning images is an outage, not a refusal.
+    if ([400, 404, 415, 422].includes(res.status) && bodyRefusesImages(body)) {
         return {
             ok: false,
             reason: 'vision_unsupported',
