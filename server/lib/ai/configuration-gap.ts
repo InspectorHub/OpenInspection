@@ -40,6 +40,18 @@ export class AiUnknownModelError extends Error {
     }
 }
 
+/** Thrown by the adapter when a request carried images and the endpoint's
+ *  error body says the model cannot take image input. Typed so the caller
+ *  can tell the workspace to pick a vision-capable model instead of
+ *  reporting a generic failure. A bare 400 without that wording is not
+ *  this — it may be any other malformed request. */
+export class AiVisionUnsupportedError extends Error {
+    constructor(readonly model: string) {
+        super('The AI model does not accept image input.');
+        this.name = 'AiVisionUnsupportedError';
+    }
+}
+
 function refuse(message: string) {
     return Errors.AINotConfigured(message, AI_REFUSAL_REASON.NOT_CONFIGURED);
 }

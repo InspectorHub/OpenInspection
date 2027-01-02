@@ -65,7 +65,21 @@ export type AiOutputClassification =
      * nor a summary — it is a statement about what future findings will be
      * shaped like.
      */
-    | 'template_inference';
+    | 'template_inference'
+    /**
+     * Transcribing what a nameplate photo prints — brand, model, serial and
+     * the other ratings — into structured fields the inspector confirms
+     * before anything is written.
+     *
+     * Its own class because the INPUT is a photo of a client's property and
+     * the output asserts equipment identity that age decoding and recall
+     * matching then rely on. It is transcription, not interpretation: the
+     * model must copy characters, never infer a date or judge condition.
+     * Bring-your-own-key only — a photo goes to the provider the workspace
+     * itself chose, under the attestation it already made, and never to a
+     * platform-funded backend.
+     */
+    | 'nameplate_transcription';
 
 /** Why a classification is not available on a given credential source.
  *  Not exported: `capability-policy.ts` switches on the VALUES and translates
@@ -242,6 +256,22 @@ const POSTURE: Record<
         // with the deployment rather than in this table. Releasing the class
         // above does NOT release it here — these are two entries, and they are
         // separate so that turning one on cannot turn the other on by accident.
+        managed: { allowed: false, denial: 'source_not_offered' },
+    },
+    nameplate_transcription: {
+        byo: {
+            allowed: true,
+            requiresReview: true,
+            conditions: [
+                'must transcribe only what the plate prints: no inferred dates, no condition judgement, no rating',
+                'must copy model and serial character for character, flagging uncertain characters instead of guessing them',
+                'must not be written to the inspection until the inspector confirms each field',
+                'photos go only to the provider on the workspace own key, never to a platform-funded backend',
+            ],
+        },
+        // Managed is refused outright, not merely unreleased: sending
+        // property photos to a platform-chosen provider is a posture this
+        // product does not take, however complete that provider record is.
         managed: { allowed: false, denial: 'source_not_offered' },
     },
 };

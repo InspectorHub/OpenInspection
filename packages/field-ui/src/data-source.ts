@@ -11,6 +11,8 @@ import type {
   EquipmentRecallFeedbackInput,
   EquipmentRecallInput,
   EquipmentRecallResult,
+  NameplateIdentifyInput,
+  NameplateIdentifyResult,
   CommercialPresets,
   CompliancePanelData,
   CostItemsListing,
@@ -294,6 +296,13 @@ export interface FieldResources {
      */
     reportNotMatch?(input: EquipmentRecallFeedbackInput): Promise<boolean>;
   };
+  /**
+   * Nameplate reading from photos, on the workspace's own AI key (the
+   * host refuses any platform-funded path). Never rejects: failures
+   * answer `{ ok: false, error }`. Absent means the host cannot read
+   * plates and no Identify entry is offered.
+   */
+  nameplateIdentify?: { run(input: NameplateIdentifyInput): Promise<NameplateIdentifyResult> };
   /**
    * The pre-publish check. `check` never rejects: `null` means the host could not answer (a failed or
    * unreadable read), and the caller then goes on to the publish dialog rather than blocking on a flaky

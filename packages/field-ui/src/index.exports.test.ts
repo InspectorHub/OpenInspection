@@ -16,6 +16,7 @@ const VALUE_EXPORTS = [
   "FieldDataSourceProvider",
   "FieldEditor",
   "METADATA_PRESETS",
+  "NameplateSinglePhotoButton",
   "RELIANCE_TEMPLATES",
   "SERIAL_DECODE_RULES",
   "appendPendingPhoto",
@@ -61,7 +62,7 @@ function typeNamesInIndex(): string[] {
 describe("@inspectorhub/field-ui root entry", () => {
   it("exports exactly the listed values, and both counts are pinned", () => {
     const actual = Object.keys(api).sort();
-    expect([actual.length, VALUE_EXPORTS.length]).toEqual([29, 29]);
+    expect([actual.length, VALUE_EXPORTS.length]).toEqual([30, 30]);
     expect(actual).toEqual([...VALUE_EXPORTS].sort());
   });
 

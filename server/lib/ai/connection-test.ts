@@ -102,3 +102,80 @@ export async function testAiConnection(input: AiConnectionInput): Promise<AiConn
     });
     return { ok: false, field: 'baseUrl', message: 'That endpoint did not accept the request.' };
 }
+
+/** A 1x1 transparent PNG. The probe image carries no inspection content;
+ *  it exists only so the endpoint has to accept image input to answer. */
+const VISION_PROBE_PNG_BASE64 =
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII=';
+
+export type AiVisionProbeResult =
+    | { ok: true }
+    | {
+          ok: false;
+          reason: 'vision_unsupported' | 'unknown_model' | 'credentials' | 'unreachable' | 'rejected';
+          message: string;
+      };
+
+/**
+ * Whether the configured model accepts image input, probed against the
+ * submitted endpoint/model/key with the same content-parts shape a real
+ * nameplate read sends. A text-only model must fail HERE, with a sentence
+ * naming the fix, not mid-inspection with a generic error.
+ *
+ * Classification stays conservative: `vision_unsupported` only when the
+ * error body itself refuses image/vision input. A bare 400 is reported as
+ * a rejection, not dressed up as a capability verdict.
+ */
+export async function testAiVisionCapability(input: AiConnectionInput): Promise<AiVisionProbeResult> {
+    let res: Response;
+    try {
+        res = await fetch(chatCompletionsUrl(input.baseUrl), {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${input.apiKey}`,
+            },
+            body: JSON.stringify({
+                model: input.model,
+                messages: [{
+                    role: 'user',
+                    content: [
+                        { type: 'text', text: 'Reply with OK.' },
+                        {
+                            type: 'image_url',
+                            image_url: { url: `data:image/png;base64,${VISION_PROBE_PNG_BASE64}` },
+                        },
+                    ],
+                }],
+                max_tokens: 1,
+            }),
+        });
+    } catch {
+        return { ok: false, reason: 'unreachable', message: 'Could not reach that address.' };
+    }
+    if (res.ok) return { ok: true };
+    if (CREDENTIAL_STATUSES.has(res.status)) {
+        return { ok: false, reason: 'credentials', message: PROVIDER_REJECTED_MESSAGE };
+    }
+    const body = (await res.text().catch(() => '')).toLowerCase();
+    if (/(image|vision|multimodal|visual)/.test(body)
+        && /(not support|unsupported|does not accept|cannot|can't|invalid|only supports text|text.only)/.test(body)) {
+        return {
+            ok: false,
+            reason: 'vision_unsupported',
+            message: 'That model does not accept photos. Choose a vision-capable model to read nameplates.',
+        };
+    }
+    if (UNKNOWN_MODEL_STATUSES.has(res.status)) {
+        return {
+            ok: false,
+            reason: 'unknown_model',
+            message: 'The provider does not recognise that model id.',
+        };
+    }
+    logger.error('AI vision probe failed', {
+        status: res.status,
+        timestamp: new Date().toISOString(),
+    });
+    return { ok: false, reason: 'rejected', message: 'That endpoint did not accept the request.' };
+}

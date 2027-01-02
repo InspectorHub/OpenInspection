@@ -5,6 +5,7 @@ import { flattenItemTabs, replaceFragmentBeforeCaret } from "../../shared/commen
 import { CloneLastButton } from "./CloneLastButton"; import { DefectCameraButton } from "./DefectCameraButton";
 import { ItemAttributesPanel, type ItemAttributeValue } from "./ItemAttributesPanel";
 import { EquipmentCheckPanel } from "./EquipmentCheckPanel";
+import { NameplateIdentifyPanel } from "./NameplateIdentifyPanel";
 import { RatingButtonRow } from "./RatingButtonRow";
 import { LeaveDefectPrompt } from "./LeaveDefectPrompt";
 import type { CannedTabId, LibraryMatch } from "./CannedCommentTabs";
@@ -361,6 +362,8 @@ export function ItemEditor({
 
  {/* Equipment age decoding + recall check, under the attributes it reads and above the rating; renders itself off without recognised brand/model/serial fields. */}
  {item.attributes && item.attributes.length > 0 && <EquipmentCheckPanel inspectionId={inspectionId} unitId={unitId} sectionId={sectionId} itemId={item.id} itemLabel={item.label} sectionTitle={sectionTitle} attributes={item.attributes} values={(result.attributes as Record<string, ItemAttributeValue>) ?? {}} customDefects={customDefects} defectCategories={defectCategories} categoryColor={categoryColor} onItemAttribute={onItemAttribute} onAddCustomDefect={onAddCustomDefect} onToggleCustomDefect={onToggleCustomDefect} />}
+ {/* Nameplate reading entry: renders only when the host provides resources.nameplateIdentify (BYO key) and the item has equipment fields and photos. */}
+ {item.attributes && item.attributes.length > 0 && <NameplateIdentifyPanel itemId={item.id} itemLabel={item.label} attributes={item.attributes} values={(result.attributes as Record<string, ItemAttributeValue>) ?? {}} photos={((result.photos as StripPhoto[]) ?? []).filter((photo) => photo.mediaType !== "video").map((photo) => ({ photoId: photo.key }))} onItemAttribute={onItemAttribute ? (id, attributeId, value) => onItemAttribute(id, attributeId, value) : undefined} />}
 
  {/* Clone last button */}
  {item.type === "rich" && onCloneLast && (

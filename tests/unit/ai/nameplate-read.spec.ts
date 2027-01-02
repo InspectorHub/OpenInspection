@@ -1,0 +1,201 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import {
+    buildNameplateReadRequest,
+    parseNameplateReadResponse,
+    readNameplates,
+} from '../../../server/lib/ai/nameplate-read';
+import { OpenAiCompatibleProvider } from '../../../server/lib/ai/providers/openai-compatible';
+import { testAiVisionCapability } from '../../../server/lib/ai/connection-test';
+import { checkAiCapability } from '../../../server/lib/ai/capability-policy';
+import { AI_PHOTO_PROCESSING_DISCLOSURE } from '../../../server/lib/ai/byo-attestation';
+import type { AiProvider } from '../../../server/lib/ai/provider';
+
+const PHOTO = { photoId: 'p1', image: { mimeType: 'image/jpeg' as const, base64: 'aGVsbG8=' } };
+
+const PLATE_JSON = JSON.stringify({
+    plates: [{
+        photoNumbers: [1],
+        fields: {
+            brand: { value: 'Rheem', confidence: 'high' },
+            model: { value: 'PROG40', confidence: 'high' },
+            serial: {
+                value: 'Q231500123',
+                confidence: 'medium',
+                uncertain: [{ index: 1, read: '2', alternatives: ['Z'] }],
+            },
+        },
+        extra: [{ label: 'BTU', value: '40000', confidence: 'medium' }],
+        printedDate: { year: 2015, month: 3, raw: 'MFG 03/2015', confidence: 'high' },
+    }],
+});
+
+function stubProvider(text: string): AiProvider & { calls: unknown[] } {
+    const calls: unknown[] = [];
+    return {
+        id: 'test',
+        model: 'vision-model',
+        endpoint: 'https://example.test',
+        calls,
+        async complete(input) {
+            calls.push(input);
+            return { text };
+        },
+    };
+}
+
+describe('nameplate reading — BYO only', () => {
+    it('refuses the managed source without building a request', async () => {
+        const provider = stubProvider(PLATE_JSON);
+        const result = await readNameplates({
+            provider,
+            credentials: { source: 'managed', tenantKeyAttested: false },
+            photos: [PHOTO],
+        });
+        expect(result.ok).toBe(false);
+        if (!result.ok) expect(result.reason).toBe('not_offered');
+        expect(provider.calls).toHaveLength(0);
+    });
+
+    it('refuses an unattested tenant key', async () => {
+        const provider = stubProvider(PLATE_JSON);
+        const result = await readNameplates({
+            provider,
+            credentials: { source: 'byo', tenantKeyAttested: false },
+            photos: [PHOTO],
+        });
+        expect(result.ok).toBe(false);
+        expect(provider.calls).toHaveLength(0);
+    });
+
+    it('capability posture: byo allowed, managed refused', () => {
+        expect(checkAiCapability('nameplate_transcription', { source: 'byo', tenantKeyAttested: true }).allowed).toBe(true);
+        expect(checkAiCapability('nameplate_transcription', { source: 'managed', tenantKeyAttested: true }).allowed).toBe(false);
+    });
+
+    it('disclosure says photos go to the workspace own provider, never platform', () => {
+        expect(AI_PHOTO_PROCESSING_DISCLOSURE).toMatch(/your own key/);
+        expect(AI_PHOTO_PROCESSING_DISCLOSURE).toMatch(/never runs on a platform/);
+    });
+});
+
+describe('nameplate reading — request and parse', () => {
+    it('builds a vision request carrying the images in order', () => {
+        const request = buildNameplateReadRequest([PHOTO]);
+        expect(request.images).toEqual([PHOTO.image]);
+        expect(request.prompt).toMatch(/character for character/);
+        expect(request.temperature).toBe(0);
+    });
+
+    it('parses plates with uncertain characters and printed date', () => {
+        const plates = parseNameplateReadResponse(PLATE_JSON, ['p1']);
+        expect(plates).toHaveLength(1);
+        expect(plates[0].photoIds).toEqual(['p1']);
+        expect(plates[0].fields.serial?.uncertain).toEqual([
+            { index: 1, read: '2', alternatives: ['Z'] },
+        ]);
+        expect(plates[0].printedDate).toMatchObject({ year: 2015, month: 3 });
+    });
+
+    it('tolerates a markdown fence and drops out-of-range photo numbers', () => {
+        const plates = parseNameplateReadResponse('```json\n' + PLATE_JSON + '\n```', ['p1']);
+        expect(plates).toHaveLength(1);
+        const stray = parseNameplateReadResponse(
+            JSON.stringify({ plates: [{ photoNumbers: [9], fields: { brand: { value: 'GE', confidence: 'high' } } }] }),
+            ['p1'],
+        );
+        expect(stray[0].photoIds).toEqual(['p1']);
+    });
+
+    it('non-JSON is an error, not an empty read', () => {
+        expect(() => parseNameplateReadResponse('sorry, blurry', ['p1'])).toThrow(/unreadable/);
+    });
+
+    it('empty plates answer is the no-plate result, with retake guidance', async () => {
+        const result = await readNameplates({
+            provider: stubProvider('{"plates":[]}'),
+            credentials: { source: 'byo', tenantKeyAttested: true },
+            photos: [PHOTO],
+        });
+        expect(result).toMatchObject({ ok: false, reason: 'no_plate' });
+        if (!result.ok) expect(result.message).toMatch(/closer, clearer/);
+    });
+});
+
+describe('vision wire shape (Gemini and OpenAI-compatible share the adapter)', () => {
+    let fetchMock: ReturnType<typeof vi.fn>;
+    beforeEach(() => {
+        fetchMock = vi.fn();
+        vi.stubGlobal('fetch', fetchMock);
+    });
+    afterEach(() => vi.unstubAllGlobals());
+
+    const ok = () => new Response(
+        JSON.stringify({ choices: [{ message: { content: 'ok' } }] }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+    );
+
+    it('sends image_url data URIs beside the text on the Gemini compat endpoint', async () => {
+        fetchMock.mockResolvedValue(ok());
+        const provider = new OpenAiCompatibleProvider({
+            apiKey: 'k',
+            model: 'gemini-x',
+            baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai/',
+        });
+        await provider.complete({ prompt: 'read', images: [PHOTO.image] });
+        const body = JSON.parse(fetchMock.mock.calls[0][1].body as string);
+        expect(body.messages[0].content).toEqual([
+            { type: 'text', text: 'read' },
+            { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,aGVsbG8=' } },
+        ]);
+    });
+
+    it('text-only requests keep the plain string content', async () => {
+        fetchMock.mockResolvedValue(ok());
+        const provider = new OpenAiCompatibleProvider({
+            apiKey: 'k', model: 'm', baseUrl: 'https://api.example.test/v1',
+        });
+        await provider.complete({ prompt: 'hello' });
+        const body = JSON.parse(fetchMock.mock.calls[0][1].body as string);
+        expect(body.messages[0].content).toBe('hello');
+    });
+
+    it('a body refusing image input is vision_unsupported, not unknown model', async () => {
+        fetchMock.mockResolvedValue(new Response(
+            JSON.stringify({ error: { message: 'This model does not support image input' } }),
+            { status: 400 },
+        ));
+        const provider = new OpenAiCompatibleProvider({
+            apiKey: 'k', model: 'text-only', baseUrl: 'https://api.example.test/v1',
+        });
+        const result = await readNameplates({
+            provider,
+            credentials: { source: 'byo', tenantKeyAttested: true },
+            photos: [PHOTO],
+        });
+        expect(result).toMatchObject({ ok: false, reason: 'vision_unsupported' });
+    });
+
+    it('vision probe: ok, unsupported, and unknown model are distinct', async () => {
+        const input = { baseUrl: 'https://api.example.test/v1', model: 'm', apiKey: 'k' };
+        fetchMock.mockResolvedValue(ok());
+        expect(await testAiVisionCapability(input)).toEqual({ ok: true });
+        const probeBody = JSON.parse(fetchMock.mock.calls[0][1].body as string);
+        expect(probeBody.messages[0].content[1].type).toBe('image_url');
+
+        fetchMock.mockResolvedValue(new Response(
+            JSON.stringify({ error: { message: 'image input is not supported by this model' } }),
+            { status: 400 },
+        ));
+        expect(await testAiVisionCapability(input)).toMatchObject({
+            ok: false, reason: 'vision_unsupported',
+        });
+
+        fetchMock.mockResolvedValue(new Response(
+            JSON.stringify({ error: { message: 'nope' } }),
+            { status: 404 },
+        ));
+        expect(await testAiVisionCapability(input)).toMatchObject({
+            ok: false, reason: 'unknown_model',
+        });
+    });
+});

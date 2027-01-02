@@ -333,6 +333,7 @@
   "settings_ai_key_hint": "The key for the endpoint above. It is stored encrypted and never shown again.",
   "settings_ai_key_valid": "Connected — key is valid",
   "settings_ai_terms_disclosure": "Your AI provider’s terms depend on your provider account and its service tier. Some tiers allow the provider to use submitted content to improve its models and to have it reviewed by people; other tiers do not. The service tier belongs to the billing project behind your key and is not visible to this application.",
+  "settings_ai_photo_disclosure": "Reading a nameplate from a photo sends that photo to the AI provider on your own key, under the same provider terms and service tier as your other AI use. It never runs on a platform-provided key. Nothing read from a photo is saved to an inspection until you confirm it.",
   "settings_ai_attest_heading": "Before saving a key, confirm:",
   "settings_ai_attest_reviewed": "I have reviewed my AI provider’s terms.",
   "settings_ai_attest_tier": "The service tier on my account permits my intended use.",

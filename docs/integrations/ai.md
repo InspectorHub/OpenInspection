@@ -127,6 +127,19 @@ chooses, a probe of anything else would go green while every real call failed.
 The result names which field to fix, and never contains the provider's own
 response body.
 
+## Nameplate reading from photos
+
+Reading an equipment data plate from a photo is the one capability that
+sends images. It runs **only on a company's own key** — a
+platform-provided key is refused before any request is built — and only
+with a vision-capable model; a text-only model fails with a sentence
+naming the fix. The model transcribes what the plate prints (brand,
+model, serial, ratings, printed manufacture date, per-field confidence,
+uncertain characters); nothing is written to the inspection until the
+inspector confirms each field in the confirmation sheet. The settings
+panel discloses that photos go to the company's own provider under the
+same terms and tier as its other AI use.
+
 ## Where the code lives
 
 - `server/lib/ai/resolve-provider.ts` — which credential, endpoint and model, per call
@@ -136,6 +149,7 @@ response body.
 - `server/lib/ai/capability-policy.ts` — what a tier may use
 - `server/lib/ai/metering.ts` — the two meters above
 - `server/lib/ai/output-classification.ts` — gated by `gate -- ai-classification`
+- `server/lib/ai/nameplate-read.ts` — nameplate transcription prompt, parser and BYO gate
 
 ## Related
 

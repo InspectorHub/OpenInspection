@@ -127,6 +127,13 @@ export function AiFeaturesPanel({ geminiConfigured, aiEnabled, courtesyTranslati
         <p className="text-[12px] text-ih-fg-3 leading-relaxed">
           {m.settings_ai_terms_disclosure()}
         </p>
+        {/* Photo processing is a disclosure, not a fourth attestation
+            statement: the three statements below already cover inspection
+            content going to this provider, and a fourth would silently
+            un-attest keys confirmed against the current wording. */}
+        <p className="text-[12px] text-ih-fg-3 leading-relaxed">
+          {m.settings_ai_photo_disclosure()}
+        </p>
         <fieldset className="space-y-2">
           <legend className="text-[11px] font-semibold text-ih-fg-2 mb-1">
             {m.settings_ai_attest_heading()}

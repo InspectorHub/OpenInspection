@@ -333,6 +333,7 @@
   "settings_ai_key_hint": "La clave del punto de conexión anterior. Se almacena cifrada y no se vuelve a mostrar.",
   "settings_ai_key_valid": "Conectado — la clave es válida",
   "settings_ai_terms_disclosure": "Los términos de su proveedor de IA dependen de su cuenta de proveedor y de su nivel de servicio. Algunos niveles permiten que el proveedor use el contenido enviado para mejorar sus modelos y que personas lo revisen; otros niveles no. El nivel de servicio pertenece al proyecto de facturación asociado a su clave y no es visible para esta aplicación.",
+  "settings_ai_photo_disclosure": "Leer una placa desde una foto envía esa foto al proveedor de IA de su propia clave, bajo los mismos términos y nivel de servicio que el resto de su uso de IA. Nunca se ejecuta con una clave de la plataforma. Nada de lo leído de una foto se guarda en una inspección hasta que usted lo confirme.",
   "settings_ai_attest_heading": "Antes de guardar una clave, confirme:",
   "settings_ai_attest_reviewed": "He revisado los términos de mi proveedor de IA.",
   "settings_ai_attest_tier": "El nivel de servicio de mi cuenta permite el uso que pretendo darle.",

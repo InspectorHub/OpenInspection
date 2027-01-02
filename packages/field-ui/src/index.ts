@@ -105,6 +105,14 @@ export { inferEquipmentType, recognizeEquipmentAttributes } from './shared/equip
 export type { EquipmentAttributeGroup, EquipmentAttributes, EquipmentField, EquipmentType } from './shared/equipment-attributes';
 export { decodeSerialAge, SERIAL_DECODE_RULES } from './shared/serial-decode';
 export type { SerialDecodeCandidate, SerialDecodeInput, SerialDecodeResult, SerialDecodeRule, SerialRuleSourceTier } from './shared/serial-decode';
+// Nameplate reading: the single-photo entry a host mounts in its photo
+// viewer, plus the reading types its resource answers with. The batch
+// entry and confirmation sheet are editor-internal.
+export { NameplateSinglePhotoButton } from './components/editor/NameplateIdentifyPanel';
+export type {
+  PlateReading, NameplateFieldReading, NameplateFieldKey, NameplateConfidence,
+  UncertainCharacter, PrintedManufactureDate, NameplatePhotoCandidate,
+} from './shared/nameplate';
 export { RELIANCE_TEMPLATES } from './shared/pca-reliance-text';
 export { METADATA_PRESETS } from './shared/commercial-subtypes';
 export { DEFAULT_INSPECTION_PREFS } from './hooks/useInspectionPrefs';

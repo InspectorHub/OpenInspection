@@ -173,3 +173,25 @@ export type EquipmentRecallResult =
     }
   | { ok: false; error: string };
 
+
+/**
+ * One nameplate read request: the item and the photos the host should
+ * send to the workspace's own AI provider. Photo bytes never travel
+ * through the field package; the host resolves ids to media it owns.
+ */
+export interface NameplateIdentifyInput {
+  itemId: string;
+  photoIds: string[];
+  /** 'batch' reads the item's selected photos; 'single' exactly one. */
+  mode: 'batch' | 'single';
+}
+
+/**
+ * What a nameplate read answers. `plates` are transcriptions for the
+ * confirmation sheet, never writes. Failures answer a sentence the
+ * panel shows inline (no plate readable, model without vision, AI not
+ * configured on the workspace's own key).
+ */
+export type NameplateIdentifyResult =
+  | { ok: true; plates: import('./shared/nameplate').PlateReading[]; readAt: string }
+  | { ok: false; error: string };
