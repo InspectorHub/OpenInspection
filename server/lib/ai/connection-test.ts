@@ -180,3 +180,33 @@ export async function testAiVisionCapability(input: AiConnectionInput): Promise<
     });
     return { ok: false, reason: 'rejected', message: 'That endpoint did not accept the request.' };
 }
+
+/** The combined outcome of one "Test connection" press: the text probe, and
+ *  — only when it passed — the vision probe that followed it. */
+export type AiTestOutcome =
+    | { ok: false; field: AiConnectionField; message: string }
+    | { ok: true; vision: { model: string } & AiVisionProbeResult };
+
+/**
+ * What one test press records in the persisted history.
+ *
+ * The history row is the status a workspace reads after a reload, so it must
+ * answer for the WHOLE press, not just its first half: recording the text
+ * probe alone left a green "Connected" standing over a vision model that had
+ * just refused photos, and the failure the button had shown inline vanished
+ * on reload. A vision failure therefore records `ok: false` with the vision
+ * reason in the detail. The detail names the field/reason/model only — never
+ * the provider's words, and never the key.
+ */
+export function aiTestHistoryEntry(outcome: AiTestOutcome): { ok: boolean; detail: string } {
+    if (!outcome.ok) {
+        return { ok: false, detail: `AI endpoint test failed on: ${outcome.field}.` };
+    }
+    if (!outcome.vision.ok) {
+        return {
+            ok: false,
+            detail: `AI vision test failed on ${outcome.vision.model}: ${outcome.vision.reason}.`,
+        };
+    }
+    return { ok: true, detail: 'AI endpoint and vision model accepted a test completion.' };
+}

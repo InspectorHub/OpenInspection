@@ -5,7 +5,7 @@ import { getDrizzle } from '../lib/route-helpers';
 import { withMcpMetadata } from '../lib/route-metadata-standards';
 import { requireRole } from '../lib/middleware/rbac';
 import { AiConfigBodySchema, AiConnectionTestBodySchema, AiConnectionTestResultSchema } from '../lib/validations/integrations.schema';
-import { testAiConnection, testAiVisionCapability } from '../lib/ai/connection-test';
+import { aiTestHistoryEntry, testAiConnection, testAiVisionCapability } from '../lib/ai/connection-test';
 import { aiConfigGap, changesOnlyCourtesyTranslation, keyForProbe, readAiConfig, saveAiConfig } from '../lib/ai/config-write';
 import { loadTenantEmailConfig } from '../lib/email/build-email-service';
 import { recordIntegrationTest } from '../lib/integration-test-results';
@@ -118,13 +118,13 @@ app.openapi(aiTestRoute, async (c) => {
     // engine no longer has one. Renaming it is its own pass across the
     // schema enum, the service and the settings UI.
     //
-    // `detail` carries the FIELD that failed — never the message shown to
-    // the workspace, and never the provider's own words.
+    // The history row answers for the whole press — text AND vision — via
+    // aiTestHistoryEntry; recording the text probe alone left a green
+    // "Connected" over a vision failure once the page reloaded.
+    const history = aiTestHistoryEntry(result);
     await recordIntegrationTest(getDrizzle(c), {
-        tenantId, testedByUserId: uid, target: 'gemini', ok: result.ok,
-        detail: result.ok
-            ? 'AI endpoint accepted a test completion.'
-            : `AI endpoint test failed on: ${result.field}.`,
+        tenantId, testedByUserId: uid, target: 'gemini', ok: history.ok,
+        detail: history.detail,
     });
     return c.json({ success: true as const, data: result }, 200);
 });

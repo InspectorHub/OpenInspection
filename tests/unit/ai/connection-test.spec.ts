@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { testAiConnection } from '../../../server/lib/ai/connection-test';
+import { aiTestHistoryEntry, testAiConnection } from '../../../server/lib/ai/connection-test';
 import { OpenAiCompatibleProvider, PROVIDER_REJECTED_MESSAGE } from '../../../server/lib/ai/providers/openai-compatible';
 
 let fetchMock: ReturnType<typeof vi.fn>;
@@ -115,5 +115,31 @@ describe('AI connection test — which field it blames', () => {
         fetchMock.mockResolvedValue(new Response('no', { status: 401 }));
         const r = await testAiConnection({ ...input, apiKey: 'sk-secret-value' });
         expect(JSON.stringify(r)).not.toContain('sk-secret-value');
+    });
+});
+
+describe('AI connection test — what the persisted history records', () => {
+    // The history row is the status read after a reload. Recording the text
+    // probe alone left a green "Connected" standing over a vision model that
+    // had just refused photos; the inline failure vanished on reload.
+    it('records a vision failure as a failed test, naming the model and reason', () => {
+        const entry = aiTestHistoryEntry({
+            ok: true,
+            vision: { model: 'text-only', ok: false, reason: 'vision_unsupported', message: 'no photos' },
+        });
+        expect(entry.ok).toBe(false);
+        expect(entry.detail).toContain('vision');
+        expect(entry.detail).toContain('text-only');
+        expect(entry.detail).toContain('vision_unsupported');
+    });
+
+    it('records ok only when both probes passed', () => {
+        expect(aiTestHistoryEntry({ ok: true, vision: { model: 'vision-model', ok: true } }))
+            .toMatchObject({ ok: true });
+    });
+
+    it('still names the failed field when the text probe fails', () => {
+        expect(aiTestHistoryEntry({ ok: false, field: 'apiKey', message: 'rejected' }))
+            .toEqual({ ok: false, detail: 'AI endpoint test failed on: apiKey.' });
     });
 });
