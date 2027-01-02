@@ -156,15 +156,35 @@ describe('AI vision probe', () => {
         const url = body.messages[0].content[1].image_url.url as string;
         const png = Buffer.from(url.split(',')[1], 'base64');
         expect([...png.subarray(0, 8)]).toEqual([137, 80, 78, 71, 13, 10, 26, 10]);
-        // Walk chunks, inflate IDAT: a corrupt CRC/zlib stream throws here.
+        // Walk chunks, verify every chunk CRC (a provider that validates
+        // image data rejects a corrupt CRC even when zlib inflates), and
+        // inflate IDAT.
+        const crcTable = Array.from({ length: 256 }, (_, n) => {
+            let c = n;
+            for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+            return c >>> 0;
+        });
+        const crc32 = (buf: Buffer) => {
+            let c = 0xffffffff;
+            for (const byte of buf) c = crcTable[(c ^ byte) & 0xff] ^ (c >>> 8);
+            return (c ^ 0xffffffff) >>> 0;
+        };
         let offset = 8;
         const idat: Buffer[] = [];
+        const types: string[] = [];
         while (offset < png.length) {
             const length = png.readUInt32BE(offset);
             const type = png.subarray(offset + 4, offset + 8).toString('ascii');
+            types.push(type);
+            const storedCrc = png.readUInt32BE(offset + 8 + length);
+            expect(crc32(png.subarray(offset + 4, offset + 8 + length)),
+                `${type} CRC`).toBe(storedCrc);
             if (type === 'IDAT') idat.push(png.subarray(offset + 8, offset + 8 + length));
             offset += 12 + length;
         }
+        expect(offset).toBe(png.length);
+        expect(types[0]).toBe('IHDR');
+        expect(types[types.length - 1]).toBe('IEND');
         expect(inflateSync(Buffer.concat(idat)).length).toBeGreaterThan(0);
     });
 

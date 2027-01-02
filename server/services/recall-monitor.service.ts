@@ -122,12 +122,9 @@ export async function runRecallMonitorChunk(
             .reduce((max, ms) => Math.max(max, ms), 0) || nowMs)
         : null;
 
-    // Digest overflow drains between sweeps: a pending set larger than
-    // one page continues on the next tick instead of waiting a week,
-    // and the weekly timestamp advances only once fully drained. A
-    // page-sized pending set waits for the wrap digest below, after
-    // the scan — digesting first would send a possible-match digest
-    // for an alert this sweep promotes to definite.
+    // Digest overflow (>1 page) drains between sweeps, advancing the
+    // weekly timestamp only once fully drained. A page-sized pending
+    // set waits for the wrap digest, after the scan promotes what it can.
     if (freshSweep
         && (!state?.lastDigestAt
             || nowMs - state.lastDigestAt.getTime()
@@ -287,7 +284,9 @@ export async function runRecallMonitorChunk(
                     // one must retry instead of reading as delivered.
                     await db.update(recallMonitorAlerts)
                         .set({ level: 'recall', notifiedAt: null })
-                        .where(and(eq(recallMonitorAlerts.id, alert.id), eq(recallMonitorAlerts.tenantId, inspection.tenantId)));
+                        .where(and(eq(recallMonitorAlerts.id, alert.id),
+                            eq(recallMonitorAlerts.tenantId, inspection.tenantId),
+                            eq(recallMonitorAlerts.level, 'possible')));
                 }
                 // Atomic claim before notifying: overlapping chunks
                 // cannot both deliver the same definite alert.

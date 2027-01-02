@@ -91,6 +91,8 @@ export const RecallReadinessSchema = z.object({
         .describe('Of those, checked against the current brand/model/serial input.'),
     unchecked: z.array(z.object({
         unitId: z.string().describe('Findings unit scope the equipment was recorded under.'),
+        unitLabel: z.string().optional()
+            .describe('Human-readable unit name for display; absent for the common scope or an unnamed unit.'),
         sectionId: z.string(),
         itemId: z.string(),
         group: z.string().optional()
@@ -107,6 +109,8 @@ export const RecallReadinessSchema = z.object({
         sameEquipment: z.boolean(),
         items: z.array(z.object({
             unitId: z.string().describe('Findings unit scope the equipment was recorded under.'),
+            unitLabel: z.string().optional()
+                .describe('Human-readable unit name for display; absent for the common scope or an unnamed unit.'),
             sectionId: z.string(), itemId: z.string(),
             group: z.string().optional()
                 .describe('Equipment unit group within the item, when the item carries several units.'),

@@ -108,7 +108,7 @@ export function extractSerialScope(description: string): SerialScope {
     // otherwise keep only the first prefix and exclude the rest.
     const prefixRangeStarts: string[] = [];
     for (const m of text.matchAll(
-        /serial numbers?\s+(?:beginning with|begin with|starting with|starts with|beginning)\s+(?:prefixes?\s+)?([A-Za-z0-9]{2,6}?)(?:[xX]{2,})?\s+(?:through|to)\s+(?:and\s+including\s+)?([A-Za-z0-9]{2,6}?)(?:[xX]{2,})?\b/gi,
+        /serial(?: numbers?|s)\s+(?:beginning with|begin with|starting with|starts with|beginning)\s+(?:prefixes?\s+)?([A-Za-z0-9]{2,6}?)(?:[xX]{2,})?\s+(?:through|to)\s+(?:and\s+including\s+)?([A-Za-z0-9]{2,6}?)(?:[xX]{2,})?\b/gi,
     )) {
         const from = normalizeModel(m[1]);
         const to = normalizeModel(m[2]);
@@ -131,10 +131,10 @@ export function extractSerialScope(description: string): SerialScope {
     // "serial numbers begin with one of the following two letter
     // combinations: DR, FR, …" / "starts with "HS" and ends with "P"".
     const prefixPatterns = [
-        /serial numbers?\s+(?:beginning with|begin with|starting with|starts with)\s+(?:prefixes?\s+)?([^.]{1,300})/gi,
+        /serial(?: numbers?|s)\s+(?:beginning with|begin with|starting with|starts with)\s+(?:prefixes?\s+)?([^.]{1,300})/gi,
         // "serial numbers beginning 0712, 0801, and 0802" (no "with").
-        /serial numbers?\s+beginning\s+(?=\d)([^.]{1,200})/gi,
-        /serial numbers?[^:.]{0,80}begin with one of the following[^:]{0,60}:\s*([^.]{1,300})/gi,
+        /serial(?: numbers?|s)\s+beginning\s+(?=\d)([^.]{1,200})/gi,
+        /serial(?: numbers?|s)[^:.]{0,80}begin with one of the following[^:]{0,60}:\s*([^.]{1,300})/gi,
         /serial number prefixes?\s*(?:are|:)\s*([^.]{1,200})/gi,
     ];
     for (const pattern of prefixPatterns) {

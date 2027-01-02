@@ -149,6 +149,11 @@ function decode(body: unknown): EquipmentRecallResult {
     notices.push(notice);
   }
   const sources = decodeSources(payload.sources);
+  // A present-but-malformed sources block must not silently drop the
+  // incomplete-coverage warning and present a partial search as whole.
+  if (payload.sources !== undefined && !sources) {
+    return { ok: false, error: EQUIPMENT_CHECK_UNAVAILABLE };
+  }
   return {
     ok: true,
     tier,

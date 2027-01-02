@@ -51,7 +51,7 @@ export function coerceForAttribute(
     return { value: choiceValue(match) };
   }
   if (attribute.type === "number") {
-    const numeric = /(-?\d+(?:\.\d+)?)\s*([A-Za-z][A-Za-z/]*)?/.exec(value.replace(/,/g, ""));
+    const numeric = /^\s*(-?(?:\d+(?:\.\d+)?|\.\d+))\s*([A-Za-z][A-Za-z/]*)?\s*$/.exec(value.replace(/,/g, ""));
     if (!numeric) return { reason: `"${value}" is not a number for ${attribute.name}` };
     // A reading in a different unit than the attribute declares must
     // convert or go to Also — storing "151" from "151 L" into a gallons

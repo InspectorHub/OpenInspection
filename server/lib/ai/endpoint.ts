@@ -50,7 +50,8 @@ export function isAllowedAiBaseUrl(baseUrl: string): boolean {
     if (url.protocol === 'https:') return true;
     if (url.protocol !== 'http:') return false;
     const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, '');
-    if (host === 'localhost' || host.endsWith('.local') || !host.includes('.')) {
+    if (host === 'localhost' || host.endsWith('.local')
+        || (!host.includes('.') && !host.includes(':'))) {
         return true;
     }
     const ipv4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);

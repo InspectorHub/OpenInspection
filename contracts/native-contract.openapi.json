@@ -26078,6 +26078,10 @@
                   "type": "string",
                   "description": "Findings unit scope the equipment was recorded under."
                 },
+                "unitLabel": {
+                  "type": "string",
+                  "description": "Human-readable unit name for display; absent for the common scope or an unnamed unit."
+                },
                 "sectionId": {
                   "type": "string"
                 },
@@ -26148,6 +26152,10 @@
                       "unitId": {
                         "type": "string",
                         "description": "Findings unit scope the equipment was recorded under."
+                      },
+                      "unitLabel": {
+                        "type": "string",
+                        "description": "Human-readable unit name for display; absent for the common scope or an unnamed unit."
                       },
                       "sectionId": {
                         "type": "string"

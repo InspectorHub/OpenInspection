@@ -11,7 +11,9 @@
  * report, so reading by inspection alone would prompt about a sibling
  * report's equipment. No reportId means the primary report.
  */
+import { and, eq } from 'drizzle-orm';
 import { findDuplicateSerials } from '@core/field-ui/shared/duplicate-serial';
+import { inspectionUnits } from '../db/schema/units';
 import type { AppDrizzle } from '../route-helpers';
 import {
     resolveAddressedResultsRow, resolveAddressedTemplateSnapshot,
@@ -33,11 +35,24 @@ export async function recallCheckForInspection(
     const readiness = await recallReadinessForInspection(
         db, tenantId, inspectionId, items, report,
     );
+    // Human-readable unit names for display; the unit id is a storage
+    // key and must never render as user-facing text.
+    const unitRows = items.some((item) => item.unitId !== '_default')
+        ? await db.select({ id: inspectionUnits.id, name: inspectionUnits.name })
+            .from(inspectionUnits).where(and(
+                eq(inspectionUnits.tenantId, tenantId),
+                eq(inspectionUnits.inspectionId, inspectionId),
+            ))
+        : [];
+    const unitLabel = (unitId: string | undefined) => {
+        const name = unitRows.find((row) => row.id === unitId)?.name.trim();
+        return name ? { unitLabel: name } : {};
+    };
     return {
         equipmentCount: readiness.equipmentCount,
         checkedCount: readiness.checkedCount,
         unchecked: readiness.unchecked.map((item) => ({
-            unitId: item.unitId,
+            unitId: item.unitId, ...unitLabel(item.unitId),
             sectionId: item.sectionId, itemId: item.itemId,
             ...(item.group ? { group: item.group } : {}),
             itemLabel: item.itemLabel, brand: item.brand,
@@ -48,7 +63,7 @@ export async function recallCheckForInspection(
             serial: group.serial,
             sameEquipment: group.sameEquipment,
             items: group.items.map((item) => ({
-                unitId: item.unitId ?? '_default',
+                unitId: item.unitId ?? '_default', ...unitLabel(item.unitId),
                 sectionId: item.sectionId, itemId: item.itemId,
                 ...(item.group ? { group: item.group } : {}),
                 itemLabel: item.itemLabel,

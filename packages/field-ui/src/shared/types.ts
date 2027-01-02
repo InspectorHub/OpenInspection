@@ -36,6 +36,7 @@ export interface PublishReadiness {
         checkedCount: number;
         unchecked: Array<{
             unitId?: string;
+            unitLabel?: string;
             sectionId: string;
             itemId: string;
             group?: string;
@@ -48,7 +49,7 @@ export interface PublishReadiness {
         duplicateSerials: Array<{
             serial: string;
             sameEquipment: boolean;
-            items: Array<{ unitId?: string; sectionId: string; itemId: string; group?: string; itemLabel: string }>;
+            items: Array<{ unitId?: string; unitLabel?: string; sectionId: string; itemId: string; group?: string; itemLabel: string }>;
         }>;
     };
 }

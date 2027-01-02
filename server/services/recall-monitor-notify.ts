@@ -110,6 +110,9 @@ export async function sendPossibleDigest(
                     eq(recallMonitorAlerts.tenantId, tenantId),
                     inArray(recallMonitorAlerts.id,
                         alerts.slice(start, start + 90).map((a) => a.id)),
+                    // Level in the predicate: an alert another sweep
+                    // just promoted to definite is not digest material.
+                    eq(recallMonitorAlerts.level, 'possible'),
                     isNull(recallMonitorAlerts.notifiedAt),
                 ))
                 .returning({ id: recallMonitorAlerts.id });

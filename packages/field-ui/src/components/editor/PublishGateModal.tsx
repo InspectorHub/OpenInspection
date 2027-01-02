@@ -76,10 +76,10 @@ export function RecallCheckSection({ recall }: {
     if (recallUnchecked === 0 && recall.duplicateSerials.length === 0) return null;
     // Same item label can repeat across units and equipment groups;
     // the row names which one it means.
-    const itemName = (item: { itemLabel: string; group?: string; unitId?: string }) => [
+    const itemName = (item: { itemLabel: string; group?: string; unitLabel?: string }) => [
         item.itemLabel,
         ...(item.group ? [item.group] : []),
-        ...(item.unitId && item.unitId !== '_default' ? [item.unitId] : []),
+        ...(item.unitLabel ? [item.unitLabel] : []),
     ].join(' · ');
     return (
         <div data-testid="publish-gate-recall">
