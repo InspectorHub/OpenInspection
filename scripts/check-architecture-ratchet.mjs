@@ -36,6 +36,7 @@ import {
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const BASELINE = join(ROOT, 'scripts', 'architecture-ratchet-baseline.json');
 const read = (f) => readFileSync(join(ROOT, f), 'utf8');
+const committed = execSync('git ls-files --cached -z', { encoding: 'utf8' }).split('\0').filter(Boolean);
 const tracked = execSync('git ls-files --cached --others --exclude-standard -z', {
     cwd: ROOT, encoding: 'buffer', maxBuffer: 64 * 1024 * 1024,
 }).toString('utf8').split('\0').filter((f) => f && existsSync(join(ROOT, f)));
@@ -107,7 +108,7 @@ function metrics() {
         flatServerApi: flat('server/api/'),
         // Catalogue/config/asset sprawl.
         i18nSplitFiles: tracked.filter((f) => /^messages\/[^/]+\/.*-\d+\.json$/.test(f)).length,
-        configFiles: tracked.filter((f) => /(^|\/)(tsconfig[^/]*|vitest[^/]*|playwright[^/]*|knip[^/]*|drizzle\.config[^/]*|wrangler[^/]*|eslint\.config[^/]*|vite\.config[^/]*|release-please[^/]*)\.(json|jsonc|ts|js|mjs)$/.test(f) || f.includes('project.inlang/')).length,
+        configFiles: committed.filter((f) => /(^|\/)(tsconfig[^/]*|vitest[^/]*|playwright[^/]*|knip[^/]*|drizzle\.config[^/]*|wrangler[^/]*|eslint\.config[^/]*|vite\.config[^/]*|release-please[^/]*)\.(json|jsonc|ts|js|mjs)$/.test(f) || f.includes('project.inlang/')).length,
         publicIconFiles: tracked.filter((f) => f.startsWith('public/icons/')).length,
         envDeclaredUnread: envNames.filter((name) => !envReaders.includes(name)).length,
         // Skipped e2e surface.

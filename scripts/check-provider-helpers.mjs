@@ -22,7 +22,7 @@
  *
  * console.* is intentional — build script, not server code.
  */
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import {
   enclosingSymbol,

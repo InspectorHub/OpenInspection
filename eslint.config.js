@@ -695,7 +695,7 @@ export default tseslint.config(
         rules: {
             'no-restricted-imports': ['error', {
                 patterns: [
-                    { group: ['node:*', 'assert', 'buffer', 'child_process', 'crypto', 'dgram', 'dns', 'events', 'fs', 'http', 'https', 'net', 'os', 'path', 'perf_hooks', 'process', 'querystring', 'readline', 'stream', 'string_decoder', 'timers', 'tls', 'tty', 'url', 'util', 'v8', 'vm', 'worker_threads', 'zlib'], message: 'Worker code uses Web APIs, not Node.js APIs — use the Web equivalent (crypto.randomUUID, bindings for env).' },
+                    { regex: '^(node:)?(assert|buffer|child_process|crypto|dgram|dns|events|fs|http|https|net|os|path|perf_hooks|process|querystring|readline|stream|string_decoder|timers|tls|tty|url|util|v8|vm|worker_threads|zlib)(/.*)?$', message: 'Worker code uses Web APIs, not Node.js APIs — use the Web equivalent (crypto.randomUUID, bindings for env).' },
                 ],
             }],
         },
@@ -729,7 +729,7 @@ export default tseslint.config(
                 ],
                 patterns: [
                     {
-                        group: ['node:*', 'assert', 'buffer', 'child_process', 'crypto', 'dgram', 'dns', 'events', 'fs', 'http', 'https', 'net', 'os', 'path', 'perf_hooks', 'process', 'querystring', 'readline', 'stream', 'string_decoder', 'timers', 'tls', 'tty', 'url', 'util', 'v8', 'vm', 'worker_threads', 'zlib'],
+                        regex: '^(node:)?(assert|buffer|child_process|crypto|dgram|dns|events|fs|http|https|net|os|path|perf_hooks|process|querystring|readline|stream|string_decoder|timers|tls|tty|url|util|v8|vm|worker_threads|zlib)(/.*)?$',
                         message: 'Worker code uses Web APIs, not Node.js APIs — use the Web equivalent (crypto.randomUUID, bindings for env).',
                     },
                     {
