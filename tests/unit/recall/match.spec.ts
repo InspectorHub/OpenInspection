@@ -351,7 +351,10 @@ describe('recall matching', () => {
     it('never synced is unavailable with no data date, however good the fixture', async () => {
         await notice({ models: [{ normalized: 'ABC1234' }] });
         const noState = await checkRecalls(db, { brand: 'Acme', model: 'ABC1234' }, NOW);
-        expect(noState).toEqual({ tier: 'unavailable', dataAsOf: null, stale: false, notices: [] });
+        expect(noState).toEqual({
+            tier: 'unavailable', dataAsOf: null, stale: false, notices: [],
+            attribution: null,
+        });
 
         await setState(null);
         const neverSynced = await checkRecalls(db, { brand: 'Acme', model: 'ABC1234' }, NOW);

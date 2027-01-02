@@ -204,6 +204,18 @@ function EquipmentCheckGroup(
     ...(equipmentType ? { equipmentType } : {}),
     ...(manufactureYear !== undefined ? { manufactureYear } : {}),
     ...(fuel ? { fuel } : {}),
+    // Check-metadata context for publish readiness; the session key and
+    // input hash deliberately ignore it (identity is brand/model/serial).
+    ...(inspectionId && sectionId
+      ? {
+          context: {
+            inspectionId,
+            ...(unitId ? { unitId } : {}),
+            sectionId,
+            itemId,
+          },
+        }
+      : {}),
   };
   const sessionKey = equipmentSessionKey(
     inspectionId, unitId, sectionId,

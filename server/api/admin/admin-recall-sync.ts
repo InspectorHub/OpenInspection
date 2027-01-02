@@ -17,19 +17,32 @@ import { requireRole } from '../../lib/middleware/rbac';
 import { getDrizzle } from '../../lib/route-helpers';
 import { withMcpMetadata } from '../../lib/route-metadata-standards';
 import {
-    RecallSyncResponseSchema, RecallSyncRunResponseSchema,
+    RecallFeedbackSummaryResponseSchema, RecallSyncResponseSchema,
+    RecallSyncRunResponseSchema, RecallSyncSourcesResponseSchema,
 } from '../../lib/validations/recall.schema';
 import { readSyncState, runRecallSyncChunk } from '../../lib/recall/sync';
-import { recallMatchFeedback, type RecallSyncStateRow } from '../../lib/db/schema/recall';
 import { count, eq } from 'drizzle-orm';
-import { RECALL_SYNC_JOB_KEY } from '../../cron/jobs/recall';
+import { runHealthCanadaSyncChunk } from '../../lib/recall/health-canada-sync';
+import { HEALTH_CANADA_ATTRIBUTION } from '../../lib/recall/health-canada';
+import { notAMatchSummary } from '../../lib/recall/feedback';
+import { getTenantId } from '../../lib/route-helpers';
+import {
+    recallMatchFeedback, type RecallSource, type RecallSyncStateRow,
+} from '../../lib/db/schema/recall';
+import {
+    HEALTH_CANADA_SYNC_JOB_KEY, RECALL_SYNC_JOB_KEY,
+} from '../../cron/jobs/recall';
 import { logger } from '../../lib/logger';
 
 const STALE_AFTER_MS = 3 * 24 * 60 * 60 * 1000;
 
-function summarize(state: RecallSyncStateRow | null, nowMs: number, feedbackCount = 0) {
+function summarize(
+    state: RecallSyncStateRow | null, nowMs: number,
+    source: RecallSource = 'cpsc', feedbackCount = 0,
+) {
     return {
-        source: 'cpsc',
+        source,
+        attribution: source === 'health_canada' ? HEALTH_CANADA_ATTRIBUTION : null,
         lastSuccessAt: state?.lastSuccessAt?.toISOString() ?? null,
         lastPublishCursor: state?.lastPublishCursor?.toISOString() ?? null,
         recordCount: state?.recordCount ?? 0,
@@ -76,6 +89,38 @@ const runRecallSyncRoute = createRoute(withMcpMetadata({
     description: 'Triggers one bounded recall-library sync chunk immediately instead of waiting for the daily job. Idempotent: triggering while a sync holds the lock returns current state unchanged. When more chunks are owed and a cron queue is bound, the continuation is enqueued. Owner or manager.',
 }, { scopes: ['admin'], tier: 'extended' }));
 
+const getRecallSyncSourcesRoute = createRoute(withMcpMetadata({
+    method: 'get',
+    path: '/recall-sync/sources',
+    tags: ['admin'],
+    summary: 'Recall library sync state per source',
+    middleware: [requireRole('owner', 'manager')] as const,
+    responses: {
+        200: {
+            content: { 'application/json': { schema: RecallSyncSourcesResponseSchema } },
+            description: 'CPSC and Health Canada sync states, with licence attribution',
+        },
+    },
+    operationId: 'getRecallSyncSources',
+    description: 'Reports both recall library sources (CPSC and Health Canada) with data dates, counts, errors and the Open Government Licence – Canada attribution for Health Canada notices. Owner or manager.',
+}, { scopes: ['admin'], tier: 'extended' }));
+
+const getRecallFeedbackRoute = createRoute(withMcpMetadata({
+    method: 'get',
+    path: '/recall-feedback',
+    tags: ['admin'],
+    summary: 'Not-a-match feedback summary',
+    middleware: [requireRole('owner', 'manager')] as const,
+    responses: {
+        200: {
+            content: { 'application/json': { schema: RecallFeedbackSummaryResponseSchema } },
+            description: 'Feedback aggregated per notice',
+        },
+    },
+    operationId: 'getRecallFeedbackSummary',
+    description: 'Aggregates inspector not-a-match feedback per recall notice for this workspace, most dismissed first, so matching rules can be improved from real false positives. Tenant-local. Owner or manager.',
+}, { scopes: ['admin'], tier: 'extended' }));
+
 const app = createApiRouter();
 app.openapi(getRecallSyncRoute, async (c) => {
     const db = getDrizzle(c);
@@ -84,14 +129,22 @@ app.openapi(getRecallSyncRoute, async (c) => {
         .where(eq(recallMatchFeedback.tenantId, c.get('tenantId')));
     return c.json({
         success: true as const,
-        data: summarize(state, Date.now(), feedback.value),
+        data: summarize(state, Date.now(), 'cpsc', feedback.value),
     }, 200);
 });
 app.openapi(runRecallSyncRoute, async (c) => {
-    const result = await runRecallSyncChunk({ db: getDrizzle(c) });
+    const source: RecallSource = c.req.query('source') === 'health_canada'
+        ? 'health_canada' : 'cpsc';
+    const result = source === 'health_canada'
+        ? await runHealthCanadaSyncChunk({ db: getDrizzle(c) })
+        : await runRecallSyncChunk({ db: getDrizzle(c) });
     if (result.more && c.env.CRON_QUEUE) {
         try {
-            await c.env.CRON_QUEUE.send({ job: RECALL_SYNC_JOB_KEY, cursor: 'continue', hop: 0 });
+            await c.env.CRON_QUEUE.send({
+                job: source === 'health_canada'
+                    ? HEALTH_CANADA_SYNC_JOB_KEY : RECALL_SYNC_JOB_KEY,
+                cursor: 'continue', hop: 0,
+            });
         } catch (err) {
             // The continuation state is persisted; the daily tick or another
             // trigger resumes it. A queue hiccup must not fail the request
@@ -104,7 +157,7 @@ app.openapi(runRecallSyncRoute, async (c) => {
     return c.json({
         success: true as const,
         data: {
-            state: summarize(result.state, Date.now()),
+            state: summarize(result.state, Date.now(), source),
             processed: result.processed,
             examined: result.examined,
             elapsedMs: Math.round(result.elapsedMs * 100) / 100,
@@ -115,10 +168,31 @@ app.openapi(runRecallSyncRoute, async (c) => {
     }, 200);
 });
 
+app.openapi(getRecallSyncSourcesRoute, async (c) => {
+    const db = getDrizzle(c);
+    const [cpsc, healthCanada] = await Promise.all([
+        readSyncState(db), readSyncState(db, 'health_canada'),
+    ]);
+    const nowMs = Date.now();
+    return c.json({
+        success: true as const,
+        data: {
+            cpsc: summarize(cpsc, nowMs, 'cpsc'),
+            healthCanada: summarize(healthCanada, nowMs, 'health_canada'),
+        },
+    }, 200);
+});
+app.openapi(getRecallFeedbackRoute, async (c) => {
+    const notices = await notAMatchSummary(getDrizzle(c), getTenantId(c));
+    return c.json({ success: true as const, data: { notices } }, 200);
+});
+
 /** Registration order. Drives the typed client; a test pins it to what `app` really registered. */
 export const adminRecallSyncRouteConfigs = [
     getRecallSyncRoute,
     runRecallSyncRoute,
+    getRecallSyncSourcesRoute,
+    getRecallFeedbackRoute,
 ] as const;
 
 export default app;

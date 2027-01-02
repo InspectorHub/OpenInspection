@@ -32,6 +32,8 @@ import {
 } from './normalize';
 import { classifyNotice, type NoticeMatch, type NoticeReason } from './match-scope';
 import { readSyncState } from './sync';
+import { HEALTH_CANADA_ATTRIBUTION, HEALTH_CANADA_SOURCE } from './health-canada';
+import type { RecallSource } from '../db/schema/recall';
 
 /**
  * @declarationEmit Exported so the emitted `.d.ts` can NAME it: it is the
@@ -55,6 +57,8 @@ export interface RecallCheckInput {
  */
 export interface RecallNotice {
     id: string;
+    /** Which library source published this notice. */
+    source: RecallSource;
     number: string | null;
     title: string;
     date: string | null;
@@ -77,6 +81,8 @@ export interface RecallCheckResult {
     /** Last success is over 3 days old: recall/possible still report, "none" must not be offered as a clean bill. */
     stale: boolean;
     notices: RecallNotice[];
+    /** Licence attribution when a Health Canada notice is in the answer; else null. */
+    attribution: string | null;
 }
 
 const MAX_NOTICES = 10;
@@ -98,12 +104,28 @@ function prefixUpperBound(prefix: string): string {
 export async function checkRecalls(
     db: AppDrizzle, input: RecallCheckInput, nowMs: number,
 ): Promise<RecallCheckResult> {
-    const state = await readSyncState(db);
-    if (!state || state.lastSuccessAt === null) {
-        return { tier: 'unavailable', dataAsOf: null, stale: false, notices: [] };
+    // The library has two sources now. The answer is unavailable only when
+    // neither has ever synced; the data date is the OLDEST synced source's
+    // last success, so a stale Health Canada pass cannot hide behind a
+    // fresh CPSC one (and vice versa). A source that has never synced is
+    // simply not part of the library yet — its absence limits scope, it
+    // does not block the other source's answer.
+    const [cpscState, hcState] = await Promise.all([
+        readSyncState(db),
+        readSyncState(db, HEALTH_CANADA_SOURCE),
+    ]);
+    const syncedAt = [cpscState, hcState]
+        .map((state) => state?.lastSuccessAt?.getTime() ?? null)
+        .filter((ms): ms is number => ms !== null);
+    if (syncedAt.length === 0) {
+        return {
+            tier: 'unavailable', dataAsOf: null, stale: false, notices: [],
+            attribution: null,
+        };
     }
-    const dataAsOf = state.lastSuccessAt.toISOString();
-    const stale = nowMs - state.lastSuccessAt.getTime() > STALE_AFTER_MS;
+    const dataAsOfMs = Math.min(...syncedAt);
+    const dataAsOf = new Date(dataAsOfMs).toISOString();
+    const stale = nowMs - dataAsOfMs > STALE_AFTER_MS;
 
     const model = normalizeModel(input.model);
     const brand = normalizeBrand(input.brand);
@@ -270,7 +292,7 @@ export async function checkRecalls(
     }
 
     if (strength.size === 0) {
-        return { tier: 'none', dataAsOf, stale, notices: [] };
+        return { tier: 'none', dataAsOf, stale, notices: [], attribution: null };
     }
 
     // Fetch the whole candidate union, with no date-based limit: the
@@ -305,18 +327,28 @@ export async function checkRecalls(
     classified.sort((a, b) => levelRank[a.level as keyof typeof levelRank]
         - levelRank[b.level as keyof typeof levelRank]);
 
-    const tier: RecallTier = classified.some((c) => c.level === 'recall')
+    // Joint-recall dedupe: the same recall is often published by both CPSC
+    // and Health Canada. When both notices are in the answer, share an
+    // exact model, and the CPSC notice classifies at least as strongly,
+    // the Health Canada copy adds nothing but a second Possible for the
+    // inspector to read — drop it. A Health Canada notice that classifies
+    // MORE strongly (its serial scope decided what CPSC's could not), or
+    // names a Canada-only model, stays: that is the source's whole value.
+    const deduped = await dedupeJointNotices(db, classified);
+
+    const tier: RecallTier = deduped.some((c) => c.level === 'recall')
         ? 'recall'
-        : classified.some((c) => c.level === 'possible')
+        : deduped.some((c) => c.level === 'possible')
             ? 'possible'
-            : classified.some((c) => c.suppressNone) ? 'quiet' : 'none';
+            : deduped.some((c) => c.suppressNone) ? 'quiet' : 'none';
 
     return {
         tier,
         dataAsOf,
         stale,
-        notices: classified.slice(0, MAX_NOTICES).map((c) => ({
+        notices: deduped.slice(0, MAX_NOTICES).map((c) => ({
             id: c.row.id,
+            source: c.row.source,
             number: c.row.recallNumber,
             title: c.row.title,
             date: c.row.recallDate ? c.row.recallDate.toISOString().slice(0, 10) : null,
@@ -328,5 +360,54 @@ export async function checkRecalls(
             ...(c.reason ? { reason: c.reason } : {}),
             ...(c.scopeEndYear ? { scopeEndYear: c.scopeEndYear } : {}),
         })),
+        attribution: deduped.slice(0, MAX_NOTICES)
+            .some((c) => c.row.source === HEALTH_CANADA_SOURCE)
+            ? HEALTH_CANADA_ATTRIBUTION : null,
     };
+}
+
+type Classified = ReturnType<typeof classifyNotice>;
+
+/**
+ * Drop Health Canada notices that duplicate a CPSC notice already in the
+ * answer (same exact model, CPSC at least as strong). One extra indexed
+ * query over the candidate union's model rows, only when both sources are
+ * actually present.
+ */
+async function dedupeJointNotices(
+    db: AppDrizzle, classified: Classified[],
+): Promise<Classified[]> {
+    const hc = classified.filter((c) => c.row.source === HEALTH_CANADA_SOURCE);
+    const cpsc = classified.filter((c) => c.row.source !== HEALTH_CANADA_SOURCE);
+    if (hc.length === 0 || cpsc.length === 0) return classified;
+    const levelRank = { recall: 0, possible: 1, quiet: 2 } as const;
+    const ids = classified.map((c) => c.row.id);
+    const modelRows: Array<{ recallId: string; modelNormalized: string }> = [];
+    for (let start = 0; start < ids.length; start += 90) {
+        modelRows.push(...await db.select({
+            recallId: recallModels.recallId,
+            modelNormalized: recallModels.modelNormalized,
+        }).from(recallModels).where(and(
+            inArray(recallModels.recallId, ids.slice(start, start + 90)),
+            eq(recallModels.matchKind, 'exact'),
+        )));
+    }
+    const modelsByRecall = new Map<string, Set<string>>();
+    for (const row of modelRows) {
+        const set = modelsByRecall.get(row.recallId) ?? new Set<string>();
+        set.add(row.modelNormalized);
+        modelsByRecall.set(row.recallId, set);
+    }
+    return classified.filter((candidate) => {
+        if (candidate.row.source !== HEALTH_CANADA_SOURCE) return true;
+        const hcModels = modelsByRecall.get(candidate.row.id);
+        if (!hcModels || hcModels.size === 0) return true;
+        const duplicated = cpsc.some((other) => {
+            if (levelRank[other.level as keyof typeof levelRank]
+                > levelRank[candidate.level as keyof typeof levelRank]) return false;
+            const otherModels = modelsByRecall.get(other.row.id);
+            return !!otherModels && [...hcModels].some((m) => otherModels.has(m));
+        });
+        return !duplicated;
+    });
 }

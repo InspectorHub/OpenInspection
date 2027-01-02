@@ -115,6 +115,17 @@ export interface EquipmentRecallInput {
   manufactureYear?: number;
   /** Fuel as recorded ("Natural Gas", "Electric"); excludes other-fuel notices. */
   fuel?: string;
+  /**
+   * Where this equipment sits, when known. The host records check
+   * metadata (tier, data date, input hash — never the conclusion) so
+   * publish readiness can prompt for unchecked equipment.
+   */
+  context?: {
+    inspectionId: string;
+    unitId?: string;
+    sectionId: string;
+    itemId: string;
+  };
 }
 
 /** Why a possible notice is undecided, or why a quiet one does not apply. */
@@ -132,7 +143,7 @@ export interface EquipmentRecallFeedbackInput {
   serial?: string;
 }
 
-/** One CPSC recall notice the host matched against the equipment. */
+/** One recall notice (CPSC or Health Canada) the host matched. */
 export interface EquipmentRecallNotice {
   id: string;
   /** Public recall number; null when the source notice carries none. */
@@ -152,6 +163,8 @@ export interface EquipmentRecallNotice {
   reason?: EquipmentRecallReason;
   /** Last manufacture year the notice scope covers, when it states one. */
   scopeEndYear?: number;
+  /** Which source published it; absent from older hosts means CPSC. */
+  source?: 'cpsc' | 'health_canada';
 }
 
 /**
@@ -170,6 +183,8 @@ export type EquipmentRecallResult =
       dataAsOf: string | null;
       stale: boolean;
       notices: EquipmentRecallNotice[];
+      /** Licence attribution to show with Health Canada notices, when present. */
+      attribution?: string | null;
     }
   | { ok: false; error: string };
 

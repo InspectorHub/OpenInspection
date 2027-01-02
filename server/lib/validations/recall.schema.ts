@@ -20,6 +20,13 @@ export const RecallCheckRequestSchema = z.object({
         .describe('Manufacture year when known (for example decoded from the serial). Decides notices restricted to a manufacture window.'),
     fuel: z.string().trim().min(1).max(64).optional()
         .describe('Fuel as recorded, e.g. Natural Gas, Propane or Electric. A notice naming a different fuel is excluded with that reason; unknown values are ignored, not rejected.'),
+    context: z.object({
+        inspectionId: z.string().trim().min(1).max(128),
+        unitId: z.string().trim().min(1).max(128).optional(),
+        sectionId: z.string().trim().min(1).max(128),
+        itemId: z.string().trim().min(1).max(128),
+    }).optional()
+        .describe('Where this equipment sits, when the check runs inside an inspection. With it, the server records check metadata (tier, data date, input hash — never the conclusion) for publish readiness. The inspection must belong to the caller tenant or nothing is recorded.'),
 }).openapi('RecallCheckRequest');
 
 const RecallNoticeSchema = z.object({
@@ -43,6 +50,8 @@ const RecallNoticeSchema = z.object({
         .describe('Why a possible notice is undecided, or why a quiet notice does not apply to this unit.'),
     scopeEndYear: z.number().int().optional()
         .describe('Last manufacture year the notice scope covers, when it states one.'),
+    source: z.enum(['cpsc', 'health_canada'])
+        .describe('Which library source published this notice.'),
 }).openapi('RecallNotice');
 
 export const RecallCheckResponseSchema = createApiResponseSchema(z.object({
@@ -53,11 +62,46 @@ export const RecallCheckResponseSchema = createApiResponseSchema(z.object({
     stale: z.boolean()
         .describe('True when the library last synced over 3 days ago. Recall/possible still report; a none verdict must not be presented as a clean bill.'),
     notices: z.array(RecallNoticeSchema)
-        .describe('Matching notices, strongest first, capped at 10.'),
+        .describe('Matching notices, strongest first, capped at 10. A recall published by both CPSC and Health Canada (joint recall) is reported once.'),
+    attribution: z.string().nullable()
+        .describe('Licence attribution to show when a Health Canada notice is in the answer (Open Government Licence – Canada); null otherwise.'),
 }).openapi('RecallCheck'));
 
+export const RecallReadinessResponseSchema = createApiResponseSchema(z.object({
+    equipmentCount: z.number().int()
+        .describe('Equipment items with brand and model recorded.'),
+    checkedCount: z.number().int()
+        .describe('Of those, checked against the current brand/model/serial input.'),
+    unchecked: z.array(z.object({
+        sectionId: z.string(),
+        itemId: z.string(),
+        itemLabel: z.string(),
+        brand: z.string(),
+        model: z.string(),
+        reason: z.enum(['never_checked', 'input_changed']),
+    })).describe('Equipment not (re)checked for recalls: publish prompt material, never a publish block.'),
+    duplicateSerials: z.array(z.object({
+        serial: z.string(),
+        sameEquipment: z.boolean(),
+        items: z.array(z.object({
+            sectionId: z.string(), itemId: z.string(), itemLabel: z.string(),
+        })),
+    })).describe('Serial numbers recorded on more than one item in this inspection.'),
+}).openapi('RecallReadiness'));
+
+export const RecallFeedbackSummaryResponseSchema = createApiResponseSchema(z.object({
+    notices: z.array(z.object({
+        recallId: z.string(),
+        source: z.enum(['cpsc', 'health_canada']),
+        title: z.string().nullable(),
+        dismissals: z.number().int(),
+        models: z.array(z.string()),
+        lastDismissedAt: z.string(),
+    })).describe('Not-a-match feedback aggregated per notice, most dismissed first. Tenant-local; never reported anywhere.'),
+}).openapi('RecallFeedbackSummary'));
+
 export const RecallSyncStateSchema = z.object({
-    source: z.string().describe('Recall source, currently always cpsc.'),
+    source: z.string().describe('Recall source this state describes: cpsc or health_canada.'),
     lastSuccessAt: z.string().nullable().describe('ISO timestamp of the last successful sync or seed snapshot; null when never synced.'),
     lastPublishCursor: z.string().nullable().describe('ISO timestamp the next incremental window starts from (minus a 2-day overlap).'),
     recordCount: z.number().int().describe('Equipment-relevant notices currently stored.'),
@@ -68,6 +112,8 @@ export const RecallSyncStateSchema = z.object({
     stale: z.boolean().describe('True when last success is over 3 days old or absent.'),
     feedbackCount: z.number().int()
         .describe('Not-a-match reports recorded by this workspace, awaiting review of the matching.'),
+    attribution: z.string().nullable().optional()
+        .describe('Licence attribution for this source (Open Government Licence – Canada for health_canada); null for cpsc.'),
 }).openapi('RecallSyncState');
 
 export const RecallFeedbackRequestSchema = z.object({
@@ -84,6 +130,11 @@ export const RecallFeedbackRequestSchema = z.object({
 export const RecallFeedbackResponseSchema = createApiResponseSchema(z.object({
     recorded: z.boolean().describe('True when the report was recorded for this workspace.'),
 }).openapi('RecallFeedback'));
+
+export const RecallSyncSourcesResponseSchema = createApiResponseSchema(z.object({
+    cpsc: RecallSyncStateSchema,
+    healthCanada: RecallSyncStateSchema,
+}).openapi('RecallSyncSources'));
 
 export const RecallSyncResponseSchema = createApiResponseSchema(RecallSyncStateSchema);
 

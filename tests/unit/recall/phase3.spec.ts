@@ -1,0 +1,561 @@
+/**
+ * Nameplate phase 3: Health Canada source, continuous monitoring, check
+ * metadata/readiness, not-a-match feedback, duplicate serials.
+ *
+ * Health Canada is fixture-driven end to end — index records and detail
+ * HTML are inline, fetch is stubbed — so no test touches the network.
+ * The claims under test are the safety ones: an unparsed Health Canada
+ * notice can never answer definite recall, a joint recall is reported
+ * once, only definite monitoring hits notify immediately, check metadata
+ * invalidates on input change, and feedback stays tenant-scoped.
+ */
+import { describe, it, expect, beforeEach } from 'vitest';
+import { eq } from 'drizzle-orm';
+import { createTestDb } from '../db';
+import {
+    inspections, inspectionResults, notifications, tenants, users,
+} from '../../../server/lib/db/schema';
+import {
+    recalls, recallModels, recallManufacturers, recallSyncState,
+    recallCheckMetadata, recallMonitorAlerts, recallMatchFeedback,
+} from '../../../server/lib/db/schema/recall';
+import {
+    extractHealthCanada, isHcCandidate, normalizeHcIndexRecord,
+    parseHcDetailHtml, scanHcIndexObjects, HEALTH_CANADA_ATTRIBUTION,
+    type HcIndexRecord,
+} from '../../../server/lib/recall/health-canada';
+import { runHealthCanadaSyncChunk } from '../../../server/lib/recall/health-canada-sync';
+import { checkRecalls } from '../../../server/lib/recall/match';
+import {
+    hashCheckInput, recordCheckMetadata, recallReadinessForInspection,
+} from '../../../server/lib/recall/check-metadata';
+import { extractEquipmentItems } from '../../../server/lib/recall/equipment-items';
+import { notAMatchSummary } from '../../../server/lib/recall/feedback';
+import { runRecallMonitorChunk } from '../../../server/services/recall-monitor.service';
+import { findDuplicateSerials } from '../../../packages/field-ui/src/shared/duplicate-serial';
+import { lifespanReference } from '../../../packages/field-ui/src/shared/equipment-lifespan';
+import type { AppDrizzle } from '../../../server/lib/route-helpers';
+
+const NOW = Date.UTC(2027, 0, 2, 12, 0, 0);
+const DAY = 24 * 60 * 60 * 1000;
+
+const HC_RECORD: HcIndexRecord = {
+    nid: '12345',
+    title: 'Giant Factories recalls gas water heaters due to fire hazard',
+    url: 'https://recalls-rappels.canada.ca/en/alert-recall/giant-gas-water-heaters',
+    organization: 'Consumer product safety',
+    product: 'Giant gas water heaters',
+    issue: 'The water heater can overheat.',
+    whatYouShouldDo: 'Stop using the water heater and contact Giant.',
+    category: 'Household items',
+    recallClass: '',
+    lastUpdated: '2026-12-20',
+    archived: false,
+};
+
+const HC_DETAIL_HTML = `<html><body>
+<h1>Giant gas water heaters</h1>
+<p>Identification number: RA-78282</p>
+<h2>Affected products</h2>
+<table>
+<tr><th>Brand Name</th><th>Model Number</th><th>Serial Numbers</th><th>UPC</th></tr>
+<tr><td>Giant</td><td>UG50-40MF</td><td>100000 to 100999</td><td>123456789012</td></tr>
+<tr><td>Giant</td><td>UG60-50MF</td><td>200001</td><td>123456789013</td></tr>
+</table>
+<p>This is a joint recall with the U.S. Consumer Product Safety Commission.</p>
+</body></html>`;
+
+describe('health canada extraction', () => {
+    it('filters the index to consumer-product equipment notices', () => {
+        expect(isHcCandidate(HC_RECORD)).toBe(true);
+        expect(isHcCandidate({ ...HC_RECORD, organization: 'Food safety' })).toBe(false);
+        expect(isHcCandidate({ ...HC_RECORD, archived: true })).toBe(false);
+        expect(isHcCandidate({
+            ...HC_RECORD, title: 'Acme recalls toy cars', product: 'Toy cars',
+        })).toBe(false);
+    });
+
+    it('normalizes the open-data field names', () => {
+        const record = normalizeHcIndexRecord({
+            NID: 99, Title: 'T', URL: 'https://example.invalid',
+            Organization: 'Consumer product safety', Product: 'P',
+            Issue: 'I', 'What you should do': 'W', Category: 'C',
+            'Recall class': '', 'Last updated': '2026-01-01', Archived: '0',
+        });
+        expect(record?.nid).toBe('99');
+        expect(record?.whatYouShouldDo).toBe('W');
+        expect(record?.archived).toBe(false);
+        expect(normalizeHcIndexRecord({ Title: 'no url' })).toBeNull();
+    });
+
+    it('parses the affected-products model table with serial ranges', () => {
+        const detail = parseHcDetailHtml(HC_DETAIL_HTML);
+        expect(detail.parseOk).toBe(true);
+        expect(detail.jointWithCpsc).toBe(true);
+        expect(detail.brandNames).toEqual(['Giant']);
+        expect(detail.models.map((m) => m.normalized).sort())
+            .toEqual(['UG5040MF', 'UG6050MF']);
+        expect(detail.serialScope.serialRanges).toContainEqual(
+            { from: '100000', to: '100999' },
+        );
+        expect(detail.serialScope.serialRanges).toContainEqual(
+            { from: '200001', to: '200001' },
+        );
+    });
+
+    it('an unparseable detail page yields no models (possible at most)', () => {
+        const detail = parseHcDetailHtml('<html><body><p>See the manufacturer.</p></body></html>');
+        expect(detail.parseOk).toBe(false);
+        const extracted = extractHealthCanada(HC_RECORD, detail);
+        expect(extracted.models).toEqual([]);
+        expect(extracted.serialScope.unparsedSerialScope).toBe(true);
+        const noDetail = extractHealthCanada(HC_RECORD, null);
+        expect(noDetail.models).toEqual([]);
+        expect(noDetail.raw.attribution).toBe(HEALTH_CANADA_ATTRIBUTION);
+    });
+
+    it('scans complete objects out of an index slice, carrying the tail', () => {
+        const index = JSON.stringify([
+            { NID: 1, Title: 'A } brace in a title' },
+            { NID: 2, Title: 'Second' },
+        ]);
+        const cut = index.indexOf('"Second"');
+        const first = scanHcIndexObjects(index.slice(0, cut));
+        expect(first.records).toHaveLength(1);
+        const rest = scanHcIndexObjects(index.slice(first.consumed));
+        expect(rest.records).toHaveLength(1);
+        expect((rest.records[0] as { NID: number }).NID).toBe(2);
+    });
+});
+
+describe('health canada sync + matching', () => {
+    let db: AppDrizzle;
+
+    beforeEach(async () => {
+        const test = createTestDb();
+        db = test.db as unknown as AppDrizzle;
+        await db.delete(recallModels);
+        await db.delete(recallManufacturers);
+        await db.delete(recalls);
+        await db.delete(recallSyncState);
+    });
+
+    function stubFetch(indexBody: string) {
+        const calls: Array<{ url: string; range?: string }> = [];
+        const fetchFn = async (url: string, init?: RequestInit) => {
+            const headers = (init?.headers ?? {}) as Record<string, string>;
+            calls.push({ url, range: headers.range });
+            if (url.includes('HCRSAMOpenData')) {
+                const match = /bytes=(\d+)-(\d+)/.exec(headers.range ?? '');
+                if (match) {
+                    const slice = indexBody.slice(Number(match[1]), Number(match[2]) + 1);
+                    return new Response(slice, { status: 206 });
+                }
+                return new Response(indexBody, { status: 200 });
+            }
+            return new Response(HC_DETAIL_HTML, {
+                status: 200, headers: { 'content-type': 'text/html' },
+            });
+        };
+        return { fetchFn, calls };
+    }
+
+    it('syncs in slices, stores source=health_canada, and matches definite in scope', async () => {
+        const index = JSON.stringify([{
+            NID: 12345, Title: HC_RECORD.title, URL: HC_RECORD.url,
+            Organization: HC_RECORD.organization, Product: HC_RECORD.product,
+            Issue: HC_RECORD.issue, 'What you should do': HC_RECORD.whatYouShouldDo,
+            Category: HC_RECORD.category, 'Recall class': '',
+            'Last updated': HC_RECORD.lastUpdated, Archived: '0',
+        }, {
+            NID: 7, Title: 'Acme recalls cheese', URL: 'https://example.invalid/cheese',
+            Organization: 'Food safety', Product: 'Cheese', Issue: '',
+            'What you should do': '', Category: 'Food', 'Recall class': '',
+            'Last updated': '2026-12-21', Archived: '0',
+        }]);
+        const { fetchFn } = stubFetch(index);
+        // Small slices force the chunked path: index slices, then details.
+        let result = await runHealthCanadaSyncChunk({
+            db, fetchFn, now: () => NOW, sliceBytes: 200, detailsPerChunk: 5,
+        });
+        let guard = 0;
+        while (result.more && guard++ < 50) {
+            result = await runHealthCanadaSyncChunk({
+                db, fetchFn, now: () => NOW, sliceBytes: 200, detailsPerChunk: 5,
+            });
+        }
+        expect(result.error).toBeNull();
+        const rows = await db.select().from(recalls);
+        expect(rows).toHaveLength(1);
+        expect(rows[0].source).toBe('health_canada');
+        expect(rows[0].id).toBe('health_canada:12345');
+        expect(rows[0].recallNumber).toBe('RA-78282');
+
+        const inScope = await checkRecalls(db, {
+            brand: 'Giant', model: 'UG50-40MF', serial: '100500',
+            equipmentType: 'water_heater',
+        }, NOW);
+        expect(inScope.tier).toBe('recall');
+        expect(inScope.notices[0].source).toBe('health_canada');
+        expect(inScope.attribution).toBe(HEALTH_CANADA_ATTRIBUTION);
+
+        const outOfScope = await checkRecalls(db, {
+            brand: 'Giant', model: 'UG50-40MF', serial: '999999',
+            equipmentType: 'water_heater',
+        }, NOW);
+        expect(outOfScope.tier).not.toBe('recall');
+    });
+
+    it('refuses to parse an oversized whole index when Range is ignored', async () => {
+        const big = JSON.stringify(Array.from({ length: 4000 }, (_, i) => ({
+            NID: i, Title: `Notice ${i} ${'x'.repeat(80)}`,
+            URL: 'https://example.invalid', Organization: 'Consumer product safety',
+            Product: 'Water heaters', Issue: '', 'What you should do': '',
+            Category: '', 'Recall class': '', 'Last updated': '2026-12-20',
+            Archived: '0',
+        })));
+        const fetchFn = async () => new Response(big, { status: 200 });
+        const result = await runHealthCanadaSyncChunk({
+            db, fetchFn, now: () => NOW,
+        });
+        expect(result.error).toMatch(/refusing to parse/);
+        expect(await db.select().from(recalls)).toHaveLength(0);
+        const state = await db.select().from(recallSyncState)
+            .where(eq(recallSyncState.source, 'health_canada'));
+        expect(state[0].lastSuccessAt).toBeNull();
+        expect(state[0].lastError).toMatch(/refusing/);
+    });
+
+    it('a joint recall is reported once, Canada-only models still surface', async () => {
+        await db.insert(recallSyncState).values([
+            {
+                source: 'cpsc', lastSuccessAt: new Date(NOW - DAY),
+                recordCount: 1, updatedAt: new Date(NOW),
+            },
+            {
+                source: 'health_canada', lastSuccessAt: new Date(NOW - DAY),
+                recordCount: 1, updatedAt: new Date(NOW),
+            },
+        ]);
+        const scope = JSON.stringify({
+            serialRanges: [], serialPrefixes: [], serialSuffixes: [],
+            manufactureFrom: null, manufactureTo: null,
+            unrestricted: true, unparsedSerialScope: false,
+        });
+        for (const [id, source] of [
+            ['cpsc:1', 'cpsc'], ['health_canada:RA-1', 'health_canada'],
+        ] as const) {
+            await db.insert(recalls).values({
+                id, source, sourceId: id.split(':')[1], recallNumber: '1',
+                recallDate: new Date(NOW - DAY), title: `${source} notice`,
+                hazard: null, remedy: null, consumerContact: null, url: null,
+                productsJson: JSON.stringify([{
+                    name: 'Dishwasher', type: '', equipmentTypes: ['dishwasher'],
+                }]),
+                manufacturersJson: '[]', serialRangesJson: scope, rawJson: null,
+                isWithdrawn: false,
+                createdAt: new Date(NOW), updatedAt: new Date(NOW),
+            });
+            await db.insert(recallModels).values({
+                id: `${id}:exact:DW100`, recallId: id,
+                modelNormalized: 'DW100', modelRaw: 'DW100', matchKind: 'exact',
+            });
+        }
+        const result = await checkRecalls(db, {
+            brand: 'Acme', model: 'DW100', equipmentType: 'dishwasher',
+        }, NOW);
+        expect(result.tier).toBe('recall');
+        expect(result.notices).toHaveLength(1);
+        expect(result.notices[0].source).toBe('cpsc');
+        expect(result.attribution).toBeNull();
+    });
+});
+
+describe('check metadata + readiness + duplicate serials', () => {
+    let db: AppDrizzle;
+
+    beforeEach(async () => {
+        const test = createTestDb();
+        db = test.db as unknown as AppDrizzle;
+        await db.delete(recallCheckMetadata);
+    });
+
+    const template = {
+        sections: [{
+            id: 's1', title: 'Water heating',
+            items: [
+                {
+                    id: 'wh1', label: 'Water heater',
+                    attributes: [
+                        { id: 'brand', name: 'Brand', type: 'text' },
+                        { id: 'model', name: 'Model', type: 'text' },
+                        { id: 'serial', name: 'Serial', type: 'text' },
+                    ],
+                },
+                {
+                    id: 'wh2', label: 'Water heater (basement)',
+                    attributes: [
+                        { id: 'brand', name: 'Brand', type: 'text' },
+                        { id: 'model', name: 'Model', type: 'text' },
+                        { id: 'serial', name: 'Serial', type: 'text' },
+                    ],
+                },
+            ],
+        }],
+    };
+    const results = {
+        '_default:s1:wh1': {
+            attributes: { brand: 'Giant', model: 'UG50', serial: 'ABC-123' },
+        },
+        '_default:s1:wh2': {
+            attributes: { brand: 'Giant', model: 'UG50', serial: 'abc123' },
+        },
+    };
+
+    it('extracts equipment items and flags the shared serial', () => {
+        const items = extractEquipmentItems(template, results);
+        expect(items).toHaveLength(2);
+        expect(items[0].equipmentType).toBe('water_heater');
+        const dupes = findDuplicateSerials(items);
+        expect(dupes).toHaveLength(1);
+        expect(dupes[0].serial).toBe('ABC123');
+        expect(dupes[0].sameEquipment).toBe(true);
+        expect(dupes[0].items.map((i) => i.itemId)).toEqual(['wh1', 'wh2']);
+    });
+
+    it('readiness: unchecked, then checked, then input change reopens it', async () => {
+        const items = extractEquipmentItems(template, results);
+        let readiness = await recallReadinessForInspection(db, 't1', 'insp1', items);
+        expect(readiness.equipmentCount).toBe(2);
+        expect(readiness.unchecked.map((u) => u.reason))
+            .toEqual(['never_checked', 'never_checked']);
+
+        await recordCheckMetadata(db, 't1',
+            { inspectionId: 'insp1', sectionId: 's1', itemId: 'wh1' },
+            { brand: 'Giant', model: 'UG50', serial: 'ABC-123' },
+            {
+                tier: 'none', dataAsOf: new Date(NOW).toISOString(),
+                stale: false, notices: [], attribution: null,
+            }, NOW);
+        readiness = await recallReadinessForInspection(db, 't1', 'insp1', items);
+        expect(readiness.checkedCount).toBe(1);
+        expect(readiness.unchecked.map((u) => u.itemId)).toEqual(['wh2']);
+
+        const changed = items.map((item) => item.itemId === 'wh1'
+            ? { ...item, serial: 'XYZ-999' } : item);
+        readiness = await recallReadinessForInspection(db, 't1', 'insp1', changed);
+        expect(readiness.unchecked.find((u) => u.itemId === 'wh1')?.reason)
+            .toBe('input_changed');
+
+        // Another tenant's metadata never counts for this tenant.
+        readiness = await recallReadinessForInspection(db, 't2', 'insp1', items);
+        expect(readiness.checkedCount).toBe(0);
+    });
+
+    it('hash ignores separators and case, not identity', async () => {
+        const a = await hashCheckInput({ brand: 'A. O. Smith', model: 'WH-50', serial: 'abc-1' });
+        const b = await hashCheckInput({ brand: 'AO Smith', model: 'WH50', serial: 'ABC1' });
+        const c = await hashCheckInput({ brand: 'AO Smith', model: 'WH51', serial: 'ABC1' });
+        expect(a).toBe(b);
+        expect(a).not.toBe(c);
+    });
+});
+
+describe('not-a-match feedback', () => {
+    let db: AppDrizzle;
+
+    beforeEach(async () => {
+        const test = createTestDb();
+        db = test.db as unknown as AppDrizzle;
+        await db.delete(recallMatchFeedback);
+        await db.delete(recallModels);
+        await db.delete(recallManufacturers);
+        await db.delete(recalls);
+        await db.insert(recalls).values({
+            id: 'cpsc:42', source: 'cpsc', sourceId: '42', recallNumber: '42',
+            recallDate: new Date(NOW), title: 'Acme dishwasher recall',
+            hazard: null, remedy: null, consumerContact: null, url: null,
+            productsJson: '[]', manufacturersJson: '[]',
+            serialRangesJson: '{}', rawJson: null, isWithdrawn: false,
+            createdAt: new Date(NOW), updatedAt: new Date(NOW),
+        });
+    });
+
+    it('aggregates the unified feedback table per notice, tenant-scoped', async () => {
+        await db.insert(recallMatchFeedback).values([
+            {
+                id: 'fb-1', tenantId: 't1', userId: 'u1', noticeId: 'cpsc:42',
+                brand: 'Acme', model: 'DW-100', serial: null, createdAt: new Date(NOW),
+            },
+            {
+                id: 'fb-2', tenantId: 't1', userId: 'u2', noticeId: 'cpsc:42',
+                brand: 'Acme', model: 'DW200', serial: 'S1', createdAt: new Date(NOW + DAY),
+            },
+            {
+                id: 'fb-3', tenantId: 't2', userId: 'u3', noticeId: 'cpsc:42',
+                brand: 'Acme', model: 'DW-100', serial: null, createdAt: new Date(NOW),
+            },
+        ]);
+
+        const summary = await notAMatchSummary(db, 't1');
+        expect(summary).toHaveLength(1);
+        expect(summary[0].dismissals).toBe(2);
+        expect(summary[0].source).toBe('cpsc');
+        expect(summary[0].models).toEqual(['DW100', 'DW200']);
+        expect(summary[0].title).toBe('Acme dishwasher recall');
+        expect(summary[0].lastDismissedAt).toBe(new Date(NOW + DAY).toISOString());
+        expect((await notAMatchSummary(db, 't2'))[0].dismissals).toBe(1);
+        expect(await notAMatchSummary(db, 't3')).toEqual([]);
+    });
+});
+
+describe('continuous monitoring', () => {
+    let db: AppDrizzle;
+
+    beforeEach(async () => {
+        const test = createTestDb();
+        db = test.db as unknown as AppDrizzle;
+        await db.delete(recallMonitorAlerts);
+        await db.delete(notifications);
+        await db.delete(recallModels);
+        await db.delete(recallManufacturers);
+        await db.delete(recalls);
+        await db.delete(recallSyncState);
+        await db.delete(inspectionResults);
+        await db.delete(inspections);
+        await db.delete(users);
+        await db.delete(tenants);
+
+        await db.insert(tenants).values({
+            id: 't1', slug: 'acme', createdAt: new Date(NOW),
+        });
+        await db.insert(users).values({
+            id: 'owner1', tenantId: 't1', email: 'owner@example.invalid',
+            passwordHash: 'x', role: 'owner', createdAt: new Date(NOW),
+        });
+        await db.insert(recallSyncState).values({
+            source: 'cpsc', lastSuccessAt: new Date(NOW - DAY),
+            recordCount: 1, updatedAt: new Date(NOW),
+        });
+        const scope = JSON.stringify({
+            serialRanges: [], serialPrefixes: [], serialSuffixes: [],
+            manufactureFrom: null, manufactureTo: null,
+            unrestricted: true, unparsedSerialScope: false,
+        });
+        await db.insert(recalls).values({
+            id: 'cpsc:9', source: 'cpsc', sourceId: '9', recallNumber: '9',
+            recallDate: new Date(NOW - DAY), title: 'Giant water heater recall',
+            hazard: 'Fire hazard', remedy: 'Contact Giant', consumerContact: null,
+            url: 'https://example.invalid/recall',
+            productsJson: JSON.stringify([{
+                name: 'Water heater', type: '', equipmentTypes: ['water_heater'],
+            }]),
+            manufacturersJson: '[]', serialRangesJson: scope, rawJson: null,
+            isWithdrawn: false, createdAt: new Date(NOW), updatedAt: new Date(NOW),
+        });
+        await db.insert(recallModels).values({
+            id: 'cpsc:9:exact:UG50', recallId: 'cpsc:9',
+            modelNormalized: 'UG50', modelRaw: 'UG50', matchKind: 'exact',
+        });
+        await db.insert(recallManufacturers).values({
+            id: 'cpsc:9:giant', recallId: 'cpsc:9', manufacturerNormalized: 'giant',
+        });
+
+        const template = {
+            sections: [{
+                id: 's1', title: 'Water heating',
+                items: [{
+                    id: 'wh1', label: 'Water heater',
+                    attributes: [
+                        { id: 'brand', name: 'Brand', type: 'text' },
+                        { id: 'model', name: 'Model', type: 'text' },
+                        { id: 'serial', name: 'Serial', type: 'text' },
+                    ],
+                }],
+            }],
+        };
+        await db.insert(inspections).values({
+            id: 'insp1', tenantId: 't1', inspectorId: 'owner1',
+            propertyAddress: '1 Main St', date: '2026-12-01',
+            status: 'completed', reportStatus: 'published',
+            templateSnapshot: template, createdAt: new Date(NOW),
+        });
+        await db.insert(inspectionResults).values({
+            id: 'res1', tenantId: 't1', inspectionId: 'insp1',
+            data: {
+                '_default:s1:wh1': {
+                    attributes: { brand: 'Giant', model: 'UG50', serial: 'S1' },
+                },
+            },
+            lastSyncedAt: new Date(NOW),
+        });
+    });
+
+    it('definite recall notifies once with item location; re-scan is silent', async () => {
+        const first = await runRecallMonitorChunk(db, { nowMs: NOW });
+        expect(first.recallAlerts).toBe(1);
+        expect(first.possibleAlerts).toBe(0);
+        const notices = await db.select().from(notifications);
+        expect(notices).toHaveLength(1);
+        expect(notices[0].type).toBe('equipment.recall_monitor');
+        expect(notices[0].body).toContain('Water heater');
+        expect(notices[0].body).toContain('item wh1');
+        expect((notices[0].metadata as { itemId: string }).itemId).toBe('wh1');
+
+        const second = await runRecallMonitorChunk(db, { nowMs: NOW + DAY });
+        expect(second.recallAlerts).toBe(0);
+        expect(await db.select().from(notifications)).toHaveLength(1);
+        expect(await db.select().from(recallMonitorAlerts)).toHaveLength(1);
+    });
+
+    it('possible matches wait for the weekly digest', async () => {
+        // Brand-only hit: change the recorded model so only the brand matches.
+        await db.update(inspectionResults).set({
+            data: {
+                '_default:s1:wh1': {
+                    attributes: { brand: 'Giant', model: 'OTHER9', serial: 'S1' },
+                },
+            },
+        }).where(eq(inspectionResults.id, 'res1'));
+
+        const first = await runRecallMonitorChunk(db, { nowMs: NOW });
+        expect(first.recallAlerts).toBe(0);
+        expect(first.possibleAlerts).toBe(1);
+        // First sweep also sends the digest (never sent before).
+        const notices = await db.select().from(notifications);
+        expect(notices).toHaveLength(1);
+        expect(notices[0].type).toBe('equipment.recall_possible_digest');
+        const alerts = await db.select().from(recallMonitorAlerts);
+        expect(alerts[0].notifiedAt).not.toBeNull();
+
+        const second = await runRecallMonitorChunk(db, { nowMs: NOW + DAY });
+        expect(second.possibleAlerts).toBe(0);
+        expect(second.digestsSent).toBe(0);
+        expect(await db.select().from(notifications)).toHaveLength(1);
+    });
+});
+
+describe('lifespan reference', () => {
+    it('answers range, position and disclaimer; unknown types answer null', () => {
+        const past = lifespanReference({
+            equipmentType: 'water_heater', manufactureYear: 2010, asOfYear: 2027,
+        });
+        expect(past?.ageYears).toBe(17);
+        expect(past?.position).toBe('past_typical');
+        expect(past?.label).toContain('not a prediction');
+        const young = lifespanReference({
+            equipmentType: 'furnace', manufactureYear: 2024, asOfYear: 2027,
+        });
+        expect(young?.position).toBe('within_typical');
+        const unknownAge = lifespanReference({
+            equipmentType: 'furnace', asOfYear: 2027,
+        });
+        expect(unknownAge?.position).toBe('unknown_age');
+        expect(lifespanReference({
+            equipmentType: 'appliance', manufactureYear: 2020, asOfYear: 2027,
+        })).toBeNull();
+        expect(lifespanReference({
+            equipmentType: 'furnace', manufactureYear: 2999, asOfYear: 2027,
+        })?.ageYears).toBeNull();
+    });
+});

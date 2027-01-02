@@ -144,12 +144,17 @@ export function buildEquipmentComment(input: {
   const equipment = `${input.brand} ${input.model}`;
   const serial = input.serial ? ` (serial ${input.serial})` : "";
   const dataDate = equipmentDataDate(input.dataAsOf) ?? input.checkedDate;
-  const provenance = `Checked ${input.checkedDate}; CPSC recall data as of ${dataDate}.`;
+  const provenance = `Checked ${input.checkedDate}; CPSC and Health Canada recall data as of ${dataDate}.`;
+  // OGL–Canada attribution travels with any comment quoting a Health
+  // Canada notice.
+  const attribution = input.notices.some((n) => n.source === "health_canada")
+    ? " Contains information licensed under the Open Government Licence – Canada."
+    : "";
   if (input.tier === "none") {
     return {
       title: `No matching recall found: ${equipment}`,
       comment:
-        `No matching CPSC recall was found as of ${dataDate} for the ${equipment}${serial}. ` +
+        `No matching recall was found as of ${dataDate} in the CPSC and Health Canada notices held for the ${equipment}${serial}. ` +
         `${provenance} https://www.saferproducts.gov/`,
     };
   }
@@ -158,7 +163,7 @@ export function buildEquipmentComment(input: {
     return {
       title: `Recall: ${equipment}`,
       comment:
-        `The ${equipment}${serial} is subject to a CPSC recall. ${notices} ${provenance}`.trim(),
+        `The ${equipment}${serial} is subject to a recall. ${notices} ${provenance}${attribution}`.trim(),
     };
   }
   const confirmed = input.confirmedMadeByYear !== undefined
@@ -167,8 +172,8 @@ export function buildEquipmentComment(input: {
   return {
     title: `Possible recall: ${equipment}`,
     comment:
-      `A CPSC recall may apply to the ${equipment}${serial}. ` +
-      `Verify applicability with the manufacturer before relying on this notice.${confirmed} ${notices} ${provenance}`.trim(),
+      `A recall may apply to the ${equipment}${serial}. ` +
+      `Verify applicability with the manufacturer before relying on this notice.${confirmed} ${notices} ${provenance}${attribution}`.trim(),
   };
 }
 

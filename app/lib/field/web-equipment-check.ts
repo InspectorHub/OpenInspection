@@ -84,6 +84,11 @@ function decodeNotice(value: unknown): EquipmentRecallNotice | null {
     : typeof value.scopeEndYear === "number" && Number.isInteger(value.scopeEndYear)
       ? value.scopeEndYear : null;
   if (scopeEndYear === null) return null;
+  const source = value.source === undefined
+    ? undefined
+    : value.source === "health_canada" || value.source === "cpsc"
+      ? value.source : null;
+  if (source === null) return null;
   return {
     id,
     number,
@@ -96,6 +101,7 @@ function decodeNotice(value: unknown): EquipmentRecallNotice | null {
     ...(level ? { level } : {}),
     ...(reason ? { reason } : {}),
     ...(scopeEndYear !== undefined ? { scopeEndYear } : {}),
+    ...(source ? { source } : {}),
   };
 }
 
@@ -129,6 +135,8 @@ function decode(body: unknown): EquipmentRecallResult {
     dataAsOf: payload.dataAsOf,
     stale: payload.stale,
     notices,
+    ...(typeof payload.attribution === "string" || payload.attribution === null
+      ? { attribution: payload.attribution } : {}),
   };
 }
 

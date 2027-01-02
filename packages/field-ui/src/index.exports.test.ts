@@ -12,6 +12,8 @@ import { findingKey as hookFindingKey } from "./hooks/findings/shared";
  */
 const VALUE_EXPORTS = [
   "DecodeImageError",
+  "EQUIPMENT_LIFESPAN_YEARS",
+  "LIFESPAN_DISCLAIMER",
   "DEFAULT_INSPECTION_PREFS",
   "FieldDataSourceProvider",
   "FieldEditor",
@@ -25,6 +27,7 @@ const VALUE_EXPORTS = [
   "bindFieldLocaleSource",
   "decodeSerialAge",
   "escapeWillBeHandled",
+  "findDuplicateSerials",
   "findingKey",
   "findingsForUnit",
   "hasOpenLayer",
@@ -32,6 +35,8 @@ const VALUE_EXPORTS = [
   "isIgnored",
   "isDecodeImageError",
   "isMetaKey",
+  "lifespanReference",
+  "normalizeSerialForDuplicate",
   "pushPendingPhoto",
   "recognizeEquipmentAttributes",
   "resolvePcaNarrative",
@@ -47,7 +52,7 @@ const VALUE_EXPORTS = [
 const NEW_TYPE_EXPORTS = ["CoverPhotoOption", "FindingKey", "GalleryPhoto", "PhotoEntry", "PhotoSource", "PublishBlockingDefect", "PublishReadiness", "ReportProfileOption", "VideoUploadRef"];
 
 /** The equipment nameplate / serial-decode types added with the recall check. */
-const EQUIPMENT_TYPE_EXPORTS = ["EquipmentAttributeGroup", "EquipmentAttributes", "EquipmentField", "EquipmentType", "SerialDecodeCandidate", "SerialDecodeInput", "SerialDecodeResult", "SerialDecodeRule", "SerialRuleSourceTier"];
+const EQUIPMENT_TYPE_EXPORTS = ["EquipmentAttributeGroup", "EquipmentAttributes", "EquipmentField", "EquipmentType", "SerialDecodeCandidate", "SerialDecodeInput", "SerialDecodeResult", "SerialDecodeRule", "SerialRuleSourceTier", "LifespanPosition", "LifespanRange", "LifespanReference", "DuplicateSerialGroup", "SerialBearingItem"];
 
 /** Names from `export type { ... }` statements in the index source. */
 function typeNamesInIndex(): string[] {
@@ -62,7 +67,7 @@ function typeNamesInIndex(): string[] {
 describe("@inspectorhub/field-ui root entry", () => {
   it("exports exactly the listed values, and both counts are pinned", () => {
     const actual = Object.keys(api).sort();
-    expect([actual.length, VALUE_EXPORTS.length]).toEqual([30, 30]);
+    expect([actual.length, VALUE_EXPORTS.length]).toEqual([35, 35]);
     expect(actual).toEqual([...VALUE_EXPORTS].sort());
   });
 

@@ -6,12 +6,16 @@
  */
 import { and, eq, isNull, lt, or, sql } from 'drizzle-orm';
 import {
-    recalls, recallSyncState, type RecallSyncStateRow,
+    recalls, recallSyncState, type RecallSource, type RecallSyncStateRow,
 } from '../db/schema/recall';
 import type { AppDrizzle } from '../route-helpers';
 import { logger } from '../logger';
 
 export const RECALL_SOURCE = 'cpsc' as const;
+
+/** Which source a sync-state helper acts on; CPSC unless named. */
+export type SyncSource = RecallSource;
+
 const LOCK_TTL_MS = 5 * 60 * 1000;
 
 export interface SyncContinuation {
@@ -45,17 +49,21 @@ export interface SyncContinuation {
     seenIds?: string[] | undefined;
 }
 
-export async function readSyncState(db: AppDrizzle): Promise<RecallSyncStateRow | null> {
+export async function readSyncState(
+    db: AppDrizzle, source: SyncSource = RECALL_SOURCE,
+): Promise<RecallSyncStateRow | null> {
     const rows = await db.select().from(recallSyncState)
-        .where(eq(recallSyncState.source, RECALL_SOURCE)).limit(1);
+        .where(eq(recallSyncState.source, source)).limit(1);
     return rows[0] ?? null;
 }
 
-export async function ensureState(db: AppDrizzle, nowMs: number): Promise<RecallSyncStateRow> {
+export async function ensureState(
+    db: AppDrizzle, nowMs: number, source: SyncSource = RECALL_SOURCE,
+): Promise<RecallSyncStateRow> {
     await db.insert(recallSyncState).values({
-        source: RECALL_SOURCE, recordCount: 0, updatedAt: new Date(nowMs),
+        source, recordCount: 0, updatedAt: new Date(nowMs),
     }).onConflictDoNothing();
-    const state = await readSyncState(db);
+    const state = await readSyncState(db, source);
     if (!state) throw new Error('recall sync state row could not be created');
     return state;
 }
@@ -66,13 +74,15 @@ export async function ensureState(db: AppDrizzle, nowMs: number): Promise<Recall
  * plus an admin click) therefore produce one worker and one polite no-op,
  * never two writers interleaving continuation state.
  */
-export async function claimLock(db: AppDrizzle, token: string, nowMs: number): Promise<boolean> {
+export async function claimLock(
+    db: AppDrizzle, token: string, nowMs: number, source: SyncSource = RECALL_SOURCE,
+): Promise<boolean> {
     const claimed = await db.update(recallSyncState).set({
         lockToken: token,
         lockExpiresAt: new Date(nowMs + LOCK_TTL_MS),
         updatedAt: new Date(nowMs),
     }).where(and(
-        eq(recallSyncState.source, RECALL_SOURCE),
+        eq(recallSyncState.source, source),
         or(
             isNull(recallSyncState.lockToken),
             lt(recallSyncState.lockExpiresAt, new Date(nowMs)),
@@ -89,13 +99,13 @@ export async function claimLock(db: AppDrizzle, token: string, nowMs: number): P
  * renewal extends the deadline the write fence checks against.
  */
 export async function renewLock(
-    db: AppDrizzle, token: string, nowMs: number,
+    db: AppDrizzle, token: string, nowMs: number, source: SyncSource = RECALL_SOURCE,
 ): Promise<boolean> {
     const renewed = await db.update(recallSyncState).set({
         lockExpiresAt: new Date(nowMs + LOCK_TTL_MS),
         updatedAt: new Date(nowMs),
     }).where(and(
-        eq(recallSyncState.source, RECALL_SOURCE),
+        eq(recallSyncState.source, source),
         eq(recallSyncState.lockToken, token),
     )).returning({ source: recallSyncState.source });
     return renewed.length > 0;
@@ -110,6 +120,7 @@ export async function renewLock(
  */
 export async function persistContinuation(
     db: AppDrizzle, token: string, work: SyncContinuation, nowMs: number,
+    source: SyncSource = RECALL_SOURCE,
 ): Promise<boolean> {
     const persisted = await db.update(recallSyncState).set({
         continuationJson: JSON.stringify(work),
@@ -117,7 +128,7 @@ export async function persistContinuation(
             ? new Date(work.startMs).toISOString().slice(0, 7) : null,
         updatedAt: new Date(nowMs),
     }).where(and(
-        eq(recallSyncState.source, RECALL_SOURCE),
+        eq(recallSyncState.source, source),
         eq(recallSyncState.lockToken, token),
     )).returning({ source: recallSyncState.source });
     return persisted.length > 0;
@@ -132,14 +143,16 @@ export async function persistContinuation(
  * raises exactly when the lease is no longer ours. While the lease is
  * ours the SELECT yields no row and nothing is inserted.
  */
-export function lockFenceStatement(db: AppDrizzle, token: string, nowMs: number) {
+export function lockFenceStatement(
+    db: AppDrizzle, token: string, nowMs: number, source: SyncSource = RECALL_SOURCE,
+) {
     // An insert-select builder, not db.run: it must stay unexecuted until
     // the batch runs, or the fence would be a separate subrequest and
     // the writes it guards would no longer be atomic with it.
     // Insert-select wants every table column, in table order.
     return db.insert(recallSyncState).select(
         db.select({
-            source: sql<typeof RECALL_SOURCE>`${RECALL_SOURCE}`.as('source'),
+            source: sql<SyncSource>`${source}`.as('source'),
             lastSuccessAt: sql<Date | null>`null`.as('last_success_at'),
             lastPublishCursor: sql<Date | null>`null`.as('last_publish_cursor'),
             recordCount: sql<number>`0`.as('record_count'),
@@ -152,7 +165,7 @@ export function lockFenceStatement(db: AppDrizzle, token: string, nowMs: number)
             updatedAt: sql<Date>`${nowMs}`.as('updated_at'),
         }).from(recallSyncState).where(sql`not exists (
             select 1 from recall_sync_state
-            where source = ${RECALL_SOURCE}
+            where source = ${source}
               and lock_token = ${token}
               and lock_expires_at > ${nowMs}
         )`).limit(1),
@@ -161,14 +174,15 @@ export function lockFenceStatement(db: AppDrizzle, token: string, nowMs: number)
 
 export async function releaseLock(
     db: AppDrizzle, token: string, patch: Partial<RecallSyncStateRow>, nowMs: number,
+    source: SyncSource = RECALL_SOURCE,
 ): Promise<{ state: RecallSyncStateRow | null; applied: boolean }> {
     const released = await db.update(recallSyncState).set({
         ...patch, lockToken: null, lockExpiresAt: null, updatedAt: new Date(nowMs),
     }).where(and(
-        eq(recallSyncState.source, RECALL_SOURCE),
+        eq(recallSyncState.source, source),
         eq(recallSyncState.lockToken, token),
     )).returning({ source: recallSyncState.source });
-    return { state: await readSyncState(db), applied: released.length > 0 };
+    return { state: await readSyncState(db, source), applied: released.length > 0 };
 }
 
 export function parseContinuation(state: RecallSyncStateRow): SyncContinuation | null {
@@ -181,8 +195,10 @@ export function parseContinuation(state: RecallSyncStateRow): SyncContinuation |
     return null;
 }
 
-export async function refreshRecordCount(db: AppDrizzle): Promise<number> {
+export async function refreshRecordCount(
+    db: AppDrizzle, source: SyncSource = RECALL_SOURCE,
+): Promise<number> {
     const rows = await db.select({ n: sql<number>`count(*)` }).from(recalls)
-        .where(and(eq(recalls.source, RECALL_SOURCE), eq(recalls.isWithdrawn, false)));
+        .where(and(eq(recalls.source, source), eq(recalls.isWithdrawn, false)));
     return Number(rows[0]?.n ?? 0);
 }

@@ -269,6 +269,7 @@ describe("EquipmentCheckPanel — recall check gating", () => {
       model: "WH-50",
       serial: "S123",
       equipmentType: "water_heater",
+      context: { inspectionId: "insp-1", sectionId: "plumbing", itemId: "wh" },
     });
   });
 

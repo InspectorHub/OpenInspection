@@ -17,8 +17,14 @@
  * The probe is one state-row read. On a seeded deployment inside its daily
  * window it answers 0 and the job never reaches an invocation.
  */
-import { DAILY_03, db, type CronJob } from '../types';
+import { DAILY_03, DAILY_04, db, type CronJob } from '../types';
 import { recallSyncDue, runRecallSyncChunk, MAX_RECORDS_PER_CHUNK } from '../../lib/recall/sync';
+import {
+    healthCanadaSyncDue, runHealthCanadaSyncChunk, HC_DETAILS_PER_CHUNK,
+} from '../../lib/recall/health-canada-sync';
+import {
+    recallMonitorDue, runRecallMonitorChunk, MONITOR_INSPECTIONS_PER_CHUNK,
+} from '../../services/recall-monitor.service';
 
 export const RECALL_SYNC_JOB_KEY = 'recall-sync';
 
@@ -33,6 +39,55 @@ export const recallSyncJob: CronJob = {
         const result = await runRecallSyncChunk({ db: db(env) });
         return {
             processed: result.processed,
+            nextCursor: result.more ? 'continue' : null,
+        };
+    },
+};
+
+export const HEALTH_CANADA_SYNC_JOB_KEY = 'recall-sync-health-canada';
+
+/**
+ * The Health Canada source, same daily slot and chunk discipline as CPSC:
+ * byte-range slices of the open-data index, then a few detail pages per
+ * invocation (server/lib/recall/health-canada-sync.ts). Its state row is
+ * separate, so a Health Canada outage never blocks the CPSC pass.
+ */
+export const healthCanadaSyncJob: CronJob = {
+    key: HEALTH_CANADA_SYNC_JOB_KEY,
+    label: 'Sync the equipment recall library from Health Canada',
+    trigger: DAILY_03,
+    modes: ['standalone', 'saas'],
+    maxBatch: HC_DETAILS_PER_CHUNK,
+    probe: async (env) => (await healthCanadaSyncDue(db(env), Date.now())) ? 1 : 0,
+    run: async (env) => {
+        const result = await runHealthCanadaSyncChunk({ db: db(env) });
+        return {
+            processed: result.processed,
+            nextCursor: result.more ? 'continue' : null,
+        };
+    },
+};
+
+export const RECALL_MONITOR_JOB_KEY = 'recall-monitor';
+
+/**
+ * Continuous monitoring of delivered equipment, on the 04:00 slot — after
+ * both library syncs, so a notice published overnight alerts the same
+ * morning. One bounded chunk of published inspections per invocation;
+ * definite recalls notify immediately, possibles digest weekly
+ * (server/services/recall-monitor.service.ts).
+ */
+export const recallMonitorJob: CronJob = {
+    key: RECALL_MONITOR_JOB_KEY,
+    label: 'Monitor delivered equipment against new recall notices',
+    trigger: DAILY_04,
+    modes: ['standalone', 'saas'],
+    maxBatch: MONITOR_INSPECTIONS_PER_CHUNK,
+    probe: async (env) => (await recallMonitorDue(db(env), Date.now())) ? 1 : 0,
+    run: async (env) => {
+        const result = await runRecallMonitorChunk(db(env));
+        return {
+            processed: result.inspectionsScanned,
             nextCursor: result.more ? 'continue' : null,
         };
     },

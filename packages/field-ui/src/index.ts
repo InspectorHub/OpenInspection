@@ -104,6 +104,10 @@ export { resolvePcaNarrative } from './shared/pca-narrative';
 export { inferEquipmentType, recognizeEquipmentAttributes } from './shared/equipment-attributes';
 export type { EquipmentAttributeGroup, EquipmentAttributes, EquipmentField, EquipmentType } from './shared/equipment-attributes';
 export { decodeSerialAge, SERIAL_DECODE_RULES } from './shared/serial-decode';
+export { lifespanReference, EQUIPMENT_LIFESPAN_YEARS, LIFESPAN_DISCLAIMER } from './shared/equipment-lifespan';
+export type { LifespanPosition, LifespanRange, LifespanReference } from './shared/equipment-lifespan';
+export { findDuplicateSerials, normalizeSerialForDuplicate } from './shared/duplicate-serial';
+export type { DuplicateSerialGroup, SerialBearingItem } from './shared/duplicate-serial';
 export type { SerialDecodeCandidate, SerialDecodeInput, SerialDecodeResult, SerialDecodeRule, SerialRuleSourceTier } from './shared/serial-decode';
 // Nameplate reading: the single-photo entry a host mounts in its photo
 // viewer, plus the reading types its resource answers with. The batch

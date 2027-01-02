@@ -40,7 +40,7 @@ import {
 } from './jobs/integrations';
 import { orphanMediaJob, pendingAttachmentsJob } from './jobs/media';
 import { pushDeliveryJob } from './jobs/push';
-import { recallSyncJob } from './jobs/recall';
+import { healthCanadaSyncJob, recallMonitorJob, recallSyncJob } from './jobs/recall';
 import { statutoryRevisionWatchJob } from './jobs/statutory';
 import { videoUploadSweepJob } from './jobs/video-uploads';
 import type { CronJob } from './types';
@@ -95,4 +95,10 @@ export const CRON_JOBS: CronJob[] = [
     // seeded deployment its probe is one state-row read that usually
     // answers "not due" — see jobs/recall.ts.
     recallSyncJob,
+    // Added after the CPSC sync: the Health Canada source into the same
+    // library, same slot and chunk discipline, its own state row.
+    healthCanadaSyncJob,
+    // Added last: monitoring runs after both syncs so an overnight notice
+    // alerts the same morning; definite recalls notify, possibles digest.
+    recallMonitorJob,
 ];
