@@ -4,6 +4,14 @@
  * parse-only mode (no program — that is the pass this repo has measured
  * as unaffordable for a gate); `import type` and import-type edges are
  * marked so value-only and value+type graphs can both be built.
+ *
+ * Known blind spot, stated rather than hidden: a COMPUTED dynamic import
+ * — `import(`./${name}`)`, `import(someVariable)` — has no literal
+ * specifier for the AST pass to read, so it contributes no edge. The
+ * census this graph feeds therefore undercounts whatever is only reached
+ * that way; a new computed import is invisible to the ratchet until it is
+ * rewritten with a literal specifier. (Pinned by the ratchet self-test so
+ * the blind spot stays a documented fact, not a surprise.)
  */
 import { execSync } from 'node:child_process';
 import ts from 'typescript';
@@ -17,23 +25,72 @@ export function trackedSources(root) {
     return out.filter((f) => /\.(ts|tsx)$/.test(f) && existsSync(join(root, f)));
 }
 
-const ALIASES = [
-    [/^~\//, 'app/'],
-    [/^@core\/domain\/?/, 'packages/domain/src/'],
-    [/^@core\/shared-ui\/?/, 'packages/shared-ui/src/'],
-    [/^@core\/field-ui\/?/, 'packages/field-ui/src/'],
-    [/^@core\/hub-ui\/?/, 'packages/hub-ui/src/'],
-    [/^@core\/offline-package\/?/, 'packages/offline-package/'],
-    [/^@core\/data-package\/?/, 'packages/data-package/'],
-    [/^@inspectorhub\/shared-ui\/?/, 'packages/shared-ui/src/'],
+/**
+ * Specifier aliases this graph resolves, named so the ratchet can assert
+ * parity against the tsconfig `paths` declarations (aliasParityProblems
+ * below): an alias added to a tsconfig but not here silently drops those
+ * edges from the census, and one added here but not there resolves
+ * specifiers the compiler would reject. `via` records the one legitimate
+ * asymmetry — `@core/domain` is a workspace package resolved through its
+ * package.json exports, so no tsconfig declares it as a path.
+ */
+export const ALIASES = [
+    { name: '~', pattern: /^~\//, prefix: 'app/' },
+    { name: '@core/domain', pattern: /^@core\/domain\/?/, prefix: 'packages/domain/src/', via: 'workspace package exports, not a tsconfig path' },
+    { name: '@core/api-types', pattern: /^@core\/api-types\/?/, prefix: 'packages/api-types/' },
+    { name: '@core/shared-ui', pattern: /^@core\/shared-ui\/?/, prefix: 'packages/shared-ui/src/' },
+    { name: '@core/field-ui', pattern: /^@core\/field-ui\/?/, prefix: 'packages/field-ui/src/' },
+    { name: '@core/hub-ui', pattern: /^@core\/hub-ui\/?/, prefix: 'packages/hub-ui/src/' },
+    { name: '@core/offline-package', pattern: /^@core\/offline-package\/?/, prefix: 'packages/offline-package/' },
+    { name: '@core/data-package', pattern: /^@core\/data-package\/?/, prefix: 'packages/data-package/' },
+    { name: '@inspectorhub/shared-ui', pattern: /^@inspectorhub\/shared-ui\/?/, prefix: 'packages/shared-ui/src/' },
+    { name: '@inspectorhub/hub-ui', pattern: /^@inspectorhub\/hub-ui\/?/, prefix: 'packages/hub-ui/src/' },
 ];
+
+/**
+ * Parity between ALIASES and the tsconfig `paths` declarations.
+ * `configs` is [{ file, paths }] with paths as written in that file
+ * (targets relative to the config's directory). Returns one problem per
+ * disagreement: a tsconfig alias this graph does not resolve, a graph
+ * alias no tsconfig declares (unless it carries a `via`), or a target
+ * that lands outside the alias prefix the graph rewrites to.
+ */
+export function aliasParityProblems(configs) {
+    const problems = [];
+    const byName = new Map(ALIASES.map((a) => [a.name, a]));
+    const declared = new Set();
+    for (const { file, paths } of configs) {
+        for (const [key, targets] of Object.entries(paths ?? {})) {
+            const name = key.replace(/\/\*$/, '');
+            declared.add(name);
+            const alias = byName.get(name);
+            if (!alias) {
+                problems.push(`${file}: tsconfig path "${key}" has no import-graph alias — those edges are invisible to the census`);
+                continue;
+            }
+            for (const target of targets ?? []) {
+                const landed = normalize(join(dirname(file), target.replace(/\/\*$/, ''))).replaceAll('\\', '/');
+                const prefix = alias.prefix.replace(/\/$/, '');
+                if (landed !== prefix && !landed.startsWith(`${prefix}/`)) {
+                    problems.push(`${file}: tsconfig path "${key}" lands on ${landed}, outside the import-graph prefix ${alias.prefix}`);
+                }
+            }
+        }
+    }
+    for (const alias of ALIASES) {
+        if (!declared.has(alias.name) && !alias.via) {
+            problems.push(`import-graph alias "${alias.name}" is declared in no tsconfig paths — the graph resolves specifiers the compiler would reject`);
+        }
+    }
+    return problems;
+}
 
 function resolveSpecifier(fromFile, spec, fileSet) {
     let base = null;
     if (spec.startsWith('.')) base = normalize(join(dirname(fromFile), spec)).replaceAll('\\', '/');
     else {
-        for (const [re, prefix] of ALIASES) {
-            if (re.test(spec)) { base = spec.replace(re, prefix); break; }
+        for (const { pattern, prefix } of ALIASES) {
+            if (pattern.test(spec)) { base = spec.replace(pattern, prefix); break; }
         }
         if (base === null) return null; // external package
         if (base.endsWith('/')) base = base.slice(0, -1);
@@ -55,6 +112,9 @@ function resolveSpecifier(fromFile, spec, fileSet) {
  * from one quoted in a string or comment, cannot see a second import on
  * one line reliably, and counts `import('x').Type` type positions as
  * runtime edges. All three distorted the census this graph feeds.
+ *
+ * Blind spot: computed dynamic imports (`import(`./${x}`)`) carry no
+ * literal specifier and produce no edge — see the file header.
  */
 export function parseImports(rawText, fileName = 'source.tsx') {
     const source = ts.createSourceFile(fileName, rawText, ts.ScriptTarget.Latest, true);

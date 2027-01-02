@@ -29,14 +29,25 @@ import { execSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
 import {
-    buildImportGraph, countEdges, fanIn, parseImports, stronglyConnectedComponents,
+    aliasParityProblems, buildImportGraph, countEdges, fanIn, parseImports, stronglyConnectedComponents,
 } from './lib/import-graph.mjs';
 import { stripComments } from './lib/route-source.mjs';
+import { countE2eSkips } from './lib/e2e-skip-census.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const BASELINE = join(ROOT, 'scripts', 'architecture-ratchet-baseline.json');
-const read = (f) => readFileSync(join(ROOT, f), 'utf8');
+// Read once, reuse: metrics() runs a dozen regexes over overlapping file
+// sets (prodTs alone is scanned by five censuses), and parityProblems
+// re-reads several of the same files. The cache is per-process and the
+// tree does not change under a gate run, so a cached text cannot go stale
+// within the run that read it.
+const readCache = new Map();
+const read = (f) => {
+    if (!readCache.has(f)) readCache.set(f, readFileSync(join(ROOT, f), 'utf8'));
+    return readCache.get(f);
+};
 // Index, not HEAD: a staged config deletion/addition must move the census
 // before it is committed, while untracked local configs stay excluded.
 const indexed = execSync('git ls-files --cached -z', { cwd: ROOT, encoding: 'utf8' }).split('\0')
@@ -47,8 +58,19 @@ const tracked = execSync('git ls-files --cached --others --exclude-standard -z',
 const prodTs = tracked.filter((f) => /\.(ts|tsx)$/.test(f)
     && /^(app|server|packages|workers)\//.test(f)
     && !/\.(test|spec)\.tsx?$/.test(f) && !f.endsWith('tsup.config.ts') && !f.includes('/paraglide/') && !f.includes('/i18n/generated/'));
-const countIn = (files, re) => files.reduce((n, f) => n + (read(f).match(re) ?? []).length, 0);
-const filesMatching = (files, re) => files.filter((f) => re.test(read(f))).length;
+const countIn = (files, re) => files.reduce((n, f) => { re.lastIndex = 0; return n + (read(f).match(re) ?? []).length; }, 0);
+const filesMatching = (files, re) => files.filter((f) => { re.lastIndex = 0; return re.test(read(f)); }).length;
+
+/**
+ * Declared env names nobody reads. Word-boundary matching, not substring:
+ * `includes(name)` counts a short name as read whenever a LONGER identifier
+ * containing it appears (`DB` inside `DB_NAME`), which is a false negative
+ * in exactly the direction a shrink-only census must not have — the count
+ * reads low and the improvement looks real.
+ */
+function envDeclaredUnreadCount(names, readersText) {
+    return names.filter((name) => !new RegExp(`\\b${name}\\b`).test(readersText)).length;
+}
 
 function selfTest({ quiet = false } = {}) {
     const problems = [];
@@ -72,6 +94,26 @@ function selfTest({ quiet = false } = {}) {
     if (importType.length !== 2 || !importType[0].typeOnly || importType[1].typeOnly) {
         problems.push('import-type positions count as value edges, or runtime dynamic imports as type edges');
     }
+    const computed = parseImports('const load = (name) => import(`./${name}`);\n');
+    if (computed.length !== 0) problems.push('computed dynamic import gained an edge — update the documented blind spot in import-graph.mjs');
+    // Alias parity negative controls: a planted tsconfig alias the graph
+    // does not resolve, and a planted target outside the graph prefix,
+    // must both be flagged; the matching declaration must pass.
+    const plantedAlias = aliasParityProblems([{ file: 'tsconfig.json', paths: { '@core/planted/*': ['./packages/planted/src/*'] } }]);
+    if (!plantedAlias.some((p) => p.includes('@core/planted'))) problems.push('alias parity misses a tsconfig alias with no import-graph entry');
+    const plantedTarget = aliasParityProblems([{ file: 'tsconfig.json', paths: { '@core/field-ui/*': ['./packages/elsewhere/*'] } }]);
+    if (!plantedTarget.some((p) => p.includes('outside the import-graph prefix'))) problems.push('alias parity misses a tsconfig target outside the graph prefix');
+    const matchingAlias = aliasParityProblems([{ file: 'packages/field-ui/tsconfig.json', paths: { '@core/shared-ui': ['../shared-ui/src/index.ts'] } }]);
+    if (matchingAlias.some((p) => p.includes('@core/shared-ui'))) problems.push('alias parity flags a matching tsconfig declaration');
+    // Env word-boundary negative control: DB appears only inside DB_NAME,
+    // so it is unread; DB_NAME itself is read.
+    if (envDeclaredUnreadCount(['DB', 'DB_NAME'], 'const x = env.DB_NAME;') !== 1) {
+        problems.push('env census counts a short name as read via a longer identifier containing it');
+    }
+    if (envDeclaredUnreadCount(['DB'], 'const x = env.DB;') !== 0) problems.push('env census misses a genuine read');
+    // E2E skip census: a skip named in a comment is not skipped surface.
+    const census = countE2eSkips(["test.skip('a', () => {});\n// describe.skip mentioned in prose\n"]);
+    if (census.skipHits !== 1 || census.describeSkips !== 0) problems.push('e2e skip census counts comment prose as skipped surface');
     const cyclic = new Map([['a', new Set(['b'])], ['b', new Set(['a'])], ['c', new Set(['a'])]]);
     const sccs = stronglyConnectedComponents(cyclic);
     if (sccs.length !== 1 || sccs[0].length !== 2) problems.push('SCC detector misses a two-file cycle');
@@ -132,10 +174,16 @@ function metrics() {
         i18nSplitFiles: tracked.filter((f) => /^messages\/[^/]+\/.*-\d+\.json$/.test(f)).length,
         configFiles: indexed.filter((f) => /(^|\/)(tsconfig[^/]*|vitest[^/]*|playwright[^/]*|knip[^/]*|drizzle\.config[^/]*|wrangler[^/]*|eslint\.config[^/]*|vite\.config[^/]*|release-please[^/]*)\.(json|jsonc|ts|js|mjs)$/.test(f) || f.includes('project.inlang/')).length,
         publicIconFiles: tracked.filter((f) => f.startsWith('public/icons/')).length,
-        envDeclaredUnread: envNames.filter((name) => !envReaders.includes(name)).length,
-        // Skipped e2e surface.
-        e2eSkipHits: countIn(tracked.filter((f) => f.startsWith('tests/e2e/')), /\b(test|describe)\.skip\b/g),
-        e2eDescribeSkip: countIn(tracked.filter((f) => f.startsWith('tests/e2e/')), /\bdescribe\.skip\b/g),
+        envDeclaredUnread: envDeclaredUnreadCount(envNames, envReaders),
+        // Skipped e2e surface, counted by the shared census the e2e
+        // coverage gate also uses (comment-stripped; caps are this
+        // baseline's e2eSkipHits/e2eDescribeSkip for both gates).
+        ...(() => {
+            const { skipHits, describeSkips } = countE2eSkips(
+                tracked.filter((f) => f.startsWith('tests/e2e/') && /\.spec\.tsx?$/.test(f)).map((f) => read(f)),
+            );
+            return { e2eSkipHits: skipHits, e2eDescribeSkip: describeSkips };
+        })(),
         // hub-ui published surface width (test floor is checked as parity below).
         hubUiExportStatements: (read('packages/hub-ui/src/index.ts').match(/^export /gm) ?? []).length,
         // Hand edits inside the generated worker types (one documented marker remains).
@@ -151,6 +199,16 @@ function parityProblems() {
             problems.push(`${label}: registries disagree (only in first: ${only(a, b).join(', ') || 'none'}; only in second: ${only(b, a).join(', ') || 'none'})`);
         }
     };
+    // Import-graph aliases vs every tracked tsconfig's paths: the graph
+    // and the compiler must resolve the same specifier set, or the census
+    // silently drops (or invents) edges. Parsed with the TypeScript
+    // config reader, not JSON.parse — the configs are JSONC.
+    const tsconfigs = tracked.filter((f) => /(^|\/)tsconfig[^/]*\.json$/.test(f)).map((file) => {
+        const parsed = ts.parseConfigFileTextToJson(file, read(file));
+        if (parsed.error) problems.push(`${file}: tsconfig does not parse (${ts.flattenDiagnosticMessageText(parsed.error.messageText, ' ')})`);
+        return { file, paths: parsed.config?.compilerOptions?.paths ?? {} };
+    });
+    problems.push(...aliasParityProblems(tsconfigs));
     // Route registries: barrel types, client constructions, mounts, interface.
     const barrel = new Set([...read('packages/api-types/index.ts').matchAll(/export type \{ ([^}]+) \}/g)]
         .flatMap((m) => m[1].split(',').map((s) => s.trim())));
