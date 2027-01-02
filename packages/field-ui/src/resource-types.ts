@@ -209,7 +209,7 @@ export interface NameplateIdentifyInput {
  * panel shows inline (no plate readable, model without vision, AI not
  * configured on the workspace's own key).
  */
-export type NameplateIdentifyFailureReason = 'vision_unsupported' | 'no_plate' | 'failed';
+type NameplateIdentifyFailureReason = 'vision_unsupported' | 'no_plate' | 'failed';
 export type NameplateIdentifyResult =
   | { ok: true; plates: import('./shared/nameplate').PlateReading[]; readAt: string }
   | { ok: false; error: string; reason?: NameplateIdentifyFailureReason };

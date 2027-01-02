@@ -173,7 +173,7 @@ function matchLabel(notice: EquipmentRecallNotice): string {
       : m.editor_equipment_match_brand();
 }
 
-export function equipmentReasonText(notice: EquipmentRecallNotice): string | null {
+function equipmentReasonText(notice: EquipmentRecallNotice): string | null {
   if (!notice.reason) return null;
   const fn = (m as unknown as Record<
     string,

@@ -41,7 +41,7 @@ function sourceOf(noticeId: string): RecallSource {
  * Pure aggregation over feedback rows (newest first). `titles` maps
  * noticeId -> notice title for the rows the library still carries.
  */
-export function summarizeNotAMatch(
+function summarizeNotAMatch(
     rows: readonly RecallMatchFeedbackRow[],
     titles: ReadonlyMap<string, string>,
 ): NotAMatchSummaryRow[] {

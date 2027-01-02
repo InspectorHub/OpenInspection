@@ -44,10 +44,9 @@ import {
     renewLock,
 } from './sync-state';
 
-export { HEALTH_CANADA_SOURCE };
 
 /** Index bytes read per invocation (range slice). */
-export const HC_INDEX_SLICE_BYTES = 256 * 1024;
+const HC_INDEX_SLICE_BYTES = 256 * 1024;
 /** Detail pages fetched per invocation (subrequest headroom). */
 export const HC_DETAILS_PER_CHUNK = 5;
 /** Pending detail queue cap; beyond it the index scan pauses, not grows. */

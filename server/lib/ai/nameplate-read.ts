@@ -16,21 +16,21 @@
 import type { AiImage, AiRequest } from './provider';
 import type { VersionedPrompt } from './prompts';
 
-export type NameplateConfidence = 'high' | 'medium' | 'low';
+type NameplateConfidence = 'high' | 'medium' | 'low';
 
-export interface NameplateUncertainCharacter {
+interface NameplateUncertainCharacter {
     index: number;
     read: string;
     alternatives: string[];
 }
 
-export interface NameplateFieldReading {
+interface NameplateFieldReading {
     value: string;
     confidence: NameplateConfidence;
     uncertain?: NameplateUncertainCharacter[];
 }
 
-export type NameplateFieldKey =
+type NameplateFieldKey =
     | 'brand' | 'model' | 'serial' | 'equipmentType' | 'fuel'
     | 'capacity' | 'voltage' | 'refrigerant' | 'fdNumber';
 

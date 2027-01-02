@@ -126,7 +126,7 @@ const PLACEHOLDER_BRANDS = new Set([
   "unknown", "unknownbrand", "na", "none", "notavailable", "notrecorded", "tbd",
 ]);
 
-export function isPlaceholderBrand(value: string): boolean {
+function isPlaceholderBrand(value: string): boolean {
   const key = value.toLowerCase().replace(/[^a-z0-9]/g, "");
   return key === "" || PLACEHOLDER_BRANDS.has(key);
 }

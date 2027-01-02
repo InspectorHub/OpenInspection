@@ -26,7 +26,7 @@ export interface AttributeProvenance {
   value: string;
 }
 
-export type SheetFieldKey = NameplateFieldKey | "year" | "age" | "manufactureDate";
+type SheetFieldKey = NameplateFieldKey | "year" | "age" | "manufactureDate";
 
 export interface FillRow {
   id: string;
@@ -148,7 +148,7 @@ const MONTH_NAMES = [
   "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 ];
 
-export function formatManufactureDate(year: number, month?: number): string {
+function formatManufactureDate(year: number, month?: number): string {
   return month ? `${MONTH_NAMES[month - 1]} ${year}` : String(year);
 }
 

@@ -27,7 +27,7 @@ import type { RecallCheckInput, RecallCheckResult } from './match';
  * in the year (the panel's own Use-year tap) must not invalidate a check,
  * the same rule the panel's session cache uses.
  */
-export function canonicalCheckInput(input: {
+function canonicalCheckInput(input: {
     brand: string; model: string; serial?: string | undefined;
 }): string {
     return [
@@ -98,7 +98,7 @@ export async function recordCheckMetadata(
 }
 
 /** All check-metadata rows for one inspection, tenant-scoped. */
-export async function readCheckMetadata(
+async function readCheckMetadata(
     db: AppDrizzle, tenantId: string, inspectionId: string,
 ): Promise<RecallCheckMetadataRow[]> {
     return db.select().from(recallCheckMetadata).where(and(
@@ -107,7 +107,7 @@ export async function readCheckMetadata(
     ));
 }
 
-export interface EquipmentReadinessItem {
+interface EquipmentReadinessItem {
     sectionId: string;
     itemId: string;
     itemLabel: string;
@@ -137,7 +137,7 @@ export interface EquipmentRecallReadiness {
  * matches the recorded brand/model/serial. Hashes are supplied by the
  * caller (hashing is async; this stays a pure function of its inputs).
  */
-export function equipmentRecallReadiness(
+function equipmentRecallReadiness(
     items: readonly EquipmentItem[],
     metadata: readonly RecallCheckMetadataRow[],
     inputHashes: ReadonlyMap<string, string>,

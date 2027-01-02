@@ -68,7 +68,7 @@ export const healthCanadaSyncJob: CronJob = {
     },
 };
 
-export const RECALL_MONITOR_JOB_KEY = 'recall-monitor';
+const RECALL_MONITOR_JOB_KEY = 'recall-monitor';
 
 /**
  * Continuous monitoring of delivered equipment, on the 04:00 slot — after

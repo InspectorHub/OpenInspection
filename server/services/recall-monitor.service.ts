@@ -40,7 +40,7 @@ import { logger } from '../lib/logger';
 /** Published inspections scanned per invocation. */
 export const MONITOR_INSPECTIONS_PER_CHUNK = 10;
 /** Possible-level digest cadence. */
-export const MONITOR_DIGEST_INTERVAL_MS = 7 * 24 * 60 * 60 * 1000;
+const MONITOR_DIGEST_INTERVAL_MS = 7 * 24 * 60 * 60 * 1000;
 
 export interface MonitorChunkResult {
     inspectionsScanned: number;

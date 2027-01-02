@@ -105,7 +105,7 @@ export function normalizeHcIndexRecord(raw: unknown): HcIndexRecord | null {
 }
 
 /** Equipment categories this notice belongs to, or [] when out of scope. */
-export function hcEquipmentTypes(record: HcIndexRecord): EquipmentType[] {
+function hcEquipmentTypes(record: HcIndexRecord): EquipmentType[] {
     return equipmentTypesFor(record.title, [record.product, record.category]);
 }
 
@@ -123,7 +123,7 @@ export function isHcCandidate(record: HcIndexRecord): boolean {
 }
 
 /** The public identification number (RA-xxxxx) when the record carries one. */
-export function hcRecallNumber(record: HcIndexRecord): string | null {
+function hcRecallNumber(record: HcIndexRecord): string | null {
     const match = `${record.url} ${record.title} ${record.product}`
         .match(/\bRA-\d{4,}\b/i);
     return match ? match[0].toUpperCase() : null;
@@ -205,7 +205,7 @@ function decodeEntities(text: string): string {
 }
 
 /** HTML to readable text: tags become spaces, scripts/styles drop out. */
-export function hcHtmlToText(html: string): string {
+function hcHtmlToText(html: string): string {
     return decodeEntities(html
         .replace(/<script[\s\S]*?<\/script>/gi, ' ')
         .replace(/<style[\s\S]*?<\/style>/gi, ' ')

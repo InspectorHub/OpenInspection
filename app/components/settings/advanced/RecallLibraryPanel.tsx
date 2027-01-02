@@ -8,7 +8,7 @@ import { m } from "~/paraglide/messages";
  * stays an API operation for the standalone first-sync case.
  */
 
-export interface RecallSourceState {
+interface RecallSourceState {
     source: string;
     attribution?: string | null;
     lastSuccessAt: string | null;
@@ -19,7 +19,7 @@ export interface RecallSourceState {
     feedbackCount: number;
 }
 
-export interface RecallFeedbackNotice {
+interface RecallFeedbackNotice {
     recallId: string;
     source: string;
     title: string | null;

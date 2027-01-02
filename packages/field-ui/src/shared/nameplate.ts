@@ -73,7 +73,7 @@ function normalizeIdentity(value: string | undefined): string {
  * serial never merges into one without on brand+model alone: two units
  * of the same model are exactly the case that must stay separate.
  */
-export function isSamePlate(a: PlateReading, b: PlateReading): boolean {
+function isSamePlate(a: PlateReading, b: PlateReading): boolean {
   const serialA = normalizeIdentity(a.fields.serial?.value);
   const serialB = normalizeIdentity(b.fields.serial?.value);
   if (serialA && serialB) return serialA === serialB;
@@ -344,7 +344,7 @@ export interface NameplatePhotoSelection {
   disclosure?: string;
 }
 
-export const NAMEPLATE_MAX_PHOTOS = 8;
+const NAMEPLATE_MAX_PHOTOS = 8;
 
 /**
  * Which photos a read sends. Batch entry reads at most 8: with on-device
