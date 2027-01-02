@@ -85,8 +85,8 @@ export const marketplaceLibraries = sqliteTable('marketplace_libraries', {
    * query), and every existing install keeps working untouched.
    *
    * Written by the platform admin surface (server/portal/) and once by the
-   * 0008 migration for the legacy rows, never by a workspace: which entries
-   * the catalogue offers is not a tenant's decision.
+   * migration that delisted the legacy rows, never by a workspace: which
+   * entries the catalogue offers is not a tenant's decision.
    */
   delistedAt:     integer('delisted_at', { mode: 'timestamp_ms' }),
   // The pack's own "what is this" paragraph, shown on the browse card and

@@ -8,7 +8,7 @@
  * existed in the repository and nowhere a user could read them.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { eq } from 'drizzle-orm';
 import * as schema from '../../../server/lib/db/schema';
 import { createTestDb, setupSchema } from '../db';
@@ -177,7 +177,7 @@ describe('template descriptions reach the catalogue and the workspace', () => {
         expect(pack?.description).toBe(fixture?.description);
     });
 
-    it('migration 0008 delists the legacy catalogue rows and nothing else', async () => {
+    it('the description migration delists the legacy catalogue rows and nothing else', async () => {
         const now = new Date();
         const legacyTemplates = [
             'Commercial Property Inspection', 'Condominium Inspection',
@@ -217,9 +217,11 @@ describe('template descriptions reach the catalogue and the workspace', () => {
             featured: false, createdAt: now, updatedAt: now,
         });
 
-        // The test database already replayed 0008 against an empty catalogue;
-        // re-run only its UPDATE against the legacy rows above.
-        const sql = readFileSync('migrations/0008_marketplace_library_description.sql', 'utf8');
+        // The test database already replayed the migration against an empty
+        // catalogue; re-run only its UPDATE against the legacy rows above.
+        const file = readdirSync('migrations')
+            .find((f) => f.endsWith('_marketplace_library_description.sql'))!;
+        const sql = readFileSync(`migrations/${file}`, 'utf8');
         sqlite.exec(sql.slice(sql.indexOf('UPDATE')));
 
         const all = await db.select().from(schema.marketplaceLibraries);
