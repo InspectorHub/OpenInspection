@@ -110,11 +110,11 @@ export async function frozenDeliveredFindings(
         data?: unknown;
         inspection?: { templateSnapshot?: unknown };
     };
-    let frozen: Frozen | null = null;
+    let frozen: Frozen | null;
     try {
         frozen = version[0]
             ? JSON.parse(version[0].snapshotJson) as Frozen : null;
-    } catch { frozen = null; }
+    } catch { return null; }
     if (!frozen || typeof frozen.data !== 'object' || frozen.data === null) {
         return null;
     }
