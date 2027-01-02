@@ -6,6 +6,7 @@
  * possible-to-definite promotion and unnotified-definite retry.
  */
 import { and, eq, gt, isNotNull, isNull, or } from 'drizzle-orm';
+import { REPORT_STATUS } from '../lib/status/report-status';
 import { inspections, reports } from '../lib/db/schema';
 import { recallMonitorAlerts, recallMonitorState } from '../lib/db/schema/recall';
 import type { AppDrizzle } from '../lib/route-helpers';
@@ -144,7 +145,7 @@ export async function runRecallMonitorChunk(
         // the draft; no readable version skips the unit.
         let data: unknown = row?.data;
         let templateSnapshot: unknown = liveTemplate;
-        if (inspection.reportStatus !== 'published' && inspection.reportId) {
+        if (inspection.reportStatus !== REPORT_STATUS.PUBLISHED && inspection.reportId) {
             const frozen = await frozenDeliveredFindings(db, inspection);
             if (!frozen) {
                 nextCursor = inspection.id;
@@ -157,7 +158,7 @@ export async function runRecallMonitorChunk(
                 templateSnapshot = frozen.templateSnapshot;
             }
         }
-        if (!row && inspection.reportStatus === 'published') {
+        if (!row && inspection.reportStatus === REPORT_STATUS.PUBLISHED) {
             // No results row: still advance past this inspection, or a
             // page of them repeats forever at the same cursor.
             nextCursor = inspection.id;

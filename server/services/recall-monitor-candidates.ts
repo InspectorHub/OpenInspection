@@ -1,3 +1,4 @@
+import { REPORT_STATUS } from '../lib/status/report-status';
 /**
  * Published-report scan units for the recall monitor, split from
  * `recall-monitor.service.ts` for the size ratchet.
@@ -74,7 +75,7 @@ export async function publishedScanUnits(
     const candidates = [
         ...publishedReports,
         ...legacyPublished.map((row) => ({
-            ...row, reportId: '', reportStatus: 'published',
+            ...row, reportId: '', reportStatus: REPORT_STATUS.PUBLISHED,
             reportKind: 'primary',
         })),
     ].sort((a, b) => a.id === b.id
@@ -105,13 +106,14 @@ export async function frozenDeliveredFindings(
                 isNull(reportVersions.reportId))
             : eq(reportVersions.reportId, unit.reportId),
     )).orderBy(desc(reportVersions.versionNumber)).limit(1);
-    let frozen: {
+    type Frozen = {
         data?: unknown;
         inspection?: { templateSnapshot?: unknown };
-    } | null = null;
+    };
+    let frozen: Frozen | null = null;
     try {
         frozen = version[0]
-            ? JSON.parse(version[0].snapshotJson) as typeof frozen : null;
+            ? JSON.parse(version[0].snapshotJson) as Frozen : null;
     } catch { frozen = null; }
     if (!frozen || typeof frozen.data !== 'object' || frozen.data === null) {
         return null;
