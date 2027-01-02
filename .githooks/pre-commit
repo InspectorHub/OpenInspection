@@ -244,7 +244,7 @@ else
     #
     # Config changes (tsconfig, package.json, vite/react-router config) still run
     # BOTH, because those can move either program's inputs.
-    API_INPUTS='^(server/|packages/api-types/|packages/offline-package/|packages/data-package/|packages/field-ui/src/shared/)'
+    API_INPUTS='^(server/|packages/api-types/|packages/domain/src/|packages/offline-package/|packages/data-package/|packages/field-ui/src/shared/)'
     APP_ONLY=0
     if [ -z "$CONFIG_STAGED" ] && [ -z "$(echo "$TS_STAGED" | grep -E "$API_INPUTS")" ]; then
         APP_ONLY=1
