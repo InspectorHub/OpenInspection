@@ -17,8 +17,11 @@ ALTER TABLE `marketplace_libraries` ADD `description` text;
 -- surface. This is a one-time migration rather than a seeder rule so that
 -- relisting is not undone by the next sweep. The semver guard keeps both
 -- statements to the legacy rows: a same-named entry at any other version
--- (including the shipped 1.0.1 fixtures) is untouched, and a row an
--- operator already delisted keeps its original timestamp.
+-- (including the shipped 1.0.1 fixtures) is untouched. An already-delisted
+-- row with references keeps its original timestamp; one without references
+-- is deleted like the rest. The three names now shipped as maintained
+-- fixtures are absent from the UPDATE: a referenced legacy row under one of
+-- those names stays listed, and the seeder refreshes it to the fixture.
 DELETE FROM `marketplace_libraries`
 WHERE `semver` = '1.0.0'
   AND (
@@ -59,13 +62,11 @@ WHERE `semver` = '1.0.0'
   AND (
     (`kind` = 'templates' AND `name` IN (
       'Commercial Property Inspection',
-      'Condominium Inspection',
       'Mold Inspection',
       'New Construction Final Walkthrough',
       'New Construction Pre-Drywall Inspection',
       'Pre-Listing Inspection',
       'Radon Measurement Report',
-      'Septic System Inspection',
       'Sewer Scope Inspection',
       'Standard Residential Inspection',
       'TREC REI 7-6 Inspection Report',

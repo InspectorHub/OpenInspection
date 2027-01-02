@@ -216,6 +216,14 @@ describe('template descriptions reach the catalogue and the workspace', () => {
             libraryId: 'legacy-comments', importedSemver: '1.0.0',
             importedAt: now, rowCount: 248,
         });
+        // A referenced row under a maintained fixture's name (legacy-1 is
+        // Condominium Inspection) survives and stays listed, so the seeder
+        // can refresh it to the fixture instead of hiding the replacement.
+        await db.insert(schema.tenantLibraryImports).values({
+            id: 'marker-legacy-condo', tenantId: TENANT,
+            libraryId: 'legacy-1', importedSemver: '1.0.0',
+            importedAt: now, rowCount: 1,
+        });
         await db.insert(schema.tenantMarketplaceImportHistory).values({
             id: 'history-legacy-trec', tenantId: TENANT,
             libraryId: 'legacy-trec', action: 'install',
@@ -239,9 +247,10 @@ describe('template descriptions reach the catalogue and the workspace', () => {
         const all = await db.select().from(schema.marketplaceLibraries);
         // Unreferenced legacy templates are gone; the referenced comments
         // pack survives, delisted.
-        for (const row of rows.filter((r) => r.kind === 'templates')) {
+        for (const row of rows.filter((r) => r.kind === 'templates' && r.id !== 'legacy-1')) {
             expect(all.find((r) => r.id === row.id), row.name).toBeUndefined();
         }
+        expect(all.find((r) => r.id === 'legacy-1')?.delistedAt).toBeNull();
         expect(all.find((r) => r.id === 'legacy-comments')?.delistedAt).toBeTruthy();
         expect(all.find((r) => r.id === 'legacy-trec')?.delistedAt?.getTime())
             .toBe(alreadyDelisted.getTime());

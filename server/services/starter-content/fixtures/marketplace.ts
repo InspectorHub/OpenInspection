@@ -321,7 +321,7 @@ export const MARKETPLACE_LIBRARIES: ReadonlyArray<StarterMarketplaceLibraryFixtu
         // with a legacy catalogue row at 1.0.0. The migration deletes that
         // row when nothing references it, and the seeder then inserts this
         // fixture fresh; when a reference keeps the legacy row, it stays
-        // delisted and this 1.0.1 is what makes the seeder refresh its
+        // listed and this 1.0.1 is what makes the seeder refresh its
         // schema to the shipped template instead of leaving the stale one
         // under a fresh description. Commercial Building Inspection has no
         // same-named legacy row (the legacy entry was Commercial Property
