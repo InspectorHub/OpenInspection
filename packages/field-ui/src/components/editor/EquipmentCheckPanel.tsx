@@ -11,6 +11,7 @@ import type { ItemAttribute } from "../../shared/types";
 import type { CustomDefect } from "../../shared/custom-defects";
 import { recognizeEquipmentAttributes, inferEquipmentType } from "../../shared/equipment-attributes";
 import { decodeSerialAge } from "../../shared/serial-decode";
+import { lifespanReference } from "../../shared/equipment-lifespan";
 import type { ItemAttributeValue } from "./ItemAttributesPanel";
 import {
   buildEquipmentComment,
@@ -419,6 +420,17 @@ function EquipmentCheckGroup(
     (equipmentNumberValue(recognized.values.age) !== undefined
       ? currentYear - (equipmentNumberValue(recognized.values.age) as number)
       : undefined);
+  // Typical-lifespan reference beside the age: a planning range with its
+  // disclaimer, never a rating input. The recorded type may be free text
+  // ("Water heater"), so it is inferred/normalized to the category keys.
+  const lifespan = lifespanReference({
+    equipmentType: equipmentType
+      ? inferEquipmentType(equipmentType)
+        ?? equipmentType.toLowerCase().replace(/[\s-]+/g, "_")
+      : undefined,
+    manufactureYear: recordedYear,
+    asOfYear: currentYear,
+  });
   const useYear = (year: number) => {
     if (candidateYears.length > 1) setPickedYear(year);
     const id = equipmentFieldId(targetField);
@@ -554,6 +566,11 @@ function EquipmentCheckGroup(
       {brandForm}
       {/* Age decoding: local, so it answers offline. */}
       <EquipmentAgeView decode={decode} candidateYears={candidateYears} recordedYear={recordedYear} canUseYear={canUseYear} onUseYear={useYear} brandMissing={!brand} serialPresent={Boolean(serial || fdNumber)} pickedYear={pickedYear} monthNotStored={monthNotStored} />
+      {lifespan && (
+        <p data-testid="equipment-lifespan" className="text-[12px] text-ih-fg-3">
+          {lifespan.label}
+        </p>
+      )}
       {/* Recall check: a host resource, so it needs a connection. */}
       {resource && !readOnly && missingHint && (
         <div className="space-y-0.5">

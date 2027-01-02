@@ -267,6 +267,26 @@ describe('resolveAi — which endpoint and model each path gets', () => {
         expect(r.provider.id).toBe('api.example.com');
     });
 
+    it('builds a BYO vision provider on the same endpoint, inheriting or overriding the model', () => {
+        const inherited = resolveAi({ ...base, tenantKey: 'tk', tenantModel: 'text-model', tenantVisionModel: '  ' });
+        if (isRefusal(inherited)) throw new Error('unexpected refusal');
+        expect(inherited.provider.model).toBe('text-model');
+        expect(inherited.visionProvider?.model).toBe('text-model');
+        expect(inherited.visionProvider?.endpoint).toBe(inherited.provider.endpoint);
+
+        const overridden = resolveAi({ ...base, tenantKey: 'tk', tenantModel: 'text-model', tenantVisionModel: 'vision-model' });
+        if (isRefusal(overridden)) throw new Error('unexpected refusal');
+        expect(overridden.provider.model).toBe('text-model');
+        expect(overridden.visionProvider?.model).toBe('vision-model');
+    });
+
+    it('gives managed resolution no vision provider to redirect', () => {
+        const r = resolveAi({ ...base, tenantVisionModel: 'vision-model' });
+        if (isRefusal(r)) throw new Error('unexpected refusal');
+        expect(r.source).toBe('managed');
+        expect(r.visionProvider).toBeUndefined();
+    });
+
     it('falls back to the deployment default when the workspace configured no endpoint', () => {
         const r = resolveAi({ ...base, tenantKey: 'tk' });
         if (isRefusal(r)) throw new Error('unexpected refusal');

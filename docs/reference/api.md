@@ -835,7 +835,7 @@ Delete a rating system. **Roles:** `owner`, `manager`
 ### Equipment recalls
 
 #### `POST /api/equipment/recall-check`
-Match a nameplate against the locally synced CPSC recall library (major appliances, HVAC, water heating). Read-only; the body carries the plate fields. **Roles:** `owner`, `manager`, `inspector`
+Match a nameplate against the locally synced CPSC and Health Canada recall library (major appliances, HVAC, water heating). Joint recalls are reported once, and Health Canada answers carry the Open Government Licence – Canada attribution. The body carries the plate fields; an optional inspection-item `context` records check metadata (tier, data date, input hash — never the conclusion) for publish readiness. **Roles:** `owner`, `manager`, `inspector`
 
 **Request body:** `{ "brand": "GE", "model": "JP3030DJ4BB", "serial": "LT081200Q", "equipmentType": "range", "manufactureYear": 2022, "fuel": "Natural Gas" }` — `serial`, `equipmentType`, `manufactureYear` and `fuel` are optional. A notice naming a different fuel than the recorded one is excluded with that reason.
 
@@ -849,6 +849,18 @@ Record that a recall notice shown for this equipment is not a match. **Roles:** 
 **Request body:** `{ "noticeId": "cpsc:9770", "brand": "GE", "model": "JP3030DJ4BB", "serial": "LT081200Q" }` — `serial` is optional; tenant and inspector come from the verified session, never the body. The report stays in this deployment under the workspace and feeds the admin feedback count; nothing is sent to the platform.
 
 **Response:** `{ "success": true, "data": { "recorded": true } }`
+
+#### `GET /api/equipment/recall-readiness?inspectionId=`
+Which recorded equipment items were not (re)checked for recalls, plus serial numbers recorded on more than one item. A non-blocking publish prompt. **Roles:** `owner`, `manager`, `inspector`
+
+#### `POST /api/ai/nameplate-read`
+Transcribe equipment data plates from up to eight photos already stored on the named inspection. Photo keys must sit in that inspection's folder under the caller tenant; bytes are resolved server-side. Runs only on the workspace's own attested AI key (the managed source is refused for photo transcription), provenance-recorded and metered independently as nameplate work, on the optional vision model when set (blank inherits the text model). Nothing is saved; the transcription returns for human confirmation, or `ok: false` with a typed `reason` (`vision_unsupported`, `no_plate`, `failed`) and a sentence when no plate could be read. `vision_unsupported` means degrade to manual entry. **Roles:** `owner`, `manager`, `inspector` with the `editReports` capability
+
+#### `GET /api/admin/recall-sync/sources`
+Sync state per source (CPSC and Health Canada), with the Open Government Licence – Canada attribution for Health Canada. **Roles:** `owner`, `manager`
+
+#### `GET /api/admin/recall-feedback`
+Not-a-match feedback aggregated per notice for this workspace, most dismissed first. Tenant-local. **Roles:** `owner`, `manager`
 
 #### `GET /api/admin/recall-sync`
 Recall library sync state: last success (or seed snapshot) date, publish cursor, stored notice count, last error, stale flag, and `feedbackCount` (not-a-match reports recorded by this workspace). **Roles:** `owner`, `manager`

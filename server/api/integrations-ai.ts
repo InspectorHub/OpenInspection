@@ -5,7 +5,7 @@ import { getDrizzle } from '../lib/route-helpers';
 import { withMcpMetadata } from '../lib/route-metadata-standards';
 import { requireRole } from '../lib/middleware/rbac';
 import { AiConfigBodySchema, AiConnectionTestBodySchema, AiConnectionTestResultSchema } from '../lib/validations/integrations.schema';
-import { testAiConnection } from '../lib/ai/connection-test';
+import { testAiConnection, testAiVisionCapability } from '../lib/ai/connection-test';
 import { aiConfigGap, changesOnlyCourtesyTranslation, keyForProbe, readAiConfig, saveAiConfig } from '../lib/ai/config-write';
 import { loadTenantEmailConfig } from '../lib/email/build-email-service';
 import { recordIntegrationTest } from '../lib/integration-test-results';
@@ -30,7 +30,7 @@ const aiTestRoute = createRoute(withMcpMetadata({
     method: 'post',
     path: '/test',
     tags: ['integrations'],
-    summary: 'Probe a submitted AI endpoint, model and key',
+    summary: 'Probe a submitted AI endpoint, model, vision model and key',
     middleware: [requireRole('owner', 'manager')],
     request: {
         body: { content: { 'application/json': { schema: AiConnectionTestBodySchema } } },
@@ -45,7 +45,9 @@ const aiTestRoute = createRoute(withMcpMetadata({
         'point: after the destination became something a workspace chooses, a probe of',
         'anything else would go green while every real call failed. Always 200; the',
         'outcome is in the body, with `field` naming which input to blame. The',
-        "provider's own response body is never returned or logged.",
+        "provider's own response body is never returned or logged. When the text probe passes,",
+        'the effective vision model (visionModel, or model when blank) is also probed with a',
+        'one-pixel image and reported under data.vision, including vision_unsupported.',
     ].join(' '),
 }, { scopes: ['admin'], tier: 'extended' }));
 
@@ -102,7 +104,14 @@ app.openapi(aiTestRoute, async (c) => {
         await recordIntegrationTest(getDrizzle(c), { tenantId, testedByUserId: uid, target: 'gemini', ok: false, detail: result.message });
         return c.json({ success: true as const, data: result }, 200);
     }
-    const result = await testAiConnection({ ...body, apiKey: chosen.key });
+    const textResult = await testAiConnection({ baseUrl: body.baseUrl, model: body.model, apiKey: chosen.key });
+    // Vision is probed only after text passes: with a bad endpoint/key/model
+    // a second failure would add noise, not information. Blank vision model
+    // inherits the text model, exactly as a nameplate read resolves it.
+    const visionModel = body.visionModel?.trim() || body.model;
+    const result = textResult.ok
+        ? { ...textResult, vision: { model: visionModel, ...(await testAiVisionCapability({ baseUrl: body.baseUrl, model: visionModel, apiKey: chosen.key })) } }
+        : textResult;
     // The stored target key is still 'gemini'. It is a LEGACY LABEL for
     // "the AI integration", kept because existing rows carry it and the
     // settings grid keys off it; it no longer names a vendor, and the

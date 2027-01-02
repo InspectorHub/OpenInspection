@@ -2,8 +2,9 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
     buildNameplateReadRequest,
     parseNameplateReadResponse,
-    readNameplates,
 } from '../../../server/lib/ai/nameplate-read';
+import { AIService } from '../../../server/services/ai.service';
+import type { AiCredentialPicture } from '../../../server/lib/ai/capability-policy';
 import { OpenAiCompatibleProvider } from '../../../server/lib/ai/providers/openai-compatible';
 import { testAiVisionCapability } from '../../../server/lib/ai/connection-test';
 import { checkAiCapability } from '../../../server/lib/ai/capability-policy';
@@ -43,27 +44,37 @@ function stubProvider(text: string): AiProvider & { calls: unknown[] } {
     };
 }
 
+/** The read as production runs it: through AIService, with provenance + metering sinks recording. */
+function serviceWith(provider: AiProvider, credentials: AiCredentialPicture) {
+    const metered: string[] = [];
+    const provenance: unknown[] = [];
+    const service = new AIService(
+        {} as D1Database, 'key', 'saas',
+        { record: async (kind) => { metered.push(kind); } },
+        credentials,
+        { record: async (entry) => { provenance.push(entry); return 'call-1'; } },
+        undefined,
+        provider,
+    );
+    return { service, metered, provenance };
+}
+
 describe('nameplate reading — BYO only', () => {
     it('refuses the managed source without building a request', async () => {
         const provider = stubProvider(PLATE_JSON);
-        const result = await readNameplates({
-            provider,
-            credentials: { source: 'managed', tenantKeyAttested: false },
-            photos: [PHOTO],
-        });
-        expect(result.ok).toBe(false);
-        if (!result.ok) expect(result.reason).toBe('not_offered');
+        const { service, metered, provenance } = serviceWith(
+            provider, { source: 'managed', tenantKeyAttested: false },
+        );
+        await expect(service.readNameplates([PHOTO])).rejects.toThrow();
         expect(provider.calls).toHaveLength(0);
+        expect(metered).toEqual([]);
+        expect(provenance).toEqual([]);
     });
 
     it('refuses an unattested tenant key', async () => {
         const provider = stubProvider(PLATE_JSON);
-        const result = await readNameplates({
-            provider,
-            credentials: { source: 'byo', tenantKeyAttested: false },
-            photos: [PHOTO],
-        });
-        expect(result.ok).toBe(false);
+        const { service } = serviceWith(provider, { source: 'byo', tenantKeyAttested: false });
+        await expect(service.readNameplates([PHOTO])).rejects.toThrow();
         expect(provider.calls).toHaveLength(0);
     });
 
@@ -106,16 +117,33 @@ describe('nameplate reading — request and parse', () => {
         expect(stray[0].photoIds).toEqual(['p1']);
     });
 
+    it('a successful read carries plates, provenance id and metering', async () => {
+        const provider = stubProvider(PLATE_JSON);
+        const { service, metered, provenance } = serviceWith(
+            provider, { source: 'byo', tenantKeyAttested: true },
+        );
+        const result = await service.readNameplates([PHOTO]);
+        expect(result.ok).toBe(true);
+        if (result.ok) {
+            expect(result.plates[0].fields.brand?.value).toBe('Rheem');
+            expect(result.aiCallId).toBe('call-1');
+        }
+        expect(metered).toEqual(['nameplate']);
+        expect(provenance).toMatchObject([{ capability: 'nameplate', promptVersion: 'nameplate-read.v1', model: 'vision-model' }]);
+        expect(provider.calls[0]).toMatchObject({ images: [PHOTO.image], temperature: 0 });
+    });
+
     it('non-JSON is an error, not an empty read', () => {
         expect(() => parseNameplateReadResponse('sorry, blurry', ['p1'])).toThrow(/unreadable/);
     });
 
     it('empty plates answer is the no-plate result, with retake guidance', async () => {
-        const result = await readNameplates({
-            provider: stubProvider('{"plates":[]}'),
-            credentials: { source: 'byo', tenantKeyAttested: true },
-            photos: [PHOTO],
-        });
+        const { service, metered, provenance } = serviceWith(
+            stubProvider('{"plates":[]}'), { source: 'byo', tenantKeyAttested: true },
+        );
+        const result = await service.readNameplates([PHOTO]);
+        expect(metered).toEqual(['nameplate']);
+        expect(provenance).toHaveLength(1);
         expect(result).toMatchObject({ ok: false, reason: 'no_plate' });
         if (!result.ok) expect(result.message).toMatch(/closer, clearer/);
     });
@@ -167,11 +195,8 @@ describe('vision wire shape (Gemini and OpenAI-compatible share the adapter)', (
         const provider = new OpenAiCompatibleProvider({
             apiKey: 'k', model: 'text-only', baseUrl: 'https://api.example.test/v1',
         });
-        const result = await readNameplates({
-            provider,
-            credentials: { source: 'byo', tenantKeyAttested: true },
-            photos: [PHOTO],
-        });
+        const { service } = serviceWith(provider, { source: 'byo', tenantKeyAttested: true });
+        const result = await service.readNameplates([PHOTO]);
         expect(result).toMatchObject({ ok: false, reason: 'vision_unsupported' });
     });
 

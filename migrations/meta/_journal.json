@@ -71,6 +71,13 @@
       "when": 1798874658597,
       "tag": "0010_nameplate_phase3",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1798876032375,
+      "tag": "0011_ai_vision_model",
+      "breakpoints": true
     }
   ]
 }

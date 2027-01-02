@@ -345,6 +345,7 @@
   "editor_nameplate_photo_number": "Photo {number}",
   "editor_nameplate_cancel": "Cancel",
   "editor_nameplate_failed": "Couldn't read a data plate. Try a closer, clearer photo of the plate.",
+  "editor_nameplate_vision_unsupported_manual": "Photo reading is unavailable with this model. Enter the brand, model and serial manually in the equipment fields above, or set a vision-capable model in Settings.",
   "editor_nameplate_uncertain_question": "Character {position} is hard to read, and it decides the {decides}. Which is it?",
   "editor_nameplate_decides_year": "year",
   "editor_nameplate_decides_recall": "recall check"

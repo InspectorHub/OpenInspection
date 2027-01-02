@@ -2,9 +2,10 @@
  * Nameplate reading: photos in, structured plate transcriptions out.
  *
  * Bring-your-own-key only. The capability gate refuses the managed
- * source for `nameplate_transcription`, and this service checks it
- * before building any request, so a property photo can only ever go to
- * the provider the workspace itself chose and attested. Nothing here
+ * source for `nameplate_transcription`; the read runs through
+ * `AIService.callGemini`, the one chokepoint that asks the gate and
+ * records provenance and metering, so a property photo can only ever go
+ * to the provider the workspace itself chose and attested. Nothing here
  * writes inspection data — the answer is a transcription the inspector
  * confirms field by field in the sheet.
  *
@@ -12,9 +13,7 @@
  * structurally; the server does not import the field package, and the
  * host resource that carries this answer validates it on the way in.
  */
-import { checkAiCapability, type AiCredentialPicture } from './capability-policy';
-import { AiVisionUnsupportedError } from './configuration-gap';
-import type { AiImage, AiProvider, AiRequest } from './provider';
+import type { AiImage, AiRequest } from './provider';
 import type { VersionedPrompt } from './prompts';
 
 export type NameplateConfidence = 'high' | 'medium' | 'low';
@@ -216,48 +215,5 @@ export function parseNameplateReadResponse(
 }
 
 export type NameplateReadResult =
-    | { ok: true; plates: PlateReading[]; promptVersion: string }
-    | { ok: false; reason: 'not_offered' | 'vision_unsupported' | 'no_plate' | 'failed'; message: string };
-
-/**
- * Run one nameplate read on the resolved provider. The capability gate
- * runs first and is the managed-AI refusal: on a platform key this
- * returns `not_offered` without building a request, so no photo is
- * ever assembled for a backend the workspace did not choose.
- */
-export async function readNameplates(input: {
-    provider: AiProvider;
-    credentials: AiCredentialPicture;
-    photos: readonly NameplatePhotoInput[];
-}): Promise<NameplateReadResult> {
-    const decision = checkAiCapability(NAMEPLATE_READ_PROMPT.classification, input.credentials);
-    if (!decision.allowed) {
-        return { ok: false, reason: 'not_offered', message: decision.message };
-    }
-    if (input.photos.length === 0) {
-        return { ok: false, reason: 'no_plate', message: 'No photo was selected to read.' };
-    }
-    let text: string;
-    try {
-        const response = await input.provider.complete(buildNameplateReadRequest(input.photos));
-        text = response.text;
-    } catch (err) {
-        if (err instanceof AiVisionUnsupportedError) {
-            return {
-                ok: false,
-                reason: 'vision_unsupported',
-                message: 'That model does not accept photos. Choose a vision-capable model in Settings → Advanced → AI.',
-            };
-        }
-        throw err;
-    }
-    const plates = parseNameplateReadResponse(text, input.photos.map((p) => p.photoId));
-    if (plates.length === 0) {
-        return {
-            ok: false,
-            reason: 'no_plate',
-            message: "Couldn't read a data plate. Try a closer, clearer photo of the plate.",
-        };
-    }
-    return { ok: true, plates, promptVersion: NAMEPLATE_READ_PROMPT.version };
-}
+    | { ok: true; plates: PlateReading[]; promptVersion: string; aiCallId: string }
+    | { ok: false; reason: 'vision_unsupported' | 'no_plate' | 'failed'; message: string; aiCallId: string | null };

@@ -13,6 +13,7 @@ import { StripeConnectPanel } from "~/components/settings/advanced/StripeConnect
 import { AiFeaturesPanel } from "~/components/settings/advanced/AiFeaturesPanel";
 import { IntegrationKeysPanel } from "~/components/settings/advanced/IntegrationKeysPanel";
 import { IsnPanel, ISN_SECRET_KEYS } from "~/components/settings/advanced/IsnPanel";
+import { RecallLibraryPanel, type RecallLibraryData } from "~/components/settings/advanced/RecallLibraryPanel";
 import { loadIsnSettings } from "~/lib/isn-settings.server";
 import { SectionNav } from "~/components/settings/SectionNav";
 import { parseTestResults } from "~/lib/connection-test";
@@ -44,11 +45,13 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const api = createApi(context, { token });
 
   // Fetch Stripe connect status + secrets + AI configuration in parallel.
-  const [stripeRes, secretsRes, testResultsRes, aiConfigRes] = await Promise.all([
+  const [stripeRes, secretsRes, testResultsRes, aiConfigRes, recallSourcesRes, recallFeedbackRes] = await Promise.all([
     api.admin["stripe-connect"].$get().catch(() => null),
     api.secrets.secrets.$get().catch(() => null),
     api.integrations["test-results"].$get().catch(() => null),
     api.integrationsAi.config.$get().catch(() => null),
+    api.admin["recall-sync"].sources.$get().catch(() => null),
+    api.admin["recall-feedback"].$get().catch(() => null),
   ]);
 
   let stripeConnected = false;
@@ -74,11 +77,31 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   // A failed read reads as "not configured yet", which is what an unreachable
   // config and an unset one look like to the person on this page. The switch
   // defaults to the column's own default rather than to a second opinion.
-  const aiCfgBody = aiConfigRes?.ok ? ((await aiConfigRes.json()) as { data?: { aiEnabled: boolean; aiBaseUrl: string; aiModel: string; courtesyTranslationEnabled: boolean } }) : null;
-  const ai = aiCfgBody?.data ?? { aiEnabled: true, aiBaseUrl: "", aiModel: "", courtesyTranslationEnabled: false };
+  const aiCfgBody = aiConfigRes?.ok ? ((await aiConfigRes.json()) as { data?: { aiEnabled: boolean; aiBaseUrl: string; aiModel: string; aiVisionModel: string; courtesyTranslationEnabled: boolean } }) : null;
+  const ai = aiCfgBody?.data ?? { aiEnabled: true, aiBaseUrl: "", aiModel: "", aiVisionModel: "", courtesyTranslationEnabled: false };
+
+  // Recall library state for the read-only panel; a failed read renders
+  // the panel's unavailable sentence rather than sinking the page.
+  let recallLibrary: RecallLibraryData | null = null;
+  if (recallSourcesRes?.ok) {
+    const sourcesBody = (await recallSourcesRes.json().catch(() => null)) as
+      { data?: { cpsc: RecallLibraryData["cpsc"]; healthCanada: RecallLibraryData["healthCanada"] } } | null;
+    const feedbackBody = recallFeedbackRes?.ok
+      ? (await recallFeedbackRes.json().catch(() => null)) as
+        { data?: { notices: RecallLibraryData["feedback"] } } | null
+      : null;
+    if (sourcesBody?.data) {
+      recallLibrary = {
+        cpsc: sourcesBody.data.cpsc,
+        healthCanada: sourcesBody.data.healthCanada,
+        feedback: feedbackBody?.data?.notices ?? [],
+      };
+    }
+  }
 
   return {
     config: { stripeConnected, stripeAccountId, geminiConfigured } as AdvancedConfig,
+    recallLibrary,
     ai,
     secrets: {
       GEMINI_API_KEY: secrets.GEMINI_API_KEY || "",
@@ -188,6 +211,7 @@ export async function action({ request, context }: Route.ActionArgs) {
         courtesyTranslationEnabled: fd.get("courtesyTranslationEnabled") === "on",
         aiBaseUrl: String(fd.get("aiBaseUrl") ?? ""),
         aiModel: String(fd.get("aiModel") ?? ""),
+        aiVisionModel: String(fd.get("aiVisionModel") ?? ""),
       },
     });
     if (!cfgRes.ok) {
@@ -202,6 +226,7 @@ export async function action({ request, context }: Route.ActionArgs) {
       json: {
         baseUrl: String(fd.get("aiBaseUrl") ?? ""),
         model: String(fd.get("aiModel") ?? ""),
+        visionModel: String(fd.get("aiVisionModel") ?? ""),
         apiKey: String(fd.get("aiApiKey") ?? ""),
       },
     });
@@ -209,7 +234,7 @@ export async function action({ request, context }: Route.ActionArgs) {
     // `field` naming which input to blame. A transport failure and a rejected
     // configuration are different things and only one of them has a field.
     const body = (await res.json().catch(() => null)) as
-      | { data?: { ok: true } | { ok: false; field: string; message: string } }
+      | { data?: { ok: true; vision?: { ok: boolean; model: string; reason?: string; message?: string } } | { ok: false; field: string; message: string } }
       | null;
     const result = body?.data;
     if (!result) {
@@ -218,7 +243,7 @@ export async function action({ request, context }: Route.ActionArgs) {
     if (!result.ok) {
       return { intent, success: false, error: result.message, field: result.field, test: null };
     }
-    return { intent, success: true, error: null, field: null, test: { ok: true as const } };
+    return { intent, success: true, error: null, field: null, test: { ok: true as const, vision: result.vision ?? null } };
   }
 
   if (intent === "save-isn") return putSecrets(ISN_SECRET_KEYS, m.settings_isn_save_error());
@@ -266,7 +291,7 @@ export default function SettingsAdvancedPage() {
   );
 
   if ("forbidden" in loaderResult) return <AccessDenied />;
-  const { config, secrets, testResults, ai, isn } = loaderResult;
+  const { config, secrets, testResults, ai, isn, recallLibrary } = loaderResult;
 
   // Map a server `field` error back onto the matching SecretField.
   const secretFieldError = (name: string): string | undefined => {
@@ -286,6 +311,7 @@ export default function SettingsAdvancedPage() {
     { id: "stripe-connect", label: m.settings_stripeconnect_heading() },
     { id: "ai-features", label: m.settings_ai_heading() },
     { id: "integration-keys", label: m.settings_intkeys_heading() },
+    { id: "recall-library", label: m.settings_recall_heading() },
     { id: "isn", label: m.settings_isn_heading() },
     { id: "data", label: m.settings_advanced_data_heading() },
   ];
@@ -332,6 +358,7 @@ export default function SettingsAdvancedPage() {
           courtesyTranslationEnabled={ai.courtesyTranslationEnabled}
           aiBaseUrl={ai.aiBaseUrl}
           aiModel={ai.aiModel}
+          aiVisionModel={ai.aiVisionModel}
           value={secrets.GEMINI_API_KEY}
           fieldError={secretFieldError}
           saving={savingAi}
@@ -351,6 +378,10 @@ export default function SettingsAdvancedPage() {
           fieldError={secretFieldError}
           saving={savingAdvanced}
         />
+      </div>
+
+      <div id="recall-library" className="scroll-mt-12">
+        <RecallLibraryPanel data={recallLibrary} />
       </div>
 
       <div id="isn" className="scroll-mt-12">

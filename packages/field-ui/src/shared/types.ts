@@ -26,6 +26,28 @@ export interface PublishReadiness {
      *  (pre-summary-check) still type-check; absent means "not computed",
      *  never "clean". */
     summaryCheck?: SummaryCheckResult;
+    /** Equipment recall-check readiness: recorded equipment (brand+model)
+     *  never checked, or changed since its last check, plus serials recorded
+     *  on more than one item. A non-blocking publish prompt, like the
+     *  summary check. Optional: absent means the host did not compute it,
+     *  never that everything was checked. */
+    recallCheck?: {
+        equipmentCount: number;
+        checkedCount: number;
+        unchecked: Array<{
+            sectionId: string;
+            itemId: string;
+            itemLabel: string;
+            brand: string;
+            model: string;
+            reason: 'never_checked' | 'input_changed';
+        }>;
+        duplicateSerials: Array<{
+            serial: string;
+            sameEquipment: boolean;
+            items: Array<{ sectionId: string; itemId: string; itemLabel: string }>;
+        }>;
+    };
 }
 
 export interface ItemAttribute {

@@ -262,7 +262,7 @@ export function EquipmentResultView({
   };
 
   const levelOf = (notice: EquipmentRecallNotice) =>
-    notice.level ?? (tier === "quiet" ? "quiet" : tier ?? "possible");
+    notice.level ?? tier ?? "possible";
   const findingNotices = result.notices.filter(
     (notice) => levelOf(notice) === "recall" || levelOf(notice) === "possible",
   );

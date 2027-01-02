@@ -9,22 +9,22 @@ from the Drizzle definitions in `server/lib/db/schema/` — the two that
 
 | | |
 |---|---|
-| Tables | 126 |
-| Columns | 1412 |
-| Indexes (excluding primary keys) | 279 |
+| Tables | 129 |
+| Columns | 1441 |
+| Indexes (excluding primary keys) | 284 |
 | Database foreign keys (all legacy, frozen) | 51 |
-| Columns carrying a source comment | 657 (47%) |
+| Columns carrying a source comment | 662 (46%) |
 
 **Tables without `tenant_id`.** Every table holding tenant data must carry it —
 `npm run gate -- tenant-scope` is the gate. These are the tables that are not *about*
 a tenant, which is the only reason to be missing it:
 
-`agent_terms_acceptances` · `deployment_legal_versions` · `discovery_objections` · `marketplace_libraries` · `parked_cmd_events` · `processed_cmd_events` · `processed_webhook_events` · `recall_manufacturers` · `recall_models` · `recall_sync_state` · `recalls` · `session_invalidations` · `slug_reservations` · `sms_disclosure_versions` · `statutory_form_sightings` · `statutory_form_versions` · `sync_outbox` · `tenants` · `verify_export_attempts`
+`agent_terms_acceptances` · `deployment_legal_versions` · `discovery_objections` · `marketplace_libraries` · `parked_cmd_events` · `processed_cmd_events` · `processed_webhook_events` · `recall_manufacturers` · `recall_models` · `recall_monitor_state` · `recall_sync_state` · `recalls` · `session_invalidations` · `slug_reservations` · `sms_disclosure_versions` · `statutory_form_sightings` · `statutory_form_versions` · `sync_outbox` · `tenants` · `verify_export_attempts`
 
-That is 19 of 126. If a table you just added appears here,
+That is 20 of 129. If a table you just added appears here,
 that is the bug, not the list.
 
-**Timestamps.** 239 column(s) use `integer(..., { mode: 'timestamp_ms' })` —
+**Timestamps.** 248 column(s) use `integer(..., { mode: 'timestamp_ms' })` —
 epoch MILLISECONDS, with no legacy `mode: 'timestamp'` columns left.
 Seconds and milliseconds are one multiplication apart and the mistake reads as a
 date tens of thousands of years out, so the Schema Rules allow only the former for
@@ -206,7 +206,7 @@ neither is left blank. `[more]` marks a column whose source comment runs past
 |---|---|---|---|---|---|
 | `id` | text | PK NN IX |  |  | *Primary key — an application-generated string id.* |
 | `tenant_id` | text | NN IX |  |  | *Tenant isolation key. Every read and write must filter on it.* |
-| `capability` | text | NN |  | `assist, translate` | Which AI workload ran. Same vocabulary as `AiUsageKind` and as the `ai_assist*`/`ai_translate*` usage metrics, so a provenance row and a metered unit describe the same call in the same words. |
+| `capability` | text | NN |  | `assist, translate, nameplate` | Which AI workload ran. Same vocabulary as `AiUsageKind` and as the `ai_assist*`/`ai_translate*` usage metrics, so a provenance row and a metered unit describe the same call in the same words. |
 | `provider` | text | NN |  |  | Adapter id of the backend that was called (`AiProvider.id`, e.g. 'gemini'), taken from the adapter instance the call actually used rather than from configuration — a mismatch between the two is exactly the kind of thing this row exists to make visible. |
 | `mode` | text | NN |  | `managed, byo` | WHOSE credentials funded the call: the workspace's own key ('byo') or a platform key ('managed'). |
 | `model` | text | NN |  |  | Model id as configured for the deployment at call time. Recorded because it is configuration: the same prompt version against a different model is a different output, and nothing else in the system remembers which one was in force. |
@@ -2136,6 +2136,34 @@ neither is left blank. `[more]` marks a column whose source comment runs past
 
 ---
 
+## `recall_check_metadata`
+
+<sub>server/lib/db/schema/recall.ts · 12 columns · primary key `id`</sub>
+
+> One row per equipment item: the metadata of its most recent recall check. `input_hash` is a hash of the normalized brand/model/serial the check ran against — editing any of those changes the hash and the row stops counting as "checked" (publish readiness reads it that way).
+
+| Column | Type | Flags | Default | Values | Description |
+|---|---|---|---|---|---|
+| `id` | text | PK NN |  |  | *Primary key — an application-generated string id.* |
+| `tenant_id` | text | NN UQ IX |  |  | *Tenant isolation key. Every read and write must filter on it.* |
+| `inspection_id` | text | NN UQ IX |  |  | *The inspection (order) this belongs to. App-layer reference.* |
+| `unit_id` | text | NN UQ | `'_default'` |  | Unit scope findings are keyed by; `_default` is the common scope. |
+| `section_id` | text | NN UQ |  |  | *App-layer reference to another row — no database foreign key.* |
+| `item_id` | text | NN UQ |  |  | *App-layer reference to another row — no database foreign key.* |
+| `tier` | text | NN |  | `recall, possible, none, quiet` |  |
+| `data_as_of` | integer |  |  |  | Library data date the check answered from. |
+| `input_hash` | text | NN |  |  | SHA-256 hex of the canonical brand/model/serial input (see check-metadata.ts). |
+| `checked_at` | integer | NN |  |  | *Timestamp, epoch milliseconds. NULL means it has not happened.* |
+| `created_at` | integer | NN |  |  | *Creation time, epoch milliseconds.* |
+| `updated_at` | integer | NN |  |  | *Last write time, epoch milliseconds.* |
+
+**Indexes**
+
+- **UNIQUE** `uq_recall_check_metadata_item` (tenant_id, inspection_id, unit_id, section_id, item_id)
+- `idx_recall_check_metadata_tenant_inspection` (tenant_id, inspection_id)
+
+---
+
 ## `recall_manufacturers`
 
 <sub>server/lib/db/schema/recall.ts · 3 columns · primary key `id`</sub>
@@ -2196,13 +2224,57 @@ neither is left blank. `[more]` marks a column whose source comment runs past
 
 ---
 
+## `recall_monitor_alerts`
+
+<sub>server/lib/db/schema/recall.ts · 11 columns · primary key `id`</sub>
+
+> Continuous-monitoring bookkeeping: one row per (delivered equipment item, notice) the monitor has raised.
+
+| Column | Type | Flags | Default | Values | Description |
+|---|---|---|---|---|---|
+| `id` | text | PK NN |  |  | *Primary key — an application-generated string id.* |
+| `tenant_id` | text | NN UQ IX |  |  | *Tenant isolation key. Every read and write must filter on it.* |
+| `inspection_id` | text | NN UQ |  |  | *The inspection (order) this belongs to. App-layer reference.* |
+| `unit_id` | text | NN UQ | `'_default'` |  | *App-layer reference to another row — no database foreign key.* |
+| `section_id` | text | NN UQ |  |  | *App-layer reference to another row — no database foreign key.* |
+| `item_id` | text | NN UQ |  |  | *App-layer reference to another row — no database foreign key.* |
+| `item_label` | text | NN |  |  |  |
+| `recall_id` | text | NN UQ |  |  | *App-layer reference to another row — no database foreign key.* |
+| `level` | text | NN IX |  | `recall, possible` |  |
+| `notified_at` | integer | IX |  |  | *Timestamp, epoch milliseconds. NULL means it has not happened.* |
+| `created_at` | integer | NN IX |  |  | *Creation time, epoch milliseconds.* |
+
+**Indexes**
+
+- **UNIQUE** `uq_recall_monitor_alert_item_notice` (tenant_id, inspection_id, unit_id, section_id, item_id, recall_id)
+- `idx_recall_monitor_alerts_pending` (level, notified_at)
+- `idx_recall_monitor_alerts_tenant` (tenant_id, created_at)
+
+---
+
+## `recall_monitor_state`
+
+<sub>server/lib/db/schema/recall.ts · 5 columns · primary key `id`</sub>
+
+> Monitor sweep state (singleton row, id `default`): where the chunked scan of published inspections left off, and when the possible-level digest last went out.
+
+| Column | Type | Flags | Default | Values | Description |
+|---|---|---|---|---|---|
+| `id` | text | PK NN |  |  | *Primary key — an application-generated string id.* |
+| `cursor_inspection_id` | text |  |  |  | Last published-inspection id scanned; null restarts from the beginning. |
+| `last_run_at` | integer |  |  |  | *Timestamp, epoch milliseconds. NULL means it has not happened.* |
+| `last_digest_at` | integer |  |  |  | *Timestamp, epoch milliseconds. NULL means it has not happened.* |
+| `updated_at` | integer | NN |  |  | *Last write time, epoch milliseconds.* |
+
+---
+
 ## `recall_sync_state`
 
 <sub>server/lib/db/schema/recall.ts · 11 columns · primary key `source`</sub>
 
 | Column | Type | Flags | Default | Values | Description |
 |---|---|---|---|---|---|
-| `source` | text | PK NN |  | `cpsc` |  |
+| `source` | text | PK NN |  | `cpsc, health_canada` |  |
 | `last_success_at` | integer |  |  |  | Last fully successful sync (or the seed snapshot date). Null = never synced; matching answers unavailable. |
 | `last_publish_cursor` | integer |  |  |  | Incremental cursor: the LastPublishDate the next window starts from (minus a 2-day overlap at fetch time). |
 | `record_count` | integer | NN | `0` |  | Equipment-relevant notices currently stored for this source. |
@@ -2223,7 +2295,7 @@ neither is left blank. `[more]` marks a column whose source comment runs past
 | Column | Type | Flags | Default | Values | Description |
 |---|---|---|---|---|---|
 | `id` | text | PK NN |  |  | Deterministic: `<source>:<source_id>`, so seed and sync upserts agree. |
-| `source` | text | NN UQ |  | `cpsc` |  |
+| `source` | text | NN UQ |  | `cpsc, health_canada` |  |
 | `source_id` | text | NN UQ |  |  | The source's own id (CPSC RecallID), as text — sources do not share an id space. |
 | `recall_number` | text |  |  |  | The source's public notice number (CPSC RecallNumber), shown to inspectors. |
 | `recall_date` | integer | IX |  |  | Notice date. Calendar-semantic in the source; stored as timestamp_ms like every other date here. |
@@ -2907,7 +2979,7 @@ neither is left blank. `[more]` marks a column whose source comment runs past
 
 ## `tenant_ai_configs`
 
-<sub>server/lib/db/schema/tenant/ai.ts · 6 columns · primary key `tenant_id`</sub>
+<sub>server/lib/db/schema/tenant/ai.ts · 7 columns · primary key `tenant_id`</sub>
 
 > A workspace's AI settings, and the statement it made about its own key. ## Why these are not columns on `tenant_configs` They were, until these tables existed — seventeen of them, on a table that had reached one hundred columns.
 
@@ -2919,6 +2991,7 @@ neither is left blank. `[more]` marks a column whose source comment runs past
 | `model` | text |  |  |  | Model id as the chosen backend names it. NULL means the deployment default (`AI_MODEL`). |
 | `is_courtesy_translation_enabled` | integer | NN | `false` |  | Whether this workspace may PRODUCE courtesy translations of a report. ⚠️ It gates production and never consumption. **[more]** |
 | `updated_at` | integer | NN |  |  | *Last write time, epoch milliseconds.* |
+| `vision_model` | text |  |  |  | Optional vision model for nameplate reading. NULL inherits `model`; the same BYO key and endpoint are used either way. |
 
 ---
 

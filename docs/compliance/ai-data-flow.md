@@ -393,9 +393,11 @@ of a row is what says the confirmation happened. **E2.**
 company re-attests and deleted when the key is cleared. Beyond the workspace
 id it records exactly six fields, and no more:
 
-- `provider` — written as `gemini` by `buildAiKeyAttestationRecord`. It is a
-  constant in the record builder, not a value read from the key, the
-  configured endpoint or the provider.
+- `provider` — written as `openai_compatible` by `buildAiKeyAttestationRecord`
+  (historical rows may still say `gemini`). It is a constant in the record
+  builder, not a value read from the key, the configured endpoint or the
+  provider. The internal secret slot keeps its legacy `GEMINI_API_KEY` name;
+  no vendor-prefix format gate or Google probe is applied to it.
 - `mode` — `tenant_key`: the arrangement attested is the company's own key,
   never a deployment-provided one.
 - `account_owner` — `tenant`: whose provider account the key bills to, and

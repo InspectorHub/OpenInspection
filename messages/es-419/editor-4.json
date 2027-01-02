@@ -345,6 +345,7 @@
   "editor_nameplate_photo_number": "Foto {number}",
   "editor_nameplate_cancel": "Cancelar",
   "editor_nameplate_failed": "No se pudo leer una placa de datos. Pruebe con una foto más cercana y clara de la placa.",
+  "editor_nameplate_vision_unsupported_manual": "La lectura de fotos no está disponible con este modelo. Ingrese la marca, el modelo y el número de serie manualmente en los campos del equipo anteriores, o configure un modelo compatible con visión en Configuración.",
   "editor_nameplate_uncertain_question": "El carácter {position} es difícil de leer y decide {decides}. ¿Cuál es?",
   "editor_nameplate_decides_year": "el año",
   "editor_nameplate_decides_recall": "la verificación de retiros"

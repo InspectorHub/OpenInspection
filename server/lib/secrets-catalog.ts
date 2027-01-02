@@ -84,7 +84,9 @@ const KEY_FORMATS: Array<{ key: IntegrationSecretKey; re: RegExp; hint: string }
     { key: 'STRIPE_SECRET_KEY', re: /^(sk|rk)_(test|live)_/, hint: 'must start with sk_test_ / sk_live_ (or a restricted rk_ key)' },
     { key: 'STRIPE_WEBHOOK_SECRET', re: /^whsec_/, hint: 'must start with whsec_' },
     { key: 'RESEND_API_KEY', re: /^re_/, hint: 'must start with re_' },
-    { key: 'GEMINI_API_KEY', re: /^AIza/, hint: 'must start with AIza (a Google API key)' },
+    // GEMINI_API_KEY is a legacy internal slot name for the workspace's
+    // OpenAI-compatible AI key; providers use incompatible prefixes, so it is
+    // deliberately not format-gated.
     // Cloudflare Turnstile secrets: 0x = real, 1x/2x/3x = documented test secrets.
     { key: 'TURNSTILE_SECRET_KEY', re: /^[0-3]x/, hint: 'must start with 0x (or a 1x/2x/3x test secret)' },
     { key: 'APP_BASE_URL', re: /^https?:\/\//, hint: 'must be an http(s):// URL' },

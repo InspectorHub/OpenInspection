@@ -49,7 +49,7 @@ import { tenantAiConfigs, tenantAiAttestations } from '../db/schema';
  */
 export function readTenantAi(db: D1Database, tenantId: string): {
     attestation: Promise<typeof tenantAiAttestations.$inferSelect | null>;
-    config: Promise<{ aiEnabled: boolean; aiBaseUrl: string | null; aiModel: string | null } | null>;
+    config: Promise<{ aiEnabled: boolean; aiBaseUrl: string | null; aiModel: string | null; aiVisionModel: string | null } | null>;
 } {
     const drz = drizzle(db);
     const attestation = (async () => {
@@ -71,6 +71,7 @@ export function readTenantAi(db: D1Database, tenantId: string): {
                     aiEnabled: tenantAiConfigs.isEnabled,
                     aiBaseUrl: tenantAiConfigs.baseUrl,
                     aiModel: tenantAiConfigs.model,
+                    aiVisionModel: tenantAiConfigs.visionModel,
                 })
                 .from(tenantAiConfigs)
                 .where(eq(tenantAiConfigs.tenantId, tenantId))

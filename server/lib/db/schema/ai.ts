@@ -39,7 +39,7 @@ export const aiCallProvenance = sqliteTable('ai_call_provenance', {
     /** Which AI workload ran. Same vocabulary as `AiUsageKind` and as the
      *  `ai_assist*`/`ai_translate*` usage metrics, so a provenance row and a
      *  metered unit describe the same call in the same words. */
-    capability: text('capability', { enum: ['assist', 'translate'] }).notNull(),
+    capability: text('capability', { enum: ['assist', 'translate', 'nameplate'] }).notNull(),
     /** Adapter id of the backend that was called (`AiProvider.id`, e.g.
      *  'gemini'), taken from the adapter instance the call actually used rather
      *  than from configuration — a mismatch between the two is exactly the kind

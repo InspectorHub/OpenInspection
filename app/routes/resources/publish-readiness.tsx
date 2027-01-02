@@ -17,12 +17,29 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     if (!token || !id) return { readiness: null };
     const api = createApi(context, { token });
     try {
-        const res = await api.inspections[":id"]["publish-readiness"].$get(
-            { param: { id }, query: reportId ? { reportId } : {} },
-            { headers: { "x-token-relay": "1" } },
-        );
+        const [res, recallRes] = await Promise.all([
+            api.inspections[":id"]["publish-readiness"].$get(
+                { param: { id }, query: reportId ? { reportId } : {} },
+                { headers: { "x-token-relay": "1" } },
+            ),
+            // Equipment recall readiness is a non-blocking prompt beside
+            // the publish gate; its failure must not sink the gate itself,
+            // so it answers null and the section simply does not render.
+            api.equipment["recall-readiness"].$get(
+                { query: { inspectionId: id } },
+                { headers: { "x-token-relay": "1" } },
+            ).catch(() => null),
+        ]);
         if (!res.ok) return { readiness: null };
-        return { readiness: await res.json() };
+        const readiness = (await res.json()) as Record<string, unknown>;
+        if (recallRes?.ok) {
+            const body = (await recallRes.json().catch(() => null)) as
+                { data?: unknown } | null;
+            if (body?.data && typeof body.data === "object") {
+                readiness.recallCheck = body.data;
+            }
+        }
+        return { readiness };
     } catch {
         return { readiness: null };
     }

@@ -195,6 +195,8 @@ export type EquipmentRecallResult =
  * through the field package; the host resolves ids to media it owns.
  */
 export interface NameplateIdentifyInput {
+  /** Inspection the photos belong to; the host scopes photo resolution to it. */
+  inspectionId: string;
   itemId: string;
   photoIds: string[];
   /** 'batch' reads the item's selected photos; 'single' exactly one. */
@@ -207,6 +209,7 @@ export interface NameplateIdentifyInput {
  * panel shows inline (no plate readable, model without vision, AI not
  * configured on the workspace's own key).
  */
+export type NameplateIdentifyFailureReason = 'vision_unsupported' | 'no_plate' | 'failed';
 export type NameplateIdentifyResult =
   | { ok: true; plates: import('./shared/nameplate').PlateReading[]; readAt: string }
-  | { ok: false; error: string };
+  | { ok: false; error: string; reason?: NameplateIdentifyFailureReason };

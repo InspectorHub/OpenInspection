@@ -99,7 +99,7 @@ export const TENANT_FAMILY: readonly ClassifiedTable[] = [
             tenantId: { reset: 'The importer writes the target tenant id.' },
             isEnabled: { reset: 'Imported switched OFF: the target has no key for the provider yet.' },
             baseUrl: { withhold: 'Provider endpoint paired with a key that does not travel.' },
-            model: I, isCourtesyTranslationEnabled: I, updatedAt: I,
+            model: I, visionModel: I, isCourtesyTranslationEnabled: I, updatedAt: I,
         }),
     outTable(tenantInvites, 'direct', 'Pending invitation tokens; re-invite on the target.'),
     outTable(tenantSlugHistory, 'direct', 'Slugs and domains belong to the source deployment.'),

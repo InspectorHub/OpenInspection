@@ -164,3 +164,69 @@ export const AiContentReviewResponseSchema = createApiResponseSchema(z.object({
     reviewed: z.literal(true).openapi({ example: true })
         .describe('The review is on file. True for both a fresh record and a retry.'),
 })).openapi('AiContentReviewResponse');
+
+/**
+ * Input for the nameplate read. Photos are named by their stored key, never
+ * by bytes: the server resolves keys inside the caller's tenant +
+ * inspection folder, so a client cannot point the read at another
+ * workspace's photo. `itemId` is context for the caller, not a write
+ * target — nothing is saved; the transcription returns for confirmation.
+ */
+export const NameplateReadSchema = z.object({
+    inspectionId: z.string().trim().min(1).max(128)
+        .describe('Inspection the photos belong to. The photos must sit in this inspection folder under the caller tenant.'),
+    itemId: z.string().trim().min(1).max(128)
+        .describe('Checklist item the plate belongs to. Context only; nothing is written to it.'),
+    photoKeys: z.array(z.string().trim().min(1).max(512)).min(1).max(8)
+        .describe('Stored photo keys to read, in order. At most eight, matching the editor selection cap.'),
+    mode: z.enum(['batch', 'single'])
+        .describe('batch reads the selected photos together; single reads exactly one.'),
+}).openapi('NameplateReadRequest');
+
+const NameplateFieldReadingSchema = z.object({
+    value: z.string().describe('The field as printed on the plate, character for character.'),
+    confidence: z.enum(['high', 'medium', 'low']).describe('How legible the field was.'),
+    uncertain: z.array(z.object({
+        index: z.number().int().describe('Character index in value the uncertainty is about.'),
+        read: z.string().describe('The character as read.'),
+        alternatives: z.array(z.string()).describe('Other characters it could be, e.g. O for 0.'),
+    })).optional().describe('Characters the model was unsure of, with alternatives.'),
+}).openapi('NameplateFieldReading');
+
+/**
+ * Response for the nameplate read: transcriptions for the confirmation
+ * sheet, or the sentence explaining why no plate could be read. A refusal
+ * to run at all (managed credentials, AI not configured, allowance spent)
+ * is an error response, not this shape — those are configuration answers,
+ * not read outcomes.
+ */
+export const NameplateReadResponseSchema = createApiResponseSchema(z.object({
+    ok: z.boolean().describe('True when at least one plate was transcribed.'),
+    plates: z.array(z.object({
+        plateId: z.string().describe('Id of this plate within the read.'),
+        photoIds: z.array(z.string()).describe('Photo keys this plate was read from.'),
+        fields: z.partialRecord(
+            z.enum(['brand', 'model', 'serial', 'equipmentType', 'fuel', 'capacity', 'voltage', 'refrigerant', 'fdNumber']),
+            NameplateFieldReadingSchema,
+        )
+            .describe('Transcribed fields by name: brand, model, serial, equipmentType, fuel, capacity, voltage, refrigerant, fdNumber.'),
+        extra: z.array(z.object({
+            label: z.string().describe('Printed label of a rating with no named field.'),
+            value: z.string().describe('Its printed value.'),
+            confidence: z.enum(['high', 'medium', 'low']).describe('How legible it was.'),
+        })).describe('Ratings with no named field, as printed.'),
+        printedDate: z.object({
+            year: z.number().int().describe('Manufacture year as printed.'),
+            month: z.number().int().optional().describe('Manufacture month as printed, when stated.'),
+            raw: z.string().describe('The date text as printed.'),
+            confidence: z.enum(['high', 'medium', 'low']).describe('How legible it was.'),
+        }).optional().describe('Manufacture date printed on the plate; never derived from the serial.'),
+    })).describe('One entry per physical plate; empty when none could be read.'),
+    error: z.string().nullable()
+        .describe('Why no plate could be read, as a sentence to show; null on success.'),
+    reason: z.enum(['vision_unsupported', 'no_plate', 'failed']).nullable()
+        .describe('Typed failure reason so clients can degrade explicitly (vision_unsupported means manual entry); null on success.'),
+    readAt: z.string().describe('ISO timestamp of the read.'),
+    aiCallId: z.string().nullable()
+        .describe('The ai_call_provenance row id for the call, or null when no model call produced plates.'),
+})).openapi('NameplateReadResponse');

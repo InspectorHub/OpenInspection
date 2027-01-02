@@ -15,7 +15,7 @@ import {
   createEmptyEditorData,
   createFakeDataSource,
 } from "../../testing/fake-data-source";
-import type { EquipmentRecallResult } from "../../data-source-types";
+import type { EquipmentRecallInput, EquipmentRecallResult } from "../../data-source-types";
 import type { ItemAttribute } from "../../shared/types";
 import type { CustomDefect } from "../../shared/custom-defects";
 import { EquipmentCheckPanel } from "./EquipmentCheckPanel";
@@ -142,7 +142,7 @@ function renderPanel(opts: {
   sectionId?: string;
   reportNotMatch?: (input: unknown) => Promise<boolean>;
 } = {}) {
-  const run = vi.fn(async () => opts.answer ?? resultFor("none"));
+  const run = vi.fn(async (_input: EquipmentRecallInput) => opts.answer ?? resultFor("none"));
   const reportNotMatch = vi.fn(opts.reportNotMatch ?? (async () => true));
   const onItemAttribute = vi.fn();
   const onAddCustomDefect = vi.fn();

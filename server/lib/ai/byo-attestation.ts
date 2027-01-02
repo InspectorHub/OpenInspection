@@ -83,7 +83,7 @@ export function isAiKeyAttested(
  * expected to know what the code was capable of in the month it was written.
  */
 export interface AiKeyAttestationRecord {
-    provider: 'gemini';
+    provider: 'openai_compatible';
     mode: 'tenant_key';
     accountOwner: 'tenant';
     termsVersion: string;
@@ -134,10 +134,10 @@ export function isAiKeyAttestationOnFile(
     );
 }
 
-/** Builds the record for a tenant-supplied Gemini key confirmed at `attestedAt`. */
+/** Builds the record for a tenant-supplied OpenAI-compatible key confirmed at `attestedAt`. The internal secret slot keeps its legacy name. */
 export function buildAiKeyAttestationRecord(attestedAt: Date): AiKeyAttestationRecord {
     return {
-        provider: 'gemini',
+        provider: 'openai_compatible',
         mode: 'tenant_key',
         accountOwner: 'tenant',
         termsVersion: AI_PROVIDER_TERMS_VERSION,

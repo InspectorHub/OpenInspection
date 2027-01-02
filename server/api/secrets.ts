@@ -216,7 +216,7 @@ export async function saveSecretsImpl(c: Context<HonoConfig>, rawBody: SecretsSa
     // 3. Live-verify NEW vendor keys BEFORE persisting (fail-closed). Each
     //    probe is a cheap read-only call against the vendor's API; a key that
     //    fails its probe never enters the store. Body in `./secrets-verify`.
-    const verifyError = await verifyNewVendorKeys(body, settingAiKey, newAiKey);
+    const verifyError = await verifyNewVendorKeys(body);
     if (verifyError) {
         return c.json({
             success: false as const,

@@ -2,7 +2,7 @@
  * Bring-your-own AI key — the attestation gate on the save path.
  *
  * `PUT/POST /api/admin/secrets` is the ONLY route that writes a tenant's own
- * Gemini key into `tenant_configs.secrets_enc`, so it is the only place the gate
+ * OpenAI-compatible key into `tenant_configs.secrets_enc`, so it is the only place the gate
  * can live. These specs drive `saveSecretsImpl` directly, which is the shared
  * body behind both verbs.
  *
@@ -108,9 +108,8 @@ describe('BYO AI key attestation — POST/PUT /api/admin/secrets', () => {
             id: TENANT, slug: 'acme', status: 'active',
             deploymentMode: 'shared', tier: 'free', createdAt: new Date(),
         });
-        // The route live-verifies a new Gemini key against Google before storing
-        // it. Stub the probe as "accepted" so these specs measure the gate, not
-        // the network.
+        // No Google probe runs for the AI key slot any more; fetch is stubbed
+        // so a regression that reintroduces one is observable below.
         probe = vi.fn(async () => new Response('{}', { status: 200 }));
         vi.stubGlobal('fetch', probe);
     });
@@ -157,7 +156,7 @@ describe('BYO AI key attestation — POST/PUT /api/admin/secrets', () => {
         // five of six nulls would have satisfied a row-exists check — and
         // keeping it costs nothing while proving the values are the ones the
         // record was supposed to carry, not merely that a row appeared.
-        expect(row?.provider).toBe('gemini');
+        expect(row?.provider).toBe('openai_compatible');
         expect(row?.mode).toBe('tenant_key');
         expect(row?.accountOwner).toBe('tenant');
         expect(row?.termsVersion).toBe(AI_PROVIDER_TERMS_VERSION);
@@ -222,24 +221,25 @@ describe('BYO AI key attestation — POST/PUT /api/admin/secrets', () => {
         // it against the stored key.
         const seeded = await save({ GEMINI_API_KEY: KEY, aiKeyAttestation: FULL_ATTESTATION });
         expect(seeded.status).toBe(200);
+        expect(probe).not.toHaveBeenCalled();
         // Wipe the record to reproduce a key stored before the rule existed.
         // Six nulls became one DELETE — the same state, said once.
         await testDb.delete(schema.tenantAiAttestations)
             .where(eq(schema.tenantAiAttestations.tenantId, TENANT));
         expect(await attestation()).toBeUndefined();
-        probe.mockClear(); // the seeding save verified the key; measure only what follows
+        probe.mockClear(); // measure only what follows
 
         const res = await save({ aiKeyAttestation: FULL_ATTESTATION });
 
         expect(res.status).toBe(200);
         const row = await attestation();
-        expect(row?.provider).toBe('gemini');
+        expect(row?.provider).toBe('openai_compatible');
         expect(row?.termsVersion).toBe(AI_PROVIDER_TERMS_VERSION);
         expect(row?.attestedAt).toBeInstanceOf(Date);
         // The stored credential is untouched — this path confirms, it does not
         // re-key, and it must not have needed the plaintext to do so.
         expect((await storedSecrets()).GEMINI_API_KEY).toBe(KEY);
-        // And no provider round trip: there is no new key to verify.
+        // And no provider round trip.
         expect(probe).not.toHaveBeenCalled();
     });
 
@@ -271,7 +271,7 @@ describe('BYO AI key attestation — POST/PUT /api/admin/secrets', () => {
  */
 describe('isAiKeyAttestationOnFile', () => {
     const COMPLETE: StoredAiKeyAttestation = {
-        provider: 'gemini',
+        provider: 'openai_compatible',
         mode: 'tenant_key',
         accountOwner: 'tenant',
         termsVersion: AI_PROVIDER_TERMS_VERSION,

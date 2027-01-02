@@ -105,6 +105,10 @@ export const tenantAiConfigs = sqliteTable('tenant_ai_configs', {
      */
     isCourtesyTranslationEnabled: integer('is_courtesy_translation_enabled', { mode: 'boolean' }).notNull().default(false),
     updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
+    /** Optional vision model for nameplate reading. NULL inherits `model`;
+     *  the same BYO key and endpoint are used either way. Appended last for
+     *  the ADD COLUMN rule. */
+    visionModel: text('vision_model'),
 });
 
 /**
@@ -136,9 +140,9 @@ export const tenantAiAttestations = sqliteTable('tenant_ai_attestations', {
     /**
      * Which provider the key belongs to. Deliberately not narrowed to one
      * vendor — a destination the WORKSPACE chose is not one this codebase gets
-     * to enumerate. ⚠️ `buildAiKeyAttestationRecord` still hardcodes `gemini`,
-     * so the second member is reachable in the type and not yet in the data.
-     * Type-layer only in Drizzle; no DDL is emitted for an enum change.
+     * to enumerate. New attestations write `openai_compatible`; `gemini`
+     * remains only so historical rows stay readable. Type-layer only in
+     * Drizzle; no DDL is emitted for an enum change.
      */
     provider: text('provider', { enum: ['gemini', 'openai_compatible'] }).notNull(),
     /** The arrangement attested: the tenant's OWN key, never a managed one. */

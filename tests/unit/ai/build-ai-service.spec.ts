@@ -55,7 +55,7 @@ function build(over: Partial<Parameters<typeof buildTenantAiService>[0]> = {}) {
         // resolves no provider at all, which would refuse before any of this.
         aiEnabled: true,
         tenantBaseUrl: null,
-        tenantModel: null,
+        tenantModel: null, tenantVisionModel: null,
         baseUrl: 'https://api.example.test/v1',
         ...over,
     });

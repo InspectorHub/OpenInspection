@@ -49,6 +49,7 @@ import { m } from "../../i18n";
  */
 
 export interface NameplateIdentifyPanelProps {
+  inspectionId: string;
   itemId: string;
   itemLabel: string;
   attributes: ItemAttribute[];
@@ -90,6 +91,7 @@ export function NameplateIdentifyPanel(props: NameplateIdentifyPanelProps) {
   const [queue, setQueue] = useState<NameplateQueueEntry[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
+  const [failureReason, setFailureReason] = useState<string | undefined>();
   const [sheetOpen, setSheetOpen] = useState(false);
   const [disclosure, setDisclosure] = useState<string | undefined>();
   const inFlight = useRef(false);
@@ -121,10 +123,12 @@ export function NameplateIdentifyPanel(props: NameplateIdentifyPanelProps) {
     inFlight.current = true;
     setBusy(true);
     setError(undefined);
+    setFailureReason(undefined);
     try {
-      const answer = await resource.run({ itemId: props.itemId, photoIds, mode });
+      const answer = await resource.run({ inspectionId: props.inspectionId, itemId: props.itemId, photoIds, mode });
       if (!answer.ok) {
         setError(answer.error || m.editor_nameplate_failed());
+        setFailureReason(answer.reason);
         return;
       }
       const next = applyIncrementalRead(base, {
@@ -230,6 +234,11 @@ export function NameplateIdentifyPanel(props: NameplateIdentifyPanelProps) {
       {disclosure && <p className="text-[12px] text-ih-fg-3">{disclosure}</p>}
       {queued && <p className="text-[12px] text-ih-fg-3">{queueNotice(queued)}</p>}
       {error && <p className="text-[12px] font-bold text-ih-bad-fg">{error}</p>}
+      {failureReason === "vision_unsupported" && (
+        <p data-testid="nameplate-manual-fallback" className="text-[12px] text-ih-fg-2">
+          {m.editor_nameplate_vision_unsupported_manual()}
+        </p>
+      )}
       {sheetOpen && cache && cache.plates.length > 0 && (
         <NameplateConfirmSheet
           plates={cache.plates}
@@ -263,6 +272,7 @@ export function NameplateSinglePhotoButton(props: NameplateIdentifyPanelProps & 
   const resource = dataSource.resources.nameplateIdentify;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
+  const [failureReason, setFailureReason] = useState<string | undefined>();
   const [plates, setPlates] = useState<PlateReading[] | undefined>();
   if (!resource) return null;
 
@@ -290,10 +300,11 @@ export function NameplateSinglePhotoButton(props: NameplateIdentifyPanelProps & 
         onClick={() => {
           setBusy(true);
           setError(undefined);
-          void resource.run({ itemId: props.itemId, photoIds: [props.photoId], mode: "single" })
+          setFailureReason(undefined);
+          void resource.run({ inspectionId: props.inspectionId, itemId: props.itemId, photoIds: [props.photoId], mode: "single" })
             .then((answer) => {
               if (answer.ok) setPlates(mergePlateReadings(answer.plates));
-              else setError(answer.error || m.editor_nameplate_failed());
+              else { setError(answer.error || m.editor_nameplate_failed()); setFailureReason(answer.reason); }
             })
             .catch((err: unknown) => {
               setError(err instanceof Error && err.message ? err.message : m.editor_nameplate_failed());
@@ -304,6 +315,11 @@ export function NameplateSinglePhotoButton(props: NameplateIdentifyPanelProps & 
         {busy ? m.editor_nameplate_reading() : m.editor_nameplate_identify_one()}
       </Button>
       {error && <p className="text-[12px] font-bold text-ih-bad-fg">{error}</p>}
+      {failureReason === "vision_unsupported" && (
+        <p data-testid="nameplate-manual-fallback" className="text-[12px] text-ih-fg-2">
+          {m.editor_nameplate_vision_unsupported_manual()}
+        </p>
+      )}
       {plates && plates.length > 0 && (
         <NameplateConfirmSheet
           plates={plates}

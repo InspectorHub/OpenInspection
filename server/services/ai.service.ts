@@ -5,8 +5,8 @@ import { resolveAddressedResultsRow } from '../lib/inspection/reports';
 import { AppError, ErrorCode, Errors } from '../lib/errors';
 import { AI_REFUSAL_REASON } from '../lib/ai/refusal-reason';
 import { devRewrittenComment, devSuggestedComments } from '../lib/ai/dev-mock';
-import type { AiProvider } from '../lib/ai/provider';
-import { AiUnknownModelError, assertProviderConfigured, unknownModelRefusal } from '../lib/ai/configuration-gap';
+import type { AiImage, AiProvider } from '../lib/ai/provider';
+import { AiUnknownModelError, AiVisionUnsupportedError, assertProviderConfigured, unknownModelRefusal } from '../lib/ai/configuration-gap';
 import { checkAiCapability, type AiCredentialPicture } from '../lib/ai/capability-policy';
 import {
     AI_PROMPTS,
@@ -21,6 +21,10 @@ import { defectDigest, NO_DEFECTS_SUMMARY } from '../lib/ai/defect-digest';
 import type { AiProvenanceSink } from '../lib/ai/provenance';
 import type { AiQuotaPreflight } from '../lib/ai/metering';
 import type { AiUsageKind } from '../lib/usage/period';
+import {
+    NAMEPLATE_READ_PROMPT, parseNameplateReadResponse,
+    type NameplatePhotoInput, type NameplateReadResult,
+} from '../lib/ai/nameplate-read';
 
 /**
  * The AI-powered features, over whichever backend was resolved for the request.
@@ -104,6 +108,10 @@ export class AIService {
          *  that answered by building one would be a second opinion about which
          *  backend an inspector's text is sent to. */
         private provider?: AiProvider,
+        /** Same BYO credential/endpoint with the optional vision model.
+         *  Absent means nameplate falls back to `provider` (the inherited
+         *  text model), which is also the direct-construction test shape. */
+        private visionProvider?: AiProvider,
     ) {}
 
     private isDevMode(): boolean {
@@ -124,8 +132,8 @@ export class AIService {
      * `[DEV] …` placeholder prose into a real report for someone whose key
      * works fine. A missing provider is refused by `callGemini` itself.
      */
-    private assertConfigured(): void {
-        if (this.provider) assertProviderConfigured(this.provider, this.credentials.source);
+    private assertConfigured(provider = this.provider): void {
+        if (provider) assertProviderConfigured(provider, this.credentials.source);
     }
 
     private getDrizzle() {
@@ -163,6 +171,12 @@ export class AIService {
         prompt: VersionedPrompt<A>,
         args: A,
         kind: AiUsageKind = 'assist',
+        request?: {
+            images?: readonly AiImage[];
+            temperature?: number;
+            maxOutputTokens?: number;
+            provider?: AiProvider;
+        },
     ): Promise<{ text: string; aiCallId: string }> {
         // The capability gate, placed AFTER credential resolution (the source
         // was resolved upstream and handed to the constructor) and BEFORE any
@@ -188,7 +202,7 @@ export class AIService {
 
         // Hoisted from the adapter so a call that cannot possibly run does not
         // first write a provenance row claiming it was made.
-        this.assertConfigured();
+        this.assertConfigured(request?.provider ?? this.provider);
 
         // The allowance, BEFORE the send and before any row claims a call was
         // made. Read-only: the counter moves at `meter.record` below, so a
@@ -214,7 +228,7 @@ export class AIService {
 
         // The adapter the resolver built. NOT one constructed here — see the
         // constructor note; this is the whole point of the seam.
-        const provider = this.provider;
+        const provider = request?.provider ?? this.provider;
         if (!provider) {
             throw Errors.AINotConfigured(
                 'AI is unavailable: no AI provider was resolved for this request.',
@@ -234,7 +248,12 @@ export class AIService {
             endpoint: provider.endpoint, // same instance as `provider`, called on the next line
             model: provider.model, // the model that is sent, not the deployment's
         });
-        const { text } = await provider.complete({ prompt: prompt.render(args) }).catch((err: unknown) => {
+        const completionRequest = {
+            ...(request?.images ? { images: request.images } : {}),
+            ...(request?.temperature !== undefined ? { temperature: request.temperature } : {}),
+            ...(request?.maxOutputTokens !== undefined ? { maxOutputTokens: request.maxOutputTokens } : {}),
+        };
+        const { text } = await provider.complete({ prompt: prompt.render(args), ...completionRequest }).catch((err: unknown) => {
             // The provider does not know whose model it was; this service does.
             throw err instanceof AiUnknownModelError ? unknownModelRefusal(err.model, this.credentials.source) : err;
         });
@@ -259,6 +278,68 @@ export class AIService {
      * worse than no id: it would document a human reviewing model output where
      * there was none. Callers read the null as "there is nothing to review".
      */
+
+    /**
+     * Read equipment nameplates from photos, on the workspace's own key.
+     *
+     * Runs through `callGemini` like every other AI feature, so the
+     * capability gate (which refuses the managed source for
+     * `nameplate_transcription`), provenance and metering are the same
+     * ones — a photo can only go to the provider the workspace chose and
+     * attested, and the call is recorded before it leaves. Gate,
+     * configuration and allowance refusals throw, as elsewhere; read
+     * outcomes (no plate, model without vision, unreadable answer) return
+     * as sentences for the confirmation sheet. Nothing is written.
+     */
+    async readNameplates(
+        photos: readonly NameplatePhotoInput[],
+    ): Promise<NameplateReadResult> {
+        if (photos.length === 0) {
+            return {
+                ok: false, reason: 'no_plate', aiCallId: null,
+                message: 'No photo was selected to read.',
+            };
+        }
+        let text: string;
+        let aiCallId: string;
+        try {
+            ({ text, aiCallId } = await this.callGemini(
+                NAMEPLATE_READ_PROMPT,
+                { photoIds: photos.map((p) => p.photoId) },
+                'nameplate',
+                {
+                    ...(this.visionProvider ? { provider: this.visionProvider } : {}),
+                    images: photos.map((p) => p.image),
+                    temperature: 0,
+                    maxOutputTokens: 2048,
+                },
+            ));
+        } catch (err) {
+            if (err instanceof AiVisionUnsupportedError) {
+                return {
+                    ok: false, reason: 'vision_unsupported', aiCallId: null,
+                    message: 'That model does not accept photos. Fill in the equipment fields manually, or choose a vision-capable model (or set a vision model) in Settings → Advanced → AI.',
+                };
+            }
+            throw err;
+        }
+        let plates;
+        try {
+            plates = parseNameplateReadResponse(text, photos.map((p) => p.photoId));
+        } catch {
+            return {
+                ok: false, reason: 'failed', aiCallId,
+                message: 'The AI provider returned an unreadable nameplate result.',
+            };
+        }
+        if (plates.length === 0) {
+            return {
+                ok: false, reason: 'no_plate', aiCallId,
+                message: "Couldn't read a data plate. Try a closer, clearer photo of the plate.",
+            };
+        }
+        return { ok: true, plates, promptVersion: NAMEPLATE_READ_PROMPT.version, aiCallId };
+    }
 
     /**
      * Rewrites a rough note into a professional report comment.

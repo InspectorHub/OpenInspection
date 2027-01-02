@@ -40,6 +40,9 @@ export type AiCredentialSource = 'managed' | 'byo';
 
 export interface ResolvedAi {
     provider: AiProvider;
+    /** Nameplate adapter: same BYO key/endpoint, vision model when set.
+     *  Absent on managed resolution, where photo reading is refused. */
+    visionProvider?: AiProvider;
     source: AiCredentialSource;
 }
 
@@ -71,6 +74,8 @@ export interface ResolveAiContext {
      *  funded by the platform key to an endpoint of its choosing. */
     tenantBaseUrl?: string | null;
     tenantModel?: string | null;
+    /** Optional vision model; null/blank inherits the resolved text model. */
+    tenantVisionModel?: string | null;
     /** Platform-provided credential, when the deployment has one configured.
      *
      *  Either a long-lived key or something that refreshes itself: some
@@ -113,11 +118,18 @@ export function resolveAi(ctx: ResolveAiContext): ResolvedAi | AiRefusal {
     const ownKey = ctx.sourceChoice === 'provided' ? null : ctx.tenantKey;
     if (ctx.sourceChoice === 'own' && !ownKey) return { refused: AI_REFUSAL_REASON.NOT_CONFIGURED };
     if (ownKey) {
+        const baseUrl = ctx.tenantBaseUrl || ctx.defaultBaseUrl || '';
+        const textModel = ctx.tenantModel || ctx.model || '';
         return {
             provider: new OpenAiCompatibleProvider({
                 apiKey:  ownKey,
-                model:   ctx.tenantModel   || ctx.model          || '',
-                baseUrl: ctx.tenantBaseUrl || ctx.defaultBaseUrl || '',
+                model: textModel,
+                baseUrl,
+            }),
+            visionProvider: new OpenAiCompatibleProvider({
+                apiKey:  ownKey,
+                model: ctx.tenantVisionModel?.trim() || textModel,
+                baseUrl,
             }),
             source: 'byo',
         };

@@ -97,7 +97,10 @@ function mergeField(
 function mergeTwo(a: PlateReading, b: PlateReading): PlateReading {
   const fields: PlateReading["fields"] = {};
   const keys = new Set([...Object.keys(a.fields), ...Object.keys(b.fields)]) as Set<NameplateFieldKey>;
-  for (const key of keys) fields[key] = mergeField(a.fields[key], b.fields[key]);
+  for (const key of keys) {
+    const merged = mergeField(a.fields[key], b.fields[key]);
+    if (merged) fields[key] = merged;
+  }
   const extra = [...a.extra];
   for (const row of b.extra) {
     if (!extra.some((e) => e.label.toLowerCase() === row.label.toLowerCase() && e.value === row.value)) {
@@ -244,7 +247,7 @@ export interface UncertainCharacterQuestion {
 }
 
 function candidateYears(brand: string, model: string, serial: string, equipmentType?: string): string {
-  const result = decodeSerialAge({ brand, model, serial, equipmentType });
+  const result = decodeSerialAge({ brand, model, serial, ...(equipmentType ? { equipmentType } : {}) });
   return [...new Set(result.candidates.map((c) => c.year))].sort((a, b) => a - b).join(",");
 }
 
@@ -490,8 +493,10 @@ export function removePhotosFromCache(
     && plates.some((p) => p.plateId === cache.selectedPlateId)
     ? cache.selectedPlateId
     : undefined;
-  const { selectedPlateId: _dropped, ...rest } = cache;
-  return { ...rest, photoIds, plates, ...(selectedPlateId ? { selectedPlateId } : {}) };
+  return {
+    itemKey: cache.itemKey, readAt: cache.readAt, photoIds, plates,
+    ...(selectedPlateId ? { selectedPlateId } : {}),
+  };
 }
 
 /** Read again discards the cache and re-reads every current photo. */

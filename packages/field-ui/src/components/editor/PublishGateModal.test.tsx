@@ -70,6 +70,42 @@ describe('PublishGateModal', () => {
     expect(screen.getByText('Flashing')).toBeTruthy();
   });
 
+  // Equipment recall readiness rides the same soft gate: unchecked
+  // equipment prompts with Publish anyway, never a hard block.
+  const recallReadiness = {
+    ready: true,
+    blockingDefects: [],
+    warningDefects: [],
+    recallCheck: {
+      equipmentCount: 2,
+      checkedCount: 1,
+      unchecked: [{
+        sectionId: 'sec1', itemId: 'wh1', itemLabel: 'Water Heater',
+        brand: 'Rheem', model: 'PROG40', reason: 'never_checked',
+      }],
+      duplicateSerials: [{
+        serial: 'ABC123', sameEquipment: false,
+        items: [
+          { sectionId: 'sec1', itemId: 'wh1', itemLabel: 'Water Heater' },
+          { sectionId: 'sec2', itemId: 'f1', itemLabel: 'Furnace' },
+        ],
+      }],
+    },
+  } as unknown as PublishReadiness;
+
+  it('opens for unchecked equipment with a recall title and Publish anyway', () => {
+    const onProceed = vi.fn();
+    render(<PublishGateModal open readiness={recallReadiness} onClose={() => {}} onJump={() => {}} onProceed={onProceed} />);
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.textContent).toContain('Recall check');
+    expect(screen.getByTestId('publish-gate-recall')).toBeTruthy();
+    expect(dialog.textContent).toContain('1 of 2 equipment item has not been checked');
+    expect(dialog.textContent).toContain('Rheem PROG40');
+    expect(dialog.textContent).toContain('ABC123');
+    fireEvent.click(screen.getByTestId('publish-anyway'));
+    expect(onProceed).toHaveBeenCalledTimes(1);
+  });
+
   it('renders the NC citation in warning style for a statutory inspection', () => {
     render(<PublishGateModal open readiness={summaryReadiness} onClose={() => {}} onJump={() => {}} summaryNc onJumpToSummaryItem={() => {}} />);
     expect(screen.getByText('North Carolina — G.S. 143-151.58(a1)')).toBeTruthy();

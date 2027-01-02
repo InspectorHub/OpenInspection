@@ -70,7 +70,7 @@ const build = (over: Over = {}) => buildTenantAiService({
     quotaGuard: undefined,
     aiEnabled: true,
     tenantBaseUrl: null,
-    tenantModel: null,
+    tenantModel: null, tenantVisionModel: null,
     baseUrl: '',
     ...over,
 });

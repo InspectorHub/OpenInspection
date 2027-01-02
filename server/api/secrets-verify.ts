@@ -10,8 +10,6 @@ import { isMasked } from '../lib/config-crypto';
  */
 export async function verifyNewVendorKeys(
     body: Record<string, string | undefined>,
-    settingAiKey: boolean,
-    newAiKey: string,
 ): Promise<{ code: string; message: string; field: string } | null> {
     // 3. Live-verify NEW vendor keys BEFORE persisting (fail-closed). Each
     //    probe is a cheap read-only call against the vendor's API; a key that
@@ -45,18 +43,6 @@ export async function verifyNewVendorKeys(
         }
     }
 
-    if (settingAiKey) {
-        const probe = await fetch(
-            `https://generativelanguage.googleapis.com/v1/models?pageSize=1&key=${encodeURIComponent(newAiKey)}`,
-        ).catch(() => null);
-        if (probe && (probe.status === 400 || probe.status === 401 || probe.status === 403)) {
-            return {
-                code: 'GEMINI_KEY_INVALID',
-                message: 'Google rejected this Gemini API key. Check you copied the full AIza… value.',
-                field: 'GEMINI_API_KEY',
-            };
-        }
-    }
 
 
     return null;

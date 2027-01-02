@@ -24,11 +24,12 @@ export const usageCounters = sqliteTable('usage_counters', {
   tenantId: text('tenant_id').notNull(),
   // Type-layer enum only (see above), so an unlisted string reaches D1 and just
   // opens a separate primary-key bucket nobody reads. Note that `aggregateUsage`
-  // recognises six of these: the four `ai_*` metrics are recorded and enforced
+  // recognises six of these: the six `ai_*` metrics are recorded and enforced
   // against AI quota, but never roll up into a TenantUsage summary.
   metric: text('metric', { enum: [
     'sms', 'email', 'r2_bytes', 'inspections', 'sms_byo', 'email_byo',
     'ai_translate', 'ai_translate_byo', 'ai_assist', 'ai_assist_byo',
+    'ai_nameplate', 'ai_nameplate_byo',
   ] }).notNull(),
   // Third leg of the primary key, so this alone decides what "the same counter"
   // means: `record()` adds into the bucket, `setGauge()` overwrites it, and
