@@ -2,7 +2,7 @@
 
 OpenInspection is a home inspection app deployed as a single Cloudflare Worker (the cloudflare/react-router-hono-fullstack-template shape): a Hono entry that mounts the full API in-process and delegates page routes to React Router v8 SSR. This doc covers the high-level architecture for self-hosters, contributors, and reviewers.
 
-> Self-hosted instances run **standalone** (single-tenant) — the default in `wrangler.jsonc`. The engine is tenant-aware under the hood (every table carries `tenant_id`), but you don't manage tenants or subdomains; one fixed tenant holds all your data.
+> Self-hosted instances run **standalone** (single-tenant) — the default in `wrangler.jsonc`. The engine is tenant-aware under the hood (every tenant-owned table carries `tenant_id`), but you don't manage tenants or subdomains; one fixed tenant holds all your data.
 
 ## Stack at a glance
 
@@ -115,6 +115,11 @@ calls the API app directly: it does not exercise the browser request path.
 │   │   ├── logger.ts              # Structured JSON logger (use this, not console)
 │   │   └── ics.ts                 # iCalendar string builder
 │   ├── workflows/                 # Cloudflare Workflow durable steps (e-sign completion)
+│   ├── cron/                      # Scheduled-job registry, dispatch and jobs
+│   ├── durable-objects/           # Collab/presence Durable Objects
+│   ├── data/                      # Seed catalogues and starter content
+│   ├── types/                     # Worker env, Hono config and service-registry types
+│   ├── routes-*.ts                # Route-group mount tables composed by index.ts
 │   └── portal/                    # SaaS-only portal integration (unused in standalone)
 ├── app/                           # Web (React Router v8 + React 19 + Tailwind v4)
 │   ├── root.tsx                   # React Router v8 root layout
@@ -124,8 +129,12 @@ calls the API app directly: it does not exercise the browser request path.
 │   ├── components/                # React components
 │   ├── hooks/                     # React hooks
 │   ├── lib/                       # API client (hono/client over the in-process binding), session, helpers
+│   ├── content/                   # Bundled legal/content documents
 │   └── styles/tailwind.css        # Design System 0523 token layer
-├── migrations/                    # D1 SQL: one regenerated 0000_baseline.sql now; future schema changes add forward files
+├── migrations/                    # D1 SQL: 0000_baseline.sql plus forward migrations (0001 onward)
+├── messages/                      # Message catalogues per locale (compiled by the i18n step)
+├── contracts/                     # Checked-in API contract snapshots and suppression lists
+├── compliance/                    # Machine-readable compliance registries read by gates
 ├── tests/                         # unit / workers / contract / e2e — see develop/testing.md
 │                                  # (web unit specs are CO-LOCATED under app/; tests/web/ is retired)
 ├── packages/
@@ -134,8 +143,9 @@ calls the API app directly: it does not exercise the browser request path.
 │   ├── field-ui/src/              # field inspection editor
 │   ├── offline-package/           # offline inspection package format
 │   ├── data-package/              # workspace data-package format
-│   └── api-types/                 # CoreApiType for hono/client
-├── scripts/                       # Setup, seed, backup, deploy helpers
+│   ├── domain/                    # Pure domain kernel shared by app, API and packages (internal, source-only)
+│   └── api-types/                 # Per-module API types for hono/client
+├── scripts/                       # Setup/seed/backup/deploy helpers plus the conformance gates (scripts/lib/gate-registry.mjs is the list)
 └── wrangler.jsonc                 # Single-worker config + bindings (committed, placeholder IDs; real IDs in gitignored wrangler.local.jsonc / wrangler.saas.jsonc)
 ```
 
@@ -198,7 +208,7 @@ Response via sendSuccess() / sendError() (canonical envelope)
 
 ## Tenancy model
 
-Every D1 table includes `tenant_id` (NOT NULL) so the data model is tenant-aware, but a
+Every tenant-owned D1 table includes `tenant_id` (NOT NULL) so the data model is tenant-aware; the global tables without one (tenants itself, recall catalogue, webhook/command dedup ledgers and similar) are enumerated as exceptions in the schema-conventions gate. A
 self-hosted instance runs **standalone**: `SINGLE_TENANT_ID` pins all data to one fixed
 tenant. You never manage tenants or subdomains. Tenant resolution lives in
 `server/features/tenant-routing/`; in standalone the `tenantRouter` middleware simply pins
@@ -355,7 +365,10 @@ Each domain has a service class with:
 
 - Constructor receiving `db` (or `ScopedDB`) + `tenantId`
 - Methods that filter by `tenant_id` automatically (via `ScopedDB` wrapper)
-- No direct DB calls in route handlers — always via service
+- Business logic and multi-step writes go through services. Simple, tenant-scoped
+  CRUD reads/writes in a handler are accepted where a service method would only
+  forward the query; the direct-DB census in the architecture ratchet gate may
+  only shrink, so new handler DB access needs a reason, not just convenience
 
 Example:
 
@@ -367,11 +380,19 @@ const inspections = await c.var.services.inspection.list({ status: 'in_progress'
 
 The DI proxy in `server/lib/middleware/di.ts` lazy-instantiates each service on first access per request.
 
+**Choosing a home for server code.** `server/lib/` holds primitives and
+cross-cutting helpers with no domain workflow of their own; `server/services/`
+holds domain workflows that own DB access for a resource; `server/features/`
+holds a self-contained capability with its own UI/policy surface;
+`server/api/` holds route handlers only. The intended dependency direction is
+api -> services/features -> lib: `lib` must not import `services`. Existing
+violations are counted by the architecture ratchet gate and may only shrink.
+
 ## Frontend layer
 
 - **React Router v8 SSR**: Routes in `app/routes/` use `loader()` for data fetching and `action()` for mutations. Full server-side rendering on Cloudflare Workers.
 - **React components**: `app/components/`, organized by domain (inspection, template, booking, media-studio, portal, …). Counts are not written here because they go stale between releases; `ls app/components` is the answer.
-- **Hooks**: `app/hooks/` holds the state hooks the editor is built from — `useInspection`, `useFindings`, `useKeyboard` (shortcuts), `useCannedComments`, `usePresence` (WebSocket), `useTheme`, `useUnsavedChanges`, `useSessionContext`, and the `findings/` and `inspection/` sub-hook directories. `useInspection`, `useFindings`, `useKeyboard`, `usePresence`, `useScopeLoader`, `useInspectionPrefs`, `useCannedComments`, `usePhotoOps`, `useMediaDrain` and the `findings/` and `inspection/` sub-hooks now live in `packages/field-ui/src/hooks/`.
+- **Hooks**: editor state hooks (`useInspection`, `useFindings`, `useKeyboard`, `usePresence`, `useCannedComments`, `useInspectionPrefs`, and the `findings/` and `inspection/` sub-hooks) live in `packages/field-ui/src/hooks/`; app-level hooks (session context, theme, submit latch, list/search state) live in `app/hooks/`.
 - **Design tokens**: Tailwind v4 with Design System 0523 tokens in `app/styles/tailwind.css`.
 - **Shared UI**: `packages/shared-ui/` provides the design-system components (Button, Pill, Card, …) consumed by the frontend; its `src/index.ts` is the list. The hub surfaces built on them live in `packages/hub-ui/`, and the field editor in `packages/field-ui/`.
 - **Dark mode**: `data-color-scheme` attribute on `<html>`, managed by `useTheme` hook (auto/light/dark).
@@ -659,3 +680,22 @@ long enough to be worth naming.
 The combined Worker bundle stays within the size limit. Browser Run (server-side
 PDF) is on the Free tier (10 min/day); it requires `compatibility_date >=
 "2026-03-24"` and the `browser` binding in `wrangler.jsonc`.
+
+
+## Configuration map
+
+The root carries many config files because each tool owns one; this map is
+the index, and the architecture ratchet gate counts config files so the set
+may only shrink without review.
+
+| Family | Files | Notes |
+|---|---|---|
+| TypeScript | `tsconfig.json` (app), `tsconfig.api.json` (server), `tsconfig.tests.json`, `tsconfig.tests-typecheck.json`, `tsconfig.playwright.json`, `tsconfig.native-*.json` | Native twins are thin extends files for the native client programs; package tsconfigs exist only where a package build reads one |
+| Tests | `vitest*.config.ts`, `playwright*.config.ts` | One per suite shape (unit, contract, workers, seeded, remote, docs shots, move) |
+| Lint/dead code | `eslint.config.js`, `knip.json`, `knip.production.json` | The production knip config drops test entries; the unwired gate reads it |
+| Database | `drizzle.config.ts`, `drizzle.config.trial.ts` | The trial config generates into `drizzle-tmp/` for migration-equivalence verification only |
+| Build/deploy | `vite.config.ts`, `react-router.config.ts`, `wrangler.jsonc`, `release-please-config.json` | Committed wrangler config is the standalone shape; local/hosted variants are gitignored mirrors — cron and binding changes must be mirrored by hand |
+| i18n | `project.inlang/`, `packages/field-ui/project.inlang/` | The field-ui project compiles a subset of the same catalogue; hub-ui takes injected messages instead |
+
+A new config file needs a row here and a reason an existing one cannot carry
+the setting.

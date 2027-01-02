@@ -27,9 +27,9 @@ Detailed setup including Cloudflare bindings and environment variables: [`docs/o
 Start with [`AGENTS.md`](AGENTS.md) for repository instructions and `CLAUDE.md` for the detailed project rules.
 
 - **Language**: TypeScript with strict mode. All source code, comments, docs, commit messages, and user-facing strings in **English only**.
-- **Validation**: Every API endpoint uses Zod. Schemas live in `server/lib/validations/*.schema.ts`. No manual `if (!field)` checks.
+- **Validation**: Every API endpoint uses Zod. Input schemas live in `server/lib/validations/*.schema.ts` (response/OpenAPI-only schemas may sit beside their route). No manual `if (!field)` checks.
 - **Auth**: **ES256** JWT (a versioned keyring, `kid` in the header) in an HttpOnly `__Host-` cookie, PBKDF2-SHA256 password hashing. `JWT_SECRET` is KDF input only and never signs a JWT. Never use a fallback secret. Read `CLAUDE.md` § JWT & Auth Security Rules and [`docs/operate/rotate-jwt-keyring.md`](docs/operate/rotate-jwt-keyring.md).
-- **Multi-tenant**: Every D1 table includes `tenant_id`. Use `c.var.services.xxx` (DI proxy) — services auto-scope to the tenant.
+- **Multi-tenant**: Every tenant-owned D1 table includes `tenant_id` (global tables are enumerated exceptions in the schema-conventions gate). Use `c.var.services.xxx` (DI proxy) — services auto-scope to the tenant.
 - **Logging**: Server-side code uses `import { logger } from '../lib/logger'`. Browser-side `console.*` is fine.
 - **CSS**: Tailwind v4 utilities + the Design System 0523 token layer defined in `app/styles/tailwind.css` (`bg-ih-*`, `text-ih-*`, `shadow-ih-*`). No raw palette classes (`bg-slate-200`, `shadow-lg`, ...) — enforced by `npm run gate -- ds`. Full reference: [`docs/develop/design-system.md`](docs/develop/design-system.md).
 
