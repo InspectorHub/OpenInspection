@@ -17,7 +17,7 @@ import {
 import { Errors } from '../lib/errors';
 import { logger } from '../lib/logger';
 import { syncInspectionAssignments } from '../lib/db/assignment-links';
-import { INSPECTION_STATUS } from '../lib/status/inspection-status';
+import { INSPECTION_STATUS } from '../../packages/domain/src/status/inspection-status';
 import { PeopleService } from './people.service';
 import { ContactService } from './contact.service';
 import { listRequests, getRequest, type ListFilter } from './inspection-request/request-read';

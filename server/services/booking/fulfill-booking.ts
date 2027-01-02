@@ -9,7 +9,7 @@ import { logger } from '../../lib/logger';
 import { writeAuditLogWithSlug } from '../../lib/audit';
 import { fireAutomation } from '../inspection/shared';
 import { syncInspectionAssignments } from '../../lib/db/assignment-links';
-import { INSPECTION_STATUS } from '../../lib/status/inspection-status';
+import { INSPECTION_STATUS } from '../../../packages/domain/src/status/inspection-status';
 import { admitBooking } from './booking-admission';
 import { resolveBookingAgentReferral, attachBookingPeople } from './booking-people';
 import { dispatchBookingConfirmation } from './booking-confirmation';

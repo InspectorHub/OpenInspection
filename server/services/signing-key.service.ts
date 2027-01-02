@@ -4,6 +4,7 @@ import { signingKeys } from '../lib/db/schema';
 import { logger } from '../lib/logger';
 import { errorSummary } from '../lib/error-summary';
 import { sha256Hex } from '../lib/sha256';
+import { isUniqueViolation } from '../lib/db/unique-violation';
 import { signingKeySecrets, type SigningKeyEnv } from '../lib/signing-key-secrets';
 
 /**
@@ -348,14 +349,6 @@ export class SigningKeyService {
 
 // ----- secrets: see ../lib/signing-key-secrets.ts -----
 export { signingKeySecrets, type SigningKeyEnv };
-
-function isUniqueViolation(err: unknown): boolean {
-    for (let e: unknown = err, depth = 0; e && depth < 4; depth += 1) {
-        if (/UNIQUE constraint failed/i.test(e instanceof Error ? e.message : String(e))) return true;
-        e = (e as { cause?: unknown }).cause;
-    }
-    return false;
-}
 
 // ----- helpers -----
 

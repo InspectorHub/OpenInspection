@@ -6,7 +6,7 @@ import { isUniqueViolation } from '../../lib/db/unique-violation';
 import { PeopleService } from '../people.service';
 import { AppError, ErrorCode, Errors } from '../../lib/errors';
 import { safeISODate } from '../../lib/date';
-import { INSPECTION_STATUS, type InspectionStatus } from '../../lib/status/inspection-status';
+import { INSPECTION_STATUS, type InspectionStatus } from '../../../packages/domain/src/status/inspection-status';
 import type { InspectionScope } from '../../lib/inspection/visibility';
 import type { Inspection, InspectionRecord, InspectionListParams, CoreCreateInspectionData } from './shared';
 import { InspectionSubService } from './base';

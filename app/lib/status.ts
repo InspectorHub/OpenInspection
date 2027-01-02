@@ -1,14 +1,14 @@
-// Re-export everything from both server status modules for app-side use.
+// Re-export the domain-kernel status modules for app-side use.
 // No bare status string literals in app code — import from here.
 
 export {
   INSPECTION_STATUS,
-} from '../../server/lib/status/inspection-status';
+} from '../../packages/domain/src/status/inspection-status';
 
 export {
   REPORT_STATUS,
   isReportPublished,
-} from '../../server/lib/status/report-status';
+} from '../../packages/domain/src/status/report-status';
 
 
 // ------------------------------------------------------------------

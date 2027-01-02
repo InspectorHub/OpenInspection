@@ -22,7 +22,7 @@ import { createApiRouter } from '../../lib/openapi-router';
 import { requireRole } from '../../lib/middleware/rbac';
 import { getDrizzle, getTenantId } from '../../lib/route-helpers';
 import { inspections } from '../../lib/db/schema';
-import { isReportPublished } from '../../lib/status/report-status';
+import { isReportPublished } from '../../../packages/domain/src/status/report-status';
 import { REPAIR_ACTION_TAGS } from '../../lib/repair-action-tag';
 import { REPAIR_CREATOR_KINDS } from '../../lib/people/role-kinds';
 import { withMcpMetadata } from '../../lib/route-metadata-standards';

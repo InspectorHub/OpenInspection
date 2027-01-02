@@ -12,7 +12,7 @@ import { app } from '../../../server/index';
 import { makeExecutionContext } from '../helpers/exec-ctx';
 import * as schema from '../../../server/lib/db/schema';
 import { buildKeyring, signJwt } from '../../../server/lib/jwt-keyring';
-import { INSPECTION_STATUSES } from '../../../server/lib/status/inspection-status';
+import { INSPECTION_STATUSES } from '../../../packages/domain/src/status/inspection-status';
 import { createHarness, INSPECTOR_ID, OWNER_ID, TENANT_ID, type Harness } from '../helpers/tenant-email-harness';
 
 const STAFF_ID = '22222222-0000-4000-8000-000000000003';

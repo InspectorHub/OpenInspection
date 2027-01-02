@@ -12,8 +12,8 @@
  * office user is refused it. Adding a field to `UpdateInspectionSchema` without
  * classifying it turns `order-fields.spec.ts` red.
  */
-import { INSPECTION_STATUS } from '../status/inspection-status';
-import { REPORT_STATUS } from '../status/report-status';
+import { INSPECTION_STATUS } from '../../../packages/domain/src/status/inspection-status';
+import { REPORT_STATUS } from '../../../packages/domain/src/status/report-status';
 
 /** Booking, schedule, people-facing facts and delivery requirements. Office users may write these. */
 export const ORDER_FIELDS = [

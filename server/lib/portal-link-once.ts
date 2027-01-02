@@ -1,3 +1,5 @@
+import { sha256Hex } from './sha256';
+
 /**
  * A portal sign-in link works once.
  *
@@ -9,11 +11,6 @@
  * through unchecked. It does NOT guarantee that two simultaneous redemptions cannot both pass, nor that a reuse from another location is refused
  * before the marker has propagated; the link's short lifetime and the per-caller limit bound that window.
  */
-async function sha256Hex(text: string): Promise<string> {
-    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-    return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
-}
-
 /** True for the first redemption of this link, false for any later one (or when the store cannot be used). */
 export async function claimMagicLinkOnce(kv: KVNamespace | undefined, link: string, lifetimeSeconds: number): Promise<boolean> {
     if (!kv) return false;

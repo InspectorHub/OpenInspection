@@ -79,7 +79,7 @@ export function tabMatches(
   }
 }
 
-/** @deprecated Use tabMatches instead. Kept for backward compat. */
+/** Workflow-tab predicate in (inspection, tab) order; tabMatches is the (tab, inspection) form. */
 export function matchesWorkflow(i: Inspection, tab: TabKey): boolean {
   return tabMatches(tab, i);
 }

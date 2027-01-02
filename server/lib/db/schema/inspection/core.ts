@@ -1,7 +1,7 @@
 import { sqliteTable, text, integer, real, index } from 'drizzle-orm/sqlite-core';
 import { tenants, users } from '../tenant';
-import { INSPECTION_STATUSES } from '../../../status/inspection-status';
-import { REPORT_STATUSES } from '../../../status/report-status';
+import { INSPECTION_STATUSES } from '../../../../../packages/domain/src/status/inspection-status';
+import { REPORT_STATUSES } from '../../../../../packages/domain/src/status/report-status';
 import { CANCELLATION_REASONS } from '../../../cancellation-reason';
 import { INSPECTION_PROPERTY_TYPES } from '@core/field-ui/shared/inspection-property-type';
 import { templates } from './template-rating';

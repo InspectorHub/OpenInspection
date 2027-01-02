@@ -11,8 +11,8 @@
 import { and, desc, eq, sql } from 'drizzle-orm';
 import type { DrizzleD1Database } from 'drizzle-orm/d1';
 import { auditLogs } from '../db/schema';
-import { REPORT_STATUS } from '../status/report-status';
-import { INSPECTION_STATUS, isInspectionStatus, type InspectionStatus } from '../status/inspection-status';
+import { REPORT_STATUS } from '../../../packages/domain/src/status/report-status';
+import { INSPECTION_STATUS, isInspectionStatus, type InspectionStatus } from '../../../packages/domain/src/status/inspection-status';
 
 /** What a `inspection.status_change` row says about a cancellation: that it is one, and the status it left. */
 /** A status a cancelled inspection can be restored to: every status but `cancelled`. */

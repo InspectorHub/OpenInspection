@@ -8,7 +8,7 @@ import { applyAutoSignatureOnPublish, type AutoSignActor } from '../../lib/inspe
 import { resolveAddressedResultsRow, resolveAddressedTemplateSnapshot } from '../../lib/inspection/reports';
 import { markReportPublished, resolvePublishTargetReport } from '../../lib/inspection/report-notifications';
 import { announcePublish, wasReopenedForEditing } from './publish-notice';
-import { REPORT_STATUS } from '../../lib/status/report-status';
+import { REPORT_STATUS } from '../../../packages/domain/src/status/report-status';
 import type { AgreementService } from '../agreement.service';
 import type { TemplateSchemaV2 } from '@core/field-ui/shared/template-schema';
 import {

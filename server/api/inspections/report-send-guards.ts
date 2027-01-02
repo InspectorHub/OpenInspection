@@ -32,7 +32,7 @@ import { inspections } from '../../lib/db/schema';
 import { AppError, ErrorCode, Errors } from '../../lib/errors';
 import { getDrizzle } from '../../lib/route-helpers';
 import { assertMayActOnInspection } from '../../lib/inspection/assignment-access';
-import { isReportPublished } from '../../lib/status/report-status';
+import { isReportPublished } from '../../../packages/domain/src/status/report-status';
 import type { HonoConfig } from '../../types/hono';
 
 const MAX_RECIPIENTS = 10;

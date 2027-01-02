@@ -15,7 +15,7 @@ import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { DrizzleD1Database } from 'drizzle-orm/d1';
 import { inspections, reports } from '../db/schema';
 import { chunkIds } from '../id-chunks';
-import { isReportPublished } from '../status/report-status';
+import { isReportPublished } from '../../../packages/domain/src/status/report-status';
 import { isContentLocked, reportEditState } from './report-lock';
 
 export interface PublishedState {

@@ -29,7 +29,7 @@ import { and, eq, inArray } from 'drizzle-orm';
 import type { DrizzleD1Database } from 'drizzle-orm/d1';
 import { inspections, reports } from '../db/schema';
 import { Errors } from '../errors';
-import { isReportPublished, REPORT_STATUS } from '../status/report-status';
+import { isReportPublished, REPORT_STATUS } from '../../../packages/domain/src/status/report-status';
 
 export type ReportEditState = 'draft' | 'published' | 'editing';
 

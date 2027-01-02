@@ -3,7 +3,7 @@ import { eq, and, asc } from 'drizzle-orm';
 import type { Context } from 'hono';
 import * as schema from './db/schema';
 import type { HonoConfig } from '../types/hono';
-import { isReportPublished } from './status/report-status';
+import { isReportPublished } from '../../packages/domain/src/status/report-status';
 import { resolveTenantSlug } from './url';
 import { archivedKeysForTenant } from '../services/data-package/archived-evidence.service';
 

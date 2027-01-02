@@ -74,6 +74,8 @@ function pemToDer(pem: string): Uint8Array {
     return out;
 }
 
+// Deliberate independent restatement (see header): the offline verifier must
+// not import the server hasher it exists to check. Do not consolidate.
 async function sha256Hex(text: string): Promise<string> {
     return bytesToHex(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))));
 }

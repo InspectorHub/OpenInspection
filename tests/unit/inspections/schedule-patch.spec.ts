@@ -18,8 +18,8 @@ import * as schema from '../../../server/lib/db/schema';
 import type { HonoConfig } from '../../../server/types/hono';
 import type { UserRole } from '../../../server/types/auth';
 import { AppError } from '../../../server/lib/errors';
-import { INSPECTION_STATUS } from '../../../server/lib/status/inspection-status';
-import { REPORT_STATUS } from '../../../server/lib/status/report-status';
+import { INSPECTION_STATUS } from '../../../packages/domain/src/status/inspection-status';
+import { REPORT_STATUS } from '../../../packages/domain/src/status/report-status';
 import { ReschedulePatchSchema } from '../../../server/lib/validations/schedule.schema';
 
 vi.mock('drizzle-orm/d1', () => ({ drizzle: vi.fn() }));

@@ -4,7 +4,7 @@
  * (`api/inspections/staff-status-guards`); the page applies them to the facts it was
  * sent (`app/lib/hub-access`); the parity spec checks the page never offers what these refuse.
  */
-import { INSPECTION_STATUS } from '../status/inspection-status';
+import { INSPECTION_STATUS } from '../../../packages/domain/src/status/inspection-status';
 import type { RestorableStatus } from './cancel-restore';
 
 /**

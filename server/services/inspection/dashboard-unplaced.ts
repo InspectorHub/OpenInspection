@@ -1,4 +1,4 @@
-import { INSPECTION_STATUS } from '../../lib/status/inspection-status';
+import { INSPECTION_STATUS } from '../../../packages/domain/src/status/inspection-status';
 
 /**
  * An active inspection must never fall out of every dashboard bucket.

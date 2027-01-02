@@ -21,7 +21,7 @@ import { mayChangeSchedule, mayDeleteInspection } from '../../lib/inspection/ass
 import { capabilitiesFor } from '../../lib/middleware/require-capability';
 import { getDrizzle } from '../../lib/route-helpers';
 import { invoices } from '../../lib/db/schema';
-import { REPORT_STATUS } from '../../lib/status/report-status';
+import { REPORT_STATUS } from '../../../packages/domain/src/status/report-status';
 import { sameMoment } from '../../lib/inspection/order-fields';
 import { assertStaffMayMove, assertStaffMayPatch, auditStaffOrderEdit } from './staff-order-guard';
 import type { HonoConfig } from '../../types/hono';

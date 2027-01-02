@@ -19,7 +19,7 @@ import { Errors } from '../../lib/errors';
 import { CancelInspectionSchema } from '../../lib/validations/inspection.schema';
 import { SuccessResponseSchema } from '../../lib/validations/shared.schema';
 import { CANCELLATION_REASONS } from '../../lib/cancellation-reason';
-import { INSPECTION_STATUS } from '../../lib/status/inspection-status';
+import { INSPECTION_STATUS } from '../../../packages/domain/src/status/inspection-status';
 import { getTenantId, getDrizzle } from '../../lib/route-helpers';
 import { auditFromContextAwaited } from '../../lib/audit';
 import { logger } from '../../lib/logger';

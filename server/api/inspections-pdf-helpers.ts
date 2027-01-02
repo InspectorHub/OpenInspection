@@ -5,7 +5,7 @@
  * null → the download renders on-demand, keyed by a content hash of the current
  * report data instead (see `report-pdf.service.ts`'s R2 key construction).
  */
-import { isReportPublished, type ReportStatus } from '../lib/status/report-status';
+import { isReportPublished, type ReportStatus } from '../../packages/domain/src/status/report-status';
 
 export function resolveArchiveVersion(
     reportStatus: ReportStatus, versionsDesc: { versionNumber: number }[],

@@ -97,6 +97,7 @@
     // introduced for an `McpAgent<Env>` subclass that no longer exists. Whether the remaining
     // classes would compile without it has not been checked, so it stays.
     "worker-configuration.d.ts",
+    "server/types/env-extras.d.ts",
     // packages/shared-ui SOURCES already reached this program transitively, via
     // the `@core/shared-ui` path alias every app route imports. Its 19
     // co-located specs did not — nothing imports a spec — so they belonged to no
@@ -104,15 +105,14 @@
     // explicitly also brings in any component that no route happens to import
     // yet, which is the state a new one starts in.
     //
-    // ⚠️ `packages/shared-ui/tsconfig.json` is an ORPHAN: no config references
-    // it, no npm script runs it, no tool reads it. It is NOT what checks these
-    // files, and editing it will not affect anything. This is.
+    // There is no `packages/shared-ui/tsconfig.json`: the package is internal
+    // and consumed from source, so this program is what checks these files.
     "packages/shared-ui/src/**/*.ts",
     "packages/shared-ui/src/**/*.tsx",
     // Same arrangement for the field editor package: listed so its sources and
     // co-located specs are compiled even before any route imports them.
-    // `packages/field-ui/tsconfig.json` is an orphan like shared-ui's; this is
-    // what checks the files.
+    // `packages/field-ui/tsconfig.json` exists for the package build; this
+    // program is what checks the files in the app build.
     "packages/field-ui/src/**/*.ts",
     "packages/field-ui/src/**/*.tsx",
     // Same arrangement for the hub surfaces package.

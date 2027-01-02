@@ -167,6 +167,7 @@
     // nothing and those four specs report TS2307, which is the honest signal.
     "include": [
         "worker-configuration.d.ts",
+        "server/types/env-extras.d.ts",
         ".react-router/types/+server-build.d.ts",
         "tests/**/*.ts",
         "tests/**/*.tsx"

@@ -18,6 +18,7 @@
 
 import * as Y from 'yjs';
 import { isGeneration, newGeneration, storedGeneration } from './inspection-doc-generation';
+import { sha256Hex } from '../lib/sha256';
 
 /** The only top-level type a results document has (see `getMap('results')` in the Durable Object). */
 const RESULTS_ROOT = 'results';
@@ -114,11 +115,6 @@ export function base64ToBytes(s: string): Uint8Array {
     const out = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
     return out;
-}
-
-async function sha256Hex(bytes: Uint8Array): Promise<string> {
-    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
-    return Array.from(digest, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 function storedIdentity(v: StoredValue | undefined): TransferIdentity | null {

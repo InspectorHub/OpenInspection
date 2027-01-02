@@ -8,7 +8,7 @@ import { logger } from '../../lib/logger';
 import { createPrimaryReport } from '../../lib/inspection/reports';
 import { findingKey, DEFAULT_UNIT } from '@core/field-ui/shared/finding-key';
 import { parseReinspectionStatuses, isOpenStatus } from '@core/field-ui/shared/reinspection-status';
-import { INSPECTION_STATUS } from '../../lib/status/inspection-status';
+import { INSPECTION_STATUS } from '../../../packages/domain/src/status/inspection-status';
 import type { ScopedDB } from '../../lib/db/scoped';
 import type { ImagesBinding } from '../../lib/media/strip-exif';
 import type { PlanQuotaGuard } from '../../features/plan-quota/guard';

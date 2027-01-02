@@ -22,7 +22,7 @@ import { FIELD_ROLES, isFieldRole } from '../../lib/auth/roles';
 import { syncInspectionAssignmentsBatch } from '../../lib/db/assignment-links';
 import { findScheduleConflicts } from '../../lib/schedule-conflicts';
 import { refuseCancelViaStatusWrite, refuseLeaveCancelledViaStatusWrite } from './cancel-write-path';
-import { INSPECTION_STATUS } from '../../lib/status/inspection-status';
+import { INSPECTION_STATUS } from '../../../packages/domain/src/status/inspection-status';
 import { eq, inArray, and } from 'drizzle-orm';
 import { withMcpMetadata } from '../../lib/route-metadata-standards';
 import { getDrizzle } from '../../lib/route-helpers';

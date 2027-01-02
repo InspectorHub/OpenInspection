@@ -6,7 +6,7 @@ import { getDrizzle } from '../route-helpers';
 import { relockUnchangedReport } from '../inspection/report-lock';
 import { flushCollabDocs, setCollabDocLocks } from '../collab/doc-lock-notify';
 import { resolveTenantSlug } from '../url';
-import { REPORT_STATUS } from '../status/report-status';
+import { REPORT_STATUS } from '../../../packages/domain/src/status/report-status';
 import { logger } from '../logger';
 import { compareSnapshots } from '../snapshot-compare';
 import type { HonoConfig } from '../../types/hono';
