@@ -22,6 +22,8 @@ export function useSubmitLatchCore(busy: boolean, preventDefaultAfter = false) {
   const latched = useRef(false);
   const sawBusy = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const busyRef = useRef(busy);
+  busyRef.current = busy;
 
   useEffect(() => {
     if (!busy) {
@@ -50,7 +52,9 @@ export function useSubmitLatchCore(busy: boolean, preventDefaultAfter = false) {
         if (event.defaultPrevented) return;
         if (preventDefaultAfter) event.preventDefault();
         latched.current = true;
-        sawBusy.current = false;
+        // Already busy at submit time: the in-flight round trip owns the
+        // release, so the macrotask reopen must not fire.
+        sawBusy.current = busyRef.current;
         clearTimeout(timer.current);
         timer.current = setTimeout(() => {
           if (!sawBusy.current) latched.current = false;

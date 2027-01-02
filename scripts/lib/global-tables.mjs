@@ -38,7 +38,7 @@ export function scanTables(root, files) {
     const tables = [];
     for (const file of files) {
         const text = readFileSync(join(root, file), 'utf8');
-        for (const match of text.matchAll(/sqliteTable\(\s*'([^']+)'\s*,\s*\{/g)) {
+        for (const match of text.matchAll(/sqliteTable\(\s*['"]([^'"]+)['"]\s*,\s*\{/g)) {
             let depth = 1;
             let i = match.index + match[0].length;
             const start = i;
@@ -47,7 +47,7 @@ export function scanTables(root, files) {
                 else if (text[i] === '}') depth -= 1;
                 i += 1;
             }
-            tables.push({ name: match[1], file, tenantOwned: text.slice(start, i).includes('tenant_id') });
+            tables.push({ name: match[1], file, tenantOwned: /(?:tenantId\s*:|\('tenant_id'\))/.test(text.slice(start, i).replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')) });
         }
     }
     return tables;
@@ -60,11 +60,14 @@ export function runGlobalTables(root, files) {
         process.exit(1);
     }
     const problems = [];
+    for (const [name, reason] of Object.entries(GLOBAL_TABLES)) {
+        if (typeof reason !== 'string' || reason.trim().length < 10) problems.push(`${name}: global-table exception has no reason — state why no tenant owns it`);
+    }
     for (const table of tables) {
-        if (!table.tenantOwned && !(table.name in GLOBAL_TABLES)) {
+        if (!table.tenantOwned && !Object.hasOwn(GLOBAL_TABLES, table.name)) {
             problems.push(`${table.name} (${table.file}) has no tenant_id and is not an enumerated global table — add tenant_id, or add it to scripts/lib/global-tables.mjs with the reason no tenant owns it`);
         }
-        if (table.tenantOwned && table.name in GLOBAL_TABLES) {
+        if (table.tenantOwned && Object.hasOwn(GLOBAL_TABLES, table.name)) {
             problems.push(`${table.name} now carries tenant_id but is still listed as global — remove the stale exception`);
         }
     }

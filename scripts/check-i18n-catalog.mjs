@@ -153,8 +153,10 @@ if (failed) {
   const splitFiles = [SOURCE_LOCALE, ...TARGET_LOCALES].flatMap((locale) =>
     readdirSync(join(root, 'messages', locale)).filter((f) => /-\d+\.json$/.test(f)).map((f) => `${locale}/${f}`));
   console.log(`[i18n-catalog] size-split catalogue files: ${splitFiles.length} (cap 6, shrink-only)${splitFiles.length ? ` — ${splitFiles.join(', ')}` : ''}`);
-  if (splitFiles.length > 6) {
-    console.error('[i18n-catalog] FAIL — a new size-split catalogue file appeared; name it by module instead.');
+  const KNOWN_SPLITS = new Set(['en/editor-2.json', 'en/editor-3.json', 'en/editor-4.json', 'es-419/editor-2.json', 'es-419/editor-3.json', 'es-419/editor-4.json']);
+  const unknownSplits = splitFiles.filter((f) => !KNOWN_SPLITS.has(f));
+  if (splitFiles.length > 6 || unknownSplits.length) {
+    console.error(`[i18n-catalog] FAIL — a new size-split catalogue file appeared (${unknownSplits.join(', ') || 'count grew'}); name it by module instead.`);
     process.exit(1);
   }
 }

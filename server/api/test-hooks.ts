@@ -28,7 +28,7 @@ const testHooks = new Hono<HonoConfig>();
  * `test` only on the Playwright worker.
  */
 function testHooksOpen(env: { E2E_EMAIL_SINK?: string; ENVIRONMENT?: string }): boolean {
-  return env.E2E_EMAIL_SINK === '1' && (env.ENVIRONMENT === 'test' || env.ENVIRONMENT === 'development');
+  return env.E2E_EMAIL_SINK === '1' && env.ENVIRONMENT === 'test';
 }
 
 // One gate for the whole router, ahead of every handler: a hook added later cannot forget to check the guards. The handlers keep their own

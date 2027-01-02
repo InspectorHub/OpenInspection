@@ -14,7 +14,7 @@ function loadWidget(style: string | null) {
     const listeners: Record<string, Array<(e: unknown) => void>> = {};
     const mount = { appendChild: (el: Record<string, unknown>) => appended.push(el) };
     const script = {
-        getAttribute: (name: string) => (name === 'src' ? 'https://example.test/widget.js' : style),
+        getAttribute: (name: string) => ({ src: 'https://example.test/widget.js', 'data-style': style } as Record<string, string | null>)[name] ?? null,
     };
     const document = {
         currentScript: script,
@@ -46,12 +46,17 @@ describe('public/widget.js embed loader', () => {
         expect(String(appended[0].src)).toContain('style=light');
     });
 
-    it('ignores postMessage traffic from another origin', () => {
+    it('resizes on same-origin height messages and ignores other origins', () => {
         const { appended, listeners } = loadWidget(null);
         const iframe = appended[0] as { style: Record<string, string> };
+        expect(listeners.message?.length).toBeGreaterThan(0);
         for (const fn of listeners.message ?? []) {
             fn({ origin: 'https://evil.example', data: { type: 'oi:widget:height', height: 42 } });
         }
         expect(iframe.style.height).toBeUndefined();
+        for (const fn of listeners.message ?? []) {
+            fn({ origin: 'https://example.test', data: { type: 'oi:widget:height', height: 900 } });
+        }
+        expect(iframe.style.height).toBe('900px');
     });
 });

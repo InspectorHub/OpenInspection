@@ -112,10 +112,16 @@ const BASELINE_REVIEWS = {
     'middleware-budget-baseline.json': { owner: 'maintainers', reviewBy: '2027-07-02' },
     'content-version-baseline.json': { owner: 'maintainers', reviewBy: '2027-07-02' },
     'architecture-ratchet-baseline.json': { owner: 'maintainers', reviewBy: '2027-07-02' },
+    'file-size-baseline.json': { owner: 'maintainers', reviewBy: '2027-07-02' },
+    'test-file-size-baseline.json': { owner: 'maintainers', reviewBy: '2027-07-02' },
 };
 const todayIso = new Date().toISOString().slice(0, 10);
 for (const [file, review] of Object.entries(BASELINE_REVIEWS)) {
-    if (!existsSync(join(ROOT, 'scripts', file))) errors.push(`baseline review names scripts/${file}, which does not exist`);
+    const parsed = new Date(`${review.reviewBy}T00:00:00Z`);
+    const realDate = /^\d{4}-\d{2}-\d{2}$/.test(review.reviewBy) && !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === review.reviewBy;
+    if (typeof review.owner !== 'string' || review.owner.trim().length < 3 || !realDate) {
+        errors.push(`scripts/${file}: baseline review metadata is malformed (owner/reviewBy) — fix it, do not let a typo waive the review`);
+    } else if (!existsSync(join(ROOT, 'scripts', file))) errors.push(`baseline review names scripts/${file}, which does not exist`);
     else if (review.reviewBy < todayIso) errors.push(`scripts/${file}: baseline review date ${review.reviewBy} (owner ${review.owner}) has passed — re-decide the census and re-date it`);
 }
 

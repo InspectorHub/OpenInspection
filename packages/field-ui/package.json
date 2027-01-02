@@ -53,24 +53,6 @@
   "peerDependenciesMeta": {
     "y-indexeddb": {
       "optional": true
-    },
-    "konva": {
-      "optional": true
-    },
-    "react-easy-crop": {
-      "optional": true
-    },
-    "react-konva": {
-      "optional": true
-    },
-    "react-photo-album": {
-      "optional": true
-    },
-    "sortablejs": {
-      "optional": true
-    },
-    "yet-another-react-lightbox": {
-      "optional": true
     }
   },
   "scripts": {

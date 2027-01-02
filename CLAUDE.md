@@ -157,7 +157,7 @@ OpenInspection runs as ONE Cloudflare Worker (cloudflare/react-router-hono-fulls
 - **`packages/shared-ui/`** — Design System 0523 token-based React components; an internal source package resolved by the `@core/shared-ui` alias and bundled into `@inspectorhub/field-ui` and `@inspectorhub/hub-ui` (not published separately to npm).
 - **`packages/hub-ui/`** — the inspection-hub surfaces (new-inspection wizard, contacts, calendar views, inspection detail cards, send report/SMS, message thread with attachments, on-site agreement signing, invoice payments), published as `@inspectorhub/hub-ui`; presentational only — data via props, mutations via callback ports the host implements, words via the injected `HubMessages` dictionary (no router, no i18n runtime). The web app consumes the sources via the `@core/hub-ui` alias through thin adapters that own the fetcher. Library, Metrics, Team and Settings surfaces stay in `app/`.
 - **`packages/field-ui/`** — the field inspection editor and its host contract, published as `@inspectorhub/field-ui`; the web app and the native client mount the same editor. **`packages/offline-package/`** and **`packages/data-package/`** carry the zip formats those clients exchange with this engine.
-- **`packages/api-types/`** — Re-exports the Hono app type so `hono/client` gets full end-to-end type safety.
+- **`packages/api-types/`** — Per-module API types so `hono/client` gets end-to-end type safety; no single-root app-type export.
 
 **Token Relay BFF** pattern: the React Router v8 server holds the JWT cookie and forwards it to the in-process API on every request, so loaders and actions never hand the token to page code. The browser still holds the same JWT as an HttpOnly `__Host-inspector_token` cookie (`createSessionWithToken`), so a same-origin `fetch('/api/…')` from a component is authenticated; new code prefers an action + `useFetcher`, which keeps the typed client and error handling.
 
@@ -260,7 +260,7 @@ The generated reference (`docs/reference/environment-variables.md`, drift-checke
 - **Zod required**: Every API endpoint that accepts user input (body, query, params) MUST validate using a Zod schema. No manual `if (!field)` or TypeScript generics-only validation.
 - **OpenAPIHono routes**: Use `createRoute()` with `request.body/query/params` schemas and access validated data via `c.req.valid('json')`, `c.req.valid('query')`, `c.req.valid('param')`.
 - **Non-OpenAPIHono routes**: Use `schema.safeParse(await c.req.json())` and return 400 on failure. Applies to workaround routes that cannot use `createRoute()`.
-- **Schema location**: Input schemas (request body/query/params a handler validates) live in `server/lib/validations/*.schema.ts`; do not define input schemas inline in route handlers. Response/OpenAPI-only schemas may sit beside the route that declares them. The inline-`z.object` census in the architecture ratchet gate may only shrink.
+- **Schema location**: Input schemas (request body/query/params a handler validates) live in `server/lib/validations/*.schema.ts`; do not define input schemas inline in route handlers. Response/OpenAPI-only schemas may sit beside the route that declares them, but new schemas still belong in validations first: the inline-`z.object` census in the architecture ratchet gate counts every inline schema and may only shrink, so a new inline response schema needs an offsetting removal.
 - **No raw c.req.json()**: Never use `c.req.json<T>()` with only TypeScript generics — generics provide zero runtime protection.
 
 ## Language Rules

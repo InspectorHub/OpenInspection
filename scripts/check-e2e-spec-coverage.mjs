@@ -276,7 +276,9 @@ if (orphans.length) {
     let skipHits = 0;
     let describeSkips = 0;
     for (const spec of specsOnDisk) {
-        const text = readFileSync(spec, 'utf8');
+        const text = readFileSync(path.join(ROOT, spec), 'utf8')
+            .replace(/\/\*[\s\S]*?\*\//g, '')
+            .replace(/(^|[^:])\/\/.*$/gm, '$1');
         skipHits += (text.match(/\b(test|describe)\.skip\b/g) ?? []).length;
         describeSkips += (text.match(/\bdescribe\.skip\b/g) ?? []).length;
     }

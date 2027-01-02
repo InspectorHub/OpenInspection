@@ -29,7 +29,7 @@ describe("hub-ui published interface (pure helpers)", () => {
 
   it("calendarItemHref returns null for an item with nowhere to go", () => {
     const base = { id: "holiday:2027-01-01", title: "Holiday", start: "", end: "", civilDate: "2027-01-01" };
-    expect(calendarItemHref({ ...base, source: "holiday", extendedProps: { kind: "holiday" } })).toBeNull();
+    expect(calendarItemHref({ ...base, source: "company_holiday", extendedProps: { kind: "company_holiday" } })).toBeNull();
     expect(calendarItemHref({ ...base, id: "insp1", source: "inspection", extendedProps: { kind: "inspection" } }))
       .toBe("/inspections/insp1");
   });

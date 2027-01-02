@@ -32,28 +32,13 @@ import {
   loadBaseline,
   writeBaseline,
 } from './lib/symbol-baseline.mjs';
-import { stripComments } from './lib/gate-helpers.mjs';
+import { stripComments, walkFiles } from './lib/gate-helpers.mjs';
 
 const ROOT = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
 const SERVER = join(ROOT, 'server');
 const BASELINE = join(ROOT, 'scripts', 'provider-helpers-baseline.json');
 const UPDATE = process.argv.includes('--update');
 
-function walkFiles(dir, out = []) {
-  let entries;
-  try { entries = readdirSync(dir); } catch { return out; }
-  for (const entry of entries) {
-    const p = join(dir, entry);
-    const st = statSync(p);
-    if (st.isDirectory()) {
-      if (entry === 'node_modules' || entry === 'dist' || entry === 'build') continue;
-      walkFiles(p, out);
-    } else if (/\.tsx?$/.test(entry) && !/\.(test|spec)\.tsx?$/.test(entry)) {
-      out.push(p);
-    }
-  }
-  return out;
-}
 
 function rel(p) {
   return relative(ROOT, p).replace(/\\/g, '/');
@@ -132,7 +117,7 @@ function isAllowed(relPath, allowList) {
   return allowList.some((re) => re.test(relPath));
 }
 
-const allFiles = walkFiles(SERVER);
+const allFiles = walkFiles(SERVER, (f) => /\.tsx?$/.test(f) && !/\.(test|spec)\.tsx?$/.test(f));
 
 for (const file of allFiles) {
   const r = rel(file);

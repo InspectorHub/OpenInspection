@@ -16,6 +16,7 @@ export const TestHookCalendarConnectionSchema = z.object({
 
 export const TestHookReportTranslationSchema = z.object({
     inspectionId: z.string().min(1),
-    locale: z.string().min(1),
+    // BCP 47 shape only; rendering reads the supported courtesy locale.
+    locale: z.string().regex(/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/).max(35),
     marker: z.string().min(1),
 });

@@ -115,15 +115,16 @@ for (const [f, n] of Object.entries(testOversized)) {
 }
 
 // Grandfathered files that shrank (or vanished) — not a failure; nudge a ratchet.
-const tightened = Object.entries(baseline).filter(
-  ([f, cap]) => !(f in oversized) || oversized[f] < cap,
-);
+const tightened = [
+  ...Object.entries(baseline).filter(([f, cap]) => !(f in oversized) || oversized[f] < cap),
+  ...Object.entries(testBaseline).filter(([f, cap]) => !(f in testOversized) || testOversized[f] < cap),
+];
 
 if (violations.length) {
-  console.log(`\n✘ File-size gate — ${violations.length} violation(s) (limit ${MAX_LINES} lines):`);
+  console.log(`\n✘ File-size gate — ${violations.length} violation(s) (source limit ${MAX_LINES} lines, test limit ${TEST_MAX_LINES} lines):`);
   console.log(violations.join('\n'));
   console.log('\n  Fix: split the file into focused units. Only if genuinely unavoidable,');
-  console.log('  bump scripts/file-size-baseline.json (a reviewed decision).');
+  console.log('  bump the matching baseline (file-size / test-file-size) — a reviewed decision.');
   process.exit(1);
 }
 

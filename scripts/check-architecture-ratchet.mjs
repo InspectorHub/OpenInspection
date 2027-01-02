@@ -107,7 +107,7 @@ function metrics() {
         flatServerApi: flat('server/api/'),
         // Catalogue/config/asset sprawl.
         i18nSplitFiles: tracked.filter((f) => /^messages\/[^/]+\/.*-\d+\.json$/.test(f)).length,
-        configFiles: tracked.filter((f) => /(^|\/)(tsconfig[^/]*|vitest[^/]*|playwright[^/]*|knip[^/]*|drizzle\.config[^/]*)\.(json|ts)$/.test(f)).length,
+        configFiles: tracked.filter((f) => /(^|\/)(tsconfig[^/]*|vitest[^/]*|playwright[^/]*|knip[^/]*|drizzle\.config[^/]*|wrangler[^/]*|eslint\.config[^/]*|vite\.config[^/]*|release-please[^/]*)\.(json|jsonc|ts|js|mjs)$/.test(f) || f.includes('project.inlang/')).length,
         publicIconFiles: tracked.filter((f) => f.startsWith('public/icons/')).length,
         envDeclaredUnread: envNames.filter((name) => !envReaders.includes(name)).length,
         // Skipped e2e surface.
@@ -138,6 +138,13 @@ function parityProblems() {
     setEq('api-client interface vs api-mounts',
         new Set([...iface.matchAll(/^\s+(\w+):/gm)].map((m) => m[1])),
         new Set([...read('app/lib/api-mounts.ts').matchAll(/^\s+(\w+):\s*['"]/gm)].map((m) => m[1])));
+    // Mount association: every client mount path must be served by a
+    // route() registration in server/index.ts (exact or nested under one).
+    const serverMounts = new Set(tracked.filter((f) => /^server\/(index|routes-[^/]+)\.ts$/.test(f)).flatMap((f) => [...read(f).matchAll(/\.route\('([^']+)'/g)].map((m) => m[1])));
+    for (const m of read('app/lib/api-mounts.ts').matchAll(/^\s+(\w+):\s*"([^"]+)"/gm)) {
+        const served = [...serverMounts].some((prefix) => m[2] === prefix || m[2].startsWith(`${prefix}/`));
+        if (!served) problems.push(`api-mounts ${m[1]} -> ${m[2]} has no matching route() registration in server/index.ts or server/routes-*.ts`);
+    }
     // Service registry vs DI switch.
     const services = read('server/types/app-services.ts').match(/export interface AppServices \{([\s\S]*?)\n\}/)?.[1] ?? '';
     setEq('AppServices vs DI switch',
@@ -162,8 +169,16 @@ function parityProblems() {
     if (existsSync(join(ROOT, 'packages/shared-ui/tsup.config.ts'))) problems.push('shared-ui tsup config is back');
     // Test hooks keep both guards and schema validation.
     const hooks = read('server/api/test-hooks.ts');
-    if (!hooks.includes("ENVIRONMENT === 'test'") || !hooks.includes('TestHookCalendarConnectionSchema')) {
+    if (!hooks.includes("E2E_EMAIL_SINK === '1'") || !hooks.includes("ENVIRONMENT === 'test'") || hooks.includes("ENVIRONMENT === 'development'") || !hooks.includes('TestHookCalendarConnectionSchema')) {
         problems.push('test hooks lost their second guard or schema validation');
+    }
+    // Generated-type drift: hand-declared extras must not duplicate names
+    // the generated file now emits (regeneration retires the extra).
+    const generated = read('worker-configuration.d.ts');
+    for (const m of read('server/types/env-extras.d.ts').matchAll(/^\s{4}(\w+)[?:]/gm)) {
+        if (new RegExp(`^\\s{4}${m[1]}[?:]`, 'm').test(generated)) {
+            problems.push(`env-extras ${m[1]} is now emitted by worker-configuration.d.ts — delete the hand-declared extra`);
+        }
     }
     // hub-ui interface test floor: the published surface keeps direct tests.
     const hubTests = tracked.filter((f) => f.startsWith('packages/hub-ui/src/') && /\.test\.tsx?$/.test(f)).length;

@@ -7,13 +7,16 @@ import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 /** Recursively list files under dir (absolute or root-relative), sorted. */
-export function walkFiles(dir, predicate = () => true) {
+export function walkFiles(dir, predicate = () => true, { skipDirs = new Set(['node_modules', 'dist', 'build']) } = {}) {
     const out = [];
     const visit = (current) => {
-        for (const entry of readdirSync(current).sort()) {
+        let entries;
+        try { entries = readdirSync(current).sort(); } catch { return; }
+        for (const entry of entries) {
             const full = join(current, entry);
-            if (statSync(full).isDirectory()) visit(full);
-            else if (predicate(full)) out.push(full);
+            if (statSync(full).isDirectory()) {
+                if (!skipDirs.has(entry)) visit(full);
+            } else if (predicate(full)) out.push(full);
         }
     };
     visit(dir);
@@ -29,6 +32,6 @@ export function walkFiles(dir, predicate = () => true) {
  */
 export function stripComments(source) {
     return source
-        .replace(/\/\*[\s\S]*?\*\//g, (m) => ' '.repeat(m.length))
+        .replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '))
         .replace(/(^|[^:])\/\/.*$/gm, (m, p1) => p1 + ' '.repeat(m.length - p1.length));
 }

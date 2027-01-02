@@ -15,13 +15,20 @@ export function baselineReviewProblems(baseline, { deferredKind = 'deferred', to
         if (typeof entry.owner !== 'string' || entry.owner.trim().length < 3) {
             problems.push(`${key}: deferred entry has no owner — name who owes the wiring/deletion decision`);
         }
-        if (typeof entry.reviewBy !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(entry.reviewBy)) {
+        if (typeof entry.reviewBy !== 'string' || !isRealDate(entry.reviewBy)) {
             problems.push(`${key}: deferred entry has no reviewBy date (YYYY-MM-DD)`);
         } else if (entry.reviewBy < todayIso) {
             problems.push(`${key}: deferred entry review date ${entry.reviewBy} has passed — wire it, delete it, or re-date it with a fresh reason`);
         }
     }
     return problems;
+}
+
+/** YYYY-MM-DD and a real calendar date (2027-02-31 is not a review date). */
+export function isRealDate(value) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+    const parsed = new Date(`${value}T00:00:00Z`);
+    return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }
 
 export function oldestReviewBy(baseline) {

@@ -53,7 +53,14 @@ export function parseImports(text) {
     const imports = [];
     const re = /(?:^|\n)\s*(import|export)\s+(type\s+)?(?:[^'";]*?\sfrom\s*)?['"]([^'"]+)['"]/g;
     for (const m of text.matchAll(re)) {
-        imports.push({ spec: m[3], typeOnly: Boolean(m[2]) });
+        // Inline type-only specifiers (`import { type X }`) are not runtime
+        // edges; a clause whose every named specifier is type-only counts
+        // as a type edge.
+        const clause = m[0];
+        const braces = clause.match(/\{([^}]*)\}/)?.[1];
+        const named = braces ? braces.split(',').map((s) => s.trim()).filter(Boolean) : [];
+        const allInlineType = named.length > 0 && named.every((s) => /^type\s/.test(s));
+        imports.push({ spec: m[3], typeOnly: Boolean(m[2]) || allInlineType });
     }
     for (const m of text.matchAll(/import\(\s*['"]([^'"]+)['"]\s*\)/g)) {
         imports.push({ spec: m[1], typeOnly: false });

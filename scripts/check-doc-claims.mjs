@@ -63,18 +63,6 @@ for (const ref of baselineRefs) {
         break;
     } catch { /* Try the next base ref; the baseline may not exist on the target branch yet. */ }
 }
-if (process.argv.includes('--update')) {
-    if (!baselineDoesNotRise(dead.length, previousBaseline)) errors.push(`refusing to raise dead-claim baseline from ${previousBaseline} to ${dead.length}`);
-    else {
-        baseline = { deadClaims: dead.length };
-        writeFileSync(BASELINE, `${JSON.stringify(baseline, null, 2)}\n`, 'utf8');
-    }
-} else if (!baselineDoesNotRise(baseline.deadClaims, previousBaseline)) {
-    errors.push(`baseline deadClaims must be a non-negative integer and may not rise above ${previousBaseline}`);
-} else if (dead.length > baseline.deadClaims) {
-    errors.push(`dead claims rose from baseline ${baseline.deadClaims} to ${dead.length}`);
-}
-
 // Structural claims that went stale once and must not return: counts copied
 // into prose (CI jobs), a migrations shape that stopped being true, and a
 // tenant rule that overclaimed. Prefer pointing at the source of truth.
@@ -93,6 +81,21 @@ for (const file of docs) {
         if (text.includes(phrase)) errors.push(`${file}: stale structural claim returned: "${phrase}"`);
     }
 }
+if (process.argv.includes('--update')) {
+    if (!baselineDoesNotRise(dead.length, previousBaseline)) errors.push(`refusing to raise dead-claim baseline from ${previousBaseline} to ${dead.length}`);
+    else if (errors.length) {
+        // Stale-phrase failures block the baseline write: --update must not
+        // persist state from a failing run.
+    } else {
+        baseline = { deadClaims: dead.length };
+        writeFileSync(BASELINE, `${JSON.stringify(baseline, null, 2)}\n`, 'utf8');
+    }
+} else if (!baselineDoesNotRise(baseline.deadClaims, previousBaseline)) {
+    errors.push(`baseline deadClaims must be a non-negative integer and may not rise above ${previousBaseline}`);
+} else if (dead.length > baseline.deadClaims) {
+    errors.push(`dead claims rose from baseline ${baseline.deadClaims} to ${dead.length}`);
+}
+
 console.log(`[doc-claims] documents examined=${docs.length} claims checked=${claimsChecked} dead found=${dead.length} baseline=${baseline.deadClaims} stale-phrase documents=${staleChecked}`);
 for (const item of dead.slice(0, 40)) console.error(`  ${item.file}:${item.claim.line}: ${item.claim.value} (${item.claim.kind})`);
 if (dead.length > 40) console.error(`  ... ${dead.length - 40} more`);

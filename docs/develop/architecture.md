@@ -52,7 +52,7 @@ OpenInspection runs as ONE Cloudflare Worker. `workers/app.ts` is a Hono app tha
 - **Hub UI** (`packages/hub-ui/`) — the inspection-hub surfaces (new-inspection wizard, contacts, calendar views, inspection detail cards, send report/SMS, message thread, on-site agreement signing, invoice payments), presentational only: data via props, mutations via callback ports, words via an injected message dictionary.
 - **Field UI** (`packages/field-ui/`) — the field inspection editor and its host contract, shared with the native client.
 - **Offline / data packages** (`packages/offline-package/`, `packages/data-package/`) — the zip formats a native device and the desktop app exchange with this engine.
-- **API Types** (`packages/api-types/`) — Re-exports the Hono app type so the web layer's `hono/client` gets full end-to-end type safety.
+- **API Types** (`packages/api-types/`) — Per-module API types so the web layer's `hono/client` gets end-to-end type safety; there is no single-root app-type export.
 
 Route handlers should keep the shared Hono type, `Context<HonoConfig>`, rather
 than importing bare `Context`: the generic carries the Worker bindings and
@@ -690,7 +690,7 @@ may only shrink without review.
 
 | Family | Files | Notes |
 |---|---|---|
-| TypeScript | `tsconfig.json` (app), `tsconfig.api.json` (server), `tsconfig.tests.json`, `tsconfig.tests-typecheck.json`, `tsconfig.playwright.json`, `tsconfig.native-*.json` | Native twins are thin extends files for the native client programs; package tsconfigs exist only where a package build reads one |
+| TypeScript | `tsconfig.json` (app), `tsconfig.api.json` (server), `tsconfig.tests.json`, `tsconfig.tests-typecheck.json`, `tsconfig.playwright.json`, `tsconfig.native-*.json` | The `tsconfig.native-*` files are optional tsgo compiler twins mirroring the app/api/tests programs; package tsconfigs exist only where a package build reads one |
 | Tests | `vitest*.config.ts`, `playwright*.config.ts` | One per suite shape (unit, contract, workers, seeded, remote, docs shots, move) |
 | Lint/dead code | `eslint.config.js`, `knip.json`, `knip.production.json` | The production knip config drops test entries; the unwired gate reads it |
 | Database | `drizzle.config.ts`, `drizzle.config.trial.ts` | The trial config generates into `drizzle-tmp/` for migration-equivalence verification only |

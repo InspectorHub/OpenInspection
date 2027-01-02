@@ -166,7 +166,7 @@ patterns that recur across many components:
 
 | Class | Purpose |
 |---|---|
-| `.ih-eyebrow` | 9px, bold, uppercase, letter-spaced label style (used by the deprecated `Eyebrow` component and a few standalone labels) |
+| `.ih-eyebrow` | 9px, bold, uppercase, letter-spaced label style (standalone labels) |
 | `.ih-input` | The canonical 36px-tall block input style (border, radius, focus ring; 16px text). `Input` and most raw `<input>`/`<select>` field markup in `app/` build on this class directly |
 | `.ih-kbd` | Keyboard-shortcut chip (monospace, bordered) |
 | `.ih-pill` (+ `--sat` / `--monitor` / `--defect` / `--ni`) | Base pill shape; the shared-ui `Pill` component composes this with a `tone` prop — prefer the component over the raw class in new code |
@@ -216,8 +216,7 @@ route files.
 | `Drawer` | Right-side slide-in panel sharing `Modal`'s dialog behavior + scrim | `open`, `onClose`, `title`, `footer`, `wide` (480px vs 360px; mobile always full-width), `initialFocusRef`. Use for "adjust while seeing the page" flows — filters, long side forms — NOT confirm moments (see §4) |
 | `Popover` | Anchored, non-blocking floating panel — no scrim, no scroll-lock, no hard focus-trap; Esc / click-outside close, focus restores to the anchor | `open`, `onClose`, `anchorRef` (trigger the panel positions against), `align`: `left` \| `right` (default `right`). Use for lightweight in-context choices (column toggles, dropdowns) where the page must stay visible (see §4) |
 | `EmptyState` | Centered icon + title + description + action for empty lists | `icon`, `title`, `description`, `action` |
-| `Eyebrow` | **Deprecated** small label chip (bg tint + text) | `color`: `slate` \| `indigo` \| `emerald` \| `amber` \| `rose` — kept for back-compat; new pages use a breadcrumb + a `Pill` in `PageHeader`'s `meta` instead |
-| `PageHeader` | Page title row with optional meta line and trailing actions | `title`, `meta`, `actions`; `eyebrow`/`eyebrowColor` are deprecated (same reason as `Eyebrow`) |
+| `PageHeader` | Page title row with optional meta line and trailing actions | `title`, `meta`, `actions` |
 | `Pagination` | Page-number nav + page-size selector | `page`, `pageSize`, `total`, `totalPages`, `onPageChange`, `onPageSizeChange`, `pageSizeOptions` |
 | `Skeleton` | Loading placeholder block | `variant`: `text` \| `block`, `width` |
 | `TabStrip` | Underline-style tab bar with optional counts | `tabs` (`{id, label, count?}[]`), `activeId`, `onChange`, `orientation`: `horizontal` (default, underline) \| `vertical` (left border-accent) |
@@ -230,8 +229,6 @@ route files.
 | `MoneyInput` | The one money-entry control: value is integer cents, the person types dollars (`8500`, `8,500`, `$8,500.50` all parse); raw text while focused, formatted on blur | `cents`, `onChange(cents)`, `onBlur`, `currency`, `locale`, `ariaLabel` |
 | `ConfirmDialog` | Confirmation on `Modal` with host-supplied button labels (never hardcoded English); the dismiss label can be overridden when the dialog is itself about cancelling | `open`, `title`, `message`, `confirmLabel`, `cancelLabel`, `defaultConfirmLabel`, `defaultCancelLabel`, `tone`: `danger` \| `default`, `busy`, `confirmDisabled`, `onConfirm`, `onCancel` |
 
-`Eyebrow` and `PageHeader`'s `eyebrow`/`eyebrowColor` props are deprecated but
-still shipped for back-compat — don't use them on new pages.
 
 ### Helper text: `ih-fg-3`, never `ih-fg-4`
 
