@@ -32,7 +32,7 @@ export const SCRIPT_GATES = [
     // PRECOMMIT rather than PUSH: the drift is written by `npm install`, so the
     // commit that carries a lockfile change is the last moment it is still one
     // person's local edit rather than everyone's install source.
-    { key: 'lockreg', name: 'lockreg', label: 'Lockfile registry host', script: 'check-lockfile-registry.mjs', fix: 'npm run gate -- lockreg', rung: PRECOMMIT },
+    { key: 'lockreg', name: 'lockreg', label: 'Lockfile registry host + integrity', script: 'check-lockfile-registry.mjs', fix: 'npm run gate -- lockreg', rung: PRECOMMIT },
     // Not the chrome-record gate itself -- that one runs at the commit-msg rung,
     // which this ladder does not model, because the thing it reads (the commit
     // message) does not exist until after pre-commit has finished. What runs
@@ -221,6 +221,14 @@ export const SCRIPT_GATES = [
     { key: 'nontranslatable', name: 'non-translatable', label: 'non-translatable gate', script: 'check-non-translatable.mjs', fix: 'npm run gate -- non-translatable', rung: PUSH },
     { key: 'migchain', name: 'migchain', label: 'migchain gate', script: 'check-migration-chain.mjs', fix: 'npm run gate -- migchain', rung: PUSH },
     { key: 'english', name: 'english', label: 'english gate', script: 'check-english-only.mjs', fix: 'npm run gate -- english', rung: PUSH },
+    // PUSH: every package.json override must be registered with a reason,
+    // owner and review date, bounded (no open >= ranges), and classified
+    // against the lockfile (root-pin / dormant / crosses a holder's declared
+    // range / within). It reads three JSON files, so the cost is the parse;
+    // PUSH rather than PRECOMMIT because an override edit is a reviewed
+    // dependency decision, and CI's dependency-policy job also runs it on
+    // Dependabot pull requests, where the heavy jobs skip.
+    { key: 'overrides', name: 'overrides', label: 'Dependency override registry', script: 'check-dependency-overrides.mjs', fix: 'npm run gate -- overrides', rung: PUSH },
     { key: 'tenantscope', name: 'tenant-scope', label: 'tenant-scope gate', script: 'check-tenant-scoping.mjs', fix: 'npm run gate -- tenant-scope', rung: PUSH },
     { key: 'statusliterals', name: 'status-literals', label: 'status-literals gate', script: 'check-status-literals.mjs', fix: 'npm run gate -- status-literals', rung: PUSH },
     { key: 'capabilitydecl', name: 'capability-decl', label: 'capability-decl gate', script: 'check-capability-declarations.mjs', fix: 'npm run gate -- capability-decl', rung: PUSH },

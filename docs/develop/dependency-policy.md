@@ -6,6 +6,31 @@ patched release. This page says how those are handled and records the ones that 
 
 The minimatch alert (GHSA-g3hv-75wg-m249) is closed. The section below records how, and which copies still need watching.
 
+## The gates that enforce this
+
+- **Lockfile provenance** (`npm run gate -- lockreg`, pre-commit and CI): every registry entry in
+  `package-lock.json` must record an https `resolved` URL on `registry.npmjs.org` and a well-formed
+  `integrity` hash. The only exemptions carry their own proof: workspace links pointing at a workspace
+  entry in the lockfile, and bundled dependencies (`inBundle`) whose parent lists them in
+  `bundleDependencies` and itself carries the official URL and hash. A missing `resolved`, a git/file/http
+  spec, a mirror host or a stripped hash fails the gate instead of being counted as "not a finding".
+- **Override registry** (`npm run gate -- overrides`, CI): every leaf of `overrides` in `package.json` is
+  registered in `scripts/override-registry.json` with its exact spec, a reason with an exit condition, an
+  owner and a review date. The gate computes each override's deviation class from the lockfile —
+  `root-pin`, `dormant` (no installed copy), `crosses-declared-range` (a holder declares a range the
+  installed copy does not satisfy) or `within-declared-ranges` — and fails when the registry disagrees.
+  Specs must be bounded (caret, tilde, exact, or a `$` root pin): an open `>=` range re-resolves across
+  majors on the next plain `npm install`.
+- **Advisories** (`scripts/check-advisories.mjs`, pre-push and CI): `npm audit` against the official
+  registry at `--level=high`. The `SKIP_ADVISORY_AUDIT=1` escape hatch is local only — in CI it is a
+  failure, and `--registry` must name `https://registry.npmjs.org` exactly there, so a workflow edit
+  cannot point the audit at an endpoint that answers "clean". The registry value is also rejected if it
+  contains shell metacharacters, because it reaches a `shell: true` spawn (npm is `npm.cmd` on Windows).
+- **Dependabot coverage**: the heavy CI jobs skip on Dependabot pull requests until a maintainer
+  dispatches the full run, and `verify` stays red until then. The `dependency-policy` CI job is the
+  exception: it runs the three checks above on every candidate, Dependabot and lightweight included,
+  because a dependency bump is exactly the change they exist for.
+
 ## How an alert is handled
 
 1. Find which packages hold the affected copy: `npm ls <package>`, and `npm audit --registry=https://registry.npmjs.org`
