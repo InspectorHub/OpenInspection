@@ -15,7 +15,7 @@ import type { HonoConfig } from '../../../server/types/hono';
 import { AppError } from '../../../server/lib/errors';
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
 import * as schema from '../../../server/lib/db/schema';
-import { INSPECTION_STATUS, type InspectionStatus } from '../../../server/lib/status/inspection-status';
+import { INSPECTION_STATUS, type InspectionStatus } from '../../../packages/domain/src/status/inspection-status';
 
 /**
  * B-28 — public booking TOCTOU (slot read and inspection insert are not

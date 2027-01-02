@@ -17,7 +17,7 @@
  * findings-side data (property facts envelope, PCA narrative, deviations, sampling).
  */
 import type { inspections } from '../../lib/db/schema';
-import { INSPECTION_STATUS } from '../../lib/status/inspection-status';
+import { INSPECTION_STATUS } from '../../../packages/domain/src/status/inspection-status';
 
 type Row = typeof inspections.$inferSelect;
 type NewRow = typeof inspections.$inferInsert;

@@ -31,6 +31,9 @@ interface PortalPayload {
     typ:   PortalTokenType;
     email: string;
     exp:   number;   // epoch seconds
+    jti?:  string;   // per-token nonce (absent on tokens issued before it existed): two links issued in the same second
+                     // must not be the same token (single-use redeem would
+                     // refuse the second as a replay of the first)
 }
 
 async function hmacB64(secret: string, msg: string): Promise<string> {
@@ -59,6 +62,7 @@ async function signToken(secret: string, typ: PortalTokenType, email: string, tt
         typ,
         email,
         exp: Math.floor(Date.now() / 1000) + ttlSeconds,
+        jti: crypto.randomUUID(),
     };
     const body64 = base64Url(encoder.encode(JSON.stringify(payload)));
     const sig    = await hmacB64(secret, body64);
@@ -91,6 +95,7 @@ async function verifyToken(secret: string, expectedTyp: PortalTokenType, token: 
     if (payload.typ !== expectedTyp) return null;
     if (typeof payload.email !== 'string' || payload.email.length === 0) return null;
     if (typeof payload.exp !== 'number') return null;
+    if (payload.jti !== undefined && typeof payload.jti !== 'string') return null;
     if (payload.exp < Math.floor(Date.now() / 1000)) return null;
 
     return { email: payload.email };

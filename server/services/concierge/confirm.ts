@@ -18,7 +18,7 @@ import {
     tenants,
 } from '../../lib/db/schema';
 import { Errors } from '../../lib/errors';
-import { INSPECTION_STATUS } from '../../lib/status/inspection-status';
+import { INSPECTION_STATUS } from '../../../packages/domain/src/status/inspection-status';
 import { logger } from '../../lib/logger';
 import { hashToken } from '../../lib/token-hash';
 import { PeopleService } from '../people.service';

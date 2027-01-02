@@ -32,7 +32,7 @@ export const SCRIPT_GATES = [
     // PRECOMMIT rather than PUSH: the drift is written by `npm install`, so the
     // commit that carries a lockfile change is the last moment it is still one
     // person's local edit rather than everyone's install source.
-    { key: 'lockreg', name: 'lockreg', label: 'Lockfile registry host', script: 'check-lockfile-registry.mjs', fix: 'npm run gate -- lockreg', rung: PRECOMMIT },
+    { key: 'lockreg', name: 'lockreg', label: 'Lockfile registry host + integrity', script: 'check-lockfile-registry.mjs', fix: 'npm run gate -- lockreg', rung: PRECOMMIT },
     // Not the chrome-record gate itself -- that one runs at the commit-msg rung,
     // which this ladder does not model, because the thing it reads (the commit
     // message) does not exist until after pre-commit has finished. What runs
@@ -221,6 +221,14 @@ export const SCRIPT_GATES = [
     { key: 'nontranslatable', name: 'non-translatable', label: 'non-translatable gate', script: 'check-non-translatable.mjs', fix: 'npm run gate -- non-translatable', rung: PUSH },
     { key: 'migchain', name: 'migchain', label: 'migchain gate', script: 'check-migration-chain.mjs', fix: 'npm run gate -- migchain', rung: PUSH },
     { key: 'english', name: 'english', label: 'english gate', script: 'check-english-only.mjs', fix: 'npm run gate -- english', rung: PUSH },
+    // PUSH: every package.json override must be registered with a reason,
+    // owner and review date, bounded (no open >= ranges), and classified
+    // against the lockfile (root-pin / dormant / crosses a holder's declared
+    // range / within). It reads three JSON files, so the cost is the parse;
+    // PUSH rather than PRECOMMIT because an override edit is a reviewed
+    // dependency decision, and CI's dependency-policy job also runs it on
+    // Dependabot pull requests, where the heavy jobs skip.
+    { key: 'overrides', name: 'overrides', label: 'Dependency override registry', script: 'check-dependency-overrides.mjs', fix: 'npm run gate -- overrides', rung: PUSH },
     { key: 'tenantscope', name: 'tenant-scope', label: 'tenant-scope gate', script: 'check-tenant-scoping.mjs', fix: 'npm run gate -- tenant-scope', rung: PUSH },
     { key: 'statusliterals', name: 'status-literals', label: 'status-literals gate', script: 'check-status-literals.mjs', fix: 'npm run gate -- status-literals', rung: PUSH },
     { key: 'capabilitydecl', name: 'capability-decl', label: 'capability-decl gate', script: 'check-capability-declarations.mjs', fix: 'npm run gate -- capability-decl', rung: PUSH },
@@ -487,6 +495,13 @@ export const SCRIPT_GATES = [
     // substitute for this check. Reads six JSON files; the rung is about when
     // the answer can change (a manifest or package.json edit), not cost.
     { key: 'peer-ranges', name: 'package-peer-ranges', label: 'Sibling peer ranges vs release manifest', script: 'check-package-peer-ranges.mjs', fix: 'npm run gate -- package-peer-ranges', rung: PUSH },
+    // PUSH: the architecture-review censuses (boundary edges, import cycles,
+    // fan-in, handler DB access, casts, flat folders, sprawl) are properties
+    // of a body of work, and the import graph walk is seconds, not a
+    // keystroke check. Counts may only shrink; the registry-parity halves
+    // (route clients, service registry vs DI, publish workflows, generated
+    // types) must agree exactly.
+    { key: 'archratchet', name: 'architecture-ratchet', label: 'Architecture census ratchet and registry parity', script: 'check-architecture-ratchet.mjs', fix: 'npm run gate -- architecture-ratchet', rung: PUSH },
 ];
 
 /**
@@ -522,6 +537,7 @@ export const MANUAL_GATES = [
     { name: 'ext-collisions', label: 'Extension-collision check only', script: 'check-tree-hygiene.mjs', args: ['--only', 'ext-collisions'], aliasOf: 'tree-hygiene', reason: 'alias of gate tree-hygiene (runs only the ext-collisions check, `--only ext-collisions`); the combined row is the registered one' },
     { name: 'timestamps', label: 'Timestamps check only', script: 'check-schema-conventions.mjs', args: ['--only', 'timestamps'], aliasOf: 'schema-conventions', reason: 'alias of gate schema-conventions (runs only the timestamps check, `--only timestamps`); the combined row is the registered one' },
     { name: 'naming', label: 'Naming check only', script: 'check-schema-conventions.mjs', args: ['--only', 'naming'], aliasOf: 'schema-conventions', reason: 'alias of gate schema-conventions (runs only the naming check, `--only naming`); the combined row is the registered one' },
+    { name: 'global-tables', label: 'Global-table exceptions check only', script: 'check-schema-conventions.mjs', args: ['--only', 'global-tables'], aliasOf: 'schema-conventions', reason: 'alias of gate schema-conventions (runs only the global-tables check, `--only global-tables`); the combined row is the registered one' },
     { name: 'converter-capability', label: 'Converter-capability check only', script: 'check-converters.mjs', args: ['--only', 'converter-capability'], aliasOf: 'converters', reason: 'alias of gate converters (runs only the converter-capability check, `--only converter-capability`); the combined row is the registered one' },
     { name: 'converter-literals', label: 'Converter-literals check only', script: 'check-converters.mjs', args: ['--only', 'converter-literals'], aliasOf: 'converters', reason: 'alias of gate converters (runs only the converter-literals check, `--only converter-literals`); the combined row is the registered one' },
     { name: 'unit-isolation', label: 'Unit-isolation check only', script: 'check-test-isolation.mjs', args: ['--only', 'unit-isolation'], aliasOf: 'test-isolation', reason: 'alias of gate test-isolation (runs only the unit-isolation check, `--only unit-isolation`); the combined row is the registered one' },

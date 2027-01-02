@@ -10,7 +10,7 @@ import type { DrizzleD1Database } from 'drizzle-orm/d1';
 import type { HonoConfig } from '../../types/hono';
 import { getDrizzle } from '../route-helpers';
 import { mayDeleteInspection } from './assignment-access';
-import { INSPECTION_STATUS } from '../status/inspection-status';
+import { INSPECTION_STATUS } from '../../../packages/domain/src/status/inspection-status';
 import { quoteCancellation } from '../../services/inspection/cancellation.service';
 import { recordedStatusBeforeCancel, type RestorableStatus } from './cancel-restore';
 

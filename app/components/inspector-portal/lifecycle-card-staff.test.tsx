@@ -11,7 +11,7 @@ import { render } from "@testing-library/react";
 import { createRoutesStub } from "react-router";
 
 import { LifecycleCard } from "~/components/inspector-portal/LifecycleCard";
-import { INSPECTION_STATUS } from "../../../server/lib/status/inspection-status";
+import { INSPECTION_STATUS } from "../../../packages/domain/src/status/inspection-status";
 
 type Flags = { canComplete?: boolean; canCancel?: boolean; canRestore?: boolean };
 

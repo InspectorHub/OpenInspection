@@ -88,6 +88,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { declaredProperties } from './lib/type-properties.mjs';
 import { withoutComments, readsProperty } from './lib/read-detection.mjs';
+import { baselineReviewProblems, oldestReviewBy } from './lib/baseline-review.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const BASELINE = join(ROOT, 'scripts', 'unread-fields-baseline.json');
@@ -326,6 +327,7 @@ for (const [key, entry] of Object.entries(baseline)) {
 }
 
 const fresh = findings.filter((f) => !(keyOf(f) in baseline));
+errors.push(...baselineReviewProblems(baseline));
 for (const f of fresh) {
     errors.push(
         `${f.file}:${f.line}  ${f.type}.${f.prop} — declared and filled, read by nothing outside tests. `
@@ -341,7 +343,7 @@ const deferred = Object.values(baseline).filter((e) => e.kind === 'deferred').le
 console.log(
     `unread-fields: ${declared.length} properties in ${SRC.size} files `
     + `(${skippedMissing} skipped, not on disk) · ${findings.length} unread `
-    + `· ${Object.keys(baseline).length} baselined (${deferred} still owed) · ${fresh.length} new`,
+    + `· ${Object.keys(baseline).length} baselined (${deferred} still owed, oldest review ${oldestReviewBy(baseline) ?? 'none'}) · ${fresh.length} new`,
 );
 if (stale.length) {
     console.log(`  ${stale.length} baseline entr${stale.length === 1 ? 'y is' : 'ies are'} now read — drop with --update:`);

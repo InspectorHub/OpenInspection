@@ -20,7 +20,7 @@ This reference lists names declared by the committed Wrangler configuration and 
 | `DISABLE_RATE_LIMIT` | Optional | Worker environment type | Deployment binding or Worker context |
 | `DO_JURISDICTION` | Optional | Worker environment type | Deployment binding or Worker context |
 | `E2E_EMAIL_SINK` | Optional | Worker environment type | Deployment binding or Worker context |
-| `ENVIRONMENT` | Optional | Wrangler variable | Deployment configuration |
+| `ENVIRONMENT` | Optional | Wrangler variable and Worker environment type | Deployment configuration |
 | `ESTATED_API_KEY` | Optional | Worker environment type | Deployment default and tenant fallback (request-injected) |
 | `EXPORTS_BUCKET` | Optional | Worker environment type | Deployment binding or Worker context |
 | `GEMINI_API_KEY` | Optional | Worker environment type | Deployment default and tenant fallback (request-injected) |

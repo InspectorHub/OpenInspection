@@ -3,11 +3,7 @@ import { getCloudflareEnv, type LoadContext } from "~/lib/load-context";
 export function getApiUrl(context?: LoadContext): string {
   const apiUrl = getCloudflareEnv(context as LoadContext).API_URL;
   if (apiUrl) return apiUrl;
-  // Dev / CI: process.env is available
-  try {
-    if (typeof process !== "undefined" && process?.env?.API_URL) {
-      return process.env.API_URL;
-    }
-  } catch { /* env not available in this runtime */ }
+  // Bindings only: Worker code does not read Node process env. Local dev
+  // supplies API_URL through the same binding surface as production.
   return "http://localhost:8788";
 }

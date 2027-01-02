@@ -11,7 +11,7 @@ import { createTestDb, setupSchema } from '../db';
 import * as schema from '../../../server/lib/db/schema';
 import { seedRoleProfiles } from '../../../server/services/seed/seed-role-profiles';
 import { PeopleService } from '../../../server/services/people.service';
-import { REPORT_STATUS } from '../../../server/lib/status/report-status';
+import { REPORT_STATUS } from '../../../packages/domain/src/status/report-status';
 import { accessToInspection, listRecommendationsForAgent, listReferrals } from '../../../server/services/agent/referral';
 import agentRoutes from '../../../server/api/agent';
 import { agentNoticeRoutes } from '../../../server/api/agent/notices';

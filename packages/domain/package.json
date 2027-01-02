@@ -1,0 +1,15 @@
+{
+  "name": "@core/domain",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Pure domain kernel shared by the web app, the API and the published packages. Internal only: consumed from source, never published. Modules here must not import app, server or React code.",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./status/*": "./src/status/*.ts"
+  },
+  "sideEffects": false
+}

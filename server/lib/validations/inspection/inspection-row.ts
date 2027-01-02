@@ -13,7 +13,7 @@
  */
 import { z } from '@hono/zod-openapi';
 import { CANCELLATION_REASONS } from '../../cancellation-reason';
-import { REPORT_STATUSES } from '../../status/report-status';
+import { REPORT_STATUSES } from '../../../../packages/domain/src/status/report-status';
 
 /** A timestamp column as it reaches a client: an ISO 8601 string, or null. */
 const when = (what: string) => z.string().datetime().nullable().optional().describe(`${what} (ISO 8601), or null.`);

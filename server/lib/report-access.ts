@@ -1,5 +1,5 @@
 // server/lib/report-access.ts
-import { isReportPublished } from './status/report-status';
+import { isReportPublished } from '../../packages/domain/src/status/report-status';
 
 /**
  * Decide whether a PUBLIC report-access request may proceed.

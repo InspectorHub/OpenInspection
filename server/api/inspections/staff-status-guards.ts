@@ -15,7 +15,7 @@ import { getDrizzle } from '../../lib/route-helpers';
 import { mayActOnInspection } from '../../lib/inspection/assignment-access';
 import { loadInspectionStarted } from '../../lib/inspection/inspection-started';
 import { recordedStatusBeforeCancel } from '../../lib/inspection/cancel-restore';
-import { INSPECTION_STATUS } from '../../lib/status/inspection-status';
+import { INSPECTION_STATUS } from '../../../packages/domain/src/status/inspection-status';
 import { staffMayCancelNow, staffMayConfirmFrom, staffMayRestoreFrom } from '../../lib/inspection/staff-rules';
 import type { HonoConfig } from '../../types/hono';
 

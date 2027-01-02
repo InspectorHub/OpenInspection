@@ -33,7 +33,7 @@ import { getDrizzle } from '../../lib/route-helpers';
 import { checkRateLimit } from '../../lib/rate-limit';
 import { logger } from '../../lib/logger';
 import { inspections, tenantConfigs } from '../../lib/db/schema';
-import { INSPECTION_STATUS } from '../../lib/status/inspection-status';
+import { INSPECTION_STATUS } from '../../../packages/domain/src/status/inspection-status';
 import { outstandingDepositCents } from '../../services/booking/deposit';
 import { DepositNotPayableError } from '../../lib/stripe-helpers';
 import { companyStripeKeysComplete } from '../../lib/integrations/stripe-keys';

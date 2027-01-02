@@ -11,7 +11,7 @@ import type { Context } from 'hono';
 import { drizzle } from 'drizzle-orm/d1';
 import { eq, and, isNull } from 'drizzle-orm';
 import { inspections, tenantConfigs, type repairRequestItems } from './db/schema';
-import { isReportPublished } from './status/report-status';
+import { isReportPublished } from '../../packages/domain/src/status/report-status';
 import { mayAuthorRepairActionTag } from './repair-action-tag';
 import type { HonoConfig } from '../types/hono';
 

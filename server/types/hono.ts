@@ -158,6 +158,8 @@ export interface AppEnv extends NativeVersionEnv, NativeImportEnv, NativeVisible
     // ONLY on the Playwright worker (playwright.config.ts `--var`). Unset (the
     // default) everywhere else — production/self-host never sink or expose it.
     E2E_EMAIL_SINK?: string;
+    /** Deployment environment name (`production` in wrangler.jsonc; `test` on the Playwright worker). Test hooks require a non-production value as a second guard. */
+    ENVIRONMENT?: string;
 
     // Push notifications (services/push). Deployment-level credentials for
     // the published app's identity — a workspace cannot bring its own,

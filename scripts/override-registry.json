@@ -1,0 +1,173 @@
+{
+  "_comment": "Registry for every leaf of package.json overrides, enforced by scripts/check-dependency-overrides.mjs (npm run gate -- overrides). deviation is computed from the lockfile by the gate: root-pin ($ root declaration), dormant (no installed copy), crosses-declared-range (a holder declares a range the installed copy does not satisfy), within-declared-ranges. Update the entry in the same commit as the override; reviewBy is when the override must be re-decided, not a promise it can be removed then. Handling rules: docs/develop/dependency-policy.md.",
+  "overrides": {
+    "@cloudflare/workers-types": {
+      "deviation": "root-pin",
+      "owner": "maintainers",
+      "reason": "Every copy follows the root workers-types declaration so type-checking sees one Workers API surface, not one per holder; remove it when that guard is no longer needed.",
+      "reviewBy": "2027-07-02",
+      "spec": "$@cloudflare/workers-types"
+    },
+    "@hono/node-server": {
+      "deviation": "dormant",
+      "owner": "maintainers",
+      "reason": "No copy is installed today; the bounded floor guards a future transitive arrival from landing below 2.0.5 or on an untested major. Delete if the chain that could bring it in is removed.",
+      "reviewBy": "2027-07-02",
+      "spec": "^2.0.5"
+    },
+    "@humanfs/node": {
+      "deviation": "within-declared-ranges",
+      "owner": "maintainers",
+      "reason": "Floors @humanfs/node inside the line its holder declares, so a re-resolve cannot drift below it. Remove when the holder's own floor reaches it.",
+      "reviewBy": "2027-07-02",
+      "spec": "^0.16.8"
+    },
+    "@types/ws": {
+      "deviation": "crosses-declared-range",
+      "owner": "maintainers",
+      "reason": "Aligns @types/ws with the ws 8.x line in use; some holders pin an older exact types patch. Remove when holders declare the current types line.",
+      "reviewBy": "2027-07-02",
+      "spec": "^8.18.1"
+    },
+    "@typescript-eslint/typescript-estree>minimatch": {
+      "deviation": "within-declared-ranges",
+      "owner": "maintainers",
+      "reason": "Lint toolchain: floors this holder's minimatch inside 11.x, which its declared range now admits. Remove once the floor is no longer needed to keep the copy patched.",
+      "reviewBy": "2027-07-02",
+      "spec": "^11.0.10"
+    },
+    "archiver-node>minimatch": {
+      "deviation": "crosses-declared-range",
+      "owner": "maintainers",
+      "reason": "Exceljs chain: archiver-node declares minimatch 10.x inside the advisory range; this scoped override moves only its copy to the patched 11.x line. See docs/develop/dependency-policy.md; remove it when that guard is no longer needed.",
+      "reviewBy": "2027-07-02",
+      "spec": "^11.0.10"
+    },
+    "archiver-utils>glob": {
+      "deviation": "crosses-declared-range",
+      "owner": "maintainers",
+      "reason": "Exceljs chain: archiver-utils declares glob 7.x, whose minimatch line is advisory-affected; glob 14 carries the patched minimatch. See docs/develop/dependency-policy.md for the removal condition; remove it when that guard is no longer needed.",
+      "reviewBy": "2027-07-02",
+      "spec": "^14.0.6"
+    },
+    "brace-expansion": {
+      "deviation": "crosses-declared-range",
+      "owner": "maintainers",
+      "reason": "Collapses every brace-expansion copy onto the patched 5.x line, crossing older holder ranges. Remove when holders declare the patched line themselves.",
+      "reviewBy": "2027-07-02",
+      "spec": "^5.0.12"
+    },
+    "esbuild": {
+      "deviation": "crosses-declared-range",
+      "owner": "maintainers",
+      "reason": "Collapses every esbuild copy onto one 0.28.x line; several holders pin exact neighbouring patches, so the single copy crosses those exact declarations. Remove when holders converge on one declared line.",
+      "reviewBy": "2027-07-02",
+      "spec": "^0.28.1"
+    },
+    "fast-uri": {
+      "deviation": "dormant",
+      "owner": "maintainers",
+      "reason": "No copy is installed today; the bounded floor guards a future transitive arrival from landing below 3.1.8 or on an untested major; remove it when that guard is no longer needed.",
+      "reviewBy": "2027-07-02",
+      "spec": "^3.1.8"
+    },
+    "ip-address": {
+      "deviation": "dormant",
+      "owner": "maintainers",
+      "reason": "No copy is installed today; the bounded floor guards a future transitive arrival from landing below 10.5.1 or on an untested major; remove it when that guard is no longer needed.",
+      "reviewBy": "2027-07-02",
+      "spec": "^10.5.1"
+    },
+    "postcss": {
+      "deviation": "crosses-declared-range",
+      "owner": "maintainers",
+      "reason": "Floors postcss inside 8.x; the installed copy currently sits below one holder's declared 8.5.x floor, which is the crossing the gate reports. Bounded to 8.x; remove when holders and the lockfile converge above the floor.",
+      "reviewBy": "2027-07-02",
+      "spec": "^8.5.18"
+    },
+    "proxy-addr": {
+      "deviation": "dormant",
+      "owner": "maintainers",
+      "reason": "No copy is installed today; the bounded floor guards a future transitive arrival from landing below 2.0.8 or on an untested major; remove it when that guard is no longer needed.",
+      "reviewBy": "2027-07-02",
+      "spec": "^2.0.8"
+    },
+    "qs": {
+      "deviation": "dormant",
+      "owner": "maintainers",
+      "reason": "No copy is installed today; the bounded floor guards a future transitive arrival from landing below 6.16.0 or on an untested major; remove it when that guard is no longer needed.",
+      "reviewBy": "2027-07-02",
+      "spec": "^6.16.0"
+    },
+    "readdir-glob>minimatch": {
+      "deviation": "crosses-declared-range",
+      "owner": "maintainers",
+      "reason": "Exceljs chain: readdir-glob declares an advisory-affected minimatch line; this scoped override moves only its copy to the patched 11.x line. See docs/develop/dependency-policy.md; remove it when that guard is no longer needed.",
+      "reviewBy": "2027-07-02",
+      "spec": "^11.0.10"
+    },
+    "sharp": {
+      "deviation": "crosses-declared-range",
+      "owner": "maintainers",
+      "reason": "Floors sharp at 0.35.5 inside 0.35.x, crossing a holder exact pin below the floor. Bounded to 0.35.x so the next minor is a deliberate edit; remove when holders declare at or above the floor.",
+      "reviewBy": "2027-07-02",
+      "spec": "^0.35.5"
+    },
+    "source-map-js": {
+      "deviation": "within-declared-ranges",
+      "owner": "maintainers",
+      "reason": "Floors source-map-js at 1.2.2 inside 1.x, within every holder's declared range. Bounded so a future major is a deliberate edit; remove it when that guard is no longer needed.",
+      "reviewBy": "2027-07-02",
+      "spec": "^1.2.2"
+    },
+    "undici": {
+      "deviation": "crosses-declared-range",
+      "owner": "maintainers",
+      "reason": "Collapses undici onto one 7.30.x copy against exact-patch and 8.x holder declarations. Remove when the Cloudflare toolchain holders declare a common line.",
+      "reviewBy": "2027-07-02",
+      "spec": "^7.30.1"
+    },
+    "unzipper": {
+      "deviation": "crosses-declared-range",
+      "owner": "maintainers",
+      "reason": "Exceljs chain: unzipper 0.12 drops the fstream/rimraf/glob chain that carried the advisory-affected minimatch; exceljs still declares the older line. See docs/develop/dependency-policy.md; remove it when that guard is no longer needed.",
+      "reviewBy": "2027-07-02",
+      "spec": "^0.12.5"
+    },
+    "uuid": {
+      "deviation": "crosses-declared-range",
+      "owner": "maintainers",
+      "reason": "Holds uuid on the 11.x line against holders declaring 8.x and 14.x; consumers are exercised by the unit suite. Remove when holders declare a common line the tree can take.",
+      "reviewBy": "2027-07-02",
+      "spec": "^11.1.1"
+    },
+    "valibot": {
+      "deviation": "within-declared-ranges",
+      "owner": "maintainers",
+      "reason": "Floors valibot at 1.4.2 inside 1.x, within every holder's declared range. Bounded so a future major is a deliberate edit; remove it when that guard is no longer needed.",
+      "reviewBy": "2027-07-02",
+      "spec": "^1.4.2"
+    },
+    "wrangler": {
+      "deviation": "root-pin",
+      "owner": "maintainers",
+      "reason": "Every copy follows the root wrangler declaration, so the toolchain runs one wrangler version instead of one per holder; remove it when that guard is no longer needed.",
+      "reviewBy": "2027-07-02",
+      "spec": "$wrangler"
+    },
+    "ws": {
+      "deviation": "crosses-declared-range",
+      "owner": "maintainers",
+      "reason": "Floors ws at 8.23.4, the first release outside the GHSA-rx28-c24h-x234 affected range (8.0.0-8.23.3), inside 8.x; one holder pins an older exact 8.x patch, which the floored copy crosses. Remove when that holder declares the floored line itself.",
+      "reviewBy": "2027-07-02",
+      "spec": "^8.23.4"
+    },
+    "zod": {
+      "deviation": "root-pin",
+      "owner": "maintainers",
+      "reason": "Every copy follows the root zod declaration, so a root bump moves the whole tree at once instead of leaving a second zod line behind; remove it when that guard is no longer needed.",
+      "reviewBy": "2027-07-02",
+      "spec": "$zod"
+    }
+  }
+}

@@ -1,7 +1,7 @@
 import { eq, and, sql, inArray } from 'drizzle-orm';
 import { inspections, inspectionResults, reports } from '../../lib/db/schema';
-import { INSPECTION_STATUS } from '../../lib/status/inspection-status';
-import { REPORT_STATUS } from '../../lib/status/report-status';
+import { INSPECTION_STATUS } from '../../../packages/domain/src/status/inspection-status';
+import { REPORT_STATUS } from '../../../packages/domain/src/status/report-status';
 import { visibleInspectionsCondition, type InspectionScope } from '../../lib/inspection/visibility';
 import { chunkIds } from '../../lib/id-chunks';
 import { InspectionSubService } from './base';

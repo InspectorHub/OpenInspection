@@ -16,7 +16,7 @@ import {
 } from '../../lib/db/schema';
 import { Errors } from '../../lib/errors';
 import { resolveHoldInspector, resolveInvitingUser, attachHoldServices } from './hold-inputs';
-import { INSPECTION_STATUS } from '../../lib/status/inspection-status';
+import { INSPECTION_STATUS } from '../../../packages/domain/src/status/inspection-status';
 import { logger } from '../../lib/logger';
 import { syncInspectionAssignments } from '../../lib/db/assignment-links';
 import { PeopleService } from '../people.service';

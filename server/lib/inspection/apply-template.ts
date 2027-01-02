@@ -12,7 +12,7 @@
 import { and, eq, max } from 'drizzle-orm';
 import type { DrizzleD1Database } from 'drizzle-orm/d1';
 import { inspectionResults, reports, templates } from '../db/schema';
-import { REPORT_STATUS } from '../status/report-status';
+import { REPORT_STATUS } from '../../../packages/domain/src/status/report-status';
 import { normalizeStoredJson } from '../stored-json';
 import { stripRetiredTemplateKeys } from '../validations/template-retired-keys';
 

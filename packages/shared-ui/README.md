@@ -8,11 +8,11 @@ The existing npm versions remain available; no new `shared-ui-v*` releases are c
 
 The OpenInspection design-system primitives let the engine and other hosts
 share one set of controls: Button, IconButton,
-Pill, StatCard, Icon, Eyebrow, PageHeader, TabStrip, Input, Select, Textarea,
+Pill, StatCard, Icon, PageHeader, TabStrip, Input, Select, Textarea,
 Checkbox, Radio, RadioGroup, RadioCardGroup, EmptyState, Skeleton, Card,
 Banner, Modal, Drawer, Popover, Pagination, FileDropzone, Table,
 SegmentedControl, Avatar, MenuItem, MoneyInput and ConfirmDialog, plus the
-shared interaction hooks (`useActionLatch`, `useDialogBehavior`, the
+shared interaction hooks (`useActionLatch`, `useSubmitLatchCore`, `useDialogBehavior`, the
 overlay-layer helpers), `cn`, and the shared formatting helpers (money,
 currency, date/time and display-preference formatting).
 

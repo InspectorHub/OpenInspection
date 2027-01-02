@@ -5,7 +5,6 @@
  */
 import { drizzle } from 'drizzle-orm/d1';
 import { and, eq, asc } from 'drizzle-orm';
-import { randomUUID } from 'node:crypto';
 import * as schema from '../lib/db/schema';
 import { costItems } from '../lib/db/schema/inspection/cost-items';
 import type { CostItem } from '../lib/pca-costs';
@@ -61,7 +60,7 @@ export class CostItemService {
   }
 
   async create(tenantId: string, input: CreateInput): Promise<string> {
-    const id = randomUUID();
+    const id = crypto.randomUUID();
     await this.db.insert(costItems).values({
       id, tenantId, inspectionId: input.inspectionId,
       buildingId: input.buildingId ?? null, instanceIndex: input.instanceIndex ?? null,

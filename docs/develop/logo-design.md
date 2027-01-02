@@ -44,9 +44,9 @@ tight:
 
 | Context | File | Notes |
 |---------|------|-------|
-| Browser tab favicon | `/favicon.svg` | Referenced in `manifest.json` |
+| Browser tab favicon | `/favicon.svg` | Referenced from the document head |
 | In-app header/footer | `/logo.svg` | Served via `serveStatic` in `index.ts` |
-| PWA install icon | `/favicon.svg` + `/logo.svg` | Declared in `manifest.json` with `"sizes": "any"` |
+| PWA install icon | `/icons/android/mipmap-192dpi/ic_launcher_foreground.png` + `/icons/android/mipmap-512dpi/*` | Declared in `public/manifest.json` (192/512, plus a maskable 512 background) |
 | Dark backgrounds | Use as-is | The gradient reads well on both light and dark surfaces |
 
 ## Alternate Versions

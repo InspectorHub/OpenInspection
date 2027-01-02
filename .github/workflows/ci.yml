@@ -208,9 +208,13 @@ jobs:
           echo "release-only=$release_only" >> "$GITHUB_OUTPUT"
           echo "lightweight=$lightweight" >> "$GITHUB_OUTPUT"
           echo "docs-only=$docs_only release-only=$release_only lightweight=$lightweight"
-      # Dependabot PRs do not run CI automatically: a maintainer dispatches this
-      # workflow by hand on the Dependabot branch when ready. In the merge queue
-      # fail closed so an unverified Dependabot PR cannot merge without that run.
+      # Dependabot PRs do not run the heavy CI jobs automatically: a maintainer
+      # dispatches this workflow by hand on the Dependabot branch when ready,
+      # and `verify` stays red until then. The cheap dependency-policy job
+      # below is the exception — it runs on Dependabot PRs too, so the
+      # lockfile/override/advisory checks a dependency bump most needs are
+      # never the ones skipped. In the merge queue fail closed so an
+      # unverified Dependabot PR cannot merge without that manual run.
       - name: Detect Dependabot pull request
         id: dependabot
         env:
@@ -734,6 +738,31 @@ jobs:
           npm run gate -- modes-doc
           npm run gate -- env-doc
 
+  # Dependency policy: lockfile provenance, override registry, advisories.
+  # Deliberately NO `if:` — this job runs on Dependabot and lightweight
+  # candidates too. A dependency bump is exactly the change these three
+  # checks exist for, and it used to be the one change that skipped every
+  # job that could run them. All three read only committed JSON
+  # (package.json, package-lock.json, scripts/override-registry.json;
+  # advisories additionally queries the registry), so no install is
+  # needed and the job costs seconds. The advisory script itself refuses
+  # SKIP_ADVISORY_AUDIT and any non-official --registry in CI, so this job
+  # cannot be quietly pointed at an endpoint that answers "clean".
+  dependency-policy:
+    name: dependency policy (lockfile, overrides, advisories)
+    needs: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      SKIP_ADVISORY_AUDIT: ''
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: '.nvmrc' }
+      - run: node scripts/check-lockfile-registry.mjs
+      - run: node scripts/check-dependency-overrides.mjs
+      - run: node scripts/check-advisories.mjs --level=high --registry=https://registry.npmjs.org
+
   # ── The required check ───────────────────────────────────────────────────
   # Does no work; exists so branch protection has a single stable name to
   # require. `if: always()` plus the explicit result test is load-bearing: with
@@ -742,8 +771,11 @@ jobs:
   # One exception, a deliberate skip: when `changes` reports `lightweight=true`
   # (a docs-only or release-only diff, on either pull_request or merge_group)
   # the heavy jobs are skipped on purpose, while `build` and `actionlint` on
-  # merge_group, `package-peer-ranges`, and `docs-drift` still run and must
-  # succeed. `skipped` is tolerated ONLY in that case; a failure or
+  # merge_group, `package-peer-ranges`, `docs-drift`, and `dependency-policy`
+  # still run and must succeed. On a Dependabot PR the heavy jobs skip
+  # WITHOUT lightweight, so `verify` fails by design until a maintainer
+  # dispatches the full run; `dependency-policy` still reports on its own.
+  # `skipped` is tolerated ONLY in the lightweight case; a failure or
   # cancellation — including in `changes` itself, which leaves `lightweight`
   # unset — still fails this job.
   verify:
@@ -770,6 +802,7 @@ jobs:
       - actionlint
       - package-peer-ranges
       - docs-drift
+      - dependency-policy
     steps:
       # Block scalar, not a plain one: a plain YAML scalar may not contain
       # ": " and `echo "results: …"` does, which is a parse error rather than

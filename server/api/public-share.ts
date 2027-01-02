@@ -18,7 +18,7 @@ import { inspections } from '../lib/db/schema';
 import { Errors } from '../lib/errors';
 import { resolvePortalAccess } from '../lib/public-access';
 import type { AgentViewTokenRole } from '../services/inspection/inspection-sharing.service';
-import { isReportPublished } from '../lib/status/report-status';
+import { isReportPublished } from '../../packages/domain/src/status/report-status';
 import { logger } from '../lib/logger';
 import { sendSuccess } from '../lib/response';
 import { withMcpMetadata } from "../lib/route-metadata-standards";

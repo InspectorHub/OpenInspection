@@ -4,7 +4,7 @@
 import { drizzle } from 'drizzle-orm/d1';
 import { and, isNull, lte, ne } from 'drizzle-orm';
 import { inspections } from '../../lib/db/schema/inspection/core';
-import { INSPECTION_STATUS } from '../../lib/status/inspection-status';
+import { INSPECTION_STATUS } from '../../../packages/domain/src/status/inspection-status';
 import { logger } from '../../lib/logger';
 import { DAILY_03, TICK, db, exists, type CronJob } from '../types';
 

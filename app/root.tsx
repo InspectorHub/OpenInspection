@@ -131,7 +131,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
 export default function Root() {
   // FE-1 / B-3 — versioned SW bootstrap with kill switch.
-  // Normal boots (re)register the current SW (/sw.js, v3-a1); the browser
+  // Normal boots (re)register the current SW (/sw.js; its version string lives in that file); the browser
   // no-ops if the same script is already active and swaps in the new version
   // via its normal update flow when the file changes.
   // Kill switch: set ?no-sw=1 or localStorage 'oi:sw-disable'='1' to

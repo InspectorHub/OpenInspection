@@ -16,7 +16,7 @@
 import { drizzle } from 'drizzle-orm/d1';
 import { and, eq, inArray, isNull, or, gt } from 'drizzle-orm';
 import { inspectionAccessTokens, inspections, agreementRequests, inspectionMessages, contactRoleProfiles, invoices, tenantConfigs } from '../lib/db/schema';
-import { isReportPublished } from '../lib/status/report-status';
+import { isReportPublished } from '../../packages/domain/src/status/report-status';
 import { PeopleService } from './people.service';
 
 interface ObserveProgressLike {

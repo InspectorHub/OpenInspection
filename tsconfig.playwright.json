@@ -51,6 +51,7 @@
     // gate is the state this config was already in.
     "include": [
         "worker-configuration.d.ts",
+        "server/types/env-extras.d.ts",
         "tests/e2e/**/*",
         // The user-guide capture scripts. Named explicitly rather than by
         // widening to `tests/**` — that is the change the comment above forbids,

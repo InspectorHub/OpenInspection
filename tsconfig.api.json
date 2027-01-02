@@ -65,6 +65,8 @@
     // types its only import, so it is excluded below instead of inferred here.
     "server/**/*.json",
     "packages/api-types/**/*.ts",
+    // The internal domain kernel: pure logic imported by server and app.
+    "packages/domain/src/**/*.ts",
     "packages/offline-package/**/*.ts",
     // The data-package format library. Like offline-package it is used by the
     // server and by specs: compiling it here (lib: ES2022, @types/node) keeps

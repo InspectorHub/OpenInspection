@@ -17,8 +17,8 @@
 import { and, asc, eq, isNull, lte, ne } from 'drizzle-orm';
 import type { DrizzleD1Database } from 'drizzle-orm/d1';
 import { inspections, inspectionResults, inspectionServices, reports, services } from '../db/schema';
-import { INSPECTION_STATUS } from '../status/inspection-status';
-import { REPORT_STATUS } from '../status/report-status';
+import { INSPECTION_STATUS } from '../../../packages/domain/src/status/inspection-status';
+import { REPORT_STATUS } from '../../../packages/domain/src/status/report-status';
 
 /**
  * The number of reports on one order past which things get unpleasant.

@@ -1,4 +1,5 @@
 import { Errors } from '../errors';
+import { sha256Hex } from '../sha256';
 
 /**
  * How a converted bundle reaches the staging step when it is too large to ride
@@ -103,11 +104,6 @@ function assertBundleSizeWithin(bytes: number, subject = 'This bundle'): void {
     throw Errors.BadRequest(
         `${subject} is ${describeSize(bytes)} and the limit is ${describeSize(BUNDLE_MAX_BYTES)}.`,
     );
-}
-
-async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
-    const digest = await crypto.subtle.digest('SHA-256', bytes);
-    return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 /**

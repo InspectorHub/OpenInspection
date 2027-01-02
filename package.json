@@ -1,7 +1,7 @@
 {
   "name": "openinspection",
   "version": "2.12.0",
-  "private": false,
+  "private": true,
   "type": "module",
   "workspaces": [
     "packages/*"
@@ -78,7 +78,7 @@
     "smoke:browser-run": "node scripts/br-smoke.mjs",
     "preflight:self-host": "node scripts/preflight-self-host.mjs",
     "bootstrap": "node scripts/gen-version.js && npm run vendor:copy",
-    "prepare": "node -e \"const{execSync}=require('child_process');try{execSync('git config core.hooksPath .githooks',{stdio:'ignore'})}catch(e){};try{execSync('node scripts/gen-version.js',{stdio:'ignore'})}catch(e){};try{execSync('npm run i18n:compile:cached',{stdio:'ignore'})}catch(e){}\"",
+    "prepare": "node -e \"const{execSync}=require('child_process');try{execSync('git config core.hooksPath .githooks',{stdio:'ignore'})}catch(e){console.warn('prepare: git hooks not configured (not a git checkout?)')}\" && node scripts/gen-version.js && npm run i18n:compile:cached",
     "check:bundle": "node scripts/check-bundle-size.mjs",
     "mcp:snapshot": "node scripts/snapshot-openapi.mjs",
     "native:contract": "node scripts/snapshot-native-contract.mjs",
@@ -180,11 +180,11 @@
     "uuid": "^11.1.1",
     "undici": "^7.30.1",
     "zod": "$zod",
-    "ws": "^8.21.0",
+    "ws": "^8.23.4",
     "@cloudflare/workers-types": "$@cloudflare/workers-types",
     "@types/ws": "^8.18.1",
-    "sharp": ">=0.35.5",
-    "@hono/node-server": ">=2.0.5",
+    "sharp": "^0.35.5",
+    "@hono/node-server": "^2.0.5",
     "brace-expansion": "^5.0.12",
     "archiver-utils": {
       "glob": "^14.0.6"
@@ -199,14 +199,14 @@
       "minimatch": "^11.0.10"
     },
     "unzipper": "^0.12.5",
-    "ip-address": ">=10.5.1",
+    "ip-address": "^10.5.1",
     "fast-uri": "^3.1.8",
     "qs": "^6.16.0",
     "@humanfs/node": "^0.16.8",
-    "postcss": ">=8.5.18",
-    "valibot": ">=1.4.2",
-    "source-map-js": ">=1.2.2",
-    "proxy-addr": ">=2.0.8",
+    "postcss": "^8.5.18",
+    "valibot": "^1.4.2",
+    "source-map-js": "^1.2.2",
+    "proxy-addr": "^2.0.8",
     "wrangler": "$wrangler"
   },
   "optionalDependencies": {

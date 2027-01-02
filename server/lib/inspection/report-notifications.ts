@@ -17,7 +17,7 @@ import type { DrizzleD1Database } from 'drizzle-orm/d1';
 import { reports } from '../db/schema';
 import { Errors } from '../errors';
 import { resolvePrimaryReportId } from './reports';
-import { REPORT_STATUS } from '../status/report-status';
+import { REPORT_STATUS } from '../../../packages/domain/src/status/report-status';
 
 /**
  * How long after a report notification a SIBLING report's publish is treated as

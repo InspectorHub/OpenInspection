@@ -2,7 +2,7 @@ import { eq, and, lte, gte, notInArray, ne, isNull } from 'drizzle-orm';
 import { automations, automationLogs, inspections, tenantConfigs, tenants } from '../../lib/db/schema';
 import { wallClockToEpochMs, resolveTenantTimeZone } from '../../lib/tz';
 import { nanoid } from 'nanoid';
-import { REPORT_STATUS } from '../../lib/status/report-status';
+import { REPORT_STATUS } from '../../../packages/domain/src/status/report-status';
 import type { Constructor } from './shared';
 import type { AutomationBase, HasParseChannels, HasResolveAddress } from './shared';
 

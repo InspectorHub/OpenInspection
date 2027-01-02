@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import {
   INSPECTION_STATUSES, INSPECTION_STATUS, isInspectionStatus, INSPECTION_STATUS_LABELS,
-} from '../../../server/lib/status/inspection-status';
+} from '../../../packages/domain/src/status/inspection-status';
 import {
   REPORT_STATUSES, REPORT_STATUS, isReportStatus, isReportPublished, REPORT_STATUS_LABELS,
-} from '../../../server/lib/status/report-status';
+} from '../../../packages/domain/src/status/report-status';
 
 describe('inspection-status source of truth', () => {
   it('exposes the 5 lifecycle statuses', () => {

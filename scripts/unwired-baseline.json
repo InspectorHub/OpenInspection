@@ -1,11 +1,15 @@
 {
   "server/api/inspections-pdf-helpers.ts": {
     "kind": "deferred",
-    "reason": "Resolves the immutable archive version for a report download. No route calls it, so the archive-version resolution it exists to perform never runs on a real download."
+    "reason": "Resolves the immutable archive version for a report download. No route calls it, so the archive-version resolution it exists to perform never runs on a real download.",
+    "owner": "maintainers",
+    "reviewBy": "2027-07-02"
   },
   "server/features/seat-quota/seat-banner.tsx": {
     "kind": "deferred",
-    "reason": "A tenant-facing seat-quota banner that nothing renders. Seat enforcement is a SaaS-profile capability; the component was built ahead of the surface that would show it."
+    "reason": "A tenant-facing seat-quota banner that nothing renders. Seat enforcement is a SaaS-profile capability; the component was built ahead of the surface that would show it.",
+    "owner": "maintainers",
+    "reviewBy": "2027-07-02"
   },
   "server/lib/ai/providers/recording.ts": {
     "kind": "test-only",
@@ -13,19 +17,27 @@
   },
   "server/lib/audit-read-model.ts": {
     "kind": "deferred",
-    "reason": "The projection over the two audit tables. Ledger section 40 Tasks 14-24 are written and committed but not executed, and this is the half of them that has no reader."
+    "reason": "The projection over the two audit tables. Ledger section 40 Tasks 14-24 are written and committed but not executed, and this is the half of them that has no reader.",
+    "owner": "maintainers",
+    "reviewBy": "2027-07-02"
   },
   "server/lib/audit-registry.ts": {
     "kind": "deferred",
-    "reason": "How one metadata key renders in an audit entry. Same unshipped half of section 40 as the read model beside it."
+    "reason": "How one metadata key renders in an audit entry. Same unshipped half of section 40 as the read model beside it.",
+    "owner": "maintainers",
+    "reviewBy": "2027-07-02"
   },
   "server/lib/automation-core/schedule.ts": {
     "kind": "deferred",
-    "reason": "Reminder due-time derived live from the event anchor. Mirrors a derivation that runs elsewhere; nothing in this deployment's reminder path calls this copy."
+    "reason": "Reminder due-time derived live from the event anchor. Mirrors a derivation that runs elsewhere; nothing in this deployment's reminder path calls this copy.",
+    "owner": "maintainers",
+    "reviewBy": "2027-07-02"
   },
   "server/lib/compliance/legal-hold-release.ts": {
     "kind": "deferred",
-    "reason": "Ending a preservation order and returning the erasures it deferred. legal_holds shipped with a release shape and no route that performs the release."
+    "reason": "Ending a preservation order and returning the erasures it deferred. legal_holds shipped with a release shape and no route that performs the release.",
+    "owner": "maintainers",
+    "reviewBy": "2027-07-02"
   },
   "server/lib/compliance/statutory-classifications.ts": {
     "kind": "tool-consumed",
@@ -33,11 +45,15 @@
   },
   "server/lib/editor-search.ts": {
     "kind": "deferred",
-    "reason": "Editor full-text search helpers. The editor route does not import them, so the search they implement is not offered anywhere."
+    "reason": "Editor full-text search helpers. The editor route does not import them, so the search they implement is not offered anywhere.",
+    "owner": "maintainers",
+    "reviewBy": "2027-07-02"
   },
   "server/lib/icons.tsx": {
     "kind": "deferred",
-    "reason": "A centralised icon registry of 27 Heroicons paths. Components import icons directly instead, so the registry that was meant to end that never took over."
+    "reason": "A centralised icon registry of 27 Heroicons paths. Components import icons directly instead, so the registry that was meant to end that never took over.",
+    "owner": "maintainers",
+    "reviewBy": "2027-07-02"
   },
   "server/lib/legal/non-translatable-manifest.ts": {
     "kind": "tool-consumed",
@@ -57,46 +73,68 @@
   },
   "server/lib/migration-intake/infer-template.ts": {
     "kind": "deferred",
-    "reason": "Turns a document's text into a template outline and refuses to call it a template until somebody looks. Part of the PDF-inference path whose server side has no route."
+    "reason": "Turns a document's text into a template outline and refuses to call it a template until somebody looks. Part of the PDF-inference path whose server side has no route.",
+    "owner": "maintainers",
+    "reviewBy": "2027-07-02"
   },
   "server/lib/migration-intake/pdf-content.ts": {
     "kind": "deferred",
-    "reason": "Reads text out of a page's content stream. Reachable only through pdf-text.ts, which is itself unreachable - one cluster, not three findings."
+    "reason": "Reads text out of a page's content stream. Reachable only through pdf-text.ts, which is itself unreachable - one cluster, not three findings.",
+    "owner": "maintainers",
+    "reviewBy": "2027-07-02"
   },
   "server/lib/migration-intake/pdf-fonts.ts": {
     "kind": "deferred",
-    "reason": "How to read the bytes a PDF shows through a given font. Same PDF-inference cluster as pdf-content and pdf-text."
+    "reason": "How to read the bytes a PDF shows through a given font. Same PDF-inference cluster as pdf-content and pdf-text.",
+    "owner": "maintainers",
+    "reviewBy": "2027-07-02"
   },
   "server/lib/migration-intake/pdf-text.ts": {
     "kind": "deferred",
-    "reason": "PDF bytes to text, one string per page. The head of the PDF-inference reading cluster, and nothing on a route calls it."
+    "reason": "PDF bytes to text, one string per page. The head of the PDF-inference reading cluster, and nothing on a route calls it.",
+    "owner": "maintainers",
+    "reviewBy": "2027-07-02"
   },
   "server/lib/rbac/can-edit.ts": {
     "kind": "deferred",
-    "reason": "A canEdit permission matrix from an earlier design-system phase. The decision it answers is made elsewhere today, so this copy is not consulted."
+    "reason": "A canEdit permission matrix from an earlier design-system phase. The decision it answers is made elsewhere today, so this copy is not consulted.",
+    "owner": "maintainers",
+    "reviewBy": "2027-07-02"
   },
   "server/lib/report-section-numbering.ts": {
     "kind": "deferred",
-    "reason": "Report section numbering plus edit-permission helpers. No renderer imports them."
+    "reason": "Report section numbering plus edit-permission helpers. No renderer imports them.",
+    "owner": "maintainers",
+    "reviewBy": "2027-07-02"
   },
   "server/lib/report-style/infer-profile.ts": {
     "kind": "deferred",
-    "reason": "Chooses a report appearance for a workspace arriving from another product. Part of the import path that has no step invoking it."
+    "reason": "Chooses a report appearance for a workspace arriving from another product. Part of the import path that has no step invoking it.",
+    "owner": "maintainers",
+    "reviewBy": "2027-07-02"
   },
   "server/lib/subtype-specials.ts": {
     "kind": "deferred",
-    "reason": "Commercial PCA subtype-special chains driven by Building Profile flags. The commercial PCA surface does not consult them."
+    "reason": "Commercial PCA subtype-special chains driven by Building Profile flags. The commercial PCA surface does not consult them.",
+    "owner": "maintainers",
+    "reviewBy": "2027-07-02"
   },
   "server/lib/system-coverage.ts": {
     "kind": "deferred",
-    "reason": "Commercial PCA system-coverage registry and standard attribution. Its own header calls attribution CORRECTNESS-CRITICAL for the conformance statement, and nothing produces that statement yet."
+    "reason": "Commercial PCA system-coverage registry and standard attribution. Its own header calls attribution CORRECTNESS-CRITICAL for the conformance statement, and nothing produces that statement yet.",
+    "owner": "maintainers",
+    "reviewBy": "2027-07-02"
   },
   "server/services/seed/backfill-people.ts": {
     "kind": "deferred",
-    "reason": "A one-shot backfill under services/seed. Nothing schedules or exposes it, so it can only be run by editing code."
+    "reason": "A one-shot backfill under services/seed. Nothing schedules or exposes it, so it can only be run by editing code.",
+    "owner": "maintainers",
+    "reviewBy": "2027-07-02"
   },
   "server/lib/statutory/binding-policy.ts": {
     "kind": "deferred",
-    "reason": "Refuses personal data bound onto a statutory form by a route that would store it. It guards a declaration the stored form values make about themselves, and the validation path that will call it runs when a form declaration is loaded -- which cannot happen until a form is published."
+    "reason": "Refuses personal data bound onto a statutory form by a route that would store it. It guards a declaration the stored form values make about themselves, and the validation path that will call it runs when a form declaration is loaded -- which cannot happen until a form is published.",
+    "owner": "maintainers",
+    "reviewBy": "2027-07-02"
   }
 }

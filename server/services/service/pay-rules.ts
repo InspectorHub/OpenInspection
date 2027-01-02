@@ -140,12 +140,6 @@ function duplicateError(userId: string | null) {
     );
 }
 
-/** True when the driver refused the write on one of the two partial uniques. */
-function isUniqueViolation(err: unknown): boolean {
-    // Drizzle wraps the driver error, so the UNIQUE text is on `.cause`; the shared helper walks the chain.
-    return isUniqueViolationOn(err, 'service_pay_rules');
-}
-
 export async function listPayRules(db: Db, tenantId: string, serviceId: string): Promise<PayRuleWire[]> {
     await requireService(db, tenantId, serviceId);
     const rows = await db.select().from(servicePayRules)
@@ -198,7 +192,7 @@ export async function createPayRule(
         // The race: another request wrote the same slot between the SELECT and
         // here. Same answer, so the client cannot tell the two apart — which is
         // correct, because the state it should act on is identical.
-        if (isUniqueViolation(err)) throw duplicateError(userId);
+        if (isUniqueViolationOn(err, 'service_pay_rules')) throw duplicateError(userId);
         throw err;
     }
     return await requirePayRule(db, tenantId, serviceId, id);

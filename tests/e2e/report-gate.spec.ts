@@ -93,6 +93,8 @@ async function createTestInspection(
 // surfaces — paymentRequired/agreementRequired/paymentStatus are NOT create-time
 // inputs, so force them via the publish options / payment-status update rather
 // than the create payload. Until then this is honestly skipped, not fake-green.
+// Review by 2027-07-02 (maintainers): rebind or delete — see the census in
+// scripts/check-e2e-spec-coverage.mjs, whose caps may only shrink.
 test.describe.skip('Report gate (Sprint 1 C-7)', () => {
     let adminToken = '';
     let setupOk = false;

@@ -28,7 +28,7 @@ import { inspections, calendarBlocks, tenantConfigs } from '../db/schema';
 import { getInspectionRoster } from '../inspection/roster';
 import { resolveTenantTimeZone, wallClockToEpochMs } from '../tz';
 import { logger } from '../logger';
-import { INSPECTION_STATUS } from '../status/inspection-status';
+import { INSPECTION_STATUS } from '../../../packages/domain/src/status/inspection-status';
 import { canPushEvents, ExternalEventGoneError } from './provider';
 import type { CalendarAuth, CalendarProviderEnv, CalendarProviderId } from './provider';
 import { getCalendarProvider } from './registry';

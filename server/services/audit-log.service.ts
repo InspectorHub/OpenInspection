@@ -5,6 +5,7 @@ import { logger } from '../lib/logger';
 import { Errors } from '../lib/errors';
 import type { SigningKeyService} from './signing-key.service';
 import { sha256Hex } from '../lib/sha256';
+import { isUniqueViolation } from '../lib/db/unique-violation';
 import { hexDecode, base64UrlDecode } from './signing-key.service';
 
 export type AuditEvent =
@@ -47,16 +48,6 @@ export interface AppendOptions {
 const MAX_APPEND_ATTEMPTS = 8;
 /** Upper bound of the random pause before a retry, per attempt already lost (milliseconds). */
 const RETRY_JITTER_MS = 12;
-
-/** True for the database's unique-constraint failure, however the driver wraps it (the message may sit on a `cause`). */
-function isUniqueViolation(err: unknown): boolean {
-    for (let e: unknown = err, depth = 0; e && depth < 4; depth += 1) {
-        const message = e instanceof Error ? e.message : String(e);
-        if (/UNIQUE constraint failed/i.test(message)) return true;
-        e = (e as { cause?: unknown }).cause;
-    }
-    return false;
-}
 
 /** Rows written by a statement, from either driver's result shape (D1: `meta.changes`; the test driver: `changes`). */
 function changesOf(result: unknown): number {

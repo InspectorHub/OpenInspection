@@ -12,7 +12,7 @@ import { primaryLicenseOf } from '../../lib/credentials/primary';
 import { pinnedLead } from '../../lib/version-diff';
 import { resolveTenantTimeZone } from '../../lib/tz';
 import { parseReinspectionStatuses } from '@core/field-ui/shared/reinspection-status';
-import { isReportPublished } from '../../lib/status/report-status';
+import { isReportPublished } from '../../../packages/domain/src/status/report-status';
 import { frozenPresentation } from '../../lib/report-freeze';
 import { reportVersionScope, type SnapshotDb } from '../../lib/report-snapshot';
 import type { Snapshot } from '../../lib/version-diff';

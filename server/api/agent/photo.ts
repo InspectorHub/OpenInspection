@@ -7,7 +7,7 @@ import { resolveReportPhotoKey } from '../../lib/report-link-keys';
 import { agentMayReadRepairList } from '../../lib/people/agent-repair-access';
 import { releaseGateFor } from '../../lib/report-link-access';
 import { getDrizzle } from '../../lib/route-helpers';
-import { isReportPublished } from '../../lib/status/report-status';
+import { isReportPublished } from '../../../packages/domain/src/status/report-status';
 import { inspections } from '../../lib/db/schema';
 import { and, eq } from 'drizzle-orm';
 

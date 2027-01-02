@@ -12,7 +12,7 @@ import { inspectionResults, inspections, reports, reportVersions } from '../db/s
 import { Errors } from '../errors';
 import { logger } from '../logger';
 import { safeISODate } from '../date';
-import { REPORT_STATUS, isReportPublished } from '../status/report-status';
+import { REPORT_STATUS, isReportPublished } from '../../../packages/domain/src/status/report-status';
 import { reportEditState } from './report-lock';
 import { latestVersionSql } from './published-state';
 

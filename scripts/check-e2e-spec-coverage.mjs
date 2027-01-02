@@ -43,6 +43,7 @@ import { readdirSync, readFileSync, writeFileSync, existsSync, unlinkSync } from
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { countE2eSkips, e2eSkipCaps } from './lib/e2e-skip-census.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SPEC_DIR = 'tests/e2e';
@@ -268,4 +269,26 @@ if (orphans.length) {
     process.exit(1);
 }
 
+// Skipped-surface census: collection proves a spec is listed, not that it
+// runs. Fully-skipped suites and conditional skips are counted here and may
+// only shrink; un-skipping or deleting is the fix, raising a cap is reviewed.
+// Counter and caps are shared with the architecture ratchet
+// (scripts/lib/e2e-skip-census.mjs; caps in its baseline) — this gate must
+// not carry its own copy of either, or the two drift apart again.
+{
+    const { skipHits, describeSkips } = countE2eSkips(
+        specsOnDisk.map((spec) => readFileSync(path.join(ROOT, spec), 'utf8')),
+    );
+    let caps;
+    try {
+        caps = e2eSkipCaps(JSON.parse(readFileSync(path.join(ROOT, 'scripts/architecture-ratchet-baseline.json'), 'utf8')));
+    } catch (e) {
+        fail(`e2e spec coverage: cannot read the skip caps from the ratchet baseline: ${e.message}`);
+    }
+    console.log(`    skipped surface: ${skipHits} skip hit(s), ${describeSkips} fully-skipped suite(s) (caps ${caps.skipHits} / ${caps.describeSkips} from architecture-ratchet-baseline.json, shrink-only)`);
+    if (skipHits > caps.skipHits || describeSkips > caps.describeSkips) {
+        console.error('e2e spec coverage: skipped surface grew past its cap — un-skip, delete, or argue the cap up in review (one baseline edit, both gates).');
+        process.exit(1);
+    }
+}
 console.log('  ✓ every tests/e2e spec is collected by a config that enumerates it.');

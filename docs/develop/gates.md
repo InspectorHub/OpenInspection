@@ -57,6 +57,16 @@ fails there instead of shipping a package that conflicts with its own latest
 siblings for strict consumers. Zero internal sibling peer edges (no published
 package peers on another one) is a valid, fail-closed-verified end state.
 
+Dependency gates sit across the rungs by cost and moment: `lockreg` (lockfile
+registry host and integrity) is pre-commit, because mirror drift is written by
+`npm install` and the committing author is who can still answer for it;
+`overrides` (every `package.json` override registered, bounded and classified
+against the lockfile) is push-rung. Both, plus the network advisory check,
+also run in CI's `dependency-policy` job, which deliberately has no skip
+condition: it runs on Dependabot and lightweight candidates too, so a
+dependency bump never skips the checks written for it. The advisory script
+refuses its local skip hatch and any non-official registry in CI.
+
 ## Why one process, and what the real argument is
 
 The obvious argument is speed, and it is the weaker one. It is also easy to
@@ -187,3 +197,18 @@ deployment profiles, Wrangler variables, Worker environment types, the integrati
 catalog or tenant-owned secret precedence policy, then run
 the matching generator. Each check reports how many generated documents it
 examined; zero is a failure.
+
+
+## Architecture ratchet
+
+`npm run gate -- architecture-ratchet` holds the shrink-only censuses from
+the architecture review (boundary edges, import cycles, fan-in, handler DB
+access, inline schemas, casts, flat folders, catalogue/config sprawl) and
+the exact parity checks between hand-maintained registries (route clients,
+service registry vs DI switch, publish workflows, generated worker types).
+Counts live in `scripts/architecture-ratchet-baseline.json` and may only
+fall; `--update` re-takes them after a reviewed improvement. Census
+baselines carry an owner and a review date — deferred entries in the
+unwired/unread-fields baselines per entry, the rest per file in the
+gate-registry check — and past that date the gate fails until the census is
+re-decided.

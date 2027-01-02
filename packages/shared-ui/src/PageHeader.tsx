@@ -1,17 +1,12 @@
 import React from "react";
-import { Eyebrow, type EyebrowColor } from "./Eyebrow";
 
 interface PageHeaderProps {
-  /** @deprecated Use a breadcrumb (app/components/Breadcrumb) + a Pill in `meta` instead. Do not use on new pages. */
-  eyebrow?: string;
-  /** @deprecated Same as `eyebrow`. */
-  eyebrowColor?: EyebrowColor;
   title: string | React.ReactNode;
   meta?: React.ReactNode;
   actions?: React.ReactNode;
 }
 
-export function PageHeader({ eyebrow, eyebrowColor = "slate", title, meta, actions }: PageHeaderProps) {
+export function PageHeader({ title, meta, actions }: PageHeaderProps) {
   return (
     // Three rules, and every one of them is load-bearing on a narrow screen.
     //
@@ -33,7 +28,6 @@ export function PageHeader({ eyebrow, eyebrowColor = "slate", title, meta, actio
     // just as narrow. They have to be able to reflow inside themselves.
     <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
       <div className="min-w-0">
-        {eyebrow && <Eyebrow color={eyebrowColor}>{eyebrow}</Eyebrow>}
         <h1 className="text-[26px] font-bold tracking-tight text-ih-fg-1 mt-1 break-words">{title}</h1>
         {meta && <p className="text-[13px] text-ih-fg-3 mt-1">{meta}</p>}
       </div>

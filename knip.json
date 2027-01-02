@@ -37,7 +37,7 @@
     "packages/offline-package/tsup.config.ts",
     "packages/hub-ui/src/index.ts",
     "packages/hub-ui/tsup.config.ts",
-    "packages/shared-ui/tsup.config.ts"
+    "packages/domain/src/index.ts"
   ],
   "project": [
     "app/**/*.{ts,tsx}",

@@ -50,6 +50,7 @@
   },
   "include": [
     "worker-configuration.d.ts",
+    "server/types/env-extras.d.ts",
     "tests/**/*.spec-d.ts"
   ],
   "exclude": ["node_modules", "dist", ".types"]

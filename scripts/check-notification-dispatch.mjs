@@ -28,38 +28,17 @@
  *
  * console.* is intentional — build script, not server code.
  */
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { gateStamp } from './lib/gate-stamp.mjs';
+import { stripComments, walkFiles } from './lib/gate-helpers.mjs';
 
 const ROOT = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
 const SERVER = join(ROOT, 'server');
 
-function walkFiles(dir, out = []) {
-  let entries;
-  try { entries = readdirSync(dir); } catch { return out; }
-  for (const entry of entries) {
-    const p = join(dir, entry);
-    const st = statSync(p);
-    if (st.isDirectory()) {
-      if (entry === 'node_modules' || entry === 'dist' || entry === 'build') continue;
-      walkFiles(p, out);
-    } else if (/\.tsx?$/.test(entry) && !/\.(test|spec)\.tsx?$/.test(entry)) {
-      out.push(p);
-    }
-  }
-  return out;
-}
 
 const rel = (p) => relative(ROOT, p).replace(/\\/g, '/');
 const lineOf = (source, index) => source.slice(0, index).split('\n').length;
-
-/** Drop comments so prose describing a pattern does not trip the detector. */
-function stripComments(source) {
-  return source
-    .replace(/\/\*[\s\S]*?\*\//g, (m) => ' '.repeat(m.length))
-    .replace(/(^|[^:])\/\/.*$/gm, (m, p1) => p1 + ' '.repeat(m.length - p1.length));
-}
 
 /**
  * The argument text of a call starting at `openParenIdx`, paren-balanced.
@@ -81,7 +60,7 @@ function callArgs(source, openParenIdx) {
 
 // Nothing here reads anything but `server/**`, so a run whose inputs are
 // byte-identical to the last one can only reach the same verdict.
-const SCANNED = walkFiles(SERVER);
+const SCANNED = walkFiles(SERVER, (f) => /\.tsx?$/.test(f) && !/\.(test|spec)\.tsx?$/.test(f));
 const stamp = gateStamp('notification-dispatch', new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'), SCANNED);
 if (stamp.hit) process.exit(0);
 

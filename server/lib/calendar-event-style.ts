@@ -14,7 +14,7 @@
  * we render an inspection on a calendar surface.
  */
 
-import { INSPECTION_STATUS } from './status/inspection-status';
+import { INSPECTION_STATUS } from '../../packages/domain/src/status/inspection-status';
 
 export interface CalendarEventStyle {
     /** Hex fill color FullCalendar applies to the event chip. */

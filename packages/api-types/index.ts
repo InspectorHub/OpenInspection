@@ -1,8 +1,6 @@
-// Legacy single-root export — kept for backwards compat + the route-metadata
-// Vitest gate. Frontend should use the per-module types below — they avoid
-// the 40+ MergeSchemaPath intersection that busts TS structural checks.
-export type { CoreApiType } from '../../server/index';
-
+// Per-module typed-client surface only. There is deliberately no single-root
+// export: the full route intersection busts TS structural checks, and no
+// consumer used it.
 // Per-module typed-client surface. One client per module so `hc<TModule>`
 // stays under the TS structural check depth limit.
 export type { AdminApi }              from '../../server/api/admin';
@@ -10,7 +8,7 @@ export type { AdminBrandingApi }      from '../../server/api/admin/branding';
 export type { AgentApi }              from '../../server/api/agent';
 export type { AgentsApi }             from '../../server/api/agents';
 export type { AgentSignupApi }        from '../../server/api/agent-signup';
-export type { AgentMagicLoginRequestApi, AgentMagicLoginRedeemApi } from '../../server/api/agent/magic-login';
+export type { AgentMagicLoginRequestApi } from '../../server/api/agent/magic-login';
 export type { AgentLoginApi }          from '../../server/api/agent/login';
 export type { AgentTermsApi }          from '../../server/api/agent/terms';
 export type { AiApi }                 from '../../server/api/ai';

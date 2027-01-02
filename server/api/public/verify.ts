@@ -9,7 +9,7 @@ import { loadVerifyData, loadReportVerifyData } from '../../lib/verify-data';
 import { signaturesRecordCurrentDisclosure } from '../../lib/legal/agreement-language-disclosure';
 import { buildRenderReportUrl } from '../../lib/public-urls';
 import { getBookingHost, resolveTenantSlug } from '../../lib/url';
-import { isReportPublished } from '../../lib/status/report-status';
+import { isReportPublished } from '../../../packages/domain/src/status/report-status';
 import { getDrizzle } from '../../lib/route-helpers';
 import { verifyArchivedEnvelope } from '../../services/data-package/archived-evidence.service';
 import { resolveTurnstileSiteKey } from '../../lib/middleware/bot-protection';

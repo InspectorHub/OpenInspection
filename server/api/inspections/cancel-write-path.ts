@@ -49,7 +49,7 @@
  * amount is an invoice adjustment, not a status change. Copy at every door that
  * offers recovery has to say so.
  */
-import { INSPECTION_STATUS } from '../../lib/status/inspection-status';
+import { INSPECTION_STATUS } from '../../../packages/domain/src/status/inspection-status';
 
 export interface CancelWritePathRefusal {
     code: 'USE_CANCEL_ENDPOINT' | 'USE_UNCANCEL_ENDPOINT';

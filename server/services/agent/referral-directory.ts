@@ -18,7 +18,7 @@ import { inspectionPeople, contactRoleProfiles } from '../../lib/db/schema';
 import { Errors } from '../../lib/errors';
 import { loadLatestFrozenFindings } from '../../lib/report-snapshot';
 import { logger } from '../../lib/logger';
-import { REPORT_STATUS } from '../../lib/status/report-status';
+import { REPORT_STATUS } from '../../../packages/domain/src/status/report-status';
 import { resolveAgentRepairAccess } from '../../lib/people/agent-repair-access';
 import {
     flattenInspectionToRecommendations,

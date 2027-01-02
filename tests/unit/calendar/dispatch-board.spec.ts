@@ -15,8 +15,8 @@ import * as schema from '../../../server/lib/db/schema';
 import type { HonoConfig } from '../../../server/types/hono';
 import type { UserRole } from '../../../server/types/auth';
 import { AppError } from '../../../server/lib/errors';
-import { INSPECTION_STATUS } from '../../../server/lib/status/inspection-status';
-import { REPORT_STATUS } from '../../../server/lib/status/report-status';
+import { INSPECTION_STATUS } from '../../../packages/domain/src/status/inspection-status';
+import { REPORT_STATUS } from '../../../packages/domain/src/status/report-status';
 
 import { lazyD1 } from '../helpers/d1-binding';
 const testD1 = lazyD1();
