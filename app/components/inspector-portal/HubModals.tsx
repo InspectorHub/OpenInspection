@@ -186,6 +186,7 @@ export function HubModals({ page }: { page: HubPageState }) {
         // with the route, and re-entering publish re-runs the check, so a
         // fixed item has dropped out of the list.
         summaryCheck={gateReadiness?.summaryCheck ?? null}
+        recallCheck={gateReadiness?.recallCheck ?? null}
         summaryNc={statutoryForm.available}
         onJumpToSummaryItem={(row) => navigate(editorJumpHref(inspection.id, { sectionId: row.sectionId, itemId: row.itemId }))}
       />

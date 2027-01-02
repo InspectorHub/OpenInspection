@@ -300,7 +300,7 @@ function FieldEditorInner({ data, pageReadOnly, liveWhenReadOnly, onServerLocked
   setSessionCoverCrop, setShowPublishGate, setSignModalOpen, setTagPickerOpen, setUnitsManagerOpen,
   setVersionHistoryOpen, setVideoCaptureTarget, setViewer, showPublishGate, showUnitsSurface,
   sideRailEl, signModalOpen, slots, speedModeEl, speedUnrated, state, statutoryGroups,
-  statutoryInstance, stepper, streamCustomerSubdomain, structure, tagChipRow, tagPickerOpen,
+  statutoryInstance, stepper, streamCustomerSubdomain, structure, canEditStructure, tagChipRow, tagPickerOpen,
   toggleSpeedMode, toggleTag, topBannersEl, unitInspectionMode, units, unitsManagerOpen,
   unsavedGuardEl, versionHistoryOpen, videoPosterUrl, viewer, writeDoc, cameraInputRef, openPhotoEntry,
  };

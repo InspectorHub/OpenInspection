@@ -322,5 +322,6 @@
   "editor_limitation_reason_not_in_service": "Not in service",
   "editor_limitation_reason_weather": "Weather conditions",
   "editor_limitation_reason_belongings": "Stored belongings in the way",
-  "editor_limitation_reason_unsafe": "Unsafe to access"
+  "editor_limitation_reason_unsafe": "Unsafe to access",
+  "editor_gate_recall_title_duplicate": "Recall check — duplicate serial recorded"
 }

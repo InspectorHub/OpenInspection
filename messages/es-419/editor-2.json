@@ -322,5 +322,6 @@
   "editor_limitation_reason_not_in_service": "Fuera de servicio",
   "editor_limitation_reason_weather": "Condiciones climáticas",
   "editor_limitation_reason_belongings": "Pertenencias almacenadas obstruyen el paso",
-  "editor_limitation_reason_unsafe": "Acceso inseguro"
+  "editor_limitation_reason_unsafe": "Acceso inseguro",
+  "editor_gate_recall_title_duplicate": "Revisión de retiros: número de serie duplicado registrado"
 }

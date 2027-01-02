@@ -118,6 +118,10 @@ export interface EquipmentCheckPanelProps {
   categoryColor?: Map<string, string>;
   onItemAttribute?: (itemId: string, attributeId: string, value: ItemAttributeValue) => void;
   onAddCustomDefect?: (input: { title: string; comment: string; category: string }) => void;
+  /** Rewrite a kept proposal comment when a notice leaves its tier. */
+  onUpdateCustomDefect?: (input: {
+    id: string; title: string; comment: string; category: string; included: boolean;
+  }) => void;
   onToggleCustomDefect?: (customId: string, included: boolean) => void;
 }
 
@@ -165,7 +169,7 @@ function EquipmentCheckGroup(
   const {
     inspectionId, unitId, sectionId, itemId, itemLabel, sectionTitle,
     attributes, customDefects, defectCategories, categoryColor,
-    onItemAttribute, onAddCustomDefect, onToggleCustomDefect,
+    onItemAttribute, onAddCustomDefect, onUpdateCustomDefect, onToggleCustomDefect,
     group, showUnitHeading,
   } = props;
   const dataSource = useFieldDataSource();
@@ -197,13 +201,37 @@ function EquipmentCheckGroup(
   const manufactureYear =
     equipmentNumberValue(recognized.values.year) ??
     equipmentManufactureYearOf(equipmentTextValue(recognized.values.manufactureDate));
+  const [pickedYear, setPickedYear] = useState<number | undefined>(undefined);
+
+  // Age decoding is local, so its year is known before any check runs: a
+  // single candidate (or the inspector's pick among candidates) feeds the
+  // recall check as the manufacture year, and the panel never asks
+  // "Made after …?" about a year it already decoded. A low-confidence
+  // decode is not knowledge and feeds nothing.
+  const decode = useMemo<SerialDecodeResult | null>(() => {
+    if (!brand || (!serial && !fdNumber)) return null;
+    return decodeAge({
+      brand,
+      model,
+      serial,
+      ...(fdNumber ? { fdNumber } : {}),
+      ...(equipmentType ? { equipmentType } : {}),
+    });
+  }, [brand, model, serial, fdNumber, equipmentType]);
+  const decodedYears = decode
+    ? [...new Set(decode.candidates.map((c) => c.year))].sort((a, b) => a - b)
+    : [];
+  const decodedYear = decode && decode.confidence !== "low"
+    ? (decodedYears.length === 1 ? decodedYears[0] : pickedYear)
+    : undefined;
+  const knownManufactureYear = manufactureYear ?? decodedYear;
 
   const input: EquipmentRecallInput = {
     brand,
     model,
     ...(serial ? { serial } : {}),
     ...(equipmentType ? { equipmentType } : {}),
-    ...(manufactureYear !== undefined ? { manufactureYear } : {}),
+    ...(knownManufactureYear !== undefined ? { manufactureYear: knownManufactureYear } : {}),
     ...(fuel ? { fuel } : {}),
     // Check-metadata context for publish readiness; the session key and
     // input hash deliberately ignore it (identity is brand/model/serial).
@@ -246,17 +274,6 @@ function EquipmentCheckGroup(
     setLocalEntry({ key, entry: next });
   }
 
-  const decode = useMemo<SerialDecodeResult | null>(() => {
-    if (!brand || (!serial && !fdNumber)) return null;
-    return decodeAge({
-      brand,
-      model,
-      serial,
-      ...(fdNumber ? { fdNumber } : {}),
-      ...(equipmentType ? { equipmentType } : {}),
-    });
-  }, [brand, model, serial, fdNumber, equipmentType]);
-
   const result = entry?.result;
   const tier =
     result && (result.tier === "recall" || result.tier === "possible" || result.tier === "none")
@@ -266,66 +283,135 @@ function EquipmentCheckGroup(
   const [notMatch, setNotMatch] = useState<
     Record<string, "recorded" | "failed" | "busy">
   >({});
-  const [pickedYear, setPickedYear] = useState<number | undefined>(undefined);
+  const levelOf = (notice: EquipmentRecallNotice) => notice.level ?? tier ?? "possible";
   const findingNotices = (result?.notices ?? []).filter(
-    (notice) => notice.level === undefined
-      ? tier === "recall" || tier === "possible"
-      : notice.level === "recall" || notice.level === "possible",
+    (notice) => levelOf(notice) === "recall" || levelOf(notice) === "possible",
   );
+  // A notice the inspector set aside (made after its scope, or reported
+  // not-a-match) leaves its tier's proposal; the other tier is untouched.
   const activeNotices = findingNotices.filter(
-    (notice) => !(notice.level === "possible" && madeAfter[notice.id] === "yes"),
+    (notice) => notMatch[notice.id] !== "recorded"
+      && !(levelOf(notice) === "possible" && madeAfter[notice.id] === "yes"),
   );
   const confirmedMadeByYear = findingNotices
     .filter((notice) => madeAfter[notice.id] === "no" && notice.scopeEndYear)
     .map((notice) => notice.scopeEndYear as number)
     .sort((a, b) => a - b)[0];
-  const proposal =
-    tier && entry && result && !(tier === "none" && result.stale) &&
-    !(tier === "possible" && activeNotices.length === 0)
-      ? buildEquipmentComment({
-          tier,
-          brand,
-          model,
-          serial: serial || undefined,
-          notices: tier === "none" ? [] : activeNotices,
-          dataAsOf: result.dataAsOf,
-          checkedDate: entry.checkedDate,
-          ...(confirmedMadeByYear !== undefined ? { confirmedMadeByYear } : {}),
-        })
-      : null;
-  const category = tier ? chooseEquipmentCategory(defectCategories, tier) : null;
-  const keptDefect = proposal
-    ? customDefects.find(
-        (d) =>
-          (entry?.commentId !== undefined && d.id === entry.commentId) ||
-          (d.title === proposal.title && (d.comment ?? "") === proposal.comment),
-      )
-    : undefined;
-  const proposalChecked = keptDefect !== undefined && keptDefect.included !== false;
+
+  type ProposalTier = "recall" | "possible" | "none";
+  type ProposalState = {
+    commentId?: string; commentAdded?: boolean; commentDismissed?: boolean;
+  };
+  const proposalStateFor = (proposalTier: ProposalTier): ProposalState =>
+    entry?.proposalByTier?.[proposalTier]
+    ?? (entry && proposalTier === entry.result.tier
+      ? {
+          ...(entry.commentId !== undefined ? { commentId: entry.commentId } : {}),
+          ...(entry.commentAdded !== undefined ? { commentAdded: entry.commentAdded } : {}),
+          ...(entry.commentDismissed !== undefined
+            ? { commentDismissed: entry.commentDismissed }
+            : {}),
+        }
+      : {});
+  function storeProposalState(proposalTier: ProposalTier, patch: ProposalState) {
+    if (!entry) return;
+    const nextState = { ...proposalStateFor(proposalTier), ...patch };
+    storeEntry(sessionKey, {
+      ...entry,
+      proposalByTier: { ...entry.proposalByTier, [proposalTier]: nextState },
+      // The legacy fields mirror the result tier's proposal, so a recheck
+      // that changes tier still remembers each tier's state separately.
+      ...(proposalTier === entry.result.tier
+        ? {
+            commentId: nextState.commentId,
+            commentAdded: nextState.commentAdded,
+            commentDismissed: nextState.commentDismissed,
+          }
+        : {}),
+    });
+  }
+
+  const buildTierProposal = (
+    proposalTier: ProposalTier,
+    notices: readonly EquipmentRecallNotice[],
+  ) => (entry && result
+    ? buildEquipmentComment({
+        tier: proposalTier,
+        brand,
+        model,
+        serial: serial || undefined,
+        notices: proposalTier === "none" ? [] : notices,
+        dataAsOf: result.dataAsOf,
+        checkedDate: entry.checkedDate,
+        ...(proposalTier === "possible" && confirmedMadeByYear !== undefined
+          ? { confirmedMadeByYear }
+          : {}),
+      })
+    : null);
+
+  // One proposal per tier present: a definite recall's comment quotes only
+  // definite notices, a possible recall beside it gets its own unchecked
+  // comment, and setting one aside never cancels the other.
+  const proposals = (["recall", "possible", "none"] as const).flatMap((proposalTier) => {
+    if (!tier || !entry || !result) return [];
+    const notices = activeNotices.filter((notice) => levelOf(notice) === proposalTier);
+    if (proposalTier === "none" ? tier !== "none" || result.stale : notices.length === 0) {
+      return [];
+    }
+    const proposal = buildTierProposal(proposalTier, notices);
+    if (!proposal) return [];
+    const state = proposalStateFor(proposalTier);
+    const keptDefect = customDefects.find(
+      (d) =>
+        (state.commentId !== undefined && d.id === state.commentId) ||
+        (d.title === proposal.title && (d.comment ?? "") === proposal.comment),
+    );
+    return [{
+      tier: proposalTier,
+      proposal,
+      category: chooseEquipmentCategory(defectCategories, proposalTier),
+      keptDefect,
+      checked: keptDefect !== undefined && keptDefect.included !== false,
+      state,
+    }];
+  });
   const canPropose = Boolean(onAddCustomDefect || onToggleCustomDefect);
+  const recallProposal = proposals.find((p) => p.tier === "recall");
 
   // A confirmed recall starts checked: add its comment once, unless the
   // inspector already unchecked it or the comment is already on the item.
   useEffect(() => {
-    if (!tier || !proposal || !category || !entry || readOnly || !onAddCustomDefect) return;
-    if (!equipmentCommentPrechecked(tier)) return;
-    if (entry.commentAdded || entry.commentDismissed || keptDefect) return;
+    if (!recallProposal?.category || !entry || readOnly || !onAddCustomDefect) return;
+    if (!equipmentCommentPrechecked("recall")) return;
+    if (recallProposal.state.commentAdded || recallProposal.state.commentDismissed) return;
+    if (recallProposal.keptDefect) return;
     if (autoAddedKeys.current.has(sessionKey)) return;
     autoAddedKeys.current.add(sessionKey);
-    onAddCustomDefect({ title: proposal.title, comment: proposal.comment, category: category.id });
-    storeEntry(sessionKey, { ...entry, commentAdded: true });
-    // storeEntry and the proposal are rebuilt each render; the guards above
-    // (session entry + autoAddedKeys) are what make this once-only.
+    onAddCustomDefect({
+      title: recallProposal.proposal.title,
+      comment: recallProposal.proposal.comment,
+      category: recallProposal.category.id,
+    });
+    storeProposalState("recall", { commentAdded: true });
+    // storeProposalState and the proposal are rebuilt each render; the
+    // guards above (session entry + autoAddedKeys) make this once-only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tier, sessionKey, readOnly, onAddCustomDefect, keptDefect?.id]);
+  }, [tier, sessionKey, readOnly, onAddCustomDefect, recallProposal?.keptDefect?.id]);
 
-  // Adopt the id of the defect this session added once it is visible, so
+  // Adopt the id of a defect this session added once it is visible, so
   // unchecking still finds it after the inspector edits its wording.
+  const adoptable = proposals
+    .filter((p) => p.state.commentAdded && !p.state.commentId && p.keptDefect)
+    .map((p) => `${p.tier}:${p.keptDefect?.id}`)
+    .join(",");
   useEffect(() => {
-    if (!entry?.commentAdded || entry.commentId || !keptDefect) return;
-    storeEntry(sessionKey, { ...entry, commentId: keptDefect.id });
+    for (const p of proposals) {
+      if (p.state.commentAdded && !p.state.commentId && p.keptDefect) {
+        storeProposalState(p.tier, { commentId: p.keptDefect.id });
+      }
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [entry?.commentAdded, entry?.commentId, keptDefect?.id, sessionKey]);
+  }, [adoptable, sessionKey]);
 
   async function runCheck(inputOverride?: EquipmentRecallInput) {
     if (inFlight.current || !resource || !brand || !model || !online || readOnly) return;
@@ -380,34 +466,80 @@ function EquipmentCheckGroup(
 
   // Two clicks in one frame meet the latch before customDefects can
   // reflect the first add, so the comment is added once, not twice.
-  function toggleProposal(checked: boolean) {
-    toggleLatch(() => applyProposalToggle(checked));
+  function toggleProposal(proposalTier: ProposalTier, checked: boolean) {
+    toggleLatch(() => applyProposalToggle(proposalTier, checked));
   }
 
-  function applyProposalToggle(checked: boolean) {
-    if (!proposal || !category || !entry || readOnly) return;
+  function applyProposalToggle(proposalTier: ProposalTier, checked: boolean) {
+    const current = proposals.find((p) => p.tier === proposalTier);
+    if (!current?.category || !entry || readOnly) return;
     if (checked) {
-      if (keptDefect) onToggleCustomDefect?.(keptDefect.id, true);
-      else onAddCustomDefect?.({ title: proposal.title, comment: proposal.comment, category: category.id });
-      storeEntry(sessionKey, {
-        ...entry,
+      if (current.keptDefect) onToggleCustomDefect?.(current.keptDefect.id, true);
+      else {
+        onAddCustomDefect?.({
+          title: current.proposal.title,
+          comment: current.proposal.comment,
+          category: current.category.id,
+        });
+      }
+      storeProposalState(proposalTier, {
         commentAdded: true,
         commentDismissed: false,
-        ...(keptDefect ? { commentId: keptDefect.id } : {}),
+        ...(current.keptDefect ? { commentId: current.keptDefect.id } : {}),
       });
     } else {
-      if (keptDefect) onToggleCustomDefect?.(keptDefect.id, false);
-      storeEntry(sessionKey, {
-        ...entry,
+      if (current.keptDefect) onToggleCustomDefect?.(current.keptDefect.id, false);
+      storeProposalState(proposalTier, {
         commentDismissed: true,
-        ...(keptDefect ? { commentId: keptDefect.id } : {}),
+        ...(current.keptDefect ? { commentId: current.keptDefect.id } : {}),
       });
     }
   }
 
-  const candidateYears = decode
-    ? [...new Set(decode.candidates.map((c) => c.year))].sort((a, b) => a - b)
-    : [];
+  /**
+   * A notice leaving a tier (not-a-match, made-after-yes) or joining its
+   * wording (made-after-no) must reach the comment already on the item:
+   * toggle that tier's comment off when nothing of the tier remains, or
+   * rewrite it without the notice — only when its wording is still the
+   * proposal's own, never over the inspector's edits. Other tiers' comments
+   * are not touched.
+   */
+  function syncTierComment(
+    proposalTier: ProposalTier,
+    remaining: readonly EquipmentRecallNotice[],
+    confirmedYear?: number,
+  ) {
+    const current = proposals.find((p) => p.tier === proposalTier);
+    if (!current?.checked || !current.keptDefect || readOnly) return;
+    if (remaining.length === 0) {
+      applyProposalToggle(proposalTier, false);
+      return;
+    }
+    if (!onUpdateCustomDefect || !entry || !result) return;
+    if ((current.keptDefect.comment ?? "") !== current.proposal.comment) return;
+    const next = buildEquipmentComment({
+      tier: proposalTier,
+      brand,
+      model,
+      serial: serial || undefined,
+      notices: remaining,
+      dataAsOf: result.dataAsOf,
+      checkedDate: entry.checkedDate,
+      ...(proposalTier === "possible" && confirmedYear !== undefined
+        ? { confirmedMadeByYear: confirmedYear }
+        : {}),
+    });
+    if (next.comment === current.proposal.comment) return;
+    onUpdateCustomDefect({
+      id: current.keptDefect.id,
+      title: next.title,
+      comment: next.comment,
+      category: current.keptDefect.category,
+      included: true,
+    });
+  }
+
+  const candidateYears = decodedYears;
   const manufactureDateField = recognized.fields.manufactureDate;
   const yearField = recognized.fields.year;
   const ageField = recognized.fields.age;
@@ -473,15 +605,34 @@ function EquipmentCheckGroup(
       [notice.id]: recorded ? "recorded" : "failed",
     }));
     // A notice reported as not a match must not stay in the report
-    // through the pre-checked proposal.
-    if (recorded && proposalChecked) applyProposalToggle(false);
+    // through its tier's proposal — and only that tier's: a definite
+    // recall beside it keeps its comment exactly as it was.
+    if (recorded) {
+      const noticeTier = levelOf(notice) === "recall" ? "recall" : "possible";
+      syncTierComment(
+        noticeTier,
+        activeNotices.filter((n) => n.id !== notice.id && levelOf(n) === noticeTier),
+        confirmedMadeByYear,
+      );
+    }
   }
 
   function answerMadeAfter(notice: EquipmentRecallNotice, answer: MadeAfterAnswer) {
     setMadeAfter((prev) => ({ ...prev, [notice.id]: answer }));
+    const remaining = activeNotices.filter(
+      (n) => n.id !== notice.id && levelOf(n) === "possible",
+    );
     if (answer === "yes") {
-      const remaining = activeNotices.filter((n) => n.id !== notice.id);
-      if (remaining.length === 0 && proposalChecked) applyProposalToggle(false);
+      syncTierComment("possible", remaining, confirmedMadeByYear);
+    } else if (answer === "no" && notice.scopeEndYear) {
+      const confirmed = [confirmedMadeByYear, notice.scopeEndYear]
+        .filter((y): y is number => y !== undefined)
+        .sort((a, b) => a - b)[0];
+      syncTierComment(
+        "possible",
+        activeNotices.filter((n) => levelOf(n) === "possible"),
+        confirmed,
+      );
     }
   }
 
@@ -621,16 +772,14 @@ function EquipmentCheckGroup(
         <EquipmentResultView
           result={result}
           tier={tier}
-          proposal={proposal}
-          category={category}
+          proposals={proposals}
           categoryColor={categoryColor}
-          proposalChecked={proposalChecked}
           canPropose={canPropose}
           readOnly={readOnly}
           openUrl={dataSource.openUrl}
           onToggleProposal={toggleProposal}
           brand={brand}
-          manufactureYearKnown={manufactureYear !== undefined}
+          manufactureYearKnown={knownManufactureYear !== undefined}
           madeAfter={madeAfter}
           onMadeAfter={answerMadeAfter}
           notMatch={notMatch}

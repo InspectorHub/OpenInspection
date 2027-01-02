@@ -9,11 +9,12 @@ export interface NavSection {
 }
 
 /**
- * Scroll-spy activation line (px from viewport top). A section becomes "current"
- * once its top scrolls above this line. Sits comfortably below the 48px anchor
- * offset (`scroll-mt-12`, which every consumer section must set so its heading
- * clears the sticky bar on jump) so a jumped-to section — which lands at 48px —
- * is unambiguously current, with no sub-pixel boundary flicker.
+ * Scroll-spy fallback line (px from viewport top), used only when no
+ * section is visible (a gap between sections): the last section whose top
+ * passed it is current. Otherwise the section occupying the largest share
+ * of the viewport is current, so the lit tab names what the reader is
+ * actually looking at. Every consumer section sets `scroll-mt-12` so its
+ * heading clears the sticky bar on jump.
  */
 const SPY_ACTIVATION_OFFSET = 80;
 

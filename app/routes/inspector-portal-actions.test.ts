@@ -70,6 +70,37 @@ describe('shouldShowPublishGate', () => {
     expect(shouldShowPublishGate({ ready: true, blockingDefects: [], warningDefects: [warning] })).toBe(true);
   });
 
+  it('ready with unchecked recall equipment → the gate (hub must not bypass the editor prompt)', () => {
+    expect(shouldShowPublishGate({
+      ready: true, blockingDefects: [], warningDefects: [],
+      recallCheck: {
+        equipmentCount: 4, checkedCount: 3,
+        unchecked: [{ sectionId: 'mechanical', itemId: 'wh2', itemLabel: 'Water Heater (Basement)', brand: 'Rheem', model: 'PROG50-38N', reason: 'never_checked' }],
+        duplicateSerials: [],
+      },
+    })).toBe(true);
+  });
+
+  it('ready with only a duplicate serial → the gate', () => {
+    expect(shouldShowPublishGate({
+      ready: true, blockingDefects: [], warningDefects: [],
+      recallCheck: {
+        equipmentCount: 2, checkedCount: 2, unchecked: [],
+        duplicateSerials: [{ serial: 'A23151234', sameEquipment: true, items: [
+          { sectionId: 'mechanical', itemId: 'wh', itemLabel: 'Water Heater' },
+          { sectionId: 'mechanical', itemId: 'wh2', itemLabel: 'Water Heater (Basement)' },
+        ] }],
+      },
+    })).toBe(true);
+  });
+
+  it('ready with a clean recall check → the publish dialog', () => {
+    expect(shouldShowPublishGate({
+      ready: true, blockingDefects: [], warningDefects: [],
+      recallCheck: { equipmentCount: 2, checkedCount: 2, unchecked: [], duplicateSerials: [] },
+    })).toBe(false);
+  });
+
   it('not ready → the gate, even with no warnings', () => {
     const blocking: PublishBlockingDefect = { sectionId: 's', sectionTitle: 'Roof', itemId: 'i', itemLabel: 'Roof', cannedId: 'c', cannedTitle: 'Missing shingles', missing: ['trade'], unresolvedTokens: [] };
     expect(shouldShowPublishGate({ ready: false, blockingDefects: [blocking], warningDefects: [] })).toBe(true);

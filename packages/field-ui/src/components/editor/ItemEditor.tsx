@@ -72,6 +72,8 @@ export function ItemEditor({
  onKeepDefectComment,
  onExcludeDefectComment,
  onItemAttribute,
+ onAddAttributes,
+ nameplateTemplateEligibility,
  onCloneLast,
  cloneDefaultScope,
  tagChipRow,
@@ -361,9 +363,9 @@ export function ItemEditor({
  )}
 
  {/* Equipment age decoding + recall check, under the attributes it reads and above the rating; renders itself off without recognised brand/model/serial fields. */}
- {item.attributes && item.attributes.length > 0 && <EquipmentCheckPanel inspectionId={inspectionId} unitId={unitId} sectionId={sectionId} itemId={item.id} itemLabel={item.label} sectionTitle={sectionTitle} attributes={item.attributes} values={(result.attributes as Record<string, ItemAttributeValue>) ?? {}} customDefects={customDefects} defectCategories={defectCategories} categoryColor={categoryColor} onItemAttribute={onItemAttribute} onAddCustomDefect={onAddCustomDefect} onToggleCustomDefect={onToggleCustomDefect} />}
+ {item.attributes && item.attributes.length > 0 && <EquipmentCheckPanel inspectionId={inspectionId} unitId={unitId} sectionId={sectionId} itemId={item.id} itemLabel={item.label} sectionTitle={sectionTitle} attributes={item.attributes} values={(result.attributes as Record<string, ItemAttributeValue>) ?? {}} customDefects={customDefects} defectCategories={defectCategories} categoryColor={categoryColor} onItemAttribute={onItemAttribute} onAddCustomDefect={onAddCustomDefect} onUpdateCustomDefect={onUpdateCustomDefect ? (input) => onUpdateCustomDefect({ ...input, category: input.category as never }) : undefined} onToggleCustomDefect={onToggleCustomDefect} />}
  {/* Nameplate reading entry: renders only when the host provides resources.nameplateIdentify (BYO key) and the item has equipment fields and photos. */}
- {item.attributes && item.attributes.length > 0 && <NameplateIdentifyPanel inspectionId={inspectionId ?? ""} itemId={item.id} itemLabel={item.label} attributes={item.attributes} values={(result.attributes as Record<string, ItemAttributeValue>) ?? {}} photos={((result.photos as StripPhoto[]) ?? []).filter((photo) => photo.mediaType !== "video").map((photo) => ({ photoId: photo.key }))} onItemAttribute={onItemAttribute ? (id, attributeId, value) => onItemAttribute(id, attributeId, value) : undefined} />}
+ {item.attributes && item.attributes.length > 0 && <NameplateIdentifyPanel inspectionId={inspectionId ?? ""} itemId={item.id} itemLabel={item.label} attributes={item.attributes} values={(result.attributes as Record<string, ItemAttributeValue>) ?? {}} photos={((result.photos as StripPhoto[]) ?? []).filter((photo) => photo.mediaType !== "video").map((photo) => ({ photoId: photo.key }))} onItemAttribute={onItemAttribute ? (id, attributeId, value) => onItemAttribute(id, attributeId, value) : undefined} onAddAttributes={onAddAttributes} templateEligibility={nameplateTemplateEligibility} />}
 
  {/* Clone last button */}
  {item.type === "rich" && onCloneLast && (

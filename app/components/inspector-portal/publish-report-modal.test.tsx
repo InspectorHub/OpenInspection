@@ -36,7 +36,7 @@ afterEach(cleanup);
 
 function renderModal(
     blockingCount: number,
-    opts: { isAmendment?: boolean; noticeChoice?: boolean; autoSign?: boolean; orderCompleted?: boolean; paymentRequired?: boolean; agreementRequired?: boolean; summaryCheck?: SummaryCheckResult | null; summaryNc?: boolean; onJumpToSummaryItem?: (row: SummaryCheckRow) => void; onShowBlockers?: () => void } = {},
+    opts: { isAmendment?: boolean; noticeChoice?: boolean; autoSign?: boolean; orderCompleted?: boolean; paymentRequired?: boolean; agreementRequired?: boolean; summaryCheck?: SummaryCheckResult | null; summaryNc?: boolean; recallCheck?: import("@core/field-ui/shared/types").PublishReadiness["recallCheck"] | null; onJumpToSummaryItem?: (row: SummaryCheckRow) => void; onShowBlockers?: () => void } = {},
 ) {
     const Stub = createRoutesStub([
         {
@@ -58,6 +58,7 @@ function renderModal(
                         blockingCount={blockingCount}
                         summaryCheck={opts.summaryCheck}
                         summaryNc={opts.summaryNc}
+                        recallCheck={opts.recallCheck}
                         onJumpToSummaryItem={opts.onJumpToSummaryItem}
                         paymentRequired={opts.paymentRequired ?? false}
                         agreementRequired={opts.agreementRequired ?? false}
@@ -215,6 +216,34 @@ describe("PublishReportModal summary check", () => {
     it("shows no section when the readiness check could not be made", () => {
         renderModal(0, { summaryCheck: null });
         expect(screen.queryByTestId("hub-publish-summary")).toBeNull();
+    });
+});
+
+describe("PublishReportModal recall check", () => {
+    const recallCheck = {
+        equipmentCount: 4, checkedCount: 3,
+        unchecked: [{ sectionId: "mechanical", itemId: "wh2", itemLabel: "Water Heater (Basement)", brand: "Rheem", model: "PROG50-38N", reason: "never_checked" as const }],
+        duplicateSerials: [{ serial: "A23151234", sameEquipment: true, items: [
+            { sectionId: "mechanical", itemId: "wh", itemLabel: "Water Heater" },
+            { sectionId: "mechanical", itemId: "wh2", itemLabel: "Water Heater (Basement)" },
+        ] }],
+    };
+
+    it("keeps the recall prompt in the hub dialog after Publish anyway", () => {
+        renderModal(0, { recallCheck });
+        expect(screen.getByTestId("publish-gate-recall")).toBeTruthy();
+        expect(screen.getByText("Water Heater (Basement)")).toBeTruthy();
+        expect(screen.getByText(/A23151234/)).toBeTruthy();
+        const publish = screen.getByRole("button", { name: /publish report/i });
+        expect((publish as HTMLButtonElement).disabled).toBe(false);
+    });
+
+    it("shows no recall section when the check is clean or could not be made", () => {
+        renderModal(0, { recallCheck: { equipmentCount: 2, checkedCount: 2, unchecked: [], duplicateSerials: [] } });
+        expect(screen.queryByTestId("publish-gate-recall")).toBeNull();
+        cleanup();
+        renderModal(0, { recallCheck: null });
+        expect(screen.queryByTestId("publish-gate-recall")).toBeNull();
     });
 });
 

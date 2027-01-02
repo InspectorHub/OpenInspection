@@ -146,6 +146,7 @@ function renderPanel(opts: {
   const reportNotMatch = vi.fn(opts.reportNotMatch ?? (async () => true));
   const onItemAttribute = vi.fn();
   const onAddCustomDefect = vi.fn();
+  const onUpdateCustomDefect = vi.fn();
   const onToggleCustomDefect = vi.fn();
   const ds = createFakeDataSource({
     data: createEmptyEditorData(),
@@ -165,6 +166,7 @@ function renderPanel(opts: {
     defectCategories: opts.defectCategories ?? CATEGORIES,
     onItemAttribute,
     onAddCustomDefect,
+    onUpdateCustomDefect,
     onToggleCustomDefect,
   };
   const view = render(
@@ -178,7 +180,7 @@ function renderPanel(opts: {
         <EquipmentCheckPanel {...props} {...patch} />
       </FieldDataSourceProvider>,
     );
-  return { run, reportNotMatch, onItemAttribute, onAddCustomDefect, onToggleCustomDefect, ds, rerenderWith };
+  return { run, reportNotMatch, onItemAttribute, onAddCustomDefect, onUpdateCustomDefect, onToggleCustomDefect, ds, rerenderWith };
 }
 
 const checkButton = () => screen.getByRole("button", { name: /check recalls|check again/i });
@@ -269,6 +271,7 @@ describe("EquipmentCheckPanel — recall check gating", () => {
       model: "WH-50",
       serial: "S123",
       equipmentType: "water_heater",
+      manufactureYear: 2015,
       context: { inspectionId: "insp-1", sectionId: "plumbing", itemId: "wh" },
     });
   });
@@ -329,7 +332,7 @@ describe("EquipmentCheckPanel — results and comment proposals", () => {
     const pill = await screen.findByText("No recalls found");
     expect(pill.className).not.toContain("ih-ok");
     expect(pill.className).toContain("ih-info");
-    expect(screen.getByText(/CPSC recall data updated .* \(2026-12-28\)/)).toBeTruthy();
+    expect(screen.getByText(/CPSC and Health Canada recall data updated .* \(2026-12-28\)/)).toBeTruthy();
     expect(screen.getByText(/not a safety clearance/)).toBeTruthy();
     const box = screen.getByRole("checkbox") as HTMLInputElement;
     expect(box.checked).toBe(false);
@@ -658,5 +661,126 @@ describe("EquipmentCheckPanel — nameplate small fixes", () => {
     fireEvent.click(checkButton());
     expect(await screen.findByText("No recalls found")).toBeTruthy();
     expect(screen.getByText(/outside the recalled range/)).toBeTruthy();
+  });
+});
+
+describe("EquipmentCheckPanel — definite beside possible, Health Canada copy, decoded year", () => {
+  const DEFINITE = { ...NOTICE, id: "n-definite", level: "recall" as const };
+  const POSSIBLE = {
+    ...NOTICE, id: "n-possible", number: "RA-70005",
+    title: "Goodman gas furnaces recalled due to fire hazard",
+    url: "https://recalls-rappels.canada.ca/en/alert-recall/goodman-gas-furnaces",
+    level: "possible" as const, reason: "model_family" as const,
+    source: "health_canada" as const,
+  };
+
+  it("keeps definite and possible comments separate; not-a-match on the possible leaves the definite checked", async () => {
+    const { onAddCustomDefect, onToggleCustomDefect, rerenderWith } = renderPanel({
+      answer: {
+        ok: true, tier: "recall", dataAsOf: "2026-12-28", stale: false,
+        notices: [DEFINITE, POSSIBLE],
+      },
+    });
+    fireEvent.click(checkButton());
+    // The definite comment is pre-checked and quotes only the definite notice.
+    await waitFor(() => expect(onAddCustomDefect).toHaveBeenCalledTimes(1));
+    const definiteComment = onAddCustomDefect.mock.calls[0][0];
+    expect(definiteComment.title).toContain("Recall:");
+    expect(definiteComment.comment).toContain("Acme Water Heaters Recalled");
+    expect(definiteComment.comment).not.toContain("Goodman gas furnaces");
+    // The possible notice gets its own unchecked comment, and its link
+    // names Health Canada, not CPSC.
+    expect(screen.getByText(/Possible recall: Acme WH-50/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "View Health Canada notice" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "View CPSC notice" })).toBeTruthy();
+    const boxes = screen.getAllByRole("checkbox") as HTMLInputElement[];
+    expect(boxes).toHaveLength(2);
+    // The definite defect lands on the item; its box shows checked.
+    rerenderWith({
+      customDefects: [{
+        id: "cd-definite", title: definiteComment.title,
+        comment: definiteComment.comment, category: "cat-safe-9", included: true,
+      }],
+    });
+    const boxesAfter = screen.getAllByRole("checkbox") as HTMLInputElement[];
+    expect(boxesAfter[0].checked).toBe(true);
+    expect(boxesAfter[1].checked).toBe(false);
+    // Not-a-match on the possible notice must not cancel the definite comment.
+    const notMatchButtons = screen.getAllByRole("button", { name: "Not a match?" });
+    fireEvent.click(notMatchButtons[1]);
+    expect(await screen.findByText(/recorded for review/)).toBeTruthy();
+    expect(onToggleCustomDefect).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Possible recall: Acme WH-50/)).toBeNull();
+    expect((screen.getByRole("checkbox") as HTMLInputElement).checked).toBe(true);
+  });
+
+  it("not-a-match on the only definite notice cancels only its comment; a kept possible comment is rewritten without the reported notice", async () => {
+    const possible2 = { ...POSSIBLE, id: "n-possible-2", title: "Second possible notice" };
+    const { onAddCustomDefect, onUpdateCustomDefect, onToggleCustomDefect, rerenderWith } = renderPanel({
+      answer: {
+        ok: true, tier: "recall", dataAsOf: "2026-12-28", stale: false,
+        notices: [DEFINITE, POSSIBLE, possible2],
+      },
+    });
+    fireEvent.click(checkButton());
+    await waitFor(() => expect(onAddCustomDefect).toHaveBeenCalledTimes(1));
+    const definiteComment = onAddCustomDefect.mock.calls[0][0];
+    // Inspector also checks the possible comment.
+    const boxes = screen.getAllByRole("checkbox") as HTMLInputElement[];
+    fireEvent.click(boxes[1]);
+    await waitFor(() => expect(onAddCustomDefect).toHaveBeenCalledTimes(2));
+    const possibleComment = onAddCustomDefect.mock.calls[1][0];
+    expect(possibleComment.comment).toContain("Goodman gas furnaces");
+    expect(possibleComment.comment).toContain("Second possible notice");
+    rerenderWith({
+      customDefects: [
+        { id: "cd-definite", title: definiteComment.title, comment: definiteComment.comment, category: "cat-safe-9", included: true },
+        { id: "cd-possible", title: possibleComment.title, comment: possibleComment.comment, category: "cat-safe-9", included: true },
+      ],
+    });
+    // Report the first possible notice: the possible comment is rewritten
+    // without it; the definite comment is untouched.
+    fireEvent.click(screen.getAllByRole("button", { name: "Not a match?" })[1]);
+    await waitFor(() => expect(onUpdateCustomDefect).toHaveBeenCalledTimes(1));
+    const rewrite = onUpdateCustomDefect.mock.calls[0][0];
+    expect(rewrite.id).toBe("cd-possible");
+    expect(rewrite.comment).not.toContain("Goodman gas furnaces");
+    expect(rewrite.comment).toContain("Second possible notice");
+    expect(onToggleCustomDefect).not.toHaveBeenCalled();
+    // Report the definite notice: only its comment is cancelled.
+    fireEvent.click(screen.getAllByRole("button", { name: "Not a match?" })[0]);
+    await waitFor(() => expect(onToggleCustomDefect).toHaveBeenCalledWith("cd-definite", false));
+    expect(onToggleCustomDefect).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not ask made-after when the serial already decoded the year, and sends that year to the check", async () => {
+    const { run } = renderPanel({
+      answer: {
+        ok: true, tier: "possible", dataAsOf: "2026-12-28", stale: false,
+        notices: [{
+          ...NOTICE, level: "possible",
+          reason: "manufacture_year_unknown", scopeEndYear: 2013,
+        }],
+      },
+    });
+    fireEvent.click(checkButton());
+    expect(await screen.findByText("Possible recall")).toBeTruthy();
+    expect(run.mock.calls[0][0]).toMatchObject({ manufactureYear: 2015 });
+    expect(screen.queryByText(/Made after 2013\?/)).toBeNull();
+  });
+
+  it("names both sources in the none scope and the quiet summary", async () => {
+    renderPanel({
+      answer: {
+        ok: true, tier: "none", dataAsOf: "2026-12-28", stale: false,
+        notices: [
+          { ...NOTICE, id: "q1", level: "quiet", reason: "made_after_notice", source: "health_canada" },
+          { ...NOTICE, id: "q2", level: "quiet", reason: "serial_out_of_range" },
+        ],
+      },
+    });
+    fireEvent.click(checkButton());
+    expect(await screen.findByText(/No match in the CPSC and Health Canada notices we hold/)).toBeTruthy();
+    expect(screen.getByText(/2 related recall notices were not matched/)).toBeTruthy();
   });
 });

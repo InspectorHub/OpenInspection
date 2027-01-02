@@ -628,7 +628,7 @@
   "settings_ai_vision_model_label": "Vision model (optional)",
   "settings_ai_vision_model_hint": "For reading nameplates from photos, on the same endpoint and key. Leave blank to use the model above.",
   "settings_ai_vision_test_ok": "Photo input works on {model}.",
-  "settings_ai_vision_test_unsupported": "{model} does not accept photos. Set a vision-capable vision model, or fill in equipment fields manually.",
+  "settings_ai_vision_test_unsupported": "{model} does not accept photos. Set a vision model that accepts photos, or fill in equipment fields manually.",
   "settings_ai_vision_test_failed": "Photo input could not be verified on {model}.",
   "settings_2fa_setup_title": "Set up two-factor authentication",
   "settings_2fa_setup_scan": "Scan this with your authenticator app, or enter the key by hand.",

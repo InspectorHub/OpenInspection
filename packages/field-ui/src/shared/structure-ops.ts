@@ -395,3 +395,66 @@ export function renameItem(
     });
     return stripRuntimeKeys({ ...snapshot, sections });
 }
+
+/** The attribute id a new attribute name lands under: a stable slug, so
+ *  the value write and the definition agree without a round trip. */
+export function attributeIdForName(name: string): string {
+    const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+    return slug || "attribute";
+}
+
+export interface AddedItemAttribute {
+    id: string;
+    name: string;
+    type: "text";
+}
+
+/**
+ * Append text attributes to one item (the nameplate sheet's checked
+ * Also-on-the-plate rows). An attribute whose id or name the item already
+ * carries is not duplicated — the existing definition is reported back so
+ * the caller writes the value under it. Returns null when the section or
+ * item does not exist, so the caller can say the write failed instead of
+ * pretending the rows landed.
+ */
+export function addItemAttributes(
+    snapshot: Snapshot,
+    sectionId: string,
+    itemId: string,
+    names: readonly string[],
+): { snapshot: Snapshot; attributes: AddedItemAttribute[] } | null {
+    const section = snapshot.sections.find(sec => sec.id === sectionId);
+    const item = section?.items.find(it => it.id === itemId);
+    if (!section || !item) return null;
+    const existing = (Array.isArray(item.attributes) ? item.attributes : []) as Array<{
+        id?: unknown; name?: unknown; type?: unknown;
+    }>;
+    const attributes: AddedItemAttribute[] = [];
+    const fresh: AddedItemAttribute[] = [];
+    for (const rawName of names) {
+        const name = rawName.trim();
+        if (!name) continue;
+        const id = attributeIdForName(name);
+        const already = existing.find(a =>
+            a.id === id
+            || (typeof a.name === "string" && a.name.trim().toLowerCase() === name.toLowerCase()))
+            ?? fresh.find(a => a.id === id);
+        if (already) {
+            attributes.push({
+                id: typeof already.id === "string" && already.id ? already.id : id,
+                name: typeof already.name === "string" ? already.name : name,
+                type: "text",
+            });
+            continue;
+        }
+        const attribute: AddedItemAttribute = { id, name, type: "text" };
+        fresh.push(attribute);
+        attributes.push(attribute);
+    }
+    if (fresh.length === 0) return { snapshot, attributes };
+    const next = mapItems(snapshot, sectionId, items => items.map(it =>
+        it.id === itemId
+            ? { ...it, attributes: [...existing, ...fresh] }
+            : it));
+    return { snapshot: next, attributes };
+}

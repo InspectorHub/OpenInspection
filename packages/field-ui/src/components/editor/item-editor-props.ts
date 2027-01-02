@@ -132,6 +132,15 @@ export interface ItemEditorProps {
  /** Rating-model scheme v11.6, §3 — leave-defect prompt [Exclude from summary]:
   *  switch every included defect comment on this item off. */
  onExcludeDefectComment?: () => void; onItemAttribute?: (itemId: string, attributeId: string, value: ItemAttributeValue) => void;
+ /** Nameplate Also-on-the-plate rows: add them as new attributes on the
+  *  item (blank on the template too when the toggle is on). Resolves
+  *  false on failure so the sheet can state it and stay open. */
+ onAddAttributes?: (itemId: string, attributes: Array<{ name: string; value: string }>, addToTemplate: boolean) => Promise<boolean> | boolean;
+ /** Whether the sheet may offer "Also add to my template". */
+ nameplateTemplateEligibility?: {
+  role?: string; online: boolean; editable: boolean;
+  isReinspection: boolean; itemFromTemplate: boolean;
+ };
  onCloneLast?: (scope: 'rating' | 'rating_notes') => void;
  cloneDefaultScope?: 'rating' | 'rating_notes';
  tagChipRow?: React.ReactNode;

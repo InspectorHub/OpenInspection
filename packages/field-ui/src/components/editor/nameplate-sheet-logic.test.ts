@@ -1,3 +1,4 @@
+/* eslint-disable no-restricted-syntax -- role names are the session values the panel reads; the package cannot import server/lib/auth/roles.ts */
 import { describe, expect, it } from "vitest";
 import type { ItemAttribute } from "../../shared/types";
 import type { PlateReading } from "../../shared/nameplate";
@@ -123,6 +124,37 @@ describe("buildNameplateSheet", () => {
     expect(sheet.fillRows.find((r) => r.field === "year")?.checked).toBe(false);
   });
 
+  it("a reading equal to the recorded value starts unchecked (no-op is not work)", () => {
+    const sheet = buildNameplateSheet({
+      plate: plate(), attributes,
+      values: { brand: "Rheem", model: "PROG40", year: 2015 },
+      inspectionDate: "2026-06-01",
+    });
+    expect(sheet.fillRows.find((r) => r.field === "brand"))
+      .toMatchObject({ checked: false, sameValue: true });
+    expect(sheet.fillRows.find((r) => r.field === "model")?.checked).toBe(false);
+    expect(sheet.fillRows.find((r) => r.field === "year"))
+      .toMatchObject({ checked: false, sameValue: true });
+    // A genuinely new value still starts checked.
+    expect(sheet.fillRows.find((r) => r.field === "serial")?.checked).toBe(true);
+  });
+
+  it("uncertain indices ride the fill row for marking", () => {
+    const sheet = buildNameplateSheet({
+      plate: plate({
+        fields: {
+          ...plate().fields,
+          model: {
+            value: "PROG50-38N", confidence: "high",
+            uncertain: [{ index: 4, read: "5", alternatives: ["S"] }],
+          },
+        },
+      }),
+      attributes, values: {},
+    });
+    expect(sheet.fillRows.find((r) => r.field === "model")?.uncertainIndices).toEqual([4]);
+  });
+
   it("cross-plate replacement starts unchecked and names the source plate", () => {
     const sheet = buildNameplateSheet({
       plate: plate(),
@@ -171,6 +203,22 @@ describe("apply plan", () => {
     expect(NAMEPLATE_TEMPLATE_DEFAULT).toBe(false);
     const provenance = provenanceFromPlan(plan, plate());
     expect(provenance.brand.plateId).toBe("p-a");
+  });
+
+  it("a number attribute is written as a number, not a numeric string", () => {
+    const sheet = buildNameplateSheet({
+      plate: plate(), attributes, values: {}, inspectionDate: "2026-06-01",
+    });
+    const plan = buildApplyPlan({
+      plate: plate(),
+      fillRows: sheet.fillRows,
+      alsoRows: sheet.alsoRows,
+      checkedFillIds: new Set(sheet.fillRows.map((r) => r.id)),
+      checkedAlsoIds: new Set(),
+    });
+    expect(plan.attributeWrites.find((w) => w.attributeId === "year")?.value).toBe(2015);
+    expect(plan.attributeWrites.find((w) => w.attributeId === "capacity")?.value).toBe(40);
+    expect(plan.attributeWrites.find((w) => w.attributeId === "brand")?.value).toBe("Rheem");
   });
 
   it("template toggle needs owner/admin, online, editable, non-reinspection, from template", () => {

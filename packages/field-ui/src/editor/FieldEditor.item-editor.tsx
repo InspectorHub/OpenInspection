@@ -16,7 +16,7 @@ export function EditorItemPane({ page }: { page: EditorPage }) {
     state, readOnly, findings, coverKey, onOpenPhoto, videoPosterUrl, pendingPhotoUrl, itemUi,
     notesFlushRef, data, handleRating, pendingPhotoTargetRef, setAddMediaChooser, libraryInputRef,
     openPhotoEntry, cameraInputRef, setReusePicker, dataSource, writeDoc, isMobile, photoUpload, defectStates, locationSuggestions, missingFields, requiredDefectFields, activeUnitId,
-    catColor, handleItemAttribute, handleCloneLast, inspectionPrefs, tagChipRow, caps, comments,
+    catColor, handleItemAttribute, handleCloneLast, inspectionPrefs, tagChipRow, caps, comments, structure, canEditStructure,
     notify, onReorderPhotos, onBulkDetachPhotos, moveTargets, onBulkMovePhotos, setMobileDrawer,
     openSnippets, lastRatingSource, leavePrompt, excludeLeaveDefects, dismissLeavePrompt,
   } = page;
@@ -208,6 +208,26 @@ export function EditorItemPane({ page }: { page: EditorPage }) {
   }
   }}
   onItemAttribute={handleItemAttribute}
+  onAddAttributes={canEditStructure ? async (itemId, attributes, addToTemplate) => {
+   const sectionId = state.currentSection?.id;
+   if (!sectionId) return false;
+   const added = await structure.addItemAttributes(
+    sectionId, itemId, attributes.map((a) => a.name), addToTemplate,
+   );
+   if (!added) return false;
+   attributes.forEach((attribute, i) => {
+    const definition = added[i];
+    if (definition) findings.setItemAttribute(sectionId, itemId, definition.id, attribute.value);
+   });
+   return true;
+  } : undefined}
+  nameplateTemplateEligibility={{
+   role: dataSource.session().role,
+   online: dataSource.isOnline(),
+   editable: canEditStructure,
+   isReinspection: Number(state.inspection.reinspectionRound ?? 1) > 1,
+   itemFromTemplate: Boolean(state.inspection.templateId),
+  }}
   onCloneLast={handleCloneLast}
   cloneDefaultScope={inspectionPrefs.cloneDefault}
   tagChipRow={tagChipRow}

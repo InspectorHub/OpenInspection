@@ -43,5 +43,11 @@ export function reportActions(
  * same verdict.
  */
 export function shouldShowPublishGate(readiness: PublishReadiness | null): boolean {
-  return readiness !== null && (!readiness.ready || (readiness.warningDefects?.length ?? 0) > 0);
+  if (readiness === null) return false;
+  // Equipment recall readiness rides the same soft gate as in the editor:
+  // unchecked equipment and duplicate serials prompt, never block. Without
+  // this the hub published straight past a prompt the editor would show.
+  const recallPrompt = (readiness.recallCheck?.unchecked.length ?? 0)
+    + (readiness.recallCheck?.duplicateSerials.length ?? 0);
+  return !readiness.ready || (readiness.warningDefects?.length ?? 0) > 0 || recallPrompt > 0;
 }

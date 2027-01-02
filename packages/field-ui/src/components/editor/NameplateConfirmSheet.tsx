@@ -39,6 +39,16 @@ export interface NameplateConfirmSheetProps {
   provenance?: Record<string, AttributeProvenance>;
   /** Remembered plate choice for this item, when one was made before. */
   selectedPlateId?: string;
+  /** The item's photos in display order: Which-plate numbers are the
+   *  global photo numbers the inspector sees in the strip, not a
+   *  per-plate counter that calls every plate "Photo 1". */
+  photoOrder?: string[];
+  /** Recall tier for a model/serial variant, when the host probed it:
+   *  an uncertain character that changes the tier is asked about. */
+  recallTier?: (variant: { brand: string; model: string; serial: string }) => string | undefined;
+  /** False when the host cannot add new attributes: Also rows are then
+   *  shown disabled with the reason, never silently dropped on Fill in. */
+  addAttributesAvailable?: boolean;
   typedBrand?: string;
   inspectionDate?: string;
   templateEligibility?: {
@@ -51,6 +61,25 @@ export interface NameplateConfirmSheetProps {
   onSelectPlate?: (plateId: string) => void;
   onConfirm: (plan: NameplateApplyPlan, plate: PlateReading) => void;
   onCancel: () => void;
+}
+
+/** A reading with its unsettled characters marked, so the inspector can
+ *  find the exact character to check against the photo. */
+function MarkedValue({ value, indices }: { value: string; indices?: number[] }) {
+  if (!indices || indices.length === 0) return <>{value}</>;
+  const marked = new Set(indices);
+  return (
+    <>
+      {[...value].map((char, i) => marked.has(i)
+        ? (
+          <mark key={i} data-testid="nameplate-uncertain-char"
+            className="rounded-sm bg-ih-watch-bg px-0.5 text-ih-watch-fg underline decoration-dotted">
+            {char}
+          </mark>
+        )
+        : <span key={i}>{char}</span>)}
+    </>
+  );
 }
 
 export function NameplateConfirmSheet(props: NameplateConfirmSheetProps) {
@@ -86,6 +115,13 @@ export function NameplateConfirmSheet(props: NameplateConfirmSheetProps) {
   const [copied, setCopied] = useState(false);
 
   if (!plate || !sheet) {
+    const photoOrder = [...(props.photoOrder ?? [])];
+    for (const candidate of sorted) {
+      for (const id of candidate.photoIds) {
+        if (!photoOrder.includes(id)) photoOrder.push(id);
+      }
+    }
+    const photoNumber = (id: string) => photoOrder.indexOf(id) + 1;
     return (
       <section data-testid="nameplate-sheet" className="rounded-ih-card border border-ih-border px-3 py-2 space-y-2">
         <h4 className="text-[11px] font-bold uppercase tracking-[0.1em] text-ih-fg-3">
@@ -106,7 +142,7 @@ export function NameplateConfirmSheet(props: NameplateConfirmSheetProps) {
               {plateLabel(candidate)}
               {candidate.fields.model ? ` · ${candidate.fields.model.value}` : ""}
               {candidate.photoIds.length > 0
-                ? ` · ${candidate.photoIds.map((id, i) => m.editor_nameplate_photo_number({ number: i + 1 })).join(", ")}`
+                ? ` · ${candidate.photoIds.map((id) => m.editor_nameplate_photo_number({ number: photoNumber(id) })).join(", ")}`
                 : ""}
             </Button>
           ))}
@@ -121,12 +157,15 @@ export function NameplateConfirmSheet(props: NameplateConfirmSheetProps) {
   const questions = uncertainCharacterQuestions(plate, {
     brand: sheet.resolvedBrand ?? "",
     equipmentType: plate.fields.equipmentType?.value,
+    ...(props.recallTier ? { recallTier: props.recallTier } : {}),
   });
   const checkedFill = new Set(
     sheet.fillRows.filter((row) => fillOverrides[row.id] ?? row.checked).map((row) => row.id),
   );
   const checkedAlso = new Set(
-    sheet.alsoRows.filter((row) => alsoOverrides[row.id] ?? row.checked).map((row) => row.id),
+    props.addAttributesAvailable === false
+      ? []
+      : sheet.alsoRows.filter((row) => alsoOverrides[row.id] ?? row.checked).map((row) => row.id),
   );
   const showTemplateToggle = props.templateEligibility
     ? canAlsoAddToTemplate(props.templateEligibility)
@@ -153,6 +192,12 @@ export function NameplateConfirmSheet(props: NameplateConfirmSheetProps) {
       {questions.map((question) => (
         <div key={`${question.field}:${question.index}`} className="space-y-1">
           <p className="text-[12px] text-ih-fg-2">
+            <strong>
+              <MarkedValue
+                value={plate.fields[question.field]?.value ?? ""}
+                indices={[question.index]}
+              />
+            </strong>{" "}
             {m.editor_nameplate_uncertain_question({
               position: question.index + 1,
               decides: question.decides === "year"
@@ -190,7 +235,15 @@ export function NameplateConfirmSheet(props: NameplateConfirmSheetProps) {
               onChange={(event) => setFillOverrides((prev) => ({ ...prev, [row.id]: event.target.checked }))}
             />
             <span>
-              {row.attributeName}: <strong>{row.yearChoices ? chosenYears[row.id] ?? "" : row.newValue}</strong>
+              {row.attributeName}:{" "}
+              <strong>
+                {row.yearChoices
+                  ? chosenYears[row.id] ?? ""
+                  : <MarkedValue value={row.newValue} indices={row.uncertainIndices} />}
+              </strong>
+              {row.sameValue && (
+                <span className="text-ih-fg-3"> · {m.editor_nameplate_already_recorded()}</span>
+              )}
               {row.oldValue && (
                 <span className="text-ih-fg-3"> · {m.editor_nameplate_replaces({ value: row.oldValue })}</span>
               )}
@@ -223,12 +276,18 @@ export function NameplateConfirmSheet(props: NameplateConfirmSheetProps) {
           <h5 className="text-[11px] font-bold uppercase tracking-[0.1em] text-ih-fg-3">
             {m.editor_nameplate_also_on_plate()}
           </h5>
+          {props.addAttributesAvailable === false && (
+            <p className="text-[12px] font-bold text-ih-watch-fg">
+              {m.editor_nameplate_add_attributes_unavailable()}
+            </p>
+          )}
           {sheet.alsoRows.map((row) => (
             <label key={row.id} className="flex min-h-11 items-center gap-2 text-[13px] text-ih-fg-2">
               <input
                 type="checkbox"
                 className="h-4 w-4 text-ih-primary focus:ring-ih-primary/30"
-                checked={checkedAlso.has(row.id)}
+                disabled={props.addAttributesAvailable === false}
+                checked={props.addAttributesAvailable !== false && checkedAlso.has(row.id)}
                 onChange={(event) => setAlsoOverrides((prev) => ({ ...prev, [row.id]: event.target.checked }))}
               />
               <span>
@@ -237,7 +296,7 @@ export function NameplateConfirmSheet(props: NameplateConfirmSheetProps) {
               </span>
             </label>
           ))}
-          {showTemplateToggle && (
+          {showTemplateToggle && props.addAttributesAvailable !== false && (
             <label className="flex min-h-11 items-center gap-2 text-[13px] text-ih-fg-2">
               <input
                 type="checkbox"

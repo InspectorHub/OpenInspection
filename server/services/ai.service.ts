@@ -318,7 +318,7 @@ export class AIService {
             if (err instanceof AiVisionUnsupportedError) {
                 return {
                     ok: false, reason: 'vision_unsupported', aiCallId: null,
-                    message: 'That model does not accept photos. Fill in the equipment fields manually, or choose a vision-capable model (or set a vision model) in Settings → Advanced → AI.',
+                    message: 'That model does not accept photos. Fill in the equipment fields manually, or set a vision model that accepts photos in Settings → Advanced → AI.',
                 };
             }
             throw err;

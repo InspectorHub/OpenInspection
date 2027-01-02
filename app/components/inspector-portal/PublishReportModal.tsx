@@ -3,6 +3,8 @@ import { Link, type useFetcher } from "react-router";
 import { useHumanGatedSubmit } from "~/components/OutboundVerification";
 import { Modal, Button, Checkbox, Textarea } from "@core/shared-ui";
 import { SummaryChecklist } from "@core/field-ui/components/editor/SummaryChecklist";
+import { RecallCheckSection } from "@core/field-ui/components/editor/PublishGateModal";
+import type { PublishReadiness } from "@core/field-ui/shared/types";
 import type { SummaryCheckResult, SummaryCheckRow } from "@core/field-ui/shared/summary-check";
 import type { action } from "~/routes/inspector-portal";
 import { m } from "~/paraglide/messages";
@@ -25,6 +27,7 @@ export function PublishReportModal({
   blockingCount,
   summaryCheck,
   summaryNc,
+  recallCheck,
   onJumpToSummaryItem,
   paymentRequired = false,
   agreementRequired = false,
@@ -117,6 +120,14 @@ export function PublishReportModal({
    * with the statute citation; the list still never blocks publishing.
    */
   summaryNc?: boolean;
+  /**
+   * Equipment recall readiness from the same fresh check: unchecked
+   * equipment and duplicate serials. The gate modal prompts first; this
+   * section keeps the prompt in front of the publisher who chose
+   * "Publish anyway", exactly as the summary section does. Shown, never
+   * enforced.
+   */
+  recallCheck?: PublishReadiness["recallCheck"] | null;
   /**
    * Rating-model scheme v11.6, §4 — jump from a summary-check row to its
    * item in the editor. The modal closes with the route; re-entering
@@ -243,6 +254,11 @@ export function PublishReportModal({
               onJump={onJumpToSummaryItem}
               testIdPrefix="hub-publish-summary"
             />
+          </div>
+        )}
+        {recallCheck && (recallCheck.unchecked.length > 0 || recallCheck.duplicateSerials.length > 0) && (
+          <div className="overflow-hidden rounded-md border border-ih-border">
+            <RecallCheckSection recall={recallCheck} />
           </div>
         )}
         {/* #497 — the actual gate state, stated not toggled. */}

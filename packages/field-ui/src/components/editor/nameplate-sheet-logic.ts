@@ -32,6 +32,12 @@ export interface FillRow {
   id: string;
   attributeId: string;
   attributeName: string;
+  /** The attribute's declared type; a number attribute is written as a number. */
+  attributeType: ItemAttribute["type"];
+  /** The recorded value already equals the reading: never pre-checked. */
+  sameValue?: boolean;
+  /** Character positions the reader could not settle, marked in the row. */
+  uncertainIndices?: number[];
   field: SheetFieldKey;
   /** The pure value that would be stored ("2015", never "2015 · from the serial"). */
   newValue: string;
@@ -157,6 +163,8 @@ export function canAlsoAddToTemplate(input: {
   isReinspection: boolean;
   itemFromTemplate: boolean;
 }): boolean {
+  // Mirrors isAdminRole (server/lib/auth/roles.ts): this published package cannot import the server tree.
+  // eslint-disable-next-line no-restricted-syntax
   return (input.role === "owner" || input.role === "manager" || input.role === "admin")
     && input.online
     && input.editable
@@ -227,22 +235,29 @@ export function buildNameplateSheet(input: BuildInput): NameplateSheet {
     attribute: brandAttribute ? textValue(values[brandAttribute.id]) : undefined,
   });
 
-  const pushFill = (row: Omit<FillRow, "id" | "oldValue" | "attributeId" | "attributeName"> & { attribute: ItemAttribute }) => {
+  const pushFill = (row: Omit<FillRow, "id" | "oldValue" | "attributeId" | "attributeName" | "attributeType" | "sameValue"> & { attribute: ItemAttribute }) => {
     const { attribute, ...rest } = row;
     const oldValue = textValue(values[attribute.id]);
     const source = input.provenance?.[attribute.id];
     const crossPlate = Boolean(
       source && source.plateId !== plate.plateId && oldValue && oldValue !== rest.newValue,
     );
+    // A reading that already equals the recorded value writes nothing:
+    // pre-checking it would present a no-op as work to confirm.
+    const sameValue = oldValue !== undefined && rest.newValue !== ""
+      && (oldValue.trim().toLowerCase() === rest.newValue.trim().toLowerCase()
+        || (Number.isFinite(Number(oldValue)) && Number(oldValue) === Number(rest.newValue)));
     fillRows.push({
       ...rest,
       id: `fill:${attribute.id}`,
       attributeId: attribute.id,
       attributeName: attribute.name,
+      attributeType: attribute.type,
+      ...(sameValue ? { sameValue: true } : {}),
       ...(oldValue && oldValue !== rest.newValue ? { oldValue } : {}),
       // Replacing another plate's value is never pre-checked: two units
       // sharing one field must not silently overwrite each other.
-      checked: crossPlate ? false : rest.checked,
+      checked: crossPlate || sameValue ? false : rest.checked,
       ...(crossPlate
         ? { note: `Replaces the value from ${source?.plateLabel}: ${oldValue}` }
         : rest.note ? { note: rest.note } : {}),
@@ -288,6 +303,9 @@ export function buildNameplateSheet(input: BuildInput): NameplateSheet {
       // unsettled characters wait for the inspector.
       checked: confidence !== "low" && !hasUncertain,
       confidence,
+      ...(hasUncertain
+        ? { uncertainIndices: (reading?.uncertain ?? []).map((u) => u.index) }
+        : {}),
       ...(hasUncertain ? { note: "Check the marked characters against the photo" } : {}),
     });
   }
@@ -403,7 +421,13 @@ export function buildNameplateSheet(input: BuildInput): NameplateSheet {
 }
 
 export interface NameplateApplyPlan {
-  attributeWrites: Array<{ attributeId: string; value: string; sourcePlateId: string }>;
+  attributeWrites: Array<{
+    attributeId: string;
+    /** A number attribute is written as a number, never a numeric string
+     *  the attribute grid would render blank. */
+    value: string | number;
+    sourcePlateId: string;
+  }>;
   newAttributes: Array<{ name: string; value: string }>;
   /** Add the new attributes to the template too (blank). Default off. */
   addToTemplate: boolean;
@@ -426,8 +450,11 @@ export function buildApplyPlan(input: {
   for (const row of input.fillRows) {
     if (!input.checkedFillIds.has(row.id)) continue;
     const chosen = input.chosenYears?.[row.id];
-    const value = row.yearChoices ? (chosen ? String(chosen) : "") : row.newValue;
-    if (!value) continue;
+    const raw = row.yearChoices ? (chosen ? String(chosen) : "") : row.newValue;
+    if (!raw) continue;
+    const value = row.attributeType === "number" && Number.isFinite(Number(raw))
+      ? Number(raw)
+      : raw;
     attributeWrites.push({ attributeId: row.attributeId, value, sourcePlateId: input.plate.plateId });
   }
   const newAttributes = input.alsoRows
@@ -452,7 +479,7 @@ export function provenanceFromPlan(
     next[write.attributeId] = {
       plateId: plate.plateId,
       plateLabel: plateLabel(plate),
-      value: write.value,
+      value: String(write.value),
     };
   }
   return next;

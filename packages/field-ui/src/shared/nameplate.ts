@@ -264,7 +264,7 @@ export function uncertainCharacterQuestions(
     brand: string;
     equipmentType?: string;
     /** Recall tier for a serial/model variant, when the host can answer. */
-    recallTier?: (variant: { model: string; serial: string }) => string | undefined;
+    recallTier?: (variant: { brand: string; model: string; serial: string }) => string | undefined;
   },
 ): UncertainCharacterQuestion[] {
   const questions: UncertainCharacterQuestion[] = [];
@@ -281,9 +281,10 @@ export function uncertainCharacterQuestions(
         !== candidateYears(options.brand, model, serial, options.equipmentType));
       const decidesRecall = options.recallTier !== undefined && variants.some((variant) =>
         options.recallTier?.({
+          brand: options.brand,
           model: field === "model" ? variant : model,
           serial: field === "serial" ? variant : serial,
-        }) !== options.recallTier?.({ model, serial }));
+        }) !== options.recallTier?.({ brand: options.brand, model, serial }));
       if (decidesYear || decidesRecall) {
         questions.push({
           field,

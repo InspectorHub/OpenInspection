@@ -13,6 +13,8 @@ import {
     duplicateItem,
     deleteItem,
     moveItem,
+    addItemAttributes,
+    attributeIdForName,
 } from './structure-ops';
 import type { ItemType } from './structure-ops';
 
@@ -546,5 +548,48 @@ describe('a platform statutory declaration survives the strip — and why that m
         expect(out.sections[0].items[0]).not.toHaveProperty('rating');
         expect(out.sections[0].items[0]).not.toHaveProperty('_progress');
         expect(out.sections[0].items[0].label).toBe('Covering');
+    });
+});
+
+describe('addItemAttributes', () => {
+    it('appends text attributes with slug ids and reports the definitions', () => {
+        const snap = makeFixture();
+        const result = addItemAttributes(
+            snap as Parameters<typeof addItemAttributes>[0],
+            'sec_1', 'item_1a', ['Capacity', 'Manufacture date'],
+        );
+        expect(result?.attributes).toEqual([
+            { id: 'capacity', name: 'Capacity', type: 'text' },
+            { id: 'manufacture_date', name: 'Manufacture date', type: 'text' },
+        ]);
+        const item = result?.snapshot.sections[0].items[0] as { attributes?: unknown };
+        expect(item.attributes).toEqual(result?.attributes);
+        // Input snapshot untouched.
+        expect((snap.sections[0].items[0] as { attributes?: unknown }).attributes).toBeUndefined();
+    });
+
+    it('does not duplicate an attribute the item already carries', () => {
+        const snap = makeFixture();
+        (snap.sections[0].items[0] as { attributes?: unknown }).attributes = [
+            { id: 'capacity', name: 'Capacity', type: 'number' },
+        ];
+        const result = addItemAttributes(
+            snap as Parameters<typeof addItemAttributes>[0],
+            'sec_1', 'item_1a', ['Capacity', 'BTU'],
+        );
+        expect(result?.attributes.map(a => a.id)).toEqual(['capacity', 'btu']);
+        const item = result?.snapshot.sections[0].items[0] as { attributes?: unknown[] };
+        expect(item.attributes).toHaveLength(2);
+    });
+
+    it('returns null for a missing section or item so failure is explicit', () => {
+        const snap = makeFixture();
+        expect(addItemAttributes(
+            snap as Parameters<typeof addItemAttributes>[0], 'nope', 'item_1a', ['BTU'],
+        )).toBeNull();
+        expect(addItemAttributes(
+            snap as Parameters<typeof addItemAttributes>[0], 'sec_1', 'nope', ['BTU'],
+        )).toBeNull();
+        expect(attributeIdForName('FD number')).toBe('fd_number');
     });
 });

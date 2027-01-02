@@ -62,6 +62,64 @@ function DefectList({ entries, onJump, tone }: {
     );
 }
 
+
+/**
+ * The equipment recall-check section of the publish gate: unchecked
+ * equipment and duplicate serials, stated plainly, never blocking. Shared
+ * by the gate modal and the hub publish dialog, so the prompt the editor
+ * shows cannot be bypassed by publishing from the hub.
+ */
+export function RecallCheckSection({ recall }: {
+    recall: NonNullable<PublishReadiness['recallCheck']>;
+}) {
+    const recallUnchecked = recall.unchecked.length;
+    if (recallUnchecked === 0 && recall.duplicateSerials.length === 0) return null;
+    return (
+        <div data-testid="publish-gate-recall">
+            <div className="px-5 py-2 bg-ih-watch-bg text-ih-watch-fg text-[11px] font-bold uppercase tracking-[0.1em] border-y border-ih-border">
+                {m.editor_gate_recall_banner()}
+            </div>
+            {recallUnchecked > 0 && (
+                <p className="px-5 py-3 text-[13px] text-ih-fg-2">
+                    {recallUnchecked === 1
+                        ? m.editor_gate_recall_unchecked_one({
+                            count: recallUnchecked, total: recall.equipmentCount,
+                        })
+                        : m.editor_gate_recall_unchecked_other({
+                            count: recallUnchecked, total: recall.equipmentCount,
+                        })}
+                </p>
+            )}
+            <ul className="divide-y divide-ih-border">
+                {recall.unchecked.map((item) => (
+                    <li key={`${item.sectionId}:${item.itemId}`} className="px-5 py-3">
+                        <div className="text-[13px] font-bold">{item.itemLabel}</div>
+                        <div className="mt-1 text-[12px] text-ih-fg-3">
+                            {item.brand} {item.model} · {item.reason === 'input_changed'
+                                ? m.editor_gate_recall_input_changed()
+                                : m.editor_gate_recall_never_checked()}
+                        </div>
+                    </li>
+                ))}
+                {recall.duplicateSerials.map((group) => (
+                    <li key={group.serial} className="px-5 py-3 text-[13px] text-ih-fg-2">
+                        {group.items.length === 1
+                            ? m.editor_gate_recall_duplicate_one({
+                                serial: group.serial, count: group.items.length,
+                            })
+                            : m.editor_gate_recall_duplicate_other({
+                                serial: group.serial, count: group.items.length,
+                            })}
+                        <div className="mt-1 text-[12px] text-ih-fg-3">
+                            {group.items.map((item) => item.itemLabel).join(', ')}
+                        </div>
+                    </li>
+                ))}
+            </ul>
+        </div>
+    );
+}
+
 export function PublishGateModal({ open, readiness, onClose, onJump, onProceed, summaryNc, onJumpToSummaryItem, summarySectionTitle }: PublishGateModalProps) {
     if (!open || !readiness) return null;
     const warnings = readiness.warningDefects ?? [];
@@ -89,9 +147,11 @@ export function PublishGateModal({ open, readiness, onClose, onJump, onProceed, 
     const softOnly = warningOnly || summaryOnly || recallOnly;
     if (readiness.ready && warnings.length === 0 && summaryPending === 0 && !hasRecallRows) return null;
     const title = recallOnly
-        ? (recallUnchecked === 1
-            ? m.editor_gate_recall_title_one({ count: recallUnchecked })
-            : m.editor_gate_recall_title_other({ count: recallUnchecked }))
+        ? (recallUnchecked === 0
+            ? m.editor_gate_recall_title_duplicate()
+            : recallUnchecked === 1
+                ? m.editor_gate_recall_title_one({ count: recallUnchecked })
+                : m.editor_gate_recall_title_other({ count: recallUnchecked }))
         : summaryOnly
         ? (summaryPending === 1 ? m.editor_gate_summary_title_one({ count: summaryPending }) : m.editor_gate_summary_title_other({ count: summaryPending }))
         : warningOnly
@@ -142,50 +202,7 @@ export function PublishGateModal({ open, readiness, onClose, onJump, onProceed, 
                         testIdPrefix="publish-gate-summary"
                     />
                 )}
-                {hasRecallRows && recall && (
-                    <div data-testid="publish-gate-recall">
-                        <div className="px-5 py-2 bg-ih-watch-bg text-ih-watch-fg text-[11px] font-bold uppercase tracking-[0.1em] border-y border-ih-border">
-                            {m.editor_gate_recall_banner()}
-                        </div>
-                        {recallUnchecked > 0 && (
-                            <p className="px-5 py-3 text-[13px] text-ih-fg-2">
-                                {recallUnchecked === 1
-                                    ? m.editor_gate_recall_unchecked_one({
-                                        count: recallUnchecked, total: recall.equipmentCount,
-                                    })
-                                    : m.editor_gate_recall_unchecked_other({
-                                        count: recallUnchecked, total: recall.equipmentCount,
-                                    })}
-                            </p>
-                        )}
-                        <ul className="divide-y divide-ih-border">
-                            {recall.unchecked.map((item) => (
-                                <li key={`${item.sectionId}:${item.itemId}`} className="px-5 py-3">
-                                    <div className="text-[13px] font-bold">{item.itemLabel}</div>
-                                    <div className="mt-1 text-[12px] text-ih-fg-3">
-                                        {item.brand} {item.model} · {item.reason === 'input_changed'
-                                            ? m.editor_gate_recall_input_changed()
-                                            : m.editor_gate_recall_never_checked()}
-                                    </div>
-                                </li>
-                            ))}
-                            {recall.duplicateSerials.map((group) => (
-                                <li key={group.serial} className="px-5 py-3 text-[13px] text-ih-fg-2">
-                                    {group.items.length === 1
-                                        ? m.editor_gate_recall_duplicate_one({
-                                            serial: group.serial, count: group.items.length,
-                                        })
-                                        : m.editor_gate_recall_duplicate_other({
-                                            serial: group.serial, count: group.items.length,
-                                        })}
-                                    <div className="mt-1 text-[12px] text-ih-fg-3">
-                                        {group.items.map((item) => item.itemLabel).join(', ')}
-                                    </div>
-                                </li>
-                            ))}
-                        </ul>
-                    </div>
-                )}
+                {hasRecallRows && recall && <RecallCheckSection recall={recall} />}
             </div>
         </Modal>
     );

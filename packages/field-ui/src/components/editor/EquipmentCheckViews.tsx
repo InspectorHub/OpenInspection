@@ -197,13 +197,18 @@ function typeLabel(type: string): string {
   return fn ? fn() : type;
 }
 
+export interface EquipmentTierProposal {
+  tier: "recall" | "possible" | "none";
+  proposal: EquipmentComment;
+  category: ChosenEquipmentCategory | null;
+  checked: boolean;
+}
+
 export function EquipmentResultView({
   result,
   tier,
-  proposal,
-  category,
+  proposals,
   categoryColor,
-  proposalChecked,
   canPropose,
   readOnly,
   openUrl,
@@ -218,14 +223,13 @@ export function EquipmentResultView({
 }: {
   result: Extract<EquipmentRecallResult, { ok: true }>;
   tier: "recall" | "possible" | "none" | null;
-  proposal: EquipmentComment | null;
-  category: ChosenEquipmentCategory | null;
+  /** One comment proposal per tier present; definite and possible never merge. */
+  proposals: readonly EquipmentTierProposal[];
   categoryColor?: Map<string, string>;
-  proposalChecked: boolean;
   canPropose: boolean;
   readOnly: boolean;
   openUrl?: (url: string) => void;
-  onToggleProposal: (checked: boolean) => void;
+  onToggleProposal: (tier: "recall" | "possible" | "none", checked: boolean) => void;
   brand: string;
   manufactureYearKnown: boolean;
   madeAfter: Record<string, MadeAfterAnswer | undefined>;
@@ -240,6 +244,9 @@ export function EquipmentResultView({
   const noticeLink = (notice: EquipmentRecallNotice) => {
     if (!notice.url) return null;
     const url = notice.url;
+    const label = notice.source === "health_canada"
+      ? m.editor_equipment_view_notice_health_canada()
+      : m.editor_equipment_view_notice();
     return openUrl ? (
       <Button
         variant="link"
@@ -247,7 +254,7 @@ export function EquipmentResultView({
         onClick={() => openUrl(url)}
         className="h-auto min-h-11 px-0 py-0 text-[12px]"
       >
-        {m.editor_equipment_view_notice()}
+        {label}
       </Button>
     ) : (
       <a
@@ -256,7 +263,7 @@ export function EquipmentResultView({
         rel="noopener noreferrer"
         className="inline-flex min-h-11 items-center text-[12px] font-bold text-ih-primary-text underline"
       >
-        {m.editor_equipment_view_notice()}
+        {label}
       </a>
     );
   };
@@ -464,42 +471,44 @@ export function EquipmentResultView({
           </ul>
         </details>
       )}
-      {proposal && !category && canPropose && (
-        <p className="text-[12px] text-ih-fg-3">
-          {m.editor_equipment_no_comment_category()}
-        </p>
-      )}
-      {proposal && category && canPropose && (
-        <CannedCommentRow
-          title={proposal.title}
-          category={category.name}
-          categoryColor={categoryColor?.get(category.id) ?? categoryColor?.get(category.name)}
-          extraBadge={
-            category.drivesSummary ? (
-              <Pill tone="neutral" className="ml-1.5">
-                {m.editor_customdefect_category_in_summary()}
-              </Pill>
-            ) : undefined
-          }
-          selected={proposalChecked}
-          interactive={!readOnly}
-          leading={
-            <span className="min-w-11 min-h-11 flex items-center justify-center">
-              <input
-                type="checkbox"
-                checked={proposalChecked}
-                disabled={readOnly}
-                onChange={(e) => onToggleProposal(e.target.checked)}
-                className="w-4 h-4 rounded border-ih-border-strong text-ih-primary focus:ring-ih-primary/30"
-              />
-            </span>
-          }
-          bodySlot={
-            <p className="text-[12px] mt-0.5 leading-relaxed text-ih-fg-2">
-              {proposal.comment}
-            </p>
-          }
-        />
+      {proposals.map(({ tier: proposalTier, proposal, category, checked }) =>
+        !category && canPropose ? (
+          <p key={proposalTier} className="text-[12px] text-ih-fg-3">
+            {m.editor_equipment_no_comment_category()}
+          </p>
+        ) : category && canPropose ? (
+          <CannedCommentRow
+            key={proposalTier}
+            title={proposal.title}
+            category={category.name}
+            categoryColor={categoryColor?.get(category.id) ?? categoryColor?.get(category.name)}
+            extraBadge={
+              category.drivesSummary ? (
+                <Pill tone="neutral" className="ml-1.5">
+                  {m.editor_customdefect_category_in_summary()}
+                </Pill>
+              ) : undefined
+            }
+            selected={checked}
+            interactive={!readOnly}
+            leading={
+              <span className="min-w-11 min-h-11 flex items-center justify-center">
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  disabled={readOnly}
+                  onChange={(e) => onToggleProposal(proposalTier, e.target.checked)}
+                  className="w-4 h-4 rounded border-ih-border-strong text-ih-primary focus:ring-ih-primary/30"
+                />
+              </span>
+            }
+            bodySlot={
+              <p className="text-[12px] mt-0.5 leading-relaxed text-ih-fg-2">
+                {proposal.comment}
+              </p>
+            }
+          />
+        ) : null,
       )}
     </div>
   );

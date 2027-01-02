@@ -144,7 +144,11 @@ with a vision-capable model; a text-only model returns the typed
 fills the equipment fields manually instead of hitting a silent failure. The model transcribes what the plate prints (brand,
 model, serial, ratings, printed manufacture date, per-field confidence,
 uncertain characters); nothing is written to the inspection until the
-inspector confirms each field in the confirmation sheet. The settings
+inspector confirms each field in the confirmation sheet. Checked
+"Also on the plate" rows become new attributes on the item, and the
+sheet's template toggle additionally saves those fields (blank) to the
+source template; if that write fails the sheet stays open and says so
+rather than dropping the checked rows. The settings
 panel discloses that photos go to the company's own provider under the
 same terms and tier as its other AI use.
 

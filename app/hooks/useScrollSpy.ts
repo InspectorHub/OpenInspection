@@ -1,13 +1,18 @@
 import { useEffect, useState } from "react";
 
 /**
- * Tracks which section id is "current" within a scroll container. A section is
- * current when its top has scrolled at or above `topOffset` px from the root's
- * top; the current section is the last such one. `getRoot` only sets the offset
- * reference (viewport when it returns null); the scroll listener is always a
- * capture-phase window listener so it fires regardless of which element scrolls
- * (scroll events don't bubble). Returns the first id until a scroll settles, or
- * null when there are no ids.
+ * Tracks which section id is "current" within a scroll container: the
+ * section occupying the largest share of the visible viewport. The old
+ * activation-line rule (last section whose top passed `topOffset`) kept
+ * the previous tab lit while the next section already filled the screen
+ * below a short tail of its predecessor — the highlighted tab named a
+ * section the reader had effectively left. `topOffset` still breaks the
+ * no-section-visible case (a gap between sections): the last section
+ * whose top passed the line. `getRoot` sets the viewport reference
+ * (the window when it returns null); the scroll listener is always a
+ * capture-phase window listener so it fires regardless of which element
+ * scrolls (scroll events don't bubble). Returns the first id until a
+ * scroll settles, or null when there are no ids.
  */
 export function useScrollSpy(
   ids: string[],
@@ -23,17 +28,26 @@ export function useScrollSpy(
       return;
     }
     const root = getRoot();
-    const rootTop = root ? root.getBoundingClientRect().top : 0;
 
     function compute() {
+      const rootRect = root?.getBoundingClientRect();
+      const viewTop = rootRect ? rootRect.top : 0;
+      const viewBottom = rootRect ? rootRect.bottom : window.innerHeight;
       let current = ids[0];
+      let bestVisible = 0;
+      let lastPassed = ids[0];
       for (const id of ids) {
         const el = document.getElementById(id);
         if (!el) continue;
-        const relTop = el.getBoundingClientRect().top - rootTop;
-        if (relTop <= topOffset) current = id;
+        const rect = el.getBoundingClientRect();
+        if (rect.top - viewTop <= topOffset) lastPassed = id;
+        const visible = Math.min(rect.bottom, viewBottom) - Math.max(rect.top, viewTop);
+        if (visible > bestVisible) {
+          bestVisible = visible;
+          current = id;
+        }
       }
-      setActive(current);
+      setActive(bestVisible > 0 ? current : lastPassed);
     }
 
     compute();

@@ -2,8 +2,10 @@ import { useState, useCallback, useEffect, useRef } from "react";
 import { useStructureDelete, type DeletePending } from "./useStructureDelete";
 import {
   addSection, duplicateSection, moveSection, reorderSection, renameSection,
-  addItem, duplicateItem, moveItem, renameItem,
+  addItem, duplicateItem, moveItem, renameItem, addItemAttributes,
+  type AddedItemAttribute,
 } from "../shared/structure-ops";
+import { isIgnored } from "../context";
 import type { Snapshot, ItemType } from "../shared/structure-ops";
 import { useFieldCommand } from "../context";
 import { useRestructureSubmit } from "./useRestructureSubmit";
@@ -57,7 +59,20 @@ export interface UseStructureEditReturn {
   /** Ref to the live snapshot — ops always read from this. */
   snapshotRef: React.MutableRefObject<Snapshot>;
   /** Submit a restructure action with the given next snapshot. */
-  applyStructure: (next: Snapshot) => void;
+  applyStructure: (next: Snapshot) => Promise<boolean>;
+  /**
+   * Append attributes to one item (nameplate Also-on-the-plate rows),
+   * optionally saving the structure back to the source template so the
+   * new fields exist there blank. Resolves the added/existing attribute
+   * definitions, or null when the write failed — the caller states the
+   * failure instead of dropping the checked rows.
+   */
+  addItemAttributes: (
+    sectionId: string,
+    itemId: string,
+    names: readonly string[],
+    addToTemplate: boolean,
+  ) => Promise<AddedItemAttribute[] | null>;
   /** Open the "Add section" title prompt. */
   addSection: () => void;
   /** Duplicate an existing section by id. */
@@ -161,7 +176,7 @@ export function useStructureEdit({
   onApplyRef.current = onApply;
 
   const applyStructure = useCallback(
-    (next: Snapshot) => {
+    async (next: Snapshot): Promise<boolean> => {
       // Optimistic display refresh (see UseStructureEditOptions.onApply).
       onApplyRef.current?.(next);
       // Advance the ref optimistically so a second structural op fired before
@@ -171,10 +186,12 @@ export function useStructureEdit({
       // recompute from the pre-first-op snapshot and silently drop the first.
       // The rawSnapshot effect reconciles back to server truth on revalidation.
       snapshotRef.current = next;
-      void submitRestructure({
+      const result = await submitRestructure({
         type: "restructure", snapshot: next, collab: collabEditing,
         ...(reportId ? { reportId } : {}),
       });
+      // A superseded write is answered by the newer one; it is not a failure.
+      return isIgnored(result) || result.ok;
     },
     [submitRestructure, collabEditing, reportId],
   );
@@ -281,6 +298,32 @@ export function useStructureEdit({
     [addItemPending, applyStructure],
   );
 
+  const handleAddItemAttributes = useCallback(
+    async (
+      sectionId: string,
+      itemId: string,
+      names: readonly string[],
+      addToTemplate: boolean,
+    ): Promise<AddedItemAttribute[] | null> => {
+      const added = addItemAttributes(snapshotRef.current, sectionId, itemId, names);
+      if (!added) return null;
+      if (added.snapshot !== snapshotRef.current) {
+        const landed = await applyStructure(added.snapshot);
+        if (!landed) return null;
+      }
+      if (addToTemplate) {
+        if (!templateId) return null;
+        const saved = await saveTemplate({
+          type: "save-structure-template", mode: "back",
+          snapshot: added.snapshot, templateId,
+        });
+        if (!isIgnored(saved) && !saved.ok) return null;
+      }
+      return added.attributes;
+    },
+    [applyStructure, saveTemplate, templateId],
+  );
+
   // ── Save structure → template / as new template ─────────────────────────────
   const [saveTemplatePending, setSaveTemplatePending] = useState<SaveTemplatePending | null>(null);
   const [saveTemplateName, setSaveTemplateName] = useState("");
@@ -338,6 +381,7 @@ export function useStructureEdit({
     openAddItemPrompt,
     closeAddItemPrompt,
     submitAddItem,
+    addItemAttributes: handleAddItemAttributes,
     // save-to-template
     canSaveBack: Boolean(templateId),
     saveTemplatePending,
