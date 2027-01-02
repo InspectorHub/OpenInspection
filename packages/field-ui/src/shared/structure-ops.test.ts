@@ -571,13 +571,29 @@ describe('addItemAttributes', () => {
     it('does not duplicate an attribute the item already carries', () => {
         const snap = makeFixture();
         (snap.sections[0].items[0] as { attributes?: unknown }).attributes = [
-            { id: 'capacity', name: 'Capacity', type: 'number' },
+            { id: 'capacity', name: 'Capacity', type: 'text' },
         ];
         const result = addItemAttributes(
             snap as Parameters<typeof addItemAttributes>[0],
             'sec_1', 'item_1a', ['Capacity', 'BTU'],
         );
         expect(result?.attributes.map(a => a.id)).toEqual(['capacity', 'btu']);
+        const item = result?.snapshot.sections[0].items[0] as { attributes?: unknown[] };
+        expect(item.attributes).toHaveLength(2);
+    });
+
+    it('does not reuse an incompatible attribute as a text destination', () => {
+        const snap = makeFixture();
+        (snap.sections[0].items[0] as { attributes?: unknown }).attributes = [
+            { id: 'fuel', name: 'Fuel', type: 'select', choices: ['Electric', 'Gas'] },
+        ];
+        const result = addItemAttributes(
+            snap as Parameters<typeof addItemAttributes>[0],
+            'sec_1', 'item_1a', ['Fuel'],
+        );
+        // The select keeps its definition and selection; the reading
+        // lands in a separate text attribute with a unique id.
+        expect(result?.attributes.map(a => a.id)).toEqual(['fuel_2']);
         const item = result?.snapshot.sections[0].items[0] as { attributes?: unknown[] };
         expect(item.attributes).toHaveLength(2);
     });
