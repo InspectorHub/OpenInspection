@@ -354,7 +354,7 @@ export default tseslint.config(
                     message: 'Call capabilitiesForProfile(kind, overrides) — capabilitiesForKind is the baseline only, and calling it directly ignores the role profile\'s own overrides.',
                 },
                 // Status taxonomy guard — inspection status literals must derive from
-                // INSPECTION_STATUS / REPORT_STATUS in server/lib/status/*.ts.
+                // INSPECTION_STATUS / REPORT_STATUS in packages/domain/src/status/*.ts.
                 // Narrowly targets only the values that are unambiguous in this codebase:
                 //   'requested'  — only an InspectionStatus value (lifecycle axis)
                 //   'submitted'  — only a ReportStatus value (report deliverable axis)
@@ -373,7 +373,7 @@ export default tseslint.config(
                 // outside those zones — keeping it forward-looking with zero current noise.
                 {
                     selector: "Literal[value=/^(requested|submitted)$/]",
-                    message: 'Use INSPECTION_STATUS / REPORT_STATUS from server/lib/status/* — no bare status literals.',
+                    message: 'Use INSPECTION_STATUS / REPORT_STATUS from packages/domain/src/status/* — no bare status literals.',
                 },
             ],
         },
@@ -462,6 +462,8 @@ export default tseslint.config(
             'app/**/*.tsx',
             'packages/hub-ui/src/**/*.ts',
             'packages/hub-ui/src/**/*.tsx',
+            // packages/domain/** — defines the status literals themselves.
+            'packages/domain/**/*.ts',
         ],
         rules: {
             // Turn off ONLY the role-literal restriction for these files; all other rules still apply.

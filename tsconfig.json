@@ -117,7 +117,9 @@
     "packages/field-ui/src/**/*.tsx",
     // Same arrangement for the hub surfaces package.
     "packages/hub-ui/src/**/*.ts",
-    "packages/hub-ui/src/**/*.tsx"
+    "packages/hub-ui/src/**/*.tsx",
+    // The internal domain kernel, checked by this program like shared-ui.
+    "packages/domain/src/**/*.ts"
   ],
   // ⚠️ NO SPEC EXCLUSIONS, AND THAT IS LOAD-BEARING.
   //
