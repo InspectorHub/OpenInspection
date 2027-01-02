@@ -28,9 +28,14 @@ ALTER TABLE `marketplace_libraries` ADD `description` text;
 -- removed first, but only when it is provably unused, all-or-nothing per
 -- workspace: every imported row is still present (count equals the
 -- marker's row_count), none was edited (edited_at is null and every text
--- still matches a pack entry verbatim), and none was ever inserted from
--- the library drawer (no comment_usage row -- the drawer records a use on
--- every insert). A workspace that edited or used any of it keeps its
+-- still matches a pack entry verbatim), none was ever inserted from the
+-- library drawer (no comment_usage row), and no inspection result was
+-- synced at or after the import -- the usage record alone is not proof,
+-- because the drawer's touch is fire-and-forget and an offline insert
+-- records nothing until sync, but every insert into an inspection
+-- persists through inspection_results, so a workspace with no result
+-- synced since the import cannot have put one of these comments into a
+-- report. A workspace that edited or used any of it keeps its
 -- comments, its marker, and its history, and the pack is delisted for it
 -- by the UPDATE below. The marker and history of a removed install go
 -- with it, so the catalogue row itself becomes unreferenced and is
@@ -76,6 +81,11 @@ WHERE `library_id` IN (
           WHERE `own`.`tenant_id` = `marker`.`tenant_id`
             AND `own`.`library_id` = `marker`.`library_id`
         )
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM `inspection_results`
+        WHERE `inspection_results`.`tenant_id` = `marker`.`tenant_id`
+          AND `inspection_results`.`last_synced_at` >= `marker`.`imported_at`
       )
   );
 --> statement-breakpoint

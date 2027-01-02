@@ -256,6 +256,33 @@ describe('template descriptions reach the catalogue and the workspace', () => {
             tenantId: 'tenant-used', userId: 'user-1',
             commentId: 'comment-tenant-used-0', useCount: 1, lastUsedAt: now,
         });
+        // A fourth install with no usage row but an inspection result
+        // synced after the import: the drawer's touch is fire-and-forget,
+        // so this workspace may have used the pack untracked and keeps it.
+        await db.insert(schema.tenants).values({
+            id: 'tenant-synced', slug: 'tenant-synced', createdAt: now,
+        });
+        await db.insert(schema.tenantLibraryImports).values({
+            id: 'marker-tenant-synced', tenantId: 'tenant-synced',
+            libraryId: 'legacy-comments', importedSemver: '1.0.0',
+            importedAt: now, rowCount: 2,
+        });
+        for (const [i, text] of ['Pack A.', 'Pack B.'].entries()) {
+            await db.insert(schema.comments).values({
+                id: `comment-tenant-synced-${i}`, tenantId: 'tenant-synced',
+                text, libraryId: 'legacy-comments', createdAt: now,
+            });
+        }
+        await db.insert(schema.inspections).values({
+            id: 'inspection-synced', tenantId: 'tenant-synced',
+            propertyAddress: '1 Test Way', date: '2027-01-02',
+            createdAt: now,
+        });
+        await db.insert(schema.inspectionResults).values({
+            id: 'result-synced', tenantId: 'tenant-synced',
+            inspectionId: 'inspection-synced', data: {},
+            lastSyncedAt: now,
+        });
         // A referenced row under a maintained fixture's name (legacy-1 is
         // Condominium Inspection) survives and stays listed, so the seeder
         // can refresh it to the fixture instead of hiding the replacement.
@@ -301,10 +328,13 @@ describe('template descriptions reach the catalogue and the workspace', () => {
             .toHaveLength(2);
         expect(remainingComments.filter((c) => c.tenantId === 'tenant-used'))
             .toHaveLength(2);
+        expect(remainingComments.filter((c) => c.tenantId === 'tenant-synced'))
+            .toHaveLength(2);
         const markers = await db.select().from(schema.tenantLibraryImports);
         expect(markers.find((m) => m.id === 'marker-tenant-unused')).toBeUndefined();
         expect(markers.find((m) => m.id === 'marker-tenant-edited')).toBeTruthy();
         expect(markers.find((m) => m.id === 'marker-tenant-used')).toBeTruthy();
+        expect(markers.find((m) => m.id === 'marker-tenant-synced')).toBeTruthy();
         const history = await db.select().from(schema.tenantMarketplaceImportHistory);
         expect(history.find((h) => h.id === 'history-tenant-unused')).toBeUndefined();
         expect(history.find((h) => h.id === 'history-tenant-edited')).toBeTruthy();
