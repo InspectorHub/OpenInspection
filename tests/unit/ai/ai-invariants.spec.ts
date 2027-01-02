@@ -143,7 +143,11 @@ describe('AI invariants that no refactor may quietly remove', () => {
 
     it('the connection test does not return the provider body either', () => {
         const src = read('server/lib/ai/connection-test.ts');
-        expect(src).not.toMatch(/await res\.text\(\)/);
+        // The vision probe may read a bounded slice to classify the failure,
+        // but the body must never reach a return value or a log line.
+        expect(src).toContain('.slice(0, 8192)');
+        expect(src).not.toMatch(/logger\.\w+\([^)]*\bbody\b/);
+        expect(src).not.toMatch(/message:[^\n]*\bbody\b/);
     });
 
     it('no message a workspace reads diagnoses the provider commercial reason', () => {

@@ -157,7 +157,8 @@ export async function testAiVisionCapability(input: AiConnectionInput): Promise<
     if (CREDENTIAL_STATUSES.has(res.status)) {
         return { ok: false, reason: 'credentials', message: PROVIDER_REJECTED_MESSAGE };
     }
-    const body = (await res.text().catch(() => '')).toLowerCase();
+    // Bounded read for classification only: the body is never returned or logged.
+    const body = (await res.text().catch(() => '')).slice(0, 8192).toLowerCase();
     if (/(image|vision|multimodal|visual)/.test(body)
         && /(not support|unsupported|does not accept|cannot|can't|invalid|only supports text|text.only)/.test(body)) {
         return {
