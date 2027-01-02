@@ -48,7 +48,8 @@ export default defineConfig({
     webServer: {
         // --var injects E2E-only bindings onto the Playwright worker WITHOUT
         // touching .dev.vars, so `npm run dev` is unaffected:
-        //   E2E_EMAIL_SINK=1   — capture outbound email to KV (read back via
+        //   E2E_EMAIL_SINK=1 + ENVIRONMENT=test — the two guards the test hooks require;
+        //                        capture outbound email to KV (read back via
         //                        /api/__test__/last-email) so the reset-token
         //                        happy path is testable end to end.
         //   SETUP_CODE=000000  — matches the api project's setup fixture in BOTH
@@ -61,7 +62,7 @@ export default defineConfig({
         //                        followed an emailed link to a port nothing served
         //                        (ERR_CONNECTION_REFUSED). Pin it to the port this
         //                        worker actually listens on.
-        command: 'npm run build && npx wrangler dev -c build/server/wrangler.json --persist-to .wrangler/state --port 8789 --var E2E_EMAIL_SINK:1 --var SETUP_CODE:000000 --var DISABLE_RATE_LIMIT:1 --var APP_BASE_URL:http://127.0.0.1:8789',
+        command: 'npm run build && npx wrangler dev -c build/server/wrangler.json --persist-to .wrangler/state --port 8789 --var E2E_EMAIL_SINK:1 --var ENVIRONMENT:test --var SETUP_CODE:000000 --var DISABLE_RATE_LIMIT:1 --var APP_BASE_URL:http://127.0.0.1:8789',
         url: 'http://127.0.0.1:8789/status',
         reuseExistingServer: true,
         stdout: 'pipe',

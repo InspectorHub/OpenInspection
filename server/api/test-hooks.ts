@@ -6,6 +6,11 @@ import { calendarConnections } from '../lib/db/schema';
 import { getDrizzle, getTenantId } from '../lib/route-helpers';
 import { resolveRenderedReportId } from '../services/inspection/report-grain';
 import { segmentReport } from '../lib/translation/segment-report';
+import {
+  TestHookCalendarConnectionSchema,
+  TestHookLastEmailQuerySchema,
+  TestHookReportTranslationSchema,
+} from '../lib/validations/test-hooks.schema';
 
 /**
  * TEST-ONLY routes, fail-closed behind `E2E_EMAIL_SINK`. In every real deploy
@@ -15,19 +20,31 @@ import { segmentReport } from '../lib/translation/segment-report';
  */
 const testHooks = new Hono<HonoConfig>();
 
-// One gate for the whole router, ahead of every handler: a hook added later cannot forget to check the flag. The handlers keep their own
-// check as well (belt and braces), and the routes themselves stay in the build, which is a single bundle: absent flag, every path is a 404.
+/**
+ * Two independent guards, both required: the sink flag AND an explicitly
+ * non-production environment. Either one alone — a flag copied into a real
+ * deploy, or a test environment name without the sink — leaves every hook a
+ * 404. `ENVIRONMENT` is `production` in the committed wrangler config and
+ * `test` only on the Playwright worker.
+ */
+function testHooksOpen(env: { E2E_EMAIL_SINK?: string; ENVIRONMENT?: string }): boolean {
+  return env.E2E_EMAIL_SINK === '1' && (env.ENVIRONMENT === 'test' || env.ENVIRONMENT === 'development');
+}
+
+// One gate for the whole router, ahead of every handler: a hook added later cannot forget to check the guards. The handlers keep their own
+// check as well (belt and braces), and the routes themselves stay in the build, which is a single bundle: absent either guard, every path is a 404.
 testHooks.use('*', async (c, next) => {
-  if (c.env.E2E_EMAIL_SINK !== '1') return c.json({ error: 'Not found' }, 404);
+  if (!testHooksOpen(c.env)) return c.json({ error: 'Not found' }, 404);
   return next();
 });
 
 testHooks.get('/last-email', async (c) => {
   // Fail closed: the route only exists when the sink is explicitly enabled.
-  if (c.env.E2E_EMAIL_SINK !== '1') return c.json({ error: 'Not found' }, 404);
+  if (!testHooksOpen(c.env)) return c.json({ error: 'Not found' }, 404);
 
-  const to = c.req.query('to');
-  if (!to) return c.json({ error: 'Missing "to" query param' }, 400);
+  const query = TestHookLastEmailQuerySchema.safeParse({ to: c.req.query('to') });
+  if (!query.success) return c.json({ error: 'Missing "to" query param' }, 400);
+  const { to } = query.data;
 
   const raw = await c.env.TENANT_CACHE.get(sinkKey(to));
   if (!raw) return c.json({ error: 'No email recorded for that recipient' }, 404);
@@ -54,16 +71,11 @@ testHooks.get('/last-email', async (c) => {
  */
 testHooks.post('/calendar-connection', async (c) => {
   // Fail closed, exactly like /last-email: absent flag, no route.
-  if (c.env.E2E_EMAIL_SINK !== '1') return c.json({ error: 'Not found' }, 404);
+  if (!testHooksOpen(c.env)) return c.json({ error: 'Not found' }, 404);
 
-  const body = await c.req.json<{
-    id: string;
-    tenantId: string;
-    userId: string;
-    capability: 'availability_read' | 'events_read_write';
-    credentialsEnc: string;
-    credentialsDekEnc: string;
-  }>();
+  const parsed = TestHookCalendarConnectionSchema.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'Invalid calendar-connection seed body' }, 400);
+  const body = parsed.data;
 
   const db = getDrizzle(c);
   const now = new Date();
@@ -114,9 +126,11 @@ testHooks.post('/calendar-connection', async (c) => {
  */
 testHooks.post('/report-translation', async (c) => {
   // Fail closed, exactly like the two hooks above: absent flag, no route.
-  if (c.env.E2E_EMAIL_SINK !== '1') return c.json({ error: 'Not found' }, 404);
+  if (!testHooksOpen(c.env)) return c.json({ error: 'Not found' }, 404);
 
-  const body = await c.req.json<{ inspectionId: string; locale: string; marker: string }>();
+  const parsed = TestHookReportTranslationSchema.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'Invalid report-translation seed body' }, 400);
+  const body = parsed.data;
   const tenantId = getTenantId(c);
 
   const reportId = await resolveRenderedReportId(getDrizzle(c), tenantId, body.inspectionId);

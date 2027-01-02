@@ -28,12 +28,12 @@ describe('GET /api/__test__/last-email — fail-closed gate', () => {
   });
 
   it('400s when `to` is missing (sink enabled)', async () => {
-    const res = await call({ E2E_EMAIL_SINK: '1', TENANT_CACHE: kvWith() }, '/last-email');
+    const res = await call({ E2E_EMAIL_SINK: '1', ENVIRONMENT: 'test', TENANT_CACHE: kvWith() }, '/last-email');
     expect(res.status).toBe(400);
   });
 
   it('404s when no email was recorded for the recipient', async () => {
-    const res = await call({ E2E_EMAIL_SINK: '1', TENANT_CACHE: kvWith() }, '/last-email?to=nobody@b.com');
+    const res = await call({ E2E_EMAIL_SINK: '1', ENVIRONMENT: 'test', TENANT_CACHE: kvWith() }, '/last-email?to=nobody@b.com');
     expect(res.status).toBe(404);
   });
 
@@ -45,7 +45,7 @@ describe('GET /api/__test__/last-email — fail-closed gate', () => {
         text: null,
       }),
     });
-    const res = await call({ E2E_EMAIL_SINK: '1', TENANT_CACHE: kv });
+    const res = await call({ E2E_EMAIL_SINK: '1', ENVIRONMENT: 'test', TENANT_CACHE: kv });
     expect(res.status).toBe(200);
     const body = await res.json() as { data: { subject: string; html: string } };
     expect(body.data.subject).toBe('Reset your password');

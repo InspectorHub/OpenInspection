@@ -15,7 +15,7 @@ describe('test hooks', () => {
     afterEach(() => h?.close());
 
     const call = async (method: string, path: string, flag: string | undefined): Promise<Response> => {
-        const env = { ...h.env, ...(flag === undefined ? {} : { E2E_EMAIL_SINK: flag }) };
+        const env = { ...h.env, ENVIRONMENT: 'test', ...(flag === undefined ? {} : { E2E_EMAIL_SINK: flag }) };
         const exec = makeExecutionContext({ label: 'test-hooks-closed' });
         const res = await app.request(`/api/__test__${path}`, { method, headers: { 'content-type': 'application/json' }, ...(method === 'POST' ? { body: '{}' } : {}) }, env, exec.ctx);
         await exec.settle();
@@ -49,7 +49,25 @@ describe('test hooks', () => {
         const closed = await parent.request('/api/__test__/added-later', {}, {});
         expect(closed.status).toBe(404);
         // Control: with the flag set the same route answers, so the 404 above is the gate and not a missing route.
-        const open = await parent.request('/api/__test__/added-later', {}, { E2E_EMAIL_SINK: '1' });
+        const open = await parent.request('/api/__test__/added-later', {}, { E2E_EMAIL_SINK: '1', ENVIRONMENT: 'test' });
         expect(open.status).toBe(200);
+    });
+});
+
+describe('test hooks second guard', () => {
+    it('answers 404 with the sink flag set in a production environment', async () => {
+        const parent = new Hono().route('/api/__test__', testHooks);
+        const res = await parent.request('/api/__test__/last-email?to=a@b.com', {}, { E2E_EMAIL_SINK: '1', ENVIRONMENT: 'production' });
+        expect(res.status).toBe(404);
+        const unset = await parent.request('/api/__test__/last-email?to=a@b.com', {}, { E2E_EMAIL_SINK: '1' });
+        expect(unset.status).toBe(404);
+    });
+
+    it('rejects a malformed calendar-connection body with 400, not a write', async () => {
+        const parent = new Hono().route('/api/__test__', testHooks);
+        const res = await parent.request('/api/__test__/calendar-connection', {
+            method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: 'x' }),
+        }, { E2E_EMAIL_SINK: '1', ENVIRONMENT: 'test' });
+        expect(res.status).toBe(400);
     });
 });
