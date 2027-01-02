@@ -302,27 +302,28 @@ describe('portal API', () => {
     it('GET /redeem signs in once: the same link a second time is refused like an expired one, and a different link still works', async () => {
         const app = buildApp();
         const env = reqEnv();
-        // Freeze the clock for both issuances: without the per-token nonce,
-        // same-second links with the same TTL are byte-identical, and this
-        // test must fail against that signer rather than pass whenever the
-        // two calls happen to cross a second boundary.
-        const now = Date.now();
-        const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
-        let link: string;
-        let other: string;
-        try {
+        // Issue both links in the same second (retrying across a boundary):
+        // without the per-token nonce, same-second links with the same TTL
+        // are byte-identical, and this test must fail against that signer
+        // rather than pass whenever the calls cross a second boundary.
+        const expiryOf = (token: string) => JSON.parse(
+            Buffer.from(token.split('.')[0].replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString(),
+        ).exp as number;
+        let link = '';
+        let other = '';
+        for (let attempt = 0; attempt < 5; attempt += 1) {
             link = await signMagicLink(SECRET, 'a@x.com');
             other = await signMagicLink(SECRET, 'a@x.com');
-        } finally {
-            clock.mockRestore();
+            if (expiryOf(link) === expiryOf(other)) break;
         }
+        expect(expiryOf(other)).toBe(expiryOf(link));
         const url = `/api/portal/acme/redeem?link=${encodeURIComponent(link)}`;
         expect((await app.request(url, {}, env)).status).toBe(200);
         const again = await app.request(url, {}, env);
         expect(again.status).toBe(401);
         expect(again.headers.get('set-cookie') ?? '').not.toContain('__Host-portal_session=');
         // Control: another link (a new request-link mails a new token) signs
-        // in — issued in the same frozen second with the same TTL, the nonce
+        // in — issued in the same second with the same TTL, the nonce
         // makes it a different token, not a replay of the first.
         expect(other).not.toBe(link);
         expect((await app.request(`/api/portal/acme/redeem?link=${encodeURIComponent(other)}`, {}, env)).status).toBe(200);

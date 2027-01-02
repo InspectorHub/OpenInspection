@@ -71,12 +71,29 @@ export function scanTables(root, files) {
                 && node.expression.name.text === 'sqliteTable'
                 && ts.isIdentifier(node.expression.expression)
                 && namespaces.has(node.expression.expression.text)));
+        // Column objects referenced by name (const columns = {...};
+        // sqliteTable('t', columns), or spread into the literal) resolve
+        // to their declaration in the same file.
+        const declarations = new Map();
+        const collectDecls = (node) => {
+            if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
+                declarations.set(node.name.text, node.initializer);
+            }
+            ts.forEachChild(node, collectDecls);
+        };
+        collectDecls(source);
         const visit = (node) => {
             if (isTableCall(node)
                 && node.arguments.length >= 2
                 && ts.isStringLiteralLike(node.arguments[0])) {
                 let tenantOwned = false;
+                const seen = new Set();
                 const scanBody = (inner) => {
+                    if (ts.isIdentifier(inner) && declarations.has(inner.text) && !seen.has(inner.text)) {
+                        seen.add(inner.text);
+                        scanBody(declarations.get(inner.text));
+                        return;
+                    }
                     if (ts.isPropertyAssignment(inner)
                         && inner.name.getText(source) === 'tenantId') tenantOwned = true;
                     if (ts.isCallExpression(inner)
