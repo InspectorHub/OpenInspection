@@ -871,7 +871,7 @@ describe('continuous monitoring', () => {
     });
 
     it('scans a published ancillary report, not the draft primary', async () => {
-        await db.update(inspections).set({ reportStatus: 'draft' })
+        await db.update(inspections).set({ reportStatus: 'in_progress' })
             .where(eq(inspections.id, 'insp1'));
         await db.insert(reports).values([
             {
