@@ -26,8 +26,9 @@ import { AI_REFUSAL_REASON } from '../refusal-reason';
 import { logger } from '../../logger';
 import { isAccessTokenSource, type AiCredential } from '../credential';
 import type { AiProvider, AiRequest, AiResponse } from '../provider';
-import { normaliseEndpoint } from '../endpoint';
-import { AiUnknownModelError } from '../configuration-gap';
+import { readBoundedResponseText } from '../../bounded-response';
+import { isAllowedAiBaseUrl, normaliseEndpoint } from '../endpoint';
+import { AiUnknownModelError, AiVisionUnsupportedError } from '../configuration-gap';
 
 /** Status codes that mean "your credentials or your account", not "try again".
  *  These must reach the caller as a REFUSAL: on a workspace's own key it is
@@ -161,6 +162,14 @@ export class OpenAiCompatibleProvider implements AiProvider {
                 AI_REFUSAL_REASON.NOT_CONFIGURED,
             );
         }
+        // Stored values predate the save-time validation: a public
+        // cleartext endpoint must not receive the key or photos.
+        if (!isAllowedAiBaseUrl(this.creds.baseUrl)) {
+            throw Errors.AINotConfigured(
+                'AI is unavailable: the AI endpoint must use https (http only for a local/private-network endpoint).',
+                AI_REFUSAL_REASON.NOT_CONFIGURED,
+            );
+        }
 
         // Before the address, and before anything is serialised: a credential
         // that cannot be obtained must fail without a request being built, so
@@ -185,10 +194,14 @@ export class OpenAiCompatibleProvider implements AiProvider {
         }
         const res = await fetch(url, {
             method: 'POST',
+            // Never follow a redirect with the key/photos in the body:
+            // the configured URL was validated, its redirect target
+            // was not. A 3xx reads as a provider failure below.
+            redirect: 'manual',
             headers,
             body: JSON.stringify({
                 model: this.creds.model,
-                messages: [{ role: 'user', content: input.prompt }],
+                messages: [{ role: 'user', content: messageContent(input) }],
                 temperature: input.temperature ?? 0.2,
                 top_p: input.topP ?? 0.8,
                 max_tokens: input.maxOutputTokens ?? 1024,
@@ -219,8 +232,17 @@ export class OpenAiCompatibleProvider implements AiProvider {
             // endpoint path is also a 404; neither is a wrong model name, and
             // calling it one sends the company to fix the wrong field. Typed so
             // the service can say whose model it was.
-            if ((res.status === 400 || res.status === 404) && await bodyNamesUnknownModel(res, this.creds.model)) {
-                throw new AiUnknownModelError(this.creds.model);
+            if (res.status === 400 || res.status === 404 || res.status === 415 || res.status === 422) {
+                const body = await readBoundedResponseText(res);
+                // A vision refusal names the image input, not the model:
+                // check it first so the workspace is told to pick a
+                // vision-capable model, not that the model id is wrong.
+                if (input.images?.length && bodyRefusesImages(body)) {
+                    throw new AiVisionUnsupportedError(this.creds.model);
+                }
+                if ((res.status === 400 || res.status === 404) && bodyNamesUnknownModel(body, this.creds.model)) {
+                    throw new AiUnknownModelError(this.creds.model);
+                }
             }
             // A plain Error, so the caller's runtime-failure degrade applies.
             throw new Error('Failed to generate content from AI');
@@ -233,6 +255,46 @@ export class OpenAiCompatibleProvider implements AiProvider {
     }
 }
 
+
+/**
+ * The user message content. Text-only requests keep the plain string every
+ * existing call sends; a request with images becomes the content-parts
+ * array the OpenAI-compatible vision schema defines (`image_url` with a
+ * data URI), which Gemini's OpenAI-compatible endpoint and the other
+ * mainstream compatible endpoints all accept. There is no second,
+ * vendor-native shape to build: this adapter is the one adapter.
+ */
+function messageContent(input: AiRequest): string | Array<Record<string, unknown>> {
+    if (!input.images?.length) return input.prompt;
+    return [
+        { type: 'text', text: input.prompt },
+        ...input.images.map((image) => ({
+            type: 'image_url',
+            image_url: { url: `data:${image.mimeType};base64,${image.base64}` },
+        })),
+    ];
+}
+
+/**
+ * Whether an error body says the model cannot take image input.
+ * Conservative like `bodyNamesUnknownModel`: the body must mention image /
+ * vision / multimodal input AND refuse it. Read for classification only,
+ * never logged or returned (it can echo the request).
+ */
+export function bodyRefusesImages(body: string): boolean {
+    const text = body.toLowerCase();
+    // Explicit capability refusal only: an image DECODE error ("invalid
+    // image", "cannot process image") says the bytes were bad, not that
+    // the model lacks vision, and must not earn that verdict.
+    // An unsupported image FORMAT/type is a bytes problem, not a
+    // capability refusal, even though it shares the vocabulary.
+    if (/unsupported (image |media )?(format|type)|image (format|type) (is )?(not supported|unsupported)/.test(text)) {
+        return false;
+    }
+    return /(does not support|doesn't support|not supported|unsupported|does not accept|doesn't accept|not accept|no vision|text.only|only supports text|image input is not|vision is not|multimodal is not)/.test(text)
+        && /(image|vision|multimodal|visual)/.test(text);
+}
+
 /**
  * Whether an error body is the provider saying it does not know the model.
  *
@@ -241,10 +303,10 @@ export class OpenAiCompatibleProvider implements AiProvider {
  * including a body that is not JSON, is not evidence about the model. The body
  * is read for classification only and is never logged or returned.
  */
-async function bodyNamesUnknownModel(res: Response, model: string): Promise<boolean> {
+export function bodyNamesUnknownModel(body: string, model: string): boolean {
     let parsed: unknown;
     try {
-        parsed = JSON.parse(await res.text());
+        parsed = JSON.parse(body);
     } catch {
         return false;
     }

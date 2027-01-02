@@ -132,6 +132,15 @@ export interface ItemEditorProps {
  /** Rating-model scheme v11.6, §3 — leave-defect prompt [Exclude from summary]:
   *  switch every included defect comment on this item off. */
  onExcludeDefectComment?: () => void; onItemAttribute?: (itemId: string, attributeId: string, value: ItemAttributeValue) => void;
+ /** Nameplate Also-on-the-plate rows: add them as new attributes on the
+  *  item (blank on the template too when the toggle is on). Resolves
+  *  false on failure so the sheet can state it and stay open. */
+ onAddAttributes?: (itemId: string, attributes: Array<{ name: string; value: string }>, addToTemplate: boolean) => Promise<boolean> | boolean;
+ /** Whether the sheet may offer "Also add to my template". */
+ nameplateTemplateEligibility?: {
+  role?: string; online: boolean; editable: boolean;
+  isReinspection: boolean; itemFromTemplate: boolean;
+ };
  onCloneLast?: (scope: 'rating' | 'rating_notes') => void;
  cloneDefaultScope?: 'rating' | 'rating_notes';
  tagChipRow?: React.ReactNode;
@@ -155,6 +164,8 @@ export interface ItemEditorProps {
  onDetachRepairItem?: (itemId: string, recommendationId: string) => void;
  /** Task 8 — the inspection id; used to build per-photo thumbnail URLs. */
  inspectionId?: string;
+ /** The report being edited; separates sibling reports' equipment state. */
+ reportId?: string;
  /** Task 8 — the inspection's report-cover key, so the strip rings the cover thumb. */
  coverKey?: string | null;
  /** Task 8 — open the unified MediaViewer for this item at photo index `i`. */

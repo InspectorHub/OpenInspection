@@ -17,6 +17,9 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     if (!token || !id) return { readiness: null };
     const api = createApi(context, { token });
     try {
+        // One call: publish readiness embeds the equipment recall check
+        // (`recallCheck`) server-side, so this pre-flight does not fan
+        // out to a second in-process API call.
         const res = await api.inspections[":id"]["publish-readiness"].$get(
             { param: { id }, query: reportId ? { reportId } : {} },
             { headers: { "x-token-relay": "1" } },

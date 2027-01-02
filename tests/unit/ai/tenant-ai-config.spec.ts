@@ -77,7 +77,7 @@ describe('the saved base URL is validated as a URL', () => {
         // SAVE endpoint validated only length. The two disagreeing meant a
         // workspace could store something the tester would have rejected.
         const r = AiConfigBodySchema.safeParse({
-            aiEnabled: true, aiBaseUrl: 'not a url', aiModel: 'm',
+            aiEnabled: true, aiBaseUrl: 'not a url', aiModel: 'm', aiVisionModel: '',
             courtesyTranslationEnabled: false,
         });
         expect(r.success).toBe(false);
@@ -85,7 +85,7 @@ describe('the saved base URL is validated as a URL', () => {
 
     it('still accepts an empty string, which means unset', () => {
         const r = AiConfigBodySchema.safeParse({
-            aiEnabled: true, aiBaseUrl: '', aiModel: '',
+            aiEnabled: true, aiBaseUrl: '', aiModel: '', aiVisionModel: '',
             courtesyTranslationEnabled: false,
         });
         expect(r.success).toBe(true);
@@ -93,7 +93,7 @@ describe('the saved base URL is validated as a URL', () => {
 
     it('accepts a private-network address, because a self-host operator uses one', () => {
         const r = AiConfigBodySchema.safeParse({
-            aiEnabled: true, aiBaseUrl: 'http://10.0.0.5:8000/v1', aiModel: 'm',
+            aiEnabled: true, aiBaseUrl: 'http://10.0.0.5:8000/v1', aiModel: 'm', aiVisionModel: '',
             courtesyTranslationEnabled: false,
         });
         expect(r.success).toBe(true);

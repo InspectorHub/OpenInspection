@@ -4,7 +4,10 @@ import {
   buildEquipmentComment,
   chooseEquipmentCategory,
   equipmentCommentPrechecked,
+  equipmentDataAgeDays,
   equipmentInputHash,
+  equipmentManufactureDateValue,
+  equipmentManufactureYearOf,
   equipmentSessionKey,
   recheckedEquipmentSessionEntry,
 } from "./equipment-check-logic";
@@ -116,15 +119,16 @@ describe("buildEquipmentComment", () => {
       notices: [NOTICE],
       dataAsOf: "2026-12-28",
       checkedDate: "2026-12-29",
+      sources: { cpsc: true, healthCanada: true },
     });
     expect(title).toBe("Recall: Acme WH-50");
-    expect(comment).toContain("subject to a CPSC recall");
+    expect(comment).toContain("subject to a recall");
     expect(comment).toContain("serial S123");
     expect(comment).toContain("Recall 26-101");
     expect(comment).toContain("Hazard: Fire hazard");
     expect(comment).toContain("Remedy: Contact Acme for a repair kit. https://");
     expect(comment).toContain(NOTICE.url);
-    expect(comment).toContain("Checked 2026-12-29; CPSC recall data as of 2026-12-28.");
+    expect(comment).toContain("Checked 2026-12-29; CPSC and Health Canada recall data as of 2026-12-28.");
   });
 
   it("scopes a no-recalls comment to the search and its date, never to safety", () => {
@@ -135,8 +139,9 @@ describe("buildEquipmentComment", () => {
       notices: [],
       dataAsOf: "2026-12-28",
       checkedDate: "2026-12-29",
+      sources: { cpsc: true, healthCanada: true },
     });
-    expect(comment).toContain("No matching CPSC recall was found as of 2026-12-28");
+    expect(comment).toContain("No matching recall was found as of 2026-12-28 in the CPSC and Health Canada notices held");
     expect(comment).not.toMatch(/\bsafe\b/i);
   });
 
@@ -252,5 +257,37 @@ describe("session identity and rechecks", () => {
     expect(back.commentId).toBe("cd-1");
     expect(back.commentAdded).toBe(true);
     expect(back.commentDismissed).toBe(true);
+  });
+});
+
+describe("freshness and manufacture-date values", () => {
+  it("counts whole days between the data date and today", () => {
+    expect(equipmentDataAgeDays("2027-01-02", "2027-01-02")).toBe(0);
+    expect(equipmentDataAgeDays("2026-12-28T00:00:00.000Z", "2027-01-02")).toBe(5);
+    expect(equipmentDataAgeDays(null, "2027-01-02")).toBeNull();
+    expect(equipmentDataAgeDays("not a date", "2027-01-02")).toBeNull();
+  });
+
+  it("writes the month into a manufacture date, by field type", () => {
+    expect(equipmentManufactureDateValue({ year: 2015, month: 3 }, "text")).toBe("Mar 2015");
+    expect(equipmentManufactureDateValue({ year: 2015, month: 3 }, "date")).toBe("2015-03-01");
+    expect(equipmentManufactureDateValue({ year: 2015 }, "text")).toBe("2015");
+    expect(equipmentManufactureDateValue({ year: 2015 }, "date")).toBe("2015-01-01");
+    expect(equipmentManufactureYearOf("Mar 2015")).toBe(2015);
+    expect(equipmentManufactureYearOf("2015-03-01")).toBe(2015);
+    expect(equipmentManufactureYearOf("unknown")).toBeUndefined();
+  });
+
+  it("records a confirmed-on-site manufacture bound in the possible comment", () => {
+    const { comment } = buildEquipmentComment({
+      tier: "possible",
+      brand: "Acme",
+      model: "WH-50",
+      notices: [NOTICE],
+      dataAsOf: "2026-12-28",
+      checkedDate: "2026-12-29",
+      confirmedMadeByYear: 2005,
+    });
+    expect(comment).toContain("Confirmed on site: made in 2005 or earlier.");
   });
 });

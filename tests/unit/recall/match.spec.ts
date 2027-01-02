@@ -79,6 +79,8 @@ describe('recall matching', () => {
         scope?: Partial<SerialScope>;
         rawScopeJson?: string;
         rawProductsJson?: string;
+        title?: string;
+        productName?: string;
         isWithdrawn?: boolean;
         recallDateMs?: number;
     }) {
@@ -88,11 +90,11 @@ describe('recall matching', () => {
             id, source: 'cpsc', sourceId: String(1000 + seq),
             recallNumber: String(20000 + seq),
             recallDate: new Date(opts.recallDateMs ?? NOW - seq * DAY),
-            title: `Fixture notice ${seq}`,
+            title: opts.title ?? `Fixture notice ${seq}`,
             hazard: 'hazard', remedy: 'remedy', consumerContact: null,
             url: 'https://example.invalid/recall',
             productsJson: opts.rawProductsJson ?? JSON.stringify([{
-                name: 'Fixture product', type: '',
+                name: opts.productName ?? 'Fixture product', type: '',
                 equipmentTypes: opts.types ?? ['refrigerator'],
             }]),
             manufacturersJson: '[]',
@@ -137,7 +139,11 @@ describe('recall matching', () => {
         expect(inside.tier).toBe('recall');
         const outside = await checkRecalls(db, { brand: 'Acme', model: 'ABC1234', serial: 'ZZ9000' }, NOW);
         expect(outside.tier).toBe('none');
-        expect(outside.notices).toHaveLength(0);
+        // The excluded notice rides along as quiet, with its reason.
+        expect(outside.notices).toHaveLength(1);
+        expect(outside.notices[0]).toMatchObject({
+            level: 'quiet', reason: 'serial_out_of_range',
+        });
     });
 
     it('a word-separator serial row decides in-range and out-of-range units', async () => {
@@ -159,7 +165,9 @@ describe('recall matching', () => {
         const outside = await checkRecalls(db,
             { brand: 'Giant', model: 'UG30-30MF-N2U-US', serial: 'A9999999' }, NOW);
         expect(outside.tier).toBe('none');
-        expect(outside.notices).toHaveLength(0);
+        expect(outside.notices[0]).toMatchObject({
+            level: 'quiet', reason: 'serial_out_of_range',
+        });
     });
 
     it('exact model with a parsed range but no serial to test is possible', async () => {
@@ -343,7 +351,14 @@ describe('recall matching', () => {
     it('never synced is unavailable with no data date, however good the fixture', async () => {
         await notice({ models: [{ normalized: 'ABC1234' }] });
         const noState = await checkRecalls(db, { brand: 'Acme', model: 'ABC1234' }, NOW);
-        expect(noState).toEqual({ tier: 'unavailable', dataAsOf: null, stale: false, notices: [] });
+        expect(noState).toEqual({
+            tier: 'unavailable', dataAsOf: null, stale: false, notices: [],
+            sources: {
+                cpsc: { available: false, dataAsOf: null },
+                healthCanada: { available: false, dataAsOf: null },
+            },
+            attribution: null,
+        });
 
         await setState(null);
         const neverSynced = await checkRecalls(db, { brand: 'Acme', model: 'ABC1234' }, NOW);
@@ -1056,5 +1071,101 @@ describe('recall matching', () => {
         expect((await checkRecalls(db,
             { brand: 'Acme', model: 'ABC1234', serial: 'LT1500', manufactureYear: 2020 }, NOW)).tier)
             .toBe('possible');
+    });
+
+    it('fuel excludes a notice naming another fuel, with the reason shown', async () => {
+        await setState(NOW - DAY);
+        await notice({
+            models: [{ normalized: 'WH50' }], brands: ['acme'], types: ['water_heater'],
+            title: 'Acme Electric Water Heaters Recalled',
+            productName: 'Electric water heater',
+        });
+        const gas = await checkRecalls(db,
+            { brand: 'Acme', model: 'WH50', fuel: 'Natural Gas' }, NOW);
+        expect(gas.tier).toBe('none');
+        expect(gas.notices[0]).toMatchObject({ level: 'quiet', reason: 'fuel_mismatch' });
+        const electric = await checkRecalls(db,
+            { brand: 'Acme', model: 'WH50', fuel: 'Electric' }, NOW);
+        expect(electric.tier).toBe('recall');
+        // No recorded fuel cannot exclude.
+        const unknown = await checkRecalls(db, { brand: 'Acme', model: 'WH50' }, NOW);
+        expect(unknown.tier).toBe('recall');
+    });
+
+    it('a generic gas plate matches a natural-gas notice but not an electric one', async () => {
+        await setState(NOW - DAY);
+        await notice({
+            models: [{ normalized: 'WH60' }], brands: ['acme'], types: ['water_heater'],
+            title: 'Acme Natural Gas Water Heaters Recalled',
+        });
+        expect((await checkRecalls(db,
+            { brand: 'Acme', model: 'WH60', fuel: 'Gas' }, NOW)).tier).toBe('recall');
+        expect((await checkRecalls(db,
+            { brand: 'Acme', model: 'WH60', fuel: 'Propane' }, NOW)).tier).toBe('none');
+    });
+
+    it('LPG and diesel notices name their fuel like the plate does', async () => {
+        await setState(NOW - DAY);
+        await notice({
+            models: [{ normalized: 'WH61' }], brands: ['acme'], types: ['water_heater'],
+            title: 'Acme LPG Water Heaters Recalled',
+        });
+        expect((await checkRecalls(db,
+            { brand: 'Acme', model: 'WH61', fuel: 'Propane' }, NOW)).tier).toBe('recall');
+        expect((await checkRecalls(db,
+            { brand: 'Acme', model: 'WH61', fuel: 'Natural Gas' }, NOW)).tier).toBe('none');
+        await notice({
+            models: [{ normalized: 'WH62' }], brands: ['acme'], types: ['water_heater'],
+            title: 'Acme Diesel Water Heaters Recalled',
+        });
+        expect((await checkRecalls(db,
+            { brand: 'Acme', model: 'WH62', fuel: 'Oil' }, NOW)).tier).toBe('recall');
+        expect((await checkRecalls(db,
+            { brand: 'Acme', model: 'WH62', fuel: 'Electric' }, NOW)).tier).toBe('none');
+    });
+
+    it('possible notices name the missing evidence and the scope end year', async () => {
+        await setState(NOW - DAY);
+        await notice({
+            models: [{ normalized: 'WH70' }], brands: ['acme'], types: ['water_heater'],
+            scope: { manufactureFrom: '2019-01-01', manufactureTo: '2021-12-31' },
+        });
+        const noYear = await checkRecalls(db, { brand: 'Acme', model: 'WH70' }, NOW);
+        expect(noYear.tier).toBe('possible');
+        expect(noYear.notices[0]).toMatchObject({
+            level: 'possible', reason: 'manufacture_year_unknown', scopeEndYear: 2021,
+        });
+        const madeAfter = await checkRecalls(db,
+            { brand: 'Acme', model: 'WH70', manufactureYear: 2023 }, NOW);
+        expect(madeAfter.tier).toBe('none');
+        expect(madeAfter.notices[0]).toMatchObject({
+            level: 'quiet', reason: 'made_after_notice', scopeEndYear: 2021,
+        });
+        const madeBefore = await checkRecalls(db,
+            { brand: 'Acme', model: 'WH70', manufactureYear: 2015 }, NOW);
+        expect(madeBefore.notices[0]).toMatchObject({
+            level: 'quiet', reason: 'made_before_notice',
+        });
+    });
+
+    it('brand-only quiet notices say whether the type is unknown or different', async () => {
+        await setState(NOW - DAY);
+        await notice({ brands: ['friedrich'], types: ['air_conditioner'] });
+        const untyped = await checkRecalls(db,
+            { brand: 'Friedrich', model: 'UNKNOWN1' }, NOW);
+        expect(untyped.tier).toBe('quiet');
+        expect(untyped.notices[0]).toMatchObject({
+            level: 'quiet', reason: 'equipment_type_unknown',
+        });
+        const offType = await checkRecalls(db,
+            { brand: 'Friedrich', model: 'UNKNOWN1', equipmentType: 'refrigerator' }, NOW);
+        expect(offType.notices[0]).toMatchObject({
+            level: 'quiet', reason: 'type_mismatch',
+        });
+        const sameType = await checkRecalls(db,
+            { brand: 'Friedrich', model: 'UNKNOWN1', equipmentType: 'AC' }, NOW);
+        expect(sameType.notices[0]).toMatchObject({
+            level: 'possible', reason: 'brand_same_type',
+        });
     });
 });

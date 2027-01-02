@@ -1279,7 +1279,7 @@
       }
     },
     "summary": "Check equipment against the recall library",
-    "description": "Matches a nameplate brand/model (plus optional serial, equipment type and manufacture year) against the locally synced CPSC recall library and answers in tiers: recall, possible, quiet, none, or unavailable when the library has never synced. The answer carries the data date it is based on and a stale flag when sync is over 3 days old. Owner, manager or inspector."
+    "description": "Matches a nameplate brand/model (plus optional serial, equipment type, manufacture year and fuel) against the locally synced CPSC and Health Canada recall library and answers in tiers: recall, possible, quiet, none, or unavailable when the library has never synced. Joint CPSC/Health Canada recalls are reported once, and notices the plate positively excludes ride along as quiet with their reason. The answer carries the data date it is based on and a stale flag when sync is over 3 days old. With an inspection-item context, check metadata (never the conclusion) is recorded for publish readiness. Owner, manager or inspector."
   },
   {
     "operationId": "checkInternalHoliday",
@@ -1946,6 +1946,24 @@
     },
     "summary": "Record a human review of AI-assisted content",
     "description": "Record that a named user reviewed the output of one AI call attached to one artifact. Idempotent on (person, artifact, call): a retry is a no-op, and a second REVIEWER is a second row rather than a duplicate. Requires the editReports capability; office staff never have it."
+  },
+  {
+    "operationId": "createAiNameplateRead",
+    "method": "POST",
+    "pathTemplate": "/api/ai/nameplate-read",
+    "scopes": [
+      "write"
+    ],
+    "tag": "ai",
+    "tier": "extended",
+    "inputSchema": {
+      "parameters": [],
+      "body": {
+        "$ref": "#/components/schemas/NameplateReadRequest"
+      }
+    },
+    "summary": "Read equipment nameplates from photos",
+    "description": "Transcribe equipment data plates from up to eight photos already stored on the named inspection (photo keys must sit in that inspection folder under the caller tenant; bytes are resolved server-side and never travel from the client). Runs only on the workspace's own attested AI key — the managed AI source is refused for photo transcription — and the call is provenance-recorded and metered and provenance-recorded independently as nameplate work. Returns one transcription per physical plate (brand, model, serial with uncertain characters, printed manufacture date, other printed ratings) for human confirmation; nothing is saved to the inspection. When no plate is readable, the model cannot accept photos, or the answer is unreadable, ok is false with a typed reason and a sentence to show instead of an error; vision_unsupported means degrade to manual entry. Fails when AI is not configured on the workspace key. Open to owners, managers and inspectors who can edit reports. Requires the editReports capability, which office staff never have."
   },
   {
     "operationId": "createAiSuggestComment",
@@ -11426,7 +11444,7 @@
       "body": null
     },
     "summary": "Check whether an inspection is ready to publish (required defect fields filled)",
-    "description": "Returns ready=true when every included defect has its REQUIRED fields filled (configurable per tenant/inspection — Track H IA-7); non-required gaps surface as warningDefects. The response also carries the summary check (defect-rated items with no included driving defect comment, pending and ignored)."
+    "description": "Returns ready=true when every included defect has its REQUIRED fields filled (configurable per tenant/inspection — Track H IA-7); non-required gaps surface as warningDefects. The response also carries the summary check (defect-rated items with no included driving defect comment, pending and ignored) and, when it can be computed, recallCheck: equipment items not checked for recalls plus duplicate serials, a non-blocking prompt."
   },
   {
     "operationId": "getInspectionRepairRequestLog",
@@ -12754,6 +12772,79 @@
     "description": "Returns one rating system of the company with its levels, whether built-in or custom. Returns 404 when the id is not a rating system of this company. Read-only. Available to owner, manager and inspector roles."
   },
   {
+    "operationId": "getRecallFeedbackSummary",
+    "method": "GET",
+    "pathTemplate": "/api/admin/recall-feedback",
+    "scopes": [
+      "admin"
+    ],
+    "tag": "admin",
+    "tier": "extended",
+    "inputSchema": {
+      "parameters": [],
+      "body": null
+    },
+    "summary": "Recall not-a-match feedback summary",
+    "description": "Aggregates inspector not-a-match feedback per recall notice for this workspace, most dismissed first, so matching rules can be improved from real false positives. Tenant-local. Owner or manager."
+  },
+  {
+    "operationId": "getRecallReadiness",
+    "method": "GET",
+    "pathTemplate": "/api/equipment/recall-readiness",
+    "scopes": [
+      "read"
+    ],
+    "tag": "inspections",
+    "tier": "extended",
+    "inputSchema": {
+      "parameters": [
+        {
+          "name": "inspectionId",
+          "in": "query",
+          "required": true,
+          "description": "Inspection to read equipment items and check metadata from. 1-128 characters.",
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "Inspection to read equipment items and check metadata from. 1-128 characters."
+          }
+        },
+        {
+          "name": "reportId",
+          "in": "query",
+          "required": false,
+          "description": "Report to read equipment from; omit for the primary report. 1-128 characters.",
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "Report to read equipment from; omit for the primary report. 1-128 characters."
+          }
+        }
+      ],
+      "body": null
+    },
+    "summary": "Equipment recall-check readiness for one inspection",
+    "description": "Lists recorded equipment items (brand+model present) that were never checked for recalls, or whose brand/model/serial changed since the last check, plus serial numbers recorded on more than one item. A non-blocking publish prompt. Owner, manager or inspector."
+  },
+  {
+    "operationId": "getRecallSyncSources",
+    "method": "GET",
+    "pathTemplate": "/api/admin/recall-sync/sources",
+    "scopes": [
+      "admin"
+    ],
+    "tag": "admin",
+    "tier": "extended",
+    "inputSchema": {
+      "parameters": [],
+      "body": null
+    },
+    "summary": "Recall library sync state per source",
+    "description": "Reports both recall library sources (CPSC and Health Canada) with data dates, counts, errors and the Open Government Licence – Canada attribution for Health Canada notices, plus the workspace not-a-match feedback aggregated per notice. Owner or manager."
+  },
+  {
     "operationId": "getRecallSyncState",
     "method": "GET",
     "pathTemplate": "/api/admin/recall-sync",
@@ -12767,7 +12858,7 @@
       "body": null
     },
     "summary": "Recall library sync state",
-    "description": "Reports the equipment recall library sync state: last successful sync (or seed snapshot) date, publish cursor, stored notice count, last error, whether a chunk is running or owed, and whether the data is stale. Owner or manager."
+    "description": "Reports the equipment recall library sync state: last successful sync (or seed snapshot) date, publish cursor, stored notice count, last error, whether a chunk is running or owed, whether the data is stale, and how many not-a-match reports this workspace has recorded. Owner or manager."
   },
   {
     "operationId": "getRecommendation",
@@ -24505,6 +24596,24 @@
     "description": "Update a tag's name or colour. Built-in tags can change colour but not name, and a name already used by another tag is refused with a conflict."
   },
   {
+    "operationId": "reportRecallNotAMatch",
+    "method": "POST",
+    "pathTemplate": "/api/equipment/recall-feedback",
+    "scopes": [
+      "write"
+    ],
+    "tag": "inspections",
+    "tier": "extended",
+    "inputSchema": {
+      "parameters": [],
+      "body": {
+        "$ref": "#/components/schemas/RecallFeedbackRequest"
+      }
+    },
+    "summary": "Report a recall notice as not a match",
+    "description": "Records that a recall notice shown for this equipment does not apply, with the brand/model/serial as recorded. The report stays in this deployment under the workspace (tenant and inspector come from the verified session, never the body) and feeds the admin feedback count; nothing is sent to the platform. Owner, manager or inspector."
+  },
+  {
     "operationId": "requestAgentMagicLogin",
     "method": "POST",
     "pathTemplate": "/api/agent/magic-login/request",
@@ -25298,7 +25407,23 @@
     "tag": "admin",
     "tier": "extended",
     "inputSchema": {
-      "parameters": [],
+      "parameters": [
+        {
+          "name": "source",
+          "in": "query",
+          "required": false,
+          "description": "Which library source to sync; defaults to cpsc. One of: cpsc, health_canada.",
+          "schema": {
+            "type": "string",
+            "enum": [
+              "cpsc",
+              "health_canada"
+            ],
+            "default": "cpsc",
+            "description": "Which library source to sync; defaults to cpsc. One of: cpsc, health_canada."
+          }
+        }
+      ],
       "body": null
     },
     "summary": "Run one recall sync chunk now",
@@ -25388,7 +25513,7 @@
     "inputSchema": {
       "parameters": [],
       "body": {
-        "$ref": "#/components/schemas/AiConfigBody"
+        "$ref": "#/components/schemas/AiConfigSaveBody"
       }
     },
     "summary": "Store this workspace's AI endpoint, model and switch",
@@ -26615,8 +26740,8 @@
         "$ref": "#/components/schemas/AiConnectionTestBody"
       }
     },
-    "summary": "Probe a submitted AI endpoint, model and key",
-    "description": "Sends a one-token chat completion to the SUBMITTED base URL, model and key — not to a stored credential and not to a deployment default. That is the whole point: after the destination became something a workspace chooses, a probe of anything else would go green while every real call failed. Always 200; the outcome is in the body, with `field` naming which input to blame. The provider's own response body is never returned or logged."
+    "summary": "Probe a submitted AI endpoint, model, vision model and key",
+    "description": "Sends a one-token chat completion to the SUBMITTED base URL, model and key — not to a stored credential and not to a deployment default. That is the whole point: after the destination became something a workspace chooses, a probe of anything else would go green while every real call failed. Always 200; the outcome is in the body, with `field` naming which input to blame. The provider's own response body is never returned or logged. When the text probe passes, the effective vision model (visionModel, or model when blank) is also probed with a one-pixel image and reported under data.vision, including vision_unsupported."
   },
   {
     "operationId": "testResendConnection",

@@ -11,7 +11,7 @@ import { STANDALONE_PROFILE } from '../../../server/lib/deployment-profile';
 vi.mock('drizzle-orm/d1', () => ({ drizzle: vi.fn(() => ({ insert: () => ({ values: async () => {} }) })) }));
 
 const full: AiConfigInput = {
-    aiEnabled: true, aiBaseUrl: 'https://company.example.test/v1', aiModel: 'company-model',
+    aiEnabled: true, aiBaseUrl: 'https://company.example.test/v1', aiModel: 'company-model', aiVisionModel: '',
     courtesyTranslationEnabled: false,
 };
 const NO_FALLBACK = {};
@@ -43,6 +43,11 @@ describe('aiConfigGap', () => {
         expect(aiConfigGap({ ...full, aiModel: '', aiBaseUrl: '' }, NO_FALLBACK, false)).toBeNull();
     });
 
+    it('refuses a vision model typed without the text model or endpoint it inherits from', () => {
+        expect(aiConfigGap({ ...full, aiModel: '', aiBaseUrl: '', aiVisionModel: 'vision-1' }, NO_FALLBACK, false))
+            .toMatchObject({ field: 'aiModel' });
+    });
+
     it('control: switching AI off with incomplete values is not refused', () => {
         expect(aiConfigGap({ ...full, aiEnabled: false, aiModel: '' }, NO_FALLBACK, true)).toBeNull();
     });
@@ -61,6 +66,7 @@ describe('changesOnlyCourtesyTranslation', () => {
         expect(changesOnlyCourtesyTranslation({ ...incomplete, aiModel: 'x' }, incomplete)).toBe(false);
         expect(changesOnlyCourtesyTranslation({ ...incomplete, aiBaseUrl: 'https://y.test/v1' }, incomplete)).toBe(false);
         expect(changesOnlyCourtesyTranslation({ ...incomplete, aiEnabled: false }, incomplete)).toBe(false);
+        expect(changesOnlyCourtesyTranslation({ ...incomplete, aiVisionModel: 'vision-1' }, incomplete)).toBe(false);
     });
 
     it('ignores surrounding whitespace', () => {
@@ -86,7 +92,7 @@ describe('Test connection and a real call agree', () => {
         const svc = buildTenantAiService({
             db: {} as D1Database, profile: STANDALONE_PROFILE, tenantId: 't', tenantKey: 'k', managedKey: null,
             model: '', plan: null, tenantKeyAttested: true, quotaGuard: undefined, aiEnabled: true,
-            tenantBaseUrl: full.aiBaseUrl, tenantModel: full.aiModel, baseUrl: '',
+            tenantBaseUrl: full.aiBaseUrl, tenantModel: full.aiModel, tenantVisionModel: null, baseUrl: '',
         });
         await svc.generateProfessionalComment('note');
 

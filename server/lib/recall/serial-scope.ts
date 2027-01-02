@@ -51,6 +51,24 @@ export interface SerialScope {
      * alone would read as a single window with no pairing to lose.
      */
     statedManufactureWindowCount?: number;
+    /**
+     * Per-model serial scope when the notice states ranges per model row
+     * (Health Canada model tables): normalized model -> that model's own
+     * ranges. The notice-wide fields above are the union across models
+     * and must not decide a unit whose model has its own entry — another
+     * model's range would confirm a unit this model's range excludes.
+     * `unrestricted` per model means its rows state no restriction;
+     * `unparsed` means a stated restriction could not be read.
+     */
+    modelSerialScopes?: Record<string, {
+        ranges: Array<{ from: string; to: string }>;
+        unrestricted: boolean;
+        unparsed: boolean;
+        /** Manufacture windows stated on this model's table rows. */
+        manufactureWindows?: Array<{ from: string; to: string }>;
+        /** A manufacture restriction on this model's rows could not be read. */
+        manufactureUnparsed?: boolean;
+    }>;
     /** The notice says all serial numbers are included: no serial restriction. */
     unrestricted: boolean;
     /** The notice restricts by serial in a form we did not parse: possible, never definite. */
@@ -63,7 +81,8 @@ const MONTHS: Record<string, number> = {
 };
 
 function parseMonthYear(month: string, day: string | undefined, year: string, endOfMonth: boolean): string | null {
-    const m = MONTHS[month.toLowerCase()];
+    const monthKey = month.toLowerCase();
+    const m = Object.hasOwn(MONTHS, monthKey) ? MONTHS[monthKey] : undefined;
     const y = Number(year);
     if (!m || !Number.isInteger(y)) return null;
     const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
@@ -94,7 +113,7 @@ export function extractSerialScope(description: string): SerialScope {
     // otherwise keep only the first prefix and exclude the rest.
     const prefixRangeStarts: string[] = [];
     for (const m of text.matchAll(
-        /serial numbers?\s+(?:beginning with|begin with|starting with|starts with|beginning)\s+(?:prefixes?\s+)?([A-Za-z0-9]{2,6}?)(?:[xX]{2,})?\s+(?:through|to)\s+(?:and\s+including\s+)?([A-Za-z0-9]{2,6}?)(?:[xX]{2,})?\b/gi,
+        /serial(?: numbers?|s)\s+(?:beginning with|begin with|starting with|starts with|beginning)\s+(?:prefixes?\s+)?([A-Za-z0-9]{2,6}?)(?:[xX]{2,})?\s+(?:through|to)\s+(?:and\s+including\s+)?([A-Za-z0-9]{2,6}?)(?:[xX]{2,})?\b/gi,
     )) {
         const from = normalizeModel(m[1]);
         const to = normalizeModel(m[2]);
@@ -117,10 +136,10 @@ export function extractSerialScope(description: string): SerialScope {
     // "serial numbers begin with one of the following two letter
     // combinations: DR, FR, …" / "starts with "HS" and ends with "P"".
     const prefixPatterns = [
-        /serial numbers?\s+(?:beginning with|begin with|starting with|starts with)\s+(?:prefixes?\s+)?([^.]{1,300})/gi,
+        /serial(?: numbers?|s)\s+(?:beginning with|begin with|starting with|starts with)\s+(?:prefixes?\s+)?([^.]{1,300})/gi,
         // "serial numbers beginning 0712, 0801, and 0802" (no "with").
-        /serial numbers?\s+beginning\s+(?=\d)([^.]{1,200})/gi,
-        /serial numbers?[^:.]{0,80}begin with one of the following[^:]{0,60}:\s*([^.]{1,300})/gi,
+        /serial(?: numbers?|s)\s+beginning\s+(?=\d)([^.]{1,200})/gi,
+        /serial(?: numbers?|s)[^:.]{0,80}begin with one of the following[^:]{0,60}:\s*([^.]{1,300})/gi,
         /serial number prefixes?\s*(?:are|:)\s*([^.]{1,200})/gi,
     ];
     for (const pattern of prefixPatterns) {
@@ -131,10 +150,46 @@ export function extractSerialScope(description: string): SerialScope {
             // in that clause are not serial prefixes.
             const segment = m[1].split(/;\s*-\s|\s+and having\b/i)[0];
             for (const token of segment.split(/[,;]|\band\b|\bor\b/i)) {
-                const t = token.trim().replace(/^["“']|["”']$/g, '').split(/\s+/)[0];
+                const cleaned = token.trim().replace(/^["“']|["”']$/g, '');
+                // Worded interval inside the list: "0905 through 0907"
+                // is a prefix range, not the lone prefix 0905.
+                const worded = /^([A-Za-z0-9]{1,6})\s+(?:through|to)\s+([A-Za-z0-9]{1,6})\b/i
+                    .exec(cleaned);
+                const t = worded
+                    ? `${worded[1]}-${worded[2]}` : cleaned.split(/\s+/)[0];
+                // A digit-bearing remainder this token cut would drop
+                // ("0905 0907") must not let parsed prefixes exclude.
+                if (!worded && /\d/.test(cleaned.slice(t.length))) {
+                    scope.unparsedSerialScope = true;
+                }
+                // A range token inside a prefix list ("0905-0907") is
+                // a prefix interval, not a token to drop: dropping it
+                // would let the parsed prefixes exclude covered units.
+                const range = /^([A-Za-z0-9]{1,6})\s*(?:-|–|—)\s*([A-Za-z0-9]{1,6})$/.exec(t);
+                if (range && /\d/.test(range[1]) && /\d/.test(range[2])) {
+                    const from = normalizeModel(range[1]);
+                    const to = normalizeModel(range[2]);
+                    if (from.length === to.length && from <= to
+                        && !isDateCodeToken(from) && !isDateCodeToken(to)) {
+                        scope.serialPrefixRanges ??= [];
+                        if (!scope.serialPrefixRanges.some(
+                            (r) => r.from === from && r.to === to)) {
+                            scope.serialPrefixRanges.push({ from, to });
+                        }
+                    } else {
+                        scope.unparsedSerialScope = true;
+                    }
+                    continue;
+                }
                 if (/^[A-Za-z0-9]{1,6}$/.test(t) && t === t.toUpperCase()) {
                     const normalized = normalizeModel(t);
                     if (!scope.serialPrefixes.includes(normalized)) scope.serialPrefixes.push(normalized);
+                } else if (range || (/^[A-Za-z0-9][A-Za-z0-9-]*$/.test(t)
+                    && /\d/.test(t))) {
+                    // A digit-bearing list token this parser cannot
+                    // represent: the parsed prefixes must not exclude
+                    // units the omitted token may cover.
+                    scope.unparsedSerialScope = true;
                 }
             }
         }

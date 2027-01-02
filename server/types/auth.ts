@@ -71,4 +71,8 @@ export interface AuthVariables {
     /** Set when the request authenticated with a native client's OAuth access token
      *  rather than a session JWT. */
     nativeClient?: boolean;
+    /** MCP grant scopes when the request arrived through the MCP
+     *  identity bridge; absent for ordinary sessions. A read-scoped
+     *  grant must not cause writes a read tool would not declare. */
+    mcpScopes?: string[];
 }

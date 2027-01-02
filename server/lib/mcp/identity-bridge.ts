@@ -7,9 +7,10 @@ import { users } from '../db/schema';
 import { getApiApp } from '../api-app';
 
 /**
- * Maps McpProps to the internal JWT claim set consumed by classifyJwtPayload.
+ * Maps McpProps to the internal JWT claim set. Most keys are consumed
+ * by classifyJwtPayload; custom:mcpScopes is read by jwt-auth instead.
  *
- * Claim keys are pinned to the values classifyJwtPayload reads:
+ * Claim keys are pinned to the values their consumers read:
  *   sub            ← userId
  *   custom:userRole ← role   (primary key; fallback 'role' not emitted)
  *   custom:tenantId ← tenantId
@@ -22,6 +23,7 @@ export function internalJwtPayload(props: McpProps): Record<string, unknown> {
         sub: props.userId,
         'custom:userRole': props.role,
         'custom:tenantId': props.tenantId,
+        'custom:mcpScopes': props.scopes,
         iat: Math.floor(Date.now() / 1000),
     };
 }

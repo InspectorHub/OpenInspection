@@ -1,11 +1,7 @@
 import { drizzle } from 'drizzle-orm/d1';
-import { eq, and } from 'drizzle-orm';
-import { inspections } from '../lib/db/schema';
-import { resolveAddressedResultsRow } from '../lib/inspection/reports';
-import { AppError, ErrorCode, Errors } from '../lib/errors';
+import { Errors } from '../lib/errors';
 import { AI_REFUSAL_REASON } from '../lib/ai/refusal-reason';
-import { devRewrittenComment, devSuggestedComments } from '../lib/ai/dev-mock';
-import type { AiProvider } from '../lib/ai/provider';
+import type { AiImage, AiProvider } from '../lib/ai/provider';
 import { AiUnknownModelError, assertProviderConfigured, unknownModelRefusal } from '../lib/ai/configuration-gap';
 import { checkAiCapability, type AiCredentialPicture } from '../lib/ai/capability-policy';
 import {
@@ -17,10 +13,17 @@ import {
 } from '../lib/ai/prompts';
 import { parseTranslatedSegments } from '../lib/ai/translate-response';
 import { translationSourceTag } from '../lib/ai/translation-source';
-import { defectDigest, NO_DEFECTS_SUMMARY } from '../lib/ai/defect-digest';
 import type { AiProvenanceSink } from '../lib/ai/provenance';
 import type { AiQuotaPreflight } from '../lib/ai/metering';
 import type { AiUsageKind } from '../lib/usage/period';
+import type {
+    NameplatePhotoInput, NameplateReadResult,
+} from '../lib/ai/nameplate-read';
+import { readNameplatesWith } from '../lib/ai/read-nameplates';
+import { generateInspectionSummaryWith } from '../lib/ai/inspection-summary';
+import {
+    rewriteCommentWith, suggestCommentWith, type CommentFeatureDeps,
+} from '../lib/ai/comment-features';
 
 /**
  * The AI-powered features, over whichever backend was resolved for the request.
@@ -104,6 +107,10 @@ export class AIService {
          *  that answered by building one would be a second opinion about which
          *  backend an inspector's text is sent to. */
         private provider?: AiProvider,
+        /** Same BYO credential/endpoint with the optional vision model.
+         *  Absent means nameplate falls back to `provider` (the inherited
+         *  text model), which is also the direct-construction test shape. */
+        private visionProvider?: AiProvider,
     ) {}
 
     private isDevMode(): boolean {
@@ -112,6 +119,26 @@ export class AIService {
 
     private hasApiKey(): boolean {
         return Boolean(this.apiKey) && !this.apiKey.includes('your_api_key');
+    }
+
+    /**
+     * Whether the selected credential can run a call. The resolver only
+     * builds a provider when a credential was selected — the tenant's
+     * own key or a managed one — so a provider present is a credential
+     * present, and a managed deployment must not be refused for lacking
+     * a tenant key. The placeholder key still reads as no credential
+     * (the standalone dev-mock path), and a service constructed without
+     * a provider keeps the direct-construction reading of its key.
+     */
+    private hasSelectedCredential(): boolean {
+        // A managed provider is a selected credential with no tenant
+        // key behind it. A BYO provider is only built from a tenant
+        // key, so the key reading still decides there — an empty key
+        // keeps the standalone dev-mock path reachable.
+        if (this.provider && this.credentials.source === 'managed') {
+            return true;
+        }
+        return this.hasApiKey();
     }
 
     /**
@@ -124,8 +151,8 @@ export class AIService {
      * `[DEV] …` placeholder prose into a real report for someone whose key
      * works fine. A missing provider is refused by `callGemini` itself.
      */
-    private assertConfigured(): void {
-        if (this.provider) assertProviderConfigured(this.provider, this.credentials.source);
+    private assertConfigured(provider = this.provider): void {
+        if (provider) assertProviderConfigured(provider, this.credentials.source);
     }
 
     private getDrizzle() {
@@ -163,6 +190,12 @@ export class AIService {
         prompt: VersionedPrompt<A>,
         args: A,
         kind: AiUsageKind = 'assist',
+        request?: {
+            images?: readonly AiImage[];
+            temperature?: number;
+            maxOutputTokens?: number;
+            provider?: AiProvider;
+        },
     ): Promise<{ text: string; aiCallId: string }> {
         // The capability gate, placed AFTER credential resolution (the source
         // was resolved upstream and handed to the constructor) and BEFORE any
@@ -188,7 +221,7 @@ export class AIService {
 
         // Hoisted from the adapter so a call that cannot possibly run does not
         // first write a provenance row claiming it was made.
-        this.assertConfigured();
+        this.assertConfigured(request?.provider ?? this.provider);
 
         // The allowance, BEFORE the send and before any row claims a call was
         // made. Read-only: the counter moves at `meter.record` below, so a
@@ -214,7 +247,7 @@ export class AIService {
 
         // The adapter the resolver built. NOT one constructed here — see the
         // constructor note; this is the whole point of the seam.
-        const provider = this.provider;
+        const provider = request?.provider ?? this.provider;
         if (!provider) {
             throw Errors.AINotConfigured(
                 'AI is unavailable: no AI provider was resolved for this request.',
@@ -234,7 +267,12 @@ export class AIService {
             endpoint: provider.endpoint, // same instance as `provider`, called on the next line
             model: provider.model, // the model that is sent, not the deployment's
         });
-        const { text } = await provider.complete({ prompt: prompt.render(args) }).catch((err: unknown) => {
+        const completionRequest = {
+            ...(request?.images ? { images: request.images } : {}),
+            ...(request?.temperature !== undefined ? { temperature: request.temperature } : {}),
+            ...(request?.maxOutputTokens !== undefined ? { maxOutputTokens: request.maxOutputTokens } : {}),
+        };
+        const { text } = await provider.complete({ prompt: prompt.render(args), ...completionRequest }).catch((err: unknown) => {
             // The provider does not know whose model it was; this service does.
             throw err instanceof AiUnknownModelError ? unknownModelRefusal(err.model, this.credentials.source) : err;
         });
@@ -260,6 +298,17 @@ export class AIService {
      * there was none. Callers read the null as "there is nothing to review".
      */
 
+    /** Nameplate reading; the body lives in `lib/ai/read-nameplates.ts`. */
+    async readNameplates(
+        photos: readonly NameplatePhotoInput[],
+    ): Promise<NameplateReadResult> {
+        return readNameplatesWith(
+            (prompt, args, kind, request) => this.callGemini(prompt, args, kind, request),
+            this.visionProvider,
+            photos,
+        );
+    }
+
     /**
      * Rewrites a rough note into a professional report comment.
      *
@@ -280,120 +329,36 @@ export class AIService {
         return { segments, aiCallId, source: translationSourceTag(this.provider?.id, this.credentials.source) };
     }
 
-    /**
-     * Generates a high-level summary of defects found in an inspection.
-     */
+    /** Inspection summary; the body lives in `lib/ai/inspection-summary.ts`. */
     async generateInspectionSummary(
         tenantId: string,
         inspectionId: string,
     ): Promise<{ summary: string; aiCallId: string | null }> {
-        const db = this.getDrizzle();
-
-        // 1. Verify ownership and existence — scoped in the WHERE so a
-        // cross-tenant id never returns a row to check.
-        const inspection = await db.select().from(inspections).where(and(eq(inspections.id, inspectionId), eq(inspections.tenantId, tenantId))).get();
-        if (!inspection) {
-            throw new Error('Inspection not found or access denied');
-        }
-
-        // 2. Fetch the primary report's results: an inspection-keyed read
-        // would summarize whichever report row came first.
-        const { row: results } = await resolveAddressedResultsRow(db, tenantId, inspectionId);
-        if (!results) return { summary: NO_DEFECTS_SUMMARY, aiCallId: null };
-
-        // WHICH FIELDS LEAVE THE PROCESS is decided in `lib/ai/defect-digest.ts`,
-        // not inline here — see that module for why the boundary is named.
-        const defects = defectDigest(results.data as Record<string, { status: string; notes?: string }>);
-
-        if (!defects) return { summary: NO_DEFECTS_SUMMARY, aiCallId: null };
-
-        const { text, aiCallId } = await this.callGemini(AI_PROMPTS.inspectionSummary, { defects });
-        return { summary: text, aiCallId };
+        return generateInspectionSummaryWith(
+            (prompt, args) => this.callGemini(prompt, args),
+            this.getDrizzle(), tenantId, inspectionId,
+        );
     }
 
-    /**
-     * Spec 5B P2B — rewrites a single canned/custom comment based on
-     * inspector instructions, given the surrounding inspection context.
-     *
-     * Behavior mirrors `suggestComment`:
-     *  - Throws 503 ServiceUnavailable when GEMINI_API_KEY is not configured.
-     *  - Returns the rewritten string verbatim (trimmed). On Gemini parse
-     *    failure, throws so the UI can show an error toast (no silent
-     *    overwrite of the inspector's existing text).
-     */
+    /** Comment rewrite/suggest; bodies live in `lib/ai/comment-features.ts`. */
     async rewriteComment(
         input: RewriteCommentPromptArgs,
     ): Promise<{ rewritten: string; aiCallId: string | null }> {
-        if (!this.hasApiKey()) {
-            // Dev-mock instead of throwing on a deployment that offers it.
-            if (this.isDevMode()) {
-                return { rewritten: devRewrittenComment(input.originalComment, input.instruction), aiCallId: null };
-            }
-            throw Errors.AINotConfigured(
-                'AI is not configured. Set an API key in Settings → Advanced → AI.',
-                AI_REFUSAL_REASON.NOT_CONFIGURED,
-            );
-        }
-        this.assertConfigured();
-
-        const { text, aiCallId } = await this.callGemini(AI_PROMPTS.rewriteComment, input);
-        // Strip wrapping quotes / markdown the model sometimes adds.
-        return { rewritten: text.replace(/^["'`]+|["'`]+$/g, '').trim(), aiCallId };
+        return rewriteCommentWith(this.commentDeps(), input);
     }
 
-    /**
-     * Suggests 3 professional inspection comments for a specific form item.
-     * Throws 503 ServiceUnavailable when GEMINI_API_KEY is not configured so the
-     * UI can surface a clear "set up your API key" message instead of a silent
-     * empty popover. Runtime Gemini failures still degrade to an empty array.
-     */
     async suggestComment(
         params: SuggestCommentPromptArgs,
     ): Promise<{ suggestions: string[]; aiCallId: string | null }> {
-        if (!this.hasApiKey()) {
-            // Dev-mode mock so local development can exercise the full Suggest
-            // flow without spending anyone's provider allowance.
-            if (this.isDevMode()) {
-                return { suggestions: devSuggestedComments(params.itemName), aiCallId: null };
-            }
-            throw Errors.AINotConfigured(
-                'AI is not configured. Set an API key in Settings → Advanced → AI.',
-                AI_REFUSAL_REASON.NOT_CONFIGURED,
-            );
-        }
-        // Outside the try/catch below on purpose: that catch turns RUNTIME
-        // failures into an empty suggestion list, and a configuration error
-        // must not disappear into "no suggestions today".
-        this.assertConfigured();
+        return suggestCommentWith(this.commentDeps(), params);
+    }
 
-        try {
-            const { text, aiCallId } = await this.callGemini(AI_PROMPTS.suggestComment, params);
-            const match = text.match(/\[[\s\S]*\]/);
-            // An unparseable completion yields nothing to review, so it yields
-            // no id either — see the invariant above. The provenance row for the
-            // call still exists; what does not exist is any text a person could
-            // have reviewed, and this method's contract is about the latter.
-            if (!match) return { suggestions: [], aiCallId: null };
-            return { suggestions: JSON.parse(match[0]) as string[], aiCallId };
-        } catch (err) {
-            // Same rule as `assertConfigured` above, applied to the two
-            // refusals that can only be raised from INSIDE this try: the
-            // capability gate and the allowance pre-flight in `callGemini`. A
-            // runtime model failure degrades to "no suggestions"; a capability
-            // the product does not offer, or an allowance already spent, must
-            // reach the inspector as a refusal — not as an empty popover that
-            // looks like the model had nothing to say. Matched on CODE, so a
-            // third refusal added at the chokepoint has to be listed here
-            // rather than silently inheriting the degrade.
-            // The adapter now raises AI_NOT_CONFIGURED for 401/402/403/429 as
-            // well, which lands here already listed. That is deliberate: a
-            // provider refusing the credentials, or the account behind them, is
-            // not "the model had nothing to say" — and on a workspace's own key
-            // the person who can fix it is the workspace, who sees nothing at
-            // all if this degrades.
-            if (err instanceof AppError
-                && (err.code === ErrorCode.AI_NOT_CONFIGURED || err.code === ErrorCode.QUOTA_EXHAUSTED)) throw err;
-            return { suggestions: [], aiCallId: null };
-        }
+    private commentDeps(): CommentFeatureDeps {
+        return {
+            callGemini: (prompt, args) => this.callGemini(prompt, args),
+            hasSelectedCredential: () => this.hasSelectedCredential(),
+            isDevMode: () => this.isDevMode(),
+            assertConfigured: () => this.assertConfigured(),
+        };
     }
 }

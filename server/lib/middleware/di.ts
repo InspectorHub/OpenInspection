@@ -130,6 +130,7 @@ export async function diMiddleware(c: Context<HonoConfig>, next: Next) {
                         aiEnabled: emailCfg.aiEnabled !== false,
                         tenantBaseUrl: emailCfg.aiBaseUrl ?? null,
                         tenantModel: emailCfg.aiModel ?? null,
+                        tenantVisionModel: emailCfg.aiVisionModel ?? null,
                         // No default: an unset AI_BASE_URL fails closed at the adapter.
                         baseUrl: c.env.AI_BASE_URL ?? '',
                     });

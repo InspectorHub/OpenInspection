@@ -1,126 +1,24 @@
 import { useState, useCallback, useEffect, useRef } from "react";
-import { useStructureDelete, type DeletePending } from "./useStructureDelete";
+import { useStructureDelete } from "./useStructureDelete";
 import {
   addSection, duplicateSection, moveSection, reorderSection, renameSection,
-  addItem, duplicateItem, moveItem, renameItem,
+  addItem, duplicateItem, moveItem, renameItem, addItemAttributes,
+  type AddedItemAttribute,
 } from "../shared/structure-ops";
+import { isIgnored } from "../context";
 import type { Snapshot, ItemType } from "../shared/structure-ops";
-import { useFieldCommand } from "../context";
+import { useLatestWinsCommand } from "./useLatestWinsCommand";
 import { useRestructureSubmit } from "./useRestructureSubmit";
 import { m } from "../i18n";
+import type {
+  AddItemPending, SaveTemplatePending, UseStructureEditOptions,
+  UseStructureEditReturn,
+} from "./use-structure-edit-types";
 
+export type {
+  UseStructureEditOptions, UseStructureEditReturn,
+} from "./use-structure-edit-types";
 
-/** Open "Add item" type-picker state. */
-interface AddItemPending {
-  sectionId: string;
-}
-
-export interface UseStructureEditOptions {
-  /** The inspection the structure edits belong to. */
-  inspectionId: string;
-  /** Raw template snapshot from loaderData (refreshes after each applyStructure revalidation). */
-  rawSnapshot: unknown;
-  /** Whether collaborative editing is active (controls the collab flag on the restructure submit). */
-  collabEditing: boolean;
-  /** Live results map from inspection state (used to compute delete impact). */
-  results: Record<string, unknown>;
-  /** The inspection's source template id (enables "save structure back to template"). */
-  templateId?: string | null;
-  /**
-   * The report being edited, when it is not the inspection's primary one.
-   * Captured into every restructure command at edit time, so a queued edit
-   * still lands on this report if it only executes after navigation away.
-   */
-  reportId?: string | null;
-  /**
-   * Phase U (Batch C2a) — the active per-unit scope. `null`/undefined (default)
-   * = the `_default` common scope, so the delete-impact tally is byte-identical
-   * to before this change. When a unit is active, `itemImpact` reads the finding
-   * under `findingKey(activeUnitId, …)` and never falls back to the ambiguous
-   * bare itemId (two units share an itemId in per-unit mode).
-   */
-  activeUnitId?: string | null;
-  /**
-   * Optimistic display sync — called with the next snapshot on every structural
-   * edit so the editor's section list updates immediately (POST persistence +
-   * shouldRevalidate's POST skip mean the loader never refreshes on its own).
-   */
-  onApply?: (snapshot: Snapshot) => void;
-}
-
-/** Open "save structure to template" modal state. */
-interface SaveTemplatePending {
-  mode: "back" | "new";
-}
-
-export interface UseStructureEditReturn {
-  /** Ref to the live snapshot — ops always read from this. */
-  snapshotRef: React.MutableRefObject<Snapshot>;
-  /** Submit a restructure action with the given next snapshot. */
-  applyStructure: (next: Snapshot) => void;
-  /** Open the "Add section" title prompt. */
-  addSection: () => void;
-  /** Duplicate an existing section by id. */
-  duplicateSection: (id: string) => void;
-  /**
-   * Compute delete impact and open the StructureDeleteModal.
-   * The actual deletion fires only when the user confirms via confirmDelete.
-   */
-  deleteSection: (id: string) => void;
-  /** Move a section up (-1) or down (1). */
-  moveSection: (id: string, dir: -1 | 1) => void;
-  /** Reorder a section via drag-and-drop (move `fromId` to `toId`'s position). */
-  reorderSection: (fromId: string, toId: string) => void;
-  /** Rename a section's title inline. */
-  renameSection: (id: string, title: string) => void;
-  /** Pending delete state — non-null while the StructureDeleteModal is open (section OR item). */
-  deletePending: DeletePending | null;
-  /** Confirm the pending delete and fire the restructure action. */
-  confirmDelete: () => void;
-  /** Cancel the pending delete (close the modal without deleting). */
-  cancelDelete: () => void;
-  /** Whether the "Add section" title prompt is open. */
-  addSectionPromptOpen: boolean;
-  /** Current value of the add-section title input. */
-  addSectionTitle: string;
-  /** Open the "Add section" title prompt (resets the title). */
-  openAddSectionPrompt: () => void;
-  /** Close the "Add section" title prompt without adding. */
-  closeAddSectionPrompt: () => void;
-  /** Controlled setter for the add-section title input. */
-  setAddSectionTitle: (value: string) => void;
-  /** Confirm the "Add section" prompt — adds the section and closes the prompt. */
-  submitAddSection: () => void;
-  /** Duplicate an item within a section. */
-  duplicateItem: (sectionId: string, itemId: string) => void;
-  /** Compute item delete impact and open the StructureDeleteModal. */
-  deleteItem: (sectionId: string, itemId: string) => void;
-  /** Move an item up (-1) or down (1) within its section. */
-  moveItem: (sectionId: string, itemId: string, dir: -1 | 1) => void;
-  /** Rename an item's label inline. */
-  renameItem: (sectionId: string, itemId: string, label: string) => void;
-  /** Pending "Add item" type-picker state — non-null while the AddItemTypeModal is open. */
-  addItemPending: AddItemPending | null;
-  /** Open the "Add item" type-picker for a section. */
-  openAddItemPrompt: (sectionId: string) => void;
-  /** Close the "Add item" type-picker without adding. */
-  closeAddItemPrompt: () => void;
-  /** Confirm the "Add item" prompt — adds the item (label+type) and closes the prompt. */
-  submitAddItem: (label: string, type: ItemType) => void;
-  /** Whether the inspection has a source template (enables "Save → template"). */
-  canSaveBack: boolean;
-  /** Pending save-to-template modal state — non-null while the modal is open. */
-  saveTemplatePending: SaveTemplatePending | null;
-  /** Open the save-to-template modal in 'back' (update source) or 'new' (fork) mode. */
-  openSaveTemplate: (mode: "back" | "new") => void;
-  /** Close the save-to-template modal without saving. */
-  closeSaveTemplate: () => void;
-  /** Controlled name input for the 'new' template mode. */
-  saveTemplateName: string;
-  setSaveTemplateName: (value: string) => void;
-  /** Confirm the save-to-template modal — submits the action and closes. */
-  submitSaveTemplate: () => void;
-}
 
 /**
  * D8 — structural section editing wiring.
@@ -146,14 +44,54 @@ export function useStructureEdit({
   // TemplateSchemaV2 object. Updated when loaderData refreshes after each
   // applyStructure revalidation.
   const snapshotRef = useRef<Snapshot>(rawSnapshot as Snapshot);
+  // The last snapshot the server acknowledged. The optimistic ref can
+  // run ahead of it after a failed write; a retry must submit again
+  // instead of reading its own optimism as already-saved.
+  const acknowledgedRef = useRef<Snapshot>(rawSnapshot as Snapshot);
+  const applySeqRef = useRef(0);
   useEffect(() => {
     snapshotRef.current = rawSnapshot as Snapshot;
+    acknowledgedRef.current = rawSnapshot as Snapshot;
   }, [rawSnapshot]);
 
   // Restructure replaces the whole snapshot, so the NEWEST must win (one in flight, only the newest queued).
   // Saving to a template is a separate one-shot write on its own channel: neither cancels the other.
   const submitRestructure = useRestructureSubmit(inspectionId);
-  const { run: saveTemplate } = useFieldCommand(inspectionId);
+  // Template saves are whole-snapshot writes too: newest wins on their own
+  // channel; an awaited save resolves with the final result, never ignored.
+  // Back and new are separate channels: a queued back-save must never
+  // be superseded by a new-template fork (or the reverse), and an
+  // awaited caller resolves from its own mode's result.
+  const { submit: saveTemplateBack } = useLatestWinsCommand(inspectionId);
+  const { submit: saveTemplateNew } = useLatestWinsCommand(inspectionId);
+  // Additive template saves get their own channel AND a serial chain:
+  // each payload carries only its own definitions, so latest-wins
+  // replacement would silently drop a queued addition, and a manual
+  // whole-snapshot save must not supersede one either.
+  const { submit: saveTemplateAdditive } = useLatestWinsCommand(inspectionId);
+  const templateSaveChainRef = useRef<Promise<unknown>>(Promise.resolve());
+  const templateSaveBusyRef = useRef(0);
+  // Serial template writes; an idle chain dispatches synchronously
+  // so a lone save is on the wire in the same frame as before.
+  const enqueueTemplateSave = useCallback(
+    <T,>(task: () => Promise<T>): Promise<T> => {
+      templateSaveBusyRef.current += 1;
+      const run = templateSaveBusyRef.current === 1
+        ? task()
+        : templateSaveChainRef.current.then(task, task);
+      templateSaveChainRef.current = run.then(
+        () => { templateSaveBusyRef.current -= 1; },
+        () => { templateSaveBusyRef.current -= 1; },
+      );
+      return run;
+    }, []);
+  // Additive definitions whose template save failed, retained for the
+  // next add-attributes attempt: the item definition may already be
+  // persisted, and losing the pending template half would strand it.
+  const pendingAdditiveRef = useRef<Array<{
+    scope: string; sectionId: string; itemId: string;
+    attributes: AddedItemAttribute[];
+  }>>([]);
 
   // Kept in a ref so applyStructure's identity is stable even though the caller
   // passes a fresh onApply closure each render.
@@ -161,7 +99,7 @@ export function useStructureEdit({
   onApplyRef.current = onApply;
 
   const applyStructure = useCallback(
-    (next: Snapshot) => {
+    async (next: Snapshot): Promise<boolean> => {
       // Optimistic display refresh (see UseStructureEditOptions.onApply).
       onApplyRef.current?.(next);
       // Advance the ref optimistically so a second structural op fired before
@@ -171,10 +109,20 @@ export function useStructureEdit({
       // recompute from the pre-first-op snapshot and silently drop the first.
       // The rawSnapshot effect reconciles back to server truth on revalidation.
       snapshotRef.current = next;
-      void submitRestructure({
+      const seq = ++applySeqRef.current;
+      const result = await submitRestructure({
         type: "restructure", snapshot: next, collab: collabEditing,
         ...(reportId ? { reportId } : {}),
-      });
+      }, { awaitFinal: true });
+      // Superseded resolves with the final write's result, so true means
+      // the document (this edit composed in) landed; ignored = abandoned.
+      const landed = !isIgnored(result) && result.ok;
+      // Only the newest apply may move the acknowledged snapshot: an
+      // older awaitFinal caller resuming late must not rewind it.
+      if (landed && seq === applySeqRef.current) {
+        acknowledgedRef.current = next;
+      }
+      return landed;
     },
     [submitRestructure, collabEditing, reportId],
   );
@@ -281,6 +229,92 @@ export function useStructureEdit({
     [addItemPending, applyStructure],
   );
 
+  const handleAddItemAttributes = useCallback(
+    async (
+      sectionId: string,
+      itemId: string,
+      names: readonly string[],
+      addToTemplate: boolean,
+    ): Promise<AddedItemAttribute[] | null> => {
+      const added = addItemAttributes(snapshotRef.current, sectionId, itemId, names);
+      if (!added) return null;
+      // Submit when the snapshot changed OR when the optimistic ref
+      // holds definitions the server never acknowledged (a failed
+      // earlier attempt): the retry must persist them, not skip.
+      if (added.snapshot !== acknowledgedRef.current) {
+        const landed = await applyStructure(added.snapshot);
+        if (!landed) return null;
+      }
+      if (addToTemplate) {
+        if (!templateId) return null;
+        // Scope and snapshot are captured now: a queued task that
+        // runs after the editor moves to another inspection/template
+        // must still write to the destination it was confirmed for,
+        // and retained failures from another scope never ride along.
+        const scope = JSON.stringify([inspectionId, templateId]);
+        const snapshotAtCall = snapshotRef.current;
+        const current = { scope, sectionId, itemId, attributes: added.attributes };
+        const task = async (): Promise<boolean> => {
+          // Retry retained failures together with this addition,
+          // merged per item so a retry of the same definitions is
+          // one save, not a duplicate.
+          const groups = new Map<string, {
+            scope: string; sectionId: string; itemId: string;
+            attributes: AddedItemAttribute[];
+          }>();
+          for (const group of [...pendingAdditiveRef.current.filter(
+            (held) => held.scope === scope),
+            ...(current.attributes.length > 0 ? [current] : [])]) {
+            const key = JSON.stringify([group.sectionId, group.itemId]);
+            const held = groups.get(key) ?? {
+              scope, sectionId: group.sectionId, itemId: group.itemId,
+              attributes: [],
+            };
+            for (const attribute of group.attributes) {
+              // Same id, newer definition wins: a retry may carry
+              // corrected options for a definition that failed before.
+              const at = held.attributes.findIndex((a) => a.id === attribute.id);
+              if (at >= 0) held.attributes[at] = attribute;
+              else held.attributes.push(attribute);
+            }
+            groups.set(key, held);
+          }
+          let allLanded = true;
+          for (const group of groups.values()) {
+            const saved = await saveTemplateAdditive({
+              type: "save-structure-template", mode: "back",
+              snapshot: snapshotAtCall, templateId,
+              additive: {
+                sectionId: group.sectionId, itemId: group.itemId,
+                attributes: group.attributes,
+              },
+            }, { awaitFinal: true });
+            if (isIgnored(saved) || !saved.ok) {
+              allLanded = false;
+              if (!pendingAdditiveRef.current.some((held) =>
+                held.scope === scope && held.sectionId === group.sectionId && held.itemId === group.itemId)) {
+                pendingAdditiveRef.current.push(group);
+              } else {
+                pendingAdditiveRef.current = pendingAdditiveRef.current.map((held) =>
+                  held.scope === scope && held.sectionId === group.sectionId && held.itemId === group.itemId
+                    ? group : held);
+              }
+            } else {
+              pendingAdditiveRef.current = pendingAdditiveRef.current.filter((held) =>
+                !(held.scope === scope && held.sectionId === group.sectionId && held.itemId === group.itemId));
+            }
+          }
+          return allLanded;
+        };
+        // Serial: B and C confirmed while A is in flight queue behind
+        // it in order; none replaces another.
+        if (!(await enqueueTemplateSave(task))) return null;
+      }
+      return added.attributes;
+    },
+    [applyStructure, enqueueTemplateSave, inspectionId, saveTemplateAdditive, templateId],
+  );
+
   // ── Save structure → template / as new template ─────────────────────────────
   const [saveTemplatePending, setSaveTemplatePending] = useState<SaveTemplatePending | null>(null);
   const [saveTemplateName, setSaveTemplateName] = useState("");
@@ -299,17 +333,24 @@ export function useStructureEdit({
     setSaveTemplatePending(null);
     if (!pending) return;
     const snapshot = snapshotRef.current;
-    void saveTemplate(
-      pending.mode === "new"
-        ? {
-            type: "save-structure-template",
-            mode: "new",
-            snapshot,
-            name: saveTemplateName.trim() || m.helper_structure_custom_template_default(),
-          }
-        : { type: "save-structure-template", mode: "back", snapshot, templateId: templateId ?? "" },
-    );
-  }, [saveTemplatePending, saveTemplateName, templateId, saveTemplate]);
+    if (pending.mode === "new") {
+      void saveTemplateNew({
+        type: "save-structure-template",
+        mode: "new",
+        snapshot,
+        name: saveTemplateName.trim() || m.helper_structure_custom_template_default(),
+      });
+    } else {
+      // Serialized with additive saves on the same chain: a manual
+      // whole-snapshot back-save and an additive merge both rewrite
+      // the template, so running them concurrently lets whichever
+      // lands second restore the other's stale state.
+      const task = () => saveTemplateBack({
+        type: "save-structure-template", mode: "back", snapshot, templateId: templateId ?? "",
+      });
+      void enqueueTemplateSave(task);
+    }
+  }, [saveTemplatePending, saveTemplateName, templateId, saveTemplateBack, saveTemplateNew, enqueueTemplateSave]);
 
   return {
     snapshotRef,
@@ -338,6 +379,7 @@ export function useStructureEdit({
     openAddItemPrompt,
     closeAddItemPrompt,
     submitAddItem,
+    addItemAttributes: handleAddItemAttributes,
     // save-to-template
     canSaveBack: Boolean(templateId),
     saveTemplatePending,

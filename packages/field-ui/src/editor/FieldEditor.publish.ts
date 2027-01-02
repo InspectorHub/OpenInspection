@@ -98,7 +98,11 @@ export function useEditorPublish(ctx: {
    // soft gate: they warn, they never block, and "Publish anyway" (the
    // gate's onProceed) publishes past them.
    const summaryPending = readiness?.summaryCheck?.pending.length ?? 0;
-   if (readiness && (!readiness.ready || (readiness.warningDefects?.length ?? 0) > 0 || summaryPending > 0)) {
+   // Equipment recall readiness rides the same soft gate: unchecked
+   // equipment and duplicate serials prompt, they never block.
+   const recallPrompt = (readiness?.recallCheck?.unchecked.length ?? 0)
+    + (readiness?.recallCheck?.duplicateSerials.length ?? 0);
+   if (readiness && (!readiness.ready || (readiness.warningDefects?.length ?? 0) > 0 || summaryPending > 0 || recallPrompt > 0)) {
     setPublishReadiness(readiness);
     setShowPublishGate(true);
     return;

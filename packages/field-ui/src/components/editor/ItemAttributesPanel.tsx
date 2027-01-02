@@ -59,16 +59,20 @@ export function ItemAttributesPanel({ itemId, attributes, values, onChange }: It
         <div className="mb-3 grid grid-cols-12 gap-2 text-[11px]">
             {attributes.map(attr => {
                 const v = values[attr.id];
-                const key = `${itemId}:${attr.id}`;
+                const key = JSON.stringify([itemId, attr.id]);
+                // Length-prefixed so (a-b, c) and (a, b-c) cannot
+                // mint the same DOM id for two different inputs.
+                const inputId = `attr-${itemId.length}-${itemId}-${attr.id}`;
                 if (attr.type === 'number') {
                     return (
                         <div key={key} className="col-span-6 md:col-span-3">
-                            <label className="block font-bold uppercase tracking-[0.1em] text-ih-fg-3 mb-0.5">
+                            <label htmlFor={inputId} className="block font-bold uppercase tracking-[0.1em] text-ih-fg-3 mb-0.5">
                                 {attr.name}{attr.unit ? ` (${attr.unit})` : ''}
                             </label>
                             <input
+                                id={inputId}
                                 type="number"
-                                value={typeof v === 'number' ? v : ''}
+                                value={typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v)) ? Number(v) : ''}
                                 onChange={e => onChange(itemId, attr.id, e.target.value === '' ? null : Number(e.target.value))}
                                 className="w-full px-2 py-1 rounded border border-ih-border bg-ih-bg-app text-ih-fg-1"
                             />
@@ -78,8 +82,9 @@ export function ItemAttributesPanel({ itemId, attributes, values, onChange }: It
                 if (attr.type === 'select') {
                     return (
                         <div key={key} className="col-span-6 md:col-span-3">
-                            <label className="block font-bold uppercase tracking-[0.1em] text-ih-fg-3 mb-0.5">{attr.name}</label>
+                            <label htmlFor={inputId} className="block font-bold uppercase tracking-[0.1em] text-ih-fg-3 mb-0.5">{attr.name}</label>
                             <select
+                                id={inputId}
                                 value={typeof v === 'string' ? v : ''}
                                 onChange={e => onChange(itemId, attr.id, e.target.value || null)}
                                 className="w-full px-2 py-1 rounded border border-ih-border bg-ih-bg-app text-ih-fg-1"
@@ -100,22 +105,24 @@ export function ItemAttributesPanel({ itemId, attributes, values, onChange }: It
                     return (
                         <div key={key} className="col-span-6 md:col-span-3 flex items-center gap-2">
                             <input
+                                id={inputId}
                                 type="checkbox"
                                 checked={v === true}
                                 onChange={e => onChange(itemId, attr.id, e.target.checked)}
                                 className="w-4 h-4 rounded border-ih-border-strong text-ih-primary focus:ring-ih-primary/30"
                             />
-                            <label className="text-[11px] font-bold uppercase tracking-[0.1em] text-ih-fg-3">{attr.name}</label>
+                            <label htmlFor={inputId} className="text-[11px] font-bold uppercase tracking-[0.1em] text-ih-fg-3">{attr.name}</label>
                         </div>
                     );
                 }
                 if (attr.type === 'date') {
                     return (
                         <div key={key} className="col-span-6 md:col-span-3">
-                            <label className="block font-bold uppercase tracking-[0.1em] text-ih-fg-3 mb-0.5">{attr.name}</label>
+                            <label htmlFor={inputId} className="block font-bold uppercase tracking-[0.1em] text-ih-fg-3 mb-0.5">{attr.name}</label>
                             {/* IA-88 ⑥ — see FiltersDrawer: the native picker
                                 reads `lang` off the control, not off `<html>`. */}
                             <input
+                                id={inputId}
                                 type="date"
                                 lang="en"
                                 value={typeof v === 'string' ? v : ''}
@@ -178,10 +185,11 @@ export function ItemAttributesPanel({ itemId, attributes, values, onChange }: It
                 // text / fallback
                 return (
                     <div key={key} className="col-span-6 md:col-span-3">
-                        <label className="block font-bold uppercase tracking-[0.1em] text-ih-fg-3 mb-0.5">{attr.name}</label>
+                        <label htmlFor={inputId} className="block font-bold uppercase tracking-[0.1em] text-ih-fg-3 mb-0.5">{attr.name}</label>
                         <input
+                            id={inputId}
                             type="text"
-                            value={typeof v === 'string' ? v : ''}
+                            value={typeof v === 'string' ? v : typeof v === 'number' ? String(v) : ''}
                             onChange={e => onChange(itemId, attr.id, e.target.value || null)}
                             {...(attr.id === serialAttributeId
                                 ? { autoCapitalize: 'characters', autoCorrect: 'off', spellCheck: false }

@@ -8,7 +8,7 @@ import { describe, it, expect } from 'vitest';
 import { extractRecall, extractModels, extractSerialScope, type CpscRecord } from '../../../server/lib/recall/extract';
 import {
     normalizeModel, normalizeBrand, manufacturerAliases, equipmentTypesFor,
-    titleBrandAliases, normalizeEquipmentType,
+    titleBrandAliases, normalizeEquipmentType, normalizeFuels, noticeFuels,
 } from '../../../server/lib/recall/normalize';
 import { parseCpscText, buildCpscUrl } from '../../../server/lib/recall/cpsc';
 
@@ -26,6 +26,32 @@ function record(overrides: Partial<CpscRecord>): CpscRecord {
 }
 
 describe('normalization', () => {
+    it('electrical specs and ignition are not alternative fuels', () => {
+        expect(normalizeFuels('Natural Gas / 120V')).toEqual(['natural_gas']);
+        expect(normalizeFuels('Natural Gas and electric ignition'))
+            .toEqual(['natural_gas']);
+        expect(normalizeFuels('Natural Gas / Propane with electric ignition').sort())
+            .toEqual(['natural_gas', 'propane']);
+        expect(normalizeFuels('Gas and Electric').sort())
+            .toEqual(['electric', 'gas']);
+        expect(noticeFuels(
+            'Acme Recalls Gas Water Heaters with Electric Ignition', [],
+        )).toEqual(['gas']);
+    });
+
+    it('a prefix range inside a prefix list is kept as an interval', () => {
+        const scope = extractSerialScope(
+            'Only serials beginning with 0903, 0904 and 0905-0907 are recalled.',
+        );
+        expect(scope.serialPrefixes).toEqual(['0903', '0904']);
+        expect(scope.serialPrefixRanges).toEqual([{ from: '0905', to: '0907' }]);
+        expect(scope.unparsedSerialScope).toBe(false);
+        const worded = extractSerialScope(
+            'Serial numbers beginning with prefixes AB, 0905 through 0907 are included.',
+        );
+        expect(worded.serialPrefixes).toEqual(['AB']);
+        expect(worded.serialPrefixRanges).toEqual([{ from: '0905', to: '0907' }]);
+    });
     it('model normalization strips separators and case, keeps the suffix', () => {
         expect(normalizeModel('jp3030-dj4bb')).toBe('JP3030DJ4BB');
         expect(normalizeModel('JP3030 DJ4BB')).toBe('JP3030DJ4BB');

@@ -1,0 +1,1 @@
+ALTER TABLE `tenant_ai_configs` ADD `vision_model` text;

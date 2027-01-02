@@ -113,6 +113,9 @@ export const SET_READS: Record<string, Entry> = {
     'POST /api/admin/agreement-requests/:id/inspector-sign': E('handler-assert', 'the envelope must belong to a visible inspection (404 otherwise)'),
 
     'POST /api/ai/auto-summary': E('handler-assert', 'the summary is built from the inspection whose id the body names, which must be visible (404 otherwise)'),
+    // The inspection id rides in the query string, so the route-table layer cannot see it;
+    // declared here so the rule is on record anyway.
+    'GET /api/equipment/recall-readiness': E('handler-assert', 'the equipment items come from the inspection whose id the query names, which must be visible (404 otherwise)'),
 
     // Exports and company-level reads that are owner/manager only.
     'GET /api/data/export/inspections': E('admin-only', 'requireRole(owner, manager)'),
@@ -159,6 +162,7 @@ export const API_FILE_CLASSIFICATION: Record<string, Entry> = {
     'server/api/calendar-items.ts': E('scoped-service', 'the feed is cut to the visible set; another person needs scheduleOthers; the dispatch board is capability-gated'),
     'server/api/invoices.ts': E('scoped-service', 'the list is cut to visible inspections; mutations are owner/manager'),
     'server/api/metrics.ts': E('scoped-service', 'a restricted caller gets the own-row view'),
+    'server/api/equipment.ts': E('handler-assert', 'recall-readiness asserts the named inspection is visible (404 otherwise); recall-check records check metadata only for a visible inspection, and the library match itself reads no inspection rows'),
     'server/api/ics.ts': E('self-only', 'a token resolves to one user and that user own roster'),
     // (server/api/sms.ts was classified here on main; the split moved its only
     // inspection-table import into ./sms/admin-routes.ts, classified above.)

@@ -15,7 +15,10 @@ import {
     CommentEditResponseSchema,
     AiContentReviewSchema,
     AiContentReviewResponseSchema,
+    NameplateReadSchema,
+    NameplateReadResponseSchema,
 } from '../lib/validations/ai.schema';
+import { resolveNameplatePhotos } from '../lib/media/nameplate-photos';
 import { recordContentReview } from '../lib/ai/content-review';
 import { Errors } from '../lib/errors';
 import { requireVisibleInspection, resolveInspectionScope } from '../lib/inspection/visibility';
@@ -184,6 +187,36 @@ const contentReviewRoute = createRoute(withMcpMetadata({
     description: "Record that a named user reviewed the output of one AI call attached to one artifact. Idempotent on (person, artifact, call): a retry is a no-op, and a second REVIEWER is a second row rather than a duplicate. Requires the editReports capability; office staff never have it.",
 }, { scopes: ['write'], tier: 'extended', capability: 'editReports' }));
 
+
+/**
+ * POST /api/ai/nameplate-read
+ *
+ * Transcribe equipment data plates from photos already stored on the
+ * inspection. Bring-your-own-key only: the capability gate inside the AI
+ * service refuses the managed source for this classification, so photos
+ * only ever go to the provider the workspace chose and attested.
+ * Nothing is written — the answer is a transcription the inspector
+ * confirms field by field.
+ */
+const nameplateReadRoute = createRoute(withMcpMetadata({
+    method: 'post',
+    path: '/nameplate-read',
+    tags: ["ai"],
+    summary: 'Read equipment nameplates from photos',
+    middleware: [requireRole('owner', 'manager', 'inspector'), requireCapability('editReports')] as const,
+    request: {
+        body: { content: { 'application/json': { schema: NameplateReadSchema } } },
+    },
+    responses: {
+        200: {
+            content: { 'application/json': { schema: NameplateReadResponseSchema } },
+            description: 'Plate transcriptions, or why none could be read',
+        },
+    },
+    operationId: "createAiNameplateRead",
+    description: "Transcribe equipment data plates from up to eight photos already stored on the named inspection (photo keys must sit in that inspection folder under the caller tenant; bytes are resolved server-side and never travel from the client). Runs only on the workspace's own attested AI key — the managed AI source is refused for photo transcription — and the call is provenance-recorded and metered and provenance-recorded independently as nameplate work. Returns one transcription per physical plate (brand, model, serial with uncertain characters, printed manufacture date, other printed ratings) for human confirmation; nothing is saved to the inspection. When no plate is readable, the model cannot accept photos, or the answer is unreadable, ok is false with a typed reason and a sentence to show instead of an error; vision_unsupported means degrade to manual entry. Fails when AI is not configured on the workspace key. Open to owners, managers and inspectors who can edit reports. Requires the editReports capability, which office staff never have."
+}, { scopes: ['write'], tier: 'extended', capability: 'editReports' }));
+
 const app = createApiRouter();
 app.openapi(commentAssistRoute, async (c) => {
     const { text, context } = c.req.valid('json');
@@ -254,6 +287,35 @@ app.openapi(contentReviewRoute, async (c) => {
     return c.json({ success: true, data: { reviewed: true as const } }, 200);
 });
 
+
+app.openapi(nameplateReadRoute, async (c) => {
+    await checkRateLimit(c, 'ai-nameplate-read');
+    const input = c.req.valid('json');
+    const tenantId = c.get('tenantId');
+    // The inspection must be visible to the caller before any photo byte
+    // is read; the key-scope check in the resolver is the second lock.
+    await requireVisibleInspection(
+        getDrizzle(c), await resolveInspectionScope(c), tenantId, input.inspectionId,
+    );
+    const resolved = await resolveNameplatePhotos(
+        c.env.PHOTOS, tenantId, input.inspectionId, input.photoKeys,
+    );
+    const readAt = new Date().toISOString();
+    if (!resolved.ok) {
+        return c.json({
+            success: true as const,
+            data: { ok: false, plates: [], error: resolved.error, reason: 'failed' as const, readAt, aiCallId: null },
+        }, 200);
+    }
+    const result = await c.var.services.ai.readNameplates(resolved.photos);
+    return c.json({
+        success: true as const,
+        data: result.ok
+            ? { ok: true, plates: result.plates, error: null, reason: null, readAt, aiCallId: result.aiCallId }
+            : { ok: false, plates: [], error: result.message, reason: result.reason, readAt, aiCallId: result.aiCallId },
+    }, 200);
+});
+
 /** Registration order. Drives `AiApi`; a test pins it to what `app` really registered. */
 export const aiRouteConfigs = [
     commentAssistRoute,
@@ -261,6 +323,7 @@ export const aiRouteConfigs = [
     commentEditRoute,
     suggestCommentRoute,
     contentReviewRoute,
+    nameplateReadRoute,
 ] as const;
 
 export type AiApi = ApiOf<typeof aiRouteConfigs>;

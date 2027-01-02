@@ -8,19 +8,15 @@
  * NO React, NO DB imports — this module may run in any JS environment.
  */
 
-import type {
-    ItemType,
-    ItemTabs,
-    ItemOptions,
-    CannedInfoComment,
-    CannedDefect,
-} from './template-schema';
+import type { ItemType } from './template-schema';
 import {
     subtreeOf, deleteSubtree, duplicateSubtree, moveSubtreeAmongSiblings,
     reorderSubtree, remapParentIds,
 } from './template-hierarchy';
 
 export type { ItemType };
+export { newId, buildNewItem } from './structure-new-item';
+import { newId, buildNewItem } from './structure-new-item';
 
 // ---------------------------------------------------------------------------
 // Loose structural types (mirrors TemplateSchemaV2 but with index signatures
@@ -79,47 +75,6 @@ const ITEM_KEYS = new Set<string>([
     // an item on site.
     'parentId',
 ]);
-
-// ---------------------------------------------------------------------------
-// newId
-// ---------------------------------------------------------------------------
-
-/** Returns a stable, prefixed UUID string. */
-export function newId(prefix: 'sec' | 'item'): string {
-    return `${prefix}_${crypto.randomUUID()}`;
-}
-
-// ---------------------------------------------------------------------------
-// buildNewItem
-// ---------------------------------------------------------------------------
-
-/**
- * Returns a minimal valid item for the given type.
- *
- * - `rich` → includes `ratingOptions: []` + empty `tabs` (three buckets).
- * - `select` / `multi_select` → includes `options: { choices: [] }`.
- * - all others → just `{ id, label, type }`.
- */
-export function buildNewItem(label: string, type: ItemType): Item {
-    const id = newId('item');
-
-    if (type === 'rich') {
-        const tabs: ItemTabs = {
-            information: [] as CannedInfoComment[],
-            limitations: [] as CannedInfoComment[],
-            defects: [] as CannedDefect[],
-        };
-        return { id, label, type, ratingOptions: [] as string[], tabs } satisfies Item;
-    }
-
-    if (type === 'select' || type === 'multi_select') {
-        const options: ItemOptions = { choices: [] };
-        return { id, label, type, options } satisfies Item;
-    }
-
-    // boolean, text, textarea, number, date, photo_only — minimal
-    return { id, label, type } satisfies Item;
-}
 
 // ---------------------------------------------------------------------------
 // stripRuntimeKeys
@@ -264,7 +219,7 @@ export function renameSection(snapshot: Snapshot, sectionId: string, title: stri
 // ---------------------------------------------------------------------------
 
 /** Rewrites one section's items; every item mutator below is this plus a tree op. */
-function mapItems(
+export function mapItems(
     snapshot: Snapshot,
     sectionId: string,
     fn: (items: Item[]) => Item[],
@@ -395,3 +350,7 @@ export function renameItem(
     });
     return stripRuntimeKeys({ ...snapshot, sections });
 }
+
+export {
+    attributeIdForName, addItemAttributes, type AddedItemAttribute,
+} from './structure-attributes';

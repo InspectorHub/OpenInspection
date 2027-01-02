@@ -57,6 +57,55 @@
       "when": 1798821283085,
       "tag": "0008_marketplace_library_description",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1798871408999,
+      "tag": "0009_recall_match_feedback",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1798874658597,
+      "tag": "0010_nameplate_phase3",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1798876032375,
+      "tag": "0011_ai_vision_model",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1798882992427,
+      "tag": "0012_recall_tenant_export_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1798888157870,
+      "tag": "0013_recall_group_identity",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1798891802781,
+      "tag": "0014_recall_check_report_identity",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "6",
+      "when": 1798897447100,
+      "tag": "0015_recall_monitor_report_identity",
+      "breakpoints": true
     }
   ]
 }

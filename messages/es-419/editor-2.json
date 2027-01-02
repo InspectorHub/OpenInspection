@@ -242,6 +242,15 @@
   "editor_gate_summary_title_other": "Revisión del resumen — {count} ítems necesitan notas",
   "editor_gate_summary_ignored": "Más {count} ignorados",
   "editor_gate_summary_nc": "Carolina del Norte — G.S. 143-151.58(a1)",
+  "editor_gate_recall_title_one": "Revisión de retiros — {count} equipo sin revisar",
+  "editor_gate_recall_title_other": "Revisión de retiros — {count} equipos sin revisar",
+  "editor_gate_recall_banner": "Revisión de retiros de equipos — no bloquea la publicación",
+  "editor_gate_recall_unchecked_one": "{count} equipo de un total de {total} no se ha revisado por retiros desde que se registró su marca, modelo o serie.",
+  "editor_gate_recall_unchecked_other": "{count} de {total} equipos no se han revisado por retiros desde que se registró su marca, modelo o serie.",
+  "editor_gate_recall_never_checked": "Aún sin revisar",
+  "editor_gate_recall_input_changed": "Cambió desde la última revisión",
+  "editor_gate_recall_duplicate_one": "La serie {serial} está registrada en {count} ítem — verifique que no se haya copiado entre unidades.",
+  "editor_gate_recall_duplicate_other": "La serie {serial} está registrada en {count} ítems — verifique que no se haya copiado entre unidades.",
   "editor_publish_title": "Publicar el informe",
   "editor_publish_publishing": "Publicando…",
   "editor_publish_cooling_notice": "Su empresa tiene menos de un día, así que le pediremos confirmar que es una persona antes de enviar el correo del informe al cliente. Esto aplica hasta el {unlockAt}. El informe se publica ahora.",
@@ -313,5 +322,7 @@
   "editor_limitation_reason_not_in_service": "Fuera de servicio",
   "editor_limitation_reason_weather": "Condiciones climáticas",
   "editor_limitation_reason_belongings": "Pertenencias almacenadas obstruyen el paso",
-  "editor_limitation_reason_unsafe": "Acceso inseguro"
+  "editor_limitation_reason_unsafe": "Acceso inseguro",
+  "editor_gate_recall_title_duplicate": "Revisión de retiros: número de serie duplicado registrado",
+  "editor_gate_recall_input_changed_last": "Cambió desde la última revisión el {date}"
 }

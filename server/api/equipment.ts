@@ -1,23 +1,42 @@
 /**
- * Equipment recall check — POST /api/equipment/recall-check.
+ * Equipment recall endpoints.
  *
- * Read-only despite the POST (the nameplate fields travel in the body, not
- * a query string that would land in logs). Matching runs against the local
- * library (server/lib/recall/match.ts); nothing is written and no tenant
- * data is read — the tenant comes from the JWT for authentication, and the
- * answer is the same for every workspace because the library is public
- * reference data.
+ * POST /api/equipment/recall-check — read-only matching against the local
+ * library (CPSC + Health Canada). The nameplate fields travel in the body,
+ * not a query string that would land in logs. When the caller names the
+ * inspection item the equipment sits on, check METADATA is recorded
+ * (tier, data date, input hash) for publish readiness — the conclusion
+ * itself is never stored.
+ *
+ * POST /api/equipment/recall-feedback — inspector feedback that a raised
+ * notice does not apply; tenant-local, aggregated for admins.
+ *
+ * GET /api/equipment/recall-readiness?inspectionId= — which recorded
+ * equipment items were not (re)checked, plus duplicate serials across
+ * items. Prompt material for publish, never a publish block.
  */
 import { createRoute } from '@hono/zod-openapi';
+import { and, eq } from 'drizzle-orm';
 import { createApiRouter } from '../lib/openapi-router';
 import type { ApiOf } from '../lib/api-schema';
 import { requireRole } from '../lib/middleware/rbac';
-import { getDrizzle } from '../lib/route-helpers';
+import { getDrizzle, getTenantId } from '../lib/route-helpers';
 import { withMcpMetadata } from '../lib/route-metadata-standards';
 import {
     RecallCheckRequestSchema, RecallCheckResponseSchema,
+    RecallFeedbackRequestSchema, RecallFeedbackResponseSchema,
+    RecallReadinessQuerySchema, RecallReadinessResponseSchema,
 } from '../lib/validations/recall.schema';
 import { checkRecalls } from '../lib/recall/match';
+import { recallMatchFeedback } from '../lib/db/schema/recall';
+import { recordCheckMetadata } from '../lib/recall/check-metadata';
+import { recallCheckForInspection } from '../lib/recall/readiness';
+import { inspections } from '../lib/db/schema';
+import {
+    requireVisibleInspection, resolveInspectionScope, visibleInspectionsCondition,
+} from '../lib/inspection/visibility';
+import { logger } from '../lib/logger';
+import { resolveAddressedReport } from '../lib/inspection/addressed-report';
 
 const recallCheckRoute = createRoute(withMcpMetadata({
     method: 'post',
@@ -35,18 +54,125 @@ const recallCheckRoute = createRoute(withMcpMetadata({
         },
     },
     operationId: 'checkEquipmentRecalls',
-    description: 'Matches a nameplate brand/model (plus optional serial, equipment type and manufacture year) against the locally synced CPSC recall library and answers in tiers: recall, possible, quiet, none, or unavailable when the library has never synced. The answer carries the data date it is based on and a stale flag when sync is over 3 days old. Owner, manager or inspector.',
+    description: 'Matches a nameplate brand/model (plus optional serial, equipment type, manufacture year and fuel) against the locally synced CPSC and Health Canada recall library and answers in tiers: recall, possible, quiet, none, or unavailable when the library has never synced. Joint CPSC/Health Canada recalls are reported once, and notices the plate positively excludes ride along as quiet with their reason. The answer carries the data date it is based on and a stale flag when sync is over 3 days old. With an inspection-item context, check metadata (never the conclusion) is recorded for publish readiness. Owner, manager or inspector.',
 }, { scopes: ['read'], tier: 'extended' }));
+
+const readinessRoute = createRoute(withMcpMetadata({
+    method: 'get',
+    path: '/recall-readiness',
+    tags: ['inspections'],
+    summary: 'Equipment recall-check readiness for one inspection',
+    middleware: [requireRole('owner', 'manager', 'inspector')] as const,
+    request: {
+        query: RecallReadinessQuerySchema,
+    },
+    responses: {
+        200: {
+            content: { 'application/json': { schema: RecallReadinessResponseSchema } },
+            description: 'Unchecked equipment items and duplicate serials',
+        },
+    },
+    operationId: 'getRecallReadiness',
+    description: 'Lists recorded equipment items (brand+model present) that were never checked for recalls, or whose brand/model/serial changed since the last check, plus serial numbers recorded on more than one item. A non-blocking publish prompt. Owner, manager or inspector.',
+}, { scopes: ['read'], tier: 'extended' }));
+
+const recallFeedbackRoute = createRoute(withMcpMetadata({
+    method: 'post',
+    path: '/recall-feedback',
+    tags: ['inspections'],
+    summary: 'Report a recall notice as not a match',
+    middleware: [requireRole('owner', 'manager', 'inspector')] as const,
+    request: {
+        body: { content: { 'application/json': { schema: RecallFeedbackRequestSchema } } },
+    },
+    responses: {
+        200: {
+            content: { 'application/json': { schema: RecallFeedbackResponseSchema } },
+            description: 'The report was recorded for this workspace',
+        },
+    },
+    operationId: 'reportRecallNotAMatch',
+    description: 'Records that a recall notice shown for this equipment does not apply, with the brand/model/serial as recorded. The report stays in this deployment under the workspace (tenant and inspector come from the verified session, never the body) and feeds the admin feedback count; nothing is sent to the platform. Owner, manager or inspector.',
+}, { scopes: ['write'], tier: 'extended' }));
 
 const app = createApiRouter();
 app.openapi(recallCheckRoute, async (c) => {
     const input = c.req.valid('json');
-    const data = await checkRecalls(getDrizzle(c), input, Date.now());
+    const db = getDrizzle(c);
+    const data = await checkRecalls(db, input, Date.now());
+    // A read-scoped MCP grant gets the check answer but records no
+    // metadata: marking an item checked is a write the read tool does
+    // not declare. Ordinary sessions and write-scoped grants record.
+    const mcpScopes = c.get('mcpScopes');
+    const mayRecord = !mcpScopes
+        || mcpScopes.includes('write:inspections')
+        || mcpScopes.includes('write:*');
+    if (input.context && mayRecord) {
+        // Record metadata only for an inspection this tenant owns and the
+        // caller can see; a foreign, stale or invisible id records nothing
+        // and never fails the check.
+        try {
+            const tenantId = getTenantId(c);
+            const scope = await resolveInspectionScope(c);
+            const owned = await db.select({ id: inspections.id }).from(inspections)
+                .where(and(
+                    eq(inspections.id, input.context.inspectionId),
+                    eq(inspections.tenantId, tenantId),
+                    visibleInspectionsCondition(db, scope, tenantId),
+                )).limit(1);
+            if (owned.length > 0) {
+                // Canonicalize the report: absent means primary, and a
+                // named report that is not on this inspection records
+                // nothing rather than landing on a sibling.
+                const report = await resolveAddressedReport(
+                    db, tenantId, input.context.inspectionId, input.context.reportId,
+                );
+                if (report || !input.context.reportId) {
+                    await recordCheckMetadata(
+                        db, tenantId,
+                        { ...input.context, reportId: report?.id ?? '' },
+                        input, data, Date.now(),
+                    );
+                }
+            }
+        } catch (err) {
+            logger.warn('recall check metadata recording failed', {
+                error: err instanceof Error ? err.message : String(err),
+            });
+        }
+    }
+    return c.json({ success: true as const, data }, 200);
+});
+app.openapi(recallFeedbackRoute, async (c) => {
+    const input = c.req.valid('json');
+    await getDrizzle(c).insert(recallMatchFeedback).values({
+        id: crypto.randomUUID(),
+        tenantId: c.get('tenantId'),
+        userId: c.get('user').sub,
+        noticeId: input.noticeId,
+        brand: input.brand,
+        model: input.model,
+        serial: input.serial ?? null,
+        createdAt: new Date(),
+    });
+    return c.json({ success: true as const, data: { recorded: true } }, 200);
+});
+
+app.openapi(readinessRoute, async (c) => {
+    const { inspectionId, reportId } = c.req.valid('query');
+    const db = getDrizzle(c);
+    const tenantId = getTenantId(c);
+    // Equipment items are inspection data: a restricted caller learns
+    // nothing about an inspection they cannot see, including whether it exists.
+    await requireVisibleInspection(db, await resolveInspectionScope(c), tenantId, inspectionId);
+    const data = await recallCheckForInspection(db, tenantId, inspectionId, reportId);
     return c.json({ success: true as const, data }, 200);
 });
 
 /** Registration order. Drives the typed client; a test pins it to what `app` really registered. */
-export const equipmentRouteConfigs = [recallCheckRoute] as const;
+export const equipmentRouteConfigs = [
+    recallCheckRoute, recallFeedbackRoute, readinessRoute,
+] as const;
 export type EquipmentApi = ApiOf<typeof equipmentRouteConfigs>;
 
 export default app;

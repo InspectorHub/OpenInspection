@@ -35,12 +35,13 @@ describe('saveAiConfig', () => {
         await saveAiConfig(d1, TENANT, {
             aiEnabled: true,
             aiBaseUrl: 'https://api.groq.com/openai/v1',
-            aiModel: 'llama-3.3-70b',
+            aiModel: 'llama-3.3-70b', aiVisionModel: 'vision-1',
             courtesyTranslationEnabled: false,
         });
         const c = config()!;
         expect(c.baseUrl).toBe('https://api.groq.com/openai/v1');
         expect(c.model).toBe('llama-3.3-70b');
+        expect(c.visionModel).toBe('vision-1');
         expect(c.isEnabled).toBe(true);
     });
 
@@ -53,9 +54,9 @@ describe('saveAiConfig', () => {
      */
     it('creates the row on the first save and updates it on the second', async () => {
         expect(config()).toBeUndefined();
-        await saveAiConfig(d1, TENANT, { aiEnabled: true, aiBaseUrl: 'https://a/v1', aiModel: 'm', courtesyTranslationEnabled: false });
+        await saveAiConfig(d1, TENANT, { aiEnabled: true, aiBaseUrl: 'https://a/v1', aiModel: 'm', aiVisionModel: '', courtesyTranslationEnabled: false });
         expect(config()!.baseUrl).toBe('https://a/v1');
-        await saveAiConfig(d1, TENANT, { aiEnabled: true, aiBaseUrl: 'https://b/v1', aiModel: 'm', courtesyTranslationEnabled: false });
+        await saveAiConfig(d1, TENANT, { aiEnabled: true, aiBaseUrl: 'https://b/v1', aiModel: 'm', aiVisionModel: '', courtesyTranslationEnabled: false });
         // One row, carrying the SECOND value: an upsert that inserted again
         // would leave two, and one that ignored the conflict would leave the
         // first value in place. Both are asserted, because either alone passes
@@ -74,13 +75,13 @@ describe('saveAiConfig', () => {
         await saveAiConfig(d1, TENANT, {
             aiEnabled: true,
             aiBaseUrl: 'https://api.groq.com/openai/v1',
-            aiModel: 'llama-3.3-70b',
+            aiModel: 'llama-3.3-70b', aiVisionModel: 'vision-1',
             courtesyTranslationEnabled: false,
         });
         await saveAiConfig(d1, TENANT, {
             aiEnabled: false,
             aiBaseUrl: 'https://api.groq.com/openai/v1',
-            aiModel: 'llama-3.3-70b',
+            aiModel: 'llama-3.3-70b', aiVisionModel: 'vision-1',
             courtesyTranslationEnabled: false,
         });
         const c = config()!;
@@ -95,10 +96,11 @@ describe('saveAiConfig', () => {
      * and refuses with the wrong reason.
      */
     it('stores a blank endpoint or model as null rather than an empty string', async () => {
-        await saveAiConfig(d1, TENANT, { aiEnabled: true, aiBaseUrl: '  ', aiModel: '', courtesyTranslationEnabled: false });
+        await saveAiConfig(d1, TENANT, { aiEnabled: true, aiBaseUrl: '  ', aiModel: '', aiVisionModel: '', courtesyTranslationEnabled: false });
         const c = config()!;
         expect(c.baseUrl).toBeNull();
         expect(c.model).toBeNull();
+        expect(c.visionModel).toBeNull();
     });
 
     /**
@@ -111,12 +113,12 @@ describe('saveAiConfig', () => {
      */
     it('stores the courtesy-translation switch the workspace submitted', async () => {
         await saveAiConfig(d1, TENANT, {
-            aiEnabled: true, aiBaseUrl: 'https://a/v1', aiModel: 'm',
+            aiEnabled: true, aiBaseUrl: 'https://a/v1', aiModel: 'm', aiVisionModel: '',
             courtesyTranslationEnabled: true,
         });
         expect(config()!.isCourtesyTranslationEnabled).toBe(true);
         await saveAiConfig(d1, TENANT, {
-            aiEnabled: true, aiBaseUrl: 'https://a/v1', aiModel: 'm',
+            aiEnabled: true, aiBaseUrl: 'https://a/v1', aiModel: 'm', aiVisionModel: '',
             courtesyTranslationEnabled: false,
         });
         // Both directions. A save path that only ever wrote `true` would pass
@@ -132,11 +134,11 @@ describe('saveAiConfig', () => {
      */
     it('does not couple the courtesy-translation switch to the AI switch', async () => {
         await saveAiConfig(d1, TENANT, {
-            aiEnabled: true, aiBaseUrl: 'https://a/v1', aiModel: 'm',
+            aiEnabled: true, aiBaseUrl: 'https://a/v1', aiModel: 'm', aiVisionModel: '',
             courtesyTranslationEnabled: true,
         });
         await saveAiConfig(d1, TENANT, {
-            aiEnabled: false, aiBaseUrl: 'https://a/v1', aiModel: 'm',
+            aiEnabled: false, aiBaseUrl: 'https://a/v1', aiModel: 'm', aiVisionModel: '',
             courtesyTranslationEnabled: true,
         });
         const c = config()!;
@@ -151,7 +153,7 @@ describe('saveAiConfig', () => {
         // existed" — an upsert scoped to the wrong tenant would OVERWRITE this
         // row, and a check that only looked for absence would not see it.
         await db.insert(schema.tenantAiConfigs).values({ tenantId: other, updatedAt: new Date() });
-        await saveAiConfig(d1, TENANT, { aiEnabled: false, aiBaseUrl: 'https://a/v1', aiModel: 'm', courtesyTranslationEnabled: false });
+        await saveAiConfig(d1, TENANT, { aiEnabled: false, aiBaseUrl: 'https://a/v1', aiModel: 'm', aiVisionModel: '', courtesyTranslationEnabled: false });
         const untouched = db.select().from(schema.tenantAiConfigs)
             .where(eq(schema.tenantAiConfigs.tenantId, other)).get()!;
         expect(untouched.baseUrl).toBeNull();

@@ -5,12 +5,15 @@ import type {
 } from "../../data-source-types";
 import { CannedCommentRow } from "../editor-shared/CannedCommentRow";
 import {
+  equipmentDataAgeDays,
   equipmentDataDate,
+  equipmentToday,
   type ChosenEquipmentCategory,
   type EquipmentComment,
-  type SerialDecodeResult,
 } from "./equipment-check-logic";
 import { m } from "../../i18n";
+
+export { EquipmentAgeView } from "./EquipmentAgeView";
 
 /**
  * The two render halves of `EquipmentCheckPanel`: the local age decode line
@@ -18,97 +21,6 @@ import { m } from "../../i18n";
  * presentational, so each state (candidate years, tiers, stale data, the
  * comment proposal row) reads in one place.
  */
-
-export function EquipmentAgeView({
-  decode,
-  candidateYears,
-  recordedYear,
-  canUseYear,
-  onUseYear,
-  brandMissing,
-  serialPresent,
-}: {
-  decode: SerialDecodeResult | null;
-  candidateYears: number[];
-  recordedYear: number | undefined;
-  canUseYear: boolean;
-  onUseYear: (year: number) => void;
-  brandMissing: boolean;
-  serialPresent: boolean;
-}) {
-  const recordedCandidate =
-    recordedYear !== undefined && candidateYears.includes(recordedYear)
-      ? recordedYear
-      : undefined;
-  return (
-    <>
-      {brandMissing && serialPresent && (
-        <p className="text-[12px] text-ih-fg-3">{m.editor_equipment_add_brand_decode()}</p>
-      )}
-      {decode?.status === "unsupported_brand" && serialPresent && (
-        <p className="text-[12px] text-ih-fg-3">{m.editor_equipment_unsupported_brand()}</p>
-      )}
-      {decode?.status === "undecodable" && (
-        <div>
-          <p className="text-[12px] text-ih-fg-2">{m.editor_equipment_undecodable()}</p>
-          {decode.explanation && (
-            <p className="text-[12px] text-ih-fg-3">{decode.explanation}</p>
-          )}
-        </div>
-      )}
-      {decode &&
-        (decode.status === "decoded" || decode.status === "multiple") &&
-        candidateYears.length > 0 && (
-          <div className="space-y-1">
-            {candidateYears.length === 1 || recordedCandidate !== undefined ? (
-              <p className="flex flex-wrap items-center gap-x-2 text-[13px] text-ih-fg-1">
-                <span>
-                  {m.editor_equipment_manufactured({
-                    year: candidateYears.length === 1 ? candidateYears[0] : (recordedCandidate as number),
-                  })}
-                </span>
-                {candidateYears.length === 1 &&
-                  recordedYear !== candidateYears[0] &&
-                  canUseYear && (
-                    <Button
-                      variant="link"
-                      size="sm"
-                      onClick={() => onUseYear(candidateYears[0])}
-                      className="h-auto min-h-11 px-0 py-0 text-[12px]"
-                    >
-                      {m.editor_equipment_use_year({ year: candidateYears[0] })}
-                    </Button>
-                  )}
-              </p>
-            ) : (
-              <>
-                <p className="text-[13px] text-ih-fg-1">
-                  {m.editor_equipment_manufactured_candidates()}
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {candidateYears.map((year) => (
-                    <Button
-                      key={year}
-                      variant="secondary"
-                      size="sm"
-                      disabled={!canUseYear}
-                      onClick={() => onUseYear(year)}
-                      className="min-h-11"
-                    >
-                      {m.editor_equipment_use_year({ year })}
-                    </Button>
-                  ))}
-                </div>
-              </>
-            )}
-            {decode.explanation && (
-              <p className="text-[12px] text-ih-fg-3">{decode.explanation}</p>
-            )}
-          </div>
-        )}
-    </>
-  );
-}
 
 const TIER_PILL = {
   recall: { tone: "defect", label: () => m.editor_equipment_tier_recall() },
@@ -126,35 +38,80 @@ function matchLabel(notice: EquipmentRecallNotice): string {
       : m.editor_equipment_match_brand();
 }
 
+function equipmentReasonText(notice: EquipmentRecallNotice): string | null {
+  if (!notice.reason) return null;
+  const fn = (m as unknown as Record<
+    string,
+    ((params: { year: number }) => string) | undefined
+  >)[`editor_equipment_reason_${notice.reason}`];
+  return fn ? fn({ year: notice.scopeEndYear ?? 0 }) : null;
+}
+
+export type MadeAfterAnswer = "yes" | "no" | "unsure";
+
+const TYPE_OPTIONS = [
+  "water_heater", "furnace", "air_conditioner", "heat_pump", "boiler",
+  "refrigerator", "freezer", "oven", "dishwasher", "range", "washer",
+  "dryer", "microwave",
+] as const;
+
+function typeLabel(type: string): string {
+  const fn = (m as unknown as Record<string, (() => string) | undefined>)[
+    `editor_equipment_type_${type}`
+  ];
+  return fn ? fn() : type;
+}
+
+export interface EquipmentTierProposal {
+  tier: "recall" | "possible" | "none";
+  proposal: EquipmentComment;
+  category: ChosenEquipmentCategory | null;
+  checked: boolean;
+}
+
 export function EquipmentResultView({
   result,
   tier,
-  proposal,
-  category,
+  proposals,
   categoryColor,
-  proposalChecked,
   canPropose,
   readOnly,
   openUrl,
   onToggleProposal,
+  brand,
+  manufactureYearKnown,
+  madeAfter,
+  onMadeAfter,
+  notMatch,
+  onNotMatch,
+  onSetType,
 }: {
   result: Extract<EquipmentRecallResult, { ok: true }>;
   tier: "recall" | "possible" | "none" | null;
-  proposal: EquipmentComment | null;
-  category: ChosenEquipmentCategory | null;
+  /** One comment proposal per tier present; definite and possible never merge. */
+  proposals: readonly EquipmentTierProposal[];
   categoryColor?: Map<string, string>;
-  proposalChecked: boolean;
   canPropose: boolean;
   readOnly: boolean;
   openUrl?: (url: string) => void;
-  onToggleProposal: (checked: boolean) => void;
+  onToggleProposal: (tier: "recall" | "possible" | "none", checked: boolean) => void;
+  brand: string;
+  manufactureYearKnown: boolean;
+  madeAfter: Record<string, MadeAfterAnswer | undefined>;
+  onMadeAfter: (notice: EquipmentRecallNotice, answer: MadeAfterAnswer) => void;
+  /** Per-notice not-a-match state; absent handler means the host cannot record it. */
+  notMatch: Record<string, "recorded" | "failed" | "busy">;
+  onNotMatch?: (notice: EquipmentRecallNotice) => void;
+  onSetType?: (equipmentType: string) => void;
 }) {
   const dataDate = equipmentDataDate(result.dataAsOf);
+  const ageDays = equipmentDataAgeDays(result.dataAsOf, equipmentToday());
   const noticeLink = (notice: EquipmentRecallNotice) => {
-    // The url is nullable in the host contract; a notice without one
-    // simply offers no link.
     if (!notice.url) return null;
     const url = notice.url;
+    const label = notice.source === "health_canada"
+      ? m.editor_equipment_view_notice_health_canada()
+      : m.editor_equipment_view_notice();
     return openUrl ? (
       <Button
         variant="link"
@@ -162,7 +119,7 @@ export function EquipmentResultView({
         onClick={() => openUrl(url)}
         className="h-auto min-h-11 px-0 py-0 text-[12px]"
       >
-        {m.editor_equipment_view_notice()}
+        {label}
       </Button>
     ) : (
       <a
@@ -171,8 +128,79 @@ export function EquipmentResultView({
         rel="noopener noreferrer"
         className="inline-flex min-h-11 items-center text-[12px] font-bold text-ih-primary-text underline"
       >
-        {m.editor_equipment_view_notice()}
+        {label}
       </a>
+    );
+  };
+
+  // A legacy result without per-notice levels: a quiet tier's notices
+  // are quiet, not possible findings.
+  const levelOf = (notice: EquipmentRecallNotice) =>
+    notice.level ?? (result.tier === "quiet" ? "quiet" : tier ?? "possible");
+  const findingNotices = result.notices.filter(
+    (notice) => levelOf(notice) === "recall" || levelOf(notice) === "possible",
+  );
+  const quietNotices = result.notices.filter((notice) => levelOf(notice) === "quiet");
+  const typeUnknownNotices = quietNotices.filter(
+    (notice) => notice.reason === "equipment_type_unknown",
+  );
+  const otherQuietNotices = quietNotices.filter(
+    (notice) => notice.reason !== "equipment_type_unknown",
+  );
+
+  const freshness = (() => {
+    if (result.stale) {
+      return (
+        <p className="text-[12px] font-bold text-ih-watch-fg">
+          {dataDate && ageDays !== null
+            ? m.editor_equipment_data_stale_days({ days: ageDays, date: dataDate })
+            : dataDate
+              ? m.editor_equipment_data_stale({ date: dataDate })
+              : m.editor_equipment_data_stale_unknown()}
+        </p>
+      );
+    }
+    if (!dataDate) return null;
+    return (
+      <p className="text-[12px] text-ih-fg-3">
+        {ageDays === 0
+          ? m.editor_equipment_data_updated_today({ date: dataDate })
+          : ageDays === 1
+            ? m.editor_equipment_data_updated_yesterday({ date: dataDate })
+            : ageDays !== null
+              ? m.editor_equipment_data_updated_days({ days: ageDays, date: dataDate })
+              : m.editor_equipment_data_as_of({ date: dataDate })}
+      </p>
+    );
+  })();
+
+  const notMatchRow = (notice: EquipmentRecallNotice) => {
+    if (!onNotMatch || readOnly) return null;
+    const state = notMatch[notice.id];
+    if (state === "recorded") {
+      return (
+        <p className="text-[12px] text-ih-fg-3">
+          {m.editor_equipment_not_a_match_thanks()}
+        </p>
+      );
+    }
+    return (
+      <p className="flex flex-wrap items-center gap-x-2">
+        <Button
+          variant="link"
+          size="sm"
+          disabled={state === "busy"}
+          onClick={() => onNotMatch(notice)}
+          className="h-auto min-h-11 px-0 py-0 text-[12px]"
+        >
+          {m.editor_equipment_not_a_match()}
+        </Button>
+        {state === "failed" && (
+          <span className="text-[12px] font-bold text-ih-bad-fg">
+            {m.editor_equipment_not_a_match_failed()}
+          </span>
+        )}
+      </p>
     );
   };
 
@@ -183,90 +211,183 @@ export function EquipmentResultView({
           <Pill tone={TIER_PILL[tier].tone}>{TIER_PILL[tier].label()}</Pill>
         </p>
       )}
+      {tier === "none" && (
+        <p className="text-[12px] text-ih-fg-3">{m.editor_equipment_none_scope()}</p>
+      )}
+      {result.sources && (!result.sources.cpsc.available
+        || !result.sources.healthCanada.available) && (
+        <p className="text-[12px] font-bold text-ih-watch-fg">
+          {m.editor_equipment_source_incomplete({
+            source: !result.sources.cpsc.available && !result.sources.healthCanada.available
+              ? "CPSC and Health Canada"
+              : !result.sources.cpsc.available ? "CPSC" : "Health Canada",
+          })}
+        </p>
+      )}
       {result.tier === "unavailable" && (
         <p className="text-[12px] text-ih-fg-2">{m.editor_equipment_unavailable()}</p>
       )}
-      {result.tier === "quiet" && result.notices.length > 0 && (
-        <p className="text-[12px] text-ih-fg-3">
-          {result.notices.length === 1
-            ? m.editor_equipment_quiet_notice_one({ count: result.notices.length })
-            : m.editor_equipment_quiet_notice_other({ count: result.notices.length })}
-        </p>
-      )}
-      {result.stale ? (
-        <p className="text-[12px] font-bold text-ih-watch-fg">
-          {dataDate
-            ? m.editor_equipment_data_stale({ date: dataDate })
-            : m.editor_equipment_data_stale_unknown()}
-        </p>
-      ) : (
-        dataDate && (
-          <p className="text-[12px] text-ih-fg-3">
-            {m.editor_equipment_data_as_of({ date: dataDate })}
-          </p>
-        )
-      )}
-      {(tier === "recall" || tier === "possible") && result.notices.length > 0 && (
+      {freshness}
+      {findingNotices.length > 0 && (
         <ul className="space-y-2">
-          {result.notices.map((notice) => (
-            <li key={notice.id} className="space-y-0.5">
-              <p className="text-[13px] font-bold text-ih-fg-1">{notice.title}</p>
-              <p className="text-[12px] text-ih-fg-3">
-                {[notice.number, equipmentDataDate(notice.date), matchLabel(notice)]
-                  .filter((part): part is string => Boolean(part))
-                  .join(" · ")}
-              </p>
-              {notice.hazard && (
-                <p className="text-[12px] text-ih-fg-2">
-                  {m.editor_equipment_hazard({ hazard: notice.hazard })}
+          {findingNotices.map((notice) => {
+            const reason = equipmentReasonText(notice);
+            const setAside =
+              levelOf(notice) === "possible" && madeAfter[notice.id] === "yes"
+              && !notice.serialInScope;
+            const askMadeAfter =
+              levelOf(notice) === "possible" &&
+              !notice.serialInScope &&
+              !manufactureYearKnown &&
+              notice.scopeEndYear !== undefined &&
+              madeAfter[notice.id] === undefined &&
+              !readOnly;
+            return (
+              <li key={notice.id} className="space-y-0.5">
+                <p className="text-[13px] font-bold text-ih-fg-1">{notice.title}</p>
+                <p className="text-[12px] text-ih-fg-3">
+                  {[notice.number, equipmentDataDate(notice.date), matchLabel(notice)]
+                    .filter((part): part is string => Boolean(part))
+                    .join(" · ")}
                 </p>
-              )}
-              {notice.remedy && (
-                <p className="text-[12px] text-ih-fg-2">
-                  {m.editor_equipment_remedy({ remedy: notice.remedy })}
-                </p>
-              )}
-              {noticeLink(notice)}
-            </li>
-          ))}
+                {setAside ? (
+                  <p className="text-[12px] text-ih-fg-3">
+                    {m.editor_equipment_made_after_set_aside({
+                      year: notice.scopeEndYear ?? 0,
+                    })}
+                  </p>
+                ) : (
+                  <>
+                    {levelOf(notice) === "possible" && reason && (
+                      <p className="text-[12px] text-ih-fg-2">{reason}</p>
+                    )}
+                    {notice.hazard && (
+                      <p className="text-[12px] text-ih-fg-2">
+                        {m.editor_equipment_hazard({ hazard: notice.hazard })}
+                      </p>
+                    )}
+                    {notice.remedy && (
+                      <p className="text-[12px] text-ih-fg-2">
+                        {m.editor_equipment_remedy({ remedy: notice.remedy })}
+                      </p>
+                    )}
+                    {askMadeAfter && (
+                      <div className="space-y-1">
+                        <p className="text-[12px] text-ih-fg-2">
+                          {m.editor_equipment_made_after_question({
+                            year: notice.scopeEndYear as number,
+                          })}
+                        </p>
+                        <div className="flex flex-wrap gap-2">
+                          <Button variant="secondary" size="sm" className="min-h-11"
+                            onClick={() => onMadeAfter(notice, "yes")}>
+                            {m.editor_equipment_yes()}
+                          </Button>
+                          <Button variant="secondary" size="sm" className="min-h-11"
+                            onClick={() => onMadeAfter(notice, "no")}>
+                            {m.editor_equipment_no()}
+                          </Button>
+                          <Button variant="secondary" size="sm" className="min-h-11"
+                            onClick={() => onMadeAfter(notice, "unsure")}>
+                            {m.editor_equipment_not_sure()}
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+                    {noticeLink(notice)}
+                    {notMatchRow(notice)}
+                  </>
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
-      {proposal && !category && canPropose && (
-        <p className="text-[12px] text-ih-fg-3">
-          {m.editor_equipment_no_comment_category()}
-        </p>
+      {typeUnknownNotices.length > 0 && (
+        <div className="space-y-1">
+          <p className="text-[12px] text-ih-fg-3">
+            {typeUnknownNotices.length === 1
+              ? m.editor_equipment_type_unknown_one({
+                  count: typeUnknownNotices.length, brand,
+                })
+              : m.editor_equipment_type_unknown_other({
+                  count: typeUnknownNotices.length, brand,
+                })}
+          </p>
+          {onSetType && !readOnly && (
+            <>
+              <p className="text-[12px] font-bold text-ih-fg-2">
+                {m.editor_equipment_set_type()}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {TYPE_OPTIONS.map((type) => (
+                  <Button key={type} variant="secondary" size="sm" className="min-h-11"
+                    onClick={() => onSetType(type)}>
+                    {typeLabel(type)}
+                  </Button>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
       )}
-      {proposal && category && canPropose && (
-        <CannedCommentRow
-          title={proposal.title}
-          category={category.name}
-          categoryColor={categoryColor?.get(category.id) ?? categoryColor?.get(category.name)}
-          extraBadge={
-            category.drivesSummary ? (
-              <Pill tone="neutral" className="ml-1.5">
-                {m.editor_customdefect_category_in_summary()}
-              </Pill>
-            ) : undefined
-          }
-          selected={proposalChecked}
-          interactive={!readOnly}
-          leading={
-            <span className="min-w-11 min-h-11 flex items-center justify-center">
-              <input
-                type="checkbox"
-                checked={proposalChecked}
-                disabled={readOnly}
-                onChange={(e) => onToggleProposal(e.target.checked)}
-                className="w-4 h-4 rounded border-ih-border-strong text-ih-primary focus:ring-ih-primary/30"
-              />
-            </span>
-          }
-          bodySlot={
-            <p className="text-[12px] mt-0.5 leading-relaxed text-ih-fg-2">
-              {proposal.comment}
-            </p>
-          }
-        />
+      {otherQuietNotices.length > 0 && (
+        <details>
+          <summary className="flex min-h-11 cursor-pointer items-center text-[12px] text-ih-fg-3">
+            {otherQuietNotices.length === 1
+              ? m.editor_equipment_quiet_notice_one({ count: otherQuietNotices.length })
+              : m.editor_equipment_quiet_notice_other({ count: otherQuietNotices.length })}
+          </summary>
+          <ul className="space-y-1">
+            {otherQuietNotices.map((notice) => (
+              <li key={notice.id} className="text-[12px] text-ih-fg-3">
+                <span className="font-bold text-ih-fg-2">{notice.title}</span>
+                {equipmentReasonText(notice) && (
+                  <span> — {equipmentReasonText(notice)}</span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      {proposals.map(({ tier: proposalTier, proposal, category, checked }) =>
+        !category && canPropose ? (
+          <p key={proposalTier} className="text-[12px] text-ih-fg-3">
+            {m.editor_equipment_no_comment_category()}
+          </p>
+        ) : category && canPropose ? (
+          <CannedCommentRow
+            key={proposalTier}
+            title={proposal.title}
+            category={category.name}
+            categoryColor={categoryColor?.get(category.id) ?? categoryColor?.get(category.name)}
+            extraBadge={
+              category.drivesSummary ? (
+                <Pill tone="neutral" className="ml-1.5">
+                  {m.editor_customdefect_category_in_summary()}
+                </Pill>
+              ) : undefined
+            }
+            selected={checked}
+            interactive={!readOnly}
+            leading={
+              <span className="min-w-11 min-h-11 flex items-center justify-center">
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  disabled={readOnly}
+                  onChange={(e) => onToggleProposal(proposalTier, e.target.checked)}
+                  className="w-4 h-4 rounded border-ih-border-strong text-ih-primary focus:ring-ih-primary/30"
+                />
+              </span>
+            }
+            bodySlot={
+              <p className="text-[12px] mt-0.5 leading-relaxed text-ih-fg-2">
+                {proposal.comment}
+              </p>
+            }
+          />
+        ) : null,
       )}
     </div>
   );

@@ -156,7 +156,7 @@ const TITLE_PHRASE_STOPWORDS = new Set([
 ]);
 
 export function titleBrandAliases(title: string): string[] {
-    const acronyms = acronymAliases(title.split(/\bRecalls?\b|\bRecalled\b/)[0]);
+    const acronyms = acronymAliases(title.split(/\bRecalls?\b|\bRecalled\b/i)[0]);
     const aliases = new Set<string>(acronyms);
     const addPhrase = (phrase: string, maxTokens: number) => {
         const tokens = brandTokens(phrase)
@@ -177,7 +177,7 @@ export function titleBrandAliases(title: string): string[] {
     // ...") titles all lead with the consumer brand once the announcement
     // words are dropped; the passive form is sometimes the only brand
     // source a notice has, so it must not be skipped.
-    const leading = title.match(/^(.{2,60}?)\s+(?:Recalls?|Recalled)\b/);
+    const leading = title.match(/^(.{2,60}?)\s+(?:Recalls?|Recalled)\b/i);
     if (leading) addPhrase(leading[1], 5);
     // Passive titles also name the recalling firm: "Recalled by
     // Electrolux" / "Recalled by Watts Regulator Due to ...".
@@ -281,4 +281,105 @@ export function normalizeEquipmentType(raw: string | undefined | null): Equipmen
     const key = raw.toLowerCase().replace(/[^a-z]/g, '');
     return Object.hasOwn(EQUIPMENT_TYPE_ALIASES, key)
         ? EQUIPMENT_TYPE_ALIASES[key] : null;
+}
+
+/**
+ * Fuel categories a nameplate and a notice can be compared on. `gas` is
+ * the generic plate spelling: it covers natural gas and propane notices,
+ * while a plate that says which gas it burns excludes the other.
+ */
+export type FuelKind = 'gas' | 'natural_gas' | 'propane' | 'electric' | 'oil' | 'wood' | 'pellet';
+
+/** Map a recorded fuel value ("Natural Gas", "LP", "240V electric") to a category, or null. */
+function normalizeFuel(raw: string | undefined | null): FuelKind | null {
+    if (!raw) return null;
+    const text = raw.toLowerCase();
+    if (/\bpropane\b|\blp\b|\blpg\b|liquefied petroleum/.test(text)) return 'propane';
+    if (/natural gas/.test(text)) return 'natural_gas';
+    if (/\bgas\b/.test(text)) return 'gas';
+    if (/electric|240\s?v|120\s?v/.test(text)) return 'electric';
+    if (/\boil\b|kerosene|diesel/.test(text)) return 'oil';
+    if (/pellet/.test(text)) return 'pellet';
+    if (/\bwood\b/.test(text)) return 'wood';
+    return null;
+}
+
+/**
+ * The fuels a notice names, read from its title and product name/type
+ * text only — hazard prose mentions gas leaks on electric equipment too,
+ * so it never decides fuel. Empty means the notice does not state a fuel
+ * and fuel cannot exclude it.
+ */
+export function noticeFuels(title: string, productTexts: string[]): FuelKind[] {
+    // "General Electric" is a manufacturer, not a fuel claim; a bare
+    // "LP" is a company suffix ("Acme LP"), not propane — only "LP gas"
+    // names the fuel in notice prose.
+    const text = [title, ...productTexts].join(' | ').toLowerCase()
+        .replace(/general electric/g, 'ge')
+        // Electric ignition on a gas unit is not an electric fuel claim.
+        .replace(/electric(?:al)?\s+ignition/g, 'ignition');
+    const fuels = new Set<FuelKind>();
+    if (/\bpropane\b|\blpg\b|\blp gas\b|liquefied petroleum/.test(text)) fuels.add('propane');
+    if (/natural gas/.test(text)) fuels.add('natural_gas');
+    // A bare "gas" beside a specific gas is that specific gas, not a
+    // second generic claim: "natural gas water heaters" must not read as
+    // covering a propane plate.
+    if (/\bgas\b/.test(text) && !fuels.has('propane') && !fuels.has('natural_gas')) {
+        fuels.add('gas');
+    }
+    if (/\belectric\b/.test(text)) fuels.add('electric');
+    if (/\boil\b|kerosene|diesel/.test(text)) fuels.add('oil');
+    if (/pellet/.test(text)) fuels.add('pellet');
+    if (/wood[-\s]?(burning|stove|fired)/.test(text)) fuels.add('wood');
+    return [...fuels];
+}
+
+/**
+ * Every fuel a recorded value names: convertible units state
+ * alternatives ("Natural Gas / Propane"), and each alternative is a
+ * fuel the unit can burn — keeping only one would exclude notices for
+ * the other.
+ */
+export function normalizeFuels(raw: string | undefined | null): FuelKind[] {
+    if (!raw) return [];
+    const fuels = new Set<FuelKind>();
+    if (/dual[ -]?fuel/i.test(raw)) {
+        fuels.add('gas');
+        fuels.add('electric');
+    }
+    for (const segment of raw.split(/\/|,|\bor\b|\band\b|&|\+/i)) {
+        // An electrical specification or ignition description beside
+        // a gas fuel ("Natural Gas / 120V", "Propane with electric
+        // ignition") describes power/ignition, not a second fuel the
+        // unit can burn. Strip the description, keep the named fuel.
+        if (/^\s*(?:\d+\s*v(?:olts?)?|electric(?:al)?\s+(?:ignition|power|supply|connection))\s*$/i.test(segment)) continue;
+        const fuel = normalizeFuel(
+            segment.replace(/\belectric(?:al)?\s+ignition\b/gi, ' '),
+        );
+        if (fuel) fuels.add(fuel);
+    }
+    if (fuels.size === 0) {
+        const fuel = normalizeFuel(raw);
+        if (fuel) fuels.add(fuel);
+    }
+    return [...fuels];
+}
+
+/** Whether a plate fuel can be one of the fuels a notice names. */
+export function fuelCompatible(
+    plate: FuelKind | readonly FuelKind[], notice: FuelKind[],
+): boolean {
+    if (notice.length === 0) return true;
+    const plateFuels = Array.isArray(plate) ? plate : [plate];
+    return plateFuels.some((candidate) => {
+        if (notice.includes(candidate)) return true;
+        // Generic gas on either side covers the specific gases.
+        if (candidate === 'gas') {
+            return notice.some((f) => f === 'natural_gas' || f === 'propane');
+        }
+        if (notice.includes('gas')) {
+            return candidate === 'natural_gas' || candidate === 'propane';
+        }
+        return false;
+    });
 }

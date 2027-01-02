@@ -1,5 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { testAiConnection } from '../../../server/lib/ai/connection-test';
+import { inflateSync } from 'node:zlib';
+import {
+    aiTestHistoryEntry, testAiConnection, testAiVisionCapability,
+} from '../../../server/lib/ai/connection-test';
 import { OpenAiCompatibleProvider, PROVIDER_REJECTED_MESSAGE } from '../../../server/lib/ai/providers/openai-compatible';
 
 let fetchMock: ReturnType<typeof vi.fn>;
@@ -115,5 +118,102 @@ describe('AI connection test — which field it blames', () => {
         fetchMock.mockResolvedValue(new Response('no', { status: 401 }));
         const r = await testAiConnection({ ...input, apiKey: 'sk-secret-value' });
         expect(JSON.stringify(r)).not.toContain('sk-secret-value');
+    });
+});
+
+describe('AI connection test — what the persisted history records', () => {
+    // The history row is the status read after a reload. Recording the text
+    // probe alone left a green "Connected" standing over a vision model that
+    // had just refused photos; the inline failure vanished on reload.
+    it('records a vision failure as a failed test, naming the model and reason', () => {
+        const entry = aiTestHistoryEntry({
+            ok: true,
+            vision: { model: 'text-only', ok: false, reason: 'vision_unsupported', message: 'no photos' },
+        });
+        expect(entry.ok).toBe(false);
+        expect(entry.detail).toContain('vision');
+        expect(entry.detail).toContain('text-only');
+        expect(entry.detail).toContain('vision_unsupported');
+    });
+
+    it('records ok only when both probes passed', () => {
+        expect(aiTestHistoryEntry({ ok: true, vision: { model: 'vision-model', ok: true } }))
+            .toMatchObject({ ok: true });
+    });
+
+    it('still names the failed field when the text probe fails', () => {
+        expect(aiTestHistoryEntry({ ok: false, field: 'apiKey', message: 'rejected' }))
+            .toEqual({ ok: false, detail: 'AI endpoint test failed on: apiKey.' });
+    });
+});
+
+describe('AI vision probe', () => {
+    it('sends a decodable PNG (valid signature, IDAT inflates)', async () => {
+        fetchMock.mockResolvedValue(OK());
+        const result = await testAiVisionCapability(input);
+        expect(result.ok).toBe(true);
+        const body = JSON.parse((fetchMock.mock.calls[0][1] as RequestInit).body as string);
+        const url = body.messages[0].content[1].image_url.url as string;
+        const png = Buffer.from(url.split(',')[1], 'base64');
+        expect([...png.subarray(0, 8)]).toEqual([137, 80, 78, 71, 13, 10, 26, 10]);
+        // Walk chunks, verify every chunk CRC (a provider that validates
+        // image data rejects a corrupt CRC even when zlib inflates), and
+        // inflate IDAT.
+        const crcTable = Array.from({ length: 256 }, (_, n) => {
+            let c = n;
+            for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+            return c >>> 0;
+        });
+        const crc32 = (buf: Buffer) => {
+            let c = 0xffffffff;
+            for (const byte of buf) c = crcTable[(c ^ byte) & 0xff] ^ (c >>> 8);
+            return (c ^ 0xffffffff) >>> 0;
+        };
+        let offset = 8;
+        const idat: Buffer[] = [];
+        const types: string[] = [];
+        while (offset < png.length) {
+            const length = png.readUInt32BE(offset);
+            const type = png.subarray(offset + 4, offset + 8).toString('ascii');
+            types.push(type);
+            const storedCrc = png.readUInt32BE(offset + 8 + length);
+            expect(crc32(png.subarray(offset + 4, offset + 8 + length)),
+                `${type} CRC`).toBe(storedCrc);
+            if (type === 'IDAT') idat.push(png.subarray(offset + 8, offset + 8 + length));
+            offset += 12 + length;
+        }
+        expect(offset).toBe(png.length);
+        expect(types[0]).toBe('IHDR');
+        expect(types[types.length - 1]).toBe('IEND');
+        expect(inflateSync(Buffer.concat(idat)).length).toBeGreaterThan(0);
+    });
+
+    it('a 500 is a failed probe, never vision_unsupported', async () => {
+        fetchMock.mockResolvedValue(new Response(
+            'image input is not supported by this model', { status: 500 },
+        ));
+        const result = await testAiVisionCapability(input);
+        expect(result).toMatchObject({ ok: false, reason: 'rejected' });
+    });
+
+    it('an image decode error is rejected, not vision_unsupported', async () => {
+        fetchMock.mockResolvedValue(new Response(
+            'Invalid image: failed to decode PNG data', { status: 400 },
+        ));
+        const result = await testAiVisionCapability(input);
+        expect(result).toMatchObject({ ok: false, reason: 'rejected' });
+    });
+
+    it('refuses a public cleartext base URL before fetching', async () => {
+        const result = await testAiVisionCapability({
+            ...input, baseUrl: 'http://api.example.test/v1',
+        });
+        expect(result.ok).toBe(false);
+        expect(fetchMock).not.toHaveBeenCalled();
+        const text = await testAiConnection({
+            ...input, baseUrl: 'http://api.example.test/v1',
+        });
+        expect(text.ok).toBe(false);
+        expect(fetchMock).not.toHaveBeenCalled();
     });
 });

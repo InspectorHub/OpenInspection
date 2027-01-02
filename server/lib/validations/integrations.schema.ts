@@ -3,6 +3,7 @@
  * Schemas live here per project validation rules — not inline in route handlers.
  */
 import { z } from '@hono/zod-openapi';
+import { isAllowedAiBaseUrl } from '../ai/endpoint';
 
 /** Providers supported by the generic validate-credentials endpoint. */
 const EmailProviderEnum = z.enum(['resend', 'sendgrid', 'postmark', 'mailgun']);
@@ -55,17 +56,34 @@ export const AiConfigBodySchema = z.object({
     // `ai_call_provenance.endpoint` is written from what is in the database.
     // `normaliseEndpoint` strips structurally, on the way out, for that reason.
     // A validator at the entrance is a door old data has already walked past.
-    aiBaseUrl: z.union([z.literal(''), z.string().url().max(300)])
-        .describe('OpenAI-compatible base URL. Blank means unset.'),
+    // No scheme refine here: this schema also shapes the GET response,
+    // and a legacy stored endpoint must remain readable and echoable so
+    // unrelated settings can still save. The PUT handler refuses a
+    // CHANGED endpoint that is not https / local-http.
+    aiBaseUrl: z.union([
+        z.literal(''),
+        z.string().url().max(300),
+    ]).describe('OpenAI-compatible base URL. Blank means unset. A changed value must be https, or http to a local/private host only.'),
     aiModel: z.string().max(200).describe('Model id to send. Blank means unset.'),
+    aiVisionModel: z.string().max(200).describe('Optional vision model id for nameplate reading, on the same endpoint and key. Blank inherits aiModel.'),
     courtesyTranslationEnabled: z.boolean()
         .describe('Whether this workspace may PRODUCE a courtesy translation of a report. Gates production only — switching it off stops new translations being made and never removes one already delivered, because reader paths answer from stored rows and never consult this. Defaults false, unlike aiEnabled beside it: this is a decision to spend on every publish, and off is the absence of a choice.'),
 }).openapi('AiConfigBody');
 
+/** PUT body: the config plus whether this save also carries a first
+ *  key, so completeness is judged against the pending state. */
+export const AiConfigSaveBodySchema = AiConfigBodySchema.extend({
+    pendingKey: z.boolean().optional()
+        .describe('True when this save also submits a new API key that is not stored yet.'),
+}).openapi('AiConfigSaveBody');
+
 export const AiConnectionTestBodySchema = z
     .object({
-        baseUrl: z.string().url().describe('Root of an OpenAI-compatible API, e.g. https://host/v1.'),
+        baseUrl: z.string().url().refine(isAllowedAiBaseUrl, {
+            message: 'Use https, or http only for a local/private-network endpoint.',
+        }).describe('Root of an OpenAI-compatible API, e.g. https://host/v1.'),
         model: z.string().min(1).describe('Model id as the chosen backend names it.'),
+        visionModel: z.string().max(200).optional().describe('Optional vision model to probe for photo input. Blank or absent probes model.'),
         apiKey: z.string().describe('The key to probe with. BLANK means the key this workspace already stored — never a deployment default. Never stored by this endpoint and never returned.'),
     })
     .openapi('AiConnectionTestBody');
@@ -78,6 +96,12 @@ export const AiConnectionTestResultSchema = z
         field: z.enum(['baseUrl', 'model', 'apiKey']).optional()
             .describe('Which submitted field to blame. Absent when ok is true.'),
         message: z.string().optional().describe('What to show. Never contains the provider response body.'),
+        vision: z.object({
+            ok: z.boolean(),
+            model: z.string().describe('Effective model probed for photo input.'),
+            reason: z.enum(['vision_unsupported', 'unknown_model', 'credentials', 'unreachable', 'rejected']).optional(),
+            message: z.string().optional(),
+        }).optional().describe('Photo-input probe for the effective vision model; present when the text probe passed.'),
     })
     .openapi('AiConnectionTestResult');
 

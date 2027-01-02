@@ -163,6 +163,7 @@ export interface EditorPage {
   stepper: ReturnType<typeof useEditorCore>["stepper"];
   streamCustomerSubdomain: ReturnType<FieldDataSource["session"]>["streamCustomerSubdomain"];
   structure: ReturnType<typeof useStructureEdit>;
+  canEditStructure: boolean;
   tagChipRow: ReactNode;
   tagPickerOpen: boolean;
   toggleSpeedMode: ReturnType<typeof useEditorInteraction>["toggleSpeedMode"];

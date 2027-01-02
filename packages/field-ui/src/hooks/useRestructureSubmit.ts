@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useRef } from 'react';
 import type { CommandData, FieldCommand } from '../commands';
 import { isIgnored, useFieldDataSource } from '../context';
 import type { FieldRunResult } from '../context';
@@ -14,10 +14,18 @@ import { useLatestWinsCommand } from './useLatestWinsCommand';
 export function useRestructureSubmit(inspectionId: string) {
   const { submit } = useLatestWinsCommand(inspectionId);
   const { notify } = useFieldDataSource();
+  // awaitFinal waiters share the final write's result object; report a
+  // given refusal once, however many superseded callers awaited it.
+  const reported = useRef(new WeakSet<object>());
   return useCallback(
-    async <C extends FieldCommand>(cmd: C): Promise<FieldRunResult<CommandData<C>>> => {
-      const result = await submit(cmd);
-      if (!isIgnored(result) && !result.ok) notify(result.error || m.editor_structure_save_failed(), 'error');
+    async <C extends FieldCommand>(
+      cmd: C, opts?: { awaitFinal?: boolean },
+    ): Promise<FieldRunResult<CommandData<C>>> => {
+      const result = await submit(cmd, opts);
+      if (!isIgnored(result) && !result.ok && !reported.current.has(result)) {
+        reported.current.add(result);
+        notify(result.error || m.editor_structure_save_failed(), 'error');
+      }
       return result;
     },
     [submit, notify],

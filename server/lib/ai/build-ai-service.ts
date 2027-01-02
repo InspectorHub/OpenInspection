@@ -58,6 +58,7 @@ interface BuildAiServiceArgs {
      *  Null falls back to the deployment default below. */
     tenantBaseUrl: string | null;
     tenantModel: string | null;
+    tenantVisionModel: string | null;
     /** `AI_BASE_URL`. Empty fails closed at the adapter, never with a default. */
     baseUrl: string;
 }
@@ -80,6 +81,7 @@ export function buildTenantAiService(args: BuildAiServiceArgs): AIService {
         sourceChoice: args.sourceChoice,
         tenantBaseUrl: args.tenantBaseUrl,
         tenantModel: args.tenantModel,
+        tenantVisionModel: args.tenantVisionModel,
         managedKey,
         // Entitlement is a property of the PLAN, answered here and nowhere
         // else. The resolver receives a boolean and never learns what grants
@@ -116,5 +118,6 @@ export function buildTenantAiService(args: BuildAiServiceArgs): AIService {
         buildAiProvenanceSink({ db, tenantId, source }),
         buildAiQuotaPreflight({ guard: args.quotaGuard, tenantId, source, plan }),
         isRefusal(resolved) ? undefined : resolved.provider,
+        isRefusal(resolved) ? undefined : resolved.visionProvider,
     );
 }

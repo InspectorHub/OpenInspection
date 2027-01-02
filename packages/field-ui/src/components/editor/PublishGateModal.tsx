@@ -62,6 +62,75 @@ function DefectList({ entries, onJump, tone }: {
     );
 }
 
+
+/**
+ * The equipment recall-check section of the publish gate: unchecked
+ * equipment and duplicate serials, stated plainly, never blocking. Shared
+ * by the gate modal and the hub publish dialog, so the prompt the editor
+ * shows cannot be bypassed by publishing from the hub.
+ */
+export function RecallCheckSection({ recall }: {
+    recall: NonNullable<PublishReadiness['recallCheck']>;
+}) {
+    const recallUnchecked = recall.unchecked.length;
+    if (recallUnchecked === 0 && recall.duplicateSerials.length === 0) return null;
+    // Same item label can repeat across units and equipment groups;
+    // the row names which one it means.
+    const itemName = (item: { itemLabel: string; group?: string; unitLabel?: string }) => [
+        item.itemLabel,
+        ...(item.group ? [item.group] : []),
+        ...(item.unitLabel ? [item.unitLabel] : []),
+    ].join(' · ');
+    return (
+        <div data-testid="publish-gate-recall">
+            <div className="px-5 py-2 bg-ih-watch-bg text-ih-watch-fg text-[11px] font-bold uppercase tracking-[0.1em] border-y border-ih-border">
+                {m.editor_gate_recall_banner()}
+            </div>
+            {recallUnchecked > 0 && (
+                <p className="px-5 py-3 text-[13px] text-ih-fg-2">
+                    {recallUnchecked === 1
+                        ? m.editor_gate_recall_unchecked_one({
+                            count: recallUnchecked, total: recall.equipmentCount,
+                        })
+                        : m.editor_gate_recall_unchecked_other({
+                            count: recallUnchecked, total: recall.equipmentCount,
+                        })}
+                </p>
+            )}
+            <ul className="divide-y divide-ih-border">
+                {recall.unchecked.map((item) => (
+                    <li key={JSON.stringify([item.unitId ?? '', item.sectionId, item.itemId, item.group ?? ''])} className="px-5 py-3">
+                        <div className="text-[13px] font-bold">{itemName(item)}</div>
+                        <div className="mt-1 text-[12px] text-ih-fg-3">
+                            {item.brand} {item.model} · {item.reason === 'input_changed'
+                                ? (item.lastCheck
+                                    ? m.editor_gate_recall_input_changed_last({
+                                        date: item.lastCheck.checkedAt.slice(0, 10),
+                                    })
+                                    : m.editor_gate_recall_input_changed())
+                                : m.editor_gate_recall_never_checked()}
+                        </div>
+                    </li>
+                ))}
+                {recall.duplicateSerials.map((group) => (
+                    <li key={group.serial} className="px-5 py-3 text-[13px] text-ih-fg-2">
+                        {group.items.length === 1
+                            ? m.editor_gate_recall_duplicate_one({
+                                serial: group.serial, count: group.items.length,
+                            })
+                            : m.editor_gate_recall_duplicate_other({
+                                serial: group.serial, count: group.items.length,
+                            })}
+                        <div className="mt-1 text-[12px] text-ih-fg-3">
+                            {group.items.map((item) => itemName(item)).join(', ')}
+                        </div>
+                    </li>
+                ))}
+            </ul>
+        </div>
+    );
+}
+
 export function PublishGateModal({ open, readiness, onClose, onJump, onProceed, summaryNc, onJumpToSummaryItem, summarySectionTitle }: PublishGateModalProps) {
     if (!open || !readiness) return null;
     const warnings = readiness.warningDefects ?? [];
@@ -74,12 +143,27 @@ export function PublishGateModal({ open, readiness, onClose, onJump, onProceed, 
     const summaryPending = summary?.pending.length ?? 0;
     const summaryIgnored = summary?.ignored.length ?? 0;
     const hasSummaryRows = summaryPending > 0 || summaryIgnored > 0;
+    // Equipment recall readiness: unchecked equipment and duplicate
+    // serials prompt in the same soft gate; they never block publishing.
+    const recall = readiness.recallCheck ?? null;
+    const recallUnchecked = recall?.unchecked.length ?? 0;
+    const recallDuplicates = recall?.duplicateSerials.length ?? 0;
+    const hasRecallRows = recallUnchecked > 0 || recallDuplicates > 0;
     // IA-7: ready + warnings = soft gate ("Publish anyway" allowed);
     // !ready = hard gate, warnings (if any) listed beneath the blockers.
     const warningOnly = readiness.ready && warnings.length > 0;
     const summaryOnly = readiness.ready && warnings.length === 0 && summaryPending > 0;
-    if (readiness.ready && warnings.length === 0 && summaryPending === 0) return null;
-    const title = summaryOnly
+    const recallOnly = readiness.ready && warnings.length === 0
+        && summaryPending === 0 && hasRecallRows;
+    const softOnly = warningOnly || summaryOnly || recallOnly;
+    if (readiness.ready && warnings.length === 0 && summaryPending === 0 && !hasRecallRows) return null;
+    const title = recallOnly
+        ? (recallUnchecked === 0
+            ? m.editor_gate_recall_title_duplicate()
+            : recallUnchecked === 1
+                ? m.editor_gate_recall_title_one({ count: recallUnchecked })
+                : m.editor_gate_recall_title_other({ count: recallUnchecked }))
+        : summaryOnly
         ? (summaryPending === 1 ? m.editor_gate_summary_title_one({ count: summaryPending }) : m.editor_gate_summary_title_other({ count: summaryPending }))
         : warningOnly
             ? (warnings.length === 1 ? m.editor_gate_warn_title_one({ count: warnings.length }) : m.editor_gate_warn_title_other({ count: warnings.length }))
@@ -95,9 +179,9 @@ export function PublishGateModal({ open, readiness, onClose, onJump, onProceed, 
             footer={(
                 <>
                     <Button variant="ghost" size="sm" onClick={onClose}>
-                        {(warningOnly || summaryOnly) ? m.common_cancel() : m.common_close()}
+                        {softOnly ? m.common_cancel() : m.common_close()}
                     </Button>
-                    {(warningOnly || summaryOnly) && onProceed && (
+                    {softOnly && onProceed && (
                         <Button
                             variant="primary"
                             size="sm"
@@ -129,6 +213,7 @@ export function PublishGateModal({ open, readiness, onClose, onJump, onProceed, 
                         testIdPrefix="publish-gate-summary"
                     />
                 )}
+                {hasRecallRows && recall && <RecallCheckSection recall={recall} />}
             </div>
         </Modal>
     );

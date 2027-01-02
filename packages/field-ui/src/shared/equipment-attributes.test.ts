@@ -60,7 +60,85 @@ describe("recognizeEquipmentAttributes", () => {
       make: "LG",
     });
     expect(fields.brand?.id).toBe("brand");
-    expect(recognizeEquipmentAttributes(undefined, undefined)).toEqual({ fields: {}, values: {} });
+    expect(recognizeEquipmentAttributes(undefined, undefined)).toEqual({ fields: {}, values: {}, groups: [] });
+  });
+
+  it("groups unit-prefixed fields per unit", () => {
+    const { groups, fields, values } = recognizeEquipmentAttributes(
+      [
+        attr("condenser_brand", "Condenser brand"),
+        attr("condenser_serial", "Condenser serial"),
+        attr("air_handler_model", "Air handler model"),
+        attr("air_handler_serial_number", "Air handler serial number"),
+        attr("furnace_btu", "Furnace BTU"),
+        attr("brand", "Brand"),
+      ],
+      {
+        condenser_brand: "Carrier",
+        condenser_serial: "C123",
+        air_handler_model: "AH-9",
+        air_handler_serial_number: "A456",
+        furnace_btu: "80000",
+        brand: "Generic",
+      },
+    );
+    expect(groups.map((g) => g.unit)).toEqual(["Condenser", "Air handler", undefined]);
+    expect(groups[0].values).toEqual({ brand: "Carrier", serial: "C123" });
+    expect(groups[1].values).toEqual({ model: "AH-9", serial: "A456" });
+    // The single-unit reading stays the unprefixed group.
+    expect(fields.brand?.id).toBe("brand");
+    expect(values.brand).toBe("Generic");
+  });
+
+  it("recognizes a multi-select array value", () => {
+    const { values } = recognizeEquipmentAttributes(
+      [{ id: "year", name: "Year made", type: "multi_select" }],
+      { year: ["2015"] },
+    );
+    expect(values.year).toBe("2015");
+  });
+
+  it("resolves paired choice values to labels and rejects conflicting years", () => {
+    const yearAttr: ItemAttribute = {
+      id: "year", name: "Year made", type: "multi_select",
+      choices: [
+        { value: "year_2025", label: "2025" },
+        { value: "year_2010", label: "2010" },
+      ],
+    };
+    expect(recognizeEquipmentAttributes([yearAttr], { year: ["year_2025"] })
+      .values.year).toBe("2025");
+    expect(recognizeEquipmentAttributes(
+      [yearAttr], { year: ["year_2025", "year_2010"] },
+    ).values.year).toBeUndefined();
+    expect(recognizeEquipmentAttributes(
+      [{
+        id: "equipment_type", name: "Equipment type", type: "select",
+        choices: [{ value: "heat_pump", label: "Heat pump (electric)" }],
+      }],
+      { equipment_type: "heat_pump" },
+    ).values.equipmentType).toBe("heat_pump");
+  });
+
+  it("recognizes manufacture date spellings", () => {
+    const { fields, values } = recognizeEquipmentAttributes(
+      [attr("mfg", "Manufacture date"), attr("mfg2", "Mfg date")],
+      { mfg: "Mar 2015", mfg2: "Apr 2016" },
+    );
+    expect(fields.manufactureDate?.id).toBe("mfg");
+    expect(values.manufactureDate).toBe("Mar 2015");
+  });
+
+  it("reads a placeholder brand as missing", () => {
+    for (const placeholder of ["Unknown", "N/A", "none", "-", "Not available"]) {
+      const { fields, values } = recognizeEquipmentAttributes(
+        [attr("brand", "Brand"), attr("model", "Model")],
+        { brand: placeholder, model: "WH-50" },
+      );
+      expect(fields.brand?.id).toBe("brand");
+      expect(values.brand).toBeUndefined();
+      expect(values.model).toBe("WH-50");
+    }
   });
 });
 

@@ -10,11 +10,13 @@ deployment did not grant.
 |---|---|---|
 | `AI_MODEL` | Worker env | Any call whose selected source takes the deployment's model: the deployment-provided key, or a company's own key with no model of its own saved. A company that saves its own endpoint, key and model needs neither. No default is compiled in |
 | `AI_BASE_URL` | Worker env | The same calls, for the endpoint. No default is compiled in |
-| `GEMINI_API_KEY` | Settings → Advanced → AI (per company) | A company using its own key |
+| `GEMINI_API_KEY` | Settings → Advanced → AI (per company) | A company using its own key. The slot name is legacy; the value is any OpenAI-compatible provider key and has no vendor-prefix format gate |
 | `AI_MANAGED_API_KEY` | Worker env, managed deployments only | A deployment funding AI for entitled companies |
 
 A company may override the endpoint and the model per company (Settings →
-Advanced → AI); the worker env values are the deployment's defaults.
+Advanced → AI); the worker env values are the deployment's defaults. The same
+BYO configuration carries an optional vision model for nameplate reading:
+blank inherits the text model, and the endpoint and key do not change.
 
 ## One adapter, any OpenAI-compatible backend
 
@@ -87,7 +89,9 @@ Usage on the deployment's key meters under `ai_translate` / `ai_assist` and is
 checked against the tier's allowance before the call. Usage on a tenant's own
 key meters under `ai_translate_byo` / `ai_assist_byo` and never counts against a
 deployment allowance — a company paying its own vendor bill should not also
-spend a quota the deployment funds.
+spend a quota the deployment funds. Nameplate reading has its own workload:
+`ai_nameplate_byo` in practice (it is BYO-only), with provenance capability
+`nameplate` naming the effective vision model that actually ran.
 
 ## What actually leaves the process
 
@@ -125,7 +129,28 @@ key **as submitted**, over the same URL a real call uses. It deliberately does
 not probe a stored credential: after the destination became something a company
 chooses, a probe of anything else would go green while every real call failed.
 The result names which field to fix, and never contains the provider's own
-response body.
+response body. When the text probe passes, the same test also probes photo
+input on the effective vision model (the vision model when set, otherwise the
+text model) and reports `vision_unsupported` distinctly, so a text-only model
+is found in Settings rather than mid-inspection.
+
+## Nameplate reading from photos
+
+Reading an equipment data plate from a photo is the one capability that
+sends images. It runs **only on a company's own key** — a
+platform-provided key is refused before any request is built — and only
+with a vision-capable model; a text-only model returns the typed
+`vision_unsupported` reason, the editor says so explicitly, and the inspector
+fills the equipment fields manually instead of hitting a silent failure. The model transcribes what the plate prints (brand,
+model, serial, ratings, printed manufacture date, per-field confidence,
+uncertain characters); nothing is written to the inspection until the
+inspector confirms each field in the confirmation sheet. Checked
+"Also on the plate" rows become new attributes on the item, and the
+sheet's template toggle additionally saves those fields (blank) to the
+source template; if that write fails the sheet stays open and says so
+rather than dropping the checked rows. The settings
+panel discloses that photos go to the company's own provider under the
+same terms and tier as its other AI use.
 
 ## Where the code lives
 
@@ -134,8 +159,9 @@ response body.
 - `server/lib/ai/refusal-reason.ts` — the seven reasons a call cannot run
 - `server/lib/ai/connection-test.ts` — the Test connection probe
 - `server/lib/ai/capability-policy.ts` — what a tier may use
-- `server/lib/ai/metering.ts` — the two meters above
+- `server/lib/ai/metering.ts` — the meters above
 - `server/lib/ai/output-classification.ts` — gated by `gate -- ai-classification`
+- `server/lib/ai/nameplate-read.ts` — nameplate transcription prompt and parser; the read itself runs through `AIService.readNameplates`, so the BYO gate, provenance and metering are the shared chokepoint's
 
 ## Related
 

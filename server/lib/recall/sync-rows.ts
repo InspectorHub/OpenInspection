@@ -3,23 +3,25 @@
  * design): an extracted notice becomes its recall row plus model and
  * manufacturer index rows, written as one batch per record.
  */
-import { eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { recalls, recallModels, recallManufacturers } from '../db/schema/recall';
 import type { AppDrizzle } from '../route-helpers';
 import type { ExtractedRecall } from './extract';
-import { RECALL_SOURCE, lockFenceStatement } from './sync-state';
+import { RECALL_SOURCE, lockFenceStatement, type SyncSource } from './sync-state';
 
 /** Deterministic row id shared by seed and sync: `<source>:<source_id>`. */
-function recallRowId(sourceId: string): string {
-    return `${RECALL_SOURCE}:${sourceId}`;
+function recallRowId(source: SyncSource, sourceId: string): string {
+    return `${source}:${sourceId}`;
 }
 
-export function buildRecallRows(extracted: ExtractedRecall, nowMs: number) {
-    const id = recallRowId(extracted.sourceId);
+export function buildRecallRows(
+    extracted: ExtractedRecall, nowMs: number, source: SyncSource = RECALL_SOURCE,
+) {
+    const id = recallRowId(source, extracted.sourceId);
     return {
         recall: {
             id,
-            source: RECALL_SOURCE,
+            source,
             sourceId: extracted.sourceId,
             recallNumber: extracted.recallNumber,
             recallDate: extracted.recallDateMs === null ? null : new Date(extracted.recallDateMs),
@@ -85,7 +87,7 @@ export function chunkByParameters<T>(rows: T[], parametersPerRow: number): T[][]
 export async function upsertRows(
     db: AppDrizzle,
     rows: ReturnType<typeof buildRecallRows>,
-    fence?: { token: string; nowMs: number },
+    fence?: { token: string; nowMs: number; source?: SyncSource },
 ): Promise<void> {
     const update: Record<string, unknown> = { ...rows.recall };
     delete update.id;
@@ -93,7 +95,7 @@ export async function upsertRows(
     const statements: unknown[] = [
         // First in the batch: aborts the whole record write when the
         // sync lease is no longer ours (see lockFenceStatement).
-        ...(fence ? [lockFenceStatement(db, fence.token, fence.nowMs)] : []),
+        ...(fence ? [lockFenceStatement(db, fence.token, fence.nowMs, fence.source)] : []),
         db.insert(recalls).values(rows.recall).onConflictDoUpdate({
             target: [recalls.source, recalls.sourceId],
             set: update,
@@ -108,4 +110,22 @@ export async function upsertRows(
         statements.push(db.insert(recallManufacturers).values(chunk));
     }
     await runBatch(db, statements);
+}
+
+/** Withdraw stored notices under the sync lock fence, like upserts. */
+export async function withdrawRows(
+    db: AppDrizzle,
+    ids: readonly string[],
+    fence: { token: string; nowMs: number; source: SyncSource },
+): Promise<void> {
+    if (ids.length === 0) return;
+    await runBatch(db, [
+        lockFenceStatement(db, fence.token, fence.nowMs, fence.source),
+        db.update(recalls)
+            .set({ isWithdrawn: true, updatedAt: new Date(fence.nowMs) })
+            .where(and(
+                eq(recalls.source, fence.source),
+                inArray(recalls.id, [...ids]),
+            )),
+    ]);
 }

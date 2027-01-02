@@ -8,9 +8,11 @@
  *    decided from the plate (unparsed restriction, or no serial/year to
  *    test against a parsed one), or a brand hit on the same equipment type.
  *  - `quiet` — only brand hits, none on this equipment type. Not a finding;
- *    the UI shows at most a count.
- *  - `none` — no hits at all. Wording is "no matching notice found as of
- *    <date>", never "safe".
+ *    each quiet notice carries the reason it does not apply.
+ *  - `none` — no applicable hits. Notices the plate positively excludes
+ *    (serial or manufacture scope, fuel) ride along as quiet notices with
+ *    their exclusion reason, beside the none conclusion they support.
+ *    Wording is "no matching notice found as of <date>", never "safe".
  *  - `unavailable` — the library has never synced. No conclusion is offered.
  *
  * Candidate retrieval is index-driven and small by construction: exact model
@@ -26,10 +28,13 @@ import {
 import { recalls, recallModels, recallManufacturers, type RecallRow } from '../db/schema/recall';
 import type { AppDrizzle } from '../route-helpers';
 import {
-    normalizeBrand, normalizeEquipmentType, normalizeModel,
+    normalizeBrand, normalizeEquipmentType, normalizeFuels, normalizeModel,
 } from './normalize';
-import { classifyNotice, type NoticeMatch } from './match-scope';
+import { classifyNotice, type NoticeMatch, type NoticeReason } from './match-scope';
 import { readSyncState } from './sync';
+import { HEALTH_CANADA_ATTRIBUTION, HEALTH_CANADA_SOURCE } from './health-canada';
+import { dedupeJointNotices } from './match-dedupe';
+import type { RecallSource } from '../db/schema/recall';
 
 /**
  * @declarationEmit Exported so the emitted `.d.ts` can NAME it: it is the
@@ -43,6 +48,8 @@ export interface RecallCheckInput {
     serial?: string | undefined;
     equipmentType?: string | undefined;
     manufactureYear?: number | undefined;
+    /** Fuel as recorded ("Natural Gas", "Electric"); excludes notices naming another fuel. */
+    fuel?: string | undefined;
 }
 
 /**
@@ -51,6 +58,8 @@ export interface RecallCheckInput {
  */
 export interface RecallNotice {
     id: string;
+    /** Which library source published this notice. */
+    source: RecallSource;
     number: string | null;
     title: string;
     date: string | null;
@@ -58,6 +67,14 @@ export interface RecallNotice {
     remedy: string | null;
     url: string | null;
     match: NoticeMatch;
+    /** This notice's own level; quiet notices may ride beside a none tier. */
+    level: 'recall' | 'possible' | 'quiet';
+    /** Why a possible notice is undecided, or why a quiet one does not apply. */
+    reason?: NoticeReason;
+    /** Last manufacture year the notice scope covers, when it states one. */
+    scopeEndYear?: number;
+    /** The recorded serial falls inside the notice's serial scope. */
+    serialInScope?: boolean;
 }
 
 export interface RecallCheckResult {
@@ -67,6 +84,12 @@ export interface RecallCheckResult {
     /** Last success is over 3 days old: recall/possible still report, "none" must not be offered as a clean bill. */
     stale: boolean;
     notices: RecallNotice[];
+    sources: { // per-source coverage; a never-synced source held no data
+        cpsc: { available: boolean; dataAsOf: string | null };
+        healthCanada: { available: boolean; dataAsOf: string | null };
+    };
+    /** Licence attribution when a Health Canada notice is in the answer; else null. */
+    attribution: string | null;
 }
 
 const MAX_NOTICES = 10;
@@ -85,19 +108,56 @@ function prefixUpperBound(prefix: string): string {
     return `${prefix.slice(0, -1)}${String.fromCharCode(prefix.charCodeAt(prefix.length - 1) + 1)}`;
 }
 
+export interface RecallSyncStates {
+    cpsc: { lastSuccessAt: Date | null } | null;
+    healthCanada: { lastSuccessAt: Date | null } | null;
+}
+
 export async function checkRecalls(
     db: AppDrizzle, input: RecallCheckInput, nowMs: number,
+    // Monitor callers preload sync states instead of two reads per item.
+    preloaded?: RecallSyncStates,
 ): Promise<RecallCheckResult> {
-    const state = await readSyncState(db);
-    if (!state || state.lastSuccessAt === null) {
-        return { tier: 'unavailable', dataAsOf: null, stale: false, notices: [] };
+    // The library has two sources now. The answer is unavailable only when
+    // neither has ever synced; the data date is the OLDEST synced source's
+    // last success, so a stale Health Canada pass cannot hide behind a
+    // fresh CPSC one (and vice versa). A source that has never synced is
+    // simply not part of the library yet — its absence limits scope, it
+    // does not block the other source's answer.
+    const [cpscState, hcState] = preloaded
+        ? [preloaded.cpsc, preloaded.healthCanada]
+        : await Promise.all([
+            readSyncState(db),
+            readSyncState(db, HEALTH_CANADA_SOURCE),
+        ]);
+    const sources = {
+        cpsc: {
+            available: Boolean(cpscState?.lastSuccessAt),
+            dataAsOf: cpscState?.lastSuccessAt?.toISOString() ?? null,
+        },
+        healthCanada: {
+            available: Boolean(hcState?.lastSuccessAt),
+            dataAsOf: hcState?.lastSuccessAt?.toISOString() ?? null,
+        },
+    };
+    const syncedAt = [cpscState, hcState]
+        .map((state) => state?.lastSuccessAt?.getTime() ?? null)
+        .filter((ms): ms is number => ms !== null);
+    if (syncedAt.length === 0) {
+        return {
+            tier: 'unavailable', dataAsOf: null, stale: false, notices: [],
+            sources, attribution: null,
+        };
     }
-    const dataAsOf = state.lastSuccessAt.toISOString();
-    const stale = nowMs - state.lastSuccessAt.getTime() > STALE_AFTER_MS;
+    const dataAsOfMs = Math.min(...syncedAt);
+    const dataAsOf = new Date(dataAsOfMs).toISOString();
+    // Stale is the data's age only; incomplete coverage is in `sources`.
+    const stale = nowMs - dataAsOfMs > STALE_AFTER_MS;
 
     const model = normalizeModel(input.model);
     const brand = normalizeBrand(input.brand);
     const equipmentType = normalizeEquipmentType(input.equipmentType);
+    const fuel = normalizeFuels(input.fuel);
 
     // match strength per recall id: model > model_family > brand.
     const strength = new Map<string, NoticeMatch>();
@@ -259,7 +319,7 @@ export async function checkRecalls(
     }
 
     if (strength.size === 0) {
-        return { tier: 'none', dataAsOf, stale, notices: [] };
+        return { tier: 'none', dataAsOf, stale, notices: [], sources, attribution: null };
     }
 
     // Fetch the whole candidate union, with no date-based limit: the
@@ -284,28 +344,39 @@ export async function checkRecalls(
 
     const classified = rows
         .map((row) => classifyNotice(row, strength.get(row.id) ?? 'brand', {
+            model,
             serial: input.serial,
             manufactureYear: input.manufactureYear,
             equipmentType,
-        }))
-        .filter((c) => c.level !== 'excluded');
+            fuel,
+        }));
 
     const levelRank = { recall: 0, possible: 1, quiet: 2 } as const;
     classified.sort((a, b) => levelRank[a.level as keyof typeof levelRank]
         - levelRank[b.level as keyof typeof levelRank]);
 
-    const tier: RecallTier = classified.some((c) => c.level === 'recall')
+    // Joint-recall dedupe: the same recall is often published by both CPSC
+    // and Health Canada. When both notices are in the answer, share an
+    // exact model, and the CPSC notice classifies at least as strongly,
+    // the Health Canada copy adds nothing but a second Possible for the
+    // inspector to read — drop it. A Health Canada notice that classifies
+    // MORE strongly (its serial scope decided what CPSC's could not), or
+    // names a Canada-only model, stays: that is the source's whole value.
+    const deduped = await dedupeJointNotices(db, classified, model);
+
+    const tier: RecallTier = deduped.some((c) => c.level === 'recall')
         ? 'recall'
-        : classified.some((c) => c.level === 'possible')
+        : deduped.some((c) => c.level === 'possible')
             ? 'possible'
-            : classified.length > 0 ? 'quiet' : 'none';
+            : deduped.some((c) => c.suppressNone) ? 'quiet' : 'none';
 
     return {
         tier,
         dataAsOf,
         stale,
-        notices: classified.slice(0, MAX_NOTICES).map((c) => ({
+        notices: deduped.slice(0, MAX_NOTICES).map((c) => ({
             id: c.row.id,
+            source: c.row.source,
             number: c.row.recallNumber,
             title: c.row.title,
             date: c.row.recallDate ? c.row.recallDate.toISOString().slice(0, 10) : null,
@@ -313,6 +384,15 @@ export async function checkRecalls(
             remedy: c.row.remedy,
             url: c.row.url,
             match: c.match,
+            level: c.level,
+            ...(c.reason ? { reason: c.reason } : {}),
+            ...(c.scopeEndYear ? { scopeEndYear: c.scopeEndYear } : {}),
+            ...(c.serialInScope ? { serialInScope: true } : {}),
         })),
+        sources,
+        attribution: deduped.slice(0, MAX_NOTICES)
+            .some((c) => c.row.source === HEALTH_CANADA_SOURCE)
+            ? HEALTH_CANADA_ATTRIBUTION : null,
     };
 }
+

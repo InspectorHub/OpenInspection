@@ -151,6 +151,12 @@ async function applyJwtIdentity(c: Context<HonoConfig>, token: string): Promise<
         const supportActor = readPlatformActorClaim(payload as Record<string, unknown>);
         if (supportActor) c.set('platformActor', supportActor);
 
+        const mcpScopes = (payload as Record<string, unknown>)['custom:mcpScopes'];
+        if (Array.isArray(mcpScopes)
+            && mcpScopes.every((scope) => typeof scope === 'string')) {
+            c.set('mcpScopes', mcpScopes as string[]);
+        }
+
     } catch (err: unknown) {
         // Clear the bad cookie so the browser stops re-sending it on every request.
         deleteCookie(c, '__Host-inspector_token', { path: '/', secure: true, sameSite: 'Strict' });

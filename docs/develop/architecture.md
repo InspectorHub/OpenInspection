@@ -617,7 +617,16 @@ fetches small incremental `LastPublishDate` windows afterwards, split by date be
 a body is large, under deterministic per-chunk caps on records and record text (Workers timers do not advance during synchronous execution, so a timed CPU budget would measure nothing; CPU is read from production profiling). Its
 continuation state lives in the `recall_sync_state` row rather than the KV cursor, because the
 cursor there is load-bearing (window bounds, reconciliation seen-set), not bookkeeping: a lost
-queue message loses nothing, the next probe sees the owed work in the row and resumes it.
+queue message loses nothing, the next probe sees the owed work in the row and resumes it. The
+Health Canada source (`recall-sync-health-canada`, same slot) follows the same discipline against
+a harder shape: its open-data index has no structured model field, so the job reads the index in
+byte-range slices (refusing an oversized whole-file answer rather than parsing it), queues the
+consumer-product equipment candidates, then fetches a few detail pages per invocation and parses
+their affected-products model tables into the same library (`source = 'health_canada'`, Open
+Government Licence – Canada attribution carried on answers). An unparsed detail page stores no
+models, so it can only ever match at brand level. `recall-monitor` (04:00, after both syncs)
+re-matches delivered equipment in published reports against the library: definite recalls notify
+the company immediately with the item location, possible matches collect into a weekly digest.
 
 ⚠️ **The post-refactor CPU numbers have not been measured.** The 138 ms figure above is a real
 production reading; the batch sizes in the registry are reasoned starting points, not tuned

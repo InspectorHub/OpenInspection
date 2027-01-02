@@ -17,6 +17,7 @@ const UNION_METRICS: Record<UsageMetric, true> = {
   sms_byo: true, email_byo: true,
   ai_translate: true, ai_translate_byo: true,
   ai_assist: true, ai_assist_byo: true,
+  ai_nameplate: true, ai_nameplate_byo: true,
 };
 
 describe('usage_counters schema', () => {
@@ -37,11 +38,11 @@ describe('usage_counters schema', () => {
   it('persists every AI metric through the typed handle', async () => {
     // A metric the column enum rejects is a counter that can be written by the
     // raw path and never read back by the typed one.
-    for (const metric of ['ai_translate', 'ai_translate_byo', 'ai_assist', 'ai_assist_byo'] as const) {
+    for (const metric of ['ai_translate', 'ai_translate_byo', 'ai_assist', 'ai_assist_byo', 'ai_nameplate', 'ai_nameplate_byo'] as const) {
       await testDb.insert(usageCounters).values({ tenantId: 't1', metric, periodKey: '2026-06', value: 1, updatedAt: new Date() });
     }
     const rows = await testDb.select().from(usageCounters).where(eq(usageCounters.tenantId, 't1')).all();
-    expect(rows.map(r => r.metric).sort()).toEqual(['ai_assist', 'ai_assist_byo', 'ai_translate', 'ai_translate_byo']);
+    expect(rows.map(r => r.metric).sort()).toEqual(['ai_assist', 'ai_assist_byo', 'ai_nameplate', 'ai_nameplate_byo', 'ai_translate', 'ai_translate_byo']);
   });
   it('enforces the composite primary key', async () => {
     await testDb.insert(usageCounters).values({ tenantId: 't1', metric: 'sms', periodKey: '2026-06', value: 1, updatedAt: new Date() });

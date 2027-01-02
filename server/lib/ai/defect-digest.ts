@@ -41,7 +41,7 @@ interface StoredResult {
  */
 export function defectDigest(data: Record<string, StoredResult>): string {
     return Object.entries(data)
-        .filter(([, val]) => val.status === 'Defect')
+        .filter(([, val]) => !!val && typeof val === 'object' && val.status === 'Defect')
         .map(([, val]) => `- ${val.notes || 'No description provided'}`)
         .join('\n');
 }

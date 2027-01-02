@@ -271,6 +271,10 @@
     "kind": "wire-shape",
     "reason": "Part of the subject-export manifest that crosses the seam to portal, which stores it against the DSAR record. Read there, not here."
   },
+  "server/types/auth.ts#AuthVariables.mcpScopes": {
+    "kind": "invisible-read",
+    "reason": "Read by NAME as a string key: server/api/equipment.ts reads c.get('mcpScopes') to decide whether an MCP-scoped caller may record check metadata, and jwt-auth sets it from the token's custom:mcpScopes claim. A Hono context key is a read no name-based scan can follow."
+  },
   "server/types/auth.ts#AuthVariables.requestedTenantSlug": {
     "kind": "invisible-read",
     "reason": "A Hono context variable, read as `c.get('requestedTenantSlug')` — in bookings.ts, report-delivery.ts and portal.ts. The key is a string, which no name-based scan can follow."

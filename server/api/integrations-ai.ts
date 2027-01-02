@@ -4,9 +4,10 @@ import type { ApiOf } from '../lib/api-schema';
 import { getDrizzle } from '../lib/route-helpers';
 import { withMcpMetadata } from '../lib/route-metadata-standards';
 import { requireRole } from '../lib/middleware/rbac';
-import { AiConfigBodySchema, AiConnectionTestBodySchema, AiConnectionTestResultSchema } from '../lib/validations/integrations.schema';
-import { testAiConnection } from '../lib/ai/connection-test';
+import { AiConfigBodySchema, AiConfigSaveBodySchema, AiConnectionTestBodySchema, AiConnectionTestResultSchema } from '../lib/validations/integrations.schema';
+import { aiTestHistoryEntry, testAiConnection, testAiVisionCapability } from '../lib/ai/connection-test';
 import { aiConfigGap, changesOnlyCourtesyTranslation, keyForProbe, readAiConfig, saveAiConfig } from '../lib/ai/config-write';
+import { isAllowedAiBaseUrl } from '../lib/ai/endpoint';
 import { loadTenantEmailConfig } from '../lib/email/build-email-service';
 import { recordIntegrationTest } from '../lib/integration-test-results';
 
@@ -30,7 +31,7 @@ const aiTestRoute = createRoute(withMcpMetadata({
     method: 'post',
     path: '/test',
     tags: ['integrations'],
-    summary: 'Probe a submitted AI endpoint, model and key',
+    summary: 'Probe a submitted AI endpoint, model, vision model and key',
     middleware: [requireRole('owner', 'manager')],
     request: {
         body: { content: { 'application/json': { schema: AiConnectionTestBodySchema } } },
@@ -45,7 +46,9 @@ const aiTestRoute = createRoute(withMcpMetadata({
         'point: after the destination became something a workspace chooses, a probe of',
         'anything else would go green while every real call failed. Always 200; the',
         'outcome is in the body, with `field` naming which input to blame. The',
-        "provider's own response body is never returned or logged.",
+        "provider's own response body is never returned or logged. When the text probe passes,",
+        'the effective vision model (visionModel, or model when blank) is also probed with a',
+        'one-pixel image and reported under data.vision, including vision_unsupported.',
     ].join(' '),
 }, { scopes: ['admin'], tier: 'extended' }));
 
@@ -56,7 +59,7 @@ const aiConfigRoute = createRoute(withMcpMetadata({
     summary: "Store this workspace's AI endpoint, model and switch",
     middleware: [requireRole('owner', 'manager')],
     request: {
-        body: { content: { 'application/json': { schema: AiConfigBodySchema } } },
+        body: { content: { 'application/json': { schema: AiConfigSaveBodySchema } } },
     },
     responses: {
         200: { content: { 'application/json': { schema: z.object({ success: z.literal(true), data: z.object({ ok: z.literal(true) }) }) } }, description: 'Stored' },
@@ -102,20 +105,27 @@ app.openapi(aiTestRoute, async (c) => {
         await recordIntegrationTest(getDrizzle(c), { tenantId, testedByUserId: uid, target: 'gemini', ok: false, detail: result.message });
         return c.json({ success: true as const, data: result }, 200);
     }
-    const result = await testAiConnection({ ...body, apiKey: chosen.key });
+    const textResult = await testAiConnection({ baseUrl: body.baseUrl, model: body.model, apiKey: chosen.key });
+    // Vision is probed only after text passes: with a bad endpoint/key/model
+    // a second failure would add noise, not information. Blank vision model
+    // inherits the text model, exactly as a nameplate read resolves it.
+    const visionModel = body.visionModel?.trim() || body.model;
+    const result = textResult.ok
+        ? { ...textResult, vision: { model: visionModel, ...(await testAiVisionCapability({ baseUrl: body.baseUrl, model: visionModel, apiKey: chosen.key })) } }
+        : textResult;
     // The stored target key is still 'gemini'. It is a LEGACY LABEL for
     // "the AI integration", kept because existing rows carry it and the
     // settings grid keys off it; it no longer names a vendor, and the
     // engine no longer has one. Renaming it is its own pass across the
     // schema enum, the service and the settings UI.
     //
-    // `detail` carries the FIELD that failed — never the message shown to
-    // the workspace, and never the provider's own words.
+    // The history row answers for the whole press — text AND vision — via
+    // aiTestHistoryEntry; recording the text probe alone left a green
+    // "Connected" over a vision failure once the page reloaded.
+    const history = aiTestHistoryEntry(result);
     await recordIntegrationTest(getDrizzle(c), {
-        tenantId, testedByUserId: uid, target: 'gemini', ok: result.ok,
-        detail: result.ok
-            ? 'AI endpoint accepted a test completion.'
-            : `AI endpoint test failed on: ${result.field}.`,
+        tenantId, testedByUserId: uid, target: 'gemini', ok: history.ok,
+        detail: history.detail,
     });
     return c.json({ success: true as const, data: result }, 200);
 });
@@ -126,7 +136,15 @@ app.openapi(aiConfigRoute, async (c) => {
     // A save that only flips the courtesy-translation switch leaves the
     // provider fields as stored, so the completeness check does not apply.
     const stored = await readAiConfig(getDrizzle(c), tenantId);
-    const gap = changesOnlyCourtesyTranslation(body, stored) ? null : aiConfigGap(body, c.env, hasKey);
+    // A legacy stored endpoint may be echoed back unchanged (unrelated
+    // settings must still save); a changed one must be https or
+    // local/private http, so keys and photos never go cleartext public.
+    if (body.aiBaseUrl.trim()
+        && body.aiBaseUrl.trim() !== stored.aiBaseUrl.trim()
+        && !isAllowedAiBaseUrl(body.aiBaseUrl.trim())) {
+        return c.json({ success: false as const, error: { code: 'AI_CONFIG_INCOMPLETE', message: 'Use https, or http only for a local/private-network endpoint.', field: 'aiBaseUrl' } }, 422);
+    }
+    const gap = changesOnlyCourtesyTranslation(body, stored) ? null : aiConfigGap(body, c.env, hasKey || body.pendingKey === true);
     if (gap) {
         return c.json({ success: false as const, error: { code: 'AI_CONFIG_INCOMPLETE', message: gap.message, field: gap.field } }, 422);
     }

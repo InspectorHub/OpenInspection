@@ -68,7 +68,7 @@ function AiHarness() {
     const fetcher = useFetcher<never>();
     return (
         <AiFeaturesPanel
-            geminiConfigured={false} aiEnabled courtesyTranslationEnabled={false} aiBaseUrl="" aiModel="" value=""
+            geminiConfigured={false} aiEnabled courtesyTranslationEnabled={false} aiBaseUrl="" aiModel="" aiVisionModel="" value=""
             fieldError={noError} saving={false} geminiTestFetcher={fetcher as never}
         />
     );

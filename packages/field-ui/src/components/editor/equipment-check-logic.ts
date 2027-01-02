@@ -138,17 +138,37 @@ export function buildEquipmentComment(input: {
   notices: readonly EquipmentRecallNotice[];
   dataAsOf: string | null;
   checkedDate: string;
+  /** Inspector confirmed on site the unit was made in or before this year. */
+  confirmedMadeByYear?: number;
+  /** Sources that actually held data; absent = unknown, never claimed. */
+  sources?: { cpsc: boolean; healthCanada: boolean };
 }): EquipmentComment {
   const equipment = `${input.brand} ${input.model}`;
   const serial = input.serial ? ` (serial ${input.serial})` : "";
   const dataDate = equipmentDataDate(input.dataAsOf) ?? input.checkedDate;
-  const provenance = `Checked ${input.checkedDate}; CPSC recall data as of ${dataDate}.`;
+  // Provenance names only the sources that were actually searched: a
+  // library that never synced Health Canada must not claim it did.
+  const sourceNames = [
+    ...(input.sources?.cpsc ? ["CPSC"] : []),
+    ...(input.sources?.healthCanada ? ["Health Canada"] : []),
+  ];
+  const sourceText = sourceNames.length > 0 ? sourceNames.join(" and ") : "recall";
+  const provenance = `Checked ${input.checkedDate}; ${sourceText} recall data as of ${dataDate}.`;
+  // OGL–Canada attribution travels with any comment quoting a Health
+  // Canada notice.
+  const attribution = input.notices.some((n) => n.source === "health_canada")
+    ? " Contains information licensed under the Open Government Licence – Canada."
+    : "";
   if (input.tier === "none") {
     return {
       title: `No matching recall found: ${equipment}`,
       comment:
-        `No matching CPSC recall was found as of ${dataDate} for the ${equipment}${serial}. ` +
-        `${provenance} https://www.saferproducts.gov/`,
+        `No matching recall was found as of ${dataDate} in the ${sourceText} notices held for the ${equipment}${serial}. ` +
+        `${provenance}${input.sources?.cpsc
+          ? " https://www.saferproducts.gov/"
+          : input.sources?.healthCanada
+            ? " https://recalls-rappels.canada.ca/en"
+            : ""}`,
     };
   }
   const notices = input.notices.map(noticeLine).join(" ");
@@ -156,14 +176,17 @@ export function buildEquipmentComment(input: {
     return {
       title: `Recall: ${equipment}`,
       comment:
-        `The ${equipment}${serial} is subject to a CPSC recall. ${notices} ${provenance}`.trim(),
+        `The ${equipment}${serial} is subject to a recall. ${notices} ${provenance}${attribution}`.trim(),
     };
   }
+  const confirmed = input.confirmedMadeByYear !== undefined
+    ? ` Confirmed on site: made in ${input.confirmedMadeByYear} or earlier.`
+    : "";
   return {
     title: `Possible recall: ${equipment}`,
     comment:
-      `A CPSC recall may apply to the ${equipment}${serial}. ` +
-      `Verify applicability with the manufacturer before relying on this notice. ${notices} ${provenance}`.trim(),
+      `A recall may apply to the ${equipment}${serial}. ` +
+      `Verify applicability with the manufacturer before relying on this notice.${confirmed} ${notices} ${provenance}${attribution}`.trim(),
   };
 }
 
@@ -179,7 +202,7 @@ export function equipmentCommentPrechecked(tier: "recall" | "possible" | "none")
  * the result would vanish under the inspector who just acted on it.
  */
 export function equipmentInputHash(input: EquipmentRecallInput): string {
-  return [input.brand, input.model, input.serial ?? ""]
+  return [input.brand, input.model, input.serial ?? "", input.fuel ?? ""]
     .map((part) => part.trim().toLowerCase())
     .join("|");
 }
@@ -206,7 +229,7 @@ export interface EquipmentCheckSessionEntry {
 }
 
 /**
- * Results for this session only, keyed by inspection + unit + section +
+ * Results for this session only, keyed by inspection + report + unit + section +
  * item + input hash — the same scope findings themselves are keyed by, so
  * two units (or sections) sharing an item id never share a conclusion.
  * Switching items and back does not re-query; editing the nameplate changes
@@ -221,8 +244,13 @@ export function equipmentSessionKey(
   sectionId: string | undefined,
   itemId: string,
   input: EquipmentRecallInput,
+  reportId?: string,
 ): string {
-  return `${inspectionId ?? ""}:${unitId || "_default"}:${sectionId ?? ""}:${itemId}:${equipmentInputHash(input)}`;
+  // JSON array: ids containing separators cannot collide across scopes.
+  return JSON.stringify([
+    inspectionId ?? "", reportId ?? "", unitId || "_default",
+    sectionId ?? "", itemId, equipmentInputHash(input),
+  ]);
 }
 
 /**
@@ -314,4 +342,48 @@ export function equipmentToday(): string {
   const month = String(now.getMonth() + 1).padStart(2, "0");
   const day = String(now.getDate()).padStart(2, "0");
   return `${now.getFullYear()}-${month}-${day}`;
+}
+
+/** Whole days between the data date and today (YYYY-MM-DD), or null when unreadable. */
+export function equipmentDataAgeDays(
+  dataAsOf: string | null | undefined,
+  today: string,
+): number | null {
+  const dataDate = equipmentDataDate(dataAsOf);
+  if (!dataDate || !/^\d{4}-\d{2}-\d{2}$/.test(dataDate)) return null;
+  const from = Date.parse(`${dataDate}T00:00:00Z`);
+  const to = Date.parse(`${today}T00:00:00Z`);
+  if (Number.isNaN(from) || Number.isNaN(to)) return null;
+  return Math.max(0, Math.round((to - from) / 86_400_000));
+}
+
+const MONTH_ABBREVIATIONS = [
+  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+];
+
+/**
+ * The manufacture-date value a decoded candidate writes: "Mar 2015" for a
+ * text field, the first of the month for a date field (the day is not
+ * known, and the sheet says the month), the bare year when no month
+ * decoded. Report values stay English like every other recorded value.
+ */
+export function equipmentManufactureDateValue(
+  candidate: { year: number; month?: number },
+  fieldType: string | undefined,
+): string {
+  if (!candidate.month || candidate.month < 1 || candidate.month > 12) {
+    return fieldType === "date" ? `${candidate.year}-01-01` : String(candidate.year);
+  }
+  if (fieldType === "date") {
+    return `${candidate.year}-${String(candidate.month).padStart(2, "0")}-01`;
+  }
+  return `${MONTH_ABBREVIATIONS[candidate.month - 1]} ${candidate.year}`;
+}
+
+/** The manufacture year a recorded manufacture-date value names, when readable. */
+export function equipmentManufactureYearOf(value: string | undefined): number | undefined {
+  if (!value) return undefined;
+  const match = /(?:19|20)\d{2}/.exec(value);
+  return match ? Number(match[0]) : undefined;
 }

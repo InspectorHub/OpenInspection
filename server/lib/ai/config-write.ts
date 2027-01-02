@@ -31,6 +31,8 @@ export interface AiConfigInput {
     courtesyTranslationEnabled: boolean;
     /** The model id to send. Blank means unset. */
     aiModel: string;
+    /** Optional vision model for nameplate reading. Blank inherits aiModel. */
+    aiVisionModel: string;
 }
 
 /** Blank means UNSET, and unset is null. `resolveAi` branches on null; a stored
@@ -56,7 +58,8 @@ export function aiConfigGap(
 ): { field: 'aiModel' | 'aiBaseUrl'; message: string } | null {
     const model = input.aiModel.trim();
     const baseUrl = input.aiBaseUrl.trim();
-    if (!input.aiEnabled || (!hasStoredKey && model === '' && baseUrl === '')) return null;
+    const visionModel = input.aiVisionModel.trim();
+    if (!input.aiEnabled || (!hasStoredKey && model === '' && baseUrl === '' && visionModel === '')) return null;
     if (model === '' && !deployment.AI_MODEL) {
         return { field: 'aiModel', message: 'Enter the model name your AI account uses.' };
     }
@@ -76,7 +79,8 @@ export function aiConfigGap(
 export function changesOnlyCourtesyTranslation(input: AiConfigInput, stored: AiConfigInput): boolean {
     return input.aiEnabled === stored.aiEnabled
         && input.aiBaseUrl.trim() === stored.aiBaseUrl.trim()
-        && input.aiModel.trim() === stored.aiModel.trim();
+        && input.aiModel.trim() === stored.aiModel.trim()
+        && input.aiVisionModel.trim() === stored.aiVisionModel.trim();
 }
 
 /**
@@ -96,6 +100,7 @@ export async function saveAiConfig(db: Db, tenantId: string, input: AiConfigInpu
         isEnabled: input.aiEnabled,
         baseUrl: orNull(input.aiBaseUrl),
         model: orNull(input.aiModel),
+        visionModel: orNull(input.aiVisionModel),
         // #23 — the courtesy-translation switch rides the same save,
         // because it is the same page and the same decision to make.
         isCourtesyTranslationEnabled: input.courtesyTranslationEnabled,
@@ -138,6 +143,7 @@ export async function readAiConfig(db: Db, tenantId: string): Promise<AiConfigIn
             aiEnabled: tenantAiConfigs.isEnabled,
             aiBaseUrl: tenantAiConfigs.baseUrl,
             aiModel: tenantAiConfigs.model,
+            aiVisionModel: tenantAiConfigs.visionModel,
             courtesyTranslationEnabled: tenantAiConfigs.isCourtesyTranslationEnabled,
         })
         .from(tenantAiConfigs)
@@ -147,6 +153,7 @@ export async function readAiConfig(db: Db, tenantId: string): Promise<AiConfigIn
         aiEnabled: row?.aiEnabled ?? true,
         aiBaseUrl: row?.aiBaseUrl ?? '',
         aiModel: row?.aiModel ?? '',
+        aiVisionModel: row?.aiVisionModel ?? '',
         // FALSE with no row, matching the column default. A workspace that has
         // never opened this page has not opted into per-publish spend.
         courtesyTranslationEnabled: row?.courtesyTranslationEnabled ?? false,

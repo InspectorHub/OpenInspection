@@ -1,9 +1,11 @@
 # What leaves this process when an AI feature runs
 
-Every AI feature in OpenInspection funnels through one method, sends text to one
-third-party endpoint, and sends nothing else anywhere. This page states exactly
-what that text contains, field by field, read from the code rather than from a
-design document.
+Every AI feature in OpenInspection funnels through one method and sends its
+payload to one third-party endpoint, and nothing else anywhere. Almost every
+feature sends text only; the one exception is nameplate reading, which sends
+equipment-plate photos to the workspace's own provider (section 3). This page
+states exactly what each payload contains, field by field, read from the code
+rather than from a design document.
 
 It exists because "we send inspection content to a model" is not a statement
 anyone can act on. A data protection assessment, a subprocessor disclosure and a
@@ -47,9 +49,11 @@ where a fact can only be established that way, it says so instead of guessing.
 ## 1. The chokepoint
 
 `AIService.callGemini` (`server/services/ai.service.ts`) is the only method in
-the codebase that sends text to a model. **E2.** It takes a versioned prompt
+the codebase that sends anything to a model. **E2.** It takes a versioned prompt
 object and its arguments — never a pre-rendered string — so no feature can send
-text that cannot be traced to a named prompt.
+text that cannot be traced to a named prompt. Nameplate reading goes through
+the same funnel with image parts attached (section 3); there is no second
+send path for photos.
 
 Before anything leaves, in this order (**E2**):
 
@@ -97,6 +101,10 @@ The request body is exactly:
 
 - `model` — the configured model id (section 2a).
 - `messages[0]` — `{ role: 'user', content: <the rendered prompt> }` (section 3).
+  For nameplate reading only, `content` is instead the parts array
+  `[{ type: 'text', text: <the rendered prompt> }, { type: 'image_url',
+  image_url: { url: 'data:<mime>;base64,<photo bytes>' } }, …]` — one image
+  part per photo, at most eight.
 - `temperature`, `top_p`, `max_tokens`.
 
 **No other field is sent.** There is no inspection identifier, no user
@@ -203,7 +211,8 @@ deployment funds is never confused with the volume a company funds.
 
 ## 3. What is in the text, prompt by prompt
 
-Six prompts exist (`server/lib/ai/prompts.ts`). **E2 for every row.** "Free
+Seven prompts exist: six in `server/lib/ai/prompts.ts` and the nameplate
+prompt in `server/lib/ai/nameplate-read.ts`. **E2 for every row.** "Free
 text" means an inspector typed it and it may therefore contain anything the
 inspector chose to type, including names and addresses. Everything else is
 structured data drawn from a template or a numeric property fact.
@@ -312,27 +321,36 @@ Three facts about that single field, because it is the whole prompt:
    what it disliked would make the refusal in (2) look as though it had worked
    while sending the rest.
 
-### Photographs
+### `nameplate-read.v1` — `POST /api/ai/nameplate-read`
 
-No AI feature in this repository sends an image. Every prompt above renders to a
-single text part; the adapter has no multimodal path. **E2.**
+The one feature that sends images. It transcribes equipment data plates
+from photos already stored on the inspection, and it runs **only on the
+workspace's own attested key**: the capability gate refuses the managed
+(platform-funded) source for this classification before any request is
+built, so a property photo can only ever go to the provider the workspace
+itself chose. **E2.**
 
-**Re-checked 2026-08-23, when a feature that starts from a PDF was added.** That
-is the change most likely to have broken this sentence, and it did not:
+| field | source | free text? |
+|---|---|---|
+| prompt text | the fixed transcription instructions plus the photo count (`server/lib/ai/nameplate-read.ts`); it names no inspection, client or address | no |
+| photos | up to eight stored inspection photos the inspector selected, sent as base64 data URIs in `image_url` parts | **yes — image content** |
 
-- `AiRequest` (`server/lib/ai/provider.ts`) still carries `prompt: string` and
-  four sampling numbers. No binary field, no parts array, no attachment. **E2.**
-- The PDF feature's argument type carries `pages: readonly string[]` and nothing
-  else — there is no field on it through which a file could travel, so the
-  prompt cannot render one. **E2.**
-- The extractor those strings come from cannot produce image data: it reads only
-  the text-showing operators of a page's content stream, skips the operator that
-  paints an image, and skips an inline image block whole rather than tokenising
-  through its bytes. **E2.**
+What is in a photo is whatever the camera captured: the plate, and
+potentially anything else in frame. The software does not crop, redact or
+inspect the image before sending; the inspector chooses the photos. Photo
+keys are resolved server-side inside the caller tenant's inspection folder
+— the client never uploads bytes for this feature, and a key outside that
+folder is refused before anything is sent. Nothing the model returns is
+written to the inspection until the inspector confirms each field in the
+confirmation sheet. **E2.**
 
-If a future change adds a binary or multimodal field to `AiRequest`, this
-paragraph stops being true and must change with it. That is a change to what
-this software discloses, not an interface tidy-up.
+Every other prompt above renders to a single text part. One further image
+send exists outside the prompt features: the Settings "Test connection"
+vision probe sends a built-in 1×1 transparent PNG (no inspection content)
+to the configured endpoint and vision model to verify the model accepts
+image input. If a future change adds image parts to any other feature,
+this section stops being true and must change with it. That is a change
+to what this software discloses, not an interface tidy-up.
 
 ## 4. What is recorded on this side
 
@@ -346,7 +364,18 @@ Counts only, no content. **E2.**
 
 ## 5. The terms the endpoint is subject to
 
-Google publishes two different sets of terms for the same Gemini API endpoint,
+The endpoint is configurable (section 2), and the terms that govern a call
+are the terms of **the provider the configured endpoint belongs to**. This
+section and the next describe Google's terms, because Google's Gemini API
+is one endpoint a workspace may configure — they apply only when the
+endpoint in use is Google's. A workspace that configured another
+OpenAI-compatible provider is governed by that provider's terms instead,
+which this page does not summarise: the attestation it signed (section 6)
+records that it reviewed its own provider's terms, and the provenance row
+(section 4) records which endpoint each call actually went to.
+
+For a Google endpoint: Google publishes two different sets of terms for the
+same Gemini API endpoint,
 and which one applies is a property of the **billing project the API key belongs
 to** — not of the request, the model id, or anything in this repository.
 
@@ -371,8 +400,10 @@ are the reason section 6 exists.
 
 ## 6. The region rule, and the thing the software cannot check
 
-**Only a paid-tier key may serve users in the EEA, Switzerland or the United
-Kingdom.**
+**On a Google endpoint, only a paid-tier key may serve users in the EEA,
+Switzerland or the United Kingdom.** Other providers set their own region
+and tier rules; the software cannot check those either, which is what the
+attestation below covers.
 
 The tier is a property of the key's billing project. **The software cannot
 detect it.** There is no field in the request, no field in the response, and no
@@ -393,9 +424,11 @@ of a row is what says the confirmation happened. **E2.**
 company re-attests and deleted when the key is cleared. Beyond the workspace
 id it records exactly six fields, and no more:
 
-- `provider` — written as `gemini` by `buildAiKeyAttestationRecord`. It is a
-  constant in the record builder, not a value read from the key, the
-  configured endpoint or the provider.
+- `provider` — written as `openai_compatible` by `buildAiKeyAttestationRecord`
+  (historical rows may still say `gemini`). It is a constant in the record
+  builder, not a value read from the key, the configured endpoint or the
+  provider. The internal secret slot keeps its legacy `GEMINI_API_KEY` name;
+  no vendor-prefix format gate or Google probe is applied to it.
 - `mode` — `tenant_key`: the arrangement attested is the company's own key,
   never a deployment-provided one.
 - `account_owner` — `tenant`: whose provider account the key bills to, and

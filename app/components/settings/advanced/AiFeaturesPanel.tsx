@@ -18,6 +18,7 @@ interface AiFeaturesPanelProps {
   courtesyTranslationEnabled: boolean;
   aiBaseUrl: string;
   aiModel: string;
+  aiVisionModel: string;
   value: string;
   fieldError: (name: string) => string | undefined;
   saving: boolean;
@@ -26,7 +27,7 @@ interface AiFeaturesPanelProps {
   testResults?: ConnectionTestResult[];
 }
 
-export function AiFeaturesPanel({ geminiConfigured, aiEnabled, courtesyTranslationEnabled, aiBaseUrl, aiModel, value, fieldError, saving, geminiTestFetcher, testResults = [] }: AiFeaturesPanelProps) {
+export function AiFeaturesPanel({ geminiConfigured, aiEnabled, courtesyTranslationEnabled, aiBaseUrl, aiModel, aiVisionModel, value, fieldError, saving, geminiTestFetcher, testResults = [] }: AiFeaturesPanelProps) {
   const latch = useSubmitLatch();
   const aiTest = geminiTestFetcher.data;
   // Held in state so the Test button can probe what is ON SCREEN rather than
@@ -34,6 +35,7 @@ export function AiFeaturesPanel({ geminiConfigured, aiEnabled, courtesyTranslati
   // nobody asked, which is the defect the old Gemini probe had.
   const [baseUrl, setBaseUrl] = useState(aiBaseUrl);
   const [model, setModel] = useState(aiModel);
+  const [visionModel, setVisionModel] = useState(aiVisionModel);
   const [apiKey, setApiKey] = useState("");
   const testField = aiTest && "intent" in aiTest && aiTest.intent === "test-ai" ? aiTest.field : null;
 
@@ -85,6 +87,15 @@ export function AiFeaturesPanel({ geminiConfigured, aiEnabled, courtesyTranslati
           error={testField === "model" ? typeof aiTest?.error === "string" ? aiTest.error : undefined : fieldError("aiModel")}
           hint={m.settings_ai_model_hint()}
         />
+        <Input
+          id="aiVisionModel"
+          name="aiVisionModel" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false}
+          label={m.settings_ai_vision_model_label()}
+          value={visionModel}
+          onChange={(e) => setVisionModel(e.currentTarget.value)}
+          error={fieldError("aiVisionModel")}
+          hint={m.settings_ai_vision_model_hint()}
+        />
         <div>
           <Checkbox
             name="aiEnabled"
@@ -127,6 +138,13 @@ export function AiFeaturesPanel({ geminiConfigured, aiEnabled, courtesyTranslati
         <p className="text-[12px] text-ih-fg-3 leading-relaxed">
           {m.settings_ai_terms_disclosure()}
         </p>
+        {/* Photo processing is a disclosure, not a fourth attestation
+            statement: the three statements below already cover inspection
+            content going to this provider, and a fourth would silently
+            un-attest keys confirmed against the current wording. */}
+        <p className="text-[12px] text-ih-fg-3 leading-relaxed">
+          {m.settings_ai_photo_disclosure()}
+        </p>
         <fieldset className="space-y-2">
           <legend className="text-[11px] font-semibold text-ih-fg-2 mb-1">
             {m.settings_ai_attest_heading()}
@@ -154,9 +172,23 @@ export function AiFeaturesPanel({ geminiConfigured, aiEnabled, courtesyTranslati
       <TestConnectionButton fetcher={geminiTestFetcher} intent="test-ai">
         <input type="hidden" name="aiBaseUrl" value={baseUrl} />
         <input type="hidden" name="aiModel" value={model} />
+        <input type="hidden" name="aiVisionModel" value={visionModel} />
         <input type="hidden" name="aiApiKey" value={apiKey} />
         {aiTest && "intent" in aiTest && aiTest.intent === "test-ai" && aiTest.test && (
           <span className="text-[12px] text-ih-fg-2">{m.settings_ai_test_ok()}</span>
+        )}
+        {aiTest && "intent" in aiTest && aiTest.intent === "test-ai" && aiTest.test?.vision?.ok && (
+          <span data-testid="ai-vision-test-ok" className="text-[12px] text-ih-fg-2">
+            {m.settings_ai_vision_test_ok({ model: aiTest.test.vision.model })}
+          </span>
+        )}
+        {aiTest && "intent" in aiTest && aiTest.intent === "test-ai" && aiTest.test?.vision && !aiTest.test.vision.ok && (
+          <span data-testid="ai-vision-test-failed" className="text-[12px] text-ih-bad-fg">
+            {aiTest.test.vision.reason === "vision_unsupported"
+              ? m.settings_ai_vision_test_unsupported({ model: aiTest.test.vision.model })
+              : aiTest.test.vision.message
+                ?? m.settings_ai_vision_test_failed({ model: aiTest.test.vision.model })}
+          </span>
         )}
         {aiTest && "intent" in aiTest && aiTest.intent === "test-ai" && "success" in aiTest && !aiTest.success && !aiTest.field && (
           <span className="text-[12px] text-ih-bad-fg">{aiTest.error}</span>

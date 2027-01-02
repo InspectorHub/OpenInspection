@@ -1,4 +1,5 @@
 import { useState, useRef, useCallback, useEffect } from "react";
+import { useActionData, useNavigation } from "react-router";
 
 /**
  * Secrets UI — reusable input field for integration API keys.
@@ -11,6 +12,10 @@ import { useState, useRef, useCallback, useEffect } from "react";
  *   and the field re-masks itself (typed plaintext never outlives the submit)
  * - The hidden input holds the actual value to submit; the visible input
  *   is just for display/editing
+ *
+ * Rendered inside a React Router route: the re-mask after save keys off the
+ * navigation returning to idle (see below), so it needs that context. Every
+ * caller is a settings panel inside a route form.
  */
 export function SecretField({
   name,
@@ -56,14 +61,91 @@ export function SecretField({
   const [editing, setEditing] = useState(false);
   const [inputValue, setInputValue] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
+  const navigation = useNavigation();
+  // The form's own save result: a sibling field rejecting the save
+  // leaves this field error-free, but nothing was stored, so the
+  // typed key must survive exactly as on its own field error.
+  const actionData = useActionData() as
+    | { success?: unknown; ok?: unknown; error?: unknown }
+    | undefined;
+  const saveFailed = actionData?.success === false
+    || actionData?.ok === false
+    || (typeof actionData?.error === "string" && actionData.error !== "");
+
+  // Latest onChange, so the mask paths can mirror the cleared value out
+  // without the re-mask effect depending on the callback's identity (an
+  // inline callback would otherwise re-run it on every render and mask the
+  // field mid-typing).
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+  const inputValueRef = useRef(inputValue);
+  inputValueRef.current = inputValue;
+
+  const mask = useCallback(() => {
+    if (inputValueRef.current !== "") onChangeRef.current?.("");
+    setEditing(false);
+    setInputValue("");
+  }, []);
+
+  // The value this field submitted, so re-masking after save only
+  // clears that exact plaintext: a replacement typed while the save
+  // was in flight is the user's next edit and must survive.
+  const submittedValueRef = useRef<string | null>(null);
+  const maskSubmitted = useCallback(() => {
+    // Unsaved typing (no submit, or a replacement typed during one)
+    // is never cleared by a loader refresh.
+    if (inputValueRef.current !== ""
+      && inputValueRef.current !== submittedValueRef.current) {
+      return;
+    }
+    submittedValueRef.current = null;
+    mask();
+  }, [mask]);
 
   // Re-mask after save: when the loader revalidates and delivers a fresh
   // masked value, drop the local editing state so the typed plaintext never
   // outlives the submit (it used to stay visible until a full reload).
   useEffect(() => {
-    setEditing(false);
-    setInputValue("");
-  }, [value]);
+    if (!error && !saveFailed) maskSubmitted();
+  }, [value, maskSubmitted, error, saveFailed]);
+
+  // Re-saving the SAME key delivers the identical masked string, so the
+  // effect above never fires and the typed plaintext stayed on screen. Force
+  // the mask off the save itself instead: mark this field when its own form
+  // submits a typed value, then mask when the navigation settles back to
+  // idle (action + revalidation done), whatever the masked value did. The
+  // mark is scoped to this field's form, so saving a sibling panel never
+  // clears a key typed here but not yet saved. A field error keeps the
+  // plaintext so it can be corrected and resubmitted.
+  const submittedRef = useRef(false);
+  useEffect(() => {
+    const form = inputRef.current?.closest("form");
+    if (!form) return;
+    const onSubmit = () => {
+      // A prevented duplicate submit must not overwrite the value the
+      // in-flight save actually carries.
+      if (submittedRef.current) return;
+      if (inputValueRef.current.trim() !== "") {
+        submittedRef.current = true;
+        submittedValueRef.current = inputValueRef.current;
+      }
+    };
+    form.addEventListener("submit", onSubmit);
+    return () => form.removeEventListener("submit", onSubmit);
+  }, []);
+
+  useEffect(() => {
+    if (!submittedRef.current || navigation.state !== "idle") return;
+    submittedRef.current = false;
+    if (error || saveFailed) {
+      // The save failed: this plaintext was never stored. Expire the
+      // submitted marker so a later unrelated error clearing cannot
+      // mask (and discard) the key the inspector still needs to fix.
+      submittedValueRef.current = null;
+    } else {
+      maskSubmitted();
+    }
+  });
 
   const handleFocus = useCallback(() => {
     if (!editing) {

@@ -12,6 +12,7 @@ import { handleUnitIntent } from "./action-units.server";
 import { handleComplianceIntent } from "./action-compliance.server";
 import { writeKeyFor } from "./action-idempotency.server";
 import { attempt, refusalMessage } from "./action-errors.server";
+import { mergeAdditiveTemplateSchema } from "./action-template-additive.server";
 
 export async function action({ request, params, context }: Route.ActionArgs) {
  const token = await requireToken(context, request);
@@ -288,12 +289,28 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   if (!tplRes.ok) {
    return { ok: false as const, intent: "save-structure-template", error: "Could not load the source template to update it." };
   }
-  const tpl = (await tplRes.json()).data?.template as { name?: unknown } | null;
+  const tpl = (await tplRes.json()).data?.template as { name?: unknown; schema?: unknown } | null;
   const name = typeof tpl?.name === "string" ? tpl.name.trim() : "";
   if (!name) {
    return { ok: false as const, intent: "save-structure-template", error: "The source template has no name." };
   }
-  const res = await api.inspections.templates[":id"].$put({ param: { id: templateId }, json: { name, schema: snapshot } });
+  const additiveRaw = formData.get("additive");
+  let schemaToSave: unknown = snapshot;
+  if (typeof additiveRaw === "string" && additiveRaw) {
+    let additive: { sectionId?: unknown; itemId?: unknown; attributes?: unknown };
+    try { additive = JSON.parse(additiveRaw); } catch {
+      return { ok: false as const, intent: "save-structure-template", error: "Could not read the template addition." };
+    }
+    if (!additive || typeof additive !== "object" || Array.isArray(additive)) {
+      return { ok: false as const, intent: "save-structure-template", error: "Could not read the template addition." };
+    }
+    const merged = mergeAdditiveTemplateSchema(tpl?.schema, additive);
+    if (!merged) {
+      return { ok: false as const, intent: "save-structure-template", error: "The source template no longer has that item." };
+    }
+    schemaToSave = merged;
+  }
+  const res = await api.inspections.templates[":id"].$put({ param: { id: templateId }, json: { name, schema: schemaToSave } });
   return { ok: res.ok, intent: "save-structure-template" };
  }
 

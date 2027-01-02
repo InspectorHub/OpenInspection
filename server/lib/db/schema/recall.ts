@@ -33,7 +33,7 @@ import { sqliteTable, text, integer, index, uniqueIndex } from 'drizzle-orm/sqli
  * cited one stays traceable.
  */
 
-export const RECALL_SOURCES = ['cpsc'] as const;
+export const RECALL_SOURCES = ['cpsc', 'health_canada'] as const;
 export type RecallSource = typeof RECALL_SOURCES[number];
 
 /**
@@ -170,3 +170,148 @@ export type NewRecallRow = typeof recalls.$inferInsert;
 export type RecallModelRow = typeof recallModels.$inferSelect;
 export type RecallManufacturerRow = typeof recallManufacturers.$inferSelect;
 export type RecallSyncStateRow = typeof recallSyncState.$inferSelect;
+
+/**
+ * "Not a match" reports from inspectors who were shown a notice that does
+ * not apply to the unit in front of them. Unlike the library tables above
+ * this IS tenant data — it records what a workspace's inspector checked —
+ * so it carries tenant_id and never leaves the deployment: the feedback
+ * improves matching locally (admin count first, aggregation later), it is
+ * not sent to the platform. The notice id is a soft reference like every
+ * other recall_id here; brand/model/serial are copied as recorded so the
+ * report stays readable if the notice is later withdrawn.
+ */
+export const recallMatchFeedback = sqliteTable('recall_match_feedback', {
+    id: text('id').primaryKey(),
+    tenantId: text('tenant_id').notNull(),
+    /** The inspector who reported it (soft reference to users.id). */
+    userId: text('user_id').notNull(),
+    noticeId: text('notice_id').notNull(),
+    brand: text('brand').notNull(),
+    model: text('model').notNull(),
+    serial: text('serial'),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+}, (t) => [
+    index('idx_recall_match_feedback_tenant_id').on(t.tenantId, t.id),
+    index('idx_recall_match_feedback_notice').on(t.noticeId),
+]);
+
+export type RecallMatchFeedbackRow = typeof recallMatchFeedback.$inferSelect;
+
+/**
+ * ── Tenant-owned recall state (phase 3) ─────────────────────────────────────
+ * Unlike the library above, the tables below DO hold tenant data, so each
+ * carries `tenant_id` and every read/write is tenant-scoped. No
+ * `.references()` per Schema Rules; ids are soft references and delete
+ * ordering is the service layer's responsibility.
+ *
+ * The standing rule they all respect: a recall CONCLUSION is never stored.
+ * What is stored is check metadata (which tier, as of which data date, for
+ * which input hash), and monitor alert bookkeeping (inspector
+ * not-a-match feedback lives in `recall_match_feedback` above) —
+ * enough to prompt, dedupe and aggregate, never enough to replay a verdict
+ * as if it were current.
+ */
+
+/** Tiers a stored check may record; `unavailable` records nothing. */
+export const RECALL_CHECK_TIERS = ['recall', 'possible', 'none', 'quiet'] as const;
+export type RecallCheckTier = typeof RECALL_CHECK_TIERS[number];
+
+/**
+ * One row per equipment item: the metadata of its most recent recall check.
+ * `input_hash` is a hash of the normalized brand/model/serial the check ran
+ * against — editing any of those changes the hash and the row stops counting
+ * as "checked" (publish readiness reads it that way). The tier is recorded
+ * so the UI can say "checked <date>, data as of <date>" without re-querying;
+ * it must always be shown with those dates, never as a standing verdict.
+ */
+export const recallCheckMetadata = sqliteTable('recall_check_metadata', {
+    id: text('id').primaryKey(),
+    tenantId: text('tenant_id').notNull(),
+    inspectionId: text('inspection_id').notNull(),
+    /** Report the equipment sits in; '' for rows recorded before report identity. */
+    reportId: text('report_id').notNull().default(''),
+    /** Unit scope findings are keyed by; `_default` is the common scope. */
+    unitId: text('unit_id').notNull().default('_default'),
+    sectionId: text('section_id').notNull(),
+    itemId: text('item_id').notNull(),
+    /** Equipment unit group within the item ("condenser"), lowercased; '' for unprefixed fields. */
+    groupKey: text('group_key').notNull().default(''),
+    tier: text('tier', { enum: RECALL_CHECK_TIERS }).notNull(),
+    /** Library data date the check answered from. */
+    dataAsOf: integer('data_as_of', { mode: 'timestamp_ms' }),
+    /** SHA-256 hex of the canonical brand/model/serial input (see check-metadata.ts). */
+    inputHash: text('input_hash').notNull(),
+    checkedAt: integer('checked_at', { mode: 'timestamp_ms' }).notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+    updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
+}, (t) => [
+    uniqueIndex('uq_recall_check_metadata_item')
+        .on(t.tenantId, t.inspectionId, t.reportId, t.unitId, t.sectionId, t.itemId, t.groupKey),
+    index('idx_recall_check_metadata_tenant_inspection').on(t.tenantId, t.inspectionId),
+    index('idx_recall_check_metadata_tenant_id').on(t.tenantId, t.id),
+]);
+
+/**
+ * Continuous-monitoring bookkeeping: one row per (delivered equipment item,
+ * notice) the monitor has raised. The unique key is the dedupe — a notice
+ * alerts a company about a given item once, however many monitor sweeps
+ * re-match it. `notified_at` is null while a possible-level alert waits for
+ * the weekly digest; recall-level alerts notify immediately and stamp it.
+ */
+export const recallMonitorAlerts = sqliteTable('recall_monitor_alerts', {
+    id: text('id').primaryKey(),
+    tenantId: text('tenant_id').notNull(),
+    inspectionId: text('inspection_id').notNull(),
+    unitId: text('unit_id').notNull().default('_default'),
+    sectionId: text('section_id').notNull(),
+    itemId: text('item_id').notNull(),
+    /** Equipment unit group within the item ("condenser"), lowercased; '' for unprefixed fields. */
+    groupKey: text('group_key').notNull().default(''),
+    itemLabel: text('item_label').notNull(),
+    recallId: text('recall_id').notNull(),
+    level: text('level', { enum: ['recall', 'possible'] }).notNull(),
+    notifiedAt: integer('notified_at', { mode: 'timestamp_ms' }),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+    /** Report the equipment was delivered in; '' for legacy rows. Appended for D1 rebuild safety. */
+    reportId: text('report_id').notNull().default(''),
+}, (t) => [
+    uniqueIndex('uq_recall_monitor_alert_item_notice')
+        .on(t.tenantId, t.inspectionId, t.reportId, t.unitId, t.sectionId, t.itemId, t.groupKey, t.recallId),
+    index('idx_recall_monitor_alerts_pending').on(t.level, t.notifiedAt),
+    index('idx_recall_monitor_alerts_tenant').on(t.tenantId, t.createdAt),
+    index('idx_recall_monitor_alerts_tenant_id').on(t.tenantId, t.id),
+]);
+
+/**
+ * Monitor sweep state (singleton row, id `default`): where the chunked scan
+ * of published inspections left off, and when the possible-level digest last
+ * went out. Deployment-wide, not tenant data — the sweep serves every
+ * workspace on the deployment, like the library sync.
+ */
+export const recallMonitorState = sqliteTable('recall_monitor_state', {
+    id: text('id').primaryKey(),
+    /** Last published-inspection id scanned; null restarts from the beginning. */
+    cursorInspectionId: text('cursor_inspection_id'),
+    /**
+     * Equipment identity (JSON `[unit, section, item, group]`) last scanned inside
+     * `cursorInspectionId` when a chunk's item budget ran out mid-inspection;
+     * null resumes at the next inspection.
+     */
+    cursorEquipmentKey: text('cursor_equipment_key'),
+    /**
+     * Newest library sync success the current/last sweep started from. A
+     * later sync success makes a fresh sweep due, so monitoring follows the
+     * library instead of a fixed clock time.
+     */
+    librarySyncedAt: integer('library_synced_at', { mode: 'timestamp_ms' }),
+    lastRunAt: integer('last_run_at', { mode: 'timestamp_ms' }),
+    lastDigestAt: integer('last_digest_at', { mode: 'timestamp_ms' }),
+    updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
+    /** Report last scanned inside `cursorInspectionId`; null at inspection grain. Appended for D1 rebuild safety. */
+    cursorReportId: text('cursor_report_id'),
+});
+
+export type RecallCheckMetadataRow = typeof recallCheckMetadata.$inferSelect;
+export type RecallMonitorAlertRow = typeof recallMonitorAlerts.$inferSelect;
+export type RecallMonitorStateRow = typeof recallMonitorState.$inferSelect;

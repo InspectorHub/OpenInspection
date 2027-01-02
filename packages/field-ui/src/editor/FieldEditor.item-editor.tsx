@@ -16,7 +16,7 @@ export function EditorItemPane({ page }: { page: EditorPage }) {
     state, readOnly, findings, coverKey, onOpenPhoto, videoPosterUrl, pendingPhotoUrl, itemUi,
     notesFlushRef, data, handleRating, pendingPhotoTargetRef, setAddMediaChooser, libraryInputRef,
     openPhotoEntry, cameraInputRef, setReusePicker, dataSource, writeDoc, isMobile, photoUpload, defectStates, locationSuggestions, missingFields, requiredDefectFields, activeUnitId,
-    catColor, handleItemAttribute, handleCloneLast, inspectionPrefs, tagChipRow, caps, comments,
+    catColor, handleItemAttribute, handleCloneLast, inspectionPrefs, tagChipRow, caps, comments, structure, canEditStructure,
     notify, onReorderPhotos, onBulkDetachPhotos, moveTargets, onBulkMovePhotos, setMobileDrawer,
     openSnippets, lastRatingSource, leavePrompt, excludeLeaveDefects, dismissLeavePrompt,
   } = page;
@@ -208,6 +208,40 @@ export function EditorItemPane({ page }: { page: EditorPage }) {
   }
   }}
   onItemAttribute={handleItemAttribute}
+  onAddAttributes={canEditStructure ? async (itemId, attributes, addToTemplate) => {
+   const sectionId = state.currentSection?.id;
+   if (!sectionId) return false;
+   const added = await structure.addItemAttributes(
+    sectionId, itemId, attributes.map((a) => a.name), addToTemplate,
+   );
+   if (!added) return false;
+   attributes.forEach((attribute, i) => {
+    const definition = added[i];
+    if (definition) findings.setItemAttribute(sectionId, itemId, definition.id, attribute.value);
+   });
+   return true;
+  } : undefined}
+  nameplateTemplateEligibility={{
+   role: dataSource.session().role,
+   online: dataSource.isOnline(),
+   editable: canEditStructure,
+   isReinspection: Number(state.inspection.reinspectionRound ?? 0) > 0,
+   // Membership in the frozen template snapshot, not merely a
+   // template-backed inspection: a duplicated or newly added item is
+   // not in the source template, and offering the toggle for it only
+   // fails server-side after the values were confirmed.
+   itemFromTemplate: Boolean(state.inspection.templateId) && (() => {
+    const sections = (data.templateSnapshot as { sections?: unknown } | undefined)?.sections;
+    if (!Array.isArray(sections)) return false;
+    return sections.some((section) => {
+     if (!section || typeof section !== "object") return false;
+     const sec = section as { id?: unknown; items?: unknown };
+     return sec.id === state.currentSection?.id && Array.isArray(sec.items)
+      && sec.items.some((item) => Boolean(item) && typeof item === "object"
+       && (item as { id?: unknown }).id === state.activeItemId);
+    });
+   })(),
+  }}
   onCloneLast={handleCloneLast}
   cloneDefaultScope={inspectionPrefs.cloneDefault}
   tagChipRow={tagChipRow}
@@ -239,6 +273,7 @@ export function EditorItemPane({ page }: { page: EditorPage }) {
   onAttachRepairItem={caps.repairItems ? findings.attachRepairItem : undefined}
   onDetachRepairItem={caps.repairItems ? findings.detachRepairItem : undefined}
   inspectionId={String(state.inspection.id)}
+  reportId={data.reportId ?? undefined}
   coverKey={coverKey}
   onOpenPhoto={onOpenPhoto}
   onReorderPhotos={onReorderPhotos}

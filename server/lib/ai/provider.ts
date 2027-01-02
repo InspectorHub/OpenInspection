@@ -14,11 +14,23 @@
  * a credential SOURCE, not a second implementation.
  */
 
+/** One image attached to a request, as raw base64 (no data-URI prefix).
+ *  Backend-neutral: each adapter wraps it in its own wire shape. Callers
+ *  must only attach images on a credential source whose posture allows
+ *  photo processing (nameplate reading is bring-your-own-key only). */
+export interface AiImage {
+    mimeType: 'image/jpeg' | 'image/png' | 'image/webp';
+    /** Base64-encoded bytes, without a `data:` prefix. */
+    base64: string;
+}
+
 /** A single completion request. Sampling knobs are the ones every mainstream
  *  text backend exposes; anything vendor-specific belongs in the adapter. */
 export interface AiRequest {
     /** The full prompt text. Prompt construction stays with the caller. */
     prompt: string;
+    /** Optional photos for vision-capable models, in prompt order. */
+    images?: readonly AiImage[];
     temperature?: number;
     topP?: number;
     topK?: number;

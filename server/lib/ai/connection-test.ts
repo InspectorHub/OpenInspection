@@ -21,8 +21,13 @@
  * about someone else's business relationship, drawn from a number. All four
  * credential-family statuses get the one sentence the adapter uses.
  */
-import { chatCompletionsUrl, PROVIDER_REJECTED_MESSAGE } from './providers/openai-compatible';
+import {
+    bodyNamesUnknownModel, bodyRefusesImages, chatCompletionsUrl,
+    PROVIDER_REJECTED_MESSAGE,
+} from './providers/openai-compatible';
 import { logger } from '../logger';
+import { readBoundedResponseText } from '../bounded-response';
+import { isAllowedAiBaseUrl } from './endpoint';
 
 /** Which input the workspace should look at. Closed, because the form renders
  *  the message against the matching control and has nowhere to put a fourth.
@@ -58,10 +63,17 @@ export interface AiConnectionInput {
 }
 
 export async function testAiConnection(input: AiConnectionInput): Promise<AiConnectionResult> {
+    if (!isAllowedAiBaseUrl(input.baseUrl)) {
+        return {
+            ok: false, field: 'baseUrl',
+            message: 'Use https, or http only for a local/private-network endpoint.',
+        };
+    }
     let res: Response;
     try {
         res = await fetch(chatCompletionsUrl(input.baseUrl), {
             method: 'POST',
+            redirect: 'manual',
             headers: {
                 'Content-Type': 'application/json',
                 'Authorization': `Bearer ${input.apiKey}`,
@@ -101,4 +113,128 @@ export async function testAiConnection(input: AiConnectionInput): Promise<AiConn
         timestamp: new Date().toISOString(),
     });
     return { ok: false, field: 'baseUrl', message: 'That endpoint did not accept the request.' };
+}
+
+/** A 1x1 transparent PNG. The probe image carries no inspection content;
+ *  it exists only so the endpoint has to accept image input to answer. */
+const VISION_PROBE_PNG_BASE64 =
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+
+export type AiVisionProbeResult =
+    | { ok: true }
+    | {
+          ok: false;
+          reason: 'vision_unsupported' | 'unknown_model' | 'credentials' | 'unreachable' | 'rejected';
+          message: string;
+      };
+
+/**
+ * Whether the configured model accepts image input, probed against the
+ * submitted endpoint/model/key with the same content-parts shape a real
+ * nameplate read sends. A text-only model must fail HERE, with a sentence
+ * naming the fix, not mid-inspection with a generic error.
+ *
+ * Classification stays conservative: `vision_unsupported` only when the
+ * error body itself refuses image/vision input. A bare 400 is reported as
+ * a rejection, not dressed up as a capability verdict.
+ */
+export async function testAiVisionCapability(input: AiConnectionInput): Promise<AiVisionProbeResult> {
+    if (!isAllowedAiBaseUrl(input.baseUrl)) {
+        return {
+            ok: false, reason: 'rejected',
+            message: 'Use https, or http only for a local/private-network endpoint.',
+        };
+    }
+    let res: Response;
+    try {
+        res = await fetch(chatCompletionsUrl(input.baseUrl), {
+            method: 'POST',
+            redirect: 'manual',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${input.apiKey}`,
+            },
+            body: JSON.stringify({
+                model: input.model,
+                messages: [{
+                    role: 'user',
+                    content: [
+                        { type: 'text', text: 'Reply with OK.' },
+                        {
+                            type: 'image_url',
+                            image_url: { url: `data:image/png;base64,${VISION_PROBE_PNG_BASE64}` },
+                        },
+                    ],
+                }],
+                max_tokens: 1,
+            }),
+        });
+    } catch {
+        return { ok: false, reason: 'unreachable', message: 'Could not reach that address.' };
+    }
+    if (res.ok) return { ok: true };
+    if (CREDENTIAL_STATUSES.has(res.status)) {
+        return { ok: false, reason: 'credentials', message: PROVIDER_REJECTED_MESSAGE };
+    }
+    // Bounded read for classification only: the body is never returned or
+    // logged. The adapter's own classifiers decide, so the probe and a
+    // real nameplate read read the same refusal the same way.
+    const body = [400, 404, 415, 422].includes(res.status)
+        ? await readBoundedResponseText(res) : '';
+    // Only client-error statuses can carry a capability verdict; a
+    // 500/503 body mentioning images is an outage, not a refusal.
+    if ([400, 404, 415, 422].includes(res.status) && bodyRefusesImages(body)) {
+        return {
+            ok: false,
+            reason: 'vision_unsupported',
+            message: 'That model does not accept photos. Choose a vision-capable model to read nameplates.',
+        };
+    }
+    // A bare 400/404 is not evidence about the model — the request
+    // shape itself may be what the endpoint refused. Only a body that
+    // names the model as unknown earns that verdict; anything else is
+    // a plain rejection.
+    if (UNKNOWN_MODEL_STATUSES.has(res.status)
+        && bodyNamesUnknownModel(body, input.model)) {
+        return {
+            ok: false,
+            reason: 'unknown_model',
+            message: 'The provider does not recognise that model id.',
+        };
+    }
+    logger.error('AI vision probe failed', {
+        status: res.status,
+        timestamp: new Date().toISOString(),
+    });
+    return { ok: false, reason: 'rejected', message: 'That endpoint did not accept the request.' };
+}
+
+/** The combined outcome of one "Test connection" press: the text probe, and
+ *  — only when it passed — the vision probe that followed it. */
+export type AiTestOutcome =
+    | { ok: false; field: AiConnectionField; message: string }
+    | { ok: true; vision: { model: string } & AiVisionProbeResult };
+
+/**
+ * What one test press records in the persisted history.
+ *
+ * The history row is the status a workspace reads after a reload, so it must
+ * answer for the WHOLE press, not just its first half: recording the text
+ * probe alone left a green "Connected" standing over a vision model that had
+ * just refused photos, and the failure the button had shown inline vanished
+ * on reload. A vision failure therefore records `ok: false` with the vision
+ * reason in the detail. The detail names the field/reason/model only — never
+ * the provider's words, and never the key.
+ */
+export function aiTestHistoryEntry(outcome: AiTestOutcome): { ok: boolean; detail: string } {
+    if (!outcome.ok) {
+        return { ok: false, detail: `AI endpoint test failed on: ${outcome.field}.` };
+    }
+    if (!outcome.vision.ok) {
+        return {
+            ok: false,
+            detail: `AI vision test failed on ${outcome.vision.model}: ${outcome.vision.reason}.`,
+        };
+    }
+    return { ok: true, detail: 'AI endpoint and vision model accepted a test completion.' };
 }

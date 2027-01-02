@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   EQUIPMENT_CHECK_ROUTE,
   EQUIPMENT_CHECK_UNAVAILABLE,
+  EQUIPMENT_FEEDBACK_ROUTE,
   createWebEquipmentCheck,
 } from "./web-equipment-check";
 
@@ -141,5 +142,47 @@ describe("createWebEquipmentCheck", () => {
         json({ ok: true, tier: "recall", dataAsOf: "2026-12-28", stale: false, notices: [notice] }),
       )).toEqual({ ok: false, error: EQUIPMENT_CHECK_UNAVAILABLE });
     }
+  });
+
+  it("carries notice level, reason and scope end year, and fails closed on bad ones", async () => {
+    const notice = {
+      ...NOTICE, level: "possible", reason: "manufacture_year_unknown", scopeEndYear: 2005,
+    };
+    const result = await run(async () =>
+      json({ ok: true, tier: "possible", dataAsOf: "2026-12-28", stale: false, notices: [notice] }),
+    );
+    expect(result).toEqual({
+      ok: true, tier: "possible", dataAsOf: "2026-12-28", stale: false, notices: [notice],
+    });
+    for (const bad of [
+      { ...NOTICE, level: "maybe" },
+      { ...NOTICE, reason: "because" },
+      { ...NOTICE, scopeEndYear: "2005" },
+    ]) {
+      expect(await run(async () =>
+        json({ ok: true, tier: "possible", dataAsOf: "2026-12-28", stale: false, notices: [bad] }),
+      )).toEqual({ ok: false, error: EQUIPMENT_CHECK_UNAVAILABLE });
+    }
+  });
+
+  it("posts a not-a-match report and answers whether it was recorded", async () => {
+    const fetchImpl = vi.fn(async (_url: string, _init: RequestInit) =>
+      json({ success: true, data: { recorded: true } }),
+    );
+    const check = createWebEquipmentCheck(fetchImpl as unknown as typeof fetch);
+    await expect(check.reportNotMatch?.({
+      noticeId: "n1", brand: "Acme", model: "WH-50", serial: "S123",
+    })).resolves.toBe(true);
+    const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe(EQUIPMENT_FEEDBACK_ROUTE);
+    expect(JSON.parse(init.body as string)).toEqual({
+      noticeId: "n1", brand: "Acme", model: "WH-50", serial: "S123",
+    });
+    const failing = createWebEquipmentCheck((async () => {
+      throw new Error("offline");
+    }) as unknown as typeof fetch);
+    await expect(failing.reportNotMatch?.({
+      noticeId: "n1", brand: "Acme", model: "WH-50",
+    })).resolves.toBe(false);
   });
 });

@@ -14,6 +14,9 @@ function readOnlyResources(r: FieldResources): FieldResources {
   if (r.costItems) out.costItems = { list: (id) => r.costItems!.list(id), save: refuse };
   if (r.aiAssist) out.aiAssist = { run: refuse };
   if (r.equipmentCheck) out.equipmentCheck = { run: refuse };
+  // Nameplate reading spends the workspace's AI key and exists to fill
+  // fields: a read-only editor must not reach it either.
+  if (r.nameplateIdentify) out.nameplateIdentify = { run: refuse };
   if (r.versionHistory) {
     out.versionHistory = {
       list: (id, reportId) => r.versionHistory!.list(id, reportId),

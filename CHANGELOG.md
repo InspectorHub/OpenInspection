@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Added
+
+* Nameplate reading and recall checks are complete: read equipment plates from item photos with your own AI key (optional separate vision model, blank inherits the text model), review every value in a confirmation sheet before anything is written, and check recalls against CPSC and Health Canada notices with explained matches, quiet exclusions, a not-a-match record, lifespan reference, publish-time unchecked-equipment prompt, and monitoring of published reports for new definite recalls. A model that cannot read photos is reported in Settings and in the editor, where manual entry stays available.
+
 ### Fixed
 
 * Marketplace template cards now show each pack's own description instead of its release note. The ASHI 2027 card shows the full text including "Not approved or endorsed by ASHI", the statutory form cards show their provenance, and the Florida cards show their unbound-blank counts. Installing a pack copies the description onto the local template, starter templates carry theirs in the templates list, and existing pristine or installed copies are backfilled when the bundled content is swept.

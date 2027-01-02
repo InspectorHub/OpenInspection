@@ -242,6 +242,15 @@
   "editor_gate_summary_title_other": "Summary check — {count} items need notes",
   "editor_gate_summary_ignored": "Plus {count} ignored",
   "editor_gate_summary_nc": "North Carolina — G.S. 143-151.58(a1)",
+  "editor_gate_recall_title_one": "Recall check — {count} equipment item not checked",
+  "editor_gate_recall_title_other": "Recall check — {count} equipment items not checked",
+  "editor_gate_recall_banner": "Equipment recall check — won't block publishing",
+  "editor_gate_recall_unchecked_one": "{count} equipment item out of {total} has not been checked for recalls since its brand, model or serial was recorded.",
+  "editor_gate_recall_unchecked_other": "{count} of {total} equipment items have not been checked for recalls since their brand, model or serial was recorded.",
+  "editor_gate_recall_never_checked": "Not checked yet",
+  "editor_gate_recall_input_changed": "Changed since the last check",
+  "editor_gate_recall_duplicate_one": "Serial {serial} is recorded on {count} item — check it was not copied between units.",
+  "editor_gate_recall_duplicate_other": "Serial {serial} is recorded on {count} items — check it was not copied between units.",
   "editor_publish_title": "Publish report",
   "editor_publish_publishing": "Publishing…",
   "editor_publish_cooling_notice": "Your company is less than a day old, so we will ask you to confirm you are a person before the client's report email goes out. This applies until {unlockAt}. The report goes live now.",
@@ -313,5 +322,7 @@
   "editor_limitation_reason_not_in_service": "Not in service",
   "editor_limitation_reason_weather": "Weather conditions",
   "editor_limitation_reason_belongings": "Stored belongings in the way",
-  "editor_limitation_reason_unsafe": "Unsafe to access"
+  "editor_limitation_reason_unsafe": "Unsafe to access",
+  "editor_gate_recall_title_duplicate": "Recall check — duplicate serial recorded",
+  "editor_gate_recall_input_changed_last": "Changed since the last check on {date}"
 }

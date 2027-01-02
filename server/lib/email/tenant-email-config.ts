@@ -65,6 +65,7 @@ export interface LoadedEmailConfig {
     aiEnabled?: boolean;
     aiBaseUrl?: string | null;
     aiModel?: string | null;
+    aiVisionModel?: string | null;
     /** Whether this workspace counts report opens — decides whether a delivery email
      *  may say so. Read as FALSE when absent; see `RendererConfig.viewCountingEnabled`. */
     reportViewCountingEnabled?: boolean;
@@ -158,6 +159,7 @@ export async function loadTenantEmailConfig(env: EmailServiceEnv, tenantId: stri
         aiEnabled: aiConfigRow?.aiEnabled ?? true,
         aiBaseUrl: aiConfigRow?.aiBaseUrl ?? null,
         aiModel: aiConfigRow?.aiModel ?? null,
+        aiVisionModel: aiConfigRow?.aiVisionModel ?? null,
         // Missing or unreadable reads as OFF: never opened is never opted in.
         reportViewCountingEnabled: configRow?.reportViewCountingEnabled ?? false,
     };

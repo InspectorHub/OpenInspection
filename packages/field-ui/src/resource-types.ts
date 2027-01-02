@@ -113,9 +113,42 @@ export interface EquipmentRecallInput {
   serial?: string;
   equipmentType?: string;
   manufactureYear?: number;
+  /** Fuel as recorded ("Natural Gas", "Electric"); excludes other-fuel notices. */
+  fuel?: string;
+  /**
+   * Where this equipment sits, when known. The host records check
+   * metadata (tier, data date, input hash — never the conclusion) so
+   * publish readiness can prompt for unchecked equipment.
+   */
+  context?: {
+    inspectionId: string;
+    /** Report the equipment sits in; separates sibling reports. */
+    reportId?: string;
+    unitId?: string;
+    sectionId: string;
+    itemId: string;
+    /** Equipment unit group within the item ("Condenser"); absent = unprefixed. */
+    group?: string;
+  };
 }
 
-/** One CPSC recall notice the host matched against the equipment. */
+/** Why a possible notice is undecided, or why a quiet one does not apply. */
+export type EquipmentRecallReason =
+  | 'serial_out_of_range' | 'made_after_notice' | 'made_before_notice'
+  | 'fuel_mismatch' | 'type_mismatch' | 'equipment_type_unknown'
+  | 'model_family' | 'brand_same_type'
+  | 'serial_unknown' | 'manufacture_year_unknown' | 'scope_undecidable'
+  | 'manufacture_out_of_scope';
+
+/** One "not a match" report for a notice shown to the inspector. */
+export interface EquipmentRecallFeedbackInput {
+  noticeId: string;
+  brand: string;
+  model: string;
+  serial?: string;
+}
+
+/** One recall notice (CPSC or Health Canada) the host matched. */
 export interface EquipmentRecallNotice {
   id: string;
   /** Public recall number; null when the source notice carries none. */
@@ -129,6 +162,17 @@ export interface EquipmentRecallNotice {
   url: string | null;
   /** How the notice matched: the exact model, its model family, or only the brand. */
   match: 'model' | 'model_family' | 'brand';
+  /** This notice's own level; quiet notices may ride beside a `none` tier. Absent on older hosts. */
+  level?: 'recall' | 'possible' | 'quiet';
+  /** Why it is possible, or why it does not apply. Absent on older hosts. */
+  reason?: EquipmentRecallReason;
+  /** Last manufacture year the notice scope covers, when it states one. */
+  scopeEndYear?: number;
+  /** Which source published it; absent from older hosts means CPSC. */
+  source?: 'cpsc' | 'health_canada';
+  /** The recorded serial falls inside this notice's serial scope: a
+   *  made-after answer must not dismiss it. */
+  serialInScope?: boolean;
 }
 
 /**
@@ -147,6 +191,39 @@ export type EquipmentRecallResult =
       dataAsOf: string | null;
       stale: boolean;
       notices: EquipmentRecallNotice[];
+      /** Per-source coverage: a source that never synced held no data
+       *  for this check and must not be claimed in provenance. */
+      sources?: {
+        cpsc: { available: boolean; dataAsOf: string | null };
+        healthCanada: { available: boolean; dataAsOf: string | null };
+      };
+      /** Licence attribution to show with Health Canada notices, when present. */
+      attribution?: string | null;
     }
   | { ok: false; error: string };
 
+
+/**
+ * One nameplate read request: the item and the photos the host should
+ * send to the workspace's own AI provider. Photo bytes never travel
+ * through the field package; the host resolves ids to media it owns.
+ */
+export interface NameplateIdentifyInput {
+  /** Inspection the photos belong to; the host scopes photo resolution to it. */
+  inspectionId: string;
+  itemId: string;
+  photoIds: string[];
+  /** 'batch' reads the item's selected photos; 'single' exactly one. */
+  mode: 'batch' | 'single';
+}
+
+/**
+ * What a nameplate read answers. `plates` are transcriptions for the
+ * confirmation sheet, never writes. Failures answer a sentence the
+ * panel shows inline (no plate readable, model without vision, AI not
+ * configured on the workspace's own key).
+ */
+type NameplateIdentifyFailureReason = 'vision_unsupported' | 'no_plate' | 'failed';
+export type NameplateIdentifyResult =
+  | { ok: true; plates: import('./shared/nameplate').PlateReading[]; readAt: string }
+  | { ok: false; error: string; reason?: NameplateIdentifyFailureReason };

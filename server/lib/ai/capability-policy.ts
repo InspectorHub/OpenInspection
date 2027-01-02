@@ -115,6 +115,7 @@ const LABEL: Record<AiOutputClassification, string> = {
     // PDF" — not for the mechanism. Someone reading a refusal has to recognise
     // the thing they just tried to do.
     template_inference: 'building a template from a document',
+    nameplate_transcription: 'reading a nameplate from a photo',
 };
 
 export function checkAiCapability(

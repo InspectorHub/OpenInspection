@@ -83,7 +83,7 @@ export function isAiKeyAttested(
  * expected to know what the code was capable of in the month it was written.
  */
 export interface AiKeyAttestationRecord {
-    provider: 'gemini';
+    provider: 'openai_compatible';
     mode: 'tenant_key';
     accountOwner: 'tenant';
     termsVersion: string;
@@ -134,10 +134,10 @@ export function isAiKeyAttestationOnFile(
     );
 }
 
-/** Builds the record for a tenant-supplied Gemini key confirmed at `attestedAt`. */
+/** Builds the record for a tenant-supplied OpenAI-compatible key confirmed at `attestedAt`. The internal secret slot keeps its legacy name. */
 export function buildAiKeyAttestationRecord(attestedAt: Date): AiKeyAttestationRecord {
     return {
-        provider: 'gemini',
+        provider: 'openai_compatible',
         mode: 'tenant_key',
         accountOwner: 'tenant',
         termsVersion: AI_PROVIDER_TERMS_VERSION,
@@ -145,3 +145,21 @@ export function buildAiKeyAttestationRecord(attestedAt: Date): AiKeyAttestationR
         policyVersion: AI_KEY_ATTESTATION_POLICY_VERSION,
     };
 }
+
+/**
+ * The photo disclosure shown beside the attestation statements.
+ *
+ * Nameplate reading sends inspection PHOTOS — not just text — to the
+ * provider on the workspace's own key. The three statements above already
+ * cover "inspection content is processed by that provider", so this is a
+ * disclosure, not a fourth statement: adding a statement would silently
+ * un-attest every key confirmed against the three-statement wording.
+ * Whether photo processing needs its own re-confirmation pass is a
+ * deliberate decision for whoever releases the feature; the wording lives
+ * here so the settings panel and any future re-confirmation use one text.
+ */
+export const AI_PHOTO_PROCESSING_DISCLOSURE =
+    'Reading a nameplate from a photo sends that photo to the AI provider on your own key, '
+    + 'under the same provider terms and service tier as your other AI use. '
+    + 'It never runs on a platform-provided key. Nothing read from a photo is saved to an '
+    + 'inspection until you confirm it.';
