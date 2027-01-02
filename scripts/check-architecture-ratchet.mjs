@@ -57,8 +57,14 @@ function selfTest() {
     if (mixed.length !== 2 || mixed[0].typeOnly || !mixed[1].typeOnly) problems.push('import parser drops a mixed default import from the value graph');
     const wildcard = parseImports("// worker 404s /api/platform/* unless saas\nimport { a } from './a';\n/** doc */\nimport { b } from './b';\n");
     if (wildcard.length !== 2) problems.push('a /* inside a line comment swallows the imports after it');
-    const inString = parseImports("const s = '/* not a comment */';\nimport { c } from './c';\n");
+    const inString = parseImports("const s = '/*';\nimport { c } from './c';\nconst t = '*/';\n");
     if (inString.length !== 1) problems.push('a comment opener inside a string literal eats real code');
+    const inRegex = parseImports("const r = /\\/*/;\nimport { d } from './d';\n");
+    if (inRegex.length !== 1) problems.push('a regex literal is read as a comment opener');
+    const sameLine = parseImports("import { e } from './e'; import { f } from './f';\n");
+    if (sameLine.length !== 2) problems.push('a second static import on one line is missing from the graph');
+    const lazyComment = parseImports("import/* lazy */('./lazy');\n");
+    if (lazyComment.length !== 1 || lazyComment[0].spec !== './lazy') problems.push('a dynamic import with a comment before the parenthesis is missing');
     const cyclic = new Map([['a', new Set(['b'])], ['b', new Set(['a'])], ['c', new Set(['a'])]]);
     const sccs = stronglyConnectedComponents(cyclic);
     if (sccs.length !== 1 || sccs[0].length !== 2) problems.push('SCC detector misses a two-file cycle');
@@ -106,7 +112,7 @@ function metrics() {
         // Dead/deprecated surface and duplicated primitives.
         deprecatedProd: countIn(prodTs, /@deprecated/g),
         duplicateHelperDefs: countIn(prodTs, /function (sha256Hex|isUniqueViolation|toBase64Url|fromBase64Url)\b/g),
-        nodeApiProd: countIn(prodTs, /(?:from|import\()\s*['"]node:|process\.env/g),
+        nodeApiProd: countIn(prodTs, /(?:\bfrom|\bimport\s*(?:\(\s*)?)\s*['"]node:|process\.env/g),
         // Gate apparatus duplication.
         gateWalkDefs: countIn(gateScripts, /function walk(Files)?\b/g),
         gateStripCommentsDefs: countIn(gateScripts, /function stripComments\b/g),

@@ -10,7 +10,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { stripComments } from './import-graph.mjs';
+import ts from 'typescript';
 
 export const GLOBAL_TABLES = {
     sms_disclosure_versions: 'deployment-wide disclosure text versions, identical for every tenant',
@@ -34,22 +34,41 @@ export const GLOBAL_TABLES = {
     verify_export_attempts: 'rate-limit ledger for public verification exports, keyed by envelope',
 };
 
-/** Parse sqliteTable declarations and report which carry a tenant_id column. */
+/**
+ * Parse sqliteTable declarations from the TypeScript AST and report which
+ * carry a tenant_id column. Text scanning cannot tell a declaration from
+ * one quoted in a comment or string, and brace counting ends the table
+ * body at the first '}' inside a string or regex default; the AST has
+ * neither problem, and formatting (whitespace before the parenthesis)
+ * cannot hide a table either.
+ */
 export function scanTables(root, files) {
     const tables = [];
     for (const file of files) {
-        const text = readFileSync(join(root, file), 'utf8');
-        for (const match of text.matchAll(/sqliteTable\s*\(\s*['"]([^'"]+)['"]\s*,\s*\{/g)) {
-            let depth = 1;
-            let i = match.index + match[0].length;
-            const start = i;
-            while (i < text.length && depth > 0) {
-                if (text[i] === '{') depth += 1;
-                else if (text[i] === '}') depth -= 1;
-                i += 1;
+        const source = ts.createSourceFile(
+            file, readFileSync(join(root, file), 'utf8'), ts.ScriptTarget.Latest, true,
+        );
+        const visit = (node) => {
+            if (ts.isCallExpression(node)
+                && ts.isIdentifier(node.expression) && node.expression.text === 'sqliteTable'
+                && node.arguments.length >= 2
+                && ts.isStringLiteralLike(node.arguments[0])) {
+                let tenantOwned = false;
+                const scanBody = (inner) => {
+                    if (ts.isPropertyAssignment(inner)
+                        && inner.name.getText(source) === 'tenantId') tenantOwned = true;
+                    if (ts.isCallExpression(inner)
+                        && inner.arguments.some((a) => ts.isStringLiteralLike(a) && a.text === 'tenant_id')) {
+                        tenantOwned = true;
+                    }
+                    ts.forEachChild(inner, scanBody);
+                };
+                scanBody(node.arguments[1]);
+                tables.push({ name: node.arguments[0].text, file, tenantOwned });
             }
-            tables.push({ name: match[1], file, tenantOwned: /(?:tenantId\s*:|\(\s*['"]tenant_id['"]\s*\))/.test(stripComments(text.slice(start, i))) });
-        }
+            ts.forEachChild(node, visit);
+        };
+        visit(source);
     }
     return tables;
 }

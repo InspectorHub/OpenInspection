@@ -49,39 +49,114 @@ function resolveSpecifier(fromFile, spec, fileSet) {
 }
 
 /**
- * Blank out comments, respecting line comments and string/template
- * literals: a `/*` inside a `//` comment (e.g. a `/api/platform/*` path)
- * must not open a block comment that swallows the imports after it, and a
- * comment opener inside a string is data, not a comment. Comment bytes
- * become spaces (newlines kept) so offsets and line anchors survive.
+ * Blank out comments, respecting line comments, string/template literals
+ * and regex literals: a `/*` inside a `//` comment (e.g. a
+ * `/api/platform/*` path) must not open a block comment that swallows the
+ * imports after it, a comment opener inside a string is data, and a regex
+ * containing comment or quote characters must not be misread.
+ * Comment bytes become spaces (newlines kept) so offsets and line
+ * anchors survive.
+ *
+ * Regex vs division is decided from the previous significant token, the
+ * standard lexer heuristic: a `/` opens a regex only where an expression
+ * can start (after an operator, opener, comma, or a keyword like
+ * `return`), never after an identifier, literal, `)`, `]` or `}`.
  */
+const REGEX_ALLOWED_AFTER_WORD = new Set([
+    'return', 'typeof', 'instanceof', 'in', 'of', 'new', 'delete', 'void',
+    'case', 'do', 'else', 'yield', 'await', 'throw',
+]);
+
 export function stripComments(text) {
     const out = text.split('');
     let i = 0;
-    while (i < text.length) {
-        const c = text[i];
-        const next = text[i + 1];
-        if (c === '/' && next === '/') {
-            while (i < text.length && text[i] !== '\n') { out[i] = ' '; i += 1; }
-        } else if (c === '/' && next === '*') {
-            out[i] = ' '; out[i + 1] = ' '; i += 2;
-            while (i < text.length && !(text[i] === '*' && text[i + 1] === '/')) {
-                if (text[i] !== '\n') out[i] = ' ';
-                i += 1;
+    // Previous significant token in code position: 'value' (identifier,
+    // literal, closer) means `/` is division; anything else allows regex.
+    let prev = 'operator';
+    const blank = (from, to) => {
+        for (let k = from; k < to; k += 1) if (text[k] !== '\n') out[k] = ' ';
+    };
+    // Scan a template literal starting at the backtick; `${}` substitutions
+    // re-enter code scanning so nested templates/strings stay balanced.
+    function scanTemplate() {
+        i += 1; // opening backtick
+        while (i < text.length) {
+            if (text[i] === '\\') { i += 2; continue; }
+            if (text[i] === '`') { i += 1; prev = 'value'; return; }
+            if (text[i] === '$' && text[i + 1] === '{') {
+                i += 2; prev = 'operator';
+                scanCode(1);
+                continue;
             }
-            if (i < text.length) { out[i] = ' '; out[i + 1] = ' '; i += 2; }
-        } else if (c === "'" || c === '"' || c === '`') {
-            i += 1;
-            while (i < text.length && text[i] !== c) {
-                if (text[i] === '\\') i += 1;
-                else if (c !== '`' && text[i] === '\n') break; // unterminated string
-                i += 1;
-            }
-            i += 1;
-        } else {
             i += 1;
         }
+        prev = 'value';
     }
+    // Scan code. With braceDepth > 0, returns after the matching `}` of a
+    // template substitution (consuming it).
+    function scanCode(braceDepth) {
+        while (i < text.length) {
+            const c = text[i];
+            const next = text[i + 1];
+            if (c === '/' && next === '/') {
+                const from = i;
+                while (i < text.length && text[i] !== '\n') i += 1;
+                blank(from, i);
+            } else if (c === '/' && next === '*') {
+                const from = i;
+                i += 2;
+                while (i < text.length && !(text[i] === '*' && text[i + 1] === '/')) i += 1;
+                i = Math.min(i + 2, text.length);
+                blank(from, i);
+            } else if (c === "'" || c === '"') {
+                i += 1;
+                while (i < text.length && text[i] !== c && text[i] !== '\n') {
+                    if (text[i] === '\\') i += 1;
+                    i += 1;
+                }
+                i += 1;
+                prev = 'value';
+            } else if (c === '`') {
+                scanTemplate();
+            } else if (c === '/' && prev !== 'value') {
+                // Regex literal: consume to the closing slash, honouring
+                // escapes and character classes ([/] does not close).
+                i += 1;
+                let inClass = false;
+                while (i < text.length && text[i] !== '\n') {
+                    if (text[i] === '\\') { i += 2; continue; }
+                    if (text[i] === '[') inClass = true;
+                    else if (text[i] === ']') inClass = false;
+                    else if (text[i] === '/' && !inClass) { i += 1; break; }
+                    i += 1;
+                }
+                while (i < text.length && /[a-z]/i.test(text[i])) i += 1; // flags
+                prev = 'value';
+            } else if (/[A-Za-z_$]/.test(c)) {
+                const from = i;
+                while (i < text.length && /[A-Za-z0-9_$]/.test(text[i])) i += 1;
+                prev = REGEX_ALLOWED_AFTER_WORD.has(text.slice(from, i)) ? 'operator' : 'value';
+            } else if (/[0-9]/.test(c)) {
+                while (i < text.length && /[A-Za-z0-9_.]/.test(text[i])) i += 1;
+                prev = 'value';
+            } else if (c === '{') {
+                braceDepth += braceDepth > 0 ? 1 : 0;
+                prev = 'operator';
+                i += 1;
+            } else if (c === '}') {
+                i += 1;
+                if (braceDepth > 0) {
+                    braceDepth -= 1;
+                    if (braceDepth === 0) return; // back to the template
+                }
+                prev = 'value';
+            } else {
+                if (!/\s/.test(c)) prev = (c === ')' || c === ']') ? 'value' : 'operator';
+                i += 1;
+            }
+        }
+    }
+    scanCode(0);
     return out.join('');
 }
 
@@ -90,7 +165,7 @@ export function parseImports(rawText) {
     // Braces inside comments must not change an edge's kind.
     const text = stripComments(rawText);
     const imports = [];
-    const re = /(?:^|\n)\s*(import|export)\s+(type\s+)?(?:[^'";]*?\sfrom\s*)?['"]([^'"]+)['"]/g;
+    const re = /(?:^|[\n;])\s*(import|export)(?!\s*\()\s+(type\s+)?(?:[^'";]*?\sfrom\s*)?['"]([^'"]+)['"]/g;
     for (const m of text.matchAll(re)) {
         // Inline type-only specifiers (`import { type X }`) are not runtime
         // edges; a clause whose every named specifier is type-only counts
@@ -100,11 +175,11 @@ export function parseImports(rawText) {
         const braces = clause.match(/\{([^}]*)\}/)?.[1];
         const named = braces ? braces.split(',').map((s) => s.trim()).filter(Boolean) : [];
         const allInlineType = named.length > 0 && named.every((s) => /^type\s/.test(s));
-        const head = clause.replace(/^\s*(?:import|export)\s+(?:type\s+)?/, '').trimStart();
+        const head = clause.replace(/^[\s;]*(?:import|export)\s+(?:type\s+)?/, '').trimStart();
         const hasValueBinding = /^[A-Za-z_$*]/.test(head);
         imports.push({ spec: m[3], typeOnly: Boolean(m[2]) || (allInlineType && !hasValueBinding) });
     }
-    for (const m of text.matchAll(/import\(\s*['"]([^'"]+)['"]\s*\)/g)) {
+    for (const m of text.matchAll(/import\s*\(\s*['"]([^'"]+)['"]\s*\)/g)) {
         imports.push({ spec: m[1], typeOnly: false });
     }
     return imports;

@@ -308,8 +308,11 @@ describe('portal API', () => {
         const again = await app.request(url, {}, env);
         expect(again.status).toBe(401);
         expect(again.headers.get('set-cookie') ?? '').not.toContain('__Host-portal_session=');
-        // Control: another link (a new request-link mails a new token) signs in.
-        const other = await signMagicLink(SECRET, 'a@x.com', 899);
+        // Control: another link (a new request-link mails a new token) signs
+        // in — even issued in the same second with the same TTL, the nonce
+        // makes it a different token, not a replay of the first.
+        const other = await signMagicLink(SECRET, 'a@x.com');
+        expect(other).not.toBe(link);
         expect((await app.request(`/api/portal/acme/redeem?link=${encodeURIComponent(other)}`, {}, env)).status).toBe(200);
     });
 
