@@ -8,6 +8,7 @@
  * existed in the repository and nowhere a user could read them.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { eq } from 'drizzle-orm';
 import * as schema from '../../../server/lib/db/schema';
 import { createTestDb, setupSchema } from '../db';
@@ -150,6 +151,84 @@ describe('template descriptions reach the catalogue and the workspace', () => {
         const edited = await db.select().from(schema.templates)
             .where(eq(schema.templates.id, 'edited-copy')).get();
         expect(edited?.description).toBeNull();
+    });
+
+    it('refreshes the empty Starter Comment Pack row shipped at 1.0.0', async () => {
+        const now = new Date();
+        // The row a deployment seeded before the pack was derived: an empty
+        // entries array under a key the importer does not read.
+        await db.insert(schema.marketplaceLibraries).values({
+            id: 'starter-empty', name: 'Starter Comment Pack', kind: 'comments',
+            semver: '1.0.0', schema: { entries: [] }, authorId: 'system',
+            changelog: 'Initial trial-onboarding starter library.',
+            downloadCount: 0, featured: true, createdAt: now, updatedAt: now,
+        });
+
+        await seedStarterContent(testD1.binding, TENANT);
+
+        const pack = await db.select().from(schema.marketplaceLibraries)
+            .where(eq(schema.marketplaceLibraries.id, 'starter-empty')).get();
+        expect(pack?.semver).toBe('1.0.1');
+        const fixture = MARKETPLACE_LIBRARIES.find((l) => l.name === 'Starter Comment Pack');
+        const comments = (pack?.schema as { comments?: unknown[] })?.comments;
+        expect(comments).toHaveLength(
+            (fixture?.schema as { comments: unknown[] }).comments.length);
+        expect(comments?.length).toBeGreaterThan(0);
+        expect(pack?.description).toBe(fixture?.description);
+    });
+
+    it('migration 0008 delists the legacy catalogue rows and nothing else', async () => {
+        const now = new Date();
+        const legacyTemplates = [
+            'Commercial Property Inspection', 'Condominium Inspection',
+            'Mold Inspection', 'New Construction Final Walkthrough',
+            'New Construction Pre-Drywall Inspection', 'Pre-Listing Inspection',
+            'Radon Measurement Report', 'Septic System Inspection',
+            'Sewer Scope Inspection', 'Standard Residential Inspection',
+            'Wind Mitigation Survey',
+        ];
+        const rows = [
+            ...legacyTemplates.map((name, i) => ({
+                id: `legacy-${i}`, name, kind: 'templates' as const,
+            })),
+            { id: 'legacy-comments', name: 'Standard Residential Comments', kind: 'comments' as const },
+        ];
+        for (const row of rows) {
+            await db.insert(schema.marketplaceLibraries).values({
+                ...row, semver: '1.0.0', schema: { sections: [] },
+                authorId: 'system', changelog: 'Legacy.', downloadCount: 0,
+                featured: false, createdAt: now, updatedAt: now,
+            });
+        }
+        // Already delisted by an operator: its timestamp must survive.
+        const alreadyDelisted = new Date('2025-09-01T00:00:00Z');
+        await db.insert(schema.marketplaceLibraries).values({
+            id: 'legacy-trec', name: 'TREC REI 7-6 Inspection Report',
+            kind: 'templates', semver: '1.0.0', schema: { sections: [] },
+            authorId: 'system', changelog: 'Legacy.', downloadCount: 0,
+            featured: false, createdAt: now, updatedAt: now,
+            delistedAt: alreadyDelisted,
+        });
+        // Control: a shipped fixture entry at the same semver stays listed.
+        await db.insert(schema.marketplaceLibraries).values({
+            id: 'control-fixture', name: 'ASHI Standard of Practice (2027)',
+            kind: 'templates', semver: '1.0.0', schema: { sections: [] },
+            authorId: 'system', changelog: 'Shipped.', downloadCount: 0,
+            featured: false, createdAt: now, updatedAt: now,
+        });
+
+        // The test database already replayed 0008 against an empty catalogue;
+        // re-run only its UPDATE against the legacy rows above.
+        const sql = readFileSync('migrations/0008_marketplace_library_description.sql', 'utf8');
+        sqlite.exec(sql.slice(sql.indexOf('UPDATE')));
+
+        const all = await db.select().from(schema.marketplaceLibraries);
+        for (const row of rows) {
+            expect(all.find((r) => r.id === row.id)?.delistedAt, row.name).toBeTruthy();
+        }
+        expect(all.find((r) => r.id === 'legacy-trec')?.delistedAt?.getTime())
+            .toBe(alreadyDelisted.getTime());
+        expect(all.find((r) => r.id === 'control-fixture')?.delistedAt).toBeNull();
     });
 
     it('browse falls back to a schema-embedded description on a legacy row', async () => {

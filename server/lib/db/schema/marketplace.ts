@@ -84,8 +84,9 @@ export const marketplaceLibraries = sqliteTable('marketplace_libraries', {
    * its "update available" badge (that badge is computed inside the same
    * query), and every existing install keeps working untouched.
    *
-   * Written only by the platform admin surface (server/portal/), never by a
-   * workspace: which entries the catalogue offers is not a tenant's decision.
+   * Written by the platform admin surface (server/portal/) and once by the
+   * 0008 migration for the legacy rows, never by a workspace: which entries
+   * the catalogue offers is not a tenant's decision.
    */
   delistedAt:     integer('delisted_at', { mode: 'timestamp_ms' }),
   // The pack's own "what is this" paragraph, shown on the browse card and

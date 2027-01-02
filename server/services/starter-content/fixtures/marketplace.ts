@@ -89,11 +89,15 @@ export const MARKETPLACE_LIBRARIES: ReadonlyArray<StarterMarketplaceLibraryFixtu
             `${STARTER_PACK_SECTIONS.join(', ')}, each classified good, marginal or ` +
             'significant. Use as a baseline; edit and extend per your jurisdiction ' +
             'and inspection style.',
-        semver:    '1.0.0',
+        // Bumped from 1.0.0, which shipped as an empty pack (see the header):
+        // the seeder refreshes `schema` only when the semver moves, so the
+        // corrected comments never reached a deployment already holding
+        // the empty 1.0.0 row until this bump.
+        semver:    '1.0.1',
         schema:    {
             comments: STARTER_PACK_COMMENTS,
         },
-        changelog: 'Initial trial-onboarding starter library.',
+        changelog: 'Fixes an empty pack: the comments are now carried under the key the importer reads.',
         featured:  true,
     },
     {
