@@ -1,5 +1,5 @@
 import { useState, useRef, useCallback, useEffect } from "react";
-import { useNavigation } from "react-router";
+import { useActionData, useNavigation } from "react-router";
 
 /**
  * Secrets UI — reusable input field for integration API keys.
@@ -62,6 +62,15 @@ export function SecretField({
   const [inputValue, setInputValue] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const navigation = useNavigation();
+  // The form's own save result: a sibling field rejecting the save
+  // leaves this field error-free, but nothing was stored, so the
+  // typed key must survive exactly as on its own field error.
+  const actionData = useActionData() as
+    | { success?: unknown; ok?: unknown; error?: unknown }
+    | undefined;
+  const saveFailed = actionData?.success === false
+    || actionData?.ok === false
+    || (typeof actionData?.error === "string" && actionData.error !== "");
 
   // Latest onChange, so the mask paths can mirror the cleared value out
   // without the re-mask effect depending on the callback's identity (an
@@ -97,8 +106,8 @@ export function SecretField({
   // masked value, drop the local editing state so the typed plaintext never
   // outlives the submit (it used to stay visible until a full reload).
   useEffect(() => {
-    if (!error) maskSubmitted();
-  }, [value, maskSubmitted, error]);
+    if (!error && !saveFailed) maskSubmitted();
+  }, [value, maskSubmitted, error, saveFailed]);
 
   // Re-saving the SAME key delivers the identical masked string, so the
   // effect above never fires and the typed plaintext stayed on screen. Force
@@ -128,7 +137,7 @@ export function SecretField({
   useEffect(() => {
     if (!submittedRef.current || navigation.state !== "idle") return;
     submittedRef.current = false;
-    if (error) {
+    if (error || saveFailed) {
       // The save failed: this plaintext was never stored. Expire the
       // submitted marker so a later unrelated error clearing cannot
       // mask (and discard) the key the inspector still needs to fix.

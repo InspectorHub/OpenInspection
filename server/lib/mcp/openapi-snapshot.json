@@ -25513,7 +25513,7 @@
     "inputSchema": {
       "parameters": [],
       "body": {
-        "$ref": "#/components/schemas/AiConfigBody"
+        "$ref": "#/components/schemas/AiConfigSaveBody"
       }
     },
     "summary": "Store this workspace's AI endpoint, model and switch",

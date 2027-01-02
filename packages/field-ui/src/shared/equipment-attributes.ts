@@ -157,16 +157,27 @@ export function recognizeEquipmentAttributes(
     if (group.fields[recognized.field]) continue;
     group.fields[recognized.field] = attribute;
     const stored = values?.[attribute.id];
-    // A multi_select stores an array; its first scalar selection is
-    // the recorded value recognition reads.
-    const raw = Array.isArray(stored)
-      ? stored.find((entry) => typeof entry === "string" || typeof entry === "number")
-      : stored;
-    if (typeof raw === "string" || typeof raw === "number") {
-      const value = String(raw).trim();
-      if (value && !(recognized.field === "brand" && isPlaceholderBrand(value))) {
-        group.values[recognized.field] = value;
-      }
+    // A select stores its choice VALUE; recognition reads the label
+    // the inspector saw ("year_2025" is the year 2025, not a token).
+    const resolveChoice = (raw: string): string => {
+      const choice = (attribute.choices ?? []).find((c) =>
+        (typeof c === "string" ? c : c.value) === raw);
+      return choice === undefined || typeof choice === "string"
+        ? raw : choice.label;
+    };
+    const scalars = (Array.isArray(stored) ? stored : [stored])
+      .filter((entry) => typeof entry === "string" || typeof entry === "number")
+      .map((entry) => resolveChoice(String(entry).trim()))
+      .filter((entry) => entry !== "");
+    const distinct = [...new Set(scalars)];
+    // Several distinct selections are alternatives only for fuel
+    // (a convertible unit); for every other field they conflict, and
+    // picking the first would invent a known value.
+    const value = distinct.length === 1 ? distinct[0]
+      : distinct.length > 1 && recognized.field === "fuel"
+        ? distinct.join(" / ") : undefined;
+    if (value && !(recognized.field === "brand" && isPlaceholderBrand(value))) {
+      group.values[recognized.field] = value;
     }
   }
   const primary = (groups.find((group) => group.unit === undefined) ?? groups[0]) as

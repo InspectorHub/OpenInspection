@@ -4,7 +4,7 @@ import type { ApiOf } from '../lib/api-schema';
 import { getDrizzle } from '../lib/route-helpers';
 import { withMcpMetadata } from '../lib/route-metadata-standards';
 import { requireRole } from '../lib/middleware/rbac';
-import { AiConfigBodySchema, AiConnectionTestBodySchema, AiConnectionTestResultSchema } from '../lib/validations/integrations.schema';
+import { AiConfigBodySchema, AiConfigSaveBodySchema, AiConnectionTestBodySchema, AiConnectionTestResultSchema } from '../lib/validations/integrations.schema';
 import { aiTestHistoryEntry, testAiConnection, testAiVisionCapability } from '../lib/ai/connection-test';
 import { aiConfigGap, changesOnlyCourtesyTranslation, keyForProbe, readAiConfig, saveAiConfig } from '../lib/ai/config-write';
 import { isAllowedAiBaseUrl } from '../lib/ai/endpoint';
@@ -59,7 +59,7 @@ const aiConfigRoute = createRoute(withMcpMetadata({
     summary: "Store this workspace's AI endpoint, model and switch",
     middleware: [requireRole('owner', 'manager')],
     request: {
-        body: { content: { 'application/json': { schema: AiConfigBodySchema } } },
+        body: { content: { 'application/json': { schema: AiConfigSaveBodySchema } } },
     },
     responses: {
         200: { content: { 'application/json': { schema: z.object({ success: z.literal(true), data: z.object({ ok: z.literal(true) }) }) } }, description: 'Stored' },
@@ -144,7 +144,7 @@ app.openapi(aiConfigRoute, async (c) => {
         && !isAllowedAiBaseUrl(body.aiBaseUrl.trim())) {
         return c.json({ success: false as const, error: { code: 'AI_CONFIG_INCOMPLETE', message: 'Use https, or http only for a local/private-network endpoint.', field: 'aiBaseUrl' } }, 422);
     }
-    const gap = changesOnlyCourtesyTranslation(body, stored) ? null : aiConfigGap(body, c.env, hasKey);
+    const gap = changesOnlyCourtesyTranslation(body, stored) ? null : aiConfigGap(body, c.env, hasKey || body.pendingKey === true);
     if (gap) {
         return c.json({ success: false as const, error: { code: 'AI_CONFIG_INCOMPLETE', message: gap.message, field: gap.field } }, 422);
     }

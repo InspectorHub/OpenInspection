@@ -310,7 +310,7 @@ export function classifyNotice(
                     : 'serial_out_of_range';
         return { row, match, level: 'quiet', reason, ...endYear, ...serialInScope };
     }
-    if (verdict === 'unknown' || pairingUnknowable(scope, input.model)) {
+    if (verdict === 'unknown' || verdict === 'conflicting' || pairingUnknowable(scope, input.model)) {
         // Name the missing evidence the inspector could still supply;
         // anything else is a scope the stored parse cannot decide.
         const hasSerialScope = [scope.serialRanges, scope.serialPrefixes,

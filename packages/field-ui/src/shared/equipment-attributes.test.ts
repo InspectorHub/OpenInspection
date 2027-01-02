@@ -98,6 +98,21 @@ describe("recognizeEquipmentAttributes", () => {
     expect(values.year).toBe("2015");
   });
 
+  it("resolves paired choice values to labels and rejects conflicting years", () => {
+    const yearAttr: ItemAttribute = {
+      id: "year", name: "Year made", type: "multi_select",
+      choices: [
+        { value: "year_2025", label: "2025" },
+        { value: "year_2010", label: "2010" },
+      ],
+    };
+    expect(recognizeEquipmentAttributes([yearAttr], { year: ["year_2025"] })
+      .values.year).toBe("2025");
+    expect(recognizeEquipmentAttributes(
+      [yearAttr], { year: ["year_2025", "year_2010"] },
+    ).values.year).toBeUndefined();
+  });
+
   it("recognizes manufacture date spellings", () => {
     const { fields, values } = recognizeEquipmentAttributes(
       [attr("mfg", "Manufacture date"), attr("mfg2", "Mfg date")],

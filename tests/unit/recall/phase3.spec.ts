@@ -148,6 +148,28 @@ describe('health canada extraction', () => {
         expect(detail.serialScope.manufactureFrom).toBeNull();
     });
 
+    it('mixed dated and undated rows for one model read undecidable', () => {
+        const detail = parseHcDetailHtml(`<html><body>
+        <table><tr><th>Brand</th><th>Model</th><th>Serial</th><th>Dates of manufacture</th></tr>
+        <tr><td>Acme</td><td>DW100</td><td>1000 to 1999</td><td>All</td></tr>
+        <tr><td>Acme</td><td>DW100</td><td>2000 to 2999</td><td>January 2020 to December 2020</td></tr>
+        </table>
+        <table><tr><th>Brand</th><th>Model</th><th>Serial</th></tr>
+        <tr><td>Acme</td><td>DW200</td><td>All</td></tr></table>
+        <table><tr><th>Brand</th><th>Model</th><th>Serial</th><th>Dates of manufacture</th></tr>
+        <tr><td>Acme</td><td>DW200</td><td>All</td><td>manufactured from January 2020 through December 2020 and manufactured from January 2022 through December 2022</td></tr>
+        </table></body></html>`);
+        expect(detail.serialScope.modelSerialScopes?.DW100?.manufactureUnparsed)
+            .toBe(true);
+        expect(detail.serialScope.modelSerialScopes?.DW200?.manufactureUnparsed)
+            .toBe(true);
+        expect(detail.serialScope.modelSerialScopes?.DW200?.manufactureWindows)
+            .toEqual([
+                { from: '2020-01-01', to: '2020-12-31' },
+                { from: '2022-01-01', to: '2022-12-31' },
+            ]);
+    });
+
     it('a later unrelated table does not inherit the model header', () => {
         const detail = parseHcDetailHtml(`<html><body>
         <table><tr><th>Brand</th><th>Model</th><th>Serial</th></tr>
@@ -900,6 +922,19 @@ describe('continuous monitoring', () => {
         const alerts = await db.select().from(recallMonitorAlerts);
         expect(alerts).toHaveLength(1);
         expect(alerts[0].reportId).toBe('rep-ancillary');
+    });
+
+    it('a reopened primary report keeps its identity in the scan', async () => {
+        await db.insert(reports).values({
+            id: 'rep-primary', tenantId: 't1', inspectionId: 'insp1',
+            kind: 'primary', title: 'Primary', status: 'in_progress',
+            publishedAt: new Date(NOW - DAY), createdAt: new Date(NOW),
+        });
+        const result = await runRecallMonitorChunk(db, { nowMs: NOW });
+        expect(result.recallAlerts).toBe(1);
+        const alerts = await db.select().from(recallMonitorAlerts);
+        expect(alerts).toHaveLength(1);
+        expect(alerts[0].reportId).toBe('rep-primary');
     });
 
     it('lastRunAt stays at sweep start across chunks', async () => {

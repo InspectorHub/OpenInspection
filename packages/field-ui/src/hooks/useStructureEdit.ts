@@ -69,7 +69,22 @@ export function useStructureEdit({
   // replacement would silently drop a queued addition, and a manual
   // whole-snapshot save must not supersede one either.
   const { submit: saveTemplateAdditive } = useLatestWinsCommand(inspectionId);
-  const additiveChainRef = useRef<Promise<unknown>>(Promise.resolve());
+  const templateSaveChainRef = useRef<Promise<unknown>>(Promise.resolve());
+  const templateSaveBusyRef = useRef(0);
+  // Serial template writes; an idle chain dispatches synchronously
+  // so a lone save is on the wire in the same frame as before.
+  const enqueueTemplateSave = useCallback(
+    <T,>(task: () => Promise<T>): Promise<T> => {
+      templateSaveBusyRef.current += 1;
+      const run = templateSaveBusyRef.current === 1
+        ? task()
+        : templateSaveChainRef.current.then(task, task);
+      templateSaveChainRef.current = run.then(
+        () => { templateSaveBusyRef.current -= 1; },
+        () => { templateSaveBusyRef.current -= 1; },
+      );
+      return run;
+    }, []);
   // Additive definitions whose template save failed, retained for the
   // next add-attributes attempt: the item definition may already be
   // persisted, and losing the pending template half would strand it.
@@ -292,13 +307,11 @@ export function useStructureEdit({
         };
         // Serial: B and C confirmed while A is in flight queue behind
         // it in order; none replaces another.
-        const run = additiveChainRef.current.then(task, task);
-        additiveChainRef.current = run.then(() => undefined, () => undefined);
-        if (!(await run)) return null;
+        if (!(await enqueueTemplateSave(task))) return null;
       }
       return added.attributes;
     },
-    [applyStructure, inspectionId, saveTemplateAdditive, templateId],
+    [applyStructure, enqueueTemplateSave, inspectionId, saveTemplateAdditive, templateId],
   );
 
   // ── Save structure → template / as new template ─────────────────────────────
@@ -327,11 +340,16 @@ export function useStructureEdit({
         name: saveTemplateName.trim() || m.helper_structure_custom_template_default(),
       });
     } else {
-      void saveTemplateBack({
+      // Serialized with additive saves on the same chain: a manual
+      // whole-snapshot back-save and an additive merge both rewrite
+      // the template, so running them concurrently lets whichever
+      // lands second restore the other's stale state.
+      const task = () => saveTemplateBack({
         type: "save-structure-template", mode: "back", snapshot, templateId: templateId ?? "",
       });
+      void enqueueTemplateSave(task);
     }
-  }, [saveTemplatePending, saveTemplateName, templateId, saveTemplateBack, saveTemplateNew]);
+  }, [saveTemplatePending, saveTemplateName, templateId, saveTemplateBack, saveTemplateNew, enqueueTemplateSave]);
 
   return {
     snapshotRef,

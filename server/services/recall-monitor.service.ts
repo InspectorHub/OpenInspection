@@ -9,7 +9,7 @@
  * fresh sweep stamps the library state it started from; a later sync
  * makes the probe due again.
  */
-import { and, eq, gt, isNull } from 'drizzle-orm';
+import { and, eq, gt, isNotNull, isNull, or } from 'drizzle-orm';
 import { inspections, reports } from '../lib/db/schema';
 import {
     recallMonitorAlerts, recallMonitorState,
@@ -379,7 +379,8 @@ export async function recallMonitorDue(db: AppDrizzle, nowMs: number): Promise<b
             eq(inspections.id, reports.inspectionId),
             eq(inspections.tenantId, reports.tenantId),
         )).where(and(
-            eq(reports.status, 'published'),
+            or(eq(reports.status, 'published'),
+                isNotNull(reports.publishedAt)),
             isNull(inspections.deletedAt),
         )).limit(1);
     if (publishedReport.length > 0) return true;

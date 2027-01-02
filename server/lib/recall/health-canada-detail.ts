@@ -1,14 +1,8 @@
 /**
- * Health Canada detail-page parsing: the "Affected products" model table
- * and its serial scope. Split from `health-canada.ts` (index records and
- * extraction) for the size ratchet; `health-canada.ts` re-exports the
- * parser so the sync keeps one import site.
- *
- * Conservatism is the same rule as the index half: a missed model
- * downgrades a check to brand-level possible; an invented model
- * manufactures a recall verdict. A page whose model table cannot be
- * parsed yields no models, so matching can only ever answer
- * possible/quiet for it — never a definite recall.
+ * Health Canada detail-page parsing: the "Affected products" model
+ * table and its serial scope. A missed model downgrades a check to
+ * brand-level possible; an invented model manufactures a verdict, so
+ * an unparseable table yields no models and never a definite recall.
  */
 import { normalizeModel } from './normalize';
 import { extractModels, type ExtractedModel } from './extract';
@@ -50,11 +44,8 @@ function hcHtmlToText(html: string): string {
 
 interface HcTableRow { cells: string[]; table: number }
 
-/**
- * Every table row on the page, cells as plain text, tagged with the
- * table it came from: a header from one table must never govern the
- * rows of the next, or an unrelated table invents models and ranges.
- */
+/** Table rows as plain text, tagged by table: a header from one
+ * table must never govern the rows of the next. */
 function tableRows(html: string): HcTableRow[] {
     const tables = [...html.matchAll(/<table\b[^>]*>([\s\S]*?)<\/table\s*>/gi)]
         .map((m) => m[1]);
@@ -106,14 +97,10 @@ export const EMPTY_SCOPE: SerialScope = {
 };
 
 /**
- * Parse one detail page. The model table is the primary source: a header
- * row naming a model column, with brand/serial/UPC columns read by header
- * position. Serial cells become exact ranges (a listed serial) or
- * from–to ranges; a serial cell in any other shape marks the scope
- * unparsed rather than guessing. Without a usable table, explicit model
- * prose ("model numbers are …") is the fallback — the same anchored
- * extraction CPSC descriptions get. No table and no prose: parseOk false,
- * no models, and the notice can only ever match at brand level.
+ * Parse one detail page: the model table first (columns by header
+ * position, serial cells as ranges or unparsed), explicit model
+ * prose as fallback. No table and no prose: parseOk false, no
+ * models, brand-level matching only.
  */
 export function parseHcDetailHtml(html: string): HcDetailParse {
     const text = hcHtmlToText(html);
@@ -134,6 +121,7 @@ export function parseHcDetailHtml(html: string): HcDetailParse {
         manufactureWindows: Array<{ from: string; to: string }>;
         manufactureUnparsed: boolean;
         manufactureUnrestricted: boolean;
+        manufactureNone: boolean;
     }>();
     // A serial restriction on a row naming no plausible model cannot be
     // attributed: it downgrades the whole notice, never a guessed model.
@@ -211,7 +199,7 @@ export function parseHcDetailHtml(html: string): HcDetailParse {
         const manufactureCell = header.manufacture >= 0
             ? (row.cells[header.manufacture] ?? '').trim() : '';
         let manufacture: 'none' | 'unrestricted' | 'unparsed'
-            | { from: string; to: string } = header.manufacture < 0
+            | Array<{ from: string; to: string }> = header.manufacture < 0
             ? 'none' : 'unparsed';
         if (header.manufacture >= 0
             && /^(all|n\/?a|none|-)$/i.test(manufactureCell)) {
@@ -222,7 +210,7 @@ export function parseHcDetailHtml(html: string): HcDetailParse {
         }
         if (rowModels.length === 0) {
             if (cell !== 'unrestricted' || manufacture === 'unparsed'
-                || (typeof manufacture === 'object')) {
+                || Array.isArray(manufacture)) {
                 unattributableSerial = true;
             }
             continue;
@@ -234,19 +222,28 @@ export function parseHcDetailHtml(html: string): HcDetailParse {
                     ranges: [], unrestricted: true, unparsed: false,
                     sawRow: false, manufactureWindows: [],
                     manufactureUnparsed: false,
-                    manufactureUnrestricted: false,
+                    manufactureUnrestricted: false, manufactureNone: false,
                 };
                 modelScopes.set(normalized, scope);
             }
             scope.sawRow = true;
             if (manufacture === 'unrestricted') {
                 scope.manufactureUnrestricted = true;
+            } else if (manufacture === 'none') {
+                // A row with no manufacture column states no date
+                // restriction for its serial group: beside a dated
+                // row that is an alternative the stored shape cannot
+                // pair, so the mixed scope reads undecidable below.
+                scope.manufactureNone = true;
             } else if (manufacture === 'unparsed') {
                 scope.manufactureUnparsed = true;
-            } else if (manufacture !== 'none'
-                && !scope.manufactureWindows.some((w) =>
-                    w.from === manufacture.from && w.to === manufacture.to)) {
-                scope.manufactureWindows.push(manufacture);
+            } else {
+                for (const window of manufacture) {
+                    if (!scope.manufactureWindows.some((w) =>
+                        w.from === window.from && w.to === window.to)) {
+                        scope.manufactureWindows.push(window);
+                    }
+                }
             }
             if (cell === 'unrestricted') continue;
             scope.unrestricted = false;
@@ -309,10 +306,12 @@ export function parseHcDetailHtml(html: string): HcDetailParse {
                 ranges: scope.ranges,
                 unrestricted: scope.unrestricted && !scope.unparsed,
                 unparsed: scope.unparsed,
-                ...(!scope.manufactureUnrestricted
-                    && scope.manufactureWindows.length > 0
+                ...(scope.manufactureWindows.length > 0
                     ? { manufactureWindows: scope.manufactureWindows } : {}),
-                ...(scope.manufactureUnparsed && !scope.manufactureUnrestricted
+                ...(scope.manufactureUnparsed
+                    || (scope.manufactureWindows.length > 0
+                        && (scope.manufactureUnrestricted
+                            || scope.manufactureNone))
                     ? { manufactureUnparsed: true } : {}),
             };
             for (const range of scope.ranges) {
@@ -355,12 +354,13 @@ export function parseHcDetailHtml(html: string): HcDetailParse {
                 const scope = modelScopes.get(normalized);
                 perModelManufacture[normalized] = {
                     ranges: [], unrestricted: true, unparsed: false,
-                    ...(scope && !scope.manufactureUnrestricted
-                        && scope.manufactureWindows.length > 0
+                    ...(scope && scope.manufactureWindows.length > 0
                         ? { manufactureWindows: scope.manufactureWindows }
                         : {}),
-                    ...(!scope || (scope.manufactureUnparsed
-                        && !scope.manufactureUnrestricted)
+                    ...(!scope || scope.manufactureUnparsed
+                        || (scope.manufactureWindows.length > 0
+                            && (scope.manufactureUnrestricted
+                                || scope.manufactureNone))
                         ? { manufactureUnparsed: true } : {}),
                 };
             }

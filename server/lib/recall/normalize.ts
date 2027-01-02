@@ -348,13 +348,14 @@ export function normalizeFuels(raw: string | undefined | null): FuelKind[] {
         fuels.add('electric');
     }
     for (const segment of raw.split(/\/|,|\bor\b|\band\b|&|\+/i)) {
-        // An electrical specification or ignition segment beside a
-        // gas fuel ("Natural Gas / 120V", "gas and electric
+        // An electrical specification or ignition description beside
+        // a gas fuel ("Natural Gas / 120V", "Propane with electric
         // ignition") describes power/ignition, not a second fuel the
-        // unit can burn.
-        if (/^\s*(?:\d+\s*v(?:olts?)?|electric(?:al)?\s+(?:ignition|power|supply|connection))\s*$/i.test(segment)
-            || /\belectric(?:al)?\s+ignition\b/i.test(segment)) continue;
-        const fuel = normalizeFuel(segment);
+        // unit can burn. Strip the description, keep the named fuel.
+        if (/^\s*(?:\d+\s*v(?:olts?)?|electric(?:al)?\s+(?:ignition|power|supply|connection))\s*$/i.test(segment)) continue;
+        const fuel = normalizeFuel(
+            segment.replace(/\belectric(?:al)?\s+ignition\b/gi, ' '),
+        );
         if (fuel) fuels.add(fuel);
     }
     if (fuels.size === 0) {

@@ -23,16 +23,16 @@ function monthWindow(
     return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
-/** One manufacture table cell as a window, or null when unreadable. */
+/** One manufacture table cell as windows, or null when unreadable. */
 export function parseManufactureCell(
     cellText: string,
-): { from: string; to: string } | null {
+): Array<{ from: string; to: string }> | null {
     const text = cellText.replace(/\s+/g, ' ').trim();
     const monthRange = /^([A-Za-z]+)\.?\s+(\d{4})\s*(?:to|through|–|—|-)\s*([A-Za-z]+)\.?\s+(\d{4})$/i.exec(text);
     if (monthRange) {
         const from = monthWindow(monthRange[1], monthRange[2], false);
         const to = monthWindow(monthRange[3], monthRange[4], true);
-        return from && to && from <= to ? { from, to } : null;
+        return from && to && from <= to ? [{ from, to }] : null;
     }
     const isoRange = /^(\d{4}-\d{2}-\d{2})\s*(?:to|through|–|—)\s*(\d{4}-\d{2}-\d{2})$/.exec(text);
     if (isoRange) {
@@ -43,26 +43,29 @@ export function parseManufactureCell(
         };
         return valid(isoRange[1]) && valid(isoRange[2])
             && isoRange[1] <= isoRange[2]
-            ? { from: isoRange[1], to: isoRange[2] } : null;
+            ? [{ from: isoRange[1], to: isoRange[2] }] : null;
     }
     const yearRange = /^(\d{4})\s*(?:to|through|–|—|-)\s*(\d{4})$/.exec(text);
     if (yearRange) {
         return yearRange[1] <= yearRange[2]
-            ? { from: `${yearRange[1]}-01-01`, to: `${yearRange[2]}-12-31` }
+            ? [{ from: `${yearRange[1]}-01-01`, to: `${yearRange[2]}-12-31` }]
             : null;
     }
     const singleMonth = /^([A-Za-z]+)\.?\s+(\d{4})$/i.exec(text);
     if (singleMonth) {
         const from = monthWindow(singleMonth[1], singleMonth[2], false);
         const to = monthWindow(singleMonth[1], singleMonth[2], true);
-        return from && to ? { from, to } : null;
+        return from && to ? [{ from, to }] : null;
     }
-    if (/^\d{4}$/.test(text)) return { from: `${text}-01-01`, to: `${text}-12-31` };
+    if (/^\d{4}$/.test(text)) return [{ from: `${text}-01-01`, to: `${text}-12-31` }];
     // "manufactured from January 2020 through December 2020" in a cell.
     const prose = extractSerialScope(text);
     if (prose.manufactureFrom && prose.manufactureTo
         && !prose.unparsedSerialScope) {
-        return { from: prose.manufactureFrom, to: prose.manufactureTo };
+        // Disjoint stated windows stay disjoint: their outer bounds
+        // would count the gap between them as covered.
+        return prose.manufactureWindows
+            ?? [{ from: prose.manufactureFrom, to: prose.manufactureTo }];
     }
     return null;
 }

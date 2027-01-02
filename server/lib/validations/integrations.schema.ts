@@ -70,6 +70,13 @@ export const AiConfigBodySchema = z.object({
         .describe('Whether this workspace may PRODUCE a courtesy translation of a report. Gates production only — switching it off stops new translations being made and never removes one already delivered, because reader paths answer from stored rows and never consult this. Defaults false, unlike aiEnabled beside it: this is a decision to spend on every publish, and off is the absence of a choice.'),
 }).openapi('AiConfigBody');
 
+/** PUT body: the config plus whether this save also carries a first
+ *  key, so completeness is judged against the pending state. */
+export const AiConfigSaveBodySchema = AiConfigBodySchema.extend({
+    pendingKey: z.boolean().optional()
+        .describe('True when this save also submits a new API key that is not stored yet.'),
+}).openapi('AiConfigSaveBody');
+
 export const AiConnectionTestBodySchema = z
     .object({
         baseUrl: z.string().url().refine(isAllowedAiBaseUrl, {

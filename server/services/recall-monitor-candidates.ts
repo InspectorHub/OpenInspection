@@ -2,7 +2,7 @@
  * Published-report scan units for the recall monitor, split from
  * `recall-monitor.service.ts` for the size ratchet.
  */
-import { and, asc, eq, gt, gte, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, gte, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import { inspections, reports } from '../lib/db/schema';
 import type { AppDrizzle } from '../lib/route-helpers';
 
@@ -48,7 +48,10 @@ export async function publishedScanUnits(
         eq(inspections.id, reports.inspectionId),
         eq(inspections.tenantId, reports.tenantId),
     )).where(and(
-        eq(reports.status, 'published'),
+        // Delivered means published OR reopened for edit-and-republish
+        // (in_progress with publishedAt kept, clients still reading
+        // the published version). Identity stays the report's own.
+        or(eq(reports.status, 'published'), isNotNull(reports.publishedAt)),
         isNull(inspections.deletedAt),
         ...cursorAfter(inspections.id, reports.id),
     )).orderBy(asc(inspections.id), asc(reports.id)).limit(limit);
@@ -59,7 +62,7 @@ export async function publishedScanUnits(
     }).from(inspections).where(and(
         eq(inspections.reportStatus, 'published'),
         isNull(inspections.deletedAt),
-        sql`not exists (select 1 from reports where reports.inspection_id = ${inspections.id} and reports.tenant_id = ${inspections.tenantId} and reports.status = 'published')`,
+        sql`not exists (select 1 from reports where reports.inspection_id = ${inspections.id} and reports.tenant_id = ${inspections.tenantId} and (reports.status = 'published' or reports.published_at is not null))`,
         ...cursorAfter(inspections.id, null),
     )).orderBy(asc(inspections.id)).limit(limit);
     const candidates = [

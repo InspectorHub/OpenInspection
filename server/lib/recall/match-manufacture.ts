@@ -157,7 +157,10 @@ export function combineVerdicts(a: ScopeVerdict, b: ScopeVerdict): ScopeVerdict 
     // Partial positive evidence is never overruled: a dimension that
     // partly includes the unit keeps the notice possible however the
     // other dimension reads.
-    if (a === 'conflicting' || b === 'conflicting') return 'unknown';
+    // Conflicting stays conflicting through combination: mapping it
+    // to unknown would let a later excluding dimension drop a notice
+    // the partial evidence partly includes.
+    if (a === 'conflicting' || b === 'conflicting') return 'conflicting';
     if (a === 'out' || b === 'out') {
         // One dimension excludes, the other includes: the plate data
         // contradicts itself (or our parse does). Possible, not a verdict.

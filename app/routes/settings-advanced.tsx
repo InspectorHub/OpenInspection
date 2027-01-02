@@ -189,6 +189,7 @@ export async function action({ request, context }: Route.ActionArgs) {
         aiBaseUrl: String(fd.get("aiBaseUrl") ?? ""),
         aiModel: String(fd.get("aiModel") ?? ""),
         aiVisionModel: String(fd.get("aiVisionModel") ?? ""),
+        pendingKey: newKey !== "",
       },
     });
     if (!cfgRes.ok) {

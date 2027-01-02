@@ -151,7 +151,17 @@ export function extractSerialScope(description: string): SerialScope {
             const segment = m[1].split(/;\s*-\s|\s+and having\b/i)[0];
             for (const token of segment.split(/[,;]|\band\b|\bor\b/i)) {
                 const cleaned = token.trim().replace(/^["“']|["”']$/g, '');
-                const t = cleaned.split(/\s+/)[0];
+                // Worded interval inside the list: "0905 through 0907"
+                // is a prefix range, not the lone prefix 0905.
+                const worded = /^([A-Za-z0-9]{1,6})\s+(?:through|to)\s+([A-Za-z0-9]{1,6})\b/i
+                    .exec(cleaned);
+                const t = worded
+                    ? `${worded[1]}-${worded[2]}` : cleaned.split(/\s+/)[0];
+                // A digit-bearing remainder this token cut would drop
+                // ("0905 0907") must not let parsed prefixes exclude.
+                if (!worded && /\d/.test(cleaned.slice(t.length))) {
+                    scope.unparsedSerialScope = true;
+                }
                 // A range token inside a prefix list ("0905-0907") is
                 // a prefix interval, not a token to drop: dropping it
                 // would let the parsed prefixes exclude covered units.

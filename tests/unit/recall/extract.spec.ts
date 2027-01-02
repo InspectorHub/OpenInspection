@@ -30,6 +30,8 @@ describe('normalization', () => {
         expect(normalizeFuels('Natural Gas / 120V')).toEqual(['natural_gas']);
         expect(normalizeFuels('Natural Gas and electric ignition'))
             .toEqual(['natural_gas']);
+        expect(normalizeFuels('Natural Gas / Propane with electric ignition').sort())
+            .toEqual(['natural_gas', 'propane']);
         expect(normalizeFuels('Gas and Electric').sort())
             .toEqual(['electric', 'gas']);
         expect(noticeFuels(
@@ -44,6 +46,11 @@ describe('normalization', () => {
         expect(scope.serialPrefixes).toEqual(['0903', '0904']);
         expect(scope.serialPrefixRanges).toEqual([{ from: '0905', to: '0907' }]);
         expect(scope.unparsedSerialScope).toBe(false);
+        const worded = extractSerialScope(
+            'Serial numbers beginning with prefixes AB, 0905 through 0907 are included.',
+        );
+        expect(worded.serialPrefixes).toEqual(['AB']);
+        expect(worded.serialPrefixRanges).toEqual([{ from: '0905', to: '0907' }]);
     });
     it('model normalization strips separators and case, keeps the suffix', () => {
         expect(normalizeModel('jp3030-dj4bb')).toBe('JP3030DJ4BB');

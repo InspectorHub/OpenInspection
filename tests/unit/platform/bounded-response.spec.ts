@@ -18,6 +18,14 @@ describe('bounded upstream response reads', () => {
         expect(truncated).toBe(false);
     });
 
+    it('stream failures reject byte reads but not text classification', async () => {
+        const broken = () => new Response(new ReadableStream({
+            pull(controller) { controller.error(new Error('boom')); },
+        }));
+        await expect(readBoundedResponseBytes(broken(), 10)).rejects.toThrow('boom');
+        await expect(readBoundedResponseText(broken(), 10)).resolves.toBe('');
+    });
+
     it('text reads return only the bounded prefix', async () => {
         const res = new Response('abcdefghij');
         await expect(readBoundedResponseText(res, 4)).resolves.toBe('abcd');

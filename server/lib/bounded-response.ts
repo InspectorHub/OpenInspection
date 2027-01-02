@@ -27,8 +27,6 @@ export async function readBoundedResponseBytes(
             chunks.push(value);
             total += value.length;
         }
-    } catch {
-        return { bytes: new Uint8Array(0), truncated: false };
     } finally {
         await reader.cancel().catch(() => undefined);
     }
@@ -43,6 +41,12 @@ export async function readBoundedResponseText(
     res: Response,
     limit = 8192,
 ): Promise<string> {
-    const { bytes } = await readBoundedResponseBytes(res, limit);
-    return new TextDecoder().decode(bytes);
+    try {
+        const { bytes } = await readBoundedResponseBytes(res, limit);
+        return new TextDecoder().decode(bytes);
+    } catch {
+        // Classification is best-effort; a broken error body must not
+        // replace the provider failure it was classifying.
+        return '';
+    }
 }
