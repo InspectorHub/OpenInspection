@@ -97,8 +97,8 @@ export function SecretField({
   // masked value, drop the local editing state so the typed plaintext never
   // outlives the submit (it used to stay visible until a full reload).
   useEffect(() => {
-    maskSubmitted();
-  }, [value, maskSubmitted]);
+    if (!error) maskSubmitted();
+  }, [value, maskSubmitted, error]);
 
   // Re-saving the SAME key delivers the identical masked string, so the
   // effect above never fires and the typed plaintext stayed on screen. Force
@@ -113,6 +113,9 @@ export function SecretField({
     const form = inputRef.current?.closest("form");
     if (!form) return;
     const onSubmit = () => {
+      // A prevented duplicate submit must not overwrite the value the
+      // in-flight save actually carries.
+      if (submittedRef.current) return;
       if (inputValueRef.current.trim() !== "") {
         submittedRef.current = true;
         submittedValueRef.current = inputValueRef.current;

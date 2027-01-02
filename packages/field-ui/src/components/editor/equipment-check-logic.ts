@@ -140,7 +140,7 @@ export function buildEquipmentComment(input: {
   checkedDate: string;
   /** Inspector confirmed on site the unit was made in or before this year. */
   confirmedMadeByYear?: number;
-  /** Sources that actually held data for this check; absent = both. */
+  /** Sources that actually held data; absent = unknown, never claimed. */
   sources?: { cpsc: boolean; healthCanada: boolean };
 }): EquipmentComment {
   const equipment = `${input.brand} ${input.model}`;
@@ -149,8 +149,8 @@ export function buildEquipmentComment(input: {
   // Provenance names only the sources that were actually searched: a
   // library that never synced Health Canada must not claim it did.
   const sourceNames = [
-    ...(input.sources?.cpsc === false ? [] : ["CPSC"]),
-    ...(input.sources?.healthCanada === false ? [] : ["Health Canada"]),
+    ...(input.sources?.cpsc ? ["CPSC"] : []),
+    ...(input.sources?.healthCanada ? ["Health Canada"] : []),
   ];
   const sourceText = sourceNames.length > 0 ? sourceNames.join(" and ") : "recall";
   const provenance = `Checked ${input.checkedDate}; ${sourceText} recall data as of ${dataDate}.`;
@@ -164,7 +164,11 @@ export function buildEquipmentComment(input: {
       title: `No matching recall found: ${equipment}`,
       comment:
         `No matching recall was found as of ${dataDate} in the ${sourceText} notices held for the ${equipment}${serial}. ` +
-        `${provenance} https://www.saferproducts.gov/`,
+        `${provenance}${input.sources?.cpsc
+          ? " https://www.saferproducts.gov/"
+          : input.sources?.healthCanada
+            ? " https://recalls-rappels.canada.ca/en"
+            : ""}`,
     };
   }
   const notices = input.notices.map(noticeLine).join(" ");
@@ -225,7 +229,7 @@ export interface EquipmentCheckSessionEntry {
 }
 
 /**
- * Results for this session only, keyed by inspection + unit + section +
+ * Results for this session only, keyed by inspection + report + unit + section +
  * item + input hash — the same scope findings themselves are keyed by, so
  * two units (or sections) sharing an item id never share a conclusion.
  * Switching items and back does not re-query; editing the nameplate changes

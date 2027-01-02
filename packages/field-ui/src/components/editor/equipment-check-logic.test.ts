@@ -119,6 +119,7 @@ describe("buildEquipmentComment", () => {
       notices: [NOTICE],
       dataAsOf: "2026-12-28",
       checkedDate: "2026-12-29",
+      sources: { cpsc: true, healthCanada: true },
     });
     expect(title).toBe("Recall: Acme WH-50");
     expect(comment).toContain("subject to a recall");
@@ -138,6 +139,7 @@ describe("buildEquipmentComment", () => {
       notices: [],
       dataAsOf: "2026-12-28",
       checkedDate: "2026-12-29",
+      sources: { cpsc: true, healthCanada: true },
     });
     expect(comment).toContain("No matching recall was found as of 2026-12-28 in the CPSC and Health Canada notices held");
     expect(comment).not.toMatch(/\bsafe\b/i);

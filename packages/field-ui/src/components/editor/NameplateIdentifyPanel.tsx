@@ -69,7 +69,10 @@ function NameplateIdentifyPanelInner(props: NameplateIdentifyPanelProps) {
   // The queue lives in session state keyed by identity: unmounting
   // (navigating to another item) must not lose a queued read.
   const [queue, setQueueState] = useState<NameplateQueueEntry[]>(
-    () => queueByItem.get(identityKey) ?? [],
+    // A previous mount may have died mid-read; its 'reading' entry
+    // would otherwise stick forever. Requeue it for this mount.
+    () => (queueByItem.get(identityKey) ?? []).map((entry) =>
+      entry.status === "reading" ? { ...entry, status: "queued" as const } : entry),
   );
   const setQueue = (update: (prev: NameplateQueueEntry[]) => NameplateQueueEntry[]) => {
     setQueueState((prev) => {
@@ -172,7 +175,7 @@ function NameplateIdentifyPanelInner(props: NameplateIdentifyPanelProps) {
   // panel is mounted — a queued read for another item stays "ready".
   const draining = useRef(false);
   useEffect(() => {
-    if (!online || busy || draining.current) return;
+    if (!online || busy || draining.current || readOnly) return;
     const toStart = queueEntriesToStart(queue);
     if (toStart.length === 0) return;
     draining.current = true;
@@ -242,7 +245,8 @@ function NameplateIdentifyPanelInner(props: NameplateIdentifyPanelProps) {
       setSheetOpen(true);
       return;
     }
-    const photoIds = cache ? plan.newPhotoIds : selection.photoIds;
+    const photoIds = cache && cache.plates.length > 0
+      ? plan.newPhotoIds : selection.photoIds;
     if (!online) {
       enqueueRead(photoIds);
       return;

@@ -20,15 +20,37 @@ export function mergeAdditiveTemplateSchema(
     { attributes?: unknown } | undefined;
   if (!schema || !item || !Array.isArray(additive.attributes)) return null;
   const existing = Array.isArray(item.attributes) ? item.attributes : [];
-  const additions = (additive.attributes as Array<{ id?: unknown; name?: unknown; type?: unknown }>)
-    .filter((attr) => typeof attr?.id === "string" && typeof attr?.name === "string")
-    .filter((attr) => !existing.some((held) =>
-      held && typeof held === "object"
-      && ((held as { id?: unknown }).id === attr.id
-        || (typeof (held as { name?: unknown }).name === "string"
-          && ((held as { name: string }).name).trim().toLowerCase()
-            === (attr.name as string).trim().toLowerCase()))))
-    .map((attr) => ({ id: attr.id, name: attr.name, type: typeof attr.type === "string" ? attr.type : "text" }));
+  // Same reuse rules as addItemAttributes: a same-named TEXT attribute
+  // already in the template is the destination (nothing to add); a
+  // same-named select or an id collision gets a separate definition
+  // with a unique id instead of being silently dropped.
+  const additions: Array<{ id: string; name: string; type: string }> = [];
+  const taken = new Set(existing.map((held) =>
+    held && typeof held === "object" && typeof (held as { id?: unknown }).id === "string"
+      ? (held as { id: string }).id : ""));
+  for (const attr of additive.attributes as Array<{ id?: unknown; name?: unknown; type?: unknown }>) {
+    if (typeof attr?.id !== "string" || typeof attr?.name !== "string") continue;
+    const attrId = attr.id;
+    const attrName = attr.name;
+    const reusable = existing.some((held) => held && typeof held === "object"
+      && typeof (held as { name?: unknown }).name === "string"
+      && ((held as { name: string }).name).trim().toLowerCase()
+        === attrName.trim().toLowerCase()
+      && ((held as { type?: unknown }).type === "text"
+        || (held as { type?: unknown }).type === undefined));
+    if (reusable) continue;
+    let id = attrId;
+    if (taken.has(id)) {
+      let suffix = 2;
+      while (taken.has(`${id}_${suffix}`)) suffix++;
+      id = `${id}_${suffix}`;
+    }
+    taken.add(id);
+    additions.push({
+      id, name: attrName,
+      type: typeof attr.type === "string" ? attr.type : "text",
+    });
+  }
   return {
     ...(schema as object),
     sections: (sections as unknown[]).map((sec) =>

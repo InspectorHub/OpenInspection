@@ -301,6 +301,9 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     try { additive = JSON.parse(additiveRaw); } catch {
       return { ok: false as const, intent: "save-structure-template", error: "Could not read the template addition." };
     }
+    if (!additive || typeof additive !== "object" || Array.isArray(additive)) {
+      return { ok: false as const, intent: "save-structure-template", error: "Could not read the template addition." };
+    }
     const merged = mergeAdditiveTemplateSchema(tpl?.schema, additive);
     if (!merged) {
       return { ok: false as const, intent: "save-structure-template", error: "The source template no longer has that item." };

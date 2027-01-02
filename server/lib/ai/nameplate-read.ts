@@ -141,7 +141,8 @@ function parseField(value: unknown): NameplateFieldReading | undefined {
 /**
  * Parse the model's JSON into plate readings. Tolerant of a markdown
  * fence and of missing optional fields; strict about the parts the
- * sheet relies on (a plate with no fields at all is dropped, photo
+ * sheet relies on (a plate with neither fields, extras nor a printed
+ * date is dropped, photo
  * numbers outside the sent set are dropped, uncertain indexes must
  * address the value). An answer that is not JSON at all is an error,
  * not an empty read — "couldn't read" and "no plate" are different

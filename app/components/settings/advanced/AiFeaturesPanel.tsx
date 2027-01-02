@@ -186,7 +186,8 @@ export function AiFeaturesPanel({ geminiConfigured, aiEnabled, courtesyTranslati
           <span data-testid="ai-vision-test-failed" className="text-[12px] text-ih-bad-fg">
             {aiTest.test.vision.reason === "vision_unsupported"
               ? m.settings_ai_vision_test_unsupported({ model: aiTest.test.vision.model })
-              : m.settings_ai_vision_test_failed({ model: aiTest.test.vision.model })}
+              : aiTest.test.vision.message
+                ?? m.settings_ai_vision_test_failed({ model: aiTest.test.vision.model })}
           </span>
         )}
         {aiTest && "intent" in aiTest && aiTest.intent === "test-ai" && "success" in aiTest && !aiTest.success && !aiTest.field && (

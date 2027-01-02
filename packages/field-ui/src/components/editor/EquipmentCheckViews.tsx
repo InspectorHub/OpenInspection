@@ -218,7 +218,9 @@ export function EquipmentResultView({
         || !result.sources.healthCanada.available) && (
         <p className="text-[12px] font-bold text-ih-watch-fg">
           {m.editor_equipment_source_incomplete({
-            source: !result.sources.cpsc.available ? "CPSC" : "Health Canada",
+            source: !result.sources.cpsc.available && !result.sources.healthCanada.available
+              ? "CPSC and Health Canada"
+              : !result.sources.cpsc.available ? "CPSC" : "Health Canada",
           })}
         </p>
       )}

@@ -72,7 +72,7 @@ export async function dedupeJointNotices(
             // duplicates the HC notice; without one, fall back to any
             // shared exact model.
             return checkedModel
-                ? otherModels.has(checkedModel)
+                ? otherModels.has(checkedModel) && hcModels.has(checkedModel)
                 : [...hcModels].some((m) => otherModels.has(m));
         });
         return !duplicated;

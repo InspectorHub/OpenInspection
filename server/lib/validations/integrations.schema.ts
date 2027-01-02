@@ -56,12 +56,14 @@ export const AiConfigBodySchema = z.object({
     // `ai_call_provenance.endpoint` is written from what is in the database.
     // `normaliseEndpoint` strips structurally, on the way out, for that reason.
     // A validator at the entrance is a door old data has already walked past.
+    // No scheme refine here: this schema also shapes the GET response,
+    // and a legacy stored endpoint must remain readable and echoable so
+    // unrelated settings can still save. The PUT handler refuses a
+    // CHANGED endpoint that is not https / local-http.
     aiBaseUrl: z.union([
         z.literal(''),
-        z.string().url().max(300).refine(isAllowedAiBaseUrl, {
-            message: 'Use https, or http only for a local/private-network endpoint.',
-        }),
-    ]).describe('OpenAI-compatible base URL. Blank means unset. Https, or http to a local/private host only.'),
+        z.string().url().max(300),
+    ]).describe('OpenAI-compatible base URL. Blank means unset. A changed value must be https, or http to a local/private host only.'),
     aiModel: z.string().max(200).describe('Model id to send. Blank means unset.'),
     aiVisionModel: z.string().max(200).describe('Optional vision model id for nameplate reading, on the same endpoint and key. Blank inherits aiModel.'),
     courtesyTranslationEnabled: z.boolean()

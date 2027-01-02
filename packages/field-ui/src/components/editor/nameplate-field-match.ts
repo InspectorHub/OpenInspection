@@ -89,6 +89,8 @@ export function unitMatchesPlate(unit: string | undefined, plate: PlateReading):
   const tokens = new Set(
     rawType.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean),
   );
+  // "A/C unit" is the condenser abbreviation spelled with a slash.
+  if (/\ba\s*\/\s*c\b/i.test(rawType)) tokens.add("ac");
   const accepted = UNIT_SYNONYMS[unit] ?? [unit];
   return accepted.some((word) => {
     if (type === word || tokens.has(word)) return true;

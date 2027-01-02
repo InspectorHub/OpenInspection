@@ -345,7 +345,7 @@ export function normalizeFuels(raw: string | undefined | null): FuelKind[] {
         fuels.add('gas');
         fuels.add('electric');
     }
-    for (const segment of raw.split(/\/|,|\bor\b|&|\+/i)) {
+    for (const segment of raw.split(/\/|,|\bor\b|\band\b|&|\+/i)) {
         const fuel = normalizeFuel(segment);
         if (fuel) fuels.add(fuel);
     }

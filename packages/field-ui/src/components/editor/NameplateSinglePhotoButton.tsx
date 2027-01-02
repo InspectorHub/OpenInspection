@@ -46,7 +46,10 @@ function NameplateSinglePhotoButtonInner(props: NameplateIdentifyPanelProps & { 
   const [online, setOnline] = useState(() => dataSource.isOnline());
   useEffect(() => dataSource.onOnlineChange(setOnline), [dataSource]);
   const [queue, setQueueState] = useState<NameplateQueueEntry[]>(
-    () => queueByItem.get(identityKey) ?? [],
+    // A previous mount may have died mid-read; its 'reading' entry
+    // would otherwise stick forever. Requeue it for this mount.
+    () => (queueByItem.get(identityKey) ?? []).map((entry) =>
+      entry.status === "reading" ? { ...entry, status: "queued" as const } : entry),
   );
   const setQueue = (update: (prev: NameplateQueueEntry[]) => NameplateQueueEntry[]) => {
     setQueueState((prev) => {
@@ -123,7 +126,7 @@ function NameplateSinglePhotoButtonInner(props: NameplateIdentifyPanelProps & { 
   // Offline reads queue like the batch entry's and run when
   // connectivity returns; the finished sheet waits here.
   useEffect(() => {
-    if (!online || busy || draining.current) return;
+    if (!online || busy || draining.current || readOnly) return;
     const toStart = queueEntriesToStart(queue);
     if (toStart.length === 0) return;
     draining.current = true;

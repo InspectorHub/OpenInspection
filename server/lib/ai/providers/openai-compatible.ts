@@ -281,6 +281,11 @@ export function bodyRefusesImages(body: string): boolean {
     // Explicit capability refusal only: an image DECODE error ("invalid
     // image", "cannot process image") says the bytes were bad, not that
     // the model lacks vision, and must not earn that verdict.
+    // An unsupported image FORMAT/type is a bytes problem, not a
+    // capability refusal, even though it shares the vocabulary.
+    if (/unsupported (image |media )?(format|type)|image (format|type) (is )?(not supported|unsupported)/.test(text)) {
+        return false;
+    }
     return /(does not support|doesn't support|not supported|unsupported|does not accept|doesn't accept|not accept|no vision|text.only|only supports text|image input is not|vision is not|multimodal is not)/.test(text)
         && /(image|vision|multimodal|visual)/.test(text);
 }

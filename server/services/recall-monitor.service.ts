@@ -192,7 +192,8 @@ export async function runRecallMonitorChunk(
         // Sorted by the resume key: template order is not key order,
         // and the resume guard compares keys.
         const items = extractEquipmentItems(templateSnapshot, row.data)
-            .sort((a, b) => equipmentItemKey(a).localeCompare(equipmentItemKey(b)));
+            // Raw string order, matching the resume guard's comparison.
+            .sort((a, b) => (equipmentItemKey(a) < equipmentItemKey(b) ? -1 : 1));
         for (const item of items) {
             const key = equipmentItemKey(item);
             if (inspection.id === cursor && equipmentCursor

@@ -133,16 +133,40 @@ const writeYearTo = (
   return true;
 };
 const useYear = (year: number) => {
-  if (candidateYears.length > 1) setPicked({ key: decodeKey, year });
   if (!onItemAttribute || readOnly) return;
-  if (manufactureDateField && writeYearTo(manufactureDateField, "manufacture", year)) return;
-  if (yearField && writeYearTo(yearField, "year", year)) return;
-  if (ageField) writeYearTo(ageField, "age", year);
+  const written = (manufactureDateField
+      && writeYearTo(manufactureDateField, "manufacture", year))
+    || (yearField && writeYearTo(yearField, "year", year))
+    || (ageField && writeYearTo(ageField, "age", year));
+  // The pick drives the recall input; record it only when a write
+  // actually landed, never for a destination that refused the value.
+  if (written && candidateYears.length > 1) setPicked({ key: decodeKey, year });
+};
+const canWriteYear = (
+  field: typeof manufactureDateField, kind: "manufacture" | "year" | "age",
+): boolean => {
+  if (!field) return false;
+  const type = equipmentFieldType(field, attributes);
+  if (type === "boolean") return false;
+  if (kind !== "manufacture" && type === "date") return false;
+  if (type === "select" || type === "multi_select") {
+    const choices = (attributeOf(field)?.choices ?? []).map((choice) =>
+      typeof choice === "string" ? choice : choice.value);
+    const years = candidateYears.length > 0 ? candidateYears
+      : decodedYear !== undefined ? [decodedYear] : [];
+    return years.some((year) => choices.some(
+      (choice) => choice === String(year)
+        || choice.toLowerCase() === equipmentManufactureDateValue(
+          { year }, type).toLowerCase(),
+    ));
+  }
+  return true;
 };
 const canUseYear = Boolean(
-  [manufactureDateField, yearField, ageField].some(
-    (field) => field && equipmentFieldType(field, attributes) !== "boolean",
-  ) && onItemAttribute && !readOnly,
+  (canWriteYear(manufactureDateField, "manufacture")
+    || canWriteYear(yearField, "year")
+    || canWriteYear(ageField, "age"))
+  && onItemAttribute && !readOnly,
 );
 const monthNotStored = Boolean(
   !manufactureDateField && (yearField || ageField),

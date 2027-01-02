@@ -7,6 +7,7 @@ import { requireRole } from '../lib/middleware/rbac';
 import { AiConfigBodySchema, AiConnectionTestBodySchema, AiConnectionTestResultSchema } from '../lib/validations/integrations.schema';
 import { aiTestHistoryEntry, testAiConnection, testAiVisionCapability } from '../lib/ai/connection-test';
 import { aiConfigGap, changesOnlyCourtesyTranslation, keyForProbe, readAiConfig, saveAiConfig } from '../lib/ai/config-write';
+import { isAllowedAiBaseUrl } from '../lib/ai/endpoint';
 import { loadTenantEmailConfig } from '../lib/email/build-email-service';
 import { recordIntegrationTest } from '../lib/integration-test-results';
 
@@ -135,6 +136,14 @@ app.openapi(aiConfigRoute, async (c) => {
     // A save that only flips the courtesy-translation switch leaves the
     // provider fields as stored, so the completeness check does not apply.
     const stored = await readAiConfig(getDrizzle(c), tenantId);
+    // A legacy stored endpoint may be echoed back unchanged (unrelated
+    // settings must still save); a changed one must be https or
+    // local/private http, so keys and photos never go cleartext public.
+    if (body.aiBaseUrl.trim()
+        && body.aiBaseUrl.trim() !== stored.aiBaseUrl.trim()
+        && !isAllowedAiBaseUrl(body.aiBaseUrl.trim())) {
+        return c.json({ success: false as const, error: { code: 'AI_CONFIG_INCOMPLETE', message: 'Use https, or http only for a local/private-network endpoint.', field: 'aiBaseUrl' } }, 422);
+    }
     const gap = changesOnlyCourtesyTranslation(body, stored) ? null : aiConfigGap(body, c.env, hasKey);
     if (gap) {
         return c.json({ success: false as const, error: { code: 'AI_CONFIG_INCOMPLETE', message: gap.message, field: gap.field } }, 422);

@@ -391,7 +391,7 @@ export function EquipmentCheckGroup(
           onMadeAfter={answerMadeAfter}
           notMatch={notMatch}
           onNotMatch={resource?.reportNotMatch ? reportNotMatch : undefined}
-          onSetType={resource && online ? setEquipmentType : undefined}
+          onSetType={resource && online && !busy ? setEquipmentType : undefined}
         />
       )}
     </div>

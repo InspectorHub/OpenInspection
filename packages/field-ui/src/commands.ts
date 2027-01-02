@@ -87,7 +87,7 @@ export type SaveStructureTemplateCommand =
        */
       additive?: {
         sectionId: string; itemId: string;
-        attributes: Array<{ id: string; name: string; type: string }>;
+        attributes: Array<{ id: string; name: string; type: 'boolean' | 'text' | 'number' | 'select' | 'multi_select' | 'date' }>;
       };
     };
 

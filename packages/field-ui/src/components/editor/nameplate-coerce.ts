@@ -70,6 +70,12 @@ export function coerceForAttribute(
     }
     return { value: numeric[1] };
   }
+  if (attribute.type === "date") {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+      return { reason: `"${value}" is not a date for ${attribute.name}` };
+    }
+    return { value };
+  }
   if (attribute.type === "boolean") {
     return { reason: `"${value}" cannot fill the yes/no field ${attribute.name}` };
   }

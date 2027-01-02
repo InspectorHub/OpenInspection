@@ -243,7 +243,7 @@ export function buildNameplateSheet(input: BuildInput): NameplateSheet {
     : [];
   const check = crossCheckPrintedDate(plate, candidates.map((c) => c.year));
   const printedDateMismatch = check.status === "mismatch"
-    ? `Printed date (${plate.printedDate?.raw}) doesn't match the serial — check the plate`
+    ? `Printed date (${plate.printedDate?.raw}) doesn't match the ${serial ? "serial" : "FD number"} — check the plate`
     : undefined;
 
   const settledYear = check.status === "match" ? check.year
@@ -295,7 +295,6 @@ export function buildNameplateSheet(input: BuildInput): NameplateSheet {
     const allChoices = candidates.map((c) => c.year).sort((a, b) => a - b);
     // A select year attribute can only take years it offers.
     const choices = yearAttribute
-      && (yearAttribute.type === "select" || yearAttribute.type === "multi_select")
       ? allChoices.filter((year) => !("reason" in coerceForAttribute(yearAttribute, String(year))))
       : allChoices;
     if (yearAttribute && choices.length > 0) {

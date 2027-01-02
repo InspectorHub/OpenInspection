@@ -145,7 +145,7 @@ export function selectNameplatePhotos(
   const newestFirst = candidates
     .map((candidate, index) => ({
       candidate,
-      recency: candidate.createdAt ?? (anyTimestamp ? 0 : index),
+      recency: candidate.createdAt ?? (anyTimestamp ? Number.MIN_SAFE_INTEGER : index),
       index,
     }))
     .sort((a, b) => b.recency - a.recency || b.index - a.index)
@@ -322,7 +322,7 @@ export function enqueueNameplateRead(
   entries: readonly NameplateQueueEntry[],
   entry: Omit<NameplateQueueEntry, "status">,
 ): NameplateQueueEntry[] {
-  const key = (e: NameplateQueueEntry) => `${e.itemKey}|${e.mode ?? "batch"}|${e.replace ? "replace" : "merge"}|${[...e.photoIds].sort().join(",")}`;
+  const key = (e: NameplateQueueEntry) => `${e.itemKey}|${e.mode ?? "batch"}|${[...e.photoIds].sort().join(",")}`;
   const candidate: NameplateQueueEntry = { ...entry, status: "queued" };
   // Only an in-flight request dedupes: a ready or failed entry for the
   // same photo set is history, and re-queueing (Read again offline)

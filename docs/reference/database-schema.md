@@ -2270,7 +2270,7 @@ neither is left blank. `[more]` marks a column whose source comment runs past
 | `last_run_at` | integer |  |  |  | *Timestamp, epoch milliseconds. NULL means it has not happened.* |
 | `last_digest_at` | integer |  |  |  | *Timestamp, epoch milliseconds. NULL means it has not happened.* |
 | `updated_at` | integer | NN |  |  | *Last write time, epoch milliseconds.* |
-| `cursor_equipment_key` | text |  |  |  | Equipment identity (`unit:section:item:group`) last scanned inside `cursorInspectionId` when a chunk's item budget ran out mid-inspection; null resumes at the next inspection. |
+| `cursor_equipment_key` | text |  |  |  | Equipment identity (JSON `[unit, section, item, group]`) last scanned inside `cursorInspectionId` when a chunk's item budget ran out mid-inspection; null resumes at the next inspection. |
 | `library_synced_at` | integer |  |  |  | Newest library sync success the current/last sweep started from. A later sync success makes a fresh sweep due, so monitoring follows the library instead of a fixed clock time. |
 
 ---

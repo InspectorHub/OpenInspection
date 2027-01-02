@@ -48,6 +48,7 @@ export function useStructureEdit({
   // run ahead of it after a failed write; a retry must submit again
   // instead of reading its own optimism as already-saved.
   const acknowledgedRef = useRef<Snapshot>(rawSnapshot as Snapshot);
+  const applySeqRef = useRef(0);
   useEffect(() => {
     snapshotRef.current = rawSnapshot as Snapshot;
     acknowledgedRef.current = rawSnapshot as Snapshot;
@@ -80,6 +81,7 @@ export function useStructureEdit({
       // recompute from the pre-first-op snapshot and silently drop the first.
       // The rawSnapshot effect reconciles back to server truth on revalidation.
       snapshotRef.current = next;
+      const seq = ++applySeqRef.current;
       const result = await submitRestructure({
         type: "restructure", snapshot: next, collab: collabEditing,
         ...(reportId ? { reportId } : {}),
@@ -87,7 +89,11 @@ export function useStructureEdit({
       // Superseded resolves with the final write's result, so true means
       // the document (this edit composed in) landed; ignored = abandoned.
       const landed = !isIgnored(result) && result.ok;
-      if (landed) acknowledgedRef.current = next;
+      // Only the newest apply may move the acknowledged snapshot: an
+      // older awaitFinal caller resuming late must not rewind it.
+      if (landed && seq === applySeqRef.current) {
+        acknowledgedRef.current = next;
+      }
       return landed;
     },
     [submitRestructure, collabEditing, reportId],

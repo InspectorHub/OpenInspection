@@ -292,7 +292,7 @@ export const recallMonitorState = sqliteTable('recall_monitor_state', {
     /** Last published-inspection id scanned; null restarts from the beginning. */
     cursorInspectionId: text('cursor_inspection_id'),
     /**
-     * Equipment identity (`unit:section:item:group`) last scanned inside
+     * Equipment identity (JSON `[unit, section, item, group]`) last scanned inside
      * `cursorInspectionId` when a chunk's item budget ran out mid-inspection;
      * null resumes at the next inspection.
      */

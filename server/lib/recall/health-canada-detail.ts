@@ -235,10 +235,9 @@ export function parseHcDetailHtml(html: string): HcDetailParse {
         || (outsideScope.serialPrefixRanges?.length ?? 0) > 0
         || outsideScope.serialSuffixes.length > 0
         || outsideScope.unparsedSerialScope;
-    const manufactureSource = tableModels > 0
-        && (outsideScope.manufactureFrom || outsideScope.manufactureTo
-            || outsideScope.manufactureWindows)
-        ? outsideScope : proseScope;
+    // With a model table, only outside-prose windows are notice-wide;
+    // table-cell dates belong to their rows, never the whole notice.
+    const manufactureSource = tableModels > 0 ? outsideScope : proseScope;
     const manufacture = {
         manufactureFrom: manufactureSource.manufactureFrom,
         manufactureTo: manufactureSource.manufactureTo,
