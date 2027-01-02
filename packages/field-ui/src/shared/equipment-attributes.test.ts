@@ -111,6 +111,13 @@ describe("recognizeEquipmentAttributes", () => {
     expect(recognizeEquipmentAttributes(
       [yearAttr], { year: ["year_2025", "year_2010"] },
     ).values.year).toBeUndefined();
+    expect(recognizeEquipmentAttributes(
+      [{
+        id: "equipment_type", name: "Equipment type", type: "select",
+        choices: [{ value: "heat_pump", label: "Heat pump (electric)" }],
+      }],
+      { equipment_type: "heat_pump" },
+    ).values.equipmentType).toBe("heat_pump");
   });
 
   it("recognizes manufacture date spellings", () => {

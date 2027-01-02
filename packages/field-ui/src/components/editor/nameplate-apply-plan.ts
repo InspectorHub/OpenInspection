@@ -59,7 +59,7 @@ export function buildApplyPlan(input: {
   return {
     attributeWrites,
     newAttributes,
-    addToTemplate: Boolean(input.addToTemplate) && newAttributes.length > 0,
+    addToTemplate: Boolean(input.addToTemplate),
   };
 }
 

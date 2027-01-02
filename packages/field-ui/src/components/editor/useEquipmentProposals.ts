@@ -82,6 +82,10 @@ const proposalStateFor = (proposalTier: ProposalTier): ProposalState =>
 const customDefectsRef = useRef(customDefects);
 customDefectsRef.current = customDefects;
 const removedNoticeIds = useRef(new Map<string, Set<string>>());
+// The last comment wording this hook wrote per tier: overlapping
+// not-a-match completions each rewrite from the previous wording,
+// which the captured proposal no longer matches.
+const lastWrittenComment = useRef(new Map<string, string>());
 
 function storeProposalState(proposalTier: ProposalTier, patch: ProposalState) {
   // Merge into the latest session entry: a recheck may have stored a
@@ -257,7 +261,10 @@ function syncTierComment(
   // overwrite them.
   const keptNow = customDefectsRef.current.find((d) => d.id === current.keptDefect?.id);
   if (!keptNow || keptNow.included === false) return;
-  if ((keptNow.comment ?? "") !== current.proposal.comment) return;
+  const keptComment = keptNow.comment ?? "";
+  if (keptComment !== current.proposal.comment
+    && keptComment !== lastWrittenComment.current.get(
+      JSON.stringify([sessionKey, proposalTier]))) return;
   if (remaining.length === 0) {
     applyProposalToggle(proposalTier, false);
     return;
@@ -283,7 +290,9 @@ function syncTierComment(
       ? { confirmedMadeByYear: confirmedYear }
       : {}),
   });
-  if (next.comment === current.proposal.comment) return;
+  if (next.comment === keptComment) return;
+  lastWrittenComment.current.set(
+    JSON.stringify([sessionKey, proposalTier]), next.comment);
   onUpdateCustomDefect({
     id: keptNow.id,
     title: next.title,

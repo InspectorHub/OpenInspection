@@ -9,8 +9,8 @@
  * fresh sweep stamps the library state it started from; a later sync
  * makes the probe due again.
  */
-import { and, eq, gt, isNotNull, isNull, or } from 'drizzle-orm';
-import { inspections, reports } from '../lib/db/schema';
+import { and, desc, eq, gt, isNotNull, isNull, or } from 'drizzle-orm';
+import { inspections, reports, reportVersions } from '../lib/db/schema';
 import {
     recallMonitorAlerts, recallMonitorState,
 } from '../lib/db/schema/recall';
@@ -146,13 +146,51 @@ export async function runRecallMonitorChunk(
         // This report's own findings and structure: reading results
         // by inspection alone could land on a sibling report's row.
         const addressedReportId = inspection.reportId || undefined;
-        const [{ row }, templateSnapshot] = await Promise.all([
+        const [{ row }, liveTemplate] = await Promise.all([
             resolveAddressedResultsRow(
                 db, inspection.tenantId, inspection.id, addressedReportId),
             resolveAddressedTemplateSnapshot(
                 db, inspection.tenantId, inspection.id, addressedReportId),
         ]);
-        if (!row) {
+        // A reopened report's delivered equipment is its frozen
+        // published version; the editable draft may already differ.
+        // No readable version means the delivered state is unknown:
+        // skip the unit rather than alert on the draft.
+        let data: unknown = row?.data;
+        let templateSnapshot: unknown = liveTemplate;
+        if (inspection.reportStatus !== 'published' && inspection.reportId) {
+            const version = await db.select({
+                snapshotJson: reportVersions.snapshotJson,
+            }).from(reportVersions).where(and(
+                eq(reportVersions.tenantId, inspection.tenantId),
+                eq(reportVersions.inspectionId, inspection.id),
+                inspection.reportKind === 'primary'
+                    ? or(eq(reportVersions.reportId, inspection.reportId),
+                        isNull(reportVersions.reportId))
+                    : eq(reportVersions.reportId, inspection.reportId),
+            )).orderBy(desc(reportVersions.versionNumber)).limit(1);
+            let frozen: { data?: unknown; inspection?: {
+                templateSnapshot?: unknown;
+            } } | null = null;
+            try {
+                frozen = version[0]
+                    ? JSON.parse(version[0].snapshotJson) as typeof frozen
+                    : null;
+            } catch { frozen = null; }
+            if (!frozen || typeof frozen.data !== 'object'
+                || frozen.data === null) {
+                nextCursor = inspection.id;
+                nextCursorReport = inspection.reportId;
+                nextEquipmentCursor = null;
+                continue;
+            }
+            data = frozen.data;
+            if (inspection.reportKind === 'primary'
+                && frozen.inspection?.templateSnapshot) {
+                templateSnapshot = frozen.inspection.templateSnapshot;
+            }
+        }
+        if (!row && inspection.reportStatus === 'published') {
             // No results row: still advance past this inspection, or a
             // page of them repeats forever at the same cursor.
             nextCursor = inspection.id;
@@ -162,7 +200,7 @@ export async function runRecallMonitorChunk(
         }
         // Sorted by the resume key: template order is not key order,
         // and the resume guard compares keys.
-        const items = extractEquipmentItems(templateSnapshot, row.data)
+        const items = extractEquipmentItems(templateSnapshot, data)
             // Raw string order, matching the resume guard's comparison.
             .sort((a, b) => (equipmentItemKey(a) < equipmentItemKey(b) ? -1 : 1));
         for (const item of items) {

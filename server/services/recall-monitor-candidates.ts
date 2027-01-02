@@ -11,6 +11,10 @@ export interface MonitorScanUnit {
     tenantId: string;
     inspectorId: string | null;
     reportId: string;
+    /** 'published', or 'in_progress' for a reopened report whose
+     *  delivered version is the frozen snapshot, not the draft. */
+    reportStatus: string;
+    reportKind: string;
 }
 
 export async function publishedScanUnits(
@@ -44,6 +48,8 @@ export async function publishedScanUnits(
         tenantId: inspections.tenantId,
         inspectorId: inspections.inspectorId,
         reportId: reports.id,
+        reportStatus: reports.status,
+        reportKind: reports.kind,
     }).from(reports).innerJoin(inspections, and(
         eq(inspections.id, reports.inspectionId),
         eq(inspections.tenantId, reports.tenantId),
@@ -67,7 +73,10 @@ export async function publishedScanUnits(
     )).orderBy(asc(inspections.id)).limit(limit);
     const candidates = [
         ...publishedReports,
-        ...legacyPublished.map((row) => ({ ...row, reportId: '' })),
+        ...legacyPublished.map((row) => ({
+            ...row, reportId: '', reportStatus: 'published',
+            reportKind: 'primary',
+        })),
     ].sort((a, b) => a.id === b.id
         ? (a.reportId < b.reportId ? -1 : 1)
         : (a.id < b.id ? -1 : 1));

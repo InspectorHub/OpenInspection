@@ -160,6 +160,9 @@ export function recognizeEquipmentAttributes(
     // A select stores its choice VALUE; recognition reads the label
     // the inspector saw ("year_2025" is the year 2025, not a token).
     const resolveChoice = (raw: string): string => {
+      // Equipment-type storage values are canonical tokens the
+      // matcher reads; their labels are display wording.
+      if (recognized.field === "equipmentType") return raw;
       const choice = (attribute.choices ?? []).find((c) =>
         (typeof c === "string" ? c : c.value) === raw);
       return choice === undefined || typeof choice === "string"

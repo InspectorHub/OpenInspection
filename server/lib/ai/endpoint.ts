@@ -57,13 +57,15 @@ export function isAllowedAiBaseUrl(baseUrl: string): boolean {
     const ipv4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
     if (ipv4) {
         const [a, b] = [Number(ipv4[1]), Number(ipv4[2])];
+        // Link-local (169.254/16) is excluded: it is the cloud
+        // metadata range, never a LAN model server.
         return a === 127 || a === 10
             || (a === 172 && b >= 16 && b <= 31)
-            || (a === 192 && b === 168)
-            || (a === 169 && b === 254);
+            || (a === 192 && b === 168);
     }
     if (host === '::1') return true;
     const firstHextet = Number.parseInt(host.split(':')[0] || '0', 16);
-    // fe80::/10 link-local, fc00::/7 unique-local.
-    return (firstHextet & 0xffc0) === 0xfe80 || (firstHextet & 0xfe00) === 0xfc00;
+    // fc00::/7 unique-local only; fe80::/10 link-local is excluded
+    // for the same reason as 169.254/16 above.
+    return (firstHextet & 0xfe00) === 0xfc00;
 }

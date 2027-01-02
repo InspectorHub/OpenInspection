@@ -13,7 +13,8 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { createTestDb } from '../db';
 import {
-    inspections, inspectionResults, notifications, reports, tenants, users,
+    inspections, inspectionResults, notifications, reports, reportVersions,
+    tenants, users,
 } from '../../../server/lib/db/schema';
 import {
     recalls, recallModels, recallManufacturers, recallSyncState,
@@ -929,6 +930,33 @@ describe('continuous monitoring', () => {
             id: 'rep-primary', tenantId: 't1', inspectionId: 'insp1',
             kind: 'primary', title: 'Primary', status: 'in_progress',
             publishedAt: new Date(NOW - DAY), createdAt: new Date(NOW),
+        });
+        // The draft no longer names the recalled unit; the frozen
+        // published version still does, and that is what clients read.
+        await db.update(inspectionResults).set({
+            data: {
+                '_default:s1:wh1': {
+                    attributes: { brand: 'Giant', model: 'OTHER9', serial: 'S1' },
+                },
+            },
+        }).where(eq(inspectionResults.id, 'res1'));
+        const insp = await db.select().from(inspections)
+            .where(eq(inspections.id, 'insp1'));
+        await db.insert(reportVersions).values({
+            id: 'ver1', tenantId: 't1', inspectionId: 'insp1',
+            reportId: 'rep-primary', versionNumber: 1,
+            snapshotJson: JSON.stringify({
+                inspection: { templateSnapshot: insp[0].templateSnapshot },
+                data: {
+                    '_default:s1:wh1': {
+                        attributes: {
+                            brand: 'Giant', model: 'UG50', serial: 'S1',
+                        },
+                    },
+                },
+                units: [],
+            }),
+            publishedAt: new Date(NOW - DAY), publishedBy: 'owner1',
         });
         const result = await runRecallMonitorChunk(db, { nowMs: NOW });
         expect(result.recallAlerts).toBe(1);

@@ -230,8 +230,14 @@ export async function executePlan(
     // them even though the plan as a whole failed.
     return { ok: false, appliedPlan };
   }
-  if (plan.newAttributes.length === 0) return { ok: true, appliedPlan };
-  if (!props.onAddAttributes) return { ok: false, appliedPlan };
+  // No new rows but the template toggle is on: still call the host,
+  // whose retained failed template additions flush on this retry.
+  if (plan.newAttributes.length === 0 && !plan.addToTemplate) {
+    return { ok: true, appliedPlan };
+  }
+  if (!props.onAddAttributes) {
+    return { ok: plan.newAttributes.length === 0, appliedPlan };
+  }
   try {
     const landed = await props.onAddAttributes(
       props.itemId, plan.newAttributes, plan.addToTemplate,

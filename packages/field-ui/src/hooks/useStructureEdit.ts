@@ -263,7 +263,8 @@ export function useStructureEdit({
             attributes: AddedItemAttribute[];
           }>();
           for (const group of [...pendingAdditiveRef.current.filter(
-            (held) => held.scope === scope), current]) {
+            (held) => held.scope === scope),
+            ...(current.attributes.length > 0 ? [current] : [])]) {
             const key = JSON.stringify([group.sectionId, group.itemId]);
             const held = groups.get(key) ?? {
               scope, sectionId: group.sectionId, itemId: group.itemId,

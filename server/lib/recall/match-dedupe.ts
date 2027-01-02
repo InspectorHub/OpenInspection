@@ -54,7 +54,7 @@ function sameRecallIdentity(
     const cpscTokens = identityTokens(cpsc.title);
     const shared = [...hcTokens].filter((token) => cpscTokens.has(token)).length;
     const union = new Set([...hcTokens, ...cpscTokens]).size;
-    const titleOverlap = union > 0 && shared / union >= 0.5;
+    const titleOverlap = union > 0 && shared / union >= 0.75;
     const datesNear = hc.recallDate && cpsc.recallDate
         ? Math.abs(hc.recallDate.getTime() - cpsc.recallDate.getTime())
             <= 62 * 24 * 60 * 60 * 1000
