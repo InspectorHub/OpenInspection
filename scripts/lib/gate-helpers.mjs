@@ -11,7 +11,7 @@ export function walkFiles(dir, predicate = () => true, { skipDirs = new Set(['no
     const out = [];
     const visit = (current) => {
         let entries;
-        try { entries = readdirSync(current).sort(); } catch { return; }
+        entries = readdirSync(current).sort(); // missing/unreadable tree fails the gate, never an empty pass
         for (const entry of entries) {
             const full = join(current, entry);
             if (statSync(full).isDirectory()) {

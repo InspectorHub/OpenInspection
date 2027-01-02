@@ -49,7 +49,9 @@ function resolveSpecifier(fromFile, spec, fileSet) {
 }
 
 /** Parse import/export-from specifiers; returns [{spec, typeOnly}]. */
-export function parseImports(text) {
+export function parseImports(rawText) {
+    // Braces inside comments must not change an edge's kind.
+    const text = rawText.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
     const imports = [];
     const re = /(?:^|\n)\s*(import|export)\s+(type\s+)?(?:[^'";]*?\sfrom\s*)?['"]([^'"]+)['"]/g;
     for (const m of text.matchAll(re)) {

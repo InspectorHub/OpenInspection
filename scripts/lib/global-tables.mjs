@@ -47,7 +47,7 @@ export function scanTables(root, files) {
                 else if (text[i] === '}') depth -= 1;
                 i += 1;
             }
-            tables.push({ name: match[1], file, tenantOwned: /(?:tenantId\s*:|\('tenant_id'\))/.test(text.slice(start, i).replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')) });
+            tables.push({ name: match[1], file, tenantOwned: /(?:tenantId\s*:|\(\s*['"]tenant_id['"]\s*\))/.test(text.slice(start, i).replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')) });
         }
     }
     return tables;

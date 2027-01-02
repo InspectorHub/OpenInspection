@@ -36,7 +36,7 @@ import {
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const BASELINE = join(ROOT, 'scripts', 'architecture-ratchet-baseline.json');
 const read = (f) => readFileSync(join(ROOT, f), 'utf8');
-const committed = execSync('git ls-files --cached -z', { encoding: 'utf8' }).split('\0').filter(Boolean);
+const committed = execSync('git ls-tree -r --name-only -z HEAD', { cwd: ROOT, encoding: 'utf8' }).split('\0').filter(Boolean);
 const tracked = execSync('git ls-files --cached --others --exclude-standard -z', {
     cwd: ROOT, encoding: 'buffer', maxBuffer: 64 * 1024 * 1024,
 }).toString('utf8').split('\0').filter((f) => f && existsSync(join(ROOT, f)));
@@ -176,8 +176,8 @@ function parityProblems() {
     // Generated-type drift: hand-declared extras must not duplicate names
     // the generated file now emits (regeneration retires the extra).
     const generated = read('worker-configuration.d.ts');
-    for (const m of read('server/types/env-extras.d.ts').matchAll(/^\s{4}(\w+)[?:]/gm)) {
-        if (new RegExp(`^\\s{4}${m[1]}[?:]`, 'm').test(generated)) {
+    for (const m of read('server/types/env-extras.d.ts').matchAll(/^\s+(\w+)[?:]/gm)) {
+        if (new RegExp(`^\\s+${m[1]}[?:]`, 'm').test(generated)) {
             problems.push(`env-extras ${m[1]} is now emitted by worker-configuration.d.ts — delete the hand-declared extra`);
         }
     }
