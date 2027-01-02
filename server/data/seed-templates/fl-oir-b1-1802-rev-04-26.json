@@ -1,7 +1,7 @@
 {
   "id": "seed_fl_oir_b1_1802_rev_04_26_v1",
   "name": "Florida OIR-B1-1802 Uniform Mitigation Verification (Rev. 04/26)",
-  "description": "The Florida Office of Insurance Regulation’s Uniform Mitigation Verification Inspection Form, revision Rev. 04/26, adopted by Rule 69O-170.0155, F.A.C. Its nine questions and their wording are the Office’s, read off the published form — not an approximation of it. Its stored answers are the form’s own option letters (A, B, C, D, X, Z, NA), never their printed labels. Seven of its 96 blanks are left unbound on purpose.",
+  "description": "The Florida Office of Insurance Regulation’s Uniform Mitigation Verification Inspection Form, revision Rev. 04/26, adopted by Rule 69O-170.0155, F.A.C. Its nine questions and their wording are the Office’s, read off the published form — not an approximation of it. Its stored answers are the form’s own option letters (A, B, C, D, X, Z, NA), never their printed labels. Seven of its 96 blanks are left unbound on purpose. Verify the current form revision before filing.",
   "version": 1,
   "schema": {
     "schemaVersion": 2,

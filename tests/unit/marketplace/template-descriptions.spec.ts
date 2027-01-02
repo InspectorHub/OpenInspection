@@ -50,6 +50,16 @@ describe('template descriptions reach the catalogue and the workspace', () => {
         expect(oir?.description).toContain('Seven of its 96 blanks are left unbound');
         const roof = MARKETPLACE_LIBRARIES.find((l) => l.name.includes('Roof Inspection'));
         expect(roof?.description).toContain('One of its 36 blanks is left unbound');
+        // Statutory packs reproduce the authority's own form, so they carry
+        // provenance plus a verify-the-revision line instead of a
+        // non-endorsement statement.
+        const statutory = MARKETPLACE_LIBRARIES.filter((l) => l.kind === 'statutory');
+        expect(statutory).toHaveLength(4);
+        for (const lib of statutory) {
+            expect(lib.description, lib.name)
+                .toContain('Verify the current form revision before filing.');
+            expect(lib.description, lib.name).not.toContain('Not approved or endorsed');
+        }
     });
 
     it('browse rows carry the description for every seeded entry', async () => {
@@ -209,12 +219,42 @@ describe('template descriptions reach the catalogue and the workspace', () => {
             featured: false, createdAt: now, updatedAt: now,
             delistedAt: alreadyDelisted,
         });
-        // References keep a legacy row: an import marker on the comments
-        // pack, import history on the already-delisted TREC row.
-        await db.insert(schema.tenantLibraryImports).values({
-            id: 'marker-legacy-comments', tenantId: TENANT,
-            libraryId: 'legacy-comments', importedSemver: '1.0.0',
-            importedAt: now, rowCount: 248,
+        // References keep a legacy row: import history on the
+        // already-delisted TREC row, and a comments-pack install the
+        // workspace actually used. The pack schema below is set on the
+        // legacy-comments row after insertion.
+        await db.update(schema.marketplaceLibraries)
+            .set({ schema: { comments: [{ text: 'Pack A.' }, { text: 'Pack B.' }] } })
+            .where(eq(schema.marketplaceLibraries.id, 'legacy-comments'));
+        // Three installs of the legacy pack: one never touched, one
+        // edited, one used from the drawer. Only the untouched install
+        // is garbage the migration may remove.
+        for (const tenant of ['tenant-unused', 'tenant-edited', 'tenant-used']) {
+            await db.insert(schema.tenants).values({
+                id: tenant, slug: tenant, createdAt: now,
+            });
+            await db.insert(schema.tenantLibraryImports).values({
+                id: `marker-${tenant}`, tenantId: tenant,
+                libraryId: 'legacy-comments', importedSemver: '1.0.0',
+                importedAt: now, rowCount: 2,
+            });
+            await db.insert(schema.tenantMarketplaceImportHistory).values({
+                id: `history-${tenant}`, tenantId: tenant,
+                libraryId: 'legacy-comments', action: 'install',
+                targetVersion: '1.0.0', rowsAffected: 2,
+                createdAt: now, createdBy: 'system',
+            });
+            for (const [i, text] of ['Pack A.', 'Pack B.'].entries()) {
+                await db.insert(schema.comments).values({
+                    id: `comment-${tenant}-${i}`, tenantId: tenant, text,
+                    libraryId: 'legacy-comments', createdAt: now,
+                    editedAt: tenant === 'tenant-edited' && i === 0 ? now : null,
+                });
+            }
+        }
+        await db.insert(schema.commentUsage).values({
+            tenantId: 'tenant-used', userId: 'user-1',
+            commentId: 'comment-tenant-used-0', useCount: 1, lastUsedAt: now,
         });
         // A referenced row under a maintained fixture's name (legacy-1 is
         // Condominium Inspection) survives and stays listed, so the seeder
@@ -245,16 +285,70 @@ describe('template descriptions reach the catalogue and the workspace', () => {
         sqlite.exec(sql.slice(sql.indexOf('DELETE')));
 
         const all = await db.select().from(schema.marketplaceLibraries);
-        // Unreferenced legacy templates are gone; the referenced comments
-        // pack survives, delisted.
+        // Unreferenced legacy templates are gone; the comments pack
+        // survives delisted because two installs are real.
         for (const row of rows.filter((r) => r.kind === 'templates' && r.id !== 'legacy-1')) {
             expect(all.find((r) => r.id === row.id), row.name).toBeUndefined();
         }
         expect(all.find((r) => r.id === 'legacy-1')?.delistedAt).toBeNull();
         expect(all.find((r) => r.id === 'legacy-comments')?.delistedAt).toBeTruthy();
+        // The untouched install is removed whole: comments, marker, and
+        // history. The edited and used installs keep all three.
+        const remainingComments = await db.select().from(schema.comments);
+        expect(remainingComments.filter((c) => c.tenantId === 'tenant-unused'))
+            .toHaveLength(0);
+        expect(remainingComments.filter((c) => c.tenantId === 'tenant-edited'))
+            .toHaveLength(2);
+        expect(remainingComments.filter((c) => c.tenantId === 'tenant-used'))
+            .toHaveLength(2);
+        const markers = await db.select().from(schema.tenantLibraryImports);
+        expect(markers.find((m) => m.id === 'marker-tenant-unused')).toBeUndefined();
+        expect(markers.find((m) => m.id === 'marker-tenant-edited')).toBeTruthy();
+        expect(markers.find((m) => m.id === 'marker-tenant-used')).toBeTruthy();
+        const history = await db.select().from(schema.tenantMarketplaceImportHistory);
+        expect(history.find((h) => h.id === 'history-tenant-unused')).toBeUndefined();
+        expect(history.find((h) => h.id === 'history-tenant-edited')).toBeTruthy();
+        expect(history.find((h) => h.id === 'history-tenant-used')).toBeTruthy();
         expect(all.find((r) => r.id === 'legacy-trec')?.delistedAt?.getTime())
             .toBe(alreadyDelisted.getTime());
         expect(all.find((r) => r.id === 'control-fixture')?.delistedAt).toBeNull();
+    });
+
+    it('the migration deletes the legacy comments pack when its only install is unused', async () => {
+        const now = new Date();
+        await db.insert(schema.marketplaceLibraries).values({
+            id: 'legacy-comments', name: 'Standard Residential Comments',
+            kind: 'comments', semver: '1.0.0',
+            schema: { comments: [{ text: 'Pack A.' }] },
+            authorId: 'system', changelog: 'Legacy.', downloadCount: 1,
+            featured: true, createdAt: now, updatedAt: now,
+        });
+        await db.insert(schema.tenantLibraryImports).values({
+            id: 'marker-unused', tenantId: TENANT,
+            libraryId: 'legacy-comments', importedSemver: '1.0.0',
+            importedAt: now, rowCount: 1,
+        });
+        await db.insert(schema.tenantMarketplaceImportHistory).values({
+            id: 'history-unused', tenantId: TENANT,
+            libraryId: 'legacy-comments', action: 'install',
+            targetVersion: '1.0.0', rowsAffected: 1,
+            createdAt: now, createdBy: 'system',
+        });
+        await db.insert(schema.comments).values({
+            id: 'comment-unused', tenantId: TENANT, text: 'Pack A.',
+            libraryId: 'legacy-comments', createdAt: now,
+        });
+
+        const file = readdirSync('migrations')
+            .find((f) => f.endsWith('_marketplace_library_description.sql'))!;
+        const sql = readFileSync(`migrations/${file}`, 'utf8');
+        sqlite.exec(sql.slice(sql.indexOf('DELETE')));
+
+        expect(await db.select().from(schema.marketplaceLibraries)).toHaveLength(0);
+        expect(await db.select().from(schema.comments)).toHaveLength(0);
+        expect(await db.select().from(schema.tenantLibraryImports)).toHaveLength(0);
+        expect(await db.select().from(schema.tenantMarketplaceImportHistory))
+            .toHaveLength(0);
     });
 
     it('browse falls back to a schema-embedded description on a legacy row', async () => {

@@ -22,6 +22,91 @@ ALTER TABLE `marketplace_libraries` ADD `description` text;
 -- is deleted like the rest. The three names now shipped as maintained
 -- fixtures are absent from the UPDATE: a referenced legacy row under one of
 -- those names stays listed, and the seeder refreshes it to the fixture.
+--
+-- One referenced row is still garbage rather than an install: a legacy
+-- comments pack a workspace imported and never touched. That install is
+-- removed first, but only when it is provably unused, all-or-nothing per
+-- workspace: every imported row is still present (count equals the
+-- marker's row_count), none was edited (edited_at is null and every text
+-- still matches a pack entry verbatim), and none was ever inserted from
+-- the library drawer (no comment_usage row -- the drawer records a use on
+-- every insert). A workspace that edited or used any of it keeps its
+-- comments, its marker, and its history, and the pack is delisted for it
+-- by the UPDATE below. The marker and history of a removed install go
+-- with it, so the catalogue row itself becomes unreferenced and is
+-- deleted rather than delisted. A marker whose comments are already gone
+-- (uninstalled, or deleted by the workspace) is likewise removed with
+-- its history: the pack it points at is being retired either way.
+DELETE FROM `comments`
+WHERE `library_id` IN (
+    SELECT `id` FROM `marketplace_libraries`
+    WHERE `kind` = 'comments'
+      AND `name` = 'Standard Residential Comments'
+      AND `semver` = '1.0.0'
+  )
+  AND `tenant_id` IN (
+    SELECT `marker`.`tenant_id`
+    FROM `tenant_library_imports` AS `marker`
+    WHERE `marker`.`library_id` = `comments`.`library_id`
+      AND `marker`.`row_count` > 0
+      AND (
+        SELECT COUNT(*) FROM `comments` AS `own`
+        WHERE `own`.`tenant_id` = `marker`.`tenant_id`
+          AND `own`.`library_id` = `marker`.`library_id`
+      ) = `marker`.`row_count`
+      AND NOT EXISTS (
+        SELECT 1 FROM `comments` AS `own`
+        WHERE `own`.`tenant_id` = `marker`.`tenant_id`
+          AND `own`.`library_id` = `marker`.`library_id`
+          AND (
+            `own`.`edited_at` IS NOT NULL
+            OR NOT EXISTS (
+              SELECT 1
+              FROM `marketplace_libraries` AS `pack`,
+                   json_each(`pack`.`schema`, '$.comments') AS `entry`
+              WHERE `pack`.`id` = `marker`.`library_id`
+                AND json_extract(`entry`.`value`, '$.text') = `own`.`text`
+            )
+          )
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM `comment_usage`
+        WHERE `comment_usage`.`comment_id` IN (
+          SELECT `own`.`id` FROM `comments` AS `own`
+          WHERE `own`.`tenant_id` = `marker`.`tenant_id`
+            AND `own`.`library_id` = `marker`.`library_id`
+        )
+      )
+  );
+--> statement-breakpoint
+DELETE FROM `tenant_library_imports`
+WHERE `library_id` IN (
+    SELECT `id` FROM `marketplace_libraries`
+    WHERE `kind` = 'comments'
+      AND `name` = 'Standard Residential Comments'
+      AND `semver` = '1.0.0'
+  )
+  AND NOT EXISTS (
+    SELECT 1 FROM `comments`
+    WHERE `comments`.`tenant_id` = `tenant_library_imports`.`tenant_id`
+      AND `comments`.`library_id` = `tenant_library_imports`.`library_id`
+  );
+--> statement-breakpoint
+DELETE FROM `tenant_marketplace_import_history`
+WHERE `library_id` IN (
+    SELECT `id` FROM `marketplace_libraries`
+    WHERE `kind` = 'comments'
+      AND `name` = 'Standard Residential Comments'
+      AND `semver` = '1.0.0'
+  )
+  AND NOT EXISTS (
+    SELECT 1 FROM `tenant_library_imports`
+    WHERE `tenant_library_imports`.`tenant_id` =
+          `tenant_marketplace_import_history`.`tenant_id`
+      AND `tenant_library_imports`.`library_id` =
+          `tenant_marketplace_import_history`.`library_id`
+  );
+--> statement-breakpoint
 DELETE FROM `marketplace_libraries`
 WHERE `semver` = '1.0.0'
   AND (
