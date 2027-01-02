@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@core/shared-ui";
 import { useFieldDataSource } from "../../context";
 import { useReadOnly } from "../../read-only";
-import type { ItemAttribute } from "../../shared/types";
 import {
   applyIncrementalRead,
   cacheProvenance,
@@ -17,18 +16,21 @@ import {
   rememberPlateSelection,
   removePhotosFromCache,
   selectNameplatePhotos,
-  type NameplatePhotoCandidate,
   type NameplateQueueEntry,
   type NameplateReadCache,
   type PlateReading,
 } from "../../shared/nameplate";
 import { recognizeEquipmentAttributes } from "../../shared/equipment-attributes";
 import { NameplateConfirmSheet } from "./NameplateConfirmSheet";
+import { provenanceFromPlan, type NameplateApplyPlan } from "./nameplate-sheet-logic";
 import {
-  provenanceFromPlan,
-  type AttributeProvenance,
-  type NameplateApplyPlan,
-} from "./nameplate-sheet-logic";
+  cacheByItem, executePlan, provenanceByItem, useRecallTierProbe,
+  type NameplateIdentifyPanelProps,
+} from "./nameplate-panel-shared";
+
+export { clearNameplateSessionCache } from "./nameplate-panel-shared";
+export type { NameplateIdentifyPanelProps } from "./nameplate-panel-shared";
+export { NameplateSinglePhotoButton } from "./NameplateSinglePhotoButton";
 import { m } from "../../i18n";
 
 /**
@@ -47,149 +49,6 @@ import { m } from "../../i18n";
  * handed to the host callbacks when it provides them; without them
  * those rows simply have nowhere to land and are not offered a write.
  */
-
-export interface NameplateIdentifyPanelProps {
-  inspectionId: string;
-  itemId: string;
-  itemLabel: string;
-  attributes: ItemAttribute[];
-  values: Record<string, unknown>;
-  photos: NameplatePhotoCandidate[];
-  /** Host has on-device text detection (native); web passes false. */
-  prescreenAvailable?: boolean;
-  inspectionDate?: string;
-  templateEligibility?: {
-    role?: string;
-    online: boolean;
-    editable: boolean;
-    isReinspection: boolean;
-    itemFromTemplate: boolean;
-  };
-  onItemAttribute?: (itemId: string, attributeId: string, value: string | number) => void;
-  /**
-   * Add checked Also-on-the-plate rows as new attributes on the item
-   * (and, when the toggle is on, blank on the template). Resolves false
-   * when the write failed: the sheet then stays open with the failure
-   * stated, instead of the checked rows silently going nowhere.
-   */
-  onAddAttributes?: (
-    itemId: string,
-    attributes: Array<{ name: string; value: string }>,
-    addToTemplate: boolean,
-  ) => Promise<boolean> | boolean;
-}
-
-// Session-scoped, like the equipment check cache: conclusions are not
-// persisted, and the transcription cache lives only as long as the
-// editing session until a host persists it with the item.
-const cacheByItem = new Map<string, NameplateReadCache>();
-const provenanceByItem = new Map<string, Record<string, AttributeProvenance>>();
-
-/** Test seam. */
-export function clearNameplateSessionCache(): void {
-  cacheByItem.clear();
-  provenanceByItem.clear();
-}
-
-/**
- * Recall tiers for uncertain-character variants, probed through the
- * equipment-check resource without check-metadata context (a variant is
- * not a check of this item and must not mark it checked). The sheet asks
- * about a character only when its alternatives change the tier; a failed
- * or absent probe leaves the character marked in its row instead.
- */
-function useRecallTierProbe(
-  plates: readonly PlateReading[] | undefined,
-  fallbackBrand: string,
-) {
-  const dataSource = useFieldDataSource();
-  const resource = dataSource.resources.equipmentCheck;
-  const [tiers, setTiers] = useState<Record<string, string>>({});
-  const keyOf = (brand: string, model: string, serial: string) =>
-    `${brand}|${model}|${serial}`.toLowerCase();
-  const variantsKey = (plates ?? []).map((plate) =>
-    `${plate.plateId}:${plate.fields.model?.value ?? ""}:${plate.fields.serial?.value ?? ""}`,
-  ).join(";");
-  useEffect(() => {
-    if (!resource || !plates || plates.length === 0) return;
-    const wanted = new Map<string, { brand: string; model: string; serial: string; equipmentType?: string }>();
-    for (const plate of plates) {
-      const brand = plate.fields.brand?.value.trim() || fallbackBrand;
-      const model = plate.fields.model?.value ?? "";
-      const serial = plate.fields.serial?.value ?? "";
-      if (!brand || !model) continue;
-      const equipmentType = plate.fields.equipmentType?.value;
-      const add = (variantModel: string, variantSerial: string) => {
-        wanted.set(keyOf(brand, variantModel, variantSerial), {
-          brand, model: variantModel, serial: variantSerial,
-          ...(equipmentType ? { equipmentType } : {}),
-        });
-      };
-      let hasUncertain = false;
-      for (const field of ["model", "serial"] as const) {
-        const reading = plate.fields[field];
-        for (const uncertain of reading?.uncertain ?? []) {
-          hasUncertain = true;
-          for (const alt of uncertain.alternatives) {
-            const variant = reading!.value.slice(0, uncertain.index) + alt
-              + reading!.value.slice(uncertain.index + 1);
-            add(field === "model" ? variant : model, field === "serial" ? variant : serial);
-          }
-        }
-      }
-      if (hasUncertain) add(model, serial);
-    }
-    if (wanted.size === 0) return;
-    let cancelled = false;
-    void Promise.all([...wanted.values()].slice(0, 24).map(async (variant) => {
-      try {
-        const answer = await resource.run({
-          brand: variant.brand,
-          model: variant.model,
-          ...(variant.serial ? { serial: variant.serial } : {}),
-          ...(variant.equipmentType ? { equipmentType: variant.equipmentType } : {}),
-        });
-        return answer.ok
-          ? [keyOf(variant.brand, variant.model, variant.serial), answer.tier] as const
-          : null;
-      } catch {
-        return null;
-      }
-    })).then((rows) => {
-      if (cancelled) return;
-      const next: Record<string, string> = {};
-      for (const row of rows) if (row) next[row[0]] = row[1];
-      if (Object.keys(next).length > 0) setTiers((prev) => ({ ...prev, ...next }));
-    });
-    return () => { cancelled = true; };
-    // variantsKey captures the readings the probe answers for.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [resource, variantsKey, fallbackBrand]);
-  return (variant: { brand: string; model: string; serial: string }) =>
-    tiers[keyOf(variant.brand, variant.model, variant.serial)];
-}
-
-/**
- * Execute a confirmation plan. Attribute writes land first; checked
- * Also rows go through the host's add-attributes write and a failure is
- * reported back so the sheet can stay open — checked rows must never
- * vanish silently.
- */
-async function executePlan(
-  props: NameplateIdentifyPanelProps,
-  plan: NameplateApplyPlan,
-): Promise<boolean> {
-  for (const write of plan.attributeWrites) {
-    props.onItemAttribute?.(props.itemId, write.attributeId, write.value);
-  }
-  if (plan.newAttributes.length === 0) return true;
-  if (!props.onAddAttributes) return false;
-  try {
-    return await props.onAddAttributes(props.itemId, plan.newAttributes, plan.addToTemplate);
-  } catch {
-    return false;
-  }
-}
 
 export function NameplateIdentifyPanel(props: NameplateIdentifyPanelProps) {
   const dataSource = useFieldDataSource();
@@ -287,7 +146,13 @@ export function NameplateIdentifyPanel(props: NameplateIdentifyPanelProps) {
     const selection = selectNameplatePhotos(props.photos, {
       prescreenAvailable: Boolean(props.prescreenAvailable),
     });
-    setDisclosure(selection.disclosure);
+    setDisclosure(
+      selection.skippedNoText.length > 0
+        ? (selection.skippedNoText.length === 1
+          ? m.editor_nameplate_skipped_no_text_one({ count: 1 })
+          : m.editor_nameplate_skipped_no_text_other({ count: selection.skippedNoText.length }))
+        : selection.disclosure,
+    );
     const plan = planIncrementalRead(cache, selection.photoIds);
     if (plan.upToDate && cache) {
       setSheetOpen(true);
@@ -384,90 +249,3 @@ export function NameplateIdentifyPanel(props: NameplateIdentifyPanelProps) {
   );
 }
 
-/**
- * Single-photo entry for the photo viewer/markup surface: reads exactly
- * this photo, and works on items with no fillable attributes (Copy all
- * and add-as-attribute are its landing spots).
- */
-export function NameplateSinglePhotoButton(props: NameplateIdentifyPanelProps & { photoId: string }) {
-  const dataSource = useFieldDataSource();
-  const resource = dataSource.resources.nameplateIdentify;
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | undefined>();
-  const [failureReason, setFailureReason] = useState<string | undefined>();
-  const [plates, setPlates] = useState<PlateReading[] | undefined>();
-  const recallTier = useRecallTierProbe(
-    plates,
-    String(props.values[props.attributes.find((a) => a.id === "brand")?.id ?? ""] ?? ""),
-  );
-  if (!resource) return null;
-
-  const confirm = (plan: NameplateApplyPlan, plate: PlateReading) => {
-    void executePlan(props, plan).then((landed) => {
-      if (!landed) {
-        setError(m.editor_nameplate_add_attributes_failed());
-        return;
-      }
-      setError(undefined);
-      provenanceByItem.set(
-        props.itemId,
-        provenanceFromPlan(plan, plate, provenanceByItem.get(props.itemId)),
-      );
-      setPlates(undefined);
-    });
-  };
-
-  return (
-    <section data-testid="nameplate-single-photo" className="space-y-2">
-      <Button
-        variant="secondary"
-        size="sm"
-        pending={busy}
-        className="min-h-11"
-        onClick={() => {
-          setBusy(true);
-          setError(undefined);
-          setFailureReason(undefined);
-          void resource.run({ inspectionId: props.inspectionId, itemId: props.itemId, photoIds: [props.photoId], mode: "single" })
-            .then((answer) => {
-              if (answer.ok) setPlates(mergePlateReadings(answer.plates));
-              else {
-                if (answer.reason !== "vision_unsupported") {
-                  setError(answer.error || m.editor_nameplate_failed());
-                }
-                setFailureReason(answer.reason);
-              }
-            })
-            .catch((err: unknown) => {
-              setError(err instanceof Error && err.message ? err.message : m.editor_nameplate_failed());
-            })
-            .finally(() => setBusy(false));
-        }}
-      >
-        {busy ? m.editor_nameplate_reading() : m.editor_nameplate_identify_one()}
-      </Button>
-      {error && <p className="text-[12px] font-bold text-ih-bad-fg">{error}</p>}
-      {failureReason === "vision_unsupported" && (
-        <p data-testid="nameplate-manual-fallback" className="text-[12px] text-ih-fg-2">
-          {m.editor_nameplate_vision_unsupported_manual()}
-        </p>
-      )}
-      {plates && plates.length > 0 && (
-        <NameplateConfirmSheet
-          plates={plates}
-          itemLabel={props.itemLabel}
-          attributes={props.attributes}
-          values={props.values}
-          provenance={provenanceByItem.get(props.itemId)}
-          photoOrder={props.photos.map((photo) => photo.photoId)}
-          recallTier={recallTier}
-          addAttributesAvailable={Boolean(props.onAddAttributes)}
-          inspectionDate={props.inspectionDate}
-          templateEligibility={props.templateEligibility}
-          onConfirm={confirm}
-          onCancel={() => setPlates(undefined)}
-        />
-      )}
-    </section>
-  );
-}

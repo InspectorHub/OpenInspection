@@ -29,13 +29,12 @@ import {
 } from '../lib/validations/recall.schema';
 import { checkRecalls } from '../lib/recall/match';
 import { recallMatchFeedback } from '../lib/db/schema/recall';
-import { recordCheckMetadata, recallReadinessForInspection } from '../lib/recall/check-metadata';
-import { extractEquipmentItems } from '../lib/recall/equipment-items';
-import { inspections, inspectionResults } from '../lib/db/schema';
+import { recordCheckMetadata } from '../lib/recall/check-metadata';
+import { recallCheckForInspection } from '../lib/recall/readiness';
+import { inspections } from '../lib/db/schema';
 import {
     requireVisibleInspection, resolveInspectionScope, visibleInspectionsCondition,
 } from '../lib/inspection/visibility';
-import { findDuplicateSerials } from '@core/field-ui/shared/duplicate-serial';
 import { logger } from '../lib/logger';
 
 const recallCheckRoute = createRoute(withMcpMetadata({
@@ -151,44 +150,8 @@ app.openapi(readinessRoute, async (c) => {
     // Equipment items are inspection data: a restricted caller learns
     // nothing about an inspection they cannot see, including whether it exists.
     await requireVisibleInspection(db, await resolveInspectionScope(c), tenantId, inspectionId);
-    const rows = await db.select({
-        templateSnapshot: inspections.templateSnapshot,
-    }).from(inspections).where(and(
-        eq(inspections.id, inspectionId),
-        eq(inspections.tenantId, tenantId),
-    )).limit(1);
-    const resultRows = rows.length === 0 ? [] : await db
-        .select({ data: inspectionResults.data }).from(inspectionResults)
-        .where(and(
-            eq(inspectionResults.tenantId, tenantId),
-            eq(inspectionResults.inspectionId, inspectionId),
-        )).limit(1);
-    const items = rows.length === 0 || resultRows.length === 0
-        ? []
-        : extractEquipmentItems(rows[0].templateSnapshot, resultRows[0].data);
-    const readiness = await recallReadinessForInspection(
-        db, tenantId, inspectionId, items,
-    );
-    return c.json({
-        success: true as const,
-        data: {
-            equipmentCount: readiness.equipmentCount,
-            checkedCount: readiness.checkedCount,
-            unchecked: readiness.unchecked.map((item) => ({
-                sectionId: item.sectionId, itemId: item.itemId,
-                itemLabel: item.itemLabel, brand: item.brand,
-                model: item.model, reason: item.reason ?? 'never_checked',
-            })),
-            duplicateSerials: findDuplicateSerials(items).map((group) => ({
-                serial: group.serial,
-                sameEquipment: group.sameEquipment,
-                items: group.items.map((item) => ({
-                    sectionId: item.sectionId, itemId: item.itemId,
-                    itemLabel: item.itemLabel,
-                })),
-            })),
-        },
-    }, 200);
+    const data = await recallCheckForInspection(db, tenantId, inspectionId);
+    return c.json({ success: true as const, data }, 200);
 });
 
 /** Registration order. Drives the typed client; a test pins it to what `app` really registered. */

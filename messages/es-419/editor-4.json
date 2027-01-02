@@ -352,5 +352,7 @@
   "editor_equipment_view_notice_health_canada": "Ver aviso de Health Canada",
   "editor_nameplate_add_attributes_failed": "No se pudieron agregar los campos marcados a este elemento. No se agregó nada de ellos; inténtelo de nuevo o use Copiar todo.",
   "editor_nameplate_add_attributes_unavailable": "Los campos marcados abajo no se pueden agregar como atributos nuevos aquí. Use Copiar todo para conservarlos.",
-  "editor_nameplate_already_recorded": "Ya registrado"
+  "editor_nameplate_already_recorded": "Ya registrado",
+  "editor_nameplate_skipped_no_text_one": "Se omitió {count} foto sin texto.",
+  "editor_nameplate_skipped_no_text_other": "Se omitieron {count} fotos sin texto."
 }

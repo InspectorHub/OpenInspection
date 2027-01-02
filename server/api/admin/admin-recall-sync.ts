@@ -102,7 +102,7 @@ const getRecallSyncSourcesRoute = createRoute(withMcpMetadata({
         },
     },
     operationId: 'getRecallSyncSources',
-    description: 'Reports both recall library sources (CPSC and Health Canada) with data dates, counts, errors and the Open Government Licence – Canada attribution for Health Canada notices. Owner or manager.',
+    description: 'Reports both recall library sources (CPSC and Health Canada) with data dates, counts, errors and the Open Government Licence – Canada attribution for Health Canada notices, plus the workspace not-a-match feedback aggregated per notice. Owner or manager.',
 }, { scopes: ['admin'], tier: 'extended' }));
 
 const getRecallFeedbackRoute = createRoute(withMcpMetadata({
@@ -170,8 +170,9 @@ app.openapi(runRecallSyncRoute, async (c) => {
 
 app.openapi(getRecallSyncSourcesRoute, async (c) => {
     const db = getDrizzle(c);
-    const [cpsc, healthCanada] = await Promise.all([
+    const [cpsc, healthCanada, feedback] = await Promise.all([
         readSyncState(db), readSyncState(db, 'health_canada'),
+        notAMatchSummary(db, getTenantId(c)),
     ]);
     const nowMs = Date.now();
     return c.json({
@@ -179,6 +180,7 @@ app.openapi(getRecallSyncSourcesRoute, async (c) => {
         data: {
             cpsc: summarize(cpsc, nowMs, 'cpsc'),
             healthCanada: summarize(healthCanada, nowMs, 'health_canada'),
+            feedback,
         },
     }, 200);
 });

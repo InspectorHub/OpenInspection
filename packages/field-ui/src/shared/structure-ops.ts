@@ -8,19 +8,15 @@
  * NO React, NO DB imports — this module may run in any JS environment.
  */
 
-import type {
-    ItemType,
-    ItemTabs,
-    ItemOptions,
-    CannedInfoComment,
-    CannedDefect,
-} from './template-schema';
+import type { ItemType } from './template-schema';
 import {
     subtreeOf, deleteSubtree, duplicateSubtree, moveSubtreeAmongSiblings,
     reorderSubtree, remapParentIds,
 } from './template-hierarchy';
 
 export type { ItemType };
+export { newId, buildNewItem } from './structure-new-item';
+import { newId, buildNewItem } from './structure-new-item';
 
 // ---------------------------------------------------------------------------
 // Loose structural types (mirrors TemplateSchemaV2 but with index signatures
@@ -79,47 +75,6 @@ const ITEM_KEYS = new Set<string>([
     // an item on site.
     'parentId',
 ]);
-
-// ---------------------------------------------------------------------------
-// newId
-// ---------------------------------------------------------------------------
-
-/** Returns a stable, prefixed UUID string. */
-export function newId(prefix: 'sec' | 'item'): string {
-    return `${prefix}_${crypto.randomUUID()}`;
-}
-
-// ---------------------------------------------------------------------------
-// buildNewItem
-// ---------------------------------------------------------------------------
-
-/**
- * Returns a minimal valid item for the given type.
- *
- * - `rich` → includes `ratingOptions: []` + empty `tabs` (three buckets).
- * - `select` / `multi_select` → includes `options: { choices: [] }`.
- * - all others → just `{ id, label, type }`.
- */
-export function buildNewItem(label: string, type: ItemType): Item {
-    const id = newId('item');
-
-    if (type === 'rich') {
-        const tabs: ItemTabs = {
-            information: [] as CannedInfoComment[],
-            limitations: [] as CannedInfoComment[],
-            defects: [] as CannedDefect[],
-        };
-        return { id, label, type, ratingOptions: [] as string[], tabs } satisfies Item;
-    }
-
-    if (type === 'select' || type === 'multi_select') {
-        const options: ItemOptions = { choices: [] };
-        return { id, label, type, options } satisfies Item;
-    }
-
-    // boolean, text, textarea, number, date, photo_only — minimal
-    return { id, label, type } satisfies Item;
-}
 
 // ---------------------------------------------------------------------------
 // stripRuntimeKeys
@@ -264,7 +219,7 @@ export function renameSection(snapshot: Snapshot, sectionId: string, title: stri
 // ---------------------------------------------------------------------------
 
 /** Rewrites one section's items; every item mutator below is this plus a tree op. */
-function mapItems(
+export function mapItems(
     snapshot: Snapshot,
     sectionId: string,
     fn: (items: Item[]) => Item[],
@@ -396,65 +351,6 @@ export function renameItem(
     return stripRuntimeKeys({ ...snapshot, sections });
 }
 
-/** The attribute id a new attribute name lands under: a stable slug, so
- *  the value write and the definition agree without a round trip. */
-export function attributeIdForName(name: string): string {
-    const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
-    return slug || "attribute";
-}
-
-export interface AddedItemAttribute {
-    id: string;
-    name: string;
-    type: "text";
-}
-
-/**
- * Append text attributes to one item (the nameplate sheet's checked
- * Also-on-the-plate rows). An attribute whose id or name the item already
- * carries is not duplicated — the existing definition is reported back so
- * the caller writes the value under it. Returns null when the section or
- * item does not exist, so the caller can say the write failed instead of
- * pretending the rows landed.
- */
-export function addItemAttributes(
-    snapshot: Snapshot,
-    sectionId: string,
-    itemId: string,
-    names: readonly string[],
-): { snapshot: Snapshot; attributes: AddedItemAttribute[] } | null {
-    const section = snapshot.sections.find(sec => sec.id === sectionId);
-    const item = section?.items.find(it => it.id === itemId);
-    if (!section || !item) return null;
-    const existing = (Array.isArray(item.attributes) ? item.attributes : []) as Array<{
-        id?: unknown; name?: unknown; type?: unknown;
-    }>;
-    const attributes: AddedItemAttribute[] = [];
-    const fresh: AddedItemAttribute[] = [];
-    for (const rawName of names) {
-        const name = rawName.trim();
-        if (!name) continue;
-        const id = attributeIdForName(name);
-        const already = existing.find(a =>
-            a.id === id
-            || (typeof a.name === "string" && a.name.trim().toLowerCase() === name.toLowerCase()))
-            ?? fresh.find(a => a.id === id);
-        if (already) {
-            attributes.push({
-                id: typeof already.id === "string" && already.id ? already.id : id,
-                name: typeof already.name === "string" ? already.name : name,
-                type: "text",
-            });
-            continue;
-        }
-        const attribute: AddedItemAttribute = { id, name, type: "text" };
-        fresh.push(attribute);
-        attributes.push(attribute);
-    }
-    if (fresh.length === 0) return { snapshot, attributes };
-    const next = mapItems(snapshot, sectionId, items => items.map(it =>
-        it.id === itemId
-            ? { ...it, attributes: [...existing, ...fresh] }
-            : it));
-    return { snapshot: next, attributes };
-}
+export {
+    attributeIdForName, addItemAttributes, type AddedItemAttribute,
+} from './structure-attributes';

@@ -41,6 +41,7 @@ export interface PublishReadiness {
             brand: string;
             model: string;
             reason: 'never_checked' | 'input_changed';
+            lastCheck?: { checkedAt: string };
         }>;
         duplicateSerials: Array<{
             serial: string;

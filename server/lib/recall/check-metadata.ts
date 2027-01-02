@@ -115,12 +115,8 @@ interface EquipmentReadinessItem {
     model: string;
     /** Why it counts as unchecked; absent when checked. */
     reason?: 'never_checked' | 'input_changed';
-    /** Last check's tier + dates, when one is recorded for the current input. */
-    lastCheck?: {
-        tier: RecallCheckTier;
-        checkedAt: string;
-        dataAsOf: string | null;
-    };
+    /** When the superseded check ran, for an input_changed item. */
+    lastCheck?: { checkedAt: string };
 }
 
 export interface EquipmentRecallReadiness {
@@ -158,7 +154,10 @@ function equipmentRecallReadiness(
         if (!row) {
             unchecked.push({ ...base, reason: 'never_checked' });
         } else if (row.inputHash !== inputHashes.get(key)) {
-            unchecked.push({ ...base, reason: 'input_changed' });
+            unchecked.push({
+                ...base, reason: 'input_changed',
+                lastCheck: { checkedAt: row.checkedAt.toISOString() },
+            });
         } else {
             checkedCount++;
         }

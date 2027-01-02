@@ -34,6 +34,10 @@ import { translateOnPublishForRequest } from '../../lib/translation/on-publish';
 import { SnapshotTooLargeError } from '../../lib/report-snapshot-build';
 import { setCollabDocLocks } from '../../lib/collab/doc-lock-notify';
 import { Errors } from '../../lib/errors';
+import { recallCheckForInspection } from '../../lib/recall/readiness';
+import {
+    requireVisibleInspection, resolveInspectionScope,
+} from '../../lib/inspection/visibility';
 
 // Shared body for the three report state-machine transitions (submit / return /
 // unpublish): run the service mutation, mapping a thrown error to a 400-ready
@@ -104,7 +108,24 @@ publishRoutes.openapi(publishReadinessRoute, async (c) => {
     const { id } = c.req.valid('param');
     const service = c.var.services.inspection;
     const readiness = await service.computePublishReadiness(id, tenantId, undefined, c.req.valid('query').reportId);
-    return c.json(readiness, 200);
+    // Equipment recall readiness rides along in the same response: the
+    // BFF pre-flight used to fan out to a second endpoint for it, and
+    // every in-process call re-runs the global middleware chain (the
+    // middleware-budget gate). It is a non-blocking prompt beside the
+    // gate, so a recall-side failure omits the section instead of
+    // sinking the gate itself. Visibility is checked the same way the
+    // equipment endpoint checks it.
+    try {
+        const db = getDrizzle(c);
+        await requireVisibleInspection(db, await resolveInspectionScope(c), tenantId, id);
+        const recallCheck = await recallCheckForInspection(db, tenantId, id);
+        return c.json({ ...readiness, recallCheck }, 200);
+    } catch (err) {
+        logger.warn('publish readiness recall check omitted', {
+            error: err instanceof Error ? err.message : String(err),
+        });
+        return c.json(readiness, 200);
+    }
 });
 publishRoutes.openapi(confirmInspectionRoute, async (c) => {
     const tenantId = c.get('tenantId');

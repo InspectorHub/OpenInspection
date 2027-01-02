@@ -96,7 +96,11 @@ export function RecallCheckSection({ recall }: {
                         <div className="text-[13px] font-bold">{item.itemLabel}</div>
                         <div className="mt-1 text-[12px] text-ih-fg-3">
                             {item.brand} {item.model} · {item.reason === 'input_changed'
-                                ? m.editor_gate_recall_input_changed()
+                                ? (item.lastCheck
+                                    ? m.editor_gate_recall_input_changed_last({
+                                        date: item.lastCheck.checkedAt.slice(0, 10),
+                                    })
+                                    : m.editor_gate_recall_input_changed())
                                 : m.editor_gate_recall_never_checked()}
                         </div>
                     </li>

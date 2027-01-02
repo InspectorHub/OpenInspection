@@ -1,0 +1,161 @@
+/**
+ * Shared pieces of the nameplate entries: the panel props, the
+ * session-scoped read/provenance caches, the uncertain-character recall
+ * probe, and confirmation-plan execution. Split from
+ * `NameplateIdentifyPanel.tsx` for the size ratchet; the batch panel
+ * and the single-photo button both build on these.
+ */
+import { useEffect, useState } from "react";
+import { useFieldDataSource } from "../../context";
+import type { ItemAttribute } from "../../shared/types";
+import type {
+  NameplatePhotoCandidate, NameplateReadCache, PlateReading,
+} from "../../shared/nameplate";
+import type {
+  AttributeProvenance, NameplateApplyPlan,
+} from "./nameplate-sheet-logic";
+
+export interface NameplateIdentifyPanelProps {
+  inspectionId: string;
+  itemId: string;
+  itemLabel: string;
+  attributes: ItemAttribute[];
+  values: Record<string, unknown>;
+  photos: NameplatePhotoCandidate[];
+  /** Host has on-device text detection (native); web passes false. */
+  prescreenAvailable?: boolean;
+  inspectionDate?: string;
+  templateEligibility?: {
+    role?: string;
+    online: boolean;
+    editable: boolean;
+    isReinspection: boolean;
+    itemFromTemplate: boolean;
+  };
+  onItemAttribute?: (itemId: string, attributeId: string, value: string | number) => void;
+  /**
+   * Add checked Also-on-the-plate rows as new attributes on the item
+   * (and, when the toggle is on, blank on the template). Resolves false
+   * when the write failed: the sheet then stays open with the failure
+   * stated, instead of the checked rows silently going nowhere.
+   */
+  onAddAttributes?: (
+    itemId: string,
+    attributes: Array<{ name: string; value: string }>,
+    addToTemplate: boolean,
+  ) => Promise<boolean> | boolean;
+}
+
+
+// Session-scoped, like the equipment check cache: conclusions are not
+// persisted, and the transcription cache lives only as long as the
+// editing session until a host persists it with the item.
+export const cacheByItem = new Map<string, NameplateReadCache>();
+export const provenanceByItem = new Map<string, Record<string, AttributeProvenance>>();
+
+/** Test seam. */
+export function clearNameplateSessionCache(): void {
+  cacheByItem.clear();
+  provenanceByItem.clear();
+}
+
+/**
+ * Recall tiers for uncertain-character variants, probed through the
+ * equipment-check resource without check-metadata context (a variant is
+ * not a check of this item and must not mark it checked). The sheet asks
+ * about a character only when its alternatives change the tier; a failed
+ * or absent probe leaves the character marked in its row instead.
+ */
+export function useRecallTierProbe(
+  plates: readonly PlateReading[] | undefined,
+  fallbackBrand: string,
+) {
+  const dataSource = useFieldDataSource();
+  const resource = dataSource.resources.equipmentCheck;
+  const [tiers, setTiers] = useState<Record<string, string>>({});
+  const keyOf = (brand: string, model: string, serial: string) =>
+    `${brand}|${model}|${serial}`.toLowerCase();
+  const variantsKey = (plates ?? []).map((plate) =>
+    `${plate.plateId}:${plate.fields.model?.value ?? ""}:${plate.fields.serial?.value ?? ""}`,
+  ).join(";");
+  useEffect(() => {
+    if (!resource || !plates || plates.length === 0) return;
+    const wanted = new Map<string, { brand: string; model: string; serial: string; equipmentType?: string }>();
+    for (const plate of plates) {
+      const brand = plate.fields.brand?.value.trim() || fallbackBrand;
+      const model = plate.fields.model?.value ?? "";
+      const serial = plate.fields.serial?.value ?? "";
+      if (!brand || !model) continue;
+      const equipmentType = plate.fields.equipmentType?.value;
+      const add = (variantModel: string, variantSerial: string) => {
+        wanted.set(keyOf(brand, variantModel, variantSerial), {
+          brand, model: variantModel, serial: variantSerial,
+          ...(equipmentType ? { equipmentType } : {}),
+        });
+      };
+      let hasUncertain = false;
+      for (const field of ["model", "serial"] as const) {
+        const reading = plate.fields[field];
+        for (const uncertain of reading?.uncertain ?? []) {
+          hasUncertain = true;
+          for (const alt of uncertain.alternatives) {
+            const variant = reading!.value.slice(0, uncertain.index) + alt
+              + reading!.value.slice(uncertain.index + 1);
+            add(field === "model" ? variant : model, field === "serial" ? variant : serial);
+          }
+        }
+      }
+      if (hasUncertain) add(model, serial);
+    }
+    if (wanted.size === 0) return;
+    let cancelled = false;
+    void Promise.all([...wanted.values()].slice(0, 24).map(async (variant) => {
+      try {
+        const answer = await resource.run({
+          brand: variant.brand,
+          model: variant.model,
+          ...(variant.serial ? { serial: variant.serial } : {}),
+          ...(variant.equipmentType ? { equipmentType: variant.equipmentType } : {}),
+        });
+        return answer.ok
+          ? [keyOf(variant.brand, variant.model, variant.serial), answer.tier] as const
+          : null;
+      } catch {
+        return null;
+      }
+    })).then((rows) => {
+      if (cancelled) return;
+      const next: Record<string, string> = {};
+      for (const row of rows) if (row) next[row[0]] = row[1];
+      if (Object.keys(next).length > 0) setTiers((prev) => ({ ...prev, ...next }));
+    });
+    return () => { cancelled = true; };
+    // variantsKey captures the readings the probe answers for.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resource, variantsKey, fallbackBrand]);
+  return (variant: { brand: string; model: string; serial: string }) =>
+    tiers[keyOf(variant.brand, variant.model, variant.serial)];
+}
+
+/**
+ * Execute a confirmation plan. Attribute writes land first; checked
+ * Also rows go through the host's add-attributes write and a failure is
+ * reported back so the sheet can stay open — checked rows must never
+ * vanish silently.
+ */
+export async function executePlan(
+  props: NameplateIdentifyPanelProps,
+  plan: NameplateApplyPlan,
+): Promise<boolean> {
+  for (const write of plan.attributeWrites) {
+    props.onItemAttribute?.(props.itemId, write.attributeId, write.value);
+  }
+  if (plan.newAttributes.length === 0) return true;
+  if (!props.onAddAttributes) return false;
+  try {
+    return await props.onAddAttributes(props.itemId, plan.newAttributes, plan.addToTemplate);
+  } catch {
+    return false;
+  }
+}
+

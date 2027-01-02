@@ -851,13 +851,13 @@ Record that a recall notice shown for this equipment is not a match. **Roles:** 
 **Response:** `{ "success": true, "data": { "recorded": true } }`
 
 #### `GET /api/equipment/recall-readiness?inspectionId=`
-Which recorded equipment items were not (re)checked for recalls, plus serial numbers recorded on more than one item. A non-blocking publish prompt. **Roles:** `owner`, `manager`, `inspector`
+Which recorded equipment items were not (re)checked for recalls, plus serial numbers recorded on more than one item. A non-blocking publish prompt. An `input_changed` item carries `lastCheck.checkedAt`, when the superseded check ran. The same payload rides along as `recallCheck` on `GET /api/inspections/:id/publish-readiness` (omitted when it cannot be computed), so the publish pre-flight is one call. **Roles:** `owner`, `manager`, `inspector`
 
 #### `POST /api/ai/nameplate-read`
 Transcribe equipment data plates from up to eight photos already stored on the named inspection. Photo keys must sit in that inspection's folder under the caller tenant; bytes are resolved server-side. Runs only on the workspace's own attested AI key (the managed source is refused for photo transcription), provenance-recorded and metered independently as nameplate work, on the optional vision model when set (blank inherits the text model). Nothing is saved; the transcription returns for human confirmation, or `ok: false` with a typed `reason` (`vision_unsupported`, `no_plate`, `failed`) and a sentence when no plate could be read. `vision_unsupported` means degrade to manual entry. **Roles:** `owner`, `manager`, `inspector` with the `editReports` capability
 
 #### `GET /api/admin/recall-sync/sources`
-Sync state per source (CPSC and Health Canada), with the Open Government Licence – Canada attribution for Health Canada. **Roles:** `owner`, `manager`
+Sync state per source (CPSC and Health Canada), with the Open Government Licence – Canada attribution for Health Canada, plus `feedback`: the workspace's not-a-match feedback aggregated per notice (the same list `GET /api/admin/recall-feedback` returns). **Roles:** `owner`, `manager`
 
 #### `GET /api/admin/recall-feedback`
 Not-a-match feedback aggregated per notice for this workspace, most dismissed first. Tenant-local. **Roles:** `owner`, `manager`

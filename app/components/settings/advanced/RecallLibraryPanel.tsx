@@ -1,4 +1,8 @@
 import { m } from "~/paraglide/messages";
+import { useChromeDateTimeFormat, useDisplayTimeZone } from "~/hooks/useSessionContext";
+import {
+    formatShapedDate, type InspectionDateTimeFormat,
+} from "@core/field-ui/shared/format-date";
 
 /**
  * Admin view of the equipment recall library: both sources' sync state
@@ -34,12 +38,16 @@ export interface RecallLibraryData {
     feedback: RecallFeedbackNotice[];
 }
 
-function formatDate(iso: string): string {
-    const date = new Date(iso);
-    return Number.isNaN(date.getTime()) ? iso : date.toLocaleDateString();
+/** Chrome resolution (#270), like ConnectionTestStatus: the admin's own
+ *  zone and date shape, never the browser's locale. */
+interface Display { timeZone: string; fmt: InspectionDateTimeFormat }
+
+function formatDate(iso: string, display: Display): string {
+    const ms = Date.parse(iso);
+    return Number.isNaN(ms) ? iso : formatShapedDate(ms, display.timeZone, display.fmt);
 }
 
-function SourceRow({ state, label }: { state: RecallSourceState; label: string }) {
+function SourceRow({ state, label, display }: { state: RecallSourceState; label: string; display: Display }) {
     return (
         <li className="py-3">
             <div className="flex flex-wrap items-baseline gap-x-3">
@@ -51,7 +59,7 @@ function SourceRow({ state, label }: { state: RecallSourceState; label: string }
                 </span>
                 <span className="text-[12px] text-ih-fg-3">
                     {state.lastSuccessAt
-                        ? m.settings_recall_last_sync({ date: formatDate(state.lastSuccessAt) })
+                        ? m.settings_recall_last_sync({ date: formatDate(state.lastSuccessAt, display) })
                         : m.settings_recall_never_synced()}
                 </span>
                 {state.syncing && (
@@ -76,6 +84,7 @@ function SourceRow({ state, label }: { state: RecallSourceState; label: string }
 }
 
 export function RecallLibraryPanel({ data }: { data: RecallLibraryData | null }) {
+    const display: Display = { timeZone: useDisplayTimeZone(), fmt: useChromeDateTimeFormat() };
     return (
         <section className="bg-ih-bg-card rounded-lg border border-ih-border p-6 space-y-5">
             <h3 className="text-[11px] font-bold text-ih-fg-2 uppercase tracking-[0.2em]">
@@ -87,10 +96,11 @@ export function RecallLibraryPanel({ data }: { data: RecallLibraryData | null })
             ) : (
                 <>
                     <ul className="divide-y divide-ih-border">
-                        <SourceRow state={data.cpsc} label={m.settings_recall_source_cpsc()} />
+                        <SourceRow state={data.cpsc} label={m.settings_recall_source_cpsc()} display={display} />
                         <SourceRow
                             state={data.healthCanada}
                             label={m.settings_recall_source_health_canada()}
+                            display={display}
                         />
                     </ul>
                     <div>
@@ -120,7 +130,7 @@ export function RecallLibraryPanel({ data }: { data: RecallLibraryData | null })
                                             </span>
                                             <span className="text-[12px] text-ih-fg-3">
                                                 {m.settings_recall_feedback_last({
-                                                    date: formatDate(notice.lastDismissedAt),
+                                                    date: formatDate(notice.lastDismissedAt, display),
                                                 })}
                                             </span>
                                         </div>

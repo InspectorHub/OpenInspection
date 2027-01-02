@@ -4,8 +4,7 @@ import { useCommentTypeahead } from "../../hooks/useCommentTypeahead";
 import { flattenItemTabs, replaceFragmentBeforeCaret } from "../../shared/comment-typeahead";
 import { CloneLastButton } from "./CloneLastButton"; import { DefectCameraButton } from "./DefectCameraButton";
 import { ItemAttributesPanel, type ItemAttributeValue } from "./ItemAttributesPanel";
-import { EquipmentCheckPanel } from "./EquipmentCheckPanel";
-import { NameplateIdentifyPanel } from "./NameplateIdentifyPanel";
+import { ItemEquipmentPanels } from "./ItemEquipmentPanels";
 import { RatingButtonRow } from "./RatingButtonRow";
 import { LeaveDefectPrompt } from "./LeaveDefectPrompt";
 import type { CannedTabId, LibraryMatch } from "./CannedCommentTabs";
@@ -71,9 +70,7 @@ export function ItemEditor({
  leaveDefectPrompt,
  onKeepDefectComment,
  onExcludeDefectComment,
- onItemAttribute,
- onAddAttributes,
- nameplateTemplateEligibility,
+ onItemAttribute, onAddAttributes, nameplateTemplateEligibility,
  onCloneLast,
  cloneDefaultScope,
  tagChipRow,
@@ -362,10 +359,7 @@ export function ItemEditor({
  />
  )}
 
- {/* Equipment age decoding + recall check, under the attributes it reads and above the rating; renders itself off without recognised brand/model/serial fields. */}
- {item.attributes && item.attributes.length > 0 && <EquipmentCheckPanel inspectionId={inspectionId} unitId={unitId} sectionId={sectionId} itemId={item.id} itemLabel={item.label} sectionTitle={sectionTitle} attributes={item.attributes} values={(result.attributes as Record<string, ItemAttributeValue>) ?? {}} customDefects={customDefects} defectCategories={defectCategories} categoryColor={categoryColor} onItemAttribute={onItemAttribute} onAddCustomDefect={onAddCustomDefect} onUpdateCustomDefect={onUpdateCustomDefect ? (input) => onUpdateCustomDefect({ ...input, category: input.category as never }) : undefined} onToggleCustomDefect={onToggleCustomDefect} />}
- {/* Nameplate reading entry: renders only when the host provides resources.nameplateIdentify (BYO key) and the item has equipment fields and photos. */}
- {item.attributes && item.attributes.length > 0 && <NameplateIdentifyPanel inspectionId={inspectionId ?? ""} itemId={item.id} itemLabel={item.label} attributes={item.attributes} values={(result.attributes as Record<string, ItemAttributeValue>) ?? {}} photos={((result.photos as StripPhoto[]) ?? []).filter((photo) => photo.mediaType !== "video").map((photo) => ({ photoId: photo.key }))} onItemAttribute={onItemAttribute ? (id, attributeId, value) => onItemAttribute(id, attributeId, value) : undefined} onAddAttributes={onAddAttributes} templateEligibility={nameplateTemplateEligibility} />}
+ <ItemEquipmentPanels item={item} sectionTitle={sectionTitle} sectionId={sectionId} unitId={unitId} result={result} customDefects={customDefects} defectCategories={defectCategories} categoryColor={categoryColor} onItemAttribute={onItemAttribute} onAddCustomDefect={onAddCustomDefect} onUpdateCustomDefect={onUpdateCustomDefect} onToggleCustomDefect={onToggleCustomDefect} onAddAttributes={onAddAttributes} nameplateTemplateEligibility={nameplateTemplateEligibility} inspectionId={inspectionId} />
 
  {/* Clone last button */}
  {item.type === "rich" && onCloneLast && (

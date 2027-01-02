@@ -53,7 +53,7 @@ export const HEALTH_CANADA_SYNC_JOB_KEY = 'recall-sync-health-canada';
  * separate, so a Health Canada outage never blocks the CPSC pass.
  */
 export const healthCanadaSyncJob: CronJob = {
-    key: HEALTH_CANADA_SYNC_JOB_KEY,
+    key: 'recall-sync-health-canada',
     label: 'Sync the equipment recall library from Health Canada',
     trigger: DAILY_03,
     modes: ['standalone', 'saas'],
@@ -68,8 +68,6 @@ export const healthCanadaSyncJob: CronJob = {
     },
 };
 
-const RECALL_MONITOR_JOB_KEY = 'recall-monitor';
-
 /**
  * Continuous monitoring of delivered equipment, on the 04:00 slot — after
  * both library syncs, so a notice published overnight alerts the same
@@ -78,7 +76,7 @@ const RECALL_MONITOR_JOB_KEY = 'recall-monitor';
  * (server/services/recall-monitor.service.ts).
  */
 export const recallMonitorJob: CronJob = {
-    key: RECALL_MONITOR_JOB_KEY,
+    key: 'recall-monitor',
     label: 'Monitor delivered equipment against new recall notices',
     trigger: DAILY_04,
     modes: ['standalone', 'saas'],

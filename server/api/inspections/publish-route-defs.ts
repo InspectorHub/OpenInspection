@@ -10,6 +10,7 @@ import { PublishInspectionSchema, CreateReinspectionSchema } from '../../lib/val
 import { withMcpMetadata } from '../../lib/route-metadata-standards';
 import { addressedReportQuery } from '../../lib/validations/inspection/addressed-report.schema';
 import { guardActOnJob } from './act-guard';
+import { RecallReadinessSchema } from '../../lib/validations/recall.schema';
 /**
  * POST /api/inspections/:id/complete
  */
@@ -99,13 +100,18 @@ export const publishReadinessRoute = createRoute(withMcpMetadata({
                             pendingCount: z.number(),
                             ignoredCount: z.number(),
                         }).optional(),
+                        // Equipment recall readiness, embedded so the
+                        // publish pre-flight is one call. Optional: a
+                        // recall-side failure omits it and never sinks
+                        // the gate itself. Never blocks publishing.
+                        recallCheck: RecallReadinessSchema.optional(),
                     }),
                 },
             },
         },
     },
     operationId: 'getInspectionPublishReadiness',
-    description: 'Returns ready=true when every included defect has its REQUIRED fields filled (configurable per tenant/inspection — Track H IA-7); non-required gaps surface as warningDefects. The response also carries the summary check (defect-rated items with no included driving defect comment, pending and ignored).',
+    description: 'Returns ready=true when every included defect has its REQUIRED fields filled (configurable per tenant/inspection — Track H IA-7); non-required gaps surface as warningDefects. The response also carries the summary check (defect-rated items with no included driving defect comment, pending and ignored) and, when it can be computed, recallCheck: equipment items not checked for recalls plus duplicate serials, a non-blocking prompt.',
 }, { scopes: ['read'], tier: 'extended' }));
 
 /**

@@ -352,5 +352,7 @@
   "editor_equipment_view_notice_health_canada": "View Health Canada notice",
   "editor_nameplate_add_attributes_failed": "Could not add the checked fields to this item. Nothing was added for them — try again, or use Copy all.",
   "editor_nameplate_add_attributes_unavailable": "Checked fields below cannot be added as new attributes here. Use Copy all to keep them.",
-  "editor_nameplate_already_recorded": "Already recorded"
+  "editor_nameplate_already_recorded": "Already recorded",
+  "editor_nameplate_skipped_no_text_one": "Skipped {count} photo with no text on it.",
+  "editor_nameplate_skipped_no_text_other": "Skipped {count} photos with no text on them."
 }

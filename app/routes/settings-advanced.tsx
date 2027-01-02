@@ -45,13 +45,13 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const api = createApi(context, { token });
 
   // Fetch Stripe connect status + secrets + AI configuration in parallel.
-  const [stripeRes, secretsRes, testResultsRes, aiConfigRes, recallSourcesRes, recallFeedbackRes] = await Promise.all([
+  const [stripeRes, secretsRes, testResultsRes, aiConfigRes, recallSourcesRes] = await Promise.all([
     api.admin["stripe-connect"].$get().catch(() => null),
     api.secrets.secrets.$get().catch(() => null),
     api.integrations["test-results"].$get().catch(() => null),
     api.integrationsAi.config.$get().catch(() => null),
+    // One call for the recall panel: sources carries the feedback too.
     api.admin["recall-sync"].sources.$get().catch(() => null),
-    api.admin["recall-feedback"].$get().catch(() => null),
   ]);
 
   let stripeConnected = false;
@@ -85,18 +85,8 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   let recallLibrary: RecallLibraryData | null = null;
   if (recallSourcesRes?.ok) {
     const sourcesBody = (await recallSourcesRes.json().catch(() => null)) as
-      { data?: { cpsc: RecallLibraryData["cpsc"]; healthCanada: RecallLibraryData["healthCanada"] } } | null;
-    const feedbackBody = recallFeedbackRes?.ok
-      ? (await recallFeedbackRes.json().catch(() => null)) as
-        { data?: { notices: RecallLibraryData["feedback"] } } | null
-      : null;
-    if (sourcesBody?.data) {
-      recallLibrary = {
-        cpsc: sourcesBody.data.cpsc,
-        healthCanada: sourcesBody.data.healthCanada,
-        feedback: feedbackBody?.data?.notices ?? [],
-      };
-    }
+      { data?: RecallLibraryData } | null;
+    if (sourcesBody?.data) recallLibrary = sourcesBody.data;
   }
 
   return {

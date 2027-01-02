@@ -67,7 +67,7 @@ export const RecallCheckResponseSchema = createApiResponseSchema(z.object({
         .describe('Licence attribution to show when a Health Canada notice is in the answer (Open Government Licence – Canada); null otherwise.'),
 }).openapi('RecallCheck'));
 
-export const RecallReadinessResponseSchema = createApiResponseSchema(z.object({
+export const RecallReadinessSchema = z.object({
     equipmentCount: z.number().int()
         .describe('Equipment items with brand and model recorded.'),
     checkedCount: z.number().int()
@@ -79,6 +79,8 @@ export const RecallReadinessResponseSchema = createApiResponseSchema(z.object({
         brand: z.string(),
         model: z.string(),
         reason: z.enum(['never_checked', 'input_changed']),
+        lastCheck: z.object({ checkedAt: z.string() }).optional()
+            .describe('When the superseded check ran; present only for input_changed items.'),
     })).describe('Equipment not (re)checked for recalls: publish prompt material, never a publish block.'),
     duplicateSerials: z.array(z.object({
         serial: z.string(),
@@ -87,17 +89,22 @@ export const RecallReadinessResponseSchema = createApiResponseSchema(z.object({
             sectionId: z.string(), itemId: z.string(), itemLabel: z.string(),
         })),
     })).describe('Serial numbers recorded on more than one item in this inspection.'),
-}).openapi('RecallReadiness'));
+}).openapi('RecallReadiness');
+
+export const RecallReadinessResponseSchema = createApiResponseSchema(RecallReadinessSchema);
+
+const RecallFeedbackNoticeSchema = z.object({
+    recallId: z.string(),
+    source: z.enum(['cpsc', 'health_canada']),
+    title: z.string().nullable(),
+    dismissals: z.number().int(),
+    models: z.array(z.string()),
+    lastDismissedAt: z.string(),
+}).openapi('RecallFeedbackNotice');
 
 export const RecallFeedbackSummaryResponseSchema = createApiResponseSchema(z.object({
-    notices: z.array(z.object({
-        recallId: z.string(),
-        source: z.enum(['cpsc', 'health_canada']),
-        title: z.string().nullable(),
-        dismissals: z.number().int(),
-        models: z.array(z.string()),
-        lastDismissedAt: z.string(),
-    })).describe('Not-a-match feedback aggregated per notice, most dismissed first. Tenant-local; never reported anywhere.'),
+    notices: z.array(RecallFeedbackNoticeSchema)
+        .describe('Not-a-match feedback aggregated per notice, most dismissed first. Tenant-local; never reported anywhere.'),
 }).openapi('RecallFeedbackSummary'));
 
 export const RecallSyncStateSchema = z.object({
@@ -134,6 +141,11 @@ export const RecallFeedbackResponseSchema = createApiResponseSchema(z.object({
 export const RecallSyncSourcesResponseSchema = createApiResponseSchema(z.object({
     cpsc: RecallSyncStateSchema,
     healthCanada: RecallSyncStateSchema,
+    // The settings panel reads sources and feedback together; carrying
+    // both here keeps its loader to one in-process API call for the panel
+    // (the middleware fan-out budget), instead of one per endpoint.
+    feedback: z.array(RecallFeedbackNoticeSchema)
+        .describe('Not-a-match feedback aggregated per notice, most dismissed first. Tenant-local; never reported anywhere.'),
 }).openapi('RecallSyncSources'));
 
 export const RecallSyncResponseSchema = createApiResponseSchema(RecallSyncStateSchema);

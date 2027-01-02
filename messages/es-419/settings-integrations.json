@@ -383,7 +383,7 @@
   "settings_qbo_meta_valid_until": "Conexión válida hasta",
   "settings_qbo_expired_warning": "Su conexión con QuickBooks venció.",
   "settings_qbo_reconnect_now": "Vuelva a conectar ahora.",
-  "settings_qbo_sync_never": "Aún no se ha revisado",
+  "settings_qbo_sync_never": "Aún sin revisar",
   "settings_qbo_sync_never_hint": "Sincronizar ahora revisa los pagos en QuickBooks. Los contactos y las facturas se envían cuando usted los crea o los actualiza.",
   "settings_qbo_sync_last": "Última revisión {time}",
   "settings_qbo_attention_one": "1 elemento requiere atención",

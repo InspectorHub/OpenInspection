@@ -1,6 +1,14 @@
 // @vitest-environment happy-dom
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, screen, cleanup } from "@testing-library/react";
+
+// The panel formats dates in the viewer's zone/shape (chrome resolution),
+// which reads the session context through the router — absent here.
+vi.mock("~/hooks/useSessionContext", () => ({
+    useDisplayTimeZone: () => "UTC",
+    useChromeDateTimeFormat: () => ({ locale: "en-US", dateFormat: "us", timeFormat: "12h" }),
+}));
+
 import { RecallLibraryPanel, type RecallLibraryData } from "./RecallLibraryPanel";
 
 afterEach(cleanup);
