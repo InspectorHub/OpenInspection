@@ -1,33 +1,21 @@
 /**
  * Continuous recall monitoring: delivered equipment vs the current
- * library. Only a definite Recall notifies immediately; possible
- * matches accumulate into a weekly digest per company. One invocation
- * scans a bounded number of published reports and equipment items
- * (cursor in recall_monitor_state, wrapping at the end) through the
- * same `checkRecalls` the panel uses. The alert ledger dedupes, with
- * possible-to-definite promotion and unnotified-definite retry. A
- * fresh sweep stamps the library state it started from; a later sync
- * makes the probe due again.
+ * library. Definite recalls notify immediately; possible matches
+ * digest weekly per company. Bounded scans resume from the cursor
+ * in recall_monitor_state; the alert ledger dedupes with
+ * possible-to-definite promotion and unnotified-definite retry.
  */
-import { and, desc, eq, gt, isNotNull, isNull, or } from 'drizzle-orm';
-import { inspections, reports, reportVersions } from '../lib/db/schema';
-import {
-    recallMonitorAlerts, recallMonitorState,
-} from '../lib/db/schema/recall';
+import { and, eq, gt, isNotNull, isNull, or } from 'drizzle-orm';
+import { inspections, reports } from '../lib/db/schema';
+import { recallMonitorAlerts, recallMonitorState } from '../lib/db/schema/recall';
 import type { AppDrizzle } from '../lib/route-helpers';
 import { checkRecalls } from '../lib/recall/match';
-import {
-    equipmentItemKey, extractEquipmentItems,
-} from '../lib/recall/equipment-items';
-import {
-    resolveAddressedResultsRow, resolveAddressedTemplateSnapshot,
-} from '../lib/inspection/addressed-report';
+import { equipmentItemKey, extractEquipmentItems } from '../lib/recall/equipment-items';
+import { resolveAddressedResultsRow, resolveAddressedTemplateSnapshot } from '../lib/inspection/addressed-report';
 import { readSyncState } from '../lib/recall/sync-state';
-import {
-    MONITOR_DIGEST_INTERVAL_MS, notifyRecallAlert, sendPossibleDigest,
-} from './recall-monitor-notify';
+import { MONITOR_DIGEST_INTERVAL_MS, notifyRecallAlert, sendPossibleDigest } from './recall-monitor-notify';
 import { logger } from '../lib/logger';
-import { publishedScanUnits } from './recall-monitor-candidates';
+import { frozenDeliveredFindings, publishedScanUnits } from './recall-monitor-candidates';
 
 /** Published inspections scanned per invocation. */
 export const MONITOR_INSPECTIONS_PER_CHUNK = 5;
@@ -152,42 +140,21 @@ export async function runRecallMonitorChunk(
             resolveAddressedTemplateSnapshot(
                 db, inspection.tenantId, inspection.id, addressedReportId),
         ]);
-        // A reopened report's delivered equipment is its frozen
-        // published version; the editable draft may already differ.
-        // No readable version means the delivered state is unknown:
-        // skip the unit rather than alert on the draft.
+        // Reopened: delivered equipment is the frozen version, not
+        // the draft; no readable version skips the unit.
         let data: unknown = row?.data;
         let templateSnapshot: unknown = liveTemplate;
         if (inspection.reportStatus !== 'published' && inspection.reportId) {
-            const version = await db.select({
-                snapshotJson: reportVersions.snapshotJson,
-            }).from(reportVersions).where(and(
-                eq(reportVersions.tenantId, inspection.tenantId),
-                eq(reportVersions.inspectionId, inspection.id),
-                inspection.reportKind === 'primary'
-                    ? or(eq(reportVersions.reportId, inspection.reportId),
-                        isNull(reportVersions.reportId))
-                    : eq(reportVersions.reportId, inspection.reportId),
-            )).orderBy(desc(reportVersions.versionNumber)).limit(1);
-            let frozen: { data?: unknown; inspection?: {
-                templateSnapshot?: unknown;
-            } } | null = null;
-            try {
-                frozen = version[0]
-                    ? JSON.parse(version[0].snapshotJson) as typeof frozen
-                    : null;
-            } catch { frozen = null; }
-            if (!frozen || typeof frozen.data !== 'object'
-                || frozen.data === null) {
+            const frozen = await frozenDeliveredFindings(db, inspection);
+            if (!frozen) {
                 nextCursor = inspection.id;
                 nextCursorReport = inspection.reportId;
                 nextEquipmentCursor = null;
                 continue;
             }
             data = frozen.data;
-            if (inspection.reportKind === 'primary'
-                && frozen.inspection?.templateSnapshot) {
-                templateSnapshot = frozen.inspection.templateSnapshot;
+            if (frozen.templateSnapshot) {
+                templateSnapshot = frozen.templateSnapshot;
             }
         }
         if (!row && inspection.reportStatus === 'published') {

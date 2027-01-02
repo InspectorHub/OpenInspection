@@ -2,8 +2,8 @@
  * Published-report scan units for the recall monitor, split from
  * `recall-monitor.service.ts` for the size ratchet.
  */
-import { and, asc, eq, gt, gte, isNotNull, isNull, or, sql } from 'drizzle-orm';
-import { inspections, reports } from '../lib/db/schema';
+import { and, asc, desc, eq, gt, gte, isNotNull, isNull, or, sql } from 'drizzle-orm';
+import { inspections, reports, reportVersions } from '../lib/db/schema';
 import type { AppDrizzle } from '../lib/route-helpers';
 
 export interface MonitorScanUnit {
@@ -83,5 +83,43 @@ export async function publishedScanUnits(
     return {
         published: candidates.slice(0, limit),
         hasMoreCandidates: candidates.length > limit,
+    };
+}
+
+/**
+ * A reopened report's delivered equipment: the frozen published
+ * version's findings (and, for the primary, its template), never the
+ * editable draft. Null when no readable version exists — the
+ * delivered state is then unknown and the unit is skipped.
+ */
+export async function frozenDeliveredFindings(
+    db: AppDrizzle, unit: MonitorScanUnit,
+): Promise<{ data: unknown; templateSnapshot?: unknown } | null> {
+    const version = await db.select({
+        snapshotJson: reportVersions.snapshotJson,
+    }).from(reportVersions).where(and(
+        eq(reportVersions.tenantId, unit.tenantId),
+        eq(reportVersions.inspectionId, unit.id),
+        unit.reportKind === 'primary'
+            ? or(eq(reportVersions.reportId, unit.reportId),
+                isNull(reportVersions.reportId))
+            : eq(reportVersions.reportId, unit.reportId),
+    )).orderBy(desc(reportVersions.versionNumber)).limit(1);
+    let frozen: {
+        data?: unknown;
+        inspection?: { templateSnapshot?: unknown };
+    } | null = null;
+    try {
+        frozen = version[0]
+            ? JSON.parse(version[0].snapshotJson) as typeof frozen : null;
+    } catch { frozen = null; }
+    if (!frozen || typeof frozen.data !== 'object' || frozen.data === null) {
+        return null;
+    }
+    return {
+        data: frozen.data,
+        ...(unit.reportKind === 'primary'
+            && frozen.inspection?.templateSnapshot
+            ? { templateSnapshot: frozen.inspection.templateSnapshot } : {}),
     };
 }
