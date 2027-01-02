@@ -32,6 +32,7 @@ import { fileURLToPath } from 'node:url';
 import {
     buildImportGraph, countEdges, fanIn, parseImports, stronglyConnectedComponents,
 } from './lib/import-graph.mjs';
+import { stripComments } from './lib/route-source.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const BASELINE = join(ROOT, 'scripts', 'architecture-ratchet-baseline.json');
@@ -49,7 +50,7 @@ const prodTs = tracked.filter((f) => /\.(ts|tsx)$/.test(f)
 const countIn = (files, re) => files.reduce((n, f) => n + (read(f).match(re) ?? []).length, 0);
 const filesMatching = (files, re) => files.filter((f) => re.test(read(f))).length;
 
-function selfTest() {
+function selfTest({ quiet = false } = {}) {
     const problems = [];
     const parsed = parseImports("import type { A } from './a';\nimport { b } from './b';\nexport { c } from './c';\n");
     if (parsed.length !== 3 || !parsed[0].typeOnly || parsed[1].typeOnly) problems.push('import parser misclassifies type-only edges');
@@ -65,6 +66,12 @@ function selfTest() {
     if (sameLine.length !== 2) problems.push('a second static import on one line is missing from the graph');
     const lazyComment = parseImports("import/* lazy */('./lazy');\n");
     if (lazyComment.length !== 1 || lazyComment[0].spec !== './lazy') problems.push('a dynamic import with a comment before the parenthesis is missing');
+    const inStringText = parseImports('const s = "; import \'./fake\'"; const t = "import (\'./also-fake\')";\n');
+    if (inStringText.length !== 0) problems.push('specifiers quoted in string literals become graph edges');
+    const importType = parseImports("type T = import('./only-type').Foo;\nconst load = () => import('./runtime');\n");
+    if (importType.length !== 2 || !importType[0].typeOnly || importType[1].typeOnly) {
+        problems.push('import-type positions count as value edges, or runtime dynamic imports as type edges');
+    }
     const cyclic = new Map([['a', new Set(['b'])], ['b', new Set(['a'])], ['c', new Set(['a'])]]);
     const sccs = stronglyConnectedComponents(cyclic);
     if (sccs.length !== 1 || sccs[0].length !== 2) problems.push('SCC detector misses a two-file cycle');
@@ -74,7 +81,7 @@ function selfTest() {
         for (const p of problems) console.error(`  ✘ self-test: ${p}`);
         process.exit(1);
     }
-    console.log('architecture-ratchet self-test: import parser and cycle detector flag what they must and pass what they must not.');
+    if (!quiet) console.log('architecture-ratchet self-test: import parser and cycle detector flag what they must and pass what they must not.');
 }
 
 function metrics() {
@@ -161,8 +168,8 @@ function parityProblems() {
     // mounts are registered explicitly today (e.g. /api/calendar/events),
     // so exact match is the whole rule. Both quote styles count on both
     // sides — a representation change must not skip validation.
-    const serverMounts = new Set(tracked.filter((f) => /^server\/(index|routes-[^/]+)\.ts$/.test(f)).flatMap((f) => [...read(f).matchAll(/\.route\(\s*['"]([^'"]+)['"]/g)].map((m) => m[1])));
-    for (const m of read('app/lib/api-mounts.ts').matchAll(/^\s+(\w+):\s*['"]([^'"]+)['"]/gm)) {
+    const serverMounts = new Set(tracked.filter((f) => /^server\/(index|routes-[^/]+)\.ts$/.test(f)).flatMap((f) => [...stripComments(read(f)).matchAll(/\.route\(\s*['"]([^'"]+)['"]/g)].map((m) => m[1])));
+    for (const m of stripComments(read('app/lib/api-mounts.ts')).matchAll(/^\s+(\w+):\s*['"]([^'"]+)['"]/gm)) {
         if (!serverMounts.has(m[2])) problems.push(`api-mounts ${m[1]} -> ${m[2]} has no matching route() registration in server/index.ts or server/routes-*.ts`);
     }
     // Service registry vs DI switch.
@@ -188,9 +195,14 @@ function parityProblems() {
     if (sharedUi.private !== true) problems.push('shared-ui is not private — its npm exit is unfinished');
     if (existsSync(join(ROOT, 'packages/shared-ui/tsup.config.ts'))) problems.push('shared-ui tsup config is back');
     // Test hooks keep both guards and schema validation.
-    const hooks = read('server/api/test-hooks.ts');
-    if (!hooks.includes("E2E_EMAIL_SINK === '1'") || !hooks.includes("ENVIRONMENT === 'test'") || hooks.includes("ENVIRONMENT === 'development'") || !hooks.includes('TestHookCalendarConnectionSchema')) {
-        problems.push('test hooks lost their second guard or schema validation');
+    // Exact shapes on comment-stripped text: a substring anywhere in the
+    // file would still match a comment, an unused helper, or an || weakening.
+    const hooks = stripComments(read('server/api/test-hooks.ts'));
+    if (!hooks.includes("return env.E2E_EMAIL_SINK === '1' && env.ENVIRONMENT === 'test';")
+        || hooks.includes("ENVIRONMENT === 'development'")
+        || !/testHooks\.use\('\*',[\s\S]{0,200}?testHooksOpen\(c\.env\)/.test(hooks)
+        || !hooks.includes('TestHookCalendarConnectionSchema.safeParse(')) {
+        problems.push('test hooks lost their second guard, router gate, or schema validation');
     }
     // Generated-type drift: hand-declared extras must not duplicate names
     // the generated file now emits (regeneration retires the extra).
@@ -210,6 +222,10 @@ if (process.argv.includes('--self-test')) {
     selfTest();
     process.exit(0);
 }
+// The parser/cycle controls run on every gate invocation, not only under
+// --self-test: a scanner regression otherwise just shifts the census, and
+// a shrink-only count reads a drop as an improvement.
+selfTest({ quiet: true });
 
 const current = metrics();
 if (Object.values(current).every((v) => v === 0)) {

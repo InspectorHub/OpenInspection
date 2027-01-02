@@ -48,9 +48,31 @@ export function scanTables(root, files) {
         const source = ts.createSourceFile(
             file, readFileSync(join(root, file), 'utf8'), ts.ScriptTarget.Latest, true,
         );
+        // Bindings that name Drizzle's sqliteTable: a named import (possibly
+        // aliased) or a namespace import called as ns.sqliteTable. The bare
+        // identifier stays recognised for files whose import the scan
+        // cannot see, so import style cannot bypass the check.
+        const tableNames = new Set(['sqliteTable']);
+        const namespaces = new Set();
+        for (const stmt of source.statements) {
+            if (!ts.isImportDeclaration(stmt) || !ts.isStringLiteralLike(stmt.moduleSpecifier)
+                || !stmt.moduleSpecifier.text.startsWith('drizzle-orm')) continue;
+            const bindings = stmt.importClause?.namedBindings;
+            if (bindings && ts.isNamespaceImport(bindings)) namespaces.add(bindings.name.text);
+            if (bindings && ts.isNamedImports(bindings)) {
+                for (const el of bindings.elements) {
+                    if ((el.propertyName ?? el.name).text === 'sqliteTable') tableNames.add(el.name.text);
+                }
+            }
+        }
+        const isTableCall = (node) => ts.isCallExpression(node) && (
+            (ts.isIdentifier(node.expression) && tableNames.has(node.expression.text))
+            || (ts.isPropertyAccessExpression(node.expression)
+                && node.expression.name.text === 'sqliteTable'
+                && ts.isIdentifier(node.expression.expression)
+                && namespaces.has(node.expression.expression.text)));
         const visit = (node) => {
-            if (ts.isCallExpression(node)
-                && ts.isIdentifier(node.expression) && node.expression.text === 'sqliteTable'
+            if (isTableCall(node)
                 && node.arguments.length >= 2
                 && ts.isStringLiteralLike(node.arguments[0])) {
                 let tenantOwned = false;

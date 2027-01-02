@@ -31,7 +31,7 @@ interface PortalPayload {
     typ:   PortalTokenType;
     email: string;
     exp:   number;   // epoch seconds
-    jti:   string;   // per-token nonce: two links issued in the same second
+    jti?:  string;   // per-token nonce (absent on tokens issued before it existed): two links issued in the same second
                      // must not be the same token (single-use redeem would
                      // refuse the second as a replay of the first)
 }
@@ -95,6 +95,7 @@ async function verifyToken(secret: string, expectedTyp: PortalTokenType, token: 
     if (payload.typ !== expectedTyp) return null;
     if (typeof payload.email !== 'string' || payload.email.length === 0) return null;
     if (typeof payload.exp !== 'number') return null;
+    if (payload.jti !== undefined && typeof payload.jti !== 'string') return null;
     if (payload.exp < Math.floor(Date.now() / 1000)) return null;
 
     return { email: payload.email };
