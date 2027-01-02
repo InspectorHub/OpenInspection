@@ -265,7 +265,7 @@ describe('template descriptions reach the catalogue and the workspace', () => {
         await db.insert(schema.tenantLibraryImports).values({
             id: 'marker-tenant-synced', tenantId: 'tenant-synced',
             libraryId: 'legacy-comments', importedSemver: '1.0.0',
-            importedAt: now, rowCount: 2,
+            importedAt: new Date(now.getTime() - 60_000), rowCount: 2,
         });
         for (const [i, text] of ['Pack A.', 'Pack B.'].entries()) {
             await db.insert(schema.comments).values({
