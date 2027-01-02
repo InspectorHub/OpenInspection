@@ -25,6 +25,10 @@ import flCitizensRoof from '../../../data/seed-templates/fl-citizens-roof-rcf-1.
 import flCitizens4point from '../../../data/seed-templates/fl-citizens-4point-insp4pt.json';
 import flOirB11802 from '../../../data/seed-templates/fl-oir-b1-1802-rev-04-26.json';
 import ashi2027 from '../../../data/seed-templates/ashi-2027.json';
+import commercial from '../../../data/seed-templates/commercial.json';
+import condo from '../../../data/seed-templates/condo.json';
+import windMitigation from '../../../data/seed-templates/wind-mitigation.json';
+import septic from '../../../data/seed-templates/septic.json';
 
 export interface StarterMarketplaceLibraryFixture {
     name:      string;
@@ -303,6 +307,63 @@ export const MARKETPLACE_LIBRARIES: ReadonlyArray<StarterMarketplaceLibraryFixtu
         semver:    '1.0.0',
         schema:    ashi2027.schema,
         changelog: 'Initial template aligned with the ASHI Standard of Practice effective January 1, 2027.',
+        featured:  false,
+    },
+    {
+        // The four packs below are the seed templates with no auto-seed
+        // counterpart: a workspace that does not do commercial, condo,
+        // wind-mitigation, or septic work should not receive them unasked,
+        // so they are marketplace installs like the ASHI pack. None is
+        // featured: featured is the top of the shelf for everyone, and each
+        // of these is for a subset of inspectors.
+        //
+        // Semver: Condominium, Wind Mitigation, and Septic share their name
+        // with a legacy catalogue row at 1.0.0. The migration deletes that
+        // row when nothing references it, and the seeder then inserts this
+        // fixture fresh; when a reference keeps the legacy row, it stays
+        // delisted and this 1.0.1 is what makes the seeder refresh its
+        // schema to the shipped template instead of leaving the stale one
+        // under a fresh description. Commercial Building Inspection has no
+        // same-named legacy row (the legacy entry was Commercial Property
+        // Inspection), so it starts at 1.0.0.
+        name:      commercial.name,
+        description: commercial.description,
+        kind:      'templates',
+        semver:    '1.0.0',
+        schema:    commercial.schema,
+        changelog: 'Initial marketplace release of the commercial building inspection template.',
+        featured:  false,
+    },
+    {
+        name:      condo.name,
+        description: condo.description,
+        kind:      'templates',
+        semver:    '1.0.1',
+        schema:    condo.schema,
+        changelog: 'Replaces the legacy catalogue entry with the maintained condominium template.',
+        featured:  false,
+    },
+    {
+        // Florida-style survey, not the statutory form itself: the OIR
+        // pack above renders onto the authority PDF, this one captures the
+        // same features as an ordinary template. Jurisdiction FL for the
+        // same reason the statutory Florida packs carry it.
+        name:      windMitigation.name,
+        description: windMitigation.description,
+        kind:      'templates',
+        semver:    '1.0.1',
+        schema:    windMitigation.schema,
+        changelog: 'Replaces the legacy catalogue entry with the maintained wind mitigation survey.',
+        featured:  false,
+        jurisdiction: 'FL',
+    },
+    {
+        name:      septic.name,
+        description: septic.description,
+        kind:      'templates',
+        semver:    '1.0.1',
+        schema:    septic.schema,
+        changelog: 'Replaces the legacy catalogue entry with the maintained septic system template.',
         featured:  false,
     },
 ];

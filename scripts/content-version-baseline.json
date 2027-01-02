@@ -254,7 +254,7 @@
       }
     },
     "c8": {
-      "combined": "7f9f6cd2d9ef9f6aab4162965dc8776ccd54bf6dd878f22b67e46741acf59d0a",
+      "combined": "9be0ba9af672c22f717f5f045c9639ab1a66ec9fcadc37260368a890b0a0171c",
       "files": {
         "server/data/rating-system-seeds.ts": "e57db466b078548efb35f8b0ea9be83d4d9971593f4676d932bb0afdfed25cc5",
         "server/data/seed-templates/ashi-2027.json": "5be4adc8228e4e57f39dd8344076e02882eeffc00873a0e9ba09cda2cea97d20",
@@ -283,7 +283,7 @@
         "server/services/starter-content/fixtures/canned-comments.ts": "0fe2055871fe14a0ce1d56085992a09d2710e2e29c344d48bbb564abac6e038a",
         "server/services/starter-content/fixtures/contractor-types.ts": "b9b31ab9f9d29a41fe175ff5768b869fb3d718acf8dec5d95786ebf841cd05c0",
         "server/services/starter-content/fixtures/event-types.ts": "270fb8fff04e1df7df47b282a8987e63750937461c29d8faa174fd64a0930bb1",
-        "server/services/starter-content/fixtures/marketplace.ts": "681b0591d00d06ec485924cbd3a8ffefae2ea31471d19301263282ba1ca9878c",
+        "server/services/starter-content/fixtures/marketplace.ts": "5e728de176b34b94b00042e9009ea4bed00039c4efc56eaa379bb8d62c637292",
         "server/services/starter-content/fixtures/rating-systems.ts": "47e5d6a16f4a46269d9eb5d94fbd62e394d3fe8ea9580051e2b9e027a48e4208",
         "server/services/starter-content/fixtures/recommendations.ts": "e19b88f60ec8a48136c6fb7027cfd8b9dfb79744b53711b6998ec50999768236",
         "server/services/starter-content/fixtures/services.ts": "0b772d630f3fdb51ec318e12081d474ad0606a59dc94d6a8c1d2aa9806b21fe8",

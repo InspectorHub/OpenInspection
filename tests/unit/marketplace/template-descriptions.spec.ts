@@ -177,7 +177,7 @@ describe('template descriptions reach the catalogue and the workspace', () => {
         expect(pack?.description).toBe(fixture?.description);
     });
 
-    it('the description migration delists the legacy catalogue rows and nothing else', async () => {
+    it('the description migration deletes unreferenced legacy rows and delists referenced ones', async () => {
         const now = new Date();
         const legacyTemplates = [
             'Commercial Property Inspection', 'Condominium Inspection',
@@ -209,6 +209,18 @@ describe('template descriptions reach the catalogue and the workspace', () => {
             featured: false, createdAt: now, updatedAt: now,
             delistedAt: alreadyDelisted,
         });
+        // References keep a legacy row: an import marker on the comments
+        // pack, import history on the already-delisted TREC row.
+        await db.insert(schema.tenantLibraryImports).values({
+            id: 'marker-legacy-comments', tenantId: TENANT,
+            libraryId: 'legacy-comments', importedSemver: '1.0.0',
+            importedAt: now, rowCount: 248,
+        });
+        await db.insert(schema.tenantMarketplaceImportHistory).values({
+            id: 'history-legacy-trec', tenantId: TENANT,
+            libraryId: 'legacy-trec', action: 'install',
+            targetVersion: '1.0.0', createdAt: now, createdBy: 'system',
+        });
         // Control: a shipped fixture entry at the same semver stays listed.
         await db.insert(schema.marketplaceLibraries).values({
             id: 'control-fixture', name: 'ASHI Standard of Practice (2027)',
@@ -218,16 +230,19 @@ describe('template descriptions reach the catalogue and the workspace', () => {
         });
 
         // The test database already replayed the migration against an empty
-        // catalogue; re-run only its UPDATE against the legacy rows above.
+        // catalogue; re-run its DELETE and UPDATE against the rows above.
         const file = readdirSync('migrations')
             .find((f) => f.endsWith('_marketplace_library_description.sql'))!;
         const sql = readFileSync(`migrations/${file}`, 'utf8');
-        sqlite.exec(sql.slice(sql.indexOf('UPDATE')));
+        sqlite.exec(sql.slice(sql.indexOf('DELETE')));
 
         const all = await db.select().from(schema.marketplaceLibraries);
-        for (const row of rows) {
-            expect(all.find((r) => r.id === row.id)?.delistedAt, row.name).toBeTruthy();
+        // Unreferenced legacy templates are gone; the referenced comments
+        // pack survives, delisted.
+        for (const row of rows.filter((r) => r.kind === 'templates')) {
+            expect(all.find((r) => r.id === row.id), row.name).toBeUndefined();
         }
+        expect(all.find((r) => r.id === 'legacy-comments')?.delistedAt).toBeTruthy();
         expect(all.find((r) => r.id === 'legacy-trec')?.delistedAt?.getTime())
             .toBe(alreadyDelisted.getTime());
         expect(all.find((r) => r.id === 'control-fixture')?.delistedAt).toBeNull();
