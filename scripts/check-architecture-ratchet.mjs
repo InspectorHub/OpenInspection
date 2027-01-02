@@ -36,7 +36,10 @@ import {
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const BASELINE = join(ROOT, 'scripts', 'architecture-ratchet-baseline.json');
 const read = (f) => readFileSync(join(ROOT, f), 'utf8');
-const committed = execSync('git ls-tree -r --name-only -z HEAD', { cwd: ROOT, encoding: 'utf8' }).split('\0').filter(Boolean);
+// Index, not HEAD: a staged config deletion/addition must move the census
+// before it is committed, while untracked local configs stay excluded.
+const indexed = execSync('git ls-files --cached -z', { cwd: ROOT, encoding: 'utf8' }).split('\0')
+    .filter((f) => f && existsSync(join(ROOT, f)));
 const tracked = execSync('git ls-files --cached --others --exclude-standard -z', {
     cwd: ROOT, encoding: 'buffer', maxBuffer: 64 * 1024 * 1024,
 }).toString('utf8').split('\0').filter((f) => f && existsSync(join(ROOT, f)));
@@ -50,6 +53,12 @@ function selfTest() {
     const problems = [];
     const parsed = parseImports("import type { A } from './a';\nimport { b } from './b';\nexport { c } from './c';\n");
     if (parsed.length !== 3 || !parsed[0].typeOnly || parsed[1].typeOnly) problems.push('import parser misclassifies type-only edges');
+    const mixed = parseImports("import List, { type Row } from './list';\nimport { type Only } from './only';\n");
+    if (mixed.length !== 2 || mixed[0].typeOnly || !mixed[1].typeOnly) problems.push('import parser drops a mixed default import from the value graph');
+    const wildcard = parseImports("// worker 404s /api/platform/* unless saas\nimport { a } from './a';\n/** doc */\nimport { b } from './b';\n");
+    if (wildcard.length !== 2) problems.push('a /* inside a line comment swallows the imports after it');
+    const inString = parseImports("const s = '/* not a comment */';\nimport { c } from './c';\n");
+    if (inString.length !== 1) problems.push('a comment opener inside a string literal eats real code');
     const cyclic = new Map([['a', new Set(['b'])], ['b', new Set(['a'])], ['c', new Set(['a'])]]);
     const sccs = stronglyConnectedComponents(cyclic);
     if (sccs.length !== 1 || sccs[0].length !== 2) problems.push('SCC detector misses a two-file cycle');
@@ -97,7 +106,7 @@ function metrics() {
         // Dead/deprecated surface and duplicated primitives.
         deprecatedProd: countIn(prodTs, /@deprecated/g),
         duplicateHelperDefs: countIn(prodTs, /function (sha256Hex|isUniqueViolation|toBase64Url|fromBase64Url)\b/g),
-        nodeApiProd: countIn(prodTs, /from 'node:|process\.env/g),
+        nodeApiProd: countIn(prodTs, /(?:from|import\()\s*['"]node:|process\.env/g),
         // Gate apparatus duplication.
         gateWalkDefs: countIn(gateScripts, /function walk(Files)?\b/g),
         gateStripCommentsDefs: countIn(gateScripts, /function stripComments\b/g),
@@ -108,7 +117,7 @@ function metrics() {
         flatServerApi: flat('server/api/'),
         // Catalogue/config/asset sprawl.
         i18nSplitFiles: tracked.filter((f) => /^messages\/[^/]+\/.*-\d+\.json$/.test(f)).length,
-        configFiles: committed.filter((f) => /(^|\/)(tsconfig[^/]*|vitest[^/]*|playwright[^/]*|knip[^/]*|drizzle\.config[^/]*|wrangler[^/]*|eslint\.config[^/]*|vite\.config[^/]*|release-please[^/]*)\.(json|jsonc|ts|js|mjs)$/.test(f) || f.includes('project.inlang/')).length,
+        configFiles: indexed.filter((f) => /(^|\/)(tsconfig[^/]*|vitest[^/]*|playwright[^/]*|knip[^/]*|drizzle\.config[^/]*|wrangler[^/]*|eslint\.config[^/]*|vite\.config[^/]*|release-please[^/]*)\.(json|jsonc|ts|js|mjs)$/.test(f) || f.includes('project.inlang/')).length,
         publicIconFiles: tracked.filter((f) => f.startsWith('public/icons/')).length,
         envDeclaredUnread: envNames.filter((name) => !envReaders.includes(name)).length,
         // Skipped e2e surface.
@@ -139,12 +148,16 @@ function parityProblems() {
     setEq('api-client interface vs api-mounts',
         new Set([...iface.matchAll(/^\s+(\w+):/gm)].map((m) => m[1])),
         new Set([...read('app/lib/api-mounts.ts').matchAll(/^\s+(\w+):\s*['"]/gm)].map((m) => m[1])));
-    // Mount association: every client mount path must be served by a
-    // route() registration in server/index.ts (exact or nested under one).
-    const serverMounts = new Set(tracked.filter((f) => /^server\/(index|routes-[^/]+)\.ts$/.test(f)).flatMap((f) => [...read(f).matchAll(/\.route\('([^']+)'/g)].map((m) => m[1])));
-    for (const m of read('app/lib/api-mounts.ts').matchAll(/^\s+(\w+):\s*"([^"]+)"/gm)) {
-        const served = [...serverMounts].some((prefix) => m[2] === prefix || m[2].startsWith(`${prefix}/`));
-        if (!served) problems.push(`api-mounts ${m[1]} -> ${m[2]} has no matching route() registration in server/index.ts or server/routes-*.ts`);
+    // Mount association: every client mount path must have its own route()
+    // registration. A descendant of a registered prefix does not count:
+    // '/api' itself is registered (events, notification preferences), so
+    // prefix acceptance would wave through any '/api/...' typo. Nested
+    // mounts are registered explicitly today (e.g. /api/calendar/events),
+    // so exact match is the whole rule. Both quote styles count on both
+    // sides — a representation change must not skip validation.
+    const serverMounts = new Set(tracked.filter((f) => /^server\/(index|routes-[^/]+)\.ts$/.test(f)).flatMap((f) => [...read(f).matchAll(/\.route\(\s*['"]([^'"]+)['"]/g)].map((m) => m[1])));
+    for (const m of read('app/lib/api-mounts.ts').matchAll(/^\s+(\w+):\s*['"]([^'"]+)['"]/gm)) {
+        if (!serverMounts.has(m[2])) problems.push(`api-mounts ${m[1]} -> ${m[2]} has no matching route() registration in server/index.ts or server/routes-*.ts`);
     }
     // Service registry vs DI switch.
     const services = read('server/types/app-services.ts').match(/export interface AppServices \{([\s\S]*?)\n\}/)?.[1] ?? '';

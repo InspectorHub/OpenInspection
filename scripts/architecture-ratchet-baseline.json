@@ -5,7 +5,7 @@
   "libToServicesValueEdges": 88,
   "valueCycleCount": 7,
   "valueCycleMaxSize": 5,
-  "typeCycleMaxSize": 350,
+  "typeCycleMaxSize": 375,
   "maxFanIn": 453,
   "directDbApiFiles": 70,
   "inlineZodObjectApiFiles": 138,

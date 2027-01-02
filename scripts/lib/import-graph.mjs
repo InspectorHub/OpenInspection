@@ -48,21 +48,61 @@ function resolveSpecifier(fromFile, spec, fileSet) {
     return candidates.find((c) => fileSet.has(c)) ?? null;
 }
 
+/**
+ * Blank out comments, respecting line comments and string/template
+ * literals: a `/*` inside a `//` comment (e.g. a `/api/platform/*` path)
+ * must not open a block comment that swallows the imports after it, and a
+ * comment opener inside a string is data, not a comment. Comment bytes
+ * become spaces (newlines kept) so offsets and line anchors survive.
+ */
+export function stripComments(text) {
+    const out = text.split('');
+    let i = 0;
+    while (i < text.length) {
+        const c = text[i];
+        const next = text[i + 1];
+        if (c === '/' && next === '/') {
+            while (i < text.length && text[i] !== '\n') { out[i] = ' '; i += 1; }
+        } else if (c === '/' && next === '*') {
+            out[i] = ' '; out[i + 1] = ' '; i += 2;
+            while (i < text.length && !(text[i] === '*' && text[i + 1] === '/')) {
+                if (text[i] !== '\n') out[i] = ' ';
+                i += 1;
+            }
+            if (i < text.length) { out[i] = ' '; out[i + 1] = ' '; i += 2; }
+        } else if (c === "'" || c === '"' || c === '`') {
+            i += 1;
+            while (i < text.length && text[i] !== c) {
+                if (text[i] === '\\') i += 1;
+                else if (c !== '`' && text[i] === '\n') break; // unterminated string
+                i += 1;
+            }
+            i += 1;
+        } else {
+            i += 1;
+        }
+    }
+    return out.join('');
+}
+
 /** Parse import/export-from specifiers; returns [{spec, typeOnly}]. */
 export function parseImports(rawText) {
     // Braces inside comments must not change an edge's kind.
-    const text = rawText.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+    const text = stripComments(rawText);
     const imports = [];
     const re = /(?:^|\n)\s*(import|export)\s+(type\s+)?(?:[^'";]*?\sfrom\s*)?['"]([^'"]+)['"]/g;
     for (const m of text.matchAll(re)) {
         // Inline type-only specifiers (`import { type X }`) are not runtime
         // edges; a clause whose every named specifier is type-only counts
-        // as a type edge.
+        // as a type edge — unless a default or namespace binding rides
+        // along (`import List, { type Row }`), which is a value edge.
         const clause = m[0];
         const braces = clause.match(/\{([^}]*)\}/)?.[1];
         const named = braces ? braces.split(',').map((s) => s.trim()).filter(Boolean) : [];
         const allInlineType = named.length > 0 && named.every((s) => /^type\s/.test(s));
-        imports.push({ spec: m[3], typeOnly: Boolean(m[2]) || allInlineType });
+        const head = clause.replace(/^\s*(?:import|export)\s+(?:type\s+)?/, '').trimStart();
+        const hasValueBinding = /^[A-Za-z_$*]/.test(head);
+        imports.push({ spec: m[3], typeOnly: Boolean(m[2]) || (allInlineType && !hasValueBinding) });
     }
     for (const m of text.matchAll(/import\(\s*['"]([^'"]+)['"]\s*\)/g)) {
         imports.push({ spec: m[1], typeOnly: false });

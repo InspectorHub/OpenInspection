@@ -23,9 +23,13 @@ export function useSubmitLatchCore(busy: boolean, preventDefaultAfter = false) {
   const sawBusy = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const busyRef = useRef(busy);
-  busyRef.current = busy;
 
+  // Commit phase only: writing the ref during render would leak a
+  // suspended or cancelled render's busy value into the latch, and the
+  // effect below would never run to correct it if busy settles back to
+  // the committed value.
   useEffect(() => {
+    busyRef.current = busy;
     if (!busy) {
       latched.current = false;
       sawBusy.current = false;

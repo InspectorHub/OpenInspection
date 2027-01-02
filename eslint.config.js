@@ -56,6 +56,19 @@ function toWarn(rules) {
     );
 }
 
+// Worker code uses Web APIs, not Node.js APIs (AGENTS.md). One shared
+// pattern for every no-restricted-imports block that carries the ban
+// (app/packages/workers, server, and the capability resolvers — flat
+// config replaces the rule per block, so a block that omits it silently
+// exempts its files). The regex covers every Node builtin, bare and
+// node:-prefixed; import-x/no-nodejs-modules beside it is the authority
+// for the full builtin list and also catches dynamic import(), which
+// no-restricted-imports never sees.
+const NODE_BUILTIN_PATTERN = {
+    regex: '^(node:.*|(assert|async_hooks|buffer|child_process|cluster|console|constants|crypto|dgram|diagnostics_channel|dns|domain|events|fs|http|http2|https|inspector|module|net|os|path|perf_hooks|process|punycode|querystring|readline|repl|stream|string_decoder|sys|timers|tls|trace_events|tty|url|util|v8|vm|wasi|worker_threads|zlib)(/.*)?)$',
+    message: 'Worker code uses Web APIs, not Node.js APIs — use the Web equivalent (crypto.randomUUID, bindings for env).',
+};
+
 export default tseslint.config(
     // ── THE TWO LINES BELOW ARE WHERE UPSTREAM DECISIONS BECOME OURS ────
     //
@@ -692,11 +705,11 @@ export default tseslint.config(
         // block below carries the same pattern alongside its other rules.
         files: ['app/**/*.ts', 'app/**/*.tsx', 'packages/*/src/**/*.ts', 'packages/*/src/**/*.tsx', 'workers/**/*.ts'],
         ignores: ['**/*.test.ts', '**/*.test.tsx', '**/*.spec.ts'],
+        plugins: { 'import-x': importX },
         rules: {
+            'import-x/no-nodejs-modules': 'error',
             'no-restricted-imports': ['error', {
-                patterns: [
-                    { regex: '^(node:)?(assert|buffer|child_process|crypto|dgram|dns|events|fs|http|https|net|os|path|perf_hooks|process|querystring|readline|stream|string_decoder|timers|tls|tty|url|util|v8|vm|worker_threads|zlib)(/.*)?$', message: 'Worker code uses Web APIs, not Node.js APIs — use the Web equivalent (crypto.randomUUID, bindings for env).' },
-                ],
+                patterns: [NODE_BUILTIN_PATTERN],
             }],
         },
     },
@@ -718,7 +731,9 @@ export default tseslint.config(
         // wrapper. Keep new exceptions inline; an entry here would apply to all
         // of server/ and is how this list would start growing.
         files: ['server/**/*.ts'],
+        plugins: { 'import-x': importX },
         rules: {
+            'import-x/no-nodejs-modules': 'error',
             'no-restricted-imports': ['error', {
                 paths: [
                     {
@@ -728,10 +743,7 @@ export default tseslint.config(
                     },
                 ],
                 patterns: [
-                    {
-                        regex: '^(node:)?(assert|buffer|child_process|crypto|dgram|dns|events|fs|http|https|net|os|path|perf_hooks|process|querystring|readline|stream|string_decoder|timers|tls|tty|url|util|v8|vm|worker_threads|zlib)(/.*)?$',
-                        message: 'Worker code uses Web APIs, not Node.js APIs — use the Web equivalent (crypto.randomUUID, bindings for env).',
-                    },
+                    NODE_BUILTIN_PATTERN,
                     {
                         group: ['**/app/*', '**/app/**', '~/*'],
                         message: 'server/ must not import from app/ (BFF boundary). Duplicate the pure util (see server/lib/format.ts twin) or move it to a shared location.',
@@ -763,9 +775,12 @@ export default tseslint.config(
     // argument; they are never read here.
     {
         files: ['server/lib/auth/capabilities.ts', 'server/lib/auth/capability-overrides.ts', 'server/lib/people/capabilities.ts'],
+        plugins: { 'import-x': importX },
         rules: {
+            'import-x/no-nodejs-modules': 'error',
             'no-restricted-imports': ['error', {
                 patterns: [
+                    NODE_BUILTIN_PATTERN,
                     { group: ['drizzle-orm', 'drizzle-orm/*'], message: 'capabilities.ts is pure and ships in the browser bundle — take overrides as an argument, never query for them.' },
                     { group: ['**/db/schema', '**/db/schema/**'], message: 'capabilities.ts is pure and ships in the browser bundle — take overrides as an argument, never query for them.' },
                     { group: ['**/services/**'], message: 'capabilities.ts is pure and ships in the browser bundle — take overrides as an argument, never query for them.' },

@@ -23,6 +23,21 @@ describe("useSubmitLatchCore", () => {
     expect(onSubmit).toHaveBeenCalledTimes(1);
   });
 
+  it("a submit while busy stays latched past the macrotask until busy clears", async () => {
+    const onSubmit = vi.fn();
+    const { rerender } = render(<Harness busy onSubmit={onSubmit} />);
+    const btn = screen.getByRole("button");
+    act(() => { btn.click(); });
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    // The macrotask reopen must not fire: the busy round trip owns release.
+    await act(async () => { await new Promise((r) => setTimeout(r, 10)); });
+    act(() => { btn.click(); });
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    rerender(<Harness busy={false} onSubmit={onSubmit} />);
+    act(() => { btn.click(); });
+    expect(onSubmit).toHaveBeenCalledTimes(2);
+  });
+
   it("CONTROL - a submit the handler preventDefaults does not latch", () => {
     const onSubmit = vi.fn();
     function Rejecting() {

@@ -10,6 +10,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { stripComments } from './import-graph.mjs';
 
 export const GLOBAL_TABLES = {
     sms_disclosure_versions: 'deployment-wide disclosure text versions, identical for every tenant',
@@ -38,7 +39,7 @@ export function scanTables(root, files) {
     const tables = [];
     for (const file of files) {
         const text = readFileSync(join(root, file), 'utf8');
-        for (const match of text.matchAll(/sqliteTable\(\s*['"]([^'"]+)['"]\s*,\s*\{/g)) {
+        for (const match of text.matchAll(/sqliteTable\s*\(\s*['"]([^'"]+)['"]\s*,\s*\{/g)) {
             let depth = 1;
             let i = match.index + match[0].length;
             const start = i;
@@ -47,7 +48,7 @@ export function scanTables(root, files) {
                 else if (text[i] === '}') depth -= 1;
                 i += 1;
             }
-            tables.push({ name: match[1], file, tenantOwned: /(?:tenantId\s*:|\(\s*['"]tenant_id['"]\s*\))/.test(text.slice(start, i).replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')) });
+            tables.push({ name: match[1], file, tenantOwned: /(?:tenantId\s*:|\(\s*['"]tenant_id['"]\s*\))/.test(stripComments(text.slice(start, i))) });
         }
     }
     return tables;
